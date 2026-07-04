@@ -1,0 +1,32 @@
+topic: Iteration
+level: advanced
+exercises:
+- type: mcq
+  question: What does a generator function use to produce a value and pause execution?
+  options:
+  - yield
+  - return
+  - raise
+  - await
+  answer: yield
+  solution: yield emits a value and suspends the generator, resuming on the next iteration.
+- type: mcq
+  question: Why are generators well suited to processing very large datasets?
+  options:
+  - They are lazy and produce items on demand, keeping memory usage low
+  - They load the entire dataset into a list first
+  - They run on multiple CPU cores automatically
+  - They cache every value permanently
+  answer: They are lazy and produce items on demand, keeping memory usage low
+  solution: Lazy evaluation means only one item exists at a time, so memory stays
+    roughly constant.
+- type: mcq
+  question: What exception signals that an iterator has no more items?
+  options:
+  - StopIteration
+  - IndexError
+  - ValueError
+  - EOFError
+  answer: StopIteration
+  solution: next() raises StopIteration when the iterator is exhausted; for-loops
+    catch it to end.

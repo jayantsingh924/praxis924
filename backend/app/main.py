@@ -1,0 +1,151 @@
+# Praxis924 — AI-powered skill practice workspace for software engineers.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Proprietary and confidential. See the LICENSE file for terms.
+
+import logging
+import os
+
+# Configure application logs
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+)
+logger = logging.getLogger("Praxis924")
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from app.core.config import settings
+from app.core.exceptions import register_exception_handlers
+from app.api.v1 import api_router
+
+from contextlib import asynccontextmanager
+from sqlalchemy import text
+from app.core.database import Base, engine, SessionLocal
+from app.models.user import User
+from app.models.chat import ChatSession, ChatMessage
+from app.models.content import (
+    Technology, Framework, ContentItem, LessonSection, Exercise, DataSource, ContentChunk,
+    GenerationRun,
+)
+from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule  # noqa: F401 - create_all needs these
+from app.models.contributions import LessonContribution  # noqa: F401 - create_all needs this
+from app.core.seed import seed_admin
+
+# Construct the DBOS singleton and register the durable generation workflow + its
+# queue. Importing these has no DB side effects; DBOS only connects at launch().
+from dbos import DBOS
+import app.services.generation_workflow  # noqa: F401 - registers @workflow/@step + queue
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Enable the pgvector extension (needed for embedding columns), then create tables.
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+            conn.commit()
+    except Exception as exc:
+        logger.warning("Could not enable pgvector extension: %s", exc)
+    Base.metadata.create_all(bind=engine)
+    # Seed an admin user when ADMIN_EMAIL / ADMIN_PASSWORD are configured
+    db = SessionLocal()
+    try:
+        seed_admin(db)
+    except Exception as exc:  # pragma: no cover - never block startup on seeding
+        logger.warning("Admin seeding skipped: %s", exc)
+    # Optional: auto-seed lessons from a content-pool directory (idempotent).
+    if settings.SEED_POOL_DIR and os.path.isdir(settings.SEED_POOL_DIR):
+        try:
+            from app.services.pool_service import import_pool
+            stats = import_pool(db, settings.SEED_POOL_DIR)
+            logger.info("Seeded content pool from %s: %s", settings.SEED_POOL_DIR, stats)
+        except Exception as exc:  # pragma: no cover
+            logger.warning("Content-pool seeding skipped: %s", exc)
+    # Dataset indexing is NOT a DBOS workflow and its uploaded bytes aren't persisted,
+    # so an interrupted index can't resume — mark any left "indexing" as failed with a
+    # re-upload hint rather than leaving a stuck spinner. (Lesson generation no longer
+    # needs orphan recovery here: DBOS.launch() below durably resumes interrupted
+    # generation workflows from their last completed step.)
+    try:
+        from app.models.content import DataSourceStatus
+        sources = (
+            db.query(DataSource)
+            .filter(DataSource.status == DataSourceStatus.indexing)
+            .update(
+                {
+                    DataSource.status: DataSourceStatus.failed,
+                    DataSource.error: "Indexing was interrupted (server restart). Please re-upload.",
+                },
+                synchronize_session=False,
+            )
+        )
+        db.commit()
+        if sources:
+            logger.info("Recovered orphaned datasets: %s -> failed", sources)
+    except Exception as exc:  # pragma: no cover - never block startup on recovery
+        db.rollback()
+        logger.warning("Orphaned-dataset recovery skipped: %s", exc)
+    finally:
+        db.close()
+
+    # Launch DBOS: connect to the system DB, run migrations, start the queue workers,
+    # and durably resume any generation workflow interrupted by a crash/restart.
+    try:
+        DBOS.launch()
+        logger.info("DBOS launched: durable lesson-generation workflows are active")
+    except Exception as exc:  # pragma: no cover - surface but don't hard-crash boot
+        logger.error("DBOS launch failed (generation will be unavailable): %s", exc)
+
+    yield
+
+    # Graceful shutdown: stop queue workers / close the system-DB connection.
+    try:
+        DBOS.destroy()
+    except Exception as exc:  # pragma: no cover
+        logger.warning("DBOS shutdown skipped: %s", exc)
+
+app = FastAPI(
+    title=settings.PROJECT_NAME,
+    description="AI-powered software engineering skill practice and learning workspace",
+    version="1.0.0",
+    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    lifespan=lifespan
+)
+
+# Set CORS origins
+if settings.BACKEND_CORS_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.BACKEND_CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+# Register handlers
+register_exception_handlers(app)
+
+# Include v1 Router Dispatcher
+app.include_router(api_router, prefix=settings.API_V1_STR)
+
+@app.get("/health", tags=["Health"])
+async def health_check():
+    """Liveness check — the process is up. Used by the container healthcheck."""
+    return {"status": "healthy", "version": "1.0.0"}
+
+
+@app.get("/health/ready", tags=["Health"])
+async def readiness_check():
+    """Readiness check — verifies the database is reachable before serving traffic."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {"status": "ready", "database": "ok"}
+    except Exception as exc:  # pragma: no cover - depends on a live DB
+        logger.warning("Readiness check failed: %s", exc)
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "database": "unreachable"},
+        )

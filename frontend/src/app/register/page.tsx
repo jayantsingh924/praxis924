@@ -1,0 +1,162 @@
+"use client"
+
+import React, { useState } from "react"
+import { useRouter } from "next/navigation"
+import Link from "next/link"
+import { authService } from "../../services/auth-service"
+import { useAuthStore } from "../../store/use-auth-store"
+
+export default function RegisterPage() {
+  const router = useRouter()
+  const setAuth = useAuthStore((s) => s.setAuth)
+
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [fullName, setFullName] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+
+    // Friendly client-side validation before hitting the API.
+    if (!fullName.trim()) return setError("Please enter your full name.")
+    if (password.length < 8) return setError("Password must be at least 8 characters.")
+
+    setLoading(true)
+    try {
+      // 1) Create the account (minimal). 2) Auto-login. 3) Send to onboarding.
+      await authService.register({ email, password, full_name: fullName })
+      const tokens = await authService.login({ email, password })
+      setAuth(tokens.access_token, tokens.refresh_token, null)
+      const profile = await authService.getProfile()
+      setAuth(tokens.access_token, tokens.refresh_token, profile)
+      router.push("/onboarding")
+    } catch (err: any) {
+      let errorMsg = "Registration failed. Please try again."
+      const detail = err.response?.data?.error?.message ?? err.response?.data?.detail
+      if (Array.isArray(detail)) {
+        errorMsg = detail.map((d: any) => d.msg || JSON.stringify(d)).join(", ")
+      } else if (typeof detail === "string") {
+        if (detail.toLowerCase().includes("already exists")) {
+          errorMsg = "An account with this email already exists. Try logging in."
+        } else {
+          errorMsg = detail
+        }
+      }
+      setError(errorMsg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="bg-background text-on-background min-h-screen font-body-base overflow-x-hidden selection:bg-primary/30 flex flex-col">
+      {/* Atmospheric Background Gradients */}
+      <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-[20%] -left-[10%] w-[60%] h-[60%] rounded-full bg-primary/10 blur-[120px] animate-pulse" />
+        <div className="absolute top-[40%] -right-[10%] w-[50%] h-[50%] rounded-full bg-secondary-container/10 blur-[100px]" />
+        <div className="absolute -bottom-[10%] left-[20%] w-[40%] h-[40%] rounded-full bg-tertiary-container/5 blur-[120px]" />
+      </div>
+
+      <div className="relative z-10 flex flex-col min-h-screen">
+        <header className="w-full h-20 flex items-center px-gutter max-w-container-max mx-auto">
+          <Link href="/" className="flex items-center gap-2">
+            <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center shadow-[0_0_20px_rgba(16,224,160,0.3)]">
+              <span className="material-symbols-outlined text-on-primary text-[24px]">psychology</span>
+            </div>
+            <span className="font-display-lg text-headline-lg tracking-tight text-primary">Praxis924</span>
+          </Link>
+        </header>
+
+        <main className="flex-grow flex items-center justify-center px-margin-mobile py-stack-lg">
+          <div className="w-full max-w-md">
+            <div className="glass-effect bg-surface-container-low/40 border border-outline-variant/20 rounded-xl overflow-hidden shadow-2xl">
+              <div className="p-stack-lg border-b border-outline-variant/10">
+                <h1 className="font-headline-lg text-headline-lg text-on-surface mb-2">Create your account</h1>
+                <p className="font-body-base text-on-surface-variant">
+                  Join thousands of learners. Takes less than a minute.
+                </p>
+              </div>
+
+              <form className="p-stack-lg space-y-6" onSubmit={handleSubmit}>
+                {error && (
+                  <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400 text-center">
+                    {error}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <label className="font-code-label text-code-label text-on-surface-variant uppercase tracking-wider" htmlFor="full_name">Full Name</label>
+                  <input
+                    className="w-full bg-surface-container-highest/30 border border-outline-variant/30 rounded-lg px-4 py-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all placeholder:text-outline/50"
+                    id="full_name" placeholder="e.g. Jayant Singh" required type="text"
+                    value={fullName} onChange={(e) => setFullName(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="font-code-label text-code-label text-on-surface-variant uppercase tracking-wider" htmlFor="email">Email</label>
+                  <input
+                    className="w-full bg-surface-container-highest/30 border border-outline-variant/30 rounded-lg px-4 py-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all placeholder:text-outline/50"
+                    id="email" placeholder="you@example.com" required type="email"
+                    value={email} onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="font-code-label text-code-label text-on-surface-variant uppercase tracking-wider" htmlFor="password">Password</label>
+                  <input
+                    className="w-full bg-surface-container-highest/30 border border-outline-variant/30 rounded-lg px-4 py-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all placeholder:text-outline/50"
+                    id="password" placeholder="At least 8 characters" required type="password" minLength={8}
+                    value={password} onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <p className={`text-xs ${password && password.length < 8 ? "text-amber-400" : "text-on-surface-variant"}`}>
+                    Must be at least 8 characters.
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-lg bg-primary/5 border-l-4 border-primary/40 flex gap-3 items-start">
+                  <span className="material-symbols-outlined text-primary">auto_awesome</span>
+                  <p className="font-body-sm text-on-surface-variant">
+                    <strong className="text-primary">Next:</strong> a quick onboarding will tailor your roadmap to your goal, track, and timeline.
+                  </p>
+                </div>
+
+                <div className="pt-stack-md flex flex-col gap-4">
+                  <button
+                    className="w-full py-4 bg-primary text-on-primary font-title-md rounded-lg hover:opacity-90 hover:shadow-[0_0_25px_rgba(16,224,160,0.4)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 group disabled:opacity-70"
+                    type="submit" disabled={loading}
+                  >
+                    {loading ? (
+                      <>
+                        <span className="material-symbols-outlined animate-spin">settings</span>
+                        <span>Creating account…</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Create account &amp; continue</span>
+                        <span className="material-symbols-outlined group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                      </>
+                    )}
+                  </button>
+                  <p className="text-center font-body-sm text-on-surface-variant">
+                    Already have an account? <Link className="text-primary hover:underline decoration-primary/30 underline-offset-4" href="/login">Log in</Link>
+                  </p>
+                </div>
+              </form>
+
+              <div className="bg-surface-container-highest/20 px-stack-lg py-4 flex items-center justify-center">
+                <div className="flex items-center gap-2 text-on-surface-variant opacity-60">
+                  <span className="material-symbols-outlined text-[16px]">lock</span>
+                  <span className="font-code-label text-[11px] uppercase tracking-tighter">Secure &amp; encrypted</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  )
+}

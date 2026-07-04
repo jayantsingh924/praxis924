@@ -1,0 +1,115 @@
+/*
+ * Praxis924 — admin: one editable, collapsible lesson section.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ */
+"use client"
+
+import { useState } from "react"
+import { ChevronDown, Pencil, Check, X, Loader2 } from "lucide-react"
+import { LessonSection, SECTION_LABELS } from "../../../../../services/admin-service"
+import { Markdown } from "../../../../../components/markdown"
+
+/** Strip a leading markdown heading that just repeats the section label
+ * (the generator often emits "## Main Explanation" inside the body). */
+function stripDuplicateHeading(content: string, label: string): string {
+  const norm = (s: string) => s.replace(/[^a-z0-9]/gi, "").toLowerCase()
+  const lines = content.replace(/^\s+/, "").split("\n")
+  const m = lines[0]?.match(/^#{1,6}\s+(.*)$/)
+  if (m && norm(m[1]) === norm(label)) {
+    return lines.slice(1).join("\n").replace(/^\s+/, "")
+  }
+  return content
+}
+
+export function SectionCard({
+  section,
+  anchorId,
+  onSave,
+}: {
+  section: LessonSection
+  anchorId: string
+  onSave: (sectionId: string, content: string) => Promise<void>
+}) {
+  const label = SECTION_LABELS[section.section_type] || section.section_type
+  const [collapsed, setCollapsed] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(section.content || "")
+  const [saving, setSaving] = useState(false)
+
+  const startEdit = () => {
+    setDraft(section.content || "")
+    setEditing(true)
+    setCollapsed(false)
+  }
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      await onSave(section.id, draft)
+      setEditing(false)
+    } catch {
+      /* error surfaced by hook */
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const display = stripDuplicateHeading(section.content || "", label)
+
+  return (
+    <section id={anchorId} className="scroll-mt-32 bg-[#18221d] border border-[#3a4a40]/20 rounded-xl overflow-hidden">
+      <header className="px-4 py-2.5 border-b border-[#3a4a40]/20 flex items-center justify-between gap-2">
+        <button onClick={() => setCollapsed((c) => !c)} className="flex items-center gap-2 text-sm font-bold text-on-surface hover:text-primary transition-colors">
+          <ChevronDown className={`w-4 h-4 transition-transform ${collapsed ? "-rotate-90" : ""}`} />
+          {label}
+        </button>
+        <div className="flex items-center gap-3">
+          {section.score != null && (
+            <span className="text-[10px] text-on-surface-variant">
+              AI score {section.score}/10{section.rounds > 0 ? ` · ${section.rounds} round(s)` : ""}
+            </span>
+          )}
+          {!editing && (
+            <button onClick={startEdit} className="text-on-surface-variant hover:text-primary transition-colors" title="Edit section">
+              <Pencil className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </header>
+
+      {!collapsed && (
+        <div className="p-4">
+          {editing ? (
+            <div className="space-y-3">
+              <textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                rows={Math.min(24, Math.max(8, draft.split("\n").length + 2))}
+                className="w-full bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 py-3 font-mono text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 resize-y"
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={save}
+                  disabled={saving}
+                  className="h-9 px-4 inline-flex items-center gap-1.5 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-60"
+                >
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  {saving ? "Saving…" : "Save section"}
+                </button>
+                <button
+                  onClick={() => setEditing(false)}
+                  className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg text-on-surface-variant hover:bg-[#233029] text-sm transition-colors"
+                >
+                  <X className="w-4 h-4" /> Cancel
+                </button>
+                <span className="text-xs text-on-surface-variant ml-auto">Markdown supported</span>
+              </div>
+            </div>
+          ) : (
+            <Markdown>{display || "_(empty)_"}</Markdown>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}

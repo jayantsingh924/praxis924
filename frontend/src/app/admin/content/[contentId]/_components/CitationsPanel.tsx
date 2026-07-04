@@ -1,0 +1,44 @@
+/*
+ * Praxis924 — admin: grounding citations (the source chunks a lesson was built from).
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ */
+"use client"
+
+import { useState } from "react"
+import { Quote, ChevronDown } from "lucide-react"
+import { Citation } from "../../../../../services/admin-service"
+
+const METHOD_STYLES: Record<string, string> = {
+  vector: "text-emerald-300 bg-emerald-500/15",
+  keyword: "text-amber-300 bg-amber-500/15",
+  fallback: "text-slate-300 bg-slate-500/15",
+}
+
+export function CitationsPanel({ anchorId, citations }: { anchorId: string; citations: Citation[] }) {
+  const [open, setOpen] = useState(false)
+  if (citations.length === 0) return null
+
+  return (
+    <section id={anchorId} className="scroll-mt-32">
+      <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 text-lg font-bold text-on-surface hover:text-primary transition-colors">
+        <ChevronDown className={`w-4 h-4 transition-transform ${open ? "" : "-rotate-90"}`} />
+        <Quote className="w-4 h-4 text-primary" />
+        Source citations ({citations.length})
+      </button>
+      {open && (
+        <div className="mt-3 space-y-2">
+          {citations.map((c) => (
+            <div key={c.id} className="bg-[#18221d] border border-[#3a4a40]/20 rounded-lg p-3">
+              <div className="flex items-center gap-2 flex-wrap text-xs">
+                <span className="font-medium text-on-surface truncate">{c.source_name || "source"}</span>
+                <span className={`uppercase tracking-wider px-1.5 py-0.5 rounded ${METHOD_STYLES[c.method] || METHOD_STYLES.fallback}`}>{c.method}</span>
+                {c.score != null && <span className="text-on-surface-variant">similarity {(c.score * 100).toFixed(0)}%</span>}
+              </div>
+              <p className="mt-1.5 text-sm text-on-surface-variant whitespace-pre-wrap line-clamp-4">{c.snippet}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}

@@ -1,0 +1,352 @@
+import json
+import logging
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from app.core.database import get_db
+from app.api.deps import get_current_user
+from app.models.user import User
+from app.models.content import Technology, Framework, ContentItem, ContentStatus
+from app.models.progress import LessonProgress
+from app.services.llm_service import llm_service
+
+router = APIRouter()
+logger = logging.getLogger("Praxis924.Roadmap")
+
+def _create_fallback_roadmap(role: str, experience: str, skills: str) -> list:
+    role_lower = role.lower() if role else ""
+    if "django" in role_lower:
+        return [
+            {
+                "id": "week-1",
+                "title": "Week 01: Django Core & ORM Optimization",
+                "subtitle": "ORM, Queries, and Database Performance",
+                "status": "active",
+                "tasks": [
+                    {"id": "w1-t1", "title": "Understanding select_related and prefetch_related", "type": "Theory", "status": "pending", "tag": "Essential"},
+                    {"id": "w1-t2", "title": "Query expressions and aggregation queries", "type": "Coding", "status": "pending"},
+                    {"id": "w1-t3", "title": "Database indexing and execution plan profiling", "type": "Patterns", "status": "pending"}
+                ]
+            },
+            {
+                "id": "week-2",
+                "title": "Week 02: Asynchronous Tasks & Caching",
+                "subtitle": "Celery, Redis, and Signals",
+                "status": "locked",
+                "tasks": [
+                    {"id": "w2-t1", "title": "Celery task routing and failure retry policies", "type": "Theory", "status": "pending"},
+                    {"id": "w2-t2", "title": "Redis cache backend setup and page/query caching", "type": "Coding", "status": "pending", "tag": "Performance"},
+                    {"id": "w2-t3", "title": "Avoiding Django Signals antipatterns", "type": "Patterns", "status": "pending"}
+                ]
+            },
+            {
+                "id": "week-3",
+                "title": "Week 03: Django Security & Middleware",
+                "subtitle": "Auth, CSRF, and Custom Middleware",
+                "status": "locked",
+                "tasks": [
+                    {"id": "w3-t1", "title": "Custom middleware execution order and lifecycle", "type": "Theory", "status": "pending"},
+                    {"id": "w3-t2", "title": "Django REST Framework token auth and permission checks", "type": "Coding", "status": "pending"}
+                ]
+            },
+            {
+                "id": "week-4",
+                "title": "Week 04: Production Readiness & Testing",
+                "subtitle": "Unit tests, CI/CD, and Dockerization",
+                "status": "locked",
+                "tasks": [
+                    {"id": "w4-t1", "title": "Writing unit tests for Django views using Client/RequestFactory", "type": "Coding", "status": "pending", "tag": "Robustness"},
+                    {"id": "w4-t2", "title": "Multi-stage Docker builds for Django deployment", "type": "Patterns", "status": "pending"}
+                ]
+            }
+        ]
+    elif "fastapi" in role_lower:
+        return [
+            {
+                "id": "week-1",
+                "title": "Week 01: Async/Await & Concurrency Basics",
+                "subtitle": "FastAPI Async loop and Event Handlers",
+                "status": "active",
+                "tasks": [
+                    {"id": "w1-t1", "title": "Event loop, coroutines and task scheduling in python", "type": "Theory", "status": "pending", "tag": "Core"},
+                    {"id": "w1-t2", "title": "Asynchronous DB drivers setup using SQLModel/SQLAlchemy", "type": "Coding", "status": "pending"}
+                ]
+            },
+            {
+                "id": "week-2",
+                "title": "Week 02: Pydantic Schemas & Dependency Injection",
+                "subtitle": "Validation and Dependencies lifecycle",
+                "status": "locked",
+                "tasks": [
+                    {"id": "w2-t1", "title": "Advanced Pydantic V2 validations and field serialization", "type": "Theory", "status": "pending"},
+                    {"id": "w2-t2", "title": "FastAPI Dependency overrides for unit testing", "type": "Coding", "status": "pending"}
+                ]
+            },
+            {
+                "id": "week-3",
+                "title": "Week 03: Performance Optimization & Background Tasks",
+                "subtitle": "Caching, Background tasks, and WebSockets",
+                "status": "locked",
+                "tasks": [
+                    {"id": "w3-t1", "title": "FastAPI BackgroundTasks vs Celery tasks comparison", "type": "Theory", "status": "pending"},
+                    {"id": "w3-t2", "title": "Websocket connection manager and broadcast protocols", "type": "Coding", "status": "pending"}
+                ]
+            },
+            {
+                "id": "week-4",
+                "title": "Week 04: API Security & Deployment",
+                "subtitle": "OAuth2, JWT, and Docker",
+                "status": "locked",
+                "tasks": [
+                    {"id": "w4-t1", "title": "Implementing OAuth2 password bearer flow with scopes", "type": "Coding", "status": "pending", "tag": "Security"},
+                    {"id": "w4-t2", "title": "Gunicorn with Uvicorn workers production deployment", "type": "Patterns", "status": "pending"}
+                ]
+            }
+        ]
+    else:
+        return [
+            {
+                "id": "week-1",
+                "title": "Week 01: Python Core Foundations & Big O",
+                "subtitle": "Lists, Dicts, and time complexities",
+                "status": "active",
+                "tasks": [
+                    {"id": "w1-t1", "title": "Big O notation and time/space complexity analysis", "type": "Theory", "status": "pending", "tag": "Core"},
+                    {"id": "w1-t2", "title": "Python lists, sets, and dicts implementation details", "type": "Theory", "status": "pending"}
+                ]
+            },
+            {
+                "id": "week-2",
+                "title": "Week 02: Advanced OOP & Design Patterns",
+                "subtitle": "Metaclasses, Decorators, and Creational Patterns",
+                "status": "locked",
+                "tasks": [
+                    {"id": "w2-t1", "title": "Writing custom decorators with arguments", "type": "Coding", "status": "pending"},
+                    {"id": "w2-t2", "title": "Implementing Singleton and Factory patterns in Python", "type": "Patterns", "status": "pending"}
+                ]
+            },
+            {
+                "id": "week-3",
+                "title": "Week 03: Concurrency & Memory Management",
+                "subtitle": "Threading, Multiprocessing, and Garbage Collection",
+                "status": "locked",
+                "tasks": [
+                    {"id": "w3-t1", "title": "Global Interpreter Lock (GIL) and its workaround methods", "type": "Theory", "status": "pending"},
+                    {"id": "w3-t2", "title": "Reference counting and generational garbage collection in CPython", "type": "Theory", "status": "pending"}
+                ]
+            },
+            {
+                "id": "week-4",
+                "title": "Week 04: Testing & Packaging",
+                "subtitle": "Pytest, Mocks, and Distribution",
+                "status": "locked",
+                "tasks": [
+                    {"id": "w4-t1", "title": "Mocking API calls and patch fixtures using pytest-mock", "type": "Coding", "status": "pending"},
+                    {"id": "w4-t2", "title": "Building package distributions using setup.py/pyproject.toml", "type": "Patterns", "status": "pending"}
+                ]
+            }
+        ]
+
+# ── Roadmap built from the real curriculum (content pool) ────────────────────
+
+def _published_lessons_for_track(db: Session, track_slug: str) -> list[ContentItem]:
+    """All published lessons for a technology slug, in curriculum order."""
+    if not track_slug:
+        return []
+    return (
+        db.query(ContentItem)
+        .join(Framework, ContentItem.framework_id == Framework.id)
+        .join(Technology, Framework.technology_id == Technology.id)
+        .filter(Technology.slug == track_slug)
+        .filter(ContentItem.status == ContentStatus.published)
+        .order_by(Framework.order_index, ContentItem.order_index)
+        .all()
+    )
+
+
+# Goal-aware end-of-week checkpoint tasks (no lesson; routed by `action`).
+_CHECKPOINTS = {
+    "interview_prep": {"type": "Checkpoint", "title": "Mock Interview", "tag": "checkpoint", "action": "mock_interview"},
+    "certification": {"type": "Checkpoint", "title": "Practice Quiz", "tag": "checkpoint", "action": "quiz"},
+}
+
+
+def _build_roadmap_from_lessons(lessons: list[ContentItem], weeks_target: int, goal: str = "") -> list:
+    """Group real lessons into weeks; each task carries its lesson_id so the
+    learner can jump straight into the lesson viewer and progress stays in sync.
+    For interview/certification goals, append a checkpoint task per week."""
+    n = len(lessons)
+    weeks_target = max(1, min(weeks_target or 4, n))
+    per_week = max(1, -(-n // weeks_target))  # ceil division
+    checkpoint = _CHECKPOINTS.get(goal)
+    weeks: list = []
+    for wi in range(weeks_target):
+        chunk = lessons[wi * per_week:(wi + 1) * per_week]
+        if not chunk:
+            break
+        tasks = [
+            {
+                "id": f"w{wi + 1}-t{ti + 1}",
+                "title": item.title,
+                "type": "Lesson",
+                "status": "pending",
+                "tag": getattr(item.level, "value", str(item.level)),
+                "lesson_id": str(item.id),
+            }
+            for ti, item in enumerate(chunk)
+        ]
+        if checkpoint:
+            tasks.append({
+                "id": f"w{wi + 1}-chk",
+                "title": f"{checkpoint['title']}: Week {wi + 1}",
+                "type": checkpoint["type"],
+                "status": "pending",
+                "tag": checkpoint["tag"],
+                "action": checkpoint["action"],
+            })
+        weeks.append({
+            "id": f"week-{wi + 1}",
+            "title": f"Week {wi + 1:02d}: {chunk[0].topic or chunk[0].title}",
+            "subtitle": f"{len(chunk)} lesson{'s' if len(chunk) > 1 else ''} to master",
+            "status": "locked",
+            "tasks": tasks,
+        })
+    return weeks
+
+
+def _generate_llm_roadmap(user: User) -> list:
+    """Goal-aware LLM roadmap (topical, no lesson links) with hardcoded fallback."""
+    skills_str = user.target_companies or ""
+    role = user.target_role or "Software Developer"
+    exp = str(user.experience_level)
+    raw = llm_service.generate_roadmap(
+        role=role,
+        experience=exp,
+        skills=skills_str,
+        goal=user.goal or "skill_enhancement",
+        focus=user.focus_areas or "",
+        timeline_weeks=user.target_timeline_weeks or 4,
+        track=user.learning_track or "",
+    )
+    weeks_list = None
+    if raw:
+        try:
+            weeks_list = json.loads(raw)
+        except Exception as e:
+            logger.error(f"Error parsing generated roadmap JSON: {e}")
+    if not weeks_list:
+        weeks_list = _create_fallback_roadmap(role, exp, skills_str)
+    return weeks_list
+
+
+def _recompute_weeks(weeks: list) -> None:
+    """Sequential unlock: completed weeks stay completed, the first not-finished
+    week becomes 'active', and every week after it is 'locked'."""
+    all_prev_done = True
+    for week in weeks:
+        tasks = week.get("tasks", [])
+        done = sum(1 for t in tasks if t.get("status") == "completed")
+        if tasks and done == len(tasks):
+            week["status"] = "completed"
+        elif all_prev_done:
+            week["status"] = "active"
+            all_prev_done = False
+        else:
+            week["status"] = "locked"
+
+
+def _sync_lesson_progress(weeks: list, db: Session, user: User) -> None:
+    """Reflect real LessonProgress completion onto lesson-linked tasks."""
+    completed_ids = {
+        str(row.lesson_id)
+        for row in db.query(LessonProgress.lesson_id)
+        .filter(LessonProgress.user_id == user.id, LessonProgress.completed.is_(True))
+        .all()
+    }
+    for week in weeks:
+        for task in week.get("tasks", []):
+            if task.get("lesson_id"):
+                task["status"] = "completed" if task["lesson_id"] in completed_ids else "pending"
+
+
+def _build_and_save_roadmap(user: User, db: Session) -> list:
+    """Prefer a curriculum-linked roadmap for the chosen track; else LLM topical."""
+    lessons = _published_lessons_for_track(db, user.learning_track)
+    if lessons:
+        weeks = _build_roadmap_from_lessons(lessons, user.target_timeline_weeks or 4, user.goal or "")
+    else:
+        weeks = _generate_llm_roadmap(user)
+    _sync_lesson_progress(weeks, db, user)
+    _recompute_weeks(weeks)
+    user.roadmap_data = json.dumps(weeks)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return weeks
+
+
+@router.get("", response_model=list)
+def get_roadmap(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return the user's roadmap, refreshing lesson completion + unlock state.
+    Generates on first access."""
+    if not current_user.roadmap_data:
+        return _build_and_save_roadmap(current_user, db)
+    try:
+        weeks = json.loads(current_user.roadmap_data)
+    except Exception:
+        return _build_and_save_roadmap(current_user, db)
+    # Keep lesson-linked tasks and unlock state in sync with real progress.
+    _sync_lesson_progress(weeks, db, current_user)
+    _recompute_weeks(weeks)
+    current_user.roadmap_data = json.dumps(weeks)
+    db.add(current_user)
+    db.commit()
+    return weeks
+
+
+@router.post("/generate", response_model=list)
+def force_generate_roadmap(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Rebuild the roadmap from the latest onboarding profile / curriculum."""
+    return _build_and_save_roadmap(current_user, db)
+
+
+@router.patch("/task/{task_id}", response_model=list)
+def toggle_task_completion(
+    task_id: str,
+    status_update: dict,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Manually toggle a (non-lesson) task; lesson tasks track real progress."""
+    if not current_user.roadmap_data:
+        raise HTTPException(status_code=404, detail="Roadmap not generated yet")
+    try:
+        weeks = json.loads(current_user.roadmap_data)
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to parse roadmap structure")
+
+    new_status = status_update.get("status", "pending")
+    task_found = False
+    for week in weeks:
+        for task in week.get("tasks", []):
+            if task.get("id") == task_id:
+                task["status"] = new_status
+                task_found = True
+                break
+        if task_found:
+            break
+    if not task_found:
+        raise HTTPException(status_code=404, detail="Task ID not found in roadmap")
+
+    _sync_lesson_progress(weeks, db, current_user)
+    _recompute_weeks(weeks)
+    current_user.roadmap_data = json.dumps(weeks)
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    return weeks

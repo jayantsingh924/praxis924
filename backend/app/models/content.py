@@ -1,0 +1,321 @@
+# Praxis924 — learning content models (Technology -> Framework -> ContentItem).
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+
+import uuid
+import enum
+from datetime import datetime
+from sqlalchemy import (
+    Column, String, Text, Boolean, DateTime, Integer, Float, Enum, ForeignKey, UniqueConstraint
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
+from pgvector.sqlalchemy import Vector
+from app.core.database import Base
+from app.core.config import settings
+
+
+class DataSourceStatus(str, enum.Enum):
+    pending = "pending"
+    indexing = "indexing"
+    ready = "ready"
+    failed = "failed"
+
+
+class ContentStatus(str, enum.Enum):
+    draft = "draft"            # raw content stored, not yet generated
+    optimized = "optimized"    # legacy single-blob optimization
+    published = "published"    # visible to learners
+
+
+class LessonLevel(str, enum.Enum):
+    basic = "basic"
+    intermediate = "intermediate"
+    advanced = "advanced"
+
+
+class GenerationStatus(str, enum.Enum):
+    pending = "pending"        # not generated yet
+    generating = "generating"  # AI pipeline in progress
+    generated = "generated"    # sections + exercises produced
+    failed = "failed"          # generation errored
+
+
+class GenerationRunStatus(str, enum.Enum):
+    queued = "queued"          # enqueued, waiting for a worker slot
+    generating = "generating"  # DBOS workflow running
+    generated = "generated"    # completed successfully
+    failed = "failed"          # workflow errored (re-runnable)
+
+
+class SectionType(str, enum.Enum):
+    main_explanation = "main_explanation"
+    practical_explanation = "practical_explanation"
+    key_principles = "key_principles"
+    summary = "summary"
+
+
+class ExerciseType(str, enum.Enum):
+    mcq = "mcq"
+    fill_blank = "fill_blank"
+    calculation = "calculation"
+
+
+class Technology(Base):
+    """Top-level technology, e.g. Python, JavaScript, Go."""
+    __tablename__ = "technologies"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name = Column(String(120), nullable=False)
+    slug = Column(String(120), unique=True, index=True, nullable=False)
+    description = Column(Text, nullable=True)
+    icon = Column(String(255), nullable=True)
+    order_index = Column(Integer, nullable=False, default=0)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    frameworks = relationship(
+        "Framework",
+        back_populates="technology",
+        cascade="all, delete-orphan",
+        order_by="Framework.order_index",
+    )
+
+
+class Framework(Base):
+    """A framework/library under a technology, e.g. Django, FastAPI, or 'Core Language'."""
+    __tablename__ = "frameworks"
+    __table_args__ = (UniqueConstraint("technology_id", "slug", name="uq_framework_tech_slug"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    technology_id = Column(
+        UUID(as_uuid=True), ForeignKey("technologies.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    name = Column(String(120), nullable=False)
+    slug = Column(String(120), nullable=False, index=True)
+    description = Column(Text, nullable=True)
+    order_index = Column(Integer, nullable=False, default=0)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    technology = relationship("Technology", back_populates="frameworks")
+    content_items = relationship(
+        "ContentItem",
+        back_populates="framework",
+        cascade="all, delete-orphan",
+        order_by="ContentItem.order_index",
+    )
+
+
+class ContentItem(Base):
+    """A unit of learning content under a framework.
+
+    `raw_content` holds the YAML produced from the ingested JSON source.
+    `optimized_content` holds the AI-improved version served to learners.
+    """
+    __tablename__ = "content_items"
+    __table_args__ = (UniqueConstraint("framework_id", "slug", name="uq_content_framework_slug"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    framework_id = Column(
+        UUID(as_uuid=True), ForeignKey("frameworks.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    title = Column(String(255), nullable=False)            # lesson name
+    slug = Column(String(255), nullable=False, index=True)
+    topic = Column(String(255), nullable=True)             # lesson topic/subject
+    summary = Column(Text, nullable=True)
+    level = Column(Enum(LessonLevel), nullable=False, default=LessonLevel.basic)
+    order_index = Column(Integer, nullable=False, default=0)
+
+    content_format = Column(String(20), nullable=False, default="yaml")
+    raw_content = Column(Text, nullable=True)          # YAML source (converted from JSON)
+    optimized_content = Column(Text, nullable=True)    # legacy single-blob output
+
+    status = Column(Enum(ContentStatus), nullable=False, default=ContentStatus.draft)
+    generation_status = Column(Enum(GenerationStatus), nullable=False, default=GenerationStatus.pending)
+    generation_error = Column(Text, nullable=True)
+    version = Column(Integer, nullable=False, default=1)
+    created_by = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+    )
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    framework = relationship("Framework", back_populates="content_items")
+    sections = relationship(
+        "LessonSection",
+        back_populates="lesson",
+        cascade="all, delete-orphan",
+        order_by="LessonSection.order_index",
+    )
+    exercises = relationship(
+        "Exercise",
+        back_populates="lesson",
+        cascade="all, delete-orphan",
+        order_by="Exercise.order_index",
+    )
+    generation_runs = relationship(
+        "GenerationRun",
+        back_populates="lesson",
+        cascade="all, delete-orphan",
+        order_by="GenerationRun.created_at.desc()",
+    )
+    citations = relationship(
+        "LessonCitation",
+        back_populates="lesson",
+        cascade="all, delete-orphan",
+        order_by="LessonCitation.order_index",
+    )
+
+
+class GenerationRun(Base):
+    """One attempt to generate a lesson's content, executed as a durable DBOS workflow.
+
+    Tracks the lifecycle (queued -> generating -> generated/failed), the DBOS
+    workflow id (for deep introspection / Conductor), retry attempt, grounding
+    chunk count, timing, and any error — giving an auditable run history per lesson.
+    """
+    __tablename__ = "generation_runs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lesson_id = Column(
+        UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    framework_id = Column(
+        UUID(as_uuid=True), ForeignKey("frameworks.id", ondelete="CASCADE"),
+        nullable=True, index=True,
+    )
+    workflow_id = Column(String(255), nullable=True, index=True)   # DBOS workflow UUID
+    status = Column(Enum(GenerationRunStatus), nullable=False, default=GenerationRunStatus.queued, index=True)
+    attempt = Column(Integer, nullable=False, default=1)
+    chunks_used = Column(Integer, nullable=False, default=0)        # grounding chunks retrieved
+    error = Column(Text, nullable=True)
+
+    queued_at = Column(DateTime, default=datetime.utcnow)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    lesson = relationship("ContentItem", back_populates="generation_runs")
+
+
+class LessonSection(Base):
+    """One generated section of a lesson (explanation, practical, key points, summary)."""
+    __tablename__ = "lesson_sections"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lesson_id = Column(
+        UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    section_type = Column(Enum(SectionType), nullable=False)
+    content = Column(Text, nullable=True)
+    score = Column(Integer, nullable=True)   # AI review score (0-10)
+    rounds = Column(Integer, nullable=False, default=0)  # improvement rounds used
+    order_index = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    lesson = relationship("ContentItem", back_populates="sections")
+
+
+class Exercise(Base):
+    """A generated exercise: MCQ, fill-in-the-blank, or calculation problem."""
+    __tablename__ = "exercises"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lesson_id = Column(
+        UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    exercise_type = Column(Enum(ExerciseType), nullable=False)
+    question = Column(Text, nullable=False)
+    options = Column(Text, nullable=True)    # JSON array string (MCQ choices)
+    answer = Column(Text, nullable=True)
+    solution = Column(Text, nullable=True)   # explanation / calculation steps
+    order_index = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    lesson = relationship("ContentItem", back_populates="exercises")
+
+
+class DataSource(Base):
+    """An uploaded dataset linked to a framework, used to ground lesson generation."""
+    __tablename__ = "data_sources"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    framework_id = Column(
+        UUID(as_uuid=True), ForeignKey("frameworks.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    name = Column(String(255), nullable=False)
+    status = Column(Enum(DataSourceStatus), nullable=False, default=DataSourceStatus.pending)
+    chunk_count = Column(Integer, nullable=False, default=0)
+    embedded = Column(Boolean, nullable=False, default=False)   # True if vector search is available
+    error = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    chunks = relationship("ContentChunk", back_populates="data_source", cascade="all, delete-orphan")
+
+
+class ContentChunk(Base):
+    """A retrievable piece of a data source (one entry / passage)."""
+    __tablename__ = "content_chunks"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    data_source_id = Column(
+        UUID(as_uuid=True), ForeignKey("data_sources.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    framework_id = Column(
+        UUID(as_uuid=True), ForeignKey("frameworks.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    text = Column(Text, nullable=False)
+    embedding = Column(Vector(settings.EMBED_DIM), nullable=True)
+    order_index = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    data_source = relationship("DataSource", back_populates="chunks")
+
+
+class LessonCitation(Base):
+    """A retrieved chunk that grounded a lesson's generation — the source reference
+    shown to learners. The chunk text and source name are denormalized (snippet,
+    source_name) so a citation stays displayable even if the chunk or dataset is
+    later deleted/re-indexed; chunk_id / data_source_id / run_id keep traceability
+    (ON DELETE SET NULL). Replaced wholesale on each generation run.
+    """
+    __tablename__ = "lesson_citations"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lesson_id = Column(
+        UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    run_id = Column(
+        UUID(as_uuid=True), ForeignKey("generation_runs.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
+    chunk_id = Column(
+        UUID(as_uuid=True), ForeignKey("content_chunks.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    data_source_id = Column(
+        UUID(as_uuid=True), ForeignKey("data_sources.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    source_name = Column(String(255), nullable=True)   # denormalized DataSource.name
+    snippet = Column(Text, nullable=False)             # denormalized chunk text (<= MAX_CHUNK_CHARS)
+    score = Column(Float, nullable=True)               # similarity 0..1 (vector search); null otherwise
+    method = Column(String(20), nullable=False, default="fallback")  # vector | keyword | fallback
+    order_index = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    lesson = relationship("ContentItem", back_populates="citations")

@@ -1,0 +1,40 @@
+topic: FastAPI
+level: basic
+exercises:
+- type: mcq
+  question: Which two libraries form the foundation of FastAPI?
+  options:
+  - Flask and Jinja2
+  - Starlette and Pydantic
+  - Django and SQLAlchemy
+  - Requests and Marshmallow
+  answer: Starlette and Pydantic
+  solution: FastAPI is built on Starlette for the web/ASGI layer and Pydantic for
+    data validation and serialization.
+- type: mcq
+  question: What does FastAPI use as the single source of truth for validation, serialization,
+    and documentation?
+  options:
+  - XML schema files
+  - Python type hints
+  - Decorators only
+  - A separate config file
+  answer: Python type hints
+  solution: FastAPI reads your type annotations to validate input, serialize output,
+    and auto-generate the API docs.
+- type: mcq
+  question: Which command runs a FastAPI app named `app` in `main.py` with auto-reload?
+  options:
+  - python main.py
+  - uvicorn main:app --reload
+  - fastapi run main
+  - flask run --app main
+  answer: uvicorn main:app --reload
+  solution: FastAPI apps are served by an ASGI server such as Uvicorn; `uvicorn main:app
+    --reload` runs the `app` object and reloads on changes.
+- type: fill_blank
+  question: FastAPI automatically generates interactive Swagger documentation at the
+    _______ path.
+  options: []
+  answer: /docs
+  solution: The auto-generated Swagger UI is served at /docs (and ReDoc at /redoc).

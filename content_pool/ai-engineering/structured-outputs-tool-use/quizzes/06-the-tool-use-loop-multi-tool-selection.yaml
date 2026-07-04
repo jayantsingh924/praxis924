@@ -1,0 +1,70 @@
+topic: The tool-use loop & multi-tool selection
+level: intermediate
+exercises:
+- type: mcq
+  question: What is the primary goal of the tool-use loop in the context of Structured
+    Outputs & Tool Use?
+  options:
+  - To select a single tool for a specific task
+  - To model requests and run tools to return results
+  - To evaluate the effectiveness of multiple tools
+  - To optimize tool performance
+  answer: To model requests and run tools to return results
+  solution: The tool-use loop is designed to facilitate the interaction between the
+    model and the tool, where the model requests a tool, the tool is run, and the
+    result is returned to the model. This process enables the model to leverage the
+    capabilities of various tools to achieve its objectives.
+- type: mcq
+  question: What is the purpose of multi-tool selection in the tool-use loop?
+  options:
+  - To reduce the number of tools available
+  - To increase the complexity of the tool-use loop
+  - To enable the selection of the most suitable tool for a specific task
+  - To decrease the efficiency of the tool-use loop
+  answer: To enable the selection of the most suitable tool for a specific task
+  solution: Multi-tool selection allows the model to choose from a range of tools,
+    each with its strengths and weaknesses, to find the most suitable one for a particular
+    task. This enables the model to optimize its performance and achieve its objectives
+    more effectively.
+- type: mcq
+  question: How does the tool-use loop support the objective of modeling requests
+    and running tools to return results?
+  options:
+  - By limiting the number of tools available
+  - By providing a fixed set of tools that cannot be changed
+  - By facilitating the interaction between the model and the tool
+  - By bypassing the tool selection process
+  answer: By facilitating the interaction between the model and the tool
+  solution: The tool-use loop supports the objective of modeling requests and running
+    tools to return results by providing a structured framework for the model to request
+    a tool, run it, and return the result. This facilitates the interaction between
+    the model and the tool, enabling the model to leverage the capabilities of the
+    tool to achieve its objectives.
+- type: fill_blank
+  question: The tool-use loop involves the model requesting a _______________________,
+    running it, and returning the result.
+  options: []
+  answer: tool
+  solution: The tool-use loop is a process where the model requests a specific tool
+    to be executed, the tool is then run, and the result of the tool's execution is
+    returned to the model.
+- type: fill_blank
+  question: In the context of the tool-use loop, the primary objective is to _______________________,
+    which involves running a tool and returning its result.
+  options: []
+  answer: model requests a tool
+  solution: The primary objective of the tool-use loop is to fulfill the model's request
+    for a specific tool, which involves running the tool and returning its result
+    to the model for further processing or analysis.
+- type: calculation
+  question: A developer uses a tool 5 times, with each use taking 2 minutes. How many
+    minutes does the developer spend using the tool in total?
+  options: []
+  answer: '10'
+  solution: Total minutes spent = number of uses * time per use = 5 * 2 = 10
+- type: calculation
+  question: If a tool-use loop runs 8 times, and each iteration takes 3 seconds, what
+    is the total time the loop takes to complete?
+  options: []
+  answer: '24'
+  solution: Total time = number of iterations * time per iteration = 8 * 3 = 24

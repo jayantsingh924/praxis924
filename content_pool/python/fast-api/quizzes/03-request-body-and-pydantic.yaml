@@ -1,0 +1,40 @@
+topic: FastAPI
+level: basic
+exercises:
+- type: mcq
+  question: How do you describe the expected shape of a JSON request body in FastAPI?
+  options:
+  - With a Python dict literal
+  - With a Pydantic BaseModel subclass
+  - With a JSON schema string
+  - With a dataclass and no types
+  answer: With a Pydantic BaseModel subclass
+  solution: You declare a Pydantic model (subclass of BaseModel) with typed fields
+    and use it as a parameter to receive and validate the body.
+- type: mcq
+  question: In a Pydantic model, what determines whether a field is required?
+  options:
+  - Whether it is the first field
+  - Whether it has a default value
+  - Whether it is a string
+  - Whether it is uppercase
+  answer: Whether it has a default value
+  solution: A field without a default is required; a field with a default (or default
+    via Field) is optional.
+- type: mcq
+  question: Which Pydantic v2 method converts a model instance to a dictionary?
+  options:
+  - to_dict()
+  - dict()
+  - model_dump()
+  - serialize()
+  answer: model_dump()
+  solution: In Pydantic v2, model_dump() returns the model's data as a dict (replacing
+    v1's dict()).
+- type: fill_blank
+  question: You attach field constraints like min_length and gt using Pydantic's _______
+    function.
+  options: []
+  answer: Field
+  solution: Pydantic's Field() function adds constraints and metadata (min_length,
+    max_length, gt, default, etc.) to model fields.

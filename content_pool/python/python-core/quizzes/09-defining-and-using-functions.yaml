@@ -1,0 +1,66 @@
+topic: Functions
+level: intermediate
+exercises:
+- type: mcq
+  question: What is the primary purpose of using the `def` keyword in Python?
+  options:
+  - To create a class
+  - To define a function
+  - To declare a variable
+  - To import a module
+  answer: To define a function
+  solution: The `def` keyword is used to define a function in Python, which is a reusable
+    block of code that runs only when called.
+- type: mcq
+  question: What is the term used to describe the ability of functions in Python to
+    be passed as arguments to other functions, returned from functions, and assigned
+    to variables?
+  options:
+  - First-class objects
+  - Second-class citizens
+  - First-class citizens
+  - Third-class entities
+  answer: First-class citizens
+  solution: In Python, functions are first-class citizens, meaning they can be passed
+    as arguments to other functions, returned from functions, and assigned to variables.
+- type: mcq
+  question: What is the primary difference between a regular function and a lambda
+    function in Python?
+  options:
+  - A lambda function can have multiple expressions
+  - A lambda function can have multiple arguments but only one expression
+  - A lambda function can have only one argument and one expression
+  - A lambda function can have only one argument but multiple expressions
+  answer: A lambda function can have multiple arguments but only one expression
+  solution: A lambda function is a small anonymous function defined with the `lambda`
+    keyword, which can take any number of arguments but can only have one expression.
+- type: fill_blank
+  question: To define a function in Python, you use the _______________________ keyword.
+  options: []
+  answer: def
+  solution: 'In Python, the def keyword is used to define a function. For example:
+    def greet(name):'
+- type: fill_blank
+  question: In Python, functions are _______________________ citizens, meaning they
+    can be passed as arguments to other functions, returned from functions, and assigned
+    to variables.
+  options: []
+  answer: first-class
+  solution: Functions in Python are first-class citizens, which allows them to be
+    treated like any other object in the language, enabling behaviors such as being
+    passed as arguments or returned from functions.
+- type: calculation
+  question: What is the result of calling the function `greet_user('Charlie')`?
+  options: []
+  answer: Welcome, Charlie!
+  solution: The function `greet_user` is defined with a default parameter value for
+    `message`. When `greet_user('Charlie')` is called, it uses the default `message`
+    value, which is 'Welcome'. Therefore, the result is 'Welcome, Charlie!'
+- type: calculation
+  question: 'What is the result of calling the lambda function `add_lambda = lambda
+    x, y: x + y` with arguments `add_lambda(5, 3)`?'
+  options: []
+  answer: '8'
+  solution: The lambda function `add_lambda` is defined to take two arguments `x`
+    and `y` and return their sum. When `add_lambda(5, 3)` is called, it returns `5
+    + 3 = 8`

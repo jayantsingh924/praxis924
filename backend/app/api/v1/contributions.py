@@ -1,0 +1,187 @@
+# Praxis924 — lesson contribution API (submit + admin review).
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+
+from uuid import UUID
+from datetime import datetime
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.exceptions import ResourceNotFoundError
+from app.api.deps import get_current_user, require_admin
+from app.models.user import User
+from app.models.contributions import LessonContribution, ContributionStatus
+from app.models.content import ContentItem, ContentStatus, GenerationStatus
+from app.repositories.content_repository import content_repository
+
+router = APIRouter()
+
+
+# ── Schemas ───────────────────────────────────────────────────────────────────
+
+class ContributionCreate(BaseModel):
+    title: str = Field(..., min_length=2, max_length=255)
+    topic: Optional[str] = None
+    level: str = "basic"
+    framework_id: Optional[UUID] = None
+    content_markdown: str = Field(..., min_length=50)
+    notes: Optional[str] = None
+
+
+class ContributionOut(BaseModel):
+    id: UUID
+    title: str
+    topic: Optional[str] = None
+    level: str
+    framework_id: Optional[UUID] = None
+    notes: Optional[str] = None
+    status: ContributionStatus
+    review_feedback: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ContributionDetailOut(ContributionOut):
+    content_markdown: str
+    submitter_id: UUID
+
+
+class ReviewDecision(BaseModel):
+    feedback: Optional[str] = None
+
+
+class ApproveDecision(ReviewDecision):
+    framework_id: UUID = Field(..., description="Target framework to create the lesson in")
+
+
+# ── Learner endpoints ─────────────────────────────────────────────────────────
+
+@router.post("", response_model=ContributionOut, status_code=status.HTTP_201_CREATED)
+def submit_contribution(
+    payload: ContributionCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Submit a lesson for admin review. Any authenticated user can contribute."""
+    row = LessonContribution(
+        submitter_id=user.id,
+        title=payload.title,
+        topic=payload.topic,
+        level=payload.level,
+        framework_id=payload.framework_id,
+        content_markdown=payload.content_markdown,
+        notes=payload.notes,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@router.get("/my", response_model=list[ContributionOut])
+def my_contributions(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """List the current user's own submissions."""
+    return (
+        db.query(LessonContribution)
+        .filter(LessonContribution.submitter_id == user.id)
+        .order_by(LessonContribution.created_at.desc())
+        .all()
+    )
+
+
+# ── Admin endpoints ───────────────────────────────────────────────────────────
+
+@router.get("/admin", response_model=list[ContributionDetailOut])
+def list_contributions(
+    status_filter: Optional[str] = "pending",
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """List contributions filtered by status (pending / approved / rejected / all)."""
+    q = db.query(LessonContribution)
+    if status_filter and status_filter != "all":
+        q = q.filter(LessonContribution.status == status_filter)
+    return q.order_by(LessonContribution.created_at.desc()).all()
+
+
+@router.get("/admin/{contribution_id}", response_model=ContributionDetailOut)
+def get_contribution(
+    contribution_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    row = db.query(LessonContribution).filter(LessonContribution.id == contribution_id).first()
+    if not row:
+        raise ResourceNotFoundError("Contribution not found")
+    return row
+
+
+@router.post("/admin/{contribution_id}/approve", response_model=ContributionOut)
+def approve_contribution(
+    contribution_id: UUID,
+    payload: ApproveDecision,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Approve a contribution: creates a draft ContentItem in the chosen framework."""
+    row = db.query(LessonContribution).filter(LessonContribution.id == contribution_id).first()
+    if not row:
+        raise ResourceNotFoundError("Contribution not found")
+    if row.status != ContributionStatus.pending:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Already reviewed")
+
+    fw = content_repository.get_framework(db, payload.framework_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+
+    # Create draft lesson from the contribution.
+    from app.core.utils import slugify
+    slug = slugify(row.title)
+    lesson = ContentItem(
+        framework_id=fw.id,
+        title=row.title,
+        slug=slug,
+        topic=row.topic,
+        level=row.level,
+        raw_content=row.content_markdown,
+        status=ContentStatus.draft,
+        generation_status=GenerationStatus.pending,
+        created_by=admin.id,
+    )
+    db.add(lesson)
+
+    row.status = ContributionStatus.approved
+    row.reviewer_id = admin.id
+    row.review_feedback = payload.feedback
+    row.reviewed_at = datetime.utcnow()
+    db.commit()
+    db.refresh(row)
+    return row
+
+
+@router.post("/admin/{contribution_id}/reject", response_model=ContributionOut)
+def reject_contribution(
+    contribution_id: UUID,
+    payload: ReviewDecision,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Reject a contribution with optional feedback for the submitter."""
+    row = db.query(LessonContribution).filter(LessonContribution.id == contribution_id).first()
+    if not row:
+        raise ResourceNotFoundError("Contribution not found")
+    if row.status != ContributionStatus.pending:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Already reviewed")
+
+    row.status = ContributionStatus.rejected
+    row.reviewer_id = admin.id
+    row.review_feedback = payload.feedback
+    row.reviewed_at = datetime.utcnow()
+    db.commit()
+    db.refresh(row)
+    return row

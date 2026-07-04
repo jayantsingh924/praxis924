@@ -1,0 +1,71 @@
+topic: Tokenization deep-dive
+level: basic
+exercises:
+- type: mcq
+  question: What is the primary reason why tokens drive cost in language models?
+  options:
+  - Token size
+  - Token frequency
+  - Token complexity
+  - Model architecture
+  answer: Token frequency
+  solution: Tokens drive cost because the more tokens a model processes, the more
+    computations it needs to perform, resulting in higher costs. Token frequency is
+    a key factor in determining the overall cost of running a language model.
+- type: mcq
+  question: How do tokens affect the limits of a language model?
+  options:
+  - They increase the model's memory capacity
+  - They decrease the model's processing speed
+  - They determine the model's input sequence length
+  - They have no impact on the model's limits
+  answer: They determine the model's input sequence length
+  solution: Tokens affect the limits of a language model by determining the maximum
+    input sequence length it can process. Models have a fixed maximum sequence length,
+    and tokens are used to represent the input text within this limit.
+- type: mcq
+  question: What is the relationship between tokens and the behavior of a language
+    model?
+  options:
+  - Tokens have no impact on model behavior
+  - Tokens determine the model's output format
+  - Tokens influence the model's output content and style
+  - Tokens only affect the model's training data
+  answer: Tokens influence the model's output content and style
+  solution: Tokens drive the behavior of a language model by influencing its output
+    content and style. The choice of tokens can affect the model's tone, language,
+    and overall response, making them a crucial factor in shaping the model's behavior.
+- type: fill_blank
+  question: The primary reason tokens drive cost in language models is because they
+    directly impact the _______________ required to process a given input.
+  options: []
+  answer: computational resources
+  solution: Tokens drive cost because the number of tokens in an input directly affects
+    the computational resources required to process that input. More tokens mean more
+    computations, which translates to higher costs.
+- type: fill_blank
+  question: Tokenization affects model behavior by determining the _______________
+    of the input data that the model can understand and generate.
+  options: []
+  answer: granularity
+  solution: Tokenization affects model behavior by controlling the granularity of
+    the input data. The choice of tokenization method (e.g., word-level, subword-level)
+    influences the level of detail the model can capture and generate in its outputs.
+- type: calculation
+  question: If a text contains 500 words and the average word length is 5 characters,
+    what is the estimated number of tokens if each token is approximately equal to
+    one word?
+  options: []
+  answer: '500'
+  solution: To estimate the number of tokens, we can use the total number of words
+    in the text. Since each token is approximately equal to one word, the estimated
+    number of tokens is equal to the total number of words, which is 500.
+- type: calculation
+  question: A language model has a token limit of 2048 tokens. If a user inputs a
+    text with 3000 words and each word is approximately one token, what percentage
+    of the text can be processed by the model?
+  options: []
+  answer: 68.27%
+  solution: To calculate the percentage of the text that can be processed, we need
+    to divide the token limit by the total number of words and multiply by 100. percentage
+    = (2048 / 3000) * 100 = 68.27%

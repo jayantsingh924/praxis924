@@ -1,0 +1,101 @@
+# Changelog
+
+All notable changes to Praxis924 are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- **Content pool (shareable curriculum).** Export/import the corpus as a git-friendly,
+  DevPedia-compatible folder of Markdown (reading) + quiz YAML (practice):
+  `pool_service.py` (`serialize_pool`/`build_pool_zip`/`import_pool`), admin
+  **Export pool** (`GET /admin/pool/export`, zip) and **Import pool**
+  (`POST /admin/pool/import`, upload zip), CLIs `app.scripts.export_pool` /
+  `import_pool` / `validate_pool`, and an opt-in startup seed via `SEED_POOL_DIR`.
+  Imports are idempotent (existing lesson slugs skipped).
+- **Learner progress tracking.** New `lesson_progress` + `exercise_attempts` tables,
+  `progress_repository`, and `/api/v1/progress/*` (summary, completed list,
+  complete-toggle, challenge-passed, exercise attempt). Powers a real Dashboard
+  (completion %, exercise accuracy, day-streak) and a rebuilt Progress page;
+  lesson viewer gains a "Mark complete" button and timeline checkmarks.
+- **Alembic migrations.** Forward migration tooling (`alembic.ini`, `migrations/env.py`,
+  `0001_baseline`) for *altering* tables; new *tables* still come via `create_all`.
+- **Token-frugal "Fill gaps" regenerate** (`POST /admin/content/{id}/fill-gaps`):
+  generates only missing/empty sections and missing exercise kinds (0 LLM calls when
+  complete; never persists fallback placeholders).
+- **Lesson-anchored AI tutor**, RAG-grounded in the lesson
+  (`POST /content/items/{id}/tutor` [+ `/stream`]), surfaced as a slide-in drawer.
+- **Embedded coding challenge + AI grader** per lesson
+  (`GET /content/items/{id}/challenge`, `POST .../grade`).
+- **Mock interview simulator** — stateless turns (`POST /interview/turn`) scoped to a
+  framework, with a `/100` scorecard; a new interview page + "Mock Interview" entry.
+- **SSE streaming** for the tutor and AI Teacher chat (token-by-token).
+- **RAG corpus seed** for Python (`app.scripts.ingest_python_topics`).
+- Learner UI overhaul: split-pane lesson viewer (Practice/Code/Sources tabs), vertical
+  **timeline roadmap**, polished Markdown code blocks (copy button), env-driven API base
+  URL (`NEXT_PUBLIC_API_URL`), roadmap routed through `apiClient`.
+
+### Changed
+- **Multi-provider AI.** Generation is no longer Gemini-only — the system now selects a
+  provider by priority **Groq → Gemini → Hugging Face** (first configured key wins),
+  with embeddings always via Hugging Face. (The 0.1.0 chat/roadmap features described as
+  "backed by Google Gemini" now route through this provider chain.)
+- **Removed mock-only learner pages** (Practice Session, Coding, Resume, Progress[old],
+  Tech Interface) and their nav entries; Dashboard rebuilt with real data; AI Teacher
+  reduced to the working chat. No fake/placeholder stats anywhere.
+
+### Added (earlier)
+- Structured lesson generation pipeline: on admin "Generate", the system loads
+  the lesson + YAML source, generates 4 sections (main explanation, practical
+  example, key principles, summary) each through an AI review/improve loop
+  (score < 7 → regenerate, max 2 rounds), then generates exercises
+  (3 MCQ + 2 fill-in-the-blank + 2 calculation). Runs as a background task with
+  `generation_status` (pending/generating/generated/failed). New `LessonSection`
+  and `Exercise` tables; lessons gain `topic` and `level` (basic/intermediate/
+  advanced). Endpoints: `POST /admin/content/{id}/generate`,
+  `GET /admin/content/{id}/full`. Works without an AI key via deterministic
+  fallback content.
+- Role-based access control: `role` (user/admin) on the user model and a
+  `require_admin` dependency.
+- Learning-content data model: Technology → Framework → ContentItem.
+- Admin content APIs under `/api/v1/admin` (technology, framework, and content
+  CRUD; JSON-paste and `.json` file-upload ingestion; AI optimize; publish).
+- Content ingestion service that converts JSON source to YAML for storage.
+- `GeminiService.optimize_content` for AI-assisted content optimization.
+- Public learner content APIs under `/api/v1/content` (published content only).
+- Admin bootstrap via `ADMIN_EMAIL` / `ADMIN_PASSWORD` seeded on startup.
+- Admin portal frontend at `/admin` (role-guarded): technology and framework
+  management, content ingestion (JSON paste + `.json` upload, with topic + level),
+  and a lesson detail view with a **Generate with AI** action, live status polling
+  (generating → generated), rendered sections (Markdown) with AI scores, exercises,
+  and publish. Admin link surfaces in the learner sidebar for admin accounts.
+- Learner Library at `/learn`: browse technologies → frameworks → published
+  lessons, and a lesson viewer that renders sections and interactive exercises
+  (clickable MCQ, fill-in-the-blank check, reveal solutions). `react-markdown`
+  used for lesson rendering.
+
+### Planned
+- LLM "optimize" pass to enrich hand-authored pool lessons once provider quota allows.
+- In-app contribution flow (submit lessons → pool) on top of the file/git workflow.
+- Spaced-repetition review queue and full-text/semantic search across lessons.
+
+## [0.1.0] - 2026-06-05
+
+### Added
+- FastAPI backend with JWT authentication (access + refresh token issuance).
+- Authenticated user profile read/update endpoints.
+- Role-based AI chat sessions backed by Google Gemini with persisted history.
+- Personalized roadmap generation via Gemini, with deterministic fallback
+  roadmaps for Python, Django, and FastAPI roles.
+- Next.js 15 / React 19 frontend: landing, auth, onboarding, dashboard,
+  chat, coding, roadmap, progress, resume, and practice-session pages.
+- Docker Compose orchestration for PostgreSQL, Redis, backend, and frontend.
+- Pytest coverage for core auth, user, and chat flows.
+- Project documentation set under `docs/` (PRD, SRS, architecture, database,
+  API, roadmap, user stories, folder structure).
+- Proprietary license, contribution guide, security policy, and CI workflow.
+
+[Unreleased]: https://example.com/praxis924/compare/v0.1.0...HEAD
+[0.1.0]: https://example.com/praxis924/releases/tag/v0.1.0

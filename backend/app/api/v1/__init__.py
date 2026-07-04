@@ -1,0 +1,21 @@
+from fastapi import APIRouter
+from app.api.v1.auth import router as auth_router
+from app.api.v1.users import router as users_router
+from app.api.v1.chat import router as chat_router
+from app.api.v1.roadmap import router as roadmap_router
+from app.api.v1.admin import router as admin_router
+from app.api.v1.content import router as content_router
+from app.api.v1.interview import router as interview_router
+from app.api.v1.progress import router as progress_router
+from app.api.v1.contributions import router as contributions_router
+
+api_router = APIRouter()
+api_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
+api_router.include_router(users_router, prefix="/users", tags=["Users"])
+api_router.include_router(chat_router, prefix="/chat", tags=["Chat"])
+api_router.include_router(roadmap_router, prefix="/roadmap", tags=["Roadmap"])
+api_router.include_router(admin_router, prefix="/admin", tags=["Admin"])
+api_router.include_router(content_router, prefix="/content", tags=["Content"])
+api_router.include_router(interview_router, prefix="/interview", tags=["Interview"])
+api_router.include_router(progress_router, prefix="/progress", tags=["Progress"])
+api_router.include_router(contributions_router, prefix="/contributions", tags=["Contributions"])

@@ -1,0 +1,68 @@
+topic: Role, persona & formatting
+level: basic
+exercises:
+- type: mcq
+  question: What is the primary goal of Prompt & Context Engineering in AI development?
+  options:
+  - To improve model accuracy
+  - To enhance user experience through tone and output structure
+  - To increase computational efficiency
+  answer: To enhance user experience through tone and output structure
+  solution: Prompt & Context Engineering focuses on shaping the tone and output structure
+    of AI models to better align with user needs and preferences, ultimately enhancing
+    the overall user experience.
+- type: mcq
+  question: Which of the following is a key aspect of Shaping tone in AI output?
+  options:
+  - Syntax and grammar
+  - Semantic meaning and context
+  - Emotional resonance and personality
+  answer: Emotional resonance and personality
+  solution: Shaping tone in AI output involves considering the emotional resonance
+    and personality that the model's responses should convey, in order to create a
+    more engaging and relatable user experience.
+- type: mcq
+  question: What is the role of formatting in AI output structure?
+  options:
+  - To convey complex information in a clear and organized manner
+  - To add visual appeal and aesthetics
+  - To improve model performance and accuracy
+  answer: To convey complex information in a clear and organized manner
+  solution: Formatting plays a crucial role in AI output structure by enabling the
+    clear and organized presentation of complex information, making it easier for
+    users to understand and interact with the model's responses.
+- type: fill_blank
+  question: To effectively shape the tone and output structure of a response, it is
+    essential to consider the role and _______________________ of the intended user.
+  options: []
+  answer: persona
+  solution: Understanding the role and persona of the intended user helps in crafting
+    a response that resonates with them and meets their needs.
+- type: fill_blank
+  question: The process of _______________________ engineering involves designing
+    and optimizing the tone and structure of a response to achieve a specific goal
+    or outcome.
+  options: []
+  answer: prompt and context
+  solution: Prompt and context engineering is a crucial aspect of AI engineering,
+    as it enables developers to create more effective and engaging interactions between
+    humans and machines.
+- type: calculation
+  question: Calculate the total number of words in a text where there are 5 paragraphs,
+    each containing 15 sentences with an average of 20 words per sentence.
+  options: []
+  answer: '1500'
+  solution: 'To calculate the total number of words, first find the total number of
+    sentences: 5 paragraphs * 15 sentences/paragraph = 75 sentences. Then, multiply
+    by the average number of words per sentence: 75 sentences * 20 words/sentence
+    = 1500 words.'
+- type: calculation
+  question: Determine the character count in a document with 10 sections, each section
+    having 8 paragraphs with an average of 50 words per paragraph and 5 characters
+    per word.
+  options: []
+  answer: '20000'
+  solution: 'First, calculate the total number of paragraphs: 10 sections * 8 paragraphs/section
+    = 80 paragraphs. Then, find the total number of words: 80 paragraphs * 50 words/paragraph
+    = 4000 words. Finally, calculate the total character count: 4000 words * 5 characters/word
+    = 20000 characters.'

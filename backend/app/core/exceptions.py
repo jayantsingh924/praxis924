@@ -1,0 +1,38 @@
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+class AppException(Exception):
+    def __init__(self, code: str, message: str, status_code: int = 400):
+        self.code = code
+        self.message = message
+        self.status_code = status_code
+        super().__init__(message)
+
+class ResourceNotFoundError(AppException):
+    def __init__(self, message: str = "Requested resource not found"):
+        super().__init__("RESOURCE_NOT_FOUND", message, status_code=404)
+
+class AuthenticationError(AppException):
+    def __init__(self, message: str = "Invalid credentials or token expired"):
+        super().__init__("UNAUTHORIZED", message, status_code=401)
+
+class AuthorizationError(AppException):
+    def __init__(self, message: str = "You do not have permission to perform this action"):
+        super().__init__("FORBIDDEN", message, status_code=403)
+
+class ValidationError(AppException):
+    def __init__(self, message: str = "Invalid request payload"):
+        super().__init__("VALIDATION_ERROR", message, status_code=422)
+
+def register_exception_handlers(app: FastAPI):
+    @app.exception_handler(AppException)
+    async def app_exception_handler(request: Request, exc: AppException):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": {
+                    "code": exc.code,
+                    "message": exc.message
+                }
+            }
+        )

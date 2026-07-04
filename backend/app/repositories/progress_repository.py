@@ -1,0 +1,181 @@
+# Praxis924 — learner progress data access (completion, attempts, summary).
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+
+from datetime import datetime, timedelta, date
+from uuid import UUID
+from typing import Optional
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule, SPACED_INTERVALS
+from app.models.content import ContentItem, ContentStatus
+
+
+class ProgressRepository:
+    def get_lesson(self, db: Session, user_id: UUID, lesson_id: UUID) -> Optional[LessonProgress]:
+        return (
+            db.query(LessonProgress)
+            .filter(LessonProgress.user_id == user_id, LessonProgress.lesson_id == lesson_id)
+            .first()
+        )
+
+    def set_lesson_complete(self, db: Session, user_id: UUID, lesson_id: UUID, completed: bool) -> LessonProgress:
+        row = self.get_lesson(db, user_id, lesson_id)
+        now = datetime.utcnow()
+        if not row:
+            row = LessonProgress(
+                user_id=user_id, lesson_id=lesson_id,
+                completed=completed, completed_at=now if completed else None,
+            )
+            db.add(row)
+        else:
+            row.completed = completed
+            row.completed_at = now if completed else None
+        db.commit()
+        db.refresh(row)
+        # Auto-schedule the first spaced-repetition review when completing a lesson.
+        if completed:
+            self._ensure_review_schedule(db, user_id, lesson_id, reset=False)
+        return row
+
+    def _ensure_review_schedule(self, db: Session, user_id: UUID, lesson_id: UUID, reset: bool = False):
+        """Create a ReviewSchedule entry (or leave existing untouched unless reset=True)."""
+        existing = db.query(ReviewSchedule).filter(
+            ReviewSchedule.user_id == user_id, ReviewSchedule.lesson_id == lesson_id
+        ).first()
+        if existing and not reset:
+            return existing
+        next_date = date.today() + timedelta(days=SPACED_INTERVALS[0])
+        if not existing:
+            entry = ReviewSchedule(
+                user_id=user_id, lesson_id=lesson_id,
+                interval_index=0, next_review_date=next_date,
+            )
+            db.add(entry)
+        else:
+            existing.interval_index = 0
+            existing.next_review_date = next_date
+            existing.last_reviewed_at = None
+        db.commit()
+
+    def set_challenge_passed(self, db: Session, user_id: UUID, lesson_id: UUID) -> LessonProgress:
+        row = self.get_lesson(db, user_id, lesson_id)
+        if not row:
+            row = LessonProgress(user_id=user_id, lesson_id=lesson_id, completed=False, challenge_passed=True)
+            db.add(row)
+        else:
+            row.challenge_passed = True
+        db.commit()
+        db.refresh(row)
+        return row
+
+    def completed_lesson_ids(self, db: Session, user_id: UUID) -> list[str]:
+        rows = (
+            db.query(LessonProgress.lesson_id)
+            .filter(LessonProgress.user_id == user_id, LessonProgress.completed.is_(True))
+            .all()
+        )
+        return [str(r[0]) for r in rows]
+
+    def record_attempt(self, db: Session, *, user_id: UUID, exercise_id: UUID,
+                       lesson_id: Optional[UUID], is_correct: bool, answer: Optional[str]) -> ExerciseAttempt:
+        att = ExerciseAttempt(
+            user_id=user_id, exercise_id=exercise_id, lesson_id=lesson_id,
+            is_correct=is_correct, answer=answer,
+        )
+        db.add(att)
+        db.commit()
+        db.refresh(att)
+        return att
+
+    def summary(self, db: Session, user_id: UUID) -> dict:
+        completed = (
+            db.query(func.count(LessonProgress.id))
+            .filter(LessonProgress.user_id == user_id, LessonProgress.completed.is_(True))
+            .scalar() or 0
+        )
+        total = (
+            db.query(func.count(ContentItem.id))
+            .filter(ContentItem.status == ContentStatus.published)
+            .scalar() or 0
+        )
+        attempts = db.query(ExerciseAttempt).filter(ExerciseAttempt.user_id == user_id).all()
+        total_attempts = len(attempts)
+        correct = sum(1 for a in attempts if a.is_correct)
+
+        # Activity days = any day with a completion or an attempt.
+        days = set()
+        for (ts,) in (
+            db.query(LessonProgress.completed_at)
+            .filter(LessonProgress.user_id == user_id, LessonProgress.completed_at.isnot(None))
+            .all()
+        ):
+            if ts:
+                days.add(ts.date())
+        for a in attempts:
+            if a.created_at:
+                days.add(a.created_at.date())
+
+        return {
+            "lessons_completed": completed,
+            "lessons_total": total,
+            "completion_pct": round(100 * completed / total) if total else 0,
+            "exercises_attempted": total_attempts,
+            "exercises_correct": correct,
+            "accuracy_pct": round(100 * correct / total_attempts) if total_attempts else 0,
+            "active_days": len(days),
+            "streak_days": self._streak(days),
+        }
+
+    def get_review_queue(self, db: Session, user_id: UUID) -> list:
+        """Return (ReviewSchedule, ContentItem) pairs due today or overdue."""
+        today = date.today()
+        return (
+            db.query(ReviewSchedule, ContentItem)
+            .join(ContentItem, ReviewSchedule.lesson_id == ContentItem.id)
+            .filter(
+                ReviewSchedule.user_id == user_id,
+                ReviewSchedule.next_review_date <= today,
+                ContentItem.status == ContentStatus.published,
+            )
+            .order_by(ReviewSchedule.next_review_date)
+            .all()
+        )
+
+    def mark_reviewed(self, db: Session, user_id: UUID, lesson_id: UUID, remembered: bool) -> ReviewSchedule:
+        """Advance or reset the spaced-repetition schedule for one lesson."""
+        row = db.query(ReviewSchedule).filter(
+            ReviewSchedule.user_id == user_id, ReviewSchedule.lesson_id == lesson_id
+        ).first()
+        if not row:
+            row = ReviewSchedule(user_id=user_id, lesson_id=lesson_id, interval_index=0)
+            db.add(row)
+        new_idx = min(row.interval_index + 1, len(SPACED_INTERVALS) - 1) if remembered else 0
+        row.interval_index = new_idx
+        row.next_review_date = date.today() + timedelta(days=SPACED_INTERVALS[new_idx])
+        row.last_reviewed_at = datetime.utcnow()
+        db.commit()
+        db.refresh(row)
+        return row
+
+    @staticmethod
+    def _streak(days: set) -> int:
+        """Consecutive days of activity ending today (or yesterday)."""
+        if not days:
+            return 0
+        today = datetime.utcnow().date()
+        if today in days:
+            cur = today
+        elif (today - timedelta(days=1)) in days:
+            cur = today - timedelta(days=1)
+        else:
+            return 0
+        count = 0
+        while cur in days:
+            count += 1
+            cur -= timedelta(days=1)
+        return count
+
+
+progress_repository = ProgressRepository()

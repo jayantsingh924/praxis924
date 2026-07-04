@@ -1,0 +1,41 @@
+topic: FastAPI
+level: advanced
+exercises:
+- type: mcq
+  question: In the OAuth2 password flow with JWT, how does a client send its token
+    on subsequent requests?
+  options:
+  - As a query parameter ?token=
+  - In a cookie named jwt only
+  - In the Authorization header as "Bearer <token>"
+  - In the request body
+  answer: In the Authorization header as "Bearer <token>"
+  solution: Clients send the JWT in the Authorization header using the Bearer scheme;
+    OAuth2PasswordBearer extracts it.
+- type: mcq
+  question: What is the role of a `get_current_user` dependency?
+  options:
+  - To create new users
+  - To decode and verify the JWT and gate protected routes
+  - To hash passwords
+  - To generate API docs
+  answer: To decode and verify the JWT and gate protected routes
+  solution: get_current_user decodes/validates the token, loads the user, raises 401
+    if invalid, and is added via Depends to protect endpoints.
+- type: mcq
+  question: How should passwords be stored?
+  options:
+  - In plaintext for easy lookup
+  - Hashed with a strong algorithm like bcrypt
+  - Base64-encoded
+  - In the JWT payload
+  answer: Hashed with a strong algorithm like bcrypt
+  solution: Never store plaintext passwords; hash them (e.g. bcrypt via passlib) and
+    compare hashes.
+- type: fill_blank
+  question: FastAPI's OAuth2__________ dependency extracts the bearer token and powers
+    the Authorize button in /docs.
+  options: []
+  answer: PasswordBearer
+  solution: OAuth2PasswordBearer extracts the Authorization bearer token and integrates
+    with the interactive docs.

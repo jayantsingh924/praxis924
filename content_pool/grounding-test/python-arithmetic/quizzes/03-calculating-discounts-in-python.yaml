@@ -1,0 +1,67 @@
+topic: arithmetic operators, discounts
+level: basic
+exercises:
+- type: mcq
+  question: What arithmetic operator is used to calculate the discount amount in the
+    given example?
+  options:
+  - '*'
+  - /
+  - +
+  - '-'
+  answer: '*'
+  solution: The discount amount is calculated by multiplying the original price by
+    the discount rate, so the multiplication operator (*) is used.
+- type: mcq
+  question: What is the discounted price of a product with an original price of $100
+    and a 20% discount?
+  options:
+  - $80
+  - $90
+  - $95
+  - $85
+  answer: $80
+  solution: 'To find the discounted price, first calculate the discount amount: $100
+    * 0.20 = $20. Then subtract the discount amount from the original price: $100
+    - $20 = $80.'
+- type: mcq
+  question: What operator is used to find the final price after applying a discount
+    to the original price of a product?
+  options:
+  - +
+  - '-'
+  - '*'
+  - /
+  answer: '-'
+  solution: The final price, or discounted price, is found by subtracting the discount
+    amount from the original price, so the subtraction operator (-) is used.
+- type: fill_blank
+  question: To calculate the discount amount in a retail scenario, you would multiply
+    the original price by the _______________ rate.
+  options: []
+  answer: discount
+  solution: To find the discount amount, you multiply the original price by the discount
+    rate. For example, if the original price is $100 and the discount rate is 20%,
+    the discount amount is $100 * 0.20.
+- type: fill_blank
+  question: After determining the discount amount, you would use the _______________
+    operator to subtract it from the original price to find the discounted price.
+  options: []
+  answer: subtraction
+  solution: Subtraction is used to find the discounted price. For instance, if the
+    original price is $100 and the discount amount is $20, the discounted price is
+    $100 - $20 = $80.
+- type: calculation
+  question: A product originally priced at $80 is on sale with a 15% discount. What
+    is the discount amount?
+  options: []
+  answer: '12.00'
+  solution: 'To find the discount amount, multiply the original price by the discount
+    rate: $80 * 0.15 = $12.00'
+- type: calculation
+  question: If a product is originally priced at $120 and is discounted by 25%, what
+    is the discounted price?
+  options: []
+  answer: '90.00'
+  solution: 'First, calculate the discount amount: $120 * 0.25 = $30.00. Then, subtract
+    the discount amount from the original price: $120 - $30.00 = $90.00'

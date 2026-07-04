@@ -1,0 +1,62 @@
+topic: Basics
+level: basic
+exercises:
+- type: mcq
+  question: What is a key aspect of Python's file handling capabilities?
+  options:
+  - Complex APIs to read and write files
+  - Simple APIs to read, write, and manipulate files
+  - Limited support for file operations
+  - No support for file operations
+  answer: Simple APIs to read, write, and manipulate files
+  solution: Python provides simple APIs to read, write, and manipulate files, making
+    it easy to work with files in Python.
+- type: mcq
+  question: What programming paradigm does Python support?
+  options:
+  - Object-Oriented Programming only
+  - Functional Programming only
+  - Multi-paradigm language that supports Object-Oriented Programming
+  - None of the above
+  answer: Multi-paradigm language that supports Object-Oriented Programming
+  solution: Python is a multi-paradigm language that supports Object-Oriented Programming,
+    which focuses on modeling programs around classes and object instances.
+- type: mcq
+  question: What is a key feature of Python's syntax for data transformations and
+    anonymous functions?
+  options:
+  - Verbose syntax for data transformations and anonymous functions
+  - Elegant, concise syntax to transform data collections and declare short anonymous
+    functions
+  - Limited support for data transformations and anonymous functions
+  - No support for data transformations and anonymous functions
+  answer: Elegant, concise syntax to transform data collections and declare short
+    anonymous functions
+  solution: Python supports elegant, concise syntax to transform data collections
+    (Comprehensions) and declare short anonymous functions (Lambdas), making it easy
+    to work with data in Python.
+- type: fill_blank
+  question: Python provides simple APIs to read, write, and _______________________
+    files.
+  options: []
+  answer: manipulate
+  solution: Python's file handling capabilities include reading, writing, and manipulating
+    files, making it a versatile language for various applications.
+- type: fill_blank
+  question: Python supports elegant, concise syntax to transform data collections
+    using _______________________ and declare short anonymous functions using _______________________.
+  options: []
+  answer: Comprehensions, Lambdas
+  solution: Python's Comprehensions allow for efficient data transformation, while
+    Lambdas enable the creation of short, one-time use functions, promoting code readability
+    and simplicity.
+- type: calculation
+  question: What is 5 + 5 in Python?
+  options: []
+  answer: '10'
+  solution: 'In Python, the expression 5 + 5 is evaluated as follows: 5 + 5 = 10'
+- type: calculation
+  question: What is 10 * 2 in Python?
+  options: []
+  answer: '20'
+  solution: 'In Python, the expression 10 * 2 is evaluated as follows: 10 * 2 = 20'

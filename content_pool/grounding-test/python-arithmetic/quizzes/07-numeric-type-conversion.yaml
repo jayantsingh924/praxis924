@@ -1,0 +1,32 @@
+topic: Arithmetic
+level: basic
+exercises:
+- type: mcq
+  question: What does int(3.9) return?
+  options:
+  - '3'
+  - '4'
+  - '3.9'
+  - ValueError
+  answer: '3'
+  solution: int() truncates toward zero (drops the fractional part); it does not round.
+- type: mcq
+  question: What is the type of the result of 3 + 2.0?
+  options:
+  - float
+  - int
+  - str
+  - complex
+  answer: float
+  solution: Mixed int/float arithmetic promotes the int to float, so the result is
+    5.0 (float).
+- type: mcq
+  question: What happens when you run int('12a')?
+  options:
+  - It raises a ValueError
+  - It returns 12
+  - It returns '12a'
+  - It returns 0
+  answer: It raises a ValueError
+  solution: int() can only parse a valid integer string; '12a' is invalid and raises
+    ValueError.

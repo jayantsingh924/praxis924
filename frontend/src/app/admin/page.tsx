@@ -1,0 +1,259 @@
+/*
+ * Praxis924 — admin: Technologies management.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ */
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
+import { Plus, ChevronRight, Boxes, Download, Upload, Inbox, Sparkles } from "lucide-react"
+import { adminService, extractError, Technology, PoolScan } from "../../services/admin-service"
+
+export default function AdminTechnologiesPage() {
+  const router = useRouter()
+  const [items, setItems] = useState<Technology[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const [name, setName] = useState("")
+  const [description, setDescription] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [scan, setScan] = useState<PoolScan | null>(null)
+  const [importingDir, setImportingDir] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const refreshScan = async () => {
+    try {
+      setScan(await adminService.scanPool())
+    } catch {
+      setScan(null) // scan is best-effort; never block the page on it
+    }
+  }
+
+  const handleImportDir = async () => {
+    setImportingDir(true)
+    try {
+      const stats = await adminService.importPoolDir()
+      await load()
+      await refreshScan()
+      alert(`Imported from content pool: ${stats.lessons} lessons, ${stats.exercises} exercises (${stats.skipped} skipped).`)
+    } catch (err) {
+      setError(extractError(err, "Failed to import from content pool"))
+    } finally {
+      setImportingDir(false)
+    }
+  }
+
+  const handleImportPool = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) e.target.value = ""
+    if (!file) return
+    setImporting(true)
+    try {
+      const stats = await adminService.importPool(file)
+      await load()
+      await refreshScan()
+      alert(`Imported: ${stats.lessons} lessons, ${stats.exercises} exercises (${stats.skipped} skipped).`)
+    } catch (err) {
+      setError(extractError(err, "Failed to import content pool"))
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  const handleExportPool = async () => {
+    setExporting(true)
+    try {
+      const blob = await adminService.exportPool()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = "content_pool.zip"
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setError(extractError(err, "Failed to export content pool"))
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      setItems(await adminService.listTechnologies())
+      setError(null)
+    } catch (err) {
+      setError(extractError(err, "Failed to load technologies"))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    load()
+    refreshScan()
+  }, [])
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!name.trim()) return
+    setSaving(true)
+    try {
+      await adminService.createTechnology({ name: name.trim(), description: description.trim() || undefined })
+      setName("")
+      setDescription("")
+      await load()
+    } catch (err) {
+      setError(extractError(err, "Failed to create technology"))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-on-surface">Technologies</h1>
+          <p className="text-on-surface-variant text-sm mt-1">
+            Pick a technology to manage its frameworks and learning content.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <input ref={fileInputRef} type="file" accept=".zip" className="hidden" onChange={handleImportPool} />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={importing}
+            title="Import a content pool zip (from Export pool or another instance)"
+            className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-[#3a4a40]/30 text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all disabled:opacity-60 w-fit"
+          >
+            <Upload className="w-4 h-4" /> {importing ? "Importing…" : "Import pool"}
+          </button>
+          <button
+            onClick={handleExportPool}
+            disabled={exporting}
+            title="Export all published lessons as a shareable content pool (zip)"
+            className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-[#3a4a40]/30 text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all disabled:opacity-60 w-fit"
+          >
+            <Download className="w-4 h-4" /> {exporting ? "Exporting…" : "Export pool"}
+          </button>
+        </div>
+      </div>
+
+      {scan && scan.total_new > 0 && (
+        <div className="rounded-xl border border-primary/40 bg-primary/10 p-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex gap-3">
+              <Inbox className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold text-on-surface">
+                  {scan.total_new} new lesson{scan.total_new === 1 ? "" : "s"} waiting in the content pool
+                </p>
+                <p className="text-sm text-on-surface-variant mt-0.5">
+                  Files were dropped into <span className="font-mono text-xs">content_pool/</span>. Import them to
+                  create technologies, frameworks & draft lessons — then refine, arrange and publish.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {scan.frameworks
+                    .filter((f) => f.new > 0)
+                    .map((f) => (
+                      <span
+                        key={`${f.technology}/${f.framework}`}
+                        className="text-[11px] text-on-surface bg-[#0f1714] border border-[#3a4a40]/30 px-2 py-0.5 rounded"
+                        title={f.new_lessons.join(", ")}
+                      >
+                        {f.technology_name} › {f.framework_name}
+                        <span className="text-primary font-semibold"> +{f.new}</span>
+                      </span>
+                    ))}
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={handleImportDir}
+              disabled={importingDir}
+              className="h-10 px-4 inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60 w-fit shrink-0"
+            >
+              <Sparkles className="w-4 h-4" /> {importingDir ? "Importing…" : "Bring into workspace"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <form
+        onSubmit={handleCreate}
+        className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 flex flex-col md:flex-row gap-3 md:items-end"
+      >
+        <div className="flex-1 space-y-1.5">
+          <label className="text-xs uppercase tracking-wider text-on-surface-variant">Technology name</label>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Python"
+            className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+          />
+        </div>
+        <div className="flex-1 space-y-1.5">
+          <label className="text-xs uppercase tracking-wider text-on-surface-variant">Description (optional)</label>
+          <input
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Short summary"
+            className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={saving || !name.trim()}
+          className="h-11 px-5 inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60"
+        >
+          <Plus className="w-4 h-4" /> Add
+        </button>
+      </form>
+
+      {error && (
+        <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>
+      )}
+
+      {loading ? (
+        <p className="text-on-surface-variant text-sm">Loading…</p>
+      ) : items.length === 0 ? (
+        <div className="text-center py-16 text-on-surface-variant">
+          <Boxes className="w-10 h-10 mx-auto mb-3 opacity-50" />
+          No technologies yet. Add your first one above.
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => router.push(`/admin/technologies/${t.id}`)}
+              className="text-left bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 hover:border-primary/40 hover:bg-[#1d2a23] transition-all group"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-on-surface">{t.name}</h3>
+                <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors" />
+              </div>
+              <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">
+                {t.description || "No description"}
+              </p>
+              <div className="mt-3 flex items-center gap-2">
+                <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
+                  {t.slug}
+                </span>
+                {!t.is_active && (
+                  <span className="text-[10px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded">inactive</span>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

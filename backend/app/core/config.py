@@ -1,0 +1,79 @@
+from typing import List
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# The insecure dev default — rejected when ENV=production.
+_INSECURE_SECRET_KEY = "supersecret_default_key_change_in_production_100k_users_key"
+
+class Settings(BaseSettings):
+    PROJECT_NAME: str = "Praxis924"
+    API_V1_STR: str = "/api/v1"
+    ENV: str = "development"
+    
+    # Security
+    SECRET_KEY: str = "supersecret_default_key_change_in_production_100k_users_key"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    
+    # Databases
+    DATABASE_URL: str = "postgresql+psycopg://postgres:postgrespassword123@db:5432/praxis924"
+    REDIS_URL: str = "redis://redis:6379/0"
+
+    # DBOS (durable workflow engine for content generation).
+    # System DB lives on the same Postgres server, in its own database.
+    DBOS_SYSTEM_DATABASE_URL: str = "postgresql://postgres:postgrespassword123@db:5432/praxis924_dbos_sys"
+    DBOS_CONDUCTOR_KEY: str = ""        # optional: connect to the DBOS Conductor dashboard
+    GENERATION_CONCURRENCY: int = 1     # lessons generated in parallel (1 = respect LLM rate limits)
+    
+    # CORS Origins
+    BACKEND_CORS_ORIGINS: List[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+    
+    # AI Services
+    # Generation provider priority: Groq -> Gemini -> Hugging Face (first one with a key wins).
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.0-flash"
+    HF_TOKEN: str = ""
+    HF_MODEL: str = "Qwen/Qwen2.5-72B-Instruct"
+    # Embeddings (for dataset grounding / RAG) — always via Hugging Face.
+    EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+    EMBED_DIM: int = 384
+    MAX_INDEX_CHUNKS: int = 500   # cap chunks indexed per dataset (MVP)
+
+    # Optional: a content-pool directory to auto-import on startup (idempotent).
+    # Leave empty to disable. Mount a pool + set this to seed an instance from files.
+    SEED_POOL_DIR: str = ""
+
+    # Admin bootstrap (an admin user is seeded on startup when both are set)
+    ADMIN_EMAIL: str = ""
+    ADMIN_PASSWORD: str = ""
+    ADMIN_FULL_NAME: str = "Platform Admin"
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore"
+    )
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENV.lower() in {"production", "prod"}
+
+    @model_validator(mode="after")
+    def _enforce_production_safety(self) -> "Settings":
+        """Refuse to boot with insecure defaults in production."""
+        if self.is_production:
+            if self.SECRET_KEY == _INSECURE_SECRET_KEY or len(self.SECRET_KEY) < 32:
+                raise ValueError(
+                    "SECRET_KEY must be set to a strong, unique value (>=32 chars) "
+                    "when ENV=production. Generate one with "
+                    "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
+                )
+        return self
+
+settings = Settings()

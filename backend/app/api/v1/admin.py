@@ -1,0 +1,674 @@
+# Praxis924 — admin content-management API.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+
+from uuid import UUID
+from fastapi import APIRouter, Depends, UploadFile, File, Form, BackgroundTasks, HTTPException, status
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.exceptions import ResourceNotFoundError, ValidationError
+from app.api.deps import require_admin
+from app.models.user import User
+from app.models.content import (
+    ContentStatus, GenerationStatus, DataSource, DataSourceStatus,
+    ContentItem, GenerationRun,
+)
+from app.repositories.content_repository import content_repository
+from app.services.content_ingestion import ingest_source
+from app.services.llm_service import llm_service
+from app.services.content_generation import create_syllabus, fill_lesson_gaps, LLMUnavailableError
+from app.services.generation_workflow import enqueue_lesson_generation
+from app.services.datasource_service import index_data_source
+from app.services.pool_service import (
+    build_pool_zip, import_pool, scan_pool_dir, default_pool_dir, POOL_DIRNAME,
+)
+from app.schemas.content import (
+    TechnologyCreate, TechnologyUpdate, TechnologyOut,
+    FrameworkCreate, FrameworkUpdate, FrameworkOut,
+    ContentCreate, ContentUpdate, ContentOut, ContentSummaryOut, LessonDetailOut,
+    SyllabusRequest, DataSourceOut, GenerationRunOut, ReorderRequest, ArrangeResponse,
+    SectionUpdate, LessonSectionOut, ExerciseCreate, ExerciseUpdate, ExerciseOut,
+    ExerciseReorderRequest,
+)
+
+router = APIRouter()
+
+
+# ============================== Content Pool =============================
+@router.get("/pool/export")
+def export_pool(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Export all published lessons as a DevPedia-compatible content pool (zip of
+    Markdown + quiz YAML). Unzip into the repo root to get/update content_pool/."""
+    data = build_pool_zip(db)
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="content_pool.zip"'},
+    )
+
+
+@router.post("/pool/import", status_code=status.HTTP_201_CREATED)
+async def import_pool_zip(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Import a content-pool zip (as produced by Export pool / another instance).
+    Idempotent: existing lessons (by slug) are skipped. Returns import counts."""
+    import io as _io
+    import os as _os
+    import tempfile
+    import zipfile
+
+    raw = await file.read()
+    if not raw:
+        raise ValidationError("Uploaded file is empty")
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            with zipfile.ZipFile(_io.BytesIO(raw)) as z:
+                z.extractall(tmp)
+        except zipfile.BadZipFile:
+            raise ValidationError("Not a valid zip file")
+        root = _os.path.join(tmp, POOL_DIRNAME)
+        if not _os.path.isdir(root):
+            root = tmp
+        return import_pool(db, root)
+
+
+@router.get("/pool/scan")
+def scan_pool(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Inspect the on-disk content_pool folder (mounted into the backend) and report
+    which lessons are new vs already imported. Drives the admin "pending content"
+    notification — drop files into content_pool/ and they show up here."""
+    return scan_pool_dir(db)
+
+
+@router.post("/pool/import-dir", status_code=status.HTTP_201_CREATED)
+def import_pool_dir(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Import the on-disk content_pool folder (the same one /pool/scan reports on).
+    Idempotent: lessons whose slug already exists are skipped. Returns import counts."""
+    return import_pool(db, default_pool_dir())
+
+
+@router.post("/pool/optimize-all")
+def optimize_pool_lessons(
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Batch-optimize all draft/unoptimized lessons that have raw_content.
+
+    Runs as a background task so the request returns immediately. Lessons that
+    already have optimized_content (or no raw_content) are skipped. Progress can
+    be checked by polling GET /admin/content or the individual lesson endpoint."""
+    from app.models.content import ContentStatus as CS
+    candidates = (
+        db.query(ContentItem)
+        .filter(
+            ContentItem.raw_content.isnot(None),
+            ContentItem.optimized_content.is_(None),
+            ContentItem.status.in_([CS.draft, CS.optimized]),
+        )
+        .all()
+    )
+
+    def _run_batch(ids):
+        """Run optimize synchronously per lesson inside the background task."""
+        import logging as _log
+        _logger = _log.getLogger("Praxis924.OptimizeBatch")
+        from app.core.database import SessionLocal as _SL
+        _db = _SL()
+        ok = failed = 0
+        try:
+            for lesson_id in ids:
+                item = _db.query(ContentItem).filter(ContentItem.id == lesson_id).first()
+                if not item or not item.raw_content:
+                    continue
+                try:
+                    fw = content_repository.get_framework(_db, item.framework_id)
+                    tech = content_repository.get_technology(_db, fw.technology_id) if fw else None
+                    optimized = llm_service.optimize_content(
+                        item.raw_content,
+                        technology=tech.name if tech else "",
+                        framework=fw.name if fw else "",
+                        title=item.title,
+                    )
+                    if optimized:
+                        content_repository.update_content(
+                            _db, item,
+                            {"optimized_content": optimized, "status": ContentStatus.optimized,
+                             "version": item.version + 1},
+                        )
+                        ok += 1
+                except Exception as exc:
+                    _logger.warning("Optimize failed for %s: %s", lesson_id, exc)
+                    failed += 1
+        finally:
+            _db.close()
+        _logger.info("Batch optimize done: %s ok, %s failed", ok, failed)
+
+    lesson_ids = [c.id for c in candidates]
+    background_tasks.add_task(_run_batch, lesson_ids)
+    return {"queued": len(lesson_ids)}
+
+
+# ============================== Technologies ==============================
+@router.post("/technologies", response_model=TechnologyOut, status_code=status.HTTP_201_CREATED)
+def create_technology(
+    payload: TechnologyCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    return content_repository.create_technology(db, data=payload.model_dump(exclude_none=True))
+
+
+@router.get("/technologies", response_model=list[TechnologyOut])
+def list_technologies(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    return content_repository.list_technologies(db)
+
+
+@router.get("/technologies/{tech_id}", response_model=TechnologyOut)
+def get_technology(tech_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    return tech
+
+
+@router.patch("/technologies/{tech_id}", response_model=TechnologyOut)
+def update_technology(
+    tech_id: UUID,
+    payload: TechnologyUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    return content_repository.update_technology(db, tech, payload.model_dump(exclude_unset=True))
+
+
+@router.delete("/technologies/{tech_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_technology(tech_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    content_repository.delete_technology(db, tech)
+
+
+# =============================== Frameworks ===============================
+@router.post(
+    "/technologies/{tech_id}/frameworks",
+    response_model=FrameworkOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_framework(
+    tech_id: UUID,
+    payload: FrameworkCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    return content_repository.create_framework(
+        db, technology_id=tech_id, data=payload.model_dump(exclude_none=True)
+    )
+
+
+@router.get("/technologies/{tech_id}/frameworks", response_model=list[FrameworkOut])
+def list_frameworks(tech_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    return content_repository.list_frameworks(db, tech_id)
+
+
+@router.get("/frameworks/{fw_id}", response_model=FrameworkOut)
+def get_framework(fw_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    return fw
+
+
+@router.patch("/frameworks/{fw_id}", response_model=FrameworkOut)
+def update_framework(
+    fw_id: UUID,
+    payload: FrameworkUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    return content_repository.update_framework(db, fw, payload.model_dump(exclude_unset=True))
+
+
+@router.delete("/frameworks/{fw_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_framework(fw_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    content_repository.delete_framework(db, fw)
+
+
+# ============================== Data Sources =============================
+@router.post(
+    "/frameworks/{fw_id}/datasource",
+    response_model=DataSourceOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_datasource(
+    fw_id: UUID,
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    name: str | None = Form(None),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Upload a JSON dataset to ground this framework's lessons. Indexed in the background
+    (chunked + embedded into pgvector)."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise ValidationError("Uploaded file is empty")
+    ds = DataSource(
+        framework_id=fw_id,
+        name=(name or file.filename or "dataset").strip(),
+        status=DataSourceStatus.pending,
+    )
+    db.add(ds)
+    db.commit()
+    db.refresh(ds)
+    background_tasks.add_task(index_data_source, ds.id, raw_bytes)
+    return ds
+
+
+@router.get("/frameworks/{fw_id}/datasources", response_model=list[DataSourceOut])
+def list_datasources(fw_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    return (
+        db.query(DataSource)
+        .filter(DataSource.framework_id == fw_id)
+        .order_by(DataSource.created_at.desc())
+        .all()
+    )
+
+
+@router.delete("/datasources/{ds_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_datasource(ds_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    ds = db.query(DataSource).filter(DataSource.id == ds_id).first()
+    if not ds:
+        raise ResourceNotFoundError("Data source not found")
+    db.delete(ds)
+    db.commit()
+
+
+# =============================== Syllabus ================================
+@router.post(
+    "/frameworks/{fw_id}/syllabus",
+    response_model=list[ContentSummaryOut],
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_syllabus(
+    fw_id: UUID,
+    payload: SyllabusRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Generate an ordered course outline (basics → advanced) and create lesson
+    drafts under this framework. Content for each lesson is generated separately."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    subject = (payload.subject or fw.name or "").strip()
+    if not subject:
+        raise ValidationError("A subject is required to generate a syllabus")
+    return create_syllabus(db, fw, subject, payload.notes or "")
+
+
+@router.post("/frameworks/{fw_id}/generate-all", status_code=status.HTTP_202_ACCEPTED)
+def generate_all(
+    fw_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Durably enqueue a generation workflow for every not-yet-generated lesson in
+    the framework. Each runs as an independent DBOS workflow on the generation queue
+    (its concurrency limit serializes them to respect LLM rate limits)."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+
+    lessons = (
+        db.query(ContentItem)
+        .filter(
+            ContentItem.framework_id == fw_id,
+            ContentItem.generation_status.in_([GenerationStatus.pending, GenerationStatus.failed]),
+        )
+        .order_by(ContentItem.order_index)
+        .all()
+    )
+    for lesson in lessons:
+        enqueue_lesson_generation(db, lesson)
+    return {"status": "scheduled", "enqueued": len(lessons)}
+
+
+# ========================= Lesson ordering (manual + AI) =========================
+@router.patch("/frameworks/{fw_id}/content/reorder", response_model=list[ContentSummaryOut])
+def reorder_content(
+    fw_id: UUID,
+    payload: ReorderRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Persist a new top-to-bottom lesson order (manual drag-and-drop or applying an
+    AI arrangement). Sets order_index by position; returns the lessons in the new order."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    return content_repository.reorder_content(db, fw_id, payload.order)
+
+
+@router.post("/frameworks/{fw_id}/content/arrange", response_model=ArrangeResponse)
+def arrange_content(
+    fw_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Ask the AI to propose the best basics→advanced order for the framework's EXISTING
+    lessons. Does not persist — the admin previews and applies via the reorder endpoint."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    lessons = content_repository.list_content(db, fw_id)
+    catalog = [
+        {"id": str(l.id), "title": l.title, "topic": l.topic or "", "level": getattr(l.level, "value", l.level)}
+        for l in lessons
+    ]
+    result = llm_service.arrange_lessons(subject=fw.name, lessons=catalog)
+    return result
+
+
+# ============================== Content Items =============================
+def _create_content(db, *, framework_id, admin, title, slug, topic, level, summary, order_index, source):
+    content_format, raw_yaml = ingest_source(source)
+    data = {
+        "title": title,
+        "slug": slug,
+        "topic": topic,
+        "summary": summary,
+        "order_index": order_index or 0,
+        "content_format": content_format,
+        "raw_content": raw_yaml,
+        "status": ContentStatus.draft,
+        "created_by": admin.id,
+    }
+    if level:
+        data["level"] = level
+    return content_repository.create_content(db, framework_id=framework_id, data=data)
+
+
+@router.post(
+    "/frameworks/{fw_id}/content",
+    response_model=ContentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_content(
+    fw_id: UUID,
+    payload: ContentCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Create content by pasting JSON. The JSON `source` is converted to YAML and stored."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    return _create_content(
+        db, framework_id=fw_id, admin=admin,
+        title=payload.title, slug=payload.slug, topic=payload.topic, level=payload.level,
+        summary=payload.summary, order_index=payload.order_index, source=payload.source,
+    )
+
+
+@router.post(
+    "/frameworks/{fw_id}/content/upload",
+    response_model=ContentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_content(
+    fw_id: UUID,
+    file: UploadFile = File(...),
+    title: str | None = Form(None),
+    topic: str | None = Form(None),
+    level: str | None = Form(None),
+    summary: str | None = Form(None),
+    order_index: int = Form(0),
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Create content by uploading a .json file. Converted to YAML and stored."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise ValidationError("Uploaded file is empty")
+    resolved_title = title or (file.filename or "Untitled").rsplit(".", 1)[0]
+    return _create_content(
+        db, framework_id=fw_id, admin=admin,
+        title=resolved_title, slug=None, topic=topic, level=level,
+        summary=summary, order_index=order_index, source=raw_bytes,
+    )
+
+
+@router.get("/frameworks/{fw_id}/content", response_model=list[ContentSummaryOut])
+def list_content(fw_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    return content_repository.list_content(db, fw_id)
+
+
+@router.get("/content/{content_id}", response_model=ContentOut)
+def get_content(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    return item
+
+
+@router.get("/content/{content_id}/full", response_model=LessonDetailOut)
+def get_content_full(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Lesson with its generated sections and exercises."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    return item
+
+
+@router.patch("/content/{content_id}", response_model=ContentOut)
+def update_content(
+    content_id: UUID,
+    payload: ContentUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    return content_repository.update_content(db, item, payload.model_dump(exclude_unset=True))
+
+
+@router.delete("/content/{content_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_content(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    content_repository.delete_content(db, item)
+
+
+@router.post("/content/{content_id}/optimize", response_model=ContentOut)
+def optimize_content(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Run the AI optimizer over the raw content and store the result."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    if not item.raw_content:
+        raise ValidationError("This content item has no raw content to optimize")
+
+    fw = content_repository.get_framework(db, item.framework_id)
+    tech = content_repository.get_technology(db, fw.technology_id) if fw else None
+    optimized = llm_service.optimize_content(
+        item.raw_content,
+        technology=tech.name if tech else "",
+        framework=fw.name if fw else "",
+        title=item.title,
+    )
+    return content_repository.update_content(
+        db, item,
+        {"optimized_content": optimized, "status": ContentStatus.optimized, "version": item.version + 1},
+    )
+
+
+@router.post("/content/{content_id}/generate", response_model=ContentOut, status_code=status.HTTP_202_ACCEPTED)
+def generate_content(
+    content_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Trigger the structured lesson-generation pipeline as a durable DBOS workflow.
+
+    Generates 4 sections (with an AI review/improve loop) and exercises, then
+    sets generation_status = generated. The workflow is checkpointed to Postgres
+    and auto-resumes from its last completed step if the server restarts mid-run.
+    A GenerationRun row tracks the attempt; poll GET /content/{id} for status.
+    """
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    if item.generation_status == GenerationStatus.generating:
+        raise ValidationError("Generation is already in progress for this lesson")
+    if not item.raw_content:
+        raise ValidationError("This lesson has no source content to generate from")
+
+    # Create the GenerationRun and durably enqueue the workflow. The helper marks
+    # the lesson "generating" so the existing UI/polling reflects it immediately.
+    enqueue_lesson_generation(db, item)
+    db.refresh(item)
+    return item
+
+
+@router.get("/content/{content_id}/runs", response_model=list[GenerationRunOut])
+def list_generation_runs(
+    content_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Return the durable generation-run history for a lesson (newest first)."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    return (
+        db.query(GenerationRun)
+        .filter(GenerationRun.lesson_id == content_id)
+        .order_by(GenerationRun.queued_at.desc())
+        .all()
+    )
+
+
+@router.post("/content/{content_id}/publish", response_model=ContentOut)
+def publish_content(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Publish a generated lesson so learners can access it."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    if item.generation_status != GenerationStatus.generated and not item.optimized_content:
+        raise ValidationError("Generate the lesson before publishing")
+    return content_repository.update_content(db, item, {"status": ContentStatus.published})
+
+
+@router.post("/content/{content_id}/fill-gaps")
+def fill_gaps(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Token-frugal regenerate: synchronously generate ONLY the missing/empty sections
+    and exercise kinds (0 LLM calls if the lesson is already complete). Returns a summary
+    of what was filled vs kept."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    try:
+        return fill_lesson_gaps(db, content_id)
+    except LLMUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+# ===================== Section / exercise editing =====================
+@router.patch("/content/sections/{section_id}", response_model=LessonSectionOut)
+def update_section(
+    section_id: UUID,
+    payload: SectionUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Edit a generated section's Markdown (admin customization)."""
+    section = content_repository.get_section(db, section_id)
+    if not section:
+        raise ResourceNotFoundError("Section not found")
+    return content_repository.update_section(db, section, payload.model_dump(exclude_unset=True))
+
+
+@router.post(
+    "/content/{content_id}/exercises",
+    response_model=ExerciseOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_exercise(
+    content_id: UUID,
+    payload: ExerciseCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Add an exercise to a lesson."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    return content_repository.create_exercise(db, lesson_id=content_id, data=payload.model_dump())
+
+
+@router.patch("/content/exercises/{exercise_id}", response_model=ExerciseOut)
+def update_exercise(
+    exercise_id: UUID,
+    payload: ExerciseUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Edit an exercise (question, options, answer, solution, type, order)."""
+    ex = content_repository.get_exercise(db, exercise_id)
+    if not ex:
+        raise ResourceNotFoundError("Exercise not found")
+    return content_repository.update_exercise(db, ex, payload.model_dump(exclude_unset=True))
+
+
+@router.delete("/content/exercises/{exercise_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_exercise(exercise_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    ex = content_repository.get_exercise(db, exercise_id)
+    if not ex:
+        raise ResourceNotFoundError("Exercise not found")
+    content_repository.delete_exercise(db, ex)
+
+
+@router.patch("/content/{content_id}/exercises/reorder", response_model=list[ExerciseOut])
+def reorder_exercises(
+    content_id: UUID,
+    payload: ExerciseReorderRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Persist a new order for a lesson's exercises."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    return content_repository.reorder_exercises(db, content_id, payload.order)

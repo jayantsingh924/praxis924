@@ -1,0 +1,33 @@
+topic: Code Organization
+level: intermediate
+exercises:
+- type: mcq
+  question: What makes a directory a Python package (classic style)?
+  options:
+  - It contains an __init__.py file
+  - It contains a main.py file
+  - It is listed in requirements.txt
+  - Its name is capitalized
+  answer: It contains an __init__.py file
+  solution: An __init__.py marks a directory as a package so its modules import via
+    dotted paths.
+- type: mcq
+  question: What is the purpose of `if __name__ == '__main__':`?
+  options:
+  - Run code only when the file is executed directly, not when imported
+  - Define the program's only entry point class
+  - Import all submodules automatically
+  - Mark the module as private
+  answer: Run code only when the file is executed directly, not when imported
+  solution: __name__ is '__main__' only for the directly-run file, so the guarded
+    code is skipped on import.
+- type: mcq
+  question: Why avoid 'from module import *'?
+  options:
+  - It pollutes the namespace and hides where names come from
+  - It is slower at runtime
+  - It only works in packages
+  - It raises an ImportError
+  answer: It pollutes the namespace and hides where names come from
+  solution: Wildcard imports make code harder to read and can shadow existing names;
+    prefer explicit imports.

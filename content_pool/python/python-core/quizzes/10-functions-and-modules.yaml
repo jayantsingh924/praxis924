@@ -1,0 +1,63 @@
+topic: Functions
+level: intermediate
+exercises:
+- type: mcq
+  question: What keyword is used to define a function in Python?
+  options:
+  - def
+  - function
+  - lambda
+  - class
+  answer: def
+  solution: The `def` keyword is used to define a function in Python. This is followed
+    by the function name and parameters in parentheses.
+- type: mcq
+  question: What type of function can take any number of arguments but can only have
+    one expression?
+  options:
+  - Regular function
+  - Lambda function
+  - Nested function
+  - Closure
+  answer: Lambda function
+  solution: A lambda function is a small anonymous function defined with the `lambda`
+    keyword. It can take any number of arguments, but can only have one expression.
+- type: mcq
+  question: What is the term for a function that remembers and accesses variables
+    defined in its outer enclosing scope, even after the outer function has finished
+    executing?
+  options:
+  - Closure
+  - Lambda function
+  - Nested function
+  - Decorator
+  answer: Closure
+  solution: A closure is a nested function that remembers and accesses variables defined
+    in its outer enclosing scope, even after the outer function has finished executing.
+- type: fill_blank
+  question: To define a function in Python, you use the _______________________ keyword.
+  options: []
+  answer: def
+  solution: In Python, a function is defined using the def keyword.
+- type: fill_blank
+  question: A small anonymous function in Python is defined with the _______________________
+    keyword.
+  options: []
+  answer: lambda
+  solution: In Python, a small anonymous function is defined using the lambda keyword.
+- type: calculation
+  question: Write a function that calculates the area of a rectangle given its length
+    and width.
+  options: []
+  answer: "def calculate_area(length, width):\n    return length * width"
+  solution: To calculate the area of a rectangle, we multiply its length by its width.
+    We define a function `calculate_area` that takes two parameters, `length` and
+    `width`, and returns their product.
+- type: calculation
+  question: Create a lambda function that takes two numbers and returns their sum.
+  options: []
+  answer: 'sum_lambda = lambda x, y: x + y'
+  solution: A lambda function is a small anonymous function defined with the `lambda`
+    keyword. It can take any number of arguments, but can only have one expression.
+    In this case, we define a lambda function `sum_lambda` that takes two arguments
+    `x` and `y` and returns their sum.

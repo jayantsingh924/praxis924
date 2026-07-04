@@ -1,0 +1,63 @@
+topic: How this course works
+level: basic
+exercises:
+- type: mcq
+  question: What is the main objective of the Getting Started & Dev Setup module?
+  options:
+  - To learn advanced programming concepts
+  - To build a complete AI project
+  - To understand what you'll build and how to learn effectively
+  answer: To understand what you'll build and how to learn effectively
+  solution: The main objective of the Getting Started & Dev Setup module is to introduce
+    students to what they will be building throughout the course and provide guidance
+    on how to learn effectively.
+- type: mcq
+  question: What is the source of the draft for this course?
+  options:
+  - The AI Engineering curriculum
+  - The Data Science curriculum
+  - The Web Development curriculum
+  answer: The AI Engineering curriculum
+  solution: The draft for this course is seeded from the AI Engineering curriculum,
+    indicating that the course content is based on or inspired by this curriculum.
+- type: mcq
+  question: What is the next step after drafting the course content?
+  options:
+  - To start teaching the course
+  - To generate more course content
+  - To generate content next
+  answer: To generate content next
+  solution: The note mentions that the draft is seeded from the AI Engineering curriculum
+    and that the next step is to generate content next, indicating that the course
+    is still in the development phase.
+- type: fill_blank
+  question: In this course, you will learn how to effectively build and develop applications,
+    starting with the _______ module.
+  options: []
+  answer: Getting Started & Dev Setup
+  solution: The course begins with the Getting Started & Dev Setup module, which provides
+    an introduction to the course objectives and sets up the development environment.
+- type: fill_blank
+  question: The course content is seeded from the _______ curriculum, which provides
+    a foundation for the lessons and exercises.
+  options: []
+  answer: AI Engineering
+  solution: The course content is based on the AI Engineering curriculum, which serves
+    as a foundation for the topics and skills covered in the course.
+- type: calculation
+  question: If it takes 5 days to complete the Getting Started module and 3 days to
+    complete the Dev Setup module, how many total days will it take to complete both
+    modules?
+  options: []
+  answer: '8'
+  solution: To find the total number of days, add the days required for the Getting
+    Started module to the days required for the Dev Setup module. Total days = 5 days
+    + 3 days = 8 days.
+- type: calculation
+  question: If the course has 10 modules and you complete 2 modules per week, how
+    many weeks will it take to complete the entire course?
+  options: []
+  answer: '5'
+  solution: To find the total number of weeks, divide the total number of modules
+    by the number of modules completed per week. Total weeks = 10 modules / 2 modules
+    per week = 5 weeks.

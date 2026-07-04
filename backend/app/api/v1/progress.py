@@ -1,0 +1,101 @@
+# Praxis924 — learner progress API (lesson completion, exercise attempts, summary).
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+
+from uuid import UUID
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.api.deps import get_current_user
+from app.models.user import User
+from app.repositories.progress_repository import progress_repository
+from app.schemas.progress import (
+    LessonProgressOut, CompleteRequest, AttemptRequest, ProgressSummaryOut,
+    ReviewItemOut, ReviewRequest, ReviewResultOut,
+)
+
+router = APIRouter()
+
+
+@router.get("/summary", response_model=ProgressSummaryOut)
+def get_summary(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return progress_repository.summary(db, user.id)
+
+
+@router.get("/lessons/completed", response_model=list[str])
+def completed_lessons(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return progress_repository.completed_lesson_ids(db, user.id)
+
+
+@router.get("/lessons/{lesson_id}", response_model=LessonProgressOut)
+def get_lesson_progress(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    row = progress_repository.get_lesson(db, user.id, lesson_id)
+    if row:
+        return row
+    return LessonProgressOut(lesson_id=lesson_id, completed=False, challenge_passed=False)
+
+
+@router.post("/lessons/{lesson_id}/complete", response_model=LessonProgressOut)
+def set_complete(
+    lesson_id: UUID,
+    payload: CompleteRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    return progress_repository.set_lesson_complete(db, user.id, lesson_id, payload.completed)
+
+
+@router.post("/lessons/{lesson_id}/challenge-passed", response_model=LessonProgressOut)
+def set_challenge_passed(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return progress_repository.set_challenge_passed(db, user.id, lesson_id)
+
+
+@router.post("/exercises/{exercise_id}/attempt")
+def record_attempt(
+    exercise_id: UUID,
+    payload: AttemptRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    progress_repository.record_attempt(
+        db, user_id=user.id, exercise_id=exercise_id,
+        lesson_id=payload.lesson_id, is_correct=payload.is_correct, answer=payload.answer,
+    )
+    return {"ok": True}
+
+
+# ── Spaced-repetition review queue ────────────────────────────────────────────
+
+@router.get("/review-queue", response_model=list[ReviewItemOut])
+def get_review_queue(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Lessons due for review today (or overdue), ordered by due date."""
+    rows = progress_repository.get_review_queue(db, user.id)
+    return [
+        ReviewItemOut(
+            lesson_id=sched.lesson_id,
+            lesson_title=item.title,
+            lesson_slug=item.slug,
+            next_review_date=sched.next_review_date,
+            interval_index=sched.interval_index,
+            last_reviewed_at=sched.last_reviewed_at,
+        )
+        for sched, item in rows
+    ]
+
+
+@router.post("/lessons/{lesson_id}/review", response_model=ReviewResultOut)
+def mark_reviewed(
+    lesson_id: UUID,
+    payload: ReviewRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Mark a lesson as reviewed. Pass remembered=true to advance the interval,
+    false to reset to day-1 (forgot it)."""
+    row = progress_repository.mark_reviewed(db, user.id, lesson_id, payload.remembered)
+    return ReviewResultOut(
+        lesson_id=row.lesson_id,
+        interval_index=row.interval_index,
+        next_review_date=row.next_review_date,
+        last_reviewed_at=row.last_reviewed_at,
+    )

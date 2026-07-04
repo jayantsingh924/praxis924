@@ -1,0 +1,51 @@
+# Praxis924 frontend — production image.
+# Builds the Next.js app and ships the standalone server bundle on a slim,
+# non-root runtime with a container healthcheck.
+
+# ---- deps: install node_modules from the lockfile (cached layer) -------------
+FROM node:20-alpine AS deps
+
+WORKDIR /app
+
+# .npmrc carries legacy-peer-deps=true for the React 19 peers.
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
+
+# ---- builder: compile the Next.js standalone output --------------------------
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN npm run build
+
+# ---- runner: minimal runtime with only the standalone server -----------------
+FROM node:20-alpine AS runner
+
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+
+RUN apk add --no-cache curl \
+    && addgroup -g 10001 -S nodejs \
+    && adduser -S -u 10001 -G nodejs nextjs
+
+# Standalone output bundles a minimal node_modules + server.js.
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+
+USER nextjs
+
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -fsS http://localhost:3000/ || exit 1
+
+CMD ["node", "server.js"]

@@ -1,0 +1,71 @@
+topic: Function calling / tool use
+level: intermediate
+exercises:
+- type: mcq
+  question: What is the primary purpose of using JSON-schema definitions for tools?
+  options:
+  - To define the structure of tool inputs and outputs
+  - To create a new tool from scratch
+  - To modify an existing tool's functionality
+  - To integrate multiple tools into a single workflow
+  answer: To define the structure of tool inputs and outputs
+  solution: JSON-schema definitions are used to specify the expected format of tool
+    inputs and outputs, ensuring that data is properly structured and validated.
+- type: mcq
+  question: How do JSON-schema definitions benefit tool use in terms of data validation?
+  options:
+  - They allow for flexible data formatting
+  - They enable automatic data validation and error handling
+  - They require manual data validation by the user
+  - They ignore data validation altogether
+  answer: They enable automatic data validation and error handling
+  solution: JSON-schema definitions provide a clear structure for tool inputs and
+    outputs, allowing for automatic validation of data against the defined schema,
+    which helps catch errors and inconsistencies early on.
+- type: mcq
+  question: What is the result of using a JSON-schema definition to define a tool's
+    output structure?
+  options:
+  - The tool's output becomes less structured and more flexible
+  - The tool's output is restricted to a specific format
+  - The tool's output is unaffected by the JSON-schema definition
+  - The tool's output is automatically converted to a different format
+  answer: The tool's output is restricted to a specific format
+  solution: By defining a tool's output structure using a JSON-schema definition,
+    the output is constrained to conform to the specified format, making it more predictable
+    and easier to work with downstream tools and processes.
+- type: fill_blank
+  question: In the context of tool use, JSON-schema definitions are used to define
+    the _______ of a tool.
+  options: []
+  answer: structure
+  solution: JSON-schema definitions provide a standardized way to describe the structure
+    of a tool, including its inputs, outputs, and parameters.
+- type: fill_blank
+  question: Tools can be represented as JSON-schema definitions to facilitate _______
+    and reuse across different applications.
+  options: []
+  answer: standardization
+  solution: Representing tools as JSON-schema definitions enables standardization,
+    making it easier to integrate and reuse tools across different applications and
+    workflows.
+- type: calculation
+  question: 'What is the result of calling a tool with input {"a": 2, "b": 3} defined
+    by the JSON-schema {"type": "object", "properties": {"a": {"type": "integer"},
+    "b": {"type": "integer"}}, "required": ["a", "b"]} and the calculation formula
+    a * b?'
+  options: []
+  answer: '6'
+  solution: 'The tool is defined with a JSON-schema that requires two integer properties
+    ''a'' and ''b''. Given the input {"a": 2, "b": 3}, we can calculate the result
+    by multiplying ''a'' and ''b'' together: 2 * 3 = 6.'
+- type: calculation
+  question: 'If a tool is defined with the JSON-schema {"type": "object", "properties":
+    {"radius": {"type": "number"}}, "required": ["radius"]} and calculates the area
+    of a circle with the formula π * radius^2, what is the result of calling this
+    tool with input {"radius": 4}?'
+  options: []
+  answer: '50.26548245743669'
+  solution: 'The tool is defined with a JSON-schema that requires a ''radius'' property
+    of type number. Given the input {"radius": 4}, we can calculate the area of the
+    circle using the formula π * radius^2: π * 4^2 = 3.14159 * 16 = 50.26548245743669.'

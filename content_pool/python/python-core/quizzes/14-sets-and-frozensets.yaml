@@ -1,0 +1,29 @@
+topic: Data Structures
+level: intermediate
+exercises:
+- type: mcq
+  question: What is the result of {1, 2, 3} & {2, 3, 4}?
+  options:
+  - '{2, 3}'
+  - '{1, 2, 3, 4}'
+  - '{1, 4}'
+  - '{1, 2, 3}'
+  answer: '{2, 3}'
+  solution: 'The & operator returns the intersection — elements present in both sets:
+    2 and 3.'
+- type: mcq
+  question: Why might you use a frozenset instead of a set?
+  options:
+  - It is immutable and hashable, so it can be a dict key or a set element
+  - It preserves insertion order
+  - It allows duplicate elements
+  - It is faster to iterate than a list
+  answer: It is immutable and hashable, so it can be a dict key or a set element
+  solution: frozenset is the immutable, hashable variant of set, which is what makes
+    it usable as a dict key.
+- type: fill_blank
+  question: To create an empty set you must call ____ , because {} creates an empty
+    dict.
+  options: []
+  answer: set()
+  solution: '{} is an empty dictionary; set() creates an empty set.'

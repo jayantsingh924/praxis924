@@ -1,0 +1,76 @@
+topic: Similarity & nearest-neighbor
+level: intermediate
+exercises:
+- type: mcq
+  question: What is the primary purpose of using cosine similarity in vector search?
+  options:
+  - To calculate the magnitude of vectors
+  - To determine the dot product of vectors
+  - To measure the angle between vectors
+  - To find the nearest neighbor
+  answer: To measure the angle between vectors
+  solution: Cosine similarity is used to measure the cosine of the angle between two
+    vectors in a multi-dimensional space. This is useful in determining how similar
+    two vectors are, with higher cosine values indicating more similar vectors.
+- type: mcq
+  question: Which of the following is a characteristic of cosine similarity?
+  options:
+  - It is sensitive to vector magnitude
+  - It is sensitive to vector direction
+  - It is insensitive to vector magnitude
+  - It is only used for binary vectors
+  answer: It is insensitive to vector magnitude
+  solution: Cosine similarity is a measure that is insensitive to the magnitude of
+    the vectors being compared, making it useful for comparing vectors of different
+    lengths. This is because cosine similarity is calculated as the dot product of
+    the vectors divided by the product of their magnitudes.
+- type: mcq
+  question: What is the range of values for cosine similarity?
+  options:
+  - '[0, 1]'
+  - '[-1, 1]'
+  - '[1, infinity)'
+  - (-infinity, 0]
+  answer: '[-1, 1]'
+  solution: The cosine similarity between two vectors ranges from -1, indicating that
+    the vectors are anti-parallel, to 1, indicating that the vectors are parallel.
+    A value of 0 indicates that the vectors are orthogonal, or perpendicular, to each
+    other.
+- type: fill_blank
+  question: The cosine similarity between two vectors is calculated as the dot product
+    of the vectors divided by the product of their ______________________.
+  options: []
+  answer: magnitudes
+  solution: The cosine similarity between two vectors A and B is calculated as cos(θ)
+    = (A · B) / (|A| * |B|), where A · B is the dot product and |A| and |B| are the
+    magnitudes of vectors A and B respectively.
+- type: fill_blank
+  question: In a vector search, the ______________________ algorithm is often used
+    to find the most similar vectors to a query vector based on their cosine similarity.
+  options: []
+  answer: nearest-neighbor
+  solution: The nearest-neighbor algorithm is used to find the most similar vectors
+    to a query vector by calculating the cosine similarity between the query vector
+    and all other vectors in the dataset, and returning the top-N most similar vectors.
+- type: calculation
+  question: 'Calculate the cosine similarity between two vectors: [1, 2, 3] and [4,
+    5, 6].'
+  options: []
+  answer: '0.97463185'
+  solution: 'To find cosine similarity, first calculate the dot product of the vectors:
+    (1*4) + (2*5) + (3*6) = 4 + 10 + 18 = 32. Then find the magnitude of each vector:
+    sqrt(1^2 + 2^2 + 3^2) = sqrt(1 + 4 + 9) = sqrt(14) and sqrt(4^2 + 5^2 + 6^2) =
+    sqrt(16 + 25 + 36) = sqrt(77). The cosine similarity is the dot product divided
+    by the product of the magnitudes: 32 / (sqrt(14) * sqrt(77)) = 32 / sqrt(14*77)
+    = 32 / sqrt(1078) = 32 / 32.84932 = 0.97463185.'
+- type: calculation
+  question: Given two vectors [0.5, 0.3, 0.2] and [0.7, 0.2, 0.1], calculate the cosine
+    similarity.
+  options: []
+  answer: '0.99120669'
+  solution: 'First, find the dot product: (0.5*0.7) + (0.3*0.2) + (0.2*0.1) = 0.35
+    + 0.06 + 0.02 = 0.43. Then find the magnitude of each vector: sqrt(0.5^2 + 0.3^2
+    + 0.2^2) = sqrt(0.25 + 0.09 + 0.04) = sqrt(0.38) and sqrt(0.7^2 + 0.2^2 + 0.1^2)
+    = sqrt(0.49 + 0.04 + 0.01) = sqrt(0.54). The cosine similarity is: 0.43 / (sqrt(0.38)
+    * sqrt(0.54)) = 0.43 / sqrt(0.38*0.54) = 0.43 / sqrt(0.2052) = 0.43 / 0.45327
+    = 0.99120669.'

@@ -1,0 +1,147 @@
+# CLAUDE.md — Praxis924
+
+Guidance for Claude Code (and developers) working in this repo. Read this first.
+
+## What this is
+**Praxis924** — an AI-powered skill-practice / learning platform. Admins build a structured
+**syllabus** (Technology → Framework → Lessons) and the system **AI-generates** each lesson
+(4 sections + a review loop + exercises), optionally **grounded** in an uploaded dataset via
+RAG. Learners browse published lessons, practice interactive exercises, get an AI-graded
+coding challenge, ask a lesson-anchored **AI tutor**, run **mock interviews**, and have their
+**progress** tracked. The curriculum is also a portable **content pool** (export/import a
+git-friendly folder of Markdown + quiz YAML) so it can be shared and grown across instances.
+
+Proprietary software © 2026 Jayant Singh <jayantsingh924@gmail.com>. See [LICENSE](LICENSE).
+
+## Stack
+- **Backend:** FastAPI (Python ≥ 3.14), SQLAlchemy, Pydantic, PostgreSQL + **pgvector**, Redis,
+  **DBOS** (durable workflows for generation). Package manager: **uv**.
+- **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind, Zustand, Axios, react-markdown.
+- **AI:** generation via LLM provider (priority **Groq → Gemini → Hugging Face**); embeddings via HF.
+- **Infra:** Docker Compose (db / redis / backend / frontend).
+
+## Run it (Docker is the source of truth)
+```bash
+cp .env.example .env        # then fill keys (see .env section below)
+docker compose up -d --build
+# Frontend  http://localhost:3000   |  API http://localhost:8000   |  Swagger /docs
+docker compose logs -f backend      # live logs
+docker compose down                 # stop (keep data)   |   down -v = reset DB
+```
+Backend deps changed (pyproject) → rebuild backend image picks them up (`up -d --build backend`).
+Frontend dep/code changed → `up -d --build frontend` (runs `next build`, type-checks).
+
+**Login creds** (seeded admin + a demo learner) live in `.env` / `CLAUDE.local.md`.
+Admins are auto-seeded on startup from `ADMIN_EMAIL`/`ADMIN_PASSWORD` and redirect to `/admin`.
+
+## Repo layout
+```
+backend/app/
+  api/v1/        auth, users, chat, roadmap, interview, progress, admin (content mgmt),
+                 content (learner-facing: lessons, tutor[+stream], challenge, grade)
+  core/          config, database, security, exceptions, seed, dbos_instance, utils
+  models/        user, chat, content (Technology/Framework/ContentItem/LessonSection/
+                 Exercise/DataSource/ContentChunk/GenerationRun + enums), progress
+                 (LessonProgress, ExerciseAttempt)
+  repositories/  user_repository, content_repository, progress_repository
+  schemas/       pydantic IO models
+  services/      llm_service (providers + stream_chat), embeddings (HF), datasource_service (RAG),
+                 content_generation (syllabus + sections/exercises + fill_lesson_gaps),
+                 generation_workflow (DBOS durable per-lesson pipeline), content_ingestion,
+                 pool_service (content-pool export/import)
+  scripts/       export_pool, import_pool, validate_pool, ingest_python_topics
+  migrations/    Alembic env + versions (0001_baseline)
+  tests/         pytest (+ live-stack integration, marker: integration)
+frontend/src/
+  app/(dashboard)/   learner shell: dashboard, learn/* (library + timeline + lesson viewer),
+                     roadmap, chat (AI Teacher), progress
+  app/admin/         admin console: technologies → frameworks → content/[id] (generate, fill-gaps),
+                     Export/Import pool
+  services/          api-client, auth-service, admin-service, content-service, progress-service,
+                     roadmap-service, chat-service, stream (SSE)
+  components/         markdown renderer, lesson-tutor (drawer), badges
+  store/             zustand auth store (token + role)
+content_pool/        shareable curriculum (Markdown + quiz YAML) — see docs/09_content_pool.md
+docs/                product/eng docs   |   data_source/   sample datasets (gitignored-ish, large)
+```
+
+## Core domain model
+`Technology → Framework → ContentItem (a "lesson")`. A lesson has:
+- **LessonSection** ×4: `main_explanation`, `practical_explanation`, `key_principles`, `summary`
+  (each carries an AI review `score` + improvement `rounds`).
+- **Exercise** ×N: `mcq`, `fill_blank`, `calculation`.
+- **generation_status**: `pending → generating → generated | failed`; **status**: `draft → published`.
+- **DataSource** + **ContentChunk** (per framework): uploaded dataset, chunked + embedded
+  (pgvector) for RAG grounding. **GenerationRun** tracks each DBOS generation attempt.
+- **Progress** (per learner): **LessonProgress** (completion + challenge-passed) and
+  **ExerciseAttempt** (per submission) drive the Dashboard/Progress stats and timeline checkmarks.
+
+## Key flows
+- **Syllabus:** `POST /admin/frameworks/{id}/syllabus` → LLM designs an ordered basics→advanced
+  outline → creates lesson drafts. `POST .../generate-all` bulk-generates content.
+- **Lesson generation** (`generation_workflow.py`, DBOS): build grounded `source` (retrieve top-K
+  chunks if the framework has a dataset, else the lesson's raw_content) → generate 4 sections, each
+  with a **review loop** (score < 7 → improve, max 2 rounds) → generate exercises → persist +
+  citations → status `generated`. Raises `LLMUnavailableError` (leaves lesson re-runnable) when the
+  provider is down/quota'd.
+- **RAG grounding** (`datasource_service.py`): chunk dataset (alpaca-aware) → embed via HF →
+  store in pgvector. Retrieval = vector (cosine) search, with keyword (`ILIKE`) then first-N fallback.
+- **Publish → learner:** `/learn` browses published lessons; the split-pane viewer renders sections
+  (markdown) + tabbed Practice / Code / Sources, with a timeline roadmap per framework.
+- **Fill gaps** (`POST /admin/content/{id}/fill-gaps`, `content_generation.fill_lesson_gaps`):
+  token-frugal regenerate — generates ONLY missing/empty sections + missing exercise kinds; 0 LLM
+  calls when complete; filters out fallback placeholders so an outage never persists junk.
+- **Tutor / chat streaming** (`llm_service.stream_chat` → SSE): `POST /content/items/{id}/tutor/stream`
+  and `POST /chat/sessions/{id}/message/stream` emit tokens; frontend reads them via `services/stream.ts`.
+  Tutor is grounded in the lesson's own sections (capped at `MAX_SOURCE_CHARS`).
+- **Mock interview** (`POST /interview/turn`): stateless — client replays the transcript; after N
+  answers the LLM scores it `/100`. **Progress** (`/api/v1/progress/*`): mark complete, record
+  exercise attempts, summary (completion %, accuracy, streak).
+- **Content pool** (`pool_service.py`, `docs/09_content_pool.md`): export published lessons to a
+  DevPedia-compatible folder/zip (Markdown + quiz YAML) and import them back (idempotent). Admin
+  Export/Import buttons, CLIs (`app.scripts.{export,import,validate}_pool`), opt-in `SEED_POOL_DIR`.
+
+## LLM / AI providers (`services/llm_service.py`)
+- One `LLMService` singleton. Provider chosen at startup by priority: **Groq** (`GROQ_API_KEY`) →
+  **Gemini** (`GEMINI_API_KEY`) → **HF** (`HF_TOKEN`). All chat routes through `_chat()`.
+- **Embeddings always use HF** (`embeddings.py`, model `EMBED_MODEL`, dim `EMBED_DIM=384`) —
+  independent of the generation provider.
+- Without any key → deterministic placeholder content (dev fallback).
+
+## Gotchas / conventions (READ before changing things)
+- **Schema changes — hybrid (create_all + Alembic).** New *tables* are still auto-created by
+  `Base.metadata.create_all` on startup (just define the model and import it in `main.py` — no
+  migration or reset needed). But *altering* existing tables (add/drop column, change an enum)
+  is NOT done by create_all → use **Alembic** for those:
+  `docker compose exec backend alembic revision --autogenerate -m "what changed"` then
+  `docker compose exec backend alembic upgrade head`. Existing DBs are stamped at `0001_baseline`
+  (`alembic stamp head` once). Config: `backend/alembic.ini`, env: `backend/migrations/env.py`
+  (uses the app engine + `Base.metadata`). This replaces the old "reset the DB for any schema change" rule.
+- **pgvector**: db image is `pgvector/pgvector:pg16`; the `vector` extension is created in
+  `main.py` lifespan before `create_all`. The embedding column dim is fixed at `settings.EMBED_DIM`.
+- **Token/quota limits are the usual failure, not bugs.** Free tiers run out (HF 402, Gemini 429
+  `limit:0`, Groq 429 TPM). The grounded `source` is capped (`MAX_SOURCE_CHARS`, ~3000) because it's
+  re-sent in every prompt and blows tokens-per-minute. Groq sits behind Cloudflare → its calls send a
+  `User-Agent` header (else HTTP 403 "error code 1010").
+- **Secrets** live only in `.env` (git-ignored via `.env*`). Never commit keys. Rotate if exposed.
+- **Backend conventions:** thin routers → `services/` for logic, `repositories/` for DB access;
+  custom exceptions in `core/exceptions.py` (e.g. `ResourceNotFoundError`, `AuthorizationError`);
+  admin routes guarded by `require_admin` (role on `User`). New models must be imported in
+  `main.py` so `create_all` sees them.
+- **Frontend conventions:** relative imports (a `@/*`→`src/*` alias exists but isn't used);
+  client components for anything interactive; API via `services/*-service.ts` using `apiClient`
+  (injects JWT; base is env-driven `NEXT_PUBLIC_API_URL`, default `http://localhost:8000/api/v1`).
+  Streaming endpoints use `services/stream.ts` (fetch + SSE), not axios. Match the dark-theme Tailwind tokens.
+- **File headers:** source files carry the proprietary copyright header — keep it on new files.
+- This is **not a git repo by default** in dev. Don't run git unless asked.
+
+## Verify a backend change quickly
+```bash
+cd backend && python -m py_compile app/<file>.py     # fast syntax check (no deps needed)
+docker compose up -d --build backend && docker compose logs --tail=30 backend
+cd backend && uv run pytest -q                        # unit; integration needs the live stack
+```
+
+## Useful project commands & docs
+- Slash commands in `.claude/commands/` (rebuild, logs, db-reset, verify-generation).
+- Product/engineering docs in `docs/`. Changelog in `CHANGELOG.md`.

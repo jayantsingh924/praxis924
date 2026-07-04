@@ -1,0 +1,58 @@
+topic: Variables
+level: basic
+exercises:
+- type: mcq
+  question: What is the process called when Python automatically assigns a type to
+    a variable at runtime?
+  options:
+  - Static Typing
+  - Dynamic Typing
+  - Type Hinting
+  - Type Conversion
+  answer: Dynamic Typing
+  solution: In Python, you do not need any keyword to declare a variable. The type
+    is automatically assigned at runtime — this is known as dynamic typing.
+- type: mcq
+  question: What is the purpose of using isinstance() function in Python?
+  options:
+  - To check the type of a variable
+  - To convert the type of a variable
+  - To compare the values of two variables
+  - To compare the memory addresses of two variables
+  answer: To check the type of a variable
+  solution: The isinstance() function is used to check if an object (first argument)
+    is an instance or subclass of a class (second argument).
+- type: mcq
+  question: What is the difference between mutable and immutable types in Python?
+  options:
+  - Mutable types can be changed after creation and immutable types cannot
+  - Immutable types can be changed after creation and mutable types cannot
+  - Mutable types are used for integers and immutable types are used for lists
+  - Immutable types are used for integers and mutable types are used for lists
+  answer: Mutable types can be changed after creation and immutable types cannot
+  solution: 'Mutable types can be changed after creation: list, dict, set. Immutable
+    types cannot be changed; modifying them creates a new object: int, str, tuple.'
+- type: fill_blank
+  question: In Python, variables are declared without any keyword and their type is
+    automatically assigned at runtime, which is known as _______________________ typing.
+  options: []
+  answer: dynamic
+  solution: In Python, you do not need any keyword to declare a variable. The type
+    is automatically assigned at runtime — this is known as dynamic typing.
+- type: fill_blank
+  question: To check the type of a variable in Python, you can use the _______________________
+    function.
+  options: []
+  answer: type
+  solution: 'You can use the type() function to check the type of a variable in Python,
+    for example: type(42) returns <class ''int''>.'
+- type: calculation
+  question: What is the value of the expression 10 * 5 + 3
+  options: []
+  answer: '53'
+  solution: 10 * 5 = 50, then 50 + 3 = 53
+- type: calculation
+  question: What is the result of the calculation 7 - 2 * 3
+  options: []
+  answer: '1'
+  solution: 2 * 3 = 6, then 7 - 6 = 1

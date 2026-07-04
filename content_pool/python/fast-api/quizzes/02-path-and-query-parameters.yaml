@@ -1,0 +1,42 @@
+topic: FastAPI
+level: basic
+exercises:
+- type: mcq
+  question: In FastAPI, how does a function parameter become a path parameter rather
+    than a query parameter?
+  options:
+  - It must be annotated as a string
+  - Its name appears inside the route path (e.g. /items/{item_id})
+  - It must have a default value
+  - It must be wrapped in Query()
+  answer: Its name appears inside the route path (e.g. /items/{item_id})
+  solution: If a parameter's name matches a placeholder in the path it is a path parameter;
+    otherwise FastAPI treats it as a query parameter.
+- type: mcq
+  question: What makes a query parameter optional?
+  options:
+  - Annotating it with Optional only
+  - Giving it a default value
+  - Listing it after the path parameter
+  - Wrapping it in Path()
+  answer: Giving it a default value
+  solution: A query parameter with a default value is optional; one without a default
+    is required.
+- type: mcq
+  question: What HTTP status does FastAPI return when a client sends a value that
+    fails type validation?
+  options:
+  - 400 Bad Request
+  - 404 Not Found
+  - 422 Unprocessable Entity
+  - 500 Internal Server Error
+  answer: 422 Unprocessable Entity
+  solution: FastAPI returns 422 Unprocessable Entity with details about which field
+    failed validation.
+- type: fill_blank
+  question: To require a positive integer path parameter, you can use Path(..., _____=0)
+    with a greater-than constraint.
+  options: []
+  answer: gt
+  solution: The gt (greater-than) constraint on Path()/Query() enforces that the value
+    is strictly greater than the given number.

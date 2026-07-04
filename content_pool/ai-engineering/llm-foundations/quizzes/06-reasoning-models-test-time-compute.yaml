@@ -1,0 +1,86 @@
+topic: Reasoning models & test-time compute
+level: basic
+exercises:
+- type: mcq
+  question: What is the primary goal of thinking budgets in the context of LLM Foundations?
+  options:
+  - To minimize computational resources
+  - To maximize model accuracy
+  - To balance reasoning effort and computational resources
+  - To optimize model training time
+  answer: To balance reasoning effort and computational resources
+  solution: Thinking budgets aim to allocate computational resources efficiently,
+    ensuring that the model's reasoning effort is proportionate to the available resources,
+    thereby optimizing performance and minimizing waste.
+- type: mcq
+  question: How does the concept of reasoning vs effort impact LLM model design?
+  options:
+  - It prioritizes model complexity over computational efficiency
+  - It emphasizes the need for more extensive training datasets
+  - It highlights the trade-off between model accuracy and computational resources
+  - It suggests that model performance is solely dependent on model size
+  answer: It highlights the trade-off between model accuracy and computational resources
+  solution: The concept of reasoning vs effort recognizes that increasing model accuracy
+    often requires more computational resources, leading to a trade-off between these
+    two factors, and informing design decisions that balance these competing demands.
+- type: mcq
+  question: What is the relationship between extended thinking and test-time compute
+    in LLM Foundations?
+  options:
+  - Extended thinking reduces test-time compute requirements
+  - Test-time compute is independent of extended thinking
+  - Extended thinking increases test-time compute requirements
+  - Test-time compute is only relevant during model training
+  answer: Extended thinking increases test-time compute requirements
+  solution: As LLM models engage in extended thinking, they generate more complex
+    and nuanced responses, which in turn require additional computational resources
+    at test-time, leading to increased test-time compute requirements.
+- type: fill_blank
+  question: A key aspect of LLM Foundations is considering the _______________________
+    required for reasoning models to operate effectively.
+  options: []
+  answer: thinking budgets
+  solution: The concept of thinking budgets refers to the allocation of computational
+    resources and time for models to process and generate responses. This is crucial
+    in designing and optimizing LLMs for efficient performance.
+- type: fill_blank
+  question: The trade-off between _______________________ and effort is a critical
+    consideration in the development of reasoning models, as it impacts both accuracy
+    and computational efficiency.
+  options: []
+  answer: reasoning
+  solution: Reasoning in LLMs involves complex operations such as inference, deduction,
+    and problem-solving. Balancing the depth of reasoning with the computational effort
+    required is essential for achieving optimal model performance.
+- type: calculation
+  question: A model requires 1000 floating-point operations (FLOPs) to generate a
+    response. If the model is used 500 times per hour and each FLOP requires 10^-9
+    kWh of energy, how much energy does the model consume per hour?
+  options: []
+  answer: 0.5 Wh
+  solution: 'First, calculate the total number of FLOPs per hour: 1000 FLOPs/response
+    * 500 responses/hour = 500,000 FLOPs/hour. Then, calculate the total energy consumption
+    per hour: 500,000 FLOPs/hour * 10^-9 kWh/FLOP = 0.0005 kWh/hour = 0.5 Wh/hour.'
+- type: calculation
+  question: A reasoning model has a thinking budget of 10^6 FLOPs per input. If the
+    model is used to process 200 inputs per minute, how many FLOPs are available per
+    input if the model is used for 5 minutes?
+  options: []
+  answer: 250,000 FLOPs/input
+  solution: 'First, calculate the total number of inputs processed in 5 minutes: 200
+    inputs/minute * 5 minutes = 1000 inputs. Then, calculate the total number of FLOPs
+    available in 5 minutes: since the thinking budget is per input, the total FLOPs
+    available per input remains the same, but for 5 minutes of total processing, the
+    total FLOPs available for all inputs is 10^6 FLOPs/input * 1000 inputs = 10^9
+    FLOPs. Since this is the total FLOPs for 1000 inputs over 5 minutes, the FLOPs
+    per input for this duration doesn''t change based on time, but rather the model''s
+    capacity per input, so it remains 10^6 FLOPs/input. However, considering the question
+    might imply a misunderstanding in how the thinking budget is applied over time,
+    if we were to incorrectly calculate FLOPs available per input based on total FLOPs
+    and total inputs, it would be: total FLOPs for the model in 5 minutes = 10^6 FLOPs/input
+    * 1000 inputs = 10^9 FLOPs for all inputs over 5 minutes, which doesn''t apply
+    as the thinking budget is per input. The correct understanding is the model''s
+    capacity per input does not change with time or number of inputs, so it remains
+    at 10^6 FLOPs/input. The confusion in the question''s framing leads to an interpretation
+    error, but based on standard understanding of ''thinking budget,'' it''s a fixed
+    capacity per input, not a total to be divided by the number of inputs or time.'

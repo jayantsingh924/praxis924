@@ -1,0 +1,51 @@
+topic: FastAPI
+level: intermediate
+exercises:
+- type: mcq
+  question: What is the main purpose of FastAPI's BackgroundTasks?
+  options:
+  - To run scheduled cron jobs across servers
+  - To return the response immediately and run follow-up work afterwards
+  - To replace the database
+  - To make every endpoint asynchronous
+  answer: To return the response immediately and run follow-up work afterwards
+  solution: BackgroundTasks lets an endpoint respond right away while deferring lightweight
+    work (logging, emails) to run after the response is sent.
+- type: mcq
+  question: How do you schedule a function to run as a background task?
+  options:
+  - background_tasks.run(func)
+  - background_tasks.add_task(func, *args)
+  - await func()
+  - background_tasks.schedule(func)
+  answer: background_tasks.add_task(func, *args)
+  solution: You call background_tasks.add_task(func, *args, **kwargs); FastAPI runs
+    it after the response is sent.
+- type: mcq
+  question: When are background tasks executed relative to the response?
+  options:
+  - Before the response is built
+  - After the response has been sent
+  - Only if the client polls again
+  - At server shutdown
+  answer: After the response has been sent
+  solution: Background tasks run after the response is returned to the client, in
+    the order they were added.
+- type: mcq
+  question: For which kind of work should you use a real task queue (Celery/RQ) instead
+    of BackgroundTasks?
+  options:
+  - Quick fire-and-forget logging
+  - Long-running, retryable, or distributed jobs
+  - Returning JSON faster
+  - Reading a query parameter
+  answer: Long-running, retryable, or distributed jobs
+  solution: BackgroundTasks run in-process and are not durable; heavy, retryable,
+    or distributed work belongs in a dedicated task queue.
+- type: fill_blank
+  question: Background tasks run in the same web server _______, so they are lost
+    if it restarts.
+  options: []
+  answer: process
+  solution: BackgroundTasks execute in-process, which is why they are not durable
+    and are best kept short.

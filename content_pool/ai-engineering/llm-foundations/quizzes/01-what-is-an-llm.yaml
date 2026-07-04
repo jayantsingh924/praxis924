@@ -1,0 +1,71 @@
+topic: What is an LLM?
+level: basic
+exercises:
+- type: mcq
+  question: What does LLM stand for in the context of artificial intelligence?
+  options:
+  - Large Language Model
+  - Linear Learning Machine
+  - Local Logic Module
+  - Limited Learning Machine
+  answer: Large Language Model
+  solution: LLM stands for Large Language Model, which refers to a type of artificial
+    intelligence model designed to process and understand human language.
+- type: mcq
+  question: What is a key capability of foundation models like LLMs?
+  options:
+  - Only performing specific tasks
+  - Only being trained on small datasets
+  - Learning from large amounts of data and making predictions or generating text
+  - Not being able to learn from feedback
+  answer: Learning from large amounts of data and making predictions or generating
+    text
+  solution: Foundation models like LLMs are capable of learning from large amounts
+    of data and using this knowledge to make predictions or generate text, making
+    them highly versatile and powerful tools.
+- type: mcq
+  question: What is one of the limits of LLMs?
+  options:
+  - Being too accurate
+  - Being able to understand all nuances of human language
+  - Lacking common sense or real-world experience
+  - Being too simple to be useful
+  answer: Lacking common sense or real-world experience
+  solution: While LLMs are highly advanced, one of their limits is that they lack
+    common sense or real-world experience, which can lead to them generating text
+    or making predictions that are not practical or realistic in certain situations.
+- type: fill_blank
+  question: A Large Language Model (LLM) is a type of _______________________ model
+    that is trained on vast amounts of text data to generate human-like language.
+  options: []
+  answer: foundation
+  solution: An LLM is a foundation model because it is trained on a broad range of
+    tasks and can be fine-tuned for specific applications, making it a foundational
+    component of many AI systems.
+- type: fill_blank
+  question: The capabilities of an LLM include _______________________ generation,
+    text summarization, and conversational dialogue.
+  options: []
+  answer: text
+  solution: LLMs are capable of generating coherent and context-specific text based
+    on a given prompt or input, making them useful for applications such as language
+    translation, text summarization, and chatbots.
+- type: calculation
+  question: If an LLM has a capacity of 100 million parameters and each parameter
+    requires 4 bytes of memory, how much memory does the model require in total?
+  options: []
+  answer: 400000000 bytes
+  solution: 'To calculate the total memory required, multiply the number of parameters
+    by the memory required per parameter: 100,000,000 parameters * 4 bytes/parameter
+    = 400,000,000 bytes'
+- type: calculation
+  question: A research team is training an LLM that requires 250 million parameters.
+    If each parameter requires 8 bytes of memory and the model needs to store 5 copies
+    of its parameters for redundancy, how much memory is required in total?
+  options: []
+  answer: 10000000000 bytes
+  solution: 'First, calculate the memory required per parameter: 8 bytes/parameter.
+    Then, calculate the total memory required for all parameters: 250,000,000 parameters
+    * 8 bytes/parameter = 2,000,000,000 bytes. Since the model needs to store 5 copies,
+    multiply the total memory required by 5: 2,000,000,000 bytes * 5 = 10,000,000,000
+    bytes'

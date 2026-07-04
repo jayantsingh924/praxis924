@@ -1,0 +1,25 @@
+from typing import Optional, List
+from sqlalchemy.orm import Session
+from app.models.user import User
+from app.core.security import get_password_hash
+
+class UserRepository:
+    def get(self, db: Session, user_id: any) -> Optional[User]:
+        return db.query(User).filter(User.id == user_id).first()
+
+    def get_by_email(self, db: Session, email: str) -> Optional[User]:
+        return db.query(User).filter(User.email == email).first()
+
+    def create_user(self, db: Session, *, user_in: dict) -> User:
+        password = user_in.pop("password")
+        password_hash = get_password_hash(password)
+        db_obj = User(
+            **user_in,
+            password_hash=password_hash
+        )
+        db.add(db_obj)
+        db.commit()
+        db.refresh(db_obj)
+        return db_obj
+
+user_repository = UserRepository()

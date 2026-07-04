@@ -1,0 +1,221 @@
+/*
+ * Praxis924 — admin: lesson detail state (load, poll, generate/publish/delete, inline edits).
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ */
+"use client"
+
+import { useCallback, useEffect, useRef, useState } from "react"
+import {
+  adminService,
+  extractError,
+  ExerciseInput,
+  LessonDetail,
+  GenerationRun,
+} from "../../../../../services/admin-service"
+
+export type LessonBusy = null | "generate" | "fill" | "publish" | "delete"
+
+export function useLesson(contentId: string) {
+  const [lesson, setLesson] = useState<LessonDetail | null>(null)
+  const [runs, setRuns] = useState<GenerationRun[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<LessonBusy>(null)
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const [data, runHistory] = await Promise.all([
+        adminService.getContentFull(contentId),
+        adminService.listRuns(contentId).catch(() => [] as GenerationRun[]),
+      ])
+      setLesson(data)
+      setRuns(runHistory)
+      setError(null)
+      return data
+    } catch (err) {
+      setError(extractError(err, "Failed to load lesson"))
+      return null
+    } finally {
+      setLoading(false)
+    }
+  }, [contentId])
+
+  useEffect(() => {
+    load()
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current)
+    }
+  }, [load])
+
+  // Poll while generation is in progress.
+  useEffect(() => {
+    if (lesson?.generation_status === "generating") {
+      if (!pollRef.current) pollRef.current = setInterval(load, 3000)
+    } else if (pollRef.current) {
+      clearInterval(pollRef.current)
+      pollRef.current = null
+    }
+  }, [lesson?.generation_status, load])
+
+  const generate = useCallback(async () => {
+    setBusy("generate")
+    setError(null)
+    try {
+      await adminService.generateContent(contentId)
+      await load()
+    } catch (err) {
+      setError(extractError(err, "Could not start generation"))
+    } finally {
+      setBusy(null)
+    }
+  }, [contentId, load])
+
+  /** Token-frugal regenerate: fills only missing/empty parts. Returns the summary message. */
+  const fillGaps = useCallback(async (): Promise<string | null> => {
+    setBusy("fill")
+    setError(null)
+    try {
+      const res = await adminService.fillGaps(contentId)
+      await load()
+      return res.message
+    } catch (err) {
+      setError(extractError(err, "Could not fill gaps"))
+      return null
+    } finally {
+      setBusy(null)
+    }
+  }, [contentId, load])
+
+  const publish = useCallback(async () => {
+    setBusy("publish")
+    setError(null)
+    try {
+      await adminService.publishContent(contentId)
+      await load()
+    } catch (err) {
+      setError(extractError(err, "Publish failed"))
+    } finally {
+      setBusy(null)
+    }
+  }, [contentId, load])
+
+  /** Deletes the lesson; returns its framework_id (for navigation) or null on failure. */
+  const remove = useCallback(async (): Promise<string | null> => {
+    setBusy("delete")
+    setError(null)
+    try {
+      const fwId = lesson?.framework_id ?? null
+      await adminService.deleteContent(contentId)
+      return fwId
+    } catch (err) {
+      setError(extractError(err, "Delete failed"))
+      setBusy(null)
+      return null
+    }
+  }, [contentId, lesson?.framework_id])
+
+  const updateMeta = useCallback(
+    async (payload: { title?: string; topic?: string; level?: LessonDetail["level"]; summary?: string }) => {
+      setError(null)
+      try {
+        const updated = await adminService.updateContent(contentId, payload)
+        setLesson((prev) => (prev ? { ...prev, ...updated } : prev))
+      } catch (err) {
+        setError(extractError(err, "Could not save lesson details"))
+        throw err
+      }
+    },
+    [contentId],
+  )
+
+  const saveSection = useCallback(async (sectionId: string, content: string) => {
+    setError(null)
+    try {
+      const updated = await adminService.updateSection(sectionId, { content })
+      setLesson((prev) =>
+        prev ? { ...prev, sections: prev.sections.map((s) => (s.id === sectionId ? { ...s, ...updated } : s)) } : prev,
+      )
+    } catch (err) {
+      setError(extractError(err, "Could not save section"))
+      throw err
+    }
+  }, [])
+
+  const addExercise = useCallback(
+    async (input: ExerciseInput) => {
+      setError(null)
+      try {
+        const created = await adminService.createExercise(contentId, input)
+        setLesson((prev) => (prev ? { ...prev, exercises: [...prev.exercises, created] } : prev))
+      } catch (err) {
+        setError(extractError(err, "Could not add exercise"))
+        throw err
+      }
+    },
+    [contentId],
+  )
+
+  const saveExercise = useCallback(async (exerciseId: string, input: ExerciseInput) => {
+    setError(null)
+    try {
+      const updated = await adminService.updateExercise(exerciseId, input)
+      setLesson((prev) =>
+        prev ? { ...prev, exercises: prev.exercises.map((e) => (e.id === exerciseId ? updated : e)) } : prev,
+      )
+    } catch (err) {
+      setError(extractError(err, "Could not save exercise"))
+      throw err
+    }
+  }, [])
+
+  const removeExercise = useCallback(async (exerciseId: string) => {
+    setError(null)
+    try {
+      await adminService.deleteExercise(exerciseId)
+      setLesson((prev) => (prev ? { ...prev, exercises: prev.exercises.filter((e) => e.id !== exerciseId) } : prev))
+    } catch (err) {
+      setError(extractError(err, "Could not delete exercise"))
+    }
+  }, [])
+
+  const reorderExercises = useCallback(
+    async (orderedIds: string[]) => {
+      setError(null)
+      setLesson((prev) => {
+        if (!prev) return prev
+        const byId = new Map(prev.exercises.map((e) => [e.id, e]))
+        const next = orderedIds.map((id) => byId.get(id)).filter((e): e is NonNullable<typeof e> => !!e)
+        return { ...prev, exercises: next }
+      })
+      try {
+        const fresh = await adminService.reorderExercises(contentId, orderedIds)
+        setLesson((prev) => (prev ? { ...prev, exercises: fresh } : prev))
+      } catch (err) {
+        setError(extractError(err, "Could not reorder exercises"))
+        await load()
+      }
+    },
+    [contentId, load],
+  )
+
+  return {
+    lesson,
+    runs,
+    loading,
+    error,
+    busy,
+    setError,
+    reload: load,
+    generate,
+    fillGaps,
+    publish,
+    remove,
+    updateMeta,
+    saveSection,
+    addExercise,
+    saveExercise,
+    removeExercise,
+    reorderExercises,
+  }
+}

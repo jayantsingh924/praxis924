@@ -1,0 +1,70 @@
+topic: Prompt caching
+level: basic
+exercises:
+- type: mcq
+  question: What is the primary benefit of implementing prompt caching in AI applications?
+  options:
+  - Reduced model complexity
+  - Improved model accuracy
+  - Cost and latency wins
+  - Increased data storage
+  answer: Cost and latency wins
+  solution: Prompt caching helps reduce the computational overhead of processing identical
+    or similar prompts, resulting in cost savings and faster response times.
+- type: mcq
+  question: Which of the following is a potential drawback of using prompt caching?
+  options:
+  - Increased memory usage
+  - Reduced model accuracy
+  - Improved user experience
+  - Faster model training
+  answer: Increased memory usage
+  solution: Storing cached prompts requires additional memory, which can be a concern
+    for systems with limited resources or large prompt volumes.
+- type: mcq
+  question: What is a key consideration when designing a prompt caching system for
+    a provider-specific application?
+  options:
+  - Model architecture
+  - Data preprocessing
+  - Cache expiration policy
+  - User interface design
+  answer: Cache expiration policy
+  solution: A well-designed cache expiration policy ensures that cached prompts remain
+    relevant and up-to-date, balancing the trade-off between cache freshness and computational
+    overhead.
+- type: fill_blank
+  question: One of the primary benefits of utilizing prompt caching is the reduction
+    of _______________________, which in turn leads to cost savings for users.
+  options: []
+  answer: latency
+  solution: Prompt caching helps reduce the time it takes to process and respond to
+    user queries, resulting in lower latency. This reduction in latency can lead to
+    cost savings, as users are not charged for the time spent waiting for responses.
+- type: fill_blank
+  question: By storing frequently accessed prompts in a cache, developers can achieve
+    significant _______________________, particularly when working with provider-specific
+    services that charge per query.
+  options: []
+  answer: cost wins
+  solution: By reusing cached prompts instead of generating new ones, developers can
+    minimize the number of queries sent to provider-specific services, resulting in
+    cost savings. This approach is particularly effective when working with services
+    that charge per query.
+- type: calculation
+  question: If a prompt caching system reduces the average latency by 30% and the
+    original latency is 500ms, what is the new latency?
+  options: []
+  answer: 350ms
+  solution: 'To find the new latency, calculate 30% of the original latency: 0.3 *
+    500ms = 150ms. Then subtract this value from the original latency: 500ms - 150ms
+    = 350ms.'
+- type: calculation
+  question: A prompt caching system costs $0.01 per query and the original query cost
+    is $0.05. If the caching system has a 20% hit rate, what is the new cost per query?
+  options: []
+  answer: $0.04
+  solution: 'Calculate the cost savings from the cache hits: $0.05 - $0.01 = $0.04
+    per query. Then calculate the effective cost per query considering the 20% hit
+    rate: ($0.01 * 0.2) + ($0.05 * 0.8) = $0.02 + $0.04 = $0.04, or alternatively,
+    $0.05 - ($0.04 * 0.2) = $0.05 - $0.008 = $0.042, rounding to $0.04 for simplicity.'

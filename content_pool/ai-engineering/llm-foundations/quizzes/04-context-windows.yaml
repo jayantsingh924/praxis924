@@ -1,0 +1,85 @@
+topic: Context windows
+level: basic
+exercises:
+- type: mcq
+  question: What is the primary purpose of a context window in language models?
+  options:
+  - To limit the amount of input text the model can process
+  - To increase the model's computational complexity
+  - To enable the model to focus on specific parts of the input text
+  - To reduce the model's memory usage
+  answer: To limit the amount of input text the model can process
+  solution: The context window is a crucial component of language models, as it determines
+    the amount of input text the model can consider when generating output. By limiting
+    the context window, the model can focus on the most relevant information and avoid
+    unnecessary computations.
+- type: mcq
+  question: What happens when the context window is too small in a language model?
+  options:
+  - The model becomes more accurate
+  - The model becomes less accurate
+  - The model's performance remains unchanged
+  - The model's training time increases
+  answer: The model becomes less accurate
+  solution: If the context window is too small, the model may not be able to capture
+    the necessary context to generate accurate output. This can result in poor performance,
+    as the model may not be able to understand the relationships between different
+    parts of the input text.
+- type: mcq
+  question: How does the context window size affect the model's ability to capture
+    long-range dependencies?
+  options:
+  - A smaller context window size improves the model's ability to capture long-range
+    dependencies
+  - A larger context window size improves the model's ability to capture long-range
+    dependencies
+  - The context window size has no impact on the model's ability to capture long-range
+    dependencies
+  - The context window size only affects the model's ability to capture short-range
+    dependencies
+  answer: A larger context window size improves the model's ability to capture long-range
+    dependencies
+  solution: A larger context window size allows the model to consider more input text,
+    which can help it capture long-range dependencies. This is because the model has
+    access to more context, which can help it understand the relationships between
+    different parts of the input text.
+- type: fill_blank
+  question: The context window refers to the amount of _______ that the model considers
+    when generating a response.
+  options: []
+  answer: text
+  solution: The context window is a crucial component of language models, as it determines
+    how much information the model can draw upon when generating a response. In this
+    case, the correct answer is 'text', as the context window refers to the amount
+    of text that the model considers.
+- type: fill_blank
+  question: A larger context window allows the model to consider more _______ and
+    potentially generate more accurate responses.
+  options: []
+  answer: context
+  solution: A larger context window provides the model with more information to draw
+    upon, which can lead to more accurate and informative responses. This is because
+    the model can consider a broader range of context and generate responses that
+    are more relevant and effective.
+- type: calculation
+  question: If a context window is 1024 tokens and the model processes 512 tokens
+    at a time, how many context windows are needed to process a text of 2048 tokens?
+  options: []
+  answer: '4'
+  solution: To find the number of context windows needed, divide the total number
+    of tokens by the number of tokens the model processes at a time. Since the context
+    window is 1024 tokens, we divide 2048 by 1024 to get 2. However, because the model
+    processes 512 tokens at a time, we actually need to divide 2048 by 512 to get
+    the number of model processing steps, which is 4.
+- type: calculation
+  question: A model has a context window of 512 tokens. If a text is 1280 tokens long
+    and the model processes it in chunks of 256 tokens, how many context windows are
+    required to process the entire text?
+  options: []
+  answer: '5'
+  solution: First, determine how many chunks of 256 tokens are in 1280 tokens by dividing
+    1280 by 256, which equals 5. Since the context window is 512 tokens, which is
+    twice the chunk size, each chunk will fit into a context window with another chunk,
+    but because there are an odd number of chunks, the last chunk will require its
+    own context window. Thus, the number of context windows matches the number of
+    chunks, which is 5.

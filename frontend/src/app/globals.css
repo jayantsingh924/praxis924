@@ -1,0 +1,154 @@
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Geist:wght@100..900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background-color: #0f1714;
+    color: #eaf2ed;
+    font-family: 'Geist', sans-serif;
+    background-image: 
+        radial-gradient(circle at 2px 2px, rgba(144, 143, 160, 0.04) 1px, transparent 0);
+    background-size: 40px 40px;
+    overflow-x: hidden;
+  }
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  vertical-align: middle;
+}
+
+/* Premium Mouse Spotlight Card Styling */
+.glass-card {
+  background: rgba(21, 27, 45, 0.45);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(144, 143, 160, 0.12);
+  transition: border-color 0.4s ease, box-shadow 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: radial-gradient(
+    350px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(16, 224, 160, 0.07),
+    transparent 80%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.glass-card:hover {
+  border-color: rgba(16, 224, 160, 0.25);
+  box-shadow: 0 12px 40px rgba(7, 13, 31, 0.5), 0 0 30px rgba(16, 224, 160, 0.05);
+  transform: translateY(-4px);
+}
+
+.hover-glow:hover {
+  filter: drop-shadow(0 0 8px rgba(16, 224, 160, 0.5));
+}
+
+.ai-feedback-block {
+  border-left: 3px solid #10c98c;
+  background: linear-gradient(to right, rgba(128, 131, 255, 0.08), transparent);
+}
+
+/* Infinite Status Ticker */
+.ticker-container {
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+
+@keyframes ticker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.ticker-content {
+  animation: ticker 25s linear infinite;
+}
+
+/* Bento Layouts */
+.bento-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 1.5rem;
+}
+
+/* Smooth Entrance Scroll Animations */
+.fade-in-up {
+  opacity: 0;
+  transform: translateY(30px);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fade-in-up.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── Micro-interactions ───────────────────────────────────────────── */
+
+/* Staggered entrance for content blocks (sections, exercises, cards) */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-rise { animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Simple fade for tab/content swaps */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.animate-fade { animation: fadeIn 0.3s ease both; }
+
+/* Slide-in from the left — mobile chapter drawer */
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-100%); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.animate-slide-in-left { animation: slideInLeft 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Soft accent pulse — for active / "live" elements */
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 224, 160, 0.0); }
+  50%      { box-shadow: 0 0 18px -4px rgba(16, 224, 160, 0.45); }
+}
+.animate-glow { animation: glowPulse 2.8s ease-in-out infinite; }
+
+/* Hover lift utility (pairs with transition) */
+.lift { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease; }
+.lift:hover { transform: translateY(-3px); box-shadow: 0 10px 30px -12px rgba(7, 13, 31, 0.6); }
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise, .animate-fade, .animate-glow, .animate-slide-in-left { animation: none !important; }
+  .lift:hover { transform: none; }
+  * { scroll-behavior: auto !important; }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(144, 143, 160, 0.15);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(144, 143, 160, 0.3);
+}

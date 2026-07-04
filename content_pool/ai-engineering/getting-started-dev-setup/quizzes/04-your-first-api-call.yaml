@@ -1,0 +1,71 @@
+topic: Your first API call
+level: basic
+exercises:
+- type: mcq
+  question: What is the primary goal of a 'hello LLM' API call?
+  options:
+  - To test the authentication mechanism
+  - To verify the API endpoint is working
+  - To retrieve a list of available models
+  - To send a large amount of data
+  answer: To verify the API endpoint is working
+  solution: The 'hello LLM' call is a simple API request that checks if the API endpoint
+    is working correctly and if the connection is established successfully.
+- type: mcq
+  question: Which of the following is a characteristic of a 'hello LLM' call that
+    works across a provider?
+  options:
+  - It requires a specific API key for each provider
+  - It uses a unique endpoint for each provider
+  - It is a simple, standardized request
+  - It requires a large amount of computational resources
+  answer: It is a simple, standardized request
+  solution: A 'hello LLM' call that works across a provider should be a simple and
+    standardized request that can be made to any provider's API endpoint, without
+    requiring specific keys or endpoints.
+- type: mcq
+  question: What is the benefit of using a 'hello LLM' call in the development process?
+  options:
+  - It allows for complex data processing
+  - It enables real-time model training
+  - It helps to verify the API connection and endpoint
+  - It provides access to sensitive user data
+  answer: It helps to verify the API connection and endpoint
+  solution: The 'hello LLM' call is a useful tool in the development process because
+    it allows developers to quickly verify that the API connection is working and
+    that the endpoint is correct, before moving on to more complex requests.
+- type: fill_blank
+  question: To make a 'hello LLM' call that works across different providers, we need
+    to use a _______________________ protocol.
+  options: []
+  answer: standardized
+  solution: The 'hello LLM' call should use a standardized protocol to ensure it works
+    across different providers. This is because standardized protocols are widely
+    adopted and supported, allowing for seamless communication between different systems.
+- type: fill_blank
+  question: When drafting a 'hello LLM' call, it's essential to consider the _______________________
+    to ensure the call works as expected across various providers.
+  options: []
+  answer: API endpoint
+  solution: The API endpoint is a critical component of the 'hello LLM' call. It should
+    be carefully considered to ensure the call works as expected across various providers.
+    This involves selecting the correct endpoint, handling potential errors, and implementing
+    any necessary authentication mechanisms.
+- type: calculation
+  question: What is the primary objective of a 'hello LLM' call in the context of
+    API development?
+  options:
+  - To test the API endpoint
+  - To authenticate the user
+  - To retrieve data from the database
+  answer: To test the API endpoint
+  solution: The primary objective of a 'hello LLM' call is to test the API endpoint
+    and ensure it is working correctly across different providers. This call is used
+    to verify the setup and configuration of the API.
+- type: calculation
+  question: What is the expected response from a successful 'hello LLM' API call?
+  options: []
+  answer: A JSON response with a greeting message
+  solution: 'A successful ''hello LLM'' API call is expected to return a JSON response
+    with a greeting message, such as ''{"message": "hello LLM"}''. This response indicates
+    that the API endpoint is working correctly and can be used for further development.'

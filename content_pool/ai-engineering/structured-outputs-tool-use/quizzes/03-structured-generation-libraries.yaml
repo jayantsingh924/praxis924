@@ -1,0 +1,74 @@
+topic: Structured-generation libraries
+level: intermediate
+exercises:
+- type: mcq
+  question: What is the primary purpose of using instructor outlines in structured
+    output generation?
+  options:
+  - To constrain the decoding process
+  - To provide a framework for content creation
+  - To evaluate the quality of generated outputs
+  - To optimize the performance of the generation model
+  answer: To provide a framework for content creation
+  solution: Instructor outlines serve as a guide for the generation process, helping
+    to ensure that the output is well-structured and relevant to the topic at hand.
+- type: mcq
+  question: Which of the following is a key benefit of using constrained decoding
+    in structured output generation?
+  options:
+  - Increased generation speed
+  - Improved output coherence
+  - Enhanced model interpretability
+  - Reduced risk of output errors
+  answer: Improved output coherence
+  solution: Constrained decoding helps to ensure that the generated output is coherent
+    and relevant to the input prompt, by limiting the range of possible outputs and
+    guiding the generation process towards a specific goal.
+- type: mcq
+  question: What is the role of the instructor in the context of structured output
+    generation?
+  options:
+  - To evaluate the quality of generated outputs
+  - To provide feedback to the generation model
+  - To define the structure and content of the output
+  - To optimize the performance of the generation model
+  answer: To define the structure and content of the output
+  solution: The instructor plays a crucial role in defining the structure and content
+    of the output, by providing outlines and guidance that help to shape the generation
+    process and ensure that the output meets the required standards.
+- type: fill_blank
+  question: Structured-generation libraries often utilize ____________________ to
+    produce coherent and context-specific text outputs.
+  options: []
+  answer: constrained decoding
+  solution: Constrained decoding is a technique used in structured-generation libraries
+    to guide the generation process towards producing coherent and context-specific
+    text outputs. This is achieved by providing additional constraints or guidance
+    to the generation model, such as a specific topic or style, to ensure the output
+    meets the desired requirements.
+- type: fill_blank
+  question: In the context of structured-generation libraries, an ____________________
+    is a high-level overview of the content to be generated, often used as input to
+    guide the generation process.
+  options: []
+  answer: instructor outline
+  solution: An instructor outline serves as a high-level overview of the content to
+    be generated, providing the generation model with a clear understanding of the
+    structure and organization of the output. This outline can include information
+    such as the topic, key points, and desired tone, which helps the model produce
+    a coherent and relevant output.
+- type: calculation
+  question: What is the total number of possible unique sequences that can be generated
+    from a vocabulary of 1000 tokens, when the sequence length is 5?
+  options: []
+  answer: '1000000000'
+  solution: To calculate the total number of unique sequences, we raise the vocabulary
+    size to the power of the sequence length. In this case, 1000^5 = 1000000000.
+- type: calculation
+  question: A language model uses a constrained decoding strategy to limit the output
+    to a set of 500 allowed tokens. If the model generates 3 sequences of length 4,
+    how many total tokens are generated?
+  options: []
+  answer: '12'
+  solution: Since the model generates 3 sequences of length 4, we multiply the number
+    of sequences by the sequence length. 3 * 4 = 12.

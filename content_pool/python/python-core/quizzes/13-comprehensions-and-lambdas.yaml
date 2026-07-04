@@ -1,0 +1,28 @@
+topic: Functional Python
+level: intermediate
+exercises:
+- type: mcq
+  question: What does [n * 2 for n in range(3)] evaluate to?
+  options:
+  - '[0, 2, 4]'
+  - '[2, 4, 6]'
+  - '[0, 1, 2]'
+  - '[1, 2, 3]'
+  answer: '[0, 2, 4]'
+  solution: range(3) yields 0, 1, 2; each is doubled, giving [0, 2, 4].
+- type: mcq
+  question: When should you prefer a generator expression (parentheses) over a list
+    comprehension?
+  options:
+  - When you only need to iterate over the results once and want to save memory
+  - When you need to index into the results
+  - When the iterable is empty
+  - Never; they are identical
+  answer: When you only need to iterate over the results once and want to save memory
+  solution: Generator expressions are lazy and don't build the full list in memory,
+    ideal for single-pass iteration over large data.
+- type: fill_blank
+  question: A small anonymous function in Python is created with the ____ keyword.
+  options: []
+  answer: lambda
+  solution: 'lambda creates an anonymous function, e.g. lambda x: x + 1.'

@@ -1,0 +1,67 @@
+import axios from "axios"
+import { useAuthStore } from "../store/use-auth-store"
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  headers: {
+    "Content-Type": "application/json",
+  },
+})
+
+// Request Interceptor: Inject JWT token
+apiClient.interceptors.request.use(
+  (config) => {
+    const token = useAuthStore.getState().token
+    if (token && config.headers) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+  },
+  (error) => Promise.reject(error)
+)
+
+// Response Interceptor: Handle Token Expiration
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config
+    
+    // Catch 401 and avoid loops
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true
+      const refreshToken = useAuthStore.getState().refreshToken
+      
+      if (refreshToken) {
+        try {
+          // Attempt refresh
+          const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+            refresh_token: refreshToken,
+          })
+          const newToken = res.data.access_token
+
+          // Save and retry
+          useAuthStore.getState().setAuth(
+            newToken,
+            res.data.refresh_token || refreshToken,
+            useAuthStore.getState().user
+          )
+
+          originalRequest.headers.Authorization = `Bearer ${newToken}`
+          return apiClient(originalRequest)
+        } catch (refreshError) {
+          // Refresh failed — session is truly expired. Clear and redirect only
+          // if the user was previously logged in (had a token). Guests (no token)
+          // are never redirected; the calling page handles the 401 gracefully.
+          useAuthStore.getState().clearAuth()
+          if (typeof window !== "undefined") {
+            window.location.href = "/login"
+          }
+        }
+      }
+      // No refresh token = guest user. Don't redirect — let the page handle it.
+    }
+    return Promise.reject(error)
+  }
+)

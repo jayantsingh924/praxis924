@@ -1,0 +1,783 @@
+# Praxis924 — LLM operations via Hugging Face Inference Providers (OpenAI-compatible router).
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+
+import logging
+import time
+import urllib.request
+import urllib.error
+import json
+import re
+from app.core.config import settings
+
+logger = logging.getLogger("Praxis924.LLM")
+
+_MAX_RETRIES = 4
+# Client errors that won't resolve by retrying (auth, billing, missing model).
+_NON_RETRYABLE_STATUS = {400, 401, 402, 403, 404}
+
+
+class LLMService:
+    """All text-generation operations run against the Hugging Face Inference Providers
+    router (https://router.huggingface.co/v1/chat/completions), which is OpenAI-compatible.
+    A single HF_TOKEN powers every LLM call; methods degrade to deterministic fallbacks
+    when no token is configured."""
+
+    def __init__(self):
+        self.hf_token = settings.HF_TOKEN
+        self.gemini_key = settings.GEMINI_API_KEY
+        self.groq_key = settings.GROQ_API_KEY
+        self.gemini = None
+        self.provider = None
+
+        # Provider priority: Groq -> Gemini -> Hugging Face. (HF stays available for embeddings regardless.)
+        if self.groq_key:
+            self.provider = "groq"
+            self.model_name = settings.GROQ_MODEL or "llama-3.3-70b-versatile"
+            logger.info("Using Groq for LLM generation (model=%s).", self.model_name)
+        elif self.gemini_key:
+            try:
+                from google import genai
+                self.gemini = genai.Client(api_key=self.gemini_key)
+                self.provider = "gemini"
+                self.model_name = settings.GEMINI_MODEL or "gemini-2.0-flash"
+                logger.info("Using Google Gemini for LLM generation (model=%s).", self.model_name)
+            except Exception as e:
+                logger.error("Failed to initialise Gemini client (%s); falling back to Hugging Face.", e)
+                self.gemini = None
+
+        if self.provider is None:
+            self.model_name = settings.HF_MODEL or "Qwen/Qwen2.5-72B-Instruct"
+            if self.hf_token:
+                self.provider = "hf"
+                logger.info("Using Hugging Face Inference Providers for LLM operations (model=%s).", self.model_name)
+            else:
+                logger.warning("No LLM provider configured. LLM service will operate in development fallback mode.")
+
+    @property
+    def available(self) -> bool:
+        return bool(self.groq_key or self.gemini or self.hf_token)
+
+    def _query_huggingface(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+        """Call the Hugging Face router (OpenAI-compatible chat completions).
+        Retries transient failures (flaky DNS / model warm-up) with backoff.
+        Returns the assistant text, or None on persistent failure."""
+        if not self.hf_token:
+            return None
+        url = "https://router.huggingface.co/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.hf_token}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.model_name,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        body = json.dumps(payload).encode("utf-8")
+
+        for attempt in range(1, _MAX_RETRIES + 1):
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=120) as response:
+                    res_data = json.loads(response.read().decode("utf-8"))
+                    return res_data["choices"][0]["message"]["content"]
+            except urllib.error.HTTPError as e:
+                if e.code in _NON_RETRYABLE_STATUS:
+                    detail = ""
+                    try:
+                        detail = e.read().decode("utf-8")[:300]
+                    except Exception:
+                        pass
+                    if e.code == 402:
+                        logger.error(
+                            "Hugging Face quota exhausted (HTTP 402 Payment Required) for model %s. "
+                            "Add credits/upgrade the HF plan or switch HF_MODEL to a free model. %s",
+                            self.model_name, detail,
+                        )
+                    else:
+                        logger.error("Hugging Face request rejected (HTTP %s): %s", e.code, detail)
+                    return None  # not transient — don't waste retries
+                if attempt == _MAX_RETRIES:
+                    logger.error("Hugging Face Inference error after %s attempts: HTTP %s", attempt, e.code)
+                    return None
+                wait = 2 ** (attempt - 1)
+                logger.warning("HF chat attempt %s failed (HTTP %s); retrying in %ss", attempt, e.code, wait)
+                time.sleep(wait)
+            except Exception as e:
+                if attempt == _MAX_RETRIES:
+                    logger.error("Hugging Face Inference error after %s attempts: %s", attempt, e)
+                    return None
+                wait = 2 ** (attempt - 1)
+                logger.warning("HF chat attempt %s failed (%s); retrying in %ss", attempt, e, wait)
+                time.sleep(wait)
+        return None
+
+    def _query_groq(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+        """Call Groq (OpenAI-compatible chat completions). Retries transient failures
+        (incl. 429 rate limits) with backoff. Returns the assistant text, or None."""
+        if not self.groq_key:
+            return None
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        # Groq sits behind Cloudflare, which blocks the default urllib User-Agent
+        # (HTTP 403, Cloudflare error 1010). Send a normal UA to pass the bot filter.
+        headers = {
+            "Authorization": f"Bearer {self.groq_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (compatible; Praxis924/1.0; +https://praxis924.local)",
+            "Accept": "application/json",
+        }
+        payload = {
+            "model": self.model_name,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        body = json.dumps(payload).encode("utf-8")
+        # Allow extra attempts for 429 (free-tier tokens-per-minute) since the limit
+        # resets on a short window and Groq tells us exactly how long to wait.
+        max_attempts = _MAX_RETRIES + 4
+        for attempt in range(1, max_attempts + 1):
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=120) as response:
+                    res_data = json.loads(response.read().decode("utf-8"))
+                    return res_data["choices"][0]["message"]["content"]
+            except urllib.error.HTTPError as e:
+                detail = ""
+                try:
+                    detail = e.read().decode("utf-8")[:300]
+                except Exception:
+                    pass
+                if e.code == 429:
+                    if attempt == max_attempts:
+                        logger.error("Groq rate limit not cleared after %s attempts: %s", attempt, detail)
+                        return None
+                    # Honour the server's suggested wait (Retry-After header or "try again in Xs").
+                    wait = None
+                    try:
+                        ra = e.headers.get("retry-after") if e.headers else None
+                        if ra:
+                            wait = float(ra)
+                    except Exception:
+                        wait = None
+                    if wait is None:
+                        m = re.search(r"try again in ([\d.]+)s", detail)
+                        wait = float(m.group(1)) if m else 2 ** (attempt - 1)
+                    wait = min(wait + 0.5, 30)
+                    logger.warning("Groq rate-limited (429); waiting %.1fs (attempt %s)", wait, attempt)
+                    time.sleep(wait)
+                    continue
+                if e.code in _NON_RETRYABLE_STATUS:
+                    logger.error("Groq request rejected (HTTP %s): %s", e.code, detail)
+                    return None  # auth/billing/model — won't fix on retry
+                if attempt == max_attempts:
+                    logger.error("Groq error after %s attempts: HTTP %s %s", attempt, e.code, detail)
+                    return None
+                wait = 2 ** (attempt - 1)
+                logger.warning("Groq attempt %s failed (HTTP %s); retrying in %ss", attempt, e.code, wait)
+                time.sleep(wait)
+            except Exception as e:
+                if attempt == max_attempts:
+                    logger.error("Groq error after %s attempts: %s", attempt, e)
+                    return None
+                wait = 2 ** (attempt - 1)
+                logger.warning("Groq attempt %s failed (%s); retrying in %ss", attempt, e, wait)
+                time.sleep(wait)
+        return None
+
+    def _query_gemini(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+        """Call Google Gemini with OpenAI-style messages. Returns text or None."""
+        if not self.gemini:
+            return None
+        from google.genai import types
+        system = None
+        contents = []
+        for m in messages:
+            if m["role"] == "system":
+                system = m["content"]
+            else:
+                role = "user" if m["role"] == "user" else "model"
+                contents.append(types.Content(role=role, parts=[types.Part.from_text(text=m["content"])]))
+        try:
+            cfg = types.GenerateContentConfig(
+                system_instruction=system, temperature=temperature, max_output_tokens=max_tokens,
+            )
+            resp = self.gemini.models.generate_content(model=self.model_name, contents=contents, config=cfg)
+            return resp.text
+        except Exception as e:
+            logger.error("Gemini generation error: %s", e)
+            return None
+
+    def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+        """Route a chat completion to the active provider (Groq > Gemini > HF)."""
+        if self.provider == "groq":
+            return self._query_groq(messages, temperature=temperature, max_tokens=max_tokens)
+        if self.provider == "gemini":
+            return self._query_gemini(messages, temperature=temperature, max_tokens=max_tokens)
+        if self.provider == "hf":
+            return self._query_huggingface(messages, temperature=temperature, max_tokens=max_tokens)
+        return None
+
+    def _run_llm(self, system_prompt: str, user_message: str, *, temperature: float = 0.5):
+        """Run a single-turn completion. Returns text or None."""
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_message},
+        ]
+        return self._chat(messages, temperature=temperature)
+
+    @staticmethod
+    def _safe_json_list(text):
+        if not text:
+            return []
+        t = text.strip()
+        t = re.sub(r"^```(json)?", "", t).strip()
+        t = re.sub(r"```$", "", t).strip()
+        try:
+            data = json.loads(t)
+        except Exception:
+            return []
+        if isinstance(data, list):
+            return data
+        if isinstance(data, dict):
+            return [data]
+        return []
+
+    # ============================== Chat ==============================
+    def chat_response(self, system_prompt: str, user_message: str, history_messages: list) -> str:
+        """Send a chat thread (with role configuration + history) and return the reply."""
+        if not self.available:
+            return f"Simulated AI response for role guidance. You said: '{user_message}'"
+        messages = [{"role": "system", "content": system_prompt}]
+        for msg in history_messages:
+            role = "user" if msg["sender"] == "user" else "assistant"
+            messages.append({"role": role, "content": msg["content"]})
+        messages.append({"role": "user", "content": user_message})
+        return self._chat(messages) or "The AI service is unavailable right now. Please try again."
+
+    # =========================== Streaming ============================
+    def build_chat_messages(self, system_prompt: str, history_messages: list, user_message: str) -> list:
+        """Build an OpenAI-style messages list from a system prompt + {sender,content} history."""
+        messages = [{"role": "system", "content": system_prompt}]
+        for msg in history_messages:
+            role = "user" if msg["sender"] == "user" else "assistant"
+            messages.append({"role": role, "content": msg["content"]})
+        messages.append({"role": "user", "content": user_message})
+        return messages
+
+    def stream_chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+        """Yield assistant text chunks for the active provider. Each provider self-heals:
+        if streaming fails or yields nothing, it falls back to a single non-streamed chunk."""
+        if not self.available:
+            yield "The AI service is not configured."
+            return
+        if self.provider == "groq":
+            headers = {
+                "Authorization": f"Bearer {self.groq_key}",
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0 (compatible; Praxis924/1.0; +https://praxis924.local)",
+                "Accept": "text/event-stream",
+            }
+            yield from self._stream_openai("https://api.groq.com/openai/v1/chat/completions", headers, messages, temperature, max_tokens)
+        elif self.provider == "hf":
+            headers = {"Authorization": f"Bearer {self.hf_token}", "Content-Type": "application/json"}
+            yield from self._stream_openai("https://router.huggingface.co/v1/chat/completions", headers, messages, temperature, max_tokens)
+        elif self.provider == "gemini":
+            yield from self._stream_gemini(messages, temperature, max_tokens)
+        else:
+            out = self._chat(messages, temperature=temperature, max_tokens=max_tokens)
+            if out:
+                yield out
+
+    def _stream_openai(self, url: str, headers: dict, messages: list, temperature: float, max_tokens: int):
+        payload = {
+            "model": self.model_name, "messages": messages,
+            "temperature": temperature, "max_tokens": max_tokens, "stream": True,
+        }
+        body = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+        got_any = False
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                for raw in resp:
+                    line = raw.decode("utf-8", "ignore").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[len("data:"):].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        delta = json.loads(data)["choices"][0].get("delta", {}).get("content")
+                    except Exception:
+                        delta = None
+                    if delta:
+                        got_any = True
+                        yield delta
+        except Exception as e:  # noqa: BLE001
+            logger.warning("OpenAI-compatible stream error: %s", e)
+        if not got_any:
+            out = self._chat(messages, temperature=temperature, max_tokens=max_tokens)
+            if out:
+                yield out
+
+    def _stream_gemini(self, messages: list, temperature: float, max_tokens: int):
+        from google.genai import types
+        system = None
+        contents = []
+        for m in messages:
+            if m["role"] == "system":
+                system = m["content"]
+            else:
+                role = "user" if m["role"] == "user" else "model"
+                contents.append(types.Content(role=role, parts=[types.Part.from_text(text=m["content"])]))
+        got_any = False
+        try:
+            cfg = types.GenerateContentConfig(
+                system_instruction=system, temperature=temperature, max_output_tokens=max_tokens,
+            )
+            for chunk in self.gemini.models.generate_content_stream(model=self.model_name, contents=contents, config=cfg):
+                if getattr(chunk, "text", None):
+                    got_any = True
+                    yield chunk.text
+        except Exception as e:  # noqa: BLE001
+            logger.warning("Gemini stream error: %s", e)
+        if not got_any:
+            out = self._query_gemini(messages, temperature=temperature, max_tokens=max_tokens)
+            if out:
+                yield out
+
+    # ========================= Content editing ========================
+    def optimize_content(self, raw_content: str, *, technology: str, framework: str, title: str) -> str:
+        """Improve and restructure raw learning content into a clear, learner-friendly
+        lesson. Returns optimized Markdown, or the raw content if no provider is configured."""
+        system_prompt = (
+            "You are an expert technical educator and content editor for a developer "
+            "skill-practice platform. Improve the given learning content so it is "
+            "accurate, well-structured, and easy to learn from.\n"
+            "Guidelines:\n"
+            "- Keep it technically correct and concise; fix errors and fill obvious gaps.\n"
+            "- Use clear Markdown: headings, short paragraphs, bullet lists, and fenced "
+            "code blocks with language hints.\n"
+            "- Add a brief summary, key concepts, and at least one practical code example "
+            "where relevant.\n"
+            "- Do NOT invent unrelated topics. Stay within the provided subject.\n"
+            "- Return ONLY the optimized Markdown content, with no surrounding commentary."
+        )
+        user_message = (
+            f"Technology: {technology}\n"
+            f"Framework/Library: {framework}\n"
+            f"Lesson title: {title}\n\n"
+            f"Raw content (YAML/source):\n{raw_content}"
+        )
+        if not self.available:
+            logger.warning("optimize_content called without an LLM provider; returning raw content.")
+            return raw_content
+        return self._run_llm(system_prompt, user_message, temperature=0.4) or raw_content
+
+    # ==================== Structured lesson generation ===================
+    def generate_section(self, *, section_label: str, instructions: str, title: str, topic: str, source: str):
+        """Returns the section Markdown. In dev mode (no HF_TOKEN) returns a placeholder.
+        When a provider IS configured but the call fails, returns None so the caller can
+        mark the lesson failed instead of persisting placeholder content."""
+        if not self.available:
+            return (
+                f"## {section_label}\n\n_{instructions}_\n\n"
+                f"This section covers **{title}**{f' — {topic}' if topic else ''}, based on the source below. "
+                f"Configure HF_TOKEN for AI-authored content.\n\n"
+                f"```\n{(source or '').strip()[:600]}\n```"
+            )
+        system = (
+            "You are an expert technical educator creating a structured, beginner-to-advanced "
+            "lesson for a developer skill-practice platform. Write clear, accurate Markdown."
+        )
+        user = (
+            f"Lesson: {title}\nTopic: {topic or '-'}\n\n"
+            f"Write the **{section_label}** section.\n{instructions}\n\n"
+            f"Base it strictly on this source material:\n{source or '(no source provided)'}\n\n"
+            "Return ONLY the section content in Markdown — no preamble or headings beyond the content."
+        )
+        out = self._run_llm(system, user, temperature=0.5)
+        return out if (out and out.strip()) else None  # None => hard failure (provider configured)
+
+    def score_section(self, *, section_label: str, content: str) -> int:
+        if not self.available:
+            return 8  # fallback: assume acceptable so the loop ends
+        system = (
+            "You are a strict content-quality reviewer. Score the lesson section from 0 to 10 "
+            "for accuracy, clarity, completeness, and usefulness. Respond with ONLY the integer."
+        )
+        out = self._run_llm(system, f"Section type: {section_label}\n\nContent:\n{content}", temperature=0.0)
+        if not out:
+            return 7
+        m = re.search(r"\d+", out)
+        if not m:
+            return 7
+        return max(0, min(10, int(m.group())))
+
+    def improve_section(self, *, section_label: str, content: str, source: str, score: int) -> str:
+        if not self.available:
+            return content
+        system = (
+            "You are an expert technical educator improving a lesson section. Fix inaccuracies, "
+            "add missing depth, and improve clarity and examples. Return ONLY the improved Markdown."
+        )
+        user = (
+            f"Section type: {section_label}\nCurrent score: {score}/10 (target >= 7)\n\n"
+            f"Current content:\n{content}\n\nSource material:\n{source or '(none)'}\n\n"
+            "Rewrite it to be significantly better."
+        )
+        return self._run_llm(system, user, temperature=0.5) or content
+
+    def _fallback_exercises(self, kind: str, title: str, count: int) -> list:
+        items = []
+        for i in range(count):
+            if kind == "mcq":
+                items.append({
+                    "question": f"[{title}] Sample MCQ #{i + 1}: Which statement is correct?",
+                    "options": ["Option A", "Option B", "Option C", "Option D"],
+                    "answer": "Option A",
+                    "solution": "Configure HF_TOKEN for real questions.",
+                })
+            elif kind == "fill_blank":
+                items.append({
+                    "question": f"[{title}] Fill in the blank #{i + 1}: The core idea is ____.",
+                    "options": [],
+                    "answer": "concept",
+                    "solution": "Configure HF_TOKEN for real questions.",
+                })
+            else:
+                items.append({
+                    "question": f"[{title}] Calculation #{i + 1}: Compute the result for the given inputs.",
+                    "options": [],
+                    "answer": "N/A",
+                    "solution": "Configure HF_TOKEN for real questions.",
+                })
+        return items
+
+    def generate_exercises(self, *, kind: str, kind_label: str, title: str, topic: str, source: str, count: int) -> list:
+        if not self.available:
+            return self._fallback_exercises(kind, title, count)
+        system = (
+            "You are an expert exam author generating high-quality practice exercises for a "
+            "developer lesson. Respond as STRICT JSON only — no markdown, no commentary."
+        )
+        user = (
+            f"Lesson: {title}\nTopic: {topic or '-'}\n\n"
+            f"Generate exactly {count} {kind_label} exercises based on this source:\n{source or '(none)'}\n\n"
+            'Return a JSON array. Each item must have keys: "question" (string), '
+            '"options" (array of strings; non-empty ONLY for multiple-choice, else []), '
+            '"answer" (string), "solution" (string explanation or calculation steps).'
+        )
+        out = self._run_llm(system, user, temperature=0.6)
+        parsed = self._safe_json_list(out)
+        return parsed or self._fallback_exercises(kind, title, count)
+
+    def generate_syllabus(self, *, subject: str, technology: str, framework: str, notes: str = "") -> list:
+        """Design an ordered, basics-to-advanced course outline. Returns a list of
+        {title, topic, level} dicts. Falls back to a small generic outline."""
+        def _fallback():
+            return [
+                {"title": f"{subject}: Introduction & Fundamentals", "topic": subject, "level": "basic"},
+                {"title": f"{subject}: Core Concepts", "topic": subject, "level": "basic"},
+                {"title": f"{subject}: Practical Techniques", "topic": subject, "level": "intermediate"},
+                {"title": f"{subject}: Advanced Topics", "topic": subject, "level": "advanced"},
+            ]
+        if not self.available:
+            return _fallback()
+        system = (
+            "You are an expert curriculum designer for a developer skill-practice platform. "
+            "Design a coherent course that takes a learner from basics to advanced. "
+            "Respond as STRICT JSON only — no markdown, no commentary."
+        )
+        user = (
+            f"Subject: {subject}\n"
+            f"Technology: {technology or '-'}\n"
+            f"Framework/Library: {framework or '-'}\n"
+            f"Guidance: {notes or '-'}\n\n"
+            "Design an ordered course outline. Return a JSON array of 8 to 20 lessons, ordered "
+            "from basics to advanced. Each item must have keys: "
+            '"title" (string, the lesson name), "topic" (short string), '
+            '"level" (one of "basic", "intermediate", "advanced").'
+        )
+        out = self._run_llm(system, user, temperature=0.4)
+        parsed = self._safe_json_list(out)
+        return parsed or _fallback()
+
+    def arrange_lessons(self, *, subject: str, lessons: list) -> dict:
+        """Reorder EXISTING lessons into the best basics→advanced learning sequence.
+        `lessons` is a list of {id, title, topic, level}. Returns
+        {"order": [id, ...], "rationale": str}. Never invents or drops lessons — the
+        returned order is filtered to known ids and missing ids are appended unchanged."""
+        known_ids = [str(l["id"]) for l in lessons]
+
+        def _result(order, rationale=None):
+            # Keep only known ids (de-duped), then append any the model left out.
+            seen, clean = set(), []
+            for cid in order:
+                cid = str(cid)
+                if cid in known_ids and cid not in seen:
+                    seen.add(cid)
+                    clean.append(cid)
+            clean.extend(cid for cid in known_ids if cid not in seen)
+            return {"order": clean, "rationale": rationale}
+
+        if not self.available or len(lessons) < 2:
+            return _result(known_ids, "AI unavailable — kept the current order." if not self.available else None)
+
+        system = (
+            "You are an expert curriculum designer. Re-sequence an EXISTING set of lessons "
+            "into the best learning order (prerequisites and fundamentals first, advanced last). "
+            "Do NOT invent, rename, merge, or drop lessons. Respond as STRICT JSON only."
+        )
+        catalog = "\n".join(
+            f'- id={l["id"]} | title="{l.get("title","")}" | topic="{l.get("topic","") or ""}" | level={l.get("level","")}'
+            for l in lessons
+        )
+        user = (
+            f"Subject: {subject}\n\nLessons (unordered):\n{catalog}\n\n"
+            'Return JSON: {"order": [<lesson id>, ...], "rationale": "<one short sentence>"}. '
+            "The `order` array MUST contain every id exactly once, in the recommended teaching order."
+        )
+        out = self._run_llm(system, user, temperature=0.2)
+        parsed = self._safe_json_list(out)
+        obj = parsed[0] if parsed and isinstance(parsed[0], dict) else {}
+        order = obj.get("order") if isinstance(obj.get("order"), list) else known_ids
+        rationale = obj.get("rationale") if isinstance(obj.get("rationale"), str) else None
+        return _result(order, rationale)
+
+    # ====================== Coding challenge + grader =====================
+    # Lesson level → LeetCode-style difficulty pill.
+    _DIFFICULTY_BY_LEVEL = {"basic": "Easy", "intermediate": "Medium", "advanced": "Hard"}
+
+    def generate_coding_challenge(self, *, title: str, topic: str, source: str, level: str = "basic") -> dict:
+        """Design a LeetCode-style, self-contained coding challenge for a lesson. Returns
+        {title, description, starting_code, difficulty, topics, examples, constraints, hints,
+        follow_up}. Falls back to a generic stub when no LLM provider is configured."""
+        difficulty = self._DIFFICULTY_BY_LEVEL.get((level or "basic").lower(), "Easy")
+
+        def _fallback():
+            return {
+                "title": f"Practice: {title}",
+                "description": (
+                    f"Write a Python function that demonstrates a key idea from \"{title}\". "
+                    "Configure an LLM provider for a lesson-specific challenge."
+                ),
+                "starting_code": "def solution():\n    # Your code here\n    pass\n",
+                "difficulty": difficulty,
+                "topics": [t for t in [topic] if t],
+                "examples": [],
+                "constraints": [],
+                "hints": [],
+                "follow_up": None,
+            }
+        if not self.available:
+            return _fallback()
+        system = (
+            "You are an expert programming instructor and competitive-programming problem setter. "
+            "Design ONE small, self-contained coding challenge (solvable in <30 lines) that reinforces "
+            "the lesson, formatted like a LeetCode problem. Respond as STRICT JSON only."
+        )
+        user = (
+            f"Lesson: {title}\nTopic: {topic or '-'}\nLevel: {level} (difficulty: {difficulty})\n\n"
+            f"Base it on this lesson material:\n{(source or '')[:2000]}\n\n"
+            "Return a JSON object with these keys:\n"
+            '- "title": short problem title\n'
+            f'- "difficulty": one of "Easy","Medium","Hard" (prefer "{difficulty}")\n'
+            '- "topics": array of 1-3 short topic tags\n'
+            '- "description": clear problem statement — the function name to write, its parameters, '
+            "and expected behaviour (Markdown allowed, no example/constraint blocks here)\n"
+            '- "examples": array of 1-3 objects {"input": str, "output": str, "explanation": str}\n'
+            '- "constraints": array of short constraint strings (e.g. "1 <= n <= 1000")\n'
+            '- "hints": array of 1-3 progressively-revealing hint strings\n'
+            '- "starting_code": Python boilerplate with the empty function signature and a `pass`\n'
+            '- "follow_up": optional one-line follow-up question, or "" if none'
+        )
+        parsed = self._safe_json_list(self._run_llm(system, user, temperature=0.5))
+        obj = parsed[0] if parsed and isinstance(parsed[0], dict) else {}
+        if not obj.get("description"):
+            return _fallback()
+
+        def _str_list(val) -> list[str]:
+            if not isinstance(val, list):
+                return []
+            return [str(x).strip() for x in val if str(x).strip()]
+
+        examples = []
+        if isinstance(obj.get("examples"), list):
+            for ex in obj["examples"]:
+                if not isinstance(ex, dict):
+                    continue
+                inp, out = ex.get("input"), ex.get("output")
+                if inp is None and out is None:
+                    continue
+                expl = ex.get("explanation")
+                examples.append({
+                    "input": str(inp if inp is not None else ""),
+                    "output": str(out if out is not None else ""),
+                    "explanation": str(expl).strip() if expl else None,
+                })
+
+        diff = str(obj.get("difficulty") or difficulty).strip().capitalize()
+        if diff not in ("Easy", "Medium", "Hard"):
+            diff = difficulty
+        follow = str(obj.get("follow_up") or "").strip() or None
+
+        return {
+            "title": str(obj.get("title") or f"Practice: {title}"),
+            "description": str(obj["description"]),
+            "starting_code": str(obj.get("starting_code") or "def solution():\n    pass\n"),
+            "difficulty": diff,
+            "topics": _str_list(obj.get("topics")) or ([topic] if topic else []),
+            "examples": examples,
+            "constraints": _str_list(obj.get("constraints")),
+            "hints": _str_list(obj.get("hints")),
+            "follow_up": follow,
+        }
+
+    def grade_code(self, *, challenge: str, code: str) -> dict:
+        """AI-grade a code submission against a challenge. Returns
+        {"passed": bool, "feedback": str}."""
+        if not self.available:
+            return {"passed": False, "feedback": "AI grader unavailable — configure an LLM provider to get live feedback."}
+        system = (
+            "You are a strict but encouraging code reviewer for a learning platform. Evaluate the "
+            "submission for correctness, time/space complexity, and Python style (PEP 8). Respond as "
+            "STRICT JSON only."
+        )
+        user = (
+            f"Challenge:\n{challenge}\n\nSubmitted code:\n```python\n{code}\n```\n\n"
+            'Return a JSON object: {"passed": <true if it correctly solves the challenge>, '
+            '"feedback": "<concise review: correctness, complexity, and style notes>"}.'
+        )
+        parsed = self._safe_json_list(self._run_llm(system, user, temperature=0.2))
+        obj = parsed[0] if parsed and isinstance(parsed[0], dict) else {}
+        if "feedback" not in obj:
+            return {"passed": False, "feedback": "Could not grade the submission. Please try again."}
+        return {"passed": bool(obj.get("passed")), "feedback": str(obj["feedback"])}
+
+    # ========================= Mock interview ============================
+    def interview_question(self, *, subject: str, level: str, history: list, qnum: int, total: int) -> str:
+        """Produce the next interviewer question. `history` is a list of
+        {"role": "user"|"assistant", "content": str}."""
+        if not self.available:
+            return f"(Question {qnum}/{total}) Explain a core concept of {subject} at a {level} level."
+        system = (
+            f"You are a senior technical interviewer conducting a {level}-level interview on {subject}. "
+            f"Ask ONE focused question at a time (question {qnum} of {total}). Build progressively on the "
+            "candidate's previous answers. Ask ONLY the question — no preamble, no commentary, no scoring."
+        )
+        messages = [{"role": "system", "content": system}]
+        for m in history:
+            role = "user" if m.get("role") == "user" else "assistant"
+            messages.append({"role": role, "content": m["content"]})
+        if not history:
+            messages.append({"role": "user", "content": "Begin the interview with your first question."})
+        else:
+            messages.append({"role": "user", "content": "Ask your next question."})
+        return self._chat(messages, temperature=0.6) or (
+            f"(Question {qnum}/{total}) Tell me more about {subject}."
+        )
+
+    def interview_evaluate(self, *, subject: str, level: str, history: list) -> dict:
+        """Score a finished interview. Returns {"score": int 0-100, "feedback": str}."""
+        transcript = "\n".join(
+            f'{"Candidate" if m.get("role") == "user" else "Interviewer"}: {m["content"]}'
+            for m in history
+        )
+        if not self.available:
+            return {"score": 0, "feedback": "AI evaluation unavailable — configure an LLM provider."}
+        system = (
+            f"You are evaluating a {level}-level {subject} interview. Assess conceptual depth, "
+            "correctness, and communication. Respond as STRICT JSON only."
+        )
+        user = (
+            f"Transcript:\n{transcript}\n\n"
+            'Return a JSON object: {"score": <integer 0-100>, "feedback": "<a few sentences: strengths, '
+            'gaps, and concrete advice>"}.'
+        )
+        parsed = self._safe_json_list(self._run_llm(system, user, temperature=0.2))
+        obj = parsed[0] if parsed and isinstance(parsed[0], dict) else {}
+        try:
+            score = max(0, min(100, int(obj.get("score", 0))))
+        except (TypeError, ValueError):
+            score = 0
+        return {"score": score, "feedback": str(obj.get("feedback") or "No feedback produced.")}
+
+    def generate_roadmap(
+        self,
+        role: str,
+        experience: str,
+        skills: str,
+        *,
+        goal: str = "skill_enhancement",
+        focus: str = "",
+        timeline_weeks: int = 4,
+        track: str = "",
+    ) -> str:
+        """Generate a goal-aware learning roadmap as a JSON string (uses the
+        standard provider chain via _chat: Groq -> Gemini -> HF)."""
+        weeks = max(2, min(int(timeline_weeks or 4), 12))
+
+        # Tailor the framing to *why* the learner is here.
+        goal_briefs = {
+            "interview_prep": (
+                "The learner is preparing for technical interviews. Emphasize data structures & "
+                "algorithms, system design, problem-solving patterns, and behavioral prep. "
+                "Use task types like 'Algorithm', 'System Design', 'Coding', 'Behavioral'."
+            ),
+            "skill_enhancement": (
+                "The learner wants to deepen mastery of their chosen technology. Emphasize core "
+                "concepts, hands-on practice, and best practices, basics -> advanced. "
+                "Use task types like 'Theory', 'Coding', 'Patterns', 'Project'."
+            ),
+            "job_switch": (
+                "The learner is switching into a new technology/role. Start from fundamentals of the "
+                "target stack and ramp quickly to job-ready skills, with practical projects. "
+                "Use task types like 'Theory', 'Coding', 'Project', 'Patterns'."
+            ),
+            "certification": (
+                "The learner is preparing for a certification/exam. Organize around the exam syllabus, "
+                "with focused study units and practice questions. "
+                "Use task types like 'Theory', 'Practice', 'Mock Exam'."
+            ),
+        }
+        brief = goal_briefs.get(goal, goal_briefs["skill_enhancement"])
+
+        system_prompt = (
+            "You are an expert technical curriculum designer. "
+            f"Generate a highly-tailored {weeks}-week learning roadmap.\n"
+            f"{brief}\n"
+            "Format the output strictly as a JSON array of Weeks. Do NOT include markdown code fences. "
+            "Return only the raw JSON.\n"
+            "Schema:\n"
+            "[\n"
+            "  {\n"
+            "    \"id\": \"week-1\",\n"
+            "    \"title\": \"Week 01: Week Title\",\n"
+            "    \"subtitle\": \"Focus Area Subtitle\",\n"
+            "    \"status\": \"active\",\n"
+            "    \"tasks\": [\n"
+            "      { \"id\": \"w1-t1\", \"title\": \"Task Title\", \"type\": \"Theory\", \"status\": \"pending\", \"tag\": \"Optional short tag\" }\n"
+            "    ]\n"
+            "  }\n"
+            "]\n"
+            f"Produce exactly {weeks} weeks with 2-4 tasks each. The first week status must be 'active' "
+            "and all subsequent weeks 'locked'. Every task status must start as 'pending'.\n"
+            "Customize based on: "
+            f"Goal: {goal}; Target Role: {role}; Primary Track: {track or 'general'}; "
+            f"Experience: {experience}; Focus Areas: {focus or 'balanced'}; Known Skills: {skills}."
+        )
+        if not self.available:
+            return ""
+        return self._chat(
+            [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": "Create the roadmap as raw JSON."},
+            ],
+            temperature=0.6,
+            max_tokens=2048,
+        ) or ""
+
+
+llm_service = LLMService()

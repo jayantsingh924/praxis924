@@ -1,0 +1,61 @@
+topic: Control
+level: basic
+exercises:
+- type: mcq
+  question: What is the purpose of the break statement in a Python loop?
+  options:
+  - Skip the rest of the current iteration and move to the next
+  - Terminate the loop immediately
+  - Do nothing, it is a null statement
+  answer: Terminate the loop immediately
+  solution: The break statement is used to terminate the loop immediately. It stops
+    the execution of the loop and transfers control to the statement that follows
+    the loop.
+- type: mcq
+  question: What type of loop is used to iterate over a sequence in Python?
+  options:
+  - while loop
+  - for loop
+  - if loop
+  answer: for loop
+  solution: The for loop is used to iterate over a sequence in Python, such as a list,
+    tuple, string, or dictionary. It assigns each item in the sequence to a variable
+    and executes the code block for each item.
+- type: mcq
+  question: What is the purpose of the contextmanager decorator in Python?
+  options:
+  - To create a decorator that adds responsibilities to an object
+  - To create a context manager using a generator function
+  - To create a subclass of an object
+  answer: To create a context manager using a generator function
+  solution: The contextmanager decorator is used to create a context manager using
+    a generator function. It allows you to create a setup and teardown block for a
+    resource, ensuring that the resource is properly cleaned up after use.
+- type: fill_blank
+  question: The _______________________ statement in Python is used to terminate a
+    loop immediately.
+  options: []
+  answer: break
+  solution: The break statement is used to exit a loop prematurely.
+- type: fill_blank
+  question: The _______________________ loop in Python is used to iterate over a sequence,
+    such as a list, tuple, or string.
+  options: []
+  answer: for
+  solution: The for loop is used for iterating over a sequence, and the while loop
+    is used for repeating a block of code as long as a certain condition is true.
+- type: calculation
+  question: What is the purpose of the `break` statement in a loop?
+  options: []
+  answer: Terminate the loop immediately
+  solution: The `break` statement is used to exit a loop prematurely, skipping any
+    remaining iterations.
+- type: calculation
+  question: What is the main difference between a `for` loop and a `while` loop in
+    terms of iteration control?
+  options: []
+  answer: A `for` loop iterates over a sequence, while a `while` loop runs as long
+    as a condition is true
+  solution: A `for` loop is used to iterate over a sequence, such as a list or string,
+    whereas a `while` loop is used to repeat a set of statements as long as a certain
+    condition is met.

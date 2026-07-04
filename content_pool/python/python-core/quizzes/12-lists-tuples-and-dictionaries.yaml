@@ -1,0 +1,62 @@
+topic: Data Structures
+level: intermediate
+exercises:
+- type: mcq
+  question: What is the primary use case for the tuple data type in Python?
+  options:
+  - Counting and indexing
+  - Immutable list
+  - Decimal values
+  - Text
+  answer: Immutable list
+  solution: Tuples are immutable lists, meaning they cannot be changed after creation.
+    They are useful when you need to store a collection of values that should not
+    be modified.
+- type: mcq
+  question: What is the difference between the 'is' and '==' operators in Python?
+  options:
+  - '''is'' compares values, ''=='' compares memory addresses'
+  - '''is'' compares memory addresses, ''=='' compares values'
+  - '''is'' is used for mutable types, ''=='' is used for immutable types'
+  - '''is'' is used for immutable types, ''=='' is used for mutable types'
+  answer: '''is'' compares memory addresses, ''=='' compares values'
+  solution: The 'is' operator compares the memory addresses of two objects, while
+    the '==' operator compares their values. This means that 'is' checks if two variables
+    refer to the same object in memory, while '==' checks if the values of the objects
+    are equal.
+- type: mcq
+  question: What is the purpose of the dict comprehension in Python?
+  options:
+  - To create a new list with transformed values
+  - To create a new dictionary with key-value pairs
+  - To create a new set with unique values
+  - To create a new tuple with immutable values
+  answer: To create a new dictionary with key-value pairs
+  solution: Dict comprehensions are used to create new dictionaries in a concise and
+    readable way. They consist of a key-value pair expression, followed by a for loop
+    that iterates over an iterable, and an optional if condition to filter the values.
+- type: fill_blank
+  question: What is the primary purpose of using _______ in Python to transform data
+    collections and declare short anonymous functions?
+  options: []
+  answer: Comprehensions & Lambdas
+  solution: Comprehensions and lambdas are used to transform data collections and
+    declare short anonymous functions in a concise and elegant way.
+- type: fill_blank
+  question: To create an ordered collection of items in Python, you would use a _______
+    data type.
+  options: []
+  answer: list
+  solution: Lists are used to store ordered collections of items in Python, and are
+    defined using square brackets [] and elements separated by commas.
+- type: calculation
+  question: Calculate the sum of all elements in the list [1, 2, 3, 4, 5].
+  options: []
+  answer: '15'
+  solution: Sum = 1 + 2 + 3 + 4 + 5 = 15
+- type: calculation
+  question: Determine the length of the tuple (1, 2, 3, 4, 5).
+  options: []
+  answer: '5'
+  solution: The length of a tuple is the number of elements it contains, so length
+    = 5

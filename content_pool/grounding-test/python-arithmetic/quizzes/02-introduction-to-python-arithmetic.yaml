@@ -1,0 +1,57 @@
+topic: Basics
+level: basic
+exercises:
+- type: mcq
+  question: What is the result of the expression 5 + 3 in Python?
+  options:
+  - '6'
+  - '7'
+  - '8'
+  - '10'
+  answer: '8'
+  solution: The expression 5 + 3 is evaluated using the addition operator (+), which
+    adds two numbers together. Therefore, the result is 8.
+- type: mcq
+  question: What is the result of the expression 5 / 2 in Python?
+  options:
+  - '2'
+  - '2.5'
+  - '3'
+  - '5'
+  answer: '2.5'
+  solution: The expression 5 / 2 is evaluated using the division operator (/), which
+    divides the first number by the second and returns a floating-point number. Therefore,
+    the result is 2.5.
+- type: mcq
+  question: What is the result of the expression 5 ** 3 in Python?
+  options:
+  - '100'
+  - '125'
+  - '150'
+  - '200'
+  answer: '125'
+  solution: The expression 5 ** 3 is evaluated using the exponentiation operator (**),
+    which raises the first number to the power of the second number. Therefore, the
+    result is 5 * 5 * 5 = 125.
+- type: fill_blank
+  question: The result of the expression 5 _______ 3 is 8.
+  options: []
+  answer: +
+  solution: The expression 5 + 3 equals 8 because the addition operator (+) adds two
+    numbers together.
+- type: fill_blank
+  question: The result of the expression 5 _______ 2 is 2.5.
+  options: []
+  answer: /
+  solution: The expression 5 / 2 equals 2.5 because the division operator (/) divides
+    the first number by the second and returns a floating-point number.
+- type: calculation
+  question: What is the result of the expression 7 + 2?
+  options: []
+  answer: '9'
+  solution: 7 + 2 = 9
+- type: calculation
+  question: What is the result of the expression 9 - 4?
+  options: []
+  answer: '5'
+  solution: 9 - 4 = 5

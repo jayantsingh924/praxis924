@@ -1,0 +1,27 @@
+topic: Robustness
+level: intermediate
+exercises:
+- type: mcq
+  question: Which block always runs, whether or not an exception occurred?
+  options:
+  - finally
+  - else
+  - except
+  - try
+  answer: finally
+  solution: finally always executes, making it ideal for cleanup like closing files.
+- type: mcq
+  question: Why is a bare 'except:' that catches everything discouraged?
+  options:
+  - It can hide real bugs and unexpected errors, making debugging hard
+  - It is a syntax error
+  - It only works inside functions
+  - It catches nothing
+  answer: It can hide real bugs and unexpected errors, making debugging hard
+  solution: Catching everything swallows programming errors and KeyboardInterrupt;
+    catch specific types instead.
+- type: fill_blank
+  question: You signal an error yourself using the ____ statement.
+  options: []
+  answer: raise
+  solution: raise triggers an exception, e.g. raise ValueError('bad input').

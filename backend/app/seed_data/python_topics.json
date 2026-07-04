@@ -1,0 +1,472 @@
+[
+ {
+  "instruction": "Python :: Variables and Data Types (overview)",
+  "input": "",
+  "output": "In Python, you do not need any keyword to declare a variable. The type is automatically assigned at runtime — this is known as **dynamic typing**.\n\n```python\nname = \"Jayant\"      # str\nage = 25             # int\nscore = 98.5         # float\nis_active = True     # bool\n```"
+ },
+ {
+  "instruction": "Python :: Variables and Data Types :: Data Types",
+  "input": "",
+  "output": "| Type | Example | Use case |\n|---|---|---|\n| `int` | `42` | Counting, indexing |\n| `float` | `3.14` | Decimal values |\n| `str` | `\"hello\"` | Text |\n| `bool` | `True/False` | Conditions |\n| `list` | `[1, 2, 3]` | Ordered collection |\n| `dict` | `{\"key\": \"val\"}` | Key-value data |\n| `tuple` | `(1, 2)` | Immutable list |\n| `set` | `{1, 2, 3}` | Unique values |"
+ },
+ {
+  "instruction": "Python :: Variables and Data Types :: Type Checking",
+  "input": "",
+  "output": "```python\ntype(42)        # <class 'int'>\ntype(\"hello\")   # <class 'str'>\nisinstance(42, int)  # True\n```"
+ },
+ {
+  "instruction": "Python :: Variables and Data Types :: Type Conversion",
+  "input": "",
+  "output": "```python\nint(\"42\")       # 42\nstr(42)         # \"42\"\nfloat(\"3.14\")   # 3.14\nlist((1, 2, 3)) # [1, 2, 3]\n```"
+ },
+ {
+  "instruction": "Python :: Variables and Data Types :: Common Interview Questions",
+  "input": "",
+  "output": "**Q1. What are mutable and immutable types in Python?**\nMutable types can be changed after creation: `list`, `dict`, `set`.\nImmutable types cannot be changed; modifying them creates a new object: `int`, `str`, `tuple`.\n\n**Q2. What is the difference between `is` and `==`?**\n`==` compares values. `is` compares memory addresses (object identity).\n```python\na = [1, 2]\nb = [1, 2]\na == b   # True  (same values)\na is b   # False (different objects in memory)\n```"
+ },
+ {
+  "instruction": "Python :: Control Flow (overview)",
+  "input": "",
+  "output": "Control flow defines the execution order of code statements. Python uses indentation to define code blocks."
+ },
+ {
+  "instruction": "Python :: Control Flow :: Conditionals (if, elif, else)",
+  "input": "",
+  "output": "```python\nscore = 85\n\nif score >= 90:\n    print(\"A\")\nelif score >= 80:\n    print(\"B\")\nelse:\n    print(\"C\")\n```"
+ },
+ {
+  "instruction": "Python :: Control Flow :: Loops (for, while)",
+  "input": "",
+  "output": "- **`for` loop**: Iterates over a sequence (list, tuple, string, dictionary).\n- **`while` loop**: Runs as long as a condition is true.\n\n```python\n# for loop\nfor i in range(3):\n    print(i) # 0, 1, 2\n\n# while loop\ncount = 0\nwhile count < 3:\n    print(count)\n    count += 1\n```"
+ },
+ {
+  "instruction": "Python :: Control Flow :: Loop Control Statements",
+  "input": "",
+  "output": "- **`break`**: Terminate the loop immediately.\n- **`continue`**: Skip the rest of the current iteration and move to the next.\n- **`pass`**: A null statement, used as a placeholder."
+ },
+ {
+  "instruction": "Python :: Control Flow :: Pattern Matching (match-case)",
+  "input": "",
+  "output": "Introduced in Python 3.10, similar to switch-case:\n\n```python\nstatus = 404\n\nmatch status:\n    case 200:\n        print(\"Success\")\n    case 404:\n        print(\"Not Found\")\n    case _:\n        print(\"Unknown Status\")\n```"
+ },
+ {
+  "instruction": "Python :: Functions (overview)",
+  "input": "",
+  "output": "A function is a reusable block of code that runs only when called. You define a function using the `def` keyword.\n\n```python\ndef greet(name):\n    return f\"Hello, {name}!\"\n\nprint(greet(\"Alice\")) # Hello, Alice!\n```"
+ },
+ {
+  "instruction": "Python :: Functions :: Arguments and Parameters",
+  "input": "",
+  "output": "Python functions support positional arguments, keyword arguments, and default parameter values.\n\n```python\n# Default arguments\ndef greet_user(name, message=\"Welcome\"):\n    return f\"{message}, {name}!\"\n\n# Call using positional or keyword arguments\ngreet_user(\"Alice\")                  # \"Welcome, Alice!\"\ngreet_user(\"Bob\", message=\"Hi\")       # \"Hi, Bob!\"\n```"
+ },
+ {
+  "instruction": "Python :: Functions :: Arbitrary Arguments (*args and **kwargs)",
+  "input": "",
+  "output": "- **`*args`**: Receives arbitrary positional arguments as a tuple.\n- **`**kwargs`**: Receives arbitrary keyword arguments as a dictionary.\n\n```python\ndef print_args(*args, **kwargs):\n    print(args)   # tuple\n    print(kwargs) # dict\n\nprint_args(1, 2, name=\"Jayant\")\n# Output: (1, 2) and {'name': 'Jayant'}\n```"
+ },
+ {
+  "instruction": "Python :: Functions :: Variable Scopes",
+  "input": "",
+  "output": "- **Local Scope**: Variables declared inside a function are local to it.\n- **Global Scope**: Variables declared outside functions. Use the `global` keyword inside a function to modify a global variable.\n- **Enclosing Scope (nonlocal)**: Scope of outer nested functions. Use `nonlocal` to modify variables in enclosing scopes."
+ },
+ {
+  "instruction": "Python :: Comprehensions & Lambdas (overview)",
+  "input": "",
+  "output": "Python supports elegant, concise syntax to transform data collections (Comprehensions) and declare short anonymous functions (Lambdas)."
+ },
+ {
+  "instruction": "Python :: Comprehensions & Lambdas :: List Comprehensions",
+  "input": "",
+  "output": "List comprehensions provide a concise way to create lists. They replace standard `for` loops that append items to an empty list:\n\n```python\n# Traditional loop\nsquares = []\nfor x in range(5):\n    squares.append(x**2)\n\n# List comprehension\nsquares = [x**2 for x in range(5)]\n```\n\n### With Conditionals\n\nYou can add `if` clauses to filter elements:\n\n```python\n# Evens only\nevens = [x for x in range(10) if x % 2 == 0]\n```"
+ },
+ {
+  "instruction": "Python :: Comprehensions & Lambdas :: Dictionary & Set Comprehensions",
+  "input": "",
+  "output": "You can also use comprehensions to build dictionaries and sets:\n\n```python\n# Dict comprehension\nsquare_dict = {x: x**2 for x in range(5)}\n# Output: {0: 0, 1: 1, 2: 4, 3: 9, 4: 16}\n\n# Set comprehension (removes duplicates automatically)\nunique_lengths = {len(w) for w in [\"apple\", \"banana\", \"apple\"]}\n# Output: {5, 6}\n```"
+ },
+ {
+  "instruction": "Python :: Comprehensions & Lambdas :: Lambda Functions",
+  "input": "",
+  "output": "A **lambda function** is a small anonymous function defined with the `lambda` keyword. It can take any number of arguments, but can only have **one expression**:\n\n```python\n# Regular function\ndef add(x, y):\n    return x + y\n\n# Lambda equivalent\nadd_lambda = lambda x, y: x + y\n```"
+ },
+ {
+  "instruction": "Python :: Comprehensions & Lambdas :: Functional Tools: map(), filter(), reduce()",
+  "input": "",
+  "output": "Lambdas are commonly passed as arguments to higher-order functional tools:\n\n```python\nnums = [1, 2, 3, 4]\n\n# map(): Applies a function to all items\nsquared = list(map(lambda x: x**2, nums))  # [1, 4, 9, 16]\n\n# filter(): Filters items based on condition\nevens = list(filter(lambda x: x % 2 == 0, nums))  # [2, 4]\n```"
+ },
+ {
+  "instruction": "Python :: Type Hinting & Pydantic (overview)",
+  "input": "",
+  "output": "Python is dynamically typed, but modern engineering practices use Type Hints (PEP 484) and runtime validators like **Pydantic** to build robust, self-documenting code bases."
+ },
+ {
+  "instruction": "Python :: Type Hinting & Pydantic :: 1. Type Hinting (PEP 484)",
+  "input": "",
+  "output": "Type hints let you specify the expected types of variables, function parameters, and return values. Type hints are **not enforced at runtime** by the interpreter but are checked by static analyzers (like `mypy`) or IDEs:\n\n```python\nfrom typing import List, Dict, Union, Optional\n\n# Basic type hints\ndef process_user(name: str, score: int) -> str:\n    return f\"User {name} scored {score}\"\n\n# Complex types\ndef sum_scores(scores: List[float]) -> float:\n    return sum(scores)\n\n# Optional values (can be None)\ndef find_user(user_id: int) -> Optional[str]:\n    # returns str or None\n    return \"Jayant\" if user_id == 1 else None\n```"
+ },
+ {
+  "instruction": "Python :: Type Hinting & Pydantic :: 2. Runtime Validation with Pydantic",
+  "input": "",
+  "output": "**Pydantic** is a library that enforces type hints at runtime. If data is invalid, Pydantic raises validation errors. It is extensively used in FastAPI:\n\n```python\nfrom pydantic import BaseModel, EmailStr, Field\n\nclass UserModel(BaseModel):\n    id: int\n    name: str = Field(..., max_length=50)\n    email: EmailStr\n    age: Optional[int] = None\n    \n# Valid data (automatic type casting)\nuser = UserModel(id=\"123\", name=\"Jayant\", email=\"jayant@example.com\")\nprint(user.id)  # Prints 123 (automatically cast string \"123\" to integer 123!)\n\n# Invalid data (raises ValidationError)\ntry:\n    bad_user = UserModel(id=123, name=\"Alice\", email=\"not-an-email\")\nexcept ValueError as e:\n    print(e)\n```\n Pydantic is much faster than custom validation scripts because its core parsing logic is written in Rust (Pydantic v2)."
+ },
+ {
+  "instruction": "Python :: Standard Library Gems (overview)",
+  "input": "",
+  "output": "Python includes a rich set of built-in modules—often described as \"batteries included\"—that solve common programming problems elegantly without external dependencies."
+ },
+ {
+  "instruction": "Python :: Standard Library Gems :: 1. collections (High-performance structures)",
+  "input": "",
+  "output": "- **`Counter`**: A dictionary subclass for counting hashable objects.\n- **`defaultdict`**: A dictionary that calls a factory function to supply missing values automatically.\n- **`deque`**: A double-ended queue supporting fast, O(1) appends and pops on both ends.\n\n```python\nfrom collections import Counter, defaultdict\n\n# Counter\ncounts = Counter(\"abracadabra\")\nprint(counts[\"a\"])  # 5\n\n# defaultdict\nword_indices = defaultdict(list)\nword_indices[\"python\"].append(0)  # No KeyError!\n```"
+ },
+ {
+  "instruction": "Python :: Standard Library Gems :: 2. itertools (Advanced iteration loops)",
+  "input": "",
+  "output": "Provides building blocks for creating memory-efficient iterators:\n\n- **`count(start, step)`**: Generates an infinite arithmetic sequence.\n- **`cycle(iterable)`**: Loops over an iterable infinitely.\n- **`chain(*iterables)`**: Combines multiple iterables into a single sequence.\n- **`permutations()`** / **`combinations()`**: Generates math permutations/combinations.\n\n```python\nimport itertools\n\n# chain\ncombined = list(itertools.chain([1, 2], [3, 4]))  # [1, 2, 3, 4]\n\n# combinations\ncombos = list(itertools.combinations([1, 2, 3], 2))  # [(1, 2), (1, 3), (2, 3)]\n```"
+ },
+ {
+  "instruction": "Python :: Standard Library Gems :: 3. functools (Higher-order operations)",
+  "input": "",
+  "output": "Functions that act on or return other functions:\n\n- **`lru_cache(maxsize)`**: A decorator that wraps a function with a Least Recently Used (LRU) memoizing cache to speed up recursive calls (e.g. Fibonacci).\n- **`partial(func, *args, **kwargs)`**: Returns a new function with some arguments pre-filled.\n\n```python\nfrom functools import lru_cache\n\n@lru_cache(maxsize=128)\ndef fib(n):\n    if n < 2: return n\n    return fib(n-1) + fib(n-2)\n```"
+ },
+ {
+  "instruction": "Python :: Object-Oriented Programming (overview)",
+  "input": "",
+  "output": "Python is a multi-paradigm language that supports Object-Oriented Programming. OOP focuses on modeling programs around classes and object instances."
+ },
+ {
+  "instruction": "Python :: Object-Oriented Programming :: Classes and Objects",
+  "input": "",
+  "output": "- **Class**: A blueprint or template for creating objects.\n- **Object**: An instance of a class.\n\n```python\nclass Dog:\n    # Constructor\n    def __init__(self, name):\n        self.name = name  # Instance attribute\n        \n    def bark(self):\n        return f\"{self.name} says Woof!\"\n\nmy_dog = Dog(\"Buddy\")\nprint(my_dog.bark())  # Buddy says Woof!\n```"
+ },
+ {
+  "instruction": "Python :: Object-Oriented Programming :: The Four Pillars of OOP",
+  "input": "",
+  "output": "### 1. Inheritance\nA class can inherit attributes and methods from another class (superclass).\n\n```python\nclass Animal:\n    def eat(self): return \"Eating\"\n\nclass Cat(Animal):\n    def meow(self): return \"Meow\"\n```\n\n### 2. Polymorphism\nSubclasses can override methods defined in a parent class to implement specific behavior.\n\n```python\nclass Bird:\n    def fly(self): return \"Flies high\"\n\nclass Penguin(Bird):\n    def fly(self): return \"Cannot fly\"\n```\n\n### 3. Encapsulation\nRestricting direct access to some components of an object. Prefix attributes with a single underscore `_` (protected convention) or double underscore `__` (private name-mangled).\n\n### 4. Abstraction\nHiding complex implementation details. Python uses the `abc` module to define Abstract Base Classes (ABCs):\n\n```python\nfrom abc import ABC, abstractmethod\n\nclass Vehicle(ABC):\n    @abstractmethod\n    def start_engine(self):\n        pass\n```"
+ },
+ {
+  "instruction": "Python :: Exception Handling (overview)",
+  "input": "",
+  "output": "In Python, errors detected during execution are called **Exceptions**. Exception handling allows your program to deal with unexpected events without crashing."
+ },
+ {
+  "instruction": "Python :: Exception Handling :: The Try-Except Block",
+  "input": "",
+  "output": "To catch and handle exceptions, wrap your code in a `try` block, followed by one or more `except` blocks:\n\n```python\ntry:\n    result = 10 / 0\nexcept ZeroDivisionError as e:\n    print(f\"Error caught: {e}\")\n```"
+ },
+ {
+  "instruction": "Python :: Exception Handling :: Catching Multiple Exceptions",
+  "input": "",
+  "output": "You can handle different exceptions in separate blocks, or group them as a tuple:\n\n```python\ntry:\n    val = int(\"abc\")\nexcept (ValueError, TypeError) as e:\n    print(f\"Invalid conversion: {e}\")\n```"
+ },
+ {
+  "instruction": "Python :: Exception Handling :: The `else` and `finally` Blocks",
+  "input": "",
+  "output": "- **`else`**: Runs ONLY if no exceptions were raised in the `try` block.\n- **`finally`**: Runs ALWAYS, regardless of whether an exception occurred or not. It is ideal for cleanups (e.g., closing file streams or network sockets).\n\n```python\ntry:\n    f = open(\"data.txt\", \"r\")\nexcept FileNotFoundError:\n    print(\"File not found.\")\nelse:\n    print(\"Read content successfully.\")\n    f.close()\nfinally:\n    print(\"Execution completed.\")\n```"
+ },
+ {
+  "instruction": "Python :: Exception Handling :: Raising Exceptions",
+  "input": "",
+  "output": "You can raise exceptions programmatically using the `raise` keyword:\n\n```python\ndef check_age(age):\n    if age < 0:\n        raise ValueError(\"Age cannot be negative.\")\n    return age\n```"
+ },
+ {
+  "instruction": "Python :: Exception Handling :: Custom Exceptions",
+  "input": "",
+  "output": "To create custom exceptions, subclass the built-in `Exception` class:\n\n```python\nclass InsufficientFundsError(Exception):\n    def __init__(self, balance, amount):\n        super().__init__(f\"Attempted to withdraw {amount} with balance {balance}\")\n        self.balance = balance\n        self.amount = amount\n```"
+ },
+ {
+  "instruction": "Python :: File Handling (overview)",
+  "input": "",
+  "output": "Python provides simple APIs to read, write, and manipulate files."
+ },
+ {
+  "instruction": "Python :: File Handling :: Opening and Closing Files",
+  "input": "",
+  "output": "Always open files using the `open()` function. You should close them to free up operating system resources:\n\n```python\nf = open(\"sample.txt\", \"w\")\nf.write(\"Hello, World!\")\nf.close()\n```"
+ },
+ {
+  "instruction": "Python :: File Handling :: The Modern Way: Context Managers",
+  "input": "",
+  "output": "The standard practice is to use the `with` statement. It automatically closes the file, even if exceptions are raised inside the block:\n\n```python\nwith open(\"sample.txt\", \"r\") as f:\n    content = f.read()\n    print(content)\n```"
+ },
+ {
+  "instruction": "Python :: File Handling :: Common File Modes",
+  "input": "",
+  "output": "- **`\"r\"`**: Read (default). Fails if file does not exist.\n- **`\"w\"`**: Write. Overwrites file contents or creates a new file.\n- **`\"a\"`**: Append. Writes new data at the end of the file.\n- **`\"b\"`**: Binary mode (e.g. `\"rb\"`, `\"wb\"` for images, PDFs).\n- **`\"+\"`**: Update mode (read + write)."
+ },
+ {
+  "instruction": "Python :: File Handling :: Iterating Over Lines",
+  "input": "",
+  "output": "To read large files efficiently without consuming all memory, iterate over the file object directly line-by-line:\n\n```python\nwith open(\"large_log.txt\", \"r\") as f:\n    for line in f:\n        if \"ERROR\" in line:\n            print(line.strip())\n```"
+ },
+ {
+  "instruction": "Python :: Iterators & Generators (overview)",
+  "input": "",
+  "output": "In Python, iterators and generators are tools used to compute values lazily (on-demand), which saves memory and permits infinite sequences."
+ },
+ {
+  "instruction": "Python :: Iterators & Generators :: Iterators",
+  "input": "",
+  "output": "An **Iterator** is an object that implements the Iterator Protocol, consisting of two methods:\n- `__iter__()`: Returns the iterator object itself.\n- `__next__()`: Returns the next item. If there are no more items, it raises a `StopIteration` exception.\n\n```python\nclass CountToThree:\n    def __init__(self):\n        self.count = 1\n        \n    def __iter__(self):\n        return self\n        \n    def __next__(self):\n        if self.count <= 3:\n            val = self.count\n            self.count += 1\n            return val\n        raise StopIteration\n```"
+ },
+ {
+  "instruction": "Python :: Iterators & Generators :: Generators",
+  "input": "",
+  "output": "A **Generator** is a simpler way to write iterators. It is a standard function that uses the `yield` keyword instead of `return`:\n\n```python\ndef count_to_three():\n    yield 1\n    yield 2\n    yield 3\n```\n\nWhen a generator function is called, it returns a generator object without executing the body. When `next()` is called on it, it runs until it encounters `yield`, returns that value, and pauses state."
+ },
+ {
+  "instruction": "Python :: Iterators & Generators :: Memory Efficiency",
+  "input": "",
+  "output": "Generators do not hold the entire sequence in memory. Instead, they calculate one value at a time. This is called **lazy evaluation**:\n\n```python\ndef infinite_sequence():\n    num = 0\n    while True:\n        yield num\n        num += 1\n```"
+ },
+ {
+  "instruction": "Python :: Iterators & Generators :: Generator Expressions",
+  "input": "",
+  "output": "Generator expressions offer a concise syntax similar to list comprehensions but use parentheses instead of brackets:\n\n```python\n# List comprehension (holds all in memory)\nsquares_list = [x**2 for x in range(1000000)]\n\n# Generator expression (computes lazily)\nsquares_gen = (x**2 for x in range(1000000))\n```"
+ },
+ {
+  "instruction": "Python :: Context Managers (overview)",
+  "input": "",
+  "output": "Context Managers are used to manage resources, ensuring that setup and teardown tasks (like opening and closing files, locks, or databases) are executed safely and reliably."
+ },
+ {
+  "instruction": "Python :: Context Managers :: The `with` Statement",
+  "input": "",
+  "output": "The most common way to use a context manager is with the `with` statement:\n\n```python\nwith open(\"test.txt\", \"w\") as f:\n    f.write(\"Hello World\")\n# File is automatically closed here, even if an exception occurs\n```"
+ },
+ {
+  "instruction": "Python :: Context Managers :: Creating a Class-Based Context Manager",
+  "input": "",
+  "output": "To create a context manager using a class, implement the Context Manager Protocol consisting of two methods:\n- `__enter__()`: Prepares the resource. Returns the target variable value (often `self`).\n- `__exit__(exc_type, exc_val, exc_tb)`: Handles cleanup. If it returns `True`, exceptions raised inside the block are suppressed; otherwise, they are propagated.\n\n```python\nclass DatabaseConnection:\n    def __enter__(self):\n        print(\"Connecting to DB...\")\n        return self\n        \n    def __exit__(self, exc_type, exc_val, exc_tb):\n        print(\"Closing DB connection...\")\n        if exc_type:\n            print(f\"An error occurred: {exc_val}\")\n        return True # suppress errors\n```"
+ },
+ {
+  "instruction": "Python :: Context Managers :: The `@contextmanager` Decorator",
+  "input": "",
+  "output": "The standard library module `contextlib` allows you to create context managers using generator functions decorated with `@contextmanager`:\n\n```python\nfrom contextlib import contextmanager\n\n@contextmanager\ndef my_context():\n    print(\"Setup resource\")\n    try:\n        yield \"Resource Value\"\n    finally:\n        print(\"Teardown resource\")\n```\nEverything before `yield` runs during setup, and everything in the `finally` block runs during teardown."
+ },
+ {
+  "instruction": "Python :: Testing & Debugging (overview)",
+  "input": "",
+  "output": "Writing tests and diagnosing issues in production/development are critical lifecycle skills. Python has built-in and external tools for both."
+ },
+ {
+  "instruction": "Python :: Testing & Debugging :: 1. Testing with unittest (Built-in)",
+  "input": "",
+  "output": "Python's built-in `unittest` module uses class-based test structures:\n\n```python\nimport unittest\n\ndef add(x, y):\n    return x + y\n\nclass TestAddition(unittest.TestCase):\n    def test_add_positive(self):\n        self.assertEqual(add(2, 3), 5)\n        \nif __name__ == \"__main__\":\n    unittest.main()\n```"
+ },
+ {
+  "instruction": "Python :: Testing & Debugging :: 2. Testing with pytest (Industry Standard)",
+  "input": "",
+  "output": "`pytest` is the most popular testing framework. It supports simple function-based tests, powerful fixtures, and rich assertions:\n\n```python\n# test_math.py\ndef add(x, y):\n    return x + y\n\ndef test_add():\n    assert add(2, 3) == 5\n```\n\n### Pytest Fixtures\n\nFixtures are helper setup functions that run before tests to feed databases, config values, or client mockups:\n\n```python\nimport pytest\n\n@pytest.fixture\ndef sample_list():\n    return [1, 2, 3]\n\ndef test_sum(sample_list):\n    assert sum(sample_list) == 6\n```"
+ },
+ {
+  "instruction": "Python :: Testing & Debugging :: 3. Mocking & Patching",
+  "input": "",
+  "output": "Mocking allows you to isolate unit tests by replacing external API/database calls with fake return values:\n\n```python\nfrom unittest.mock import patch\nimport requests\n\ndef get_ip():\n    return requests.get(\"https://api.ipify.org\").text\n\n# Test without calling the internet\n@patch(\"requests.get\")\ndef test_get_ip(mock_get):\n    mock_get.return_value.text = \"127.0.0.1\"\n    assert get_ip() == \"127.0.0.1\"\n```"
+ },
+ {
+  "instruction": "Python :: Testing & Debugging :: 4. Debugging with pdb",
+  "input": "",
+  "output": "Python's built-in debugger `pdb` allows you to set breakpoints, step through code lines, and inspect local variables:\n\n```python\ndef buggy_function(x):\n    y = x + 10\n    import pdb; pdb.set_trace()  # Breakpoint here\n    return y / 0\n```\nWhen Python runs this code, it opens an interactive terminal prompt inside your debugger. Type `c` to continue, `n` to go to next line, and `q` to quit.\nIn Python 3.7+, you can also use `breakpoint()` instead of importing `pdb`."
+ },
+ {
+  "instruction": "Python :: Web Frameworks & APIs (overview)",
+  "input": "",
+  "output": "Python is a leading language for web development, offering powerful frameworks to build web applications and RESTful/GraphQL APIs."
+ },
+ {
+  "instruction": "Python :: Web Frameworks & APIs :: The Web Server Gateway Interface (WSGI) vs ASGI",
+  "input": "",
+  "output": "- **WSGI (Web Server Gateway Interface)**: The synchronous standard for Python web apps. Requests are handled one-by-one. Used by Django (traditionally) and Flask.\n- **ASGI (Asynchronous Server Gateway Interface)**: The modern asynchronous successor. Supports websockets, long-polling, and async request loops. Used by FastAPI and channels."
+ },
+ {
+  "instruction": "Python :: Web Frameworks & APIs :: 1. Flask (Micro-framework)",
+  "input": "",
+  "output": "Flask is lightweight and flexible, letting you choose your own database libraries, auth schemes, and folder structure:\n\n```python\nfrom flask import Flask\napp = Flask(__name__)\n\n@app.route(\"/\")\ndef home():\n    return {\"message\": \"Hello from Flask!\"}\n\nif __name__ == \"__main__\":\n    app.run(port=5000)\n```"
+ },
+ {
+  "instruction": "Python :: Web Frameworks & APIs :: 2. FastAPI (Modern & Asynchronous)",
+  "input": "",
+  "output": "FastAPI is built on Starlette and Pydantic, offering async support, automatic documentation (Swagger UI), and type-hint-driven request validation:\n\n```python\nfrom fastapi import FastAPI\nfrom pydantic import BaseModel\n\napp = FastAPI()\n\nclass User(BaseModel):\n    name: str\n    age: int\n\n@app.post(\"/users\")\nasync def create_user(user: User):\n    return {\"status\": \"created\", \"user\": user}\n```"
+ },
+ {
+  "instruction": "Python :: Web Frameworks & APIs :: 3. Django (Full-stack Batteries-included)",
+  "input": "",
+  "output": "Django follows the **MVT (Model-View-Template)** pattern (similar to MVC). It includes its own ORM, authentication panel, migration engine, and admin dashboard:\n\n```python\n# Django view example\nfrom django.http import JsonResponse\n\ndef user_list(request):\n    users = [{\"name\": \"Jayant\", \"age\": 25}]\n    return JsonResponse(users, safe=False)\n```\n Django is best for large-scale, standard web databases, while FastAPI is best for high-performance microservices and API gateways."
+ },
+ {
+  "instruction": "Python :: Data Science Ecosystem (overview)",
+  "input": "",
+  "output": "Python dominates Data Science, Machine Learning, and AI. This is due to its simple syntax and a massive ecosystem of high-performance libraries."
+ },
+ {
+  "instruction": "Python :: Data Science Ecosystem :: 1. NumPy (Numerical Computations)",
+  "input": "",
+  "output": "NumPy provides the fundamental N-dimensional array object (`ndarray`) written in C, making mathematical array operations extremely fast:\n\n```python\nimport numpy as np\n\n# Create a numpy array\narr = np.array([1, 2, 3, 4])\n# Element-wise operations (bypasses Python loop overhead)\nprint(arr * 2)  # array([2, 4, 6, 8])\n```"
+ },
+ {
+  "instruction": "Python :: Data Science Ecosystem :: 2. Pandas (Data Manipulation)",
+  "input": "",
+  "output": "Pandas provides structures like **Series** (1D) and **DataFrames** (2D tables) to clean, analyze, and manipulate tabular data:\n\n```python\nimport pandas as pd\n\ndata = {\n    \"Name\": [\"Alice\", \"Bob\"],\n    \"Age\": [25, 30]\n}\ndf = pd.DataFrame(data)\n\n# Querying data\nolder_than_26 = df[df[\"Age\"] > 26]\n```"
+ },
+ {
+  "instruction": "Python :: Data Science Ecosystem :: 3. Matplotlib & Seaborn (Data Visualization)",
+  "input": "",
+  "output": "- **Matplotlib**: The standard plotting library.\n- **Seaborn**: A high-level visualization library built on top of Matplotlib, designed to render beautiful statistical graphs.\n\n```python\nimport matplotlib.pyplot as plt\nimport seaborn as sns\n\n# Simple plot\nplt.plot([1, 2, 3], [10, 20, 30])\nplt.show()\n```"
+ },
+ {
+  "instruction": "Python :: Data Science Ecosystem :: 4. Machine Learning & AI",
+  "input": "",
+  "output": "- **Scikit-Learn**: The default library for traditional Machine Learning (classification, regression, clustering, preprocessing).\n- **TensorFlow** & **PyTorch**: Advanced frameworks for Deep Learning, Neural Networks, and GPU acceleration.\n\n```python\n# Simple linear regression with scikit-learn\nfrom sklearn.linear_model import LinearRegression\nmodel = LinearRegression()\n```\n NumPy and Pandas release the GIL (Global Interpreter Lock) for underlying C-array operations, allowing extremely fast calculations."
+ },
+ {
+  "instruction": "Python :: Decorators (overview)",
+  "input": "",
+  "output": "A **Decorator** is a design pattern that wraps a function to dynamically alter its execution behavior without modifying its source code directly."
+ },
+ {
+  "instruction": "Python :: Decorators :: Functions as First-Class Citizens",
+  "input": "",
+  "output": "In Python, functions are first-class citizens. This means they can be passed as arguments to other functions, returned from functions, and assigned to variables."
+ },
+ {
+  "instruction": "Python :: Decorators :: Closures",
+  "input": "",
+  "output": "A Closure is a nested function that remembers and accesses variables defined in its outer enclosing scope, even after the outer function has finished executing:\n\n```python\ndef outer(msg):\n    def inner():\n        print(msg) # accesses outer scope msg\n    return inner\n\nmy_func = outer(\"Hello\")\nmy_func()  # Prints \"Hello\"\n```"
+ },
+ {
+  "instruction": "Python :: Decorators :: Creating a Decorator",
+  "input": "",
+  "output": "A decorator is a function that takes another function as an argument, wraps its execution, and returns the wrapper:\n\n```python\ndef my_decorator(func):\n    def wrapper():\n        print(\"Something before the function runs.\")\n        func()\n        print(\"Something after the function runs.\")\n    return wrapper\n\n@my_decorator\ndef say_hello():\n    print(\"Hello!\")\n\nsay_hello()\n```"
+ },
+ {
+  "instruction": "Python :: Decorators :: Using `functools.wraps`",
+  "input": "",
+  "output": "When you wrap a function, it loses its original metadata (like its name and docstring). To preserve the original function's identity, always use the `@wraps` decorator from the `functools` module inside your decorator:\n\n```python\nfrom functools import wraps\n\ndef my_decorator(func):\n    @wraps(func)\n    def wrapper(*args, **kwargs):\n        return func(*args, **kwargs)\n    return wrapper\n```"
+ },
+ {
+  "instruction": "Python :: Async/Await (overview)",
+  "input": "",
+  "output": "Asynchronous programming is a concurrency model that allows a single thread to execute multiple operations concurrently by yielding control during wait states (cooperative multitasking)."
+ },
+ {
+  "instruction": "Python :: Async/Await :: The Event Loop",
+  "input": "",
+  "output": "At the center of asynchronous programming is the **Event Loop**. It manages and distributes the execution of different tasks. It listens for events and handles them in a single-thread cycle."
+ },
+ {
+  "instruction": "Python :: Async/Await :: Coroutines (async def)",
+  "input": "",
+  "output": "In Python, you declare a coroutine using the `async def` syntax. Calling a coroutine function does not run it; it returns a coroutine object:\n\n```python\nasync def greet():\n    return \"Hello\"\n\ncoro = greet()  # coro is a coroutine object\n```"
+ },
+ {
+  "instruction": "Python :: Async/Await :: The `await` Keyword",
+  "input": "",
+  "output": "The `await` keyword suspends the execution of the coroutine, giving control back to the event loop until the awaited task completes:\n\n```python\nimport asyncio\n\nasync def fetch_data():\n    print(\"Start fetching\")\n    await asyncio.sleep(2)  # simulates I/O operation\n    print(\"Done fetching\")\n    return {\"data\": 42}\n```"
+ },
+ {
+  "instruction": "Python :: Async/Await :: Running Coroutines (asyncio.run)",
+  "input": "",
+  "output": "To bootstrap and run the main entry point coroutine, use `asyncio.run()`:\n\n```python\nasync def main():\n    res = await fetch_data()\n    print(res)\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n```"
+ },
+ {
+  "instruction": "Python :: Async/Await :: Concurrent Task Execution (asyncio.gather)",
+  "input": "",
+  "output": "To run multiple coroutines concurrently, wrap them in tasks using `asyncio.gather()`:\n\n```python\nasync def main():\n    # Runs fetch_data() twice concurrently\n    results = await asyncio.gather(fetch_data(), fetch_data())\n    print(results)\n```"
+ },
+ {
+  "instruction": "Python :: Memory Management & GIL (overview)",
+  "input": "",
+  "output": "Understanding how Python manages memory internally and the implications of the Global Interpreter Lock (GIL) is crucial for building high-performance applications."
+ },
+ {
+  "instruction": "Python :: Memory Management & GIL :: Reference Counting",
+  "input": "",
+  "output": "CPython's primary memory management mechanism is **Reference Counting**. \nEvery Python object tracks how many references point to it. When an object's reference count drops to `0`, its memory is immediately deallocated:\n\n```python\nimport sys\n\nx = [1, 2, 3]\nprint(sys.getrefcount(x))  # Typically returns 2 (x and the argument to getrefcount)\ny = x\nprint(sys.getrefcount(x))  # Returns 3 (x, y, and getrefcount arg)\n```"
+ },
+ {
+  "instruction": "Python :: Memory Management & GIL :: The Garbage Collector (gc module)",
+  "input": "",
+  "output": "Reference counting alone cannot resolve **Reference Cycles** (where object A points to object B, and object B points to object A, creating a cycle that never drops to 0 reference count).\n\nTo handle this, CPython runs a **Generational Garbage Collector** (using the `gc` module) that runs periodically in the background. It groups objects into three generations (Gen 0, Gen 1, Gen 2) and performs cyclic garbage collection.\n\n```python\nimport gc\n# Force manual cycle collection\ncollected = gc.collect()\nprint(f\"Garbage collector: collected {collected} objects.\")\n```"
+ },
+ {
+  "instruction": "Python :: Memory Management & GIL :: The Global Interpreter Lock (GIL)",
+  "input": "",
+  "output": "The **Global Interpreter Lock (GIL)** is a mutex (lock) that protects access to Python objects, preventing multiple threads from executing Python bytecodes at once.\n\n### Why does Python have a GIL?\n\n- CPython's memory management is NOT thread-safe. Without the GIL, concurrent threads could modify reference counts simultaneously, leading to race conditions and memory leaks.\n- It makes single-threaded execution extremely fast and simplifies C extension integration.\n\n### Bypassing the GIL\n\n- Use **Multiprocessing**: Spawns separate processes, each with its own interpreter and memory space (and thus its own GIL).\n- Use **C Extensions / Libraries** (like NumPy, SciPy, or TensorFlow) that release the GIL during heavy computational loops.\n- Python 3.12+ and 3.13 are introducing experimental **no-GIL** builds (PEP 703) to run free-threaded Python."
+ },
+ {
+  "instruction": "Python :: Concurrency (overview)",
+  "input": "",
+  "output": "Concurrency in Python can be achieved using **Threading** (io-bound operations), **Multiprocessing** (cpu-bound operations), or **Asyncio** (single-threaded cooperative multitasking)."
+ },
+ {
+  "instruction": "Python :: Concurrency :: Threading vs Multiprocessing",
+  "input": "",
+  "output": "| Feature | Threading | Multiprocessing |\n|---|---|---|\n| **Mechanism** | Multiple threads in one process | Multiple separate operating system processes |\n| **GIL Bound?**| Yes | No (each process has its own GIL) |\n| **Memory** | Shared memory space (lightweight) | Separate memory spaces (needs IPC) |\n| **Best For** | I/O-bound tasks (web scraping, API requests) | CPU-bound tasks (heavy computations, image processing) |"
+ },
+ {
+  "instruction": "Python :: Concurrency :: Threading Example",
+  "input": "",
+  "output": "Python's `threading` module executes functions in concurrent execution threads:\n\n```python\nimport threading\nimport time\n\ndef worker(name):\n    print(f\"Thread {name} starting\")\n    time.sleep(2)\n    print(f\"Thread {name} done\")\n\nt = threading.Thread(target=worker, args=(\"Alpha\",))\nt.start()\nt.join()  # Wait for thread to complete\n```"
+ },
+ {
+  "instruction": "Python :: Concurrency :: Multiprocessing Example",
+  "input": "",
+  "output": "The `multiprocessing` module bypasses the GIL by starting separate processes:\n\n```python\nimport multiprocessing\n\ndef heavy_calc(num):\n    return sum(i * i for i in range(num))\n\nif __name__ == \"__main__\":\n    p = multiprocessing.Process(target=heavy_calc, args=(10000000,))\n    p.start()\n    p.join()\n```"
+ },
+ {
+  "instruction": "Python :: Concurrency :: Concurrent Futures",
+  "input": "",
+  "output": "The `concurrent.futures` module provides a high-level interface for executing asynchronous callables using pools of threads or processes:\n\n```python\nfrom concurrent.futures import ThreadPoolExecutor\n\ndef fetch_url(url):\n    # network request simulation\n    return url\n\nurls = [\"site1.com\", \"site2.com\"]\nwith ThreadPoolExecutor(max_workers=2) as executor:\n    results = executor.map(fetch_url, urls)\n```"
+ },
+ {
+  "instruction": "Python :: Advanced Metaprogramming (overview)",
+  "input": "",
+  "output": "Metaprogramming refers to writing code that manipulates, creates, or configures other code (like classes or methods) at runtime."
+ },
+ {
+  "instruction": "Python :: Advanced Metaprogramming :: 1. Class Creation: `__new__` vs `__init__`",
+  "input": "",
+  "output": "- `__new__(cls, ...)`: A static method responsible for **creating** and returning a new instance of a class. It runs before `__init__`.\n- `__init__(self, ...)`: An instance method responsible for **initializing** the created instance.\n\n```python\nclass Singleton:\n    _instance = None\n    \n    def __new__(cls, *args, **kwargs):\n        if not cls._instance:\n            cls._instance = super().__new__(cls)\n        return cls._instance\n```"
+ },
+ {
+  "instruction": "Python :: Advanced Metaprogramming :: 2. Descriptors",
+  "input": "",
+  "output": "A **Descriptor** is any object that defines one or more attribute access methods: `__get__()`, `__set__()`, or `__delete__()`. Properties and classmethods are implemented internally as descriptors.\n\n```python\nclass PositiveNumber:\n    def __set__(self, instance, value):\n        if value < 0:\n            raise ValueError(\"Must be a positive value.\")\n        instance.__dict__[self.name] = value\n\n    def __set_name__(self, owner, name):\n        self.name = name\n\nclass Product:\n    price = PositiveNumber()\n```"
+ },
+ {
+  "instruction": "Python :: Advanced Metaprogramming :: 3. Metaclasses",
+  "input": "",
+  "output": "A **Metaclass** is the \"class of a class\". In Python, classes themselves are objects. By default, their class (metaclass) is `type`. \n\nYou can define a custom metaclass to enforce constraints, register subclasses, or dynamically alter class structures:\n\n```python\nclass ForceUppercaseMeta(type):\n    def __new__(cls, name, bases, dct):\n        # Transform all attribute names to uppercase\n        uppercase_dct = {k.upper(): v for k, v in dct.items()}\n        return super().__new__(cls, name, bases, uppercase_dct)\n\nclass MyClass(metaclass=ForceUppercaseMeta):\n    foo = \"bar\"\n\n# MyClass now has MYCLASS.FOO instead of MyClass.foo!\nprint(hasattr(MyClass, \"FOO\"))  # True\nprint(hasattr(MyClass, \"foo\"))  # False\n```"
+ },
+ {
+  "instruction": "Python :: Advanced Metaprogramming :: 4. Saving Memory with `__slots__`",
+  "input": "",
+  "output": "By default, Python instances use a dictionary (`__dict__`) to store attributes, which consumes a lot of memory. You can declare `__slots__` to specify a fixed list of allowed attributes, preventing `__dict__` creation and saving substantial memory:\n\n```python\nclass MemoryOptimized:\n    __slots__ = [\"name\", \"age\"]  # Only these attributes are allowed\n```"
+ },
+ {
+  "instruction": "Python :: Design Patterns (overview)",
+  "input": "",
+  "output": "Design patterns are reusable solutions to common software design problems. Python's dynamic nature makes implementing many patterns simpler than in languages like Java or C++."
+ },
+ {
+  "instruction": "Python :: Design Patterns :: 1. Singleton Pattern",
+  "input": "",
+  "output": "Ensures a class has only one instance and provides a global point of access to it. We can implement it using a decorator, a metaclass, or by overriding `__new__`:\n\n```python\ndef singleton(cls):\n    instances = {}\n    def get_instance(*args, **kwargs):\n        if cls not in instances:\n            instances[cls] = cls(*args, **kwargs)\n        return instances[cls]\n    return get_instance\n\n@singleton\nclass Logger:\n    pass\n```"
+ },
+ {
+  "instruction": "Python :: Design Patterns :: 2. Factory Pattern",
+  "input": "",
+  "output": "Provides an interface for creating objects in a superclass, but allows subclasses to alter the type of objects that will be created:\n\n```python\nclass Dog:\n    def speak(self): return \"Woof!\"\n\nclass Cat:\n    def speak(self): return \"Meow!\"\n\nclass PetFactory:\n    @staticmethod\n    def get_pet(pet_type):\n        pets = {\"dog\": Dog, \"cat\": Cat}\n        pet_class = pets.get(pet_type.lower())\n        if pet_class:\n            return pet_class()\n        raise ValueError(\"Unknown pet type\")\n```"
+ },
+ {
+  "instruction": "Python :: Design Patterns :: 3. Observer Pattern",
+  "input": "",
+  "output": "Defines a subscription mechanism to notify multiple objects (observers) about any events happening to the object they're observing (subject):\n\n```python\nclass Subject:\n    def __init__(self):\n        self._observers = []\n\n    def attach(self, observer):\n        self._observers.append(observer)\n\n    def notify(self, message):\n        for observer in self._observers:\n            observer.update(message)\n```"
+ },
+ {
+  "instruction": "Python :: Design Patterns :: 4. Decorator Pattern",
+  "input": "",
+  "output": "Dynamically adds responsibilities or behaviors to an object without subclassing. Python supports this pattern natively using function/class decorators (e.g. wrapping function execution)."
+ }
+]

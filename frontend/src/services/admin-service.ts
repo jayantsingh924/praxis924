@@ -1,0 +1,286 @@
+/*
+ * Praxis924 — admin content-management API client.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ */
+import { apiClient } from "./api-client"
+
+export interface Technology {
+  id: string
+  name: string
+  slug: string
+  description?: string | null
+  icon?: string | null
+  order_index: number
+  is_active: boolean
+  created_at: string
+}
+
+export interface Framework {
+  id: string
+  technology_id: string
+  name: string
+  slug: string
+  description?: string | null
+  order_index: number
+  is_active: boolean
+  created_at: string
+}
+
+export type ContentStatus = "draft" | "optimized" | "published"
+export type LessonLevel = "basic" | "intermediate" | "advanced"
+export type GenerationStatus = "pending" | "generating" | "generated" | "failed"
+export type SectionType =
+  | "main_explanation"
+  | "practical_explanation"
+  | "key_principles"
+  | "summary"
+export type ExerciseType = "mcq" | "fill_blank" | "calculation"
+
+export interface ContentSummary {
+  id: string
+  framework_id: string
+  title: string
+  slug: string
+  topic?: string | null
+  level: LessonLevel
+  summary?: string | null
+  status: ContentStatus
+  generation_status: GenerationStatus
+  version: number
+  order_index: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ContentItem extends ContentSummary {
+  content_format: string
+  raw_content?: string | null
+  optimized_content?: string | null
+  generation_error?: string | null
+  created_by?: string | null
+}
+
+export interface LessonSection {
+  id: string
+  section_type: SectionType
+  content?: string | null
+  score?: number | null
+  rounds: number
+  order_index: number
+}
+
+export interface Exercise {
+  id: string
+  exercise_type: ExerciseType
+  question: string
+  options?: string[] | null
+  answer?: string | null
+  solution?: string | null
+  order_index: number
+}
+
+export type CitationMethod = "vector" | "keyword" | "fallback"
+
+export interface Citation {
+  id: string
+  source_name?: string | null
+  snippet: string
+  score?: number | null          // cosine similarity 0..1 (vector search); null otherwise
+  method: CitationMethod | string
+  order_index: number
+}
+
+export interface LessonDetail extends ContentItem {
+  sections: LessonSection[]
+  exercises: Exercise[]
+  citations: Citation[]
+}
+
+export type GenerationRunStatus = "queued" | "generating" | "generated" | "failed"
+
+export interface GenerationRun {
+  id: string
+  lesson_id: string
+  workflow_id?: string | null   // DBOS durable-workflow id (correlation/traceability)
+  status: GenerationRunStatus
+  attempt: number
+  chunks_used: number
+  error?: string | null
+  queued_at?: string | null
+  started_at?: string | null
+  finished_at?: string | null
+}
+
+export type DataSourceStatus = "pending" | "indexing" | "ready" | "failed"
+
+export interface DataSource {
+  id: string
+  framework_id: string
+  name: string
+  status: DataSourceStatus
+  chunk_count: number
+  embedded: boolean
+  error?: string | null
+  created_at: string
+}
+
+export interface ArrangeResult {
+  order: string[]          // lesson ids in the AI-proposed teaching order
+  rationale?: string | null
+}
+
+export const SECTION_LABELS: Record<SectionType, string> = {
+  main_explanation: "Main Explanation",
+  practical_explanation: "Practical Example",
+  key_principles: "Key Points / Principles",
+  summary: "Summary",
+}
+
+export const adminService = {
+  // ---------------- Content pool ----------------
+  exportPool: (): Promise<Blob> =>
+    apiClient.get("/admin/pool/export", { responseType: "blob" }).then((r) => r.data),
+  importPool: (file: File): Promise<Record<string, number>> => {
+    const fd = new FormData()
+    fd.append("file", file)
+    return apiClient
+      .post("/admin/pool/import", fd, { headers: { "Content-Type": "multipart/form-data" } })
+      .then((r) => r.data)
+  },
+  scanPool: (): Promise<PoolScan> =>
+    apiClient.get("/admin/pool/scan").then((r) => r.data),
+  importPoolDir: (): Promise<Record<string, number>> =>
+    apiClient.post("/admin/pool/import-dir").then((r) => r.data),
+
+  // ---------------- Technologies ----------------
+  listTechnologies: (): Promise<Technology[]> =>
+    apiClient.get("/admin/technologies").then((r) => r.data),
+  getTechnology: (id: string): Promise<Technology> =>
+    apiClient.get(`/admin/technologies/${id}`).then((r) => r.data),
+  createTechnology: (payload: Partial<Technology>): Promise<Technology> =>
+    apiClient.post("/admin/technologies", payload).then((r) => r.data),
+  updateTechnology: (id: string, payload: Partial<Technology>): Promise<Technology> =>
+    apiClient.patch(`/admin/technologies/${id}`, payload).then((r) => r.data),
+  deleteTechnology: (id: string): Promise<void> =>
+    apiClient.delete(`/admin/technologies/${id}`).then(() => undefined),
+
+  // ---------------- Frameworks ----------------
+  listFrameworks: (techId: string): Promise<Framework[]> =>
+    apiClient.get(`/admin/technologies/${techId}/frameworks`).then((r) => r.data),
+  getFramework: (fwId: string): Promise<Framework> =>
+    apiClient.get(`/admin/frameworks/${fwId}`).then((r) => r.data),
+  createFramework: (techId: string, payload: Partial<Framework>): Promise<Framework> =>
+    apiClient.post(`/admin/technologies/${techId}/frameworks`, payload).then((r) => r.data),
+  updateFramework: (fwId: string, payload: Partial<Framework>): Promise<Framework> =>
+    apiClient.patch(`/admin/frameworks/${fwId}`, payload).then((r) => r.data),
+  deleteFramework: (fwId: string): Promise<void> =>
+    apiClient.delete(`/admin/frameworks/${fwId}`).then(() => undefined),
+
+  // ---------------- Content ----------------
+  listContent: (fwId: string): Promise<ContentSummary[]> =>
+    apiClient.get(`/admin/frameworks/${fwId}/content`).then((r) => r.data),
+  generateSyllabus: (fwId: string, payload: { subject?: string; notes?: string }): Promise<ContentSummary[]> =>
+    apiClient.post(`/admin/frameworks/${fwId}/syllabus`, payload).then((r) => r.data),
+  generateAll: (fwId: string): Promise<{ status: string }> =>
+    apiClient.post(`/admin/frameworks/${fwId}/generate-all`).then((r) => r.data),
+  reorderContent: (fwId: string, order: string[]): Promise<ContentSummary[]> =>
+    apiClient.patch(`/admin/frameworks/${fwId}/content/reorder`, { order }).then((r) => r.data),
+  arrangeContent: (fwId: string): Promise<ArrangeResult> =>
+    apiClient.post(`/admin/frameworks/${fwId}/content/arrange`).then((r) => r.data),
+
+  // ---------------- Data sources (RAG grounding) ----------------
+  listDataSources: (fwId: string): Promise<DataSource[]> =>
+    apiClient.get(`/admin/frameworks/${fwId}/datasources`).then((r) => r.data),
+  uploadDataSource: (fwId: string, formData: FormData): Promise<DataSource> =>
+    apiClient
+      .post(`/admin/frameworks/${fwId}/datasource`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+      .then((r) => r.data),
+  deleteDataSource: (dsId: string): Promise<void> =>
+    apiClient.delete(`/admin/datasources/${dsId}`).then(() => undefined),
+  getContent: (id: string): Promise<ContentItem> =>
+    apiClient.get(`/admin/content/${id}`).then((r) => r.data),
+  getContentFull: (id: string): Promise<LessonDetail> =>
+    apiClient.get(`/admin/content/${id}/full`).then((r) => r.data),
+  generateContent: (id: string): Promise<ContentItem> =>
+    apiClient.post(`/admin/content/${id}/generate`).then((r) => r.data),
+  fillGaps: (id: string): Promise<{ filled: boolean; sections_added: string[]; exercises_added: number; skipped: string[]; message: string }> =>
+    apiClient.post(`/admin/content/${id}/fill-gaps`).then((r) => r.data),
+  listRuns: (id: string): Promise<GenerationRun[]> =>
+    apiClient.get(`/admin/content/${id}/runs`).then((r) => r.data),
+  createContent: (
+    fwId: string,
+    payload: {
+      title: string
+      topic?: string
+      level?: LessonLevel
+      summary?: string
+      order_index?: number
+      source: unknown
+    }
+  ): Promise<ContentItem> =>
+    apiClient.post(`/admin/frameworks/${fwId}/content`, payload).then((r) => r.data),
+  uploadContent: (fwId: string, formData: FormData): Promise<ContentItem> =>
+    apiClient
+      .post(`/admin/frameworks/${fwId}/content/upload`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+      .then((r) => r.data),
+  updateContent: (id: string, payload: Partial<ContentItem>): Promise<ContentItem> =>
+    apiClient.patch(`/admin/content/${id}`, payload).then((r) => r.data),
+  deleteContent: (id: string): Promise<void> =>
+    apiClient.delete(`/admin/content/${id}`).then(() => undefined),
+  optimizeContent: (id: string): Promise<ContentItem> =>
+    apiClient.post(`/admin/content/${id}/optimize`).then((r) => r.data),
+  publishContent: (id: string): Promise<ContentItem> =>
+    apiClient.post(`/admin/content/${id}/publish`).then((r) => r.data),
+
+  // ---------------- Section / exercise editing ----------------
+  updateSection: (sectionId: string, payload: { content?: string; score?: number }): Promise<LessonSection> =>
+    apiClient.patch(`/admin/content/sections/${sectionId}`, payload).then((r) => r.data),
+  createExercise: (contentId: string, payload: ExerciseInput): Promise<Exercise> =>
+    apiClient.post(`/admin/content/${contentId}/exercises`, payload).then((r) => r.data),
+  updateExercise: (exerciseId: string, payload: Partial<ExerciseInput>): Promise<Exercise> =>
+    apiClient.patch(`/admin/content/exercises/${exerciseId}`, payload).then((r) => r.data),
+  deleteExercise: (exerciseId: string): Promise<void> =>
+    apiClient.delete(`/admin/content/exercises/${exerciseId}`).then(() => undefined),
+  reorderExercises: (contentId: string, order: string[]): Promise<Exercise[]> =>
+    apiClient.patch(`/admin/content/${contentId}/exercises/reorder`, { order }).then((r) => r.data),
+}
+
+export interface PoolFrameworkScan {
+  technology: string
+  technology_name: string
+  framework: string
+  framework_name: string
+  total: number
+  new: number
+  imported: number
+  new_lessons: string[]
+}
+
+export interface PoolScan {
+  root: string
+  exists: boolean
+  frameworks: PoolFrameworkScan[]
+  total_new: number
+}
+
+export interface ExerciseInput {
+  exercise_type?: ExerciseType
+  question?: string
+  options?: string[] | null
+  answer?: string | null
+  solution?: string | null
+  order_index?: number
+}
+
+export function extractError(err: any, fallback = "Something went wrong"): string {
+  return (
+    err?.response?.data?.error?.message ||
+    err?.response?.data?.detail ||
+    err?.message ||
+    fallback
+  )
+}

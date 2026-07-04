@@ -1,0 +1,65 @@
+topic: Files
+level: intermediate
+exercises:
+- type: mcq
+  question: What is the primary function of the open() function in Python?
+  options:
+  - To read a file
+  - To write to a file
+  - To open and return a file object
+  - To close a file
+  answer: To open and return a file object
+  solution: The open() function is used to open a file and return a file object, which
+    can then be used to read from or write to the file.
+- type: mcq
+  question: What is the difference between 'w' and 'a' file modes in Python?
+  options:
+  - '''w'' overwrites the file contents, ''a'' appends to the file'
+  - '''w'' appends to the file, ''a'' overwrites the file contents'
+  - '''w'' is used for reading, ''a'' is used for writing'
+  - '''w'' is used for binary files, ''a'' is used for text files'
+  answer: '''w'' overwrites the file contents, ''a'' appends to the file'
+  solution: The 'w' mode is used to overwrite the contents of a file, while the 'a'
+    mode is used to append new data to the end of the file.
+- type: mcq
+  question: What is the benefit of using the with statement when working with files
+    in Python?
+  options:
+  - It allows you to read and write to the file simultaneously
+  - It automatically closes the file when you are done with it
+  - It allows you to open multiple files at once
+  - It is required for reading binary files
+  answer: It automatically closes the file when you are done with it
+  solution: The with statement is used with a context manager to automatically close
+    the file when you are done with it, regardless of whether an exception occurs
+    or not.
+- type: fill_blank
+  question: To read and write a file in Python, you can use the _______________________
+    function.
+  options: []
+  answer: open
+  solution: The open function in Python is used to open a file and return a file object,
+    which can be used to read and write the file.
+- type: fill_blank
+  question: The _______________________ mode is used to append new data to the end
+    of a file in Python.
+  options: []
+  answer: '"a"'
+  solution: The 'a' mode in Python is used to open a file in append mode. When you
+    open a file in append mode, any write operation will add new data to the end of
+    the file.
+- type: calculation
+  question: What is the purpose of the 'b' mode in Python file handling?
+  options: []
+  answer: Binary mode
+  solution: The 'b' mode in Python file handling is used to specify binary mode, which
+    is necessary for reading and writing files that contain binary data, such as images
+    and PDFs.
+- type: calculation
+  question: What happens to a file when it is opened in 'w' mode and then closed?
+  options: []
+  answer: The file is created if it does not exist, or its contents are overwritten
+    if it does exist, and then it is closed.
+  solution: When a file is opened in 'w' mode, its contents are truncated if the file
+    already exists. If the file does not exist, it is created. After writing to the
+    file, it should be closed to free up operating system resources.

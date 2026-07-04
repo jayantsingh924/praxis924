@@ -1,0 +1,73 @@
+topic: Types
+level: basic
+exercises:
+- type: mcq
+  question: What is the primary role of database connectors in Python when interacting
+    with external databases?
+  options:
+  - To handle database queries
+  - To manage database connections
+  - To translate Python data types to database types and vice versa
+  - To optimize database performance
+  answer: To translate Python data types to database types and vice versa
+  solution: Database connectors like psycopg2, mysql-connector-python, or sqlite3
+    facilitate communication between Python applications and databases by translating
+    Python data types to the data types supported by the database and vice versa.
+- type: mcq
+  question: How are complex Python data structures such as lists or dictionaries typically
+    stored in database columns?
+  options:
+  - As is, without any conversion
+  - By using SQL parameterization
+  - Through data serialization, such as JSON
+  - By converting them into database-specific formats
+  answer: Through data serialization, such as JSON
+  solution: Complex Python data structures like lists or dictionaries may need serialization,
+    for example, into JSON format, before being stored in database columns, as databases
+    may not natively support these complex types.
+- type: mcq
+  question: What is typically used to represent missing values in databases, and how
+    is it interpreted in Python?
+  options:
+  - NULL, interpreted as 0
+  - NULL, interpreted as None
+  - EMPTY, interpreted as an empty string
+  - MISSING, interpreted as a boolean False
+  answer: NULL, interpreted as None
+  solution: Databases often use NULL to represent missing values, which must be correctly
+    interpreted in Python, typically as None, to ensure data consistency and accuracy
+    across the application.
+- type: fill_blank
+  question: When retrieving data from a database, it is returned in database-specific
+    formats that need conversion back to Python _______________________.
+  options: []
+  answer: data types
+  solution: The conversion from database-specific formats to Python data types is
+    necessary for the data to be usable in Python applications.
+- type: fill_blank
+  question: Complex Python data structures, such as lists or dictionaries, may need
+    _______________________ (e.g., JSON) before being stored in database columns.
+  options: []
+  answer: serialization
+  solution: Serialization is the process of converting complex data structures into
+    a format that can be stored in a database, such as JSON.
+- type: calculation
+  question: A Python application uses the psycopg2 connector to interact with a PostgreSQL
+    database. If the application sends an integer value of 10 to the database, what
+    data type will it be mapped to in the database?
+  options:
+  - INTEGER
+  - VARCHAR
+  - DATE
+  - BOOLEAN
+  answer: INTEGER
+  solution: The psycopg2 connector maps Python int data type to the INTEGER data type
+    in PostgreSQL.
+- type: calculation
+  question: A Python application retrieves a value from a database column defined
+    as a FLOAT data type. If the value is 3.14, what data type will it be converted
+    to in Python?
+  options: []
+  answer: float
+  solution: The database connector automatically converts the FLOAT data type from
+    the database to a Python float data type.

@@ -1,0 +1,29 @@
+topic: OOP
+level: intermediate
+exercises:
+- type: mcq
+  question: What is the role of __init__ in a Python class?
+  options:
+  - It initializes a new instance's attributes when the object is created
+  - It deletes the object from memory
+  - It is called only for class attributes
+  - It makes the class abstract
+  answer: It initializes a new instance's attributes when the object is created
+  solution: __init__ is the constructor; it runs at instantiation and sets up instance
+    state via self.
+- type: mcq
+  question: How does a subclass call the constructor of its parent class?
+  options:
+  - super().__init__(...)
+  - parent.__init__(...)
+  - self.super(...)
+  - Parent.__new__(...)
+  answer: super().__init__(...)
+  solution: super() returns a proxy to the parent class, so super().__init__(...)
+    runs the parent's constructor.
+- type: fill_blank
+  question: The first parameter of an instance method, referring to the instance itself,
+    is conventionally named ____.
+  options: []
+  answer: self
+  solution: By convention the instance is named self and is passed automatically.
