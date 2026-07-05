@@ -1,0 +1,242 @@
+# AWS EC2 Deployment Plan
+
+This runbook deploys Praxis924 to one Ubuntu EC2 instance with Docker Compose,
+host-level Nginx, Let's Encrypt TLS, PostgreSQL, and Redis. It is designed for a
+low-traffic launch and for later migration to another VPS without application
+changes.
+
+## Important Free Tier note (2026)
+
+AWS accounts created on or after July 15, 2025 use a credits-based Free Plan.
+It ends after six months or when the credits are exhausted, whichever happens
+first. Treat "free for six months" as a budget target, not a guarantee. Configure
+AWS Budgets and billing alerts before creating resources.
+
+Useful official references:
+
+- [AWS EC2 Free Tier usage](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-free-tier-usage.html)
+- [AWS Free Tier FAQs](https://aws.amazon.com/free/free-tier-faqs/)
+- [AWS T4g free trial](https://aws.amazon.com/ec2/faqs/)
+
+As of July 2026, `t4g.small` provides 2 GiB RAM on ARM and has a 750-hour monthly
+trial through December 31, 2026. Verify eligibility and the end date in the AWS
+console before launch. Use `t3.small` if ARM availability or compatibility is a
+problem. Avoid `t3.micro` for on-server image builds: 1 GiB RAM is too tight for
+this Next.js and Python build without significant swap pressure.
+
+## Target architecture
+
+```text
+Browser -> Route 53/domain DNS -> EC2 Elastic IP
+        -> Nginx :80/:443
+           |-- /       -> 127.0.0.1:3000 (Next.js)
+           `-- /api/*  -> 127.0.0.1:8000 (FastAPI)
+
+Docker Compose private network
+  frontend -> backend -> PostgreSQL/pgvector
+                      -> Redis
+```
+
+Only ports 22, 80, and 443 are public. Compose binds application and data ports
+to `127.0.0.1`, so PostgreSQL, Redis, FastAPI, and Next.js are not directly
+reachable from the internet.
+
+## Phase 0: decisions and secrets
+
+Required inputs:
+
+- Production domain, for example `praxis924.com`
+- AWS region, preferably close to users
+- EC2 instance choice: `t4g.small` preferred, `t3.small` fallback
+- GitHub repository access method: deploy key or fine-grained token
+- AI provider keys, if production AI features are enabled
+- Admin email and a unique admin password
+
+Create an AWS Budget with email alerts at 50%, 80%, and 100% of the intended
+monthly spend. Enable MFA on the AWS root user and use an IAM admin user for
+daily work.
+
+## Phase 1: provision EC2
+
+1. Launch Ubuntu Server 24.04 LTS.
+2. Allocate and associate an Elastic IP.
+3. Use at least 25-30 GiB gp3 storage.
+4. Security group inbound rules:
+   - TCP 22 from the administrator's IP only.
+   - TCP 80 from `0.0.0.0/0` and `::/0`.
+   - TCP 443 from `0.0.0.0/0` and `::/0`.
+5. Do not open 3000, 5432, 6379, or 8000.
+
+Configure 2-4 GiB swap on a 2 GiB instance:
+
+```bash
+sudo fallocate -l 4G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+Install the runtime:
+
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y ca-certificates curl git nginx certbot python3-certbot-nginx
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker "$USER"
+newgrp docker
+docker version
+docker compose version
+```
+
+## Phase 2: deploy the application
+
+```bash
+sudo mkdir -p /opt/praxis924
+sudo chown "$USER":"$USER" /opt/praxis924
+git clone https://github.com/jayantsingh924/praxis924.git /opt/praxis924
+cd /opt/praxis924
+cp .env.example .env
+chmod 600 .env
+```
+
+Set these production values in `.env`:
+
+```dotenv
+ENV=production
+SECRET_KEY=<at-least-32-random-characters>
+POSTGRES_PASSWORD=<unique-database-password>
+DATABASE_URL=postgresql+psycopg://postgres:<same-password>@db:5432/praxis924
+DBOS_SYSTEM_DATABASE_URL=postgresql://postgres:<same-password>@db:5432/praxis924_dbos_sys
+DBOS_CONDUCTOR_KEY=
+BACKEND_CORS_ORIGINS=["https://YOUR_DOMAIN"]
+NEXT_PUBLIC_API_URL=https://YOUR_DOMAIN/api/v1
+ADMIN_EMAIL=<admin-email>
+ADMIN_PASSWORD=<unique-admin-password>
+```
+
+Generate secrets on the server:
+
+```bash
+python3 -c 'import secrets; print(secrets.token_urlsafe(48))'
+```
+
+Build and start:
+
+```bash
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+curl -fsS http://127.0.0.1:8000/health/ready
+curl -I http://127.0.0.1:3000/
+```
+
+The frontend API URL is compiled into its image. If the domain changes, update
+`NEXT_PUBLIC_API_URL` and rebuild the frontend.
+
+## Phase 3: Nginx and HTTPS
+
+Create `/etc/nginx/sites-available/praxis924`:
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name YOUR_DOMAIN www.YOUR_DOMAIN;
+
+    client_max_body_size 100m;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Enable it, point the domain's A record to the Elastic IP, then issue TLS:
+
+```bash
+sudo ln -s /etc/nginx/sites-available/praxis924 /etc/nginx/sites-enabled/praxis924
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d YOUR_DOMAIN -d www.YOUR_DOMAIN
+sudo certbot renew --dry-run
+```
+
+## Phase 4: validation
+
+- Open `https://YOUR_DOMAIN` and complete login.
+- Confirm `https://YOUR_DOMAIN/api/v1/` routes to FastAPI.
+- Check `docker compose ps`; all services must be healthy.
+- Check `docker compose logs --tail=100 backend frontend`.
+- Confirm ports 3000, 5432, 6379, and 8000 are unreachable externally.
+- Reboot EC2 once and verify all containers return automatically.
+- Test one database backup and restore before launch.
+
+## Phase 5: backups and operations
+
+Run the existing backup script daily with cron and copy encrypted backups off the
+instance (S3 is recommended). A backup on the same EC2 disk is not sufficient.
+Keep at least seven daily and four weekly backups.
+
+Operational commands:
+
+```bash
+cd /opt/praxis924
+git pull --ff-only
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100 backend frontend
+docker system prune -f
+```
+
+Before each deployment, create a database backup. Do not run `docker compose down
+-v` in production because `-v` deletes the database and Redis volumes.
+
+## Phase 6: GitHub Actions deployment
+
+Add CD only after the manual deployment succeeds. Recommended flow:
+
+1. CI tests every push and pull request.
+2. A successful push to `main` connects over SSH to EC2.
+3. The server runs `git pull --ff-only` and `docker compose up -d --build`.
+4. The workflow calls `/health/ready` and fails if readiness does not return 200.
+
+Required GitHub environment secrets:
+
+- `EC2_HOST`
+- `EC2_USER`
+- `EC2_SSH_KEY`
+- `DEPLOY_PATH` (`/opt/praxis924`)
+
+Use a protected GitHub `production` environment with manual approval initially.
+Never store `.env` or production credentials in GitHub source control.
+
+## Migration exit plan
+
+To move to Hetzner, Hostinger, Oracle Cloud, or another VPS:
+
+1. Provision Ubuntu, Docker, Nginx, and TLS on the new host.
+2. Clone this repository and transfer `.env` securely.
+3. Restore the latest PostgreSQL backup.
+4. Start Compose and verify health checks.
+5. Lower DNS TTL, point DNS to the new IP, and monitor.
+6. Keep the old server read-only until validation completes.
+
+The application containers and data format remain unchanged; the migration is
+primarily backup/restore plus DNS switching.
