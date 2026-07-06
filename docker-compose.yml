@@ -1,8 +1,15 @@
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: pgvector/pgvector:pg16
     container_name: praxis924_db
     restart: always
+    logging: *default-logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -21,6 +28,7 @@ services:
     image: redis:7-alpine
     container_name: praxis924_redis
     restart: always
+    logging: *default-logging
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
@@ -37,6 +45,7 @@ services:
       dockerfile: Dockerfile
     container_name: praxis924_backend
     restart: always
+    logging: *default-logging
     # Pin reliable resolvers — Docker Desktop's embedded DNS is intermittent for
     # CloudFront-backed hosts (e.g. router.huggingface.co), which breaks embedding calls.
     dns:
@@ -88,6 +97,7 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
     container_name: praxis924_frontend
     restart: always
+    logging: *default-logging
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

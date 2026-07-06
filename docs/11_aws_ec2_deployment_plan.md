@@ -66,6 +66,17 @@ daily work.
    - TCP 80 from `0.0.0.0/0` and `::/0`.
    - TCP 443 from `0.0.0.0/0` and `::/0`.
 5. Do not open 3000, 5432, 6379, or 8000.
+6. Configure the UFW firewall on the host:
+   ```bash
+   sudo ufw default deny incoming
+   sudo ufw default allow outgoing
+   sudo ufw allow 22/tcp
+   sudo ufw allow 80/tcp
+   sudo ufw allow 443/tcp
+   sudo ufw --force enable
+   sudo ufw status
+   ```
+
 
 Configure 2-4 GiB swap on a 2 GiB instance:
 
@@ -206,9 +217,22 @@ sudo certbot renew --dry-run
 
 ## Phase 5: backups and operations
 
-Run the existing backup script daily with cron and copy encrypted backups off the
-instance (S3 is recommended). A backup on the same EC2 disk is not sufficient.
-Keep at least seven daily and four weekly backups.
+To configure automated daily database backups on the host at 02:00 AM, add a crontab entry for the deployment user:
+```bash
+crontab -e
+```
+Add the following line to the crontab:
+```cron
+0 2 * * * /opt/praxis924/scripts/db-backup.sh >> /var/log/praxis924-backup.log 2>&1
+```
+
+Make sure the backup and restore scripts have execution permissions:
+```bash
+chmod +x /opt/praxis924/scripts/db-backup.sh
+chmod +x /opt/praxis924/scripts/db-restore.sh
+```
+
+A backup on the same EC2 disk is not sufficient. Copy backups off the instance (S3 is recommended). Keep at least seven daily backups (older backups are pruned automatically by the script).
 
 Operational commands:
 
