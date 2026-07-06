@@ -89,12 +89,12 @@ export default function DashboardLayout({
           collapsed ? "w-20" : "w-72"
         }`}
       >
-        <div className={`mb-stack-lg flex items-center gap-3 ${collapsed ? "px-0 justify-center" : "px-6"}`}>
+        <Link href="/" className={`mb-stack-lg flex items-center gap-3 ${collapsed ? "px-0 justify-center" : "px-6"}`}>
           <Brain className="text-primary w-8 h-8 shrink-0" />
           {!collapsed && (
             <h1 className="font-display-lg text-title-md font-bold text-primary whitespace-nowrap">Praxis924</h1>
           )}
-        </div>
+        </Link>
         <div className="flex flex-col gap-1 flex-1">
           {SIDEBAR_ITEMS.map((item) => {
             const isActive = pathname === item.href

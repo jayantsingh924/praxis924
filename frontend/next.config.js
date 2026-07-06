@@ -6,6 +6,18 @@ const nextConfig = {
   output: 'standalone',
   // Don't fail production builds on lint; CI runs lint as its own gate.
   eslint: { ignoreDuringBuilds: true },
+  // When the client uses the default relative API base ("/api/v1"), proxy those
+  // requests to the backend over the internal Docker network. This keeps the
+  // browser talking to its own origin (no CORS) and works on any host — not just
+  // localhost. Override the target with BACKEND_INTERNAL_URL if the service name
+  // differs. If NEXT_PUBLIC_API_URL is set to an absolute URL, the browser calls
+  // the backend directly and these rewrites are simply never hit.
+  async rewrites() {
+    const target = process.env.BACKEND_INTERNAL_URL || 'http://backend:8000'
+    return [
+      { source: '/api/v1/:path*', destination: `${target}/api/v1/:path*` },
+    ]
+  },
 }
 
 module.exports = nextConfig

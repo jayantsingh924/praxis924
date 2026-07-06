@@ -1,0 +1,6 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Praxis924">
+  <rect width="64" height="64" rx="14" fill="#0f1714"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none" stroke="#10e0a0" stroke-opacity="0.25" stroke-width="1"/>
+  <!-- Stylised "P" monogram in the brand mint -->
+  <path d="M20 15h15c7.732 0 14 6.268 14 14s-6.268 14-14 14h-8v6h-7V15zm7 21h8c3.866 0 7-3.134 7-7s-3.134-7-7-7h-8v14z" fill="#10e0a0"/>
+</svg>

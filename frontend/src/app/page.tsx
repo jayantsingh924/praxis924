@@ -7,7 +7,6 @@ import {
   Brain,
   Zap,
   ArrowRight,
-  Terminal,
   BookOpen,
   PhoneCall,
   Code2,
@@ -188,7 +187,7 @@ export default function Home() {
       {/* ── Header ──────────────────────────────────────────────── */}
       <header className="w-full sticky top-0 z-50 bg-[#0f1714]/80 backdrop-blur-md border-b border-outline-variant/10">
         <div className="flex justify-between items-center px-6 max-w-[1280px] mx-auto h-20">
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-3" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
             <div className="w-8 h-8 bg-primary rounded flex items-center justify-center shadow-lg shadow-primary/20">
               <Brain className="text-on-primary w-5 h-5" />
             </div>
@@ -267,13 +266,9 @@ export default function Home() {
                 Built for engineers targeting L5+ at top companies — not a quiz app, not a flashcard deck. A complete practice loop grounded in how real interviews are actually evaluated.
               </p>
               <div className="flex flex-wrap gap-4">
-                <Link href="/register" className="bg-primary text-on-primary px-8 py-4 rounded-xl font-bold flex items-center gap-3 hover:shadow-[0_0_30px_rgba(16,224,160,0.35)] transition-all active:scale-95 group">
-                  Start Free — No Card Needed
-                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                </Link>
-                <Link href="/learn" className="glass-card px-8 py-4 rounded-xl font-bold flex items-center gap-3 hover:bg-white/5 transition-all text-on-surface-variant hover:text-on-surface">
-                  <Terminal className="text-primary w-5 h-5" />
+                <Link href="/learn" className="bg-primary text-on-primary px-8 py-4 rounded-xl font-bold flex items-center gap-3 hover:shadow-[0_0_30px_rgba(16,224,160,0.35)] transition-all active:scale-95 group">
                   Explore Curriculum
+                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </Link>
               </div>
               <p className="mt-6 text-xs font-['JetBrains_Mono'] text-on-surface-variant/40 uppercase tracking-widest">
