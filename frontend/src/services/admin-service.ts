@@ -175,6 +175,8 @@ export const adminService = {
     apiClient.patch(`/admin/frameworks/${fwId}`, payload).then((r) => r.data),
   deleteFramework: (fwId: string): Promise<void> =>
     apiClient.delete(`/admin/frameworks/${fwId}`).then(() => undefined),
+  reorderFrameworks: (techId: string, order: string[]): Promise<Framework[]> =>
+    apiClient.patch(`/admin/technologies/${techId}/frameworks/reorder`, { order }).then((r) => r.data),
 
   // ---------------- Content ----------------
   listContent: (fwId: string): Promise<ContentSummary[]> =>

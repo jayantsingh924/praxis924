@@ -265,6 +265,20 @@ def delete_framework(fw_id: UUID, db: Session = Depends(get_db), _: User = Depen
     content_repository.delete_framework(db, fw)
 
 
+@router.patch("/technologies/{tech_id}/frameworks/reorder", response_model=list[FrameworkOut])
+def reorder_frameworks(
+    tech_id: UUID,
+    payload: ReorderRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Persist a new top-to-bottom framework order under a technology."""
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    return content_repository.reorder_frameworks(db, tech_id, payload.order)
+
+
 # ============================== Data Sources =============================
 @router.post(
     "/frameworks/{fw_id}/datasource",

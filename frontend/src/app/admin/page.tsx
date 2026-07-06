@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Plus, ChevronRight, Boxes, Download, Upload, Inbox, Sparkles } from "lucide-react"
+import { Plus, ChevronRight, Boxes, Download, Upload, Inbox, Sparkles, Edit, Trash2, X } from "lucide-react"
 import { adminService, extractError, Technology, PoolScan } from "../../services/admin-service"
 
 export default function AdminTechnologiesPage() {
@@ -23,6 +23,13 @@ export default function AdminTechnologiesPage() {
   const [scan, setScan] = useState<PoolScan | null>(null)
   const [importingDir, setImportingDir] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Edit/Delete states
+  const [editingTech, setEditingTech] = useState<Technology | null>(null)
+  const [editName, setEditName] = useState("")
+  const [editDescription, setEditDescription] = useState("")
+  const [updating, setUpdating] = useState(false)
+  const [deletingTech, setDeletingTech] = useState<Technology | null>(null)
 
   const refreshScan = async () => {
     try {
@@ -112,6 +119,41 @@ export default function AdminTechnologiesPage() {
       setError(extractError(err, "Failed to create technology"))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleStartEdit = (t: Technology) => {
+    setEditingTech(t)
+    setEditName(t.name)
+    setEditDescription(t.description || "")
+  }
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingTech || !editName.trim()) return
+    setUpdating(true)
+    try {
+      await adminService.updateTechnology(editingTech.id, {
+        name: editName.trim(),
+        description: editDescription.trim() || null,
+      })
+      setEditingTech(null)
+      await load()
+    } catch (err) {
+      setError(extractError(err, "Failed to update technology"))
+    } finally {
+      setUpdating(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!deletingTech) return
+    try {
+      await adminService.deleteTechnology(deletingTech.id)
+      setDeletingTech(null)
+      await load()
+    } catch (err) {
+      setError(extractError(err, "Failed to delete technology"))
     }
   }
 
@@ -237,7 +279,23 @@ export default function AdminTechnologiesPage() {
             >
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-on-surface">{t.name}</h3>
-                <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors" />
+                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    onClick={() => handleStartEdit(t)}
+                    className="p-1 text-on-surface-variant hover:text-primary transition-colors"
+                    title="Edit Technology"
+                  >
+                    <Edit className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setDeletingTech(t)}
+                    className="p-1 text-on-surface-variant hover:text-red-400 transition-colors"
+                    title="Delete Technology"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                  <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors ml-1" />
+                </div>
               </div>
               <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">
                 {t.description || "No description"}
@@ -252,6 +310,82 @@ export default function AdminTechnologiesPage() {
               </div>
             </button>
           ))}
+        </div>
+      )}
+
+      {editingTech && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-md space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-on-surface">Edit Technology</h3>
+              <button onClick={() => setEditingTech(null)} className="text-on-surface-variant hover:text-on-surface">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleUpdate} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">Name</label>
+                <input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">Description</label>
+                <textarea
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  rows={3}
+                  className="w-full bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg p-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary resize-none text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingTech(null)}
+                  className="px-4 py-2 border border-[#3a4a40]/30 rounded-lg text-on-surface hover:bg-[#1d2a23] transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updating || !editName.trim()}
+                  className="px-4 py-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-colors disabled:opacity-60"
+                >
+                  {updating ? "Saving…" : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deletingTech && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-sm space-y-4">
+            <h3 className="text-lg font-bold text-on-surface">Delete Technology?</h3>
+            <p className="text-sm text-on-surface-variant">
+              Are you sure you want to delete <span className="font-semibold text-on-surface">{deletingTech.name}</span>? 
+              This will permanently remove all associated frameworks, lessons, and content.
+            </p>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingTech(null)}
+                className="px-4 py-2 border border-[#3a4a40]/30 rounded-lg text-on-surface hover:bg-[#1d2a23] transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                className="px-4 py-2 bg-red-500/20 text-red-400 font-bold rounded-lg hover:bg-red-500 hover:text-white transition-colors"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

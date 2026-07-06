@@ -103,6 +103,36 @@ class ContentRepository:
         db.delete(fw)
         db.commit()
 
+    def reorder_frameworks(
+        self, db: Session, tech_id: UUID, ordered_ids: List[UUID]
+    ) -> List[Framework]:
+        """Set order_index by position for the given framework ids (scoped to the technology).
+        Ids not present in `ordered_ids` are appended after, preserving their prior order.
+        Returns the technology's frameworks in the new order."""
+        items = db.query(Framework).filter(Framework.technology_id == tech_id).all()
+        by_id = {item.id: item for item in items}
+
+        position = 0
+        seen = set()
+        for fid in ordered_ids:
+            item = by_id.get(fid)
+            if item is None or item.id in seen:
+                continue
+            item.order_index = position
+            seen.add(item.id)
+            position += 1
+
+        leftovers = sorted(
+            (i for i in items if i.id not in seen),
+            key=lambda i: (i.order_index, i.name),
+        )
+        for item in leftovers:
+            item.order_index = position
+            position += 1
+
+        db.commit()
+        return self.list_frameworks(db, tech_id)
+
     # -------------------------- Content Item --------------------------
     def list_content(
         self, db: Session, fw_id: UUID, *, status: Optional[ContentStatus] = None
