@@ -1,0 +1,99 @@
+/*
+ * Praxis924 — admin user-management API client.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ */
+import { apiClient } from "./api-client"
+
+export type UserRole = "user" | "admin"
+export type ExperienceLevel = "fresher" | "1-3_years" | "3-5_years" | "senior"
+
+export interface ManagedUser {
+  id: string
+  email: string
+  full_name: string
+  role: UserRole
+  is_active: boolean
+  experience_level: ExperienceLevel
+  target_role: string
+  target_companies: string
+  created_at: string
+  updated_at?: string | null
+}
+
+export interface UserListResponse {
+  items: ManagedUser[]
+  total: number
+}
+
+export interface UserStats {
+  total: number
+  admins: number
+  learners: number
+  active: number
+  inactive: number
+}
+
+export interface UserListParams {
+  q?: string
+  role?: UserRole
+  is_active?: boolean
+  skip?: number
+  limit?: number
+}
+
+export interface CreateUserPayload {
+  email: string
+  password: string
+  full_name: string
+  role?: UserRole
+  target_role?: string
+}
+
+export interface UpdateUserPayload {
+  full_name?: string
+  role?: UserRole
+  is_active?: boolean
+  target_role?: string
+  password?: string
+}
+
+export interface ProgressSummary {
+  lessons_completed: number
+  lessons_total: number
+  completion_pct: number
+  exercises_attempted: number
+  exercises_correct: number
+  accuracy_pct: number
+  active_days: number
+  streak_days: number
+}
+
+export interface RecentCompletion {
+  lesson_id: string
+  title: string
+  completed_at: string | null
+  challenge_passed: boolean
+}
+
+export interface UserProgress {
+  summary: ProgressSummary
+  recent_completions: RecentCompletion[]
+  last_active: string | null
+}
+
+export const adminUsersService = {
+  list: (params: UserListParams = {}): Promise<UserListResponse> =>
+    apiClient.get("/admin/users", { params }).then((r) => r.data),
+  stats: (): Promise<UserStats> =>
+    apiClient.get("/admin/users/stats").then((r) => r.data),
+  get: (id: string): Promise<ManagedUser> =>
+    apiClient.get(`/admin/users/${id}`).then((r) => r.data),
+  progress: (id: string): Promise<UserProgress> =>
+    apiClient.get(`/admin/users/${id}/progress`).then((r) => r.data),
+  create: (payload: CreateUserPayload): Promise<ManagedUser> =>
+    apiClient.post("/admin/users", payload).then((r) => r.data),
+  update: (id: string, payload: UpdateUserPayload): Promise<ManagedUser> =>
+    apiClient.patch(`/admin/users/${id}`, payload).then((r) => r.data),
+  remove: (id: string): Promise<void> =>
+    apiClient.delete(`/admin/users/${id}`).then(() => undefined),
+}

@@ -4,6 +4,8 @@ from app.api.v1.users import router as users_router
 from app.api.v1.chat import router as chat_router
 from app.api.v1.roadmap import router as roadmap_router
 from app.api.v1.admin import router as admin_router
+from app.api.v1.admin_users import router as admin_users_router
+from app.api.v1.admin_analytics import router as admin_analytics_router
 from app.api.v1.content import router as content_router
 from app.api.v1.interview import router as interview_router
 from app.api.v1.progress import router as progress_router
@@ -15,6 +17,8 @@ api_router.include_router(users_router, prefix="/users", tags=["Users"])
 api_router.include_router(chat_router, prefix="/chat", tags=["Chat"])
 api_router.include_router(roadmap_router, prefix="/roadmap", tags=["Roadmap"])
 api_router.include_router(admin_router, prefix="/admin", tags=["Admin"])
+api_router.include_router(admin_users_router, prefix="/admin/users", tags=["Admin · Users"])
+api_router.include_router(admin_analytics_router, prefix="/admin/analytics", tags=["Admin · Analytics"])
 api_router.include_router(content_router, prefix="/content", tags=["Content"])
 api_router.include_router(interview_router, prefix="/interview", tags=["Interview"])
 api_router.include_router(progress_router, prefix="/progress", tags=["Progress"])

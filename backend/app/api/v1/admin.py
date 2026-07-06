@@ -34,6 +34,11 @@ from app.schemas.content import (
 
 router = APIRouter()
 
+# Upload guards: reading whole files into memory (and extracting zips) without a
+# cap lets one oversized upload OOM the container.
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024          # 50 MB per uploaded file
+MAX_UNCOMPRESSED_BYTES = 500 * 1024 * 1024   # 500 MB total after zip extraction
+
 
 # ============================== Content Pool =============================
 @router.get("/pool/export")
@@ -64,9 +69,15 @@ async def import_pool_zip(
     raw = await file.read()
     if not raw:
         raise ValidationError("Uploaded file is empty")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise ValidationError(f"Upload too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)")
     with tempfile.TemporaryDirectory() as tmp:
         try:
             with zipfile.ZipFile(_io.BytesIO(raw)) as z:
+                # Zip-bomb guard: check the declared uncompressed size before extracting.
+                total_uncompressed = sum(i.file_size for i in z.infolist())
+                if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
+                    raise ValidationError("Zip expands beyond the allowed size")
                 z.extractall(tmp)
         except zipfile.BadZipFile:
             raise ValidationError("Not a valid zip file")
@@ -276,6 +287,8 @@ async def upload_datasource(
     raw_bytes = await file.read()
     if not raw_bytes:
         raise ValidationError("Uploaded file is empty")
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise ValidationError(f"Upload too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)")
     ds = DataSource(
         framework_id=fw_id,
         name=(name or file.filename or "dataset").strip(),
@@ -457,6 +470,8 @@ async def upload_content(
     raw_bytes = await file.read()
     if not raw_bytes:
         raise ValidationError("Uploaded file is empty")
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise ValidationError(f"Upload too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)")
     resolved_title = title or (file.filename or "Untitled").rsplit(".", 1)[0]
     return _create_content(
         db, framework_id=fw_id, admin=admin,
@@ -550,10 +565,23 @@ def generate_content(
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
-    if item.generation_status == GenerationStatus.generating:
-        raise ValidationError("Generation is already in progress for this lesson")
     if not item.raw_content:
         raise ValidationError("This lesson has no source content to generate from")
+
+    # Atomic claim: a plain read-check races with a concurrent request (both pass,
+    # both enqueue). The conditional UPDATE lets exactly one caller win.
+    claimed = (
+        db.query(ContentItem)
+        .filter(
+            ContentItem.id == content_id,
+            ContentItem.generation_status != GenerationStatus.generating,
+        )
+        .update({ContentItem.generation_status: GenerationStatus.generating}, synchronize_session=False)
+    )
+    db.commit()
+    if not claimed:
+        raise ValidationError("Generation is already in progress for this lesson")
+    db.refresh(item)
 
     # Create the GenerationRun and durably enqueue the workflow. The helper marks
     # the lesson "generating" so the existing UI/polling reflects it immediately.
@@ -599,6 +627,10 @@ def fill_gaps(content_id: UUID, db: Session = Depends(get_db), _: User = Depends
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
+    if item.generation_status == GenerationStatus.generating:
+        # A DBOS workflow is mid-run and rewrites the same sections/exercises —
+        # running fill-gaps concurrently would duplicate or clobber its output.
+        raise ValidationError("Generation is in progress for this lesson — wait for it to finish")
     try:
         return fill_lesson_gaps(db, content_id)
     except LLMUnavailableError as exc:

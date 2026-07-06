@@ -1,0 +1,200 @@
+/*
+ * Praxis924 — admin: single-user detail (profile + learning progress).
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ */
+"use client"
+
+import { useEffect, useState } from "react"
+import { useParams, useRouter } from "next/navigation"
+import Link from "next/link"
+import {
+  ArrowLeft, ShieldCheck, User as UserIcon, BookOpenCheck, Target, Flame,
+  CalendarDays, Trophy, Loader2, CircleCheck,
+} from "lucide-react"
+import {
+  adminUsersService, ManagedUser, UserProgress,
+} from "../../../../services/admin-users-service"
+import { extractError } from "../../../../services/admin-service"
+
+export default function AdminUserDetailPage() {
+  const params = useParams<{ userId: string }>()
+  const router = useRouter()
+  const userId = params?.userId
+
+  const [user, setUser] = useState<ManagedUser | null>(null)
+  const [progress, setProgress] = useState<UserProgress | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!userId) return
+    let active = true
+    const load = async () => {
+      setLoading(true)
+      try {
+        const [u, p] = await Promise.all([
+          adminUsersService.get(userId),
+          adminUsersService.progress(userId),
+        ])
+        if (!active) return
+        setUser(u)
+        setProgress(p)
+        setError(null)
+      } catch (err) {
+        if (active) setError(extractError(err, "Failed to load user"))
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [userId])
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-24">
+        <Loader2 className="w-7 h-7 text-primary animate-spin" />
+      </div>
+    )
+  }
+
+  if (error || !user) {
+    return (
+      <div className="space-y-4">
+        <Link href="/admin/users" className="inline-flex items-center gap-2 text-sm text-on-surface-variant hover:text-on-surface">
+          <ArrowLeft className="w-4 h-4" /> Back to users
+        </Link>
+        <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-400">
+          {error || "User not found"}
+        </div>
+      </div>
+    )
+  }
+
+  const s = progress?.summary
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <Link href="/admin/users" className="inline-flex items-center gap-2 text-sm text-on-surface-variant hover:text-on-surface transition-colors">
+          <ArrowLeft className="w-4 h-4" /> Back to users
+        </Link>
+      </div>
+
+      {/* Profile header */}
+      <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+          {user.role === "admin"
+            ? <ShieldCheck className="w-7 h-7 text-primary" />
+            : <UserIcon className="w-7 h-7 text-primary" />}
+        </div>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-2xl font-bold text-on-surface">{user.full_name}</h1>
+          <p className="text-sm text-on-surface-variant truncate">{user.email}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className={`text-[11px] px-2 py-0.5 rounded ${user.role === "admin" ? "text-primary bg-primary/10" : "text-on-surface-variant bg-[#0f1714]"}`}>
+              {user.role === "admin" ? "Admin" : "Learner"}
+            </span>
+            {user.is_active ? (
+              <span className="text-[11px] text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded">Active</span>
+            ) : (
+              <span className="text-[11px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded">Inactive</span>
+            )}
+            {user.target_role && (
+              <span className="text-[11px] text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
+                🎯 {user.target_role}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="text-xs text-on-surface-variant sm:text-right shrink-0 space-y-1">
+          <div>Joined {new Date(user.created_at).toLocaleDateString()}</div>
+          <div>
+            Last active:{" "}
+            {progress?.last_active
+              ? new Date(progress.last_active).toLocaleString()
+              : "never"}
+          </div>
+        </div>
+      </div>
+
+      {/* Progress summary */}
+      <div>
+        <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3">Learning progress</h2>
+        {s ? (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <ProgressTile
+              icon={<BookOpenCheck className="w-4 h-4" />}
+              label="Lessons completed"
+              value={`${s.lessons_completed} / ${s.lessons_total}`}
+              sub={`${s.completion_pct}% of published`}
+            />
+            <ProgressTile
+              icon={<Target className="w-4 h-4" />}
+              label="Exercise accuracy"
+              value={`${s.accuracy_pct}%`}
+              sub={`${s.exercises_correct} / ${s.exercises_attempted} correct`}
+            />
+            <ProgressTile
+              icon={<Flame className="w-4 h-4" />}
+              label="Current streak"
+              value={`${s.streak_days} day${s.streak_days === 1 ? "" : "s"}`}
+              sub="consecutive activity"
+            />
+            <ProgressTile
+              icon={<CalendarDays className="w-4 h-4" />}
+              label="Active days"
+              value={String(s.active_days)}
+              sub="total days with activity"
+            />
+          </div>
+        ) : (
+          <p className="text-sm text-on-surface-variant">No progress data.</p>
+        )}
+      </div>
+
+      {/* Recent completions */}
+      <div>
+        <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3">Recent lesson completions</h2>
+        {progress && progress.recent_completions.length > 0 ? (
+          <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10">
+            {progress.recent_completions.map((c) => (
+              <div key={c.lesson_id} className="flex items-center gap-3 px-4 py-3 bg-[#18221d]/60">
+                <CircleCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm text-on-surface truncate">{c.title}</div>
+                  <div className="text-xs text-on-surface-variant">
+                    {c.completed_at ? new Date(c.completed_at).toLocaleString() : ""}
+                  </div>
+                </div>
+                {c.challenge_passed && (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-primary bg-primary/10 px-2 py-0.5 rounded shrink-0">
+                    <Trophy className="w-3 h-3" /> Challenge passed
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-10 text-on-surface-variant text-sm border border-dashed border-[#3a4a40]/30 rounded-xl">
+            No lessons completed yet.
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ProgressTile({
+  icon, label, value, sub,
+}: { icon: React.ReactNode; label: string; value: string; sub: string }) {
+  return (
+    <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-4">
+      <div className="flex items-center gap-2 text-on-surface-variant text-xs">
+        <span className="text-primary">{icon}</span> {label}
+      </div>
+      <div className="text-xl font-bold text-on-surface mt-1.5">{value}</div>
+      <div className="text-[11px] text-on-surface-variant mt-0.5">{sub}</div>
+    </div>
+  )
+}

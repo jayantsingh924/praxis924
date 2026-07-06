@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { ShieldCheck, Layers, LogOut, ArrowLeft, Loader2 } from "lucide-react"
+import { ShieldCheck, Layers, Users, BarChart3, LogOut, ArrowLeft, Loader2 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
 
@@ -94,6 +94,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             className="flex items-center gap-3 rounded-lg px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
           >
             <Layers className="w-5 h-5" /> Content Library
+          </Link>
+          <Link
+            href="/admin/users"
+            className="flex items-center gap-3 rounded-lg px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
+          >
+            <Users className="w-5 h-5" /> Users
+          </Link>
+          <Link
+            href="/admin/analytics"
+            className="flex items-center gap-3 rounded-lg px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
+          >
+            <BarChart3 className="w-5 h-5" /> Analytics
           </Link>
         </nav>
         <div className="px-2 mt-auto space-y-1">
