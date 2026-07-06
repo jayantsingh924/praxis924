@@ -60,10 +60,10 @@ jobs:
             git reset --hard origin/main
 
             echo "==> Building and starting containers"
-            docker compose up -d --build --remove-orphans
+            sudo docker compose up -d --build --remove-orphans
 
             echo "==> Pruning dangling images"
-            docker image prune -f
+            sudo docker image prune -f
 
             echo "==> Waiting for backend health"
             for i in $(seq 1 20); do
@@ -71,7 +71,7 @@ jobs:
                 echo "backend healthy"; break
               fi
               if [ "$i" -eq 20 ]; then
-                echo "backend did not become healthy in time"; docker compose ps; docker compose logs --tail=50 backend; exit 1
+                echo "backend did not become healthy in time"; sudo docker compose ps; sudo docker compose logs --tail=50 backend; exit 1
               fi
               sleep 6
             done
@@ -82,10 +82,11 @@ jobs:
                 echo "frontend up"; break
               fi
               if [ "$i" -eq 15 ]; then
-                echo "frontend did not respond in time"; docker compose ps; docker compose logs --tail=50 frontend; exit 1
+                echo "frontend did not respond in time"; sudo docker compose ps; sudo docker compose logs --tail=50 frontend; exit 1
               fi
               sleep 4
             done
 
             echo "==> Deploy complete"
-            docker compose ps
+            sudo docker compose ps
+
