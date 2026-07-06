@@ -19,8 +19,8 @@ from app.services.tutor_chain import stream_tutor_sse, call_tutor
 from app.services.datasource_service import search_lessons as _search_lessons
 from app.schemas.content import (
     TechnologyOut, FrameworkOut, ContentSummaryOut, ContentLearnerOut,
-    TutorRequest, TutorResponse, ChallengeOut, GradeRequest, GradeResponse,
-    ExplainCodeRequest,
+    TutorRequest, TutorResponse, ChallengeOut, ChallengeSummaryOut,
+    GradeRequest, GradeResponse, ExplainCodeRequest,
 )
 
 router = APIRouter()
@@ -130,15 +130,38 @@ async def tutor_stream(
     )
 
 
+@router.get("/items/{content_id}/challenges", response_model=list[ChallengeSummaryOut])
+def list_challenges(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
+    """Propose coding-challenge questions for the lesson (summaries only — the learner
+    picks one and the full problem is generated via GET .../challenge)."""
+    item = content_repository.get_content(db, content_id)
+    if not item or item.status != ContentStatus.published:
+        raise ResourceNotFoundError("Content not found")
+    questions = llm_service.generate_challenge_list(
+        title=item.title, topic=item.topic or "", source=_lesson_context(item),
+        level=getattr(item.level, "value", item.level) or "basic",
+    )
+    return [ChallengeSummaryOut(**q) for q in questions]
+
+
 @router.get("/items/{content_id}/challenge", response_model=ChallengeOut)
-def get_challenge(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    """A small coding challenge for the lesson, derived from its content."""
+def get_challenge(
+    content_id: UUID,
+    title: str | None = None,
+    difficulty: str | None = None,
+    hint: str | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    """A small coding challenge for the lesson, derived from its content. Optional
+    `title`/`difficulty`/`hint` focus the problem on a question picked from the list."""
     item = content_repository.get_content(db, content_id)
     if not item or item.status != ContentStatus.published:
         raise ResourceNotFoundError("Content not found")
     challenge = llm_service.generate_coding_challenge(
         title=item.title, topic=item.topic or "", source=_lesson_context(item),
         level=getattr(item.level, "value", item.level) or "basic",
+        focus_title=title, focus_difficulty=difficulty, focus_hint=hint,
     )
     return ChallengeOut(**challenge)
 

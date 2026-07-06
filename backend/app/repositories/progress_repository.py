@@ -46,7 +46,9 @@ class ProgressRepository:
         ).first()
         if existing and not reset:
             return existing
-        next_date = date.today() + timedelta(days=SPACED_INTERVALS[0])
+        # UTC everywhere: timestamps are stored via utcnow(), so schedule dates
+        # must use the same clock or due dates drift by a day on non-UTC servers.
+        next_date = datetime.utcnow().date() + timedelta(days=SPACED_INTERVALS[0])
         if not existing:
             entry = ReviewSchedule(
                 user_id=user_id, lesson_id=lesson_id,
@@ -100,22 +102,37 @@ class ProgressRepository:
             .filter(ContentItem.status == ContentStatus.published)
             .scalar() or 0
         )
-        attempts = db.query(ExerciseAttempt).filter(ExerciseAttempt.user_id == user_id).all()
-        total_attempts = len(attempts)
-        correct = sum(1 for a in attempts if a.is_correct)
+        # Aggregate in SQL — loading every attempt row (with its answer text)
+        # into memory scales linearly with a learner's lifetime activity.
+        total_attempts, correct = (
+            db.query(
+                func.count(ExerciseAttempt.id),
+                func.count(ExerciseAttempt.id).filter(ExerciseAttempt.is_correct.is_(True)),
+            )
+            .filter(ExerciseAttempt.user_id == user_id)
+            .one()
+        )
+        total_attempts = total_attempts or 0
+        correct = correct or 0
 
-        # Activity days = any day with a completion or an attempt.
-        days = set()
-        for (ts,) in (
-            db.query(LessonProgress.completed_at)
-            .filter(LessonProgress.user_id == user_id, LessonProgress.completed_at.isnot(None))
+        # Activity days = any day with a completion or an attempt (distinct dates in SQL).
+        completion_days = (
+            db.query(func.date(LessonProgress.completed_at))
+            .filter(
+                LessonProgress.user_id == user_id,
+                LessonProgress.completed.is_(True),
+                LessonProgress.completed_at.isnot(None),
+            )
+            .distinct()
             .all()
-        ):
-            if ts:
-                days.add(ts.date())
-        for a in attempts:
-            if a.created_at:
-                days.add(a.created_at.date())
+        )
+        attempt_days = (
+            db.query(func.date(ExerciseAttempt.created_at))
+            .filter(ExerciseAttempt.user_id == user_id, ExerciseAttempt.created_at.isnot(None))
+            .distinct()
+            .all()
+        )
+        days = {d for (d,) in completion_days if d} | {d for (d,) in attempt_days if d}
 
         return {
             "lessons_completed": completed,
@@ -130,7 +147,7 @@ class ProgressRepository:
 
     def get_review_queue(self, db: Session, user_id: UUID) -> list:
         """Return (ReviewSchedule, ContentItem) pairs due today or overdue."""
-        today = date.today()
+        today = datetime.utcnow().date()
         return (
             db.query(ReviewSchedule, ContentItem)
             .join(ContentItem, ReviewSchedule.lesson_id == ContentItem.id)
@@ -153,7 +170,7 @@ class ProgressRepository:
             db.add(row)
         new_idx = min(row.interval_index + 1, len(SPACED_INTERVALS) - 1) if remembered else 0
         row.interval_index = new_idx
-        row.next_review_date = date.today() + timedelta(days=SPACED_INTERVALS[new_idx])
+        row.next_review_date = datetime.utcnow().date() + timedelta(days=SPACED_INTERVALS[new_idx])
         row.last_reviewed_at = datetime.utcnow()
         db.commit()
         db.refresh(row)

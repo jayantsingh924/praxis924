@@ -11,9 +11,9 @@ import { useParams, useRouter } from "next/navigation"
 import {
   ArrowLeft, Play, Loader2, RotateCcw, CheckCircle2, XCircle, Sparkles,
   Dumbbell, Database, Bot, Terminal, ClipboardCheck, FileText, BookOpen,
-  Lightbulb, ChevronDown,
+  Lightbulb, ChevronDown, ChevronRight,
 } from "lucide-react"
-import { contentService, LearnerLesson, CodingChallenge, ChallengeExample, GradeResult } from "../../../services/content-service"
+import { contentService, LearnerLesson, CodingChallenge, ChallengeExample, ChallengeSummary, GradeResult } from "../../../services/content-service"
 import { progressService } from "../../../services/progress-service"
 import { Citation } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
@@ -34,10 +34,21 @@ export default function PracticePage() {
   const token = useAuthStore((s) => s.token)
 
   const [lesson, setLesson] = useState<LearnerLesson | null>(null)
-  const [challenge, setChallenge] = useState<CodingChallenge | null>(null)
-  const [challengeLoading, setChallengeLoading] = useState(true)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Challenge flow: question list first (lazy, on first tab open) → pick one → split editor.
+  const [questions, setQuestions] = useState<ChallengeSummary[] | null>(null)
+  const [questionsLoading, setQuestionsLoading] = useState(false)
+  const questionsRequested = useRef(false)
+  const [selected, setSelected] = useState<ChallengeSummary | null>(null)
+  const [challenge, setChallenge] = useState<CodingChallenge | null>(null)
+  const [challengeLoading, setChallengeLoading] = useState(false)
+  // Caches keyed by question title: generated problems + in-progress editor code,
+  // so switching between questions is instant and never loses work.
+  const challengeCache = useRef<Map<string, CodingChallenge>>(new Map())
+  const codeCache = useRef<Map<string, string>>(new Map())
+  const selectedTitleRef = useRef<string | null>(null)
 
   const [tab, setTab] = useState<Tab>("quiz")
   const [challengeTab, setChallengeTab] = useState<"description" | "solution">("description")
@@ -71,15 +82,6 @@ export default function PracticePage() {
       .then((l) => active && setLesson(l))
       .catch(() => active && setError("Couldn't load this practice session."))
       .finally(() => active && setLoading(false))
-    contentService
-      .getChallenge(lessonId)
-      .then((c) => {
-        if (!active) return
-        setChallenge(c)
-        setCode((prev) => prev || c.starting_code || "")
-      })
-      .catch(() => {})
-      .finally(() => active && setChallengeLoading(false))
     progressService.getLesson(lessonId).then((p) => {
       if (!active) return
       setPassed(p.challenge_passed)
@@ -87,6 +89,56 @@ export default function PracticePage() {
     }).catch(() => {})
     return () => { active = false }
   }, [lessonId])
+
+  // Load the challenge question list the first time the tab is opened (token-frugal:
+  // nothing is generated until the learner actually visits the Challenge tab).
+  useEffect(() => {
+    if (tab !== "challenge" || questionsRequested.current) return
+    questionsRequested.current = true
+    setQuestionsLoading(true)
+    contentService
+      .listChallenges(lessonId)
+      .then(setQuestions)
+      .catch(() => setQuestions([]))
+      .finally(() => setQuestionsLoading(false))
+  }, [tab, lessonId])
+
+  // Pick a question from the list → generate (or restore) its full problem.
+  const openQuestion = (q: ChallengeSummary) => {
+    if (selected) codeCache.current.set(selected.title, code)
+    selectedTitleRef.current = q.title
+    setSelected(q)
+    setResult(null)
+    setBottomTab("testcase")
+    const cached = challengeCache.current.get(q.title)
+    if (cached) {
+      setChallenge(cached)
+      setChallengeLoading(false)
+      setCode(codeCache.current.get(q.title) || cached.starting_code || "")
+      return
+    }
+    setChallenge(null)
+    setChallengeLoading(true)
+    contentService
+      .getChallenge(lessonId, q)
+      .then((c) => {
+        challengeCache.current.set(q.title, c)
+        if (selectedTitleRef.current !== q.title) return // switched away meanwhile
+        setChallenge(c)
+        setCode(codeCache.current.get(q.title) || c.starting_code || "")
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (selectedTitleRef.current === q.title) setChallengeLoading(false)
+      })
+  }
+
+  const backToQuestions = () => {
+    if (selected) codeCache.current.set(selected.title, code)
+    selectedTitleRef.current = null
+    setSelected(null)
+    setResult(null)
+  }
 
   // Drag-to-resize the split pane.
   useEffect(() => {

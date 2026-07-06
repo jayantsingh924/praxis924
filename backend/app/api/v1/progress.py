@@ -6,9 +6,18 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.exceptions import ResourceNotFoundError
 from app.api.deps import get_current_user
 from app.models.user import User
+from app.models.content import ContentItem, Exercise
 from app.repositories.progress_repository import progress_repository
+
+
+def _require_lesson(db: Session, lesson_id: UUID) -> None:
+    """FK guard: writing progress rows against a nonexistent lesson would
+    IntegrityError at commit (500) instead of a clean 404."""
+    if not db.query(ContentItem.id).filter(ContentItem.id == lesson_id).first():
+        raise ResourceNotFoundError("Lesson not found")
 from app.schemas.progress import (
     LessonProgressOut, CompleteRequest, AttemptRequest, ProgressSummaryOut,
     ReviewItemOut, ReviewRequest, ReviewResultOut,
@@ -42,11 +51,13 @@ def set_complete(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    _require_lesson(db, lesson_id)
     return progress_repository.set_lesson_complete(db, user.id, lesson_id, payload.completed)
 
 
 @router.post("/lessons/{lesson_id}/challenge-passed", response_model=LessonProgressOut)
 def set_challenge_passed(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _require_lesson(db, lesson_id)
     return progress_repository.set_challenge_passed(db, user.id, lesson_id)
 
 
@@ -57,6 +68,10 @@ def record_attempt(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    if not db.query(Exercise.id).filter(Exercise.id == exercise_id).first():
+        raise ResourceNotFoundError("Exercise not found")
+    if payload.lesson_id:
+        _require_lesson(db, payload.lesson_id)
     progress_repository.record_attempt(
         db, user_id=user.id, exercise_id=exercise_id,
         lesson_id=payload.lesson_id, is_correct=payload.is_correct, answer=payload.answer,
@@ -92,6 +107,7 @@ def mark_reviewed(
 ):
     """Mark a lesson as reviewed. Pass remembered=true to advance the interval,
     false to reset to day-1 (forgot it)."""
+    _require_lesson(db, lesson_id)
     row = progress_repository.mark_reviewed(db, user.id, lesson_id, payload.remembered)
     return ReviewResultOut(
         lesson_id=row.lesson_id,

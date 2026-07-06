@@ -17,7 +17,10 @@ def update_my_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    update_data = profile_in.model_dump(exclude_unset=True)
+    # exclude_none too: an explicit JSON null for a NOT NULL column would otherwise
+    # be written and blow up with an IntegrityError (500). None of these fields
+    # legitimately accept null via this endpoint.
+    update_data = profile_in.model_dump(exclude_unset=True, exclude_none=True)
     for key, value in update_data.items():
         setattr(current_user, key, value)
     db.add(current_user)

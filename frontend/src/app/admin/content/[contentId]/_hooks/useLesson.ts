@@ -44,7 +44,13 @@ export function useLesson(contentId: string) {
   useEffect(() => {
     load()
     return () => {
-      if (pollRef.current) clearInterval(pollRef.current)
+      // Null the ref too: the poll effect only starts an interval when the ref
+      // is empty, so a stale (cleared) id would block polling forever after a
+      // contentId change.
+      if (pollRef.current) {
+        clearInterval(pollRef.current)
+        pollRef.current = null
+      }
     }
   }, [load])
 

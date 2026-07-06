@@ -25,6 +25,13 @@ function SearchContent() {
   const [searched, setSearched] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const searchSeqRef = useRef(0)
+
+  // A pending debounce firing after navigation would router.replace the user
+  // back to /search, destroying where they just went.
+  useEffect(() => () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+  }, [])
 
   const runSearch = (q: string) => {
     if (q.trim().length < 2) {
@@ -32,19 +39,26 @@ function SearchContent() {
       setSearched(false)
       return
     }
+    // Sequence guard: a slow older query resolving after a newer one must not
+    // overwrite the newer results.
+    const seq = ++searchSeqRef.current
     setLoading(true)
     setError(null)
     contentService
       .search(q.trim())
-      .then((r) => { setResults(r); setSearched(true) })
-      .catch(() => setError("Search failed. Please try again."))
-      .finally(() => setLoading(false))
+      .then((r) => {
+        if (seq !== searchSeqRef.current) return
+        setResults(r); setSearched(true)
+      })
+      .catch(() => { if (seq === searchSeqRef.current) setError("Search failed. Please try again.") })
+      .finally(() => { if (seq === searchSeqRef.current) setLoading(false) })
   }
 
   useEffect(() => {
     const q = params.get("q") || ""
     setQuery(q)
     if (q) runSearch(q)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {

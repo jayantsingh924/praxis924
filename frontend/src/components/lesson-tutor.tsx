@@ -16,10 +16,14 @@ export function LessonTutor({ lessonId, lessonTitle }: { lessonId: string; lesso
   const [history, setHistory] = useState<TutorMessage[]>([])
   const [loading, setLoading] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
   }, [history, loading])
+
+  // Stop the stream (and its setHistory calls) when the drawer unmounts.
+  useEffect(() => () => abortRef.current?.abort(), [])
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -36,14 +40,18 @@ export function LessonTutor({ lessonId, lessonTitle }: { lessonId: string; lesso
         copy[copy.length - 1] = { role: "assistant", content: copy[copy.length - 1].content + t }
         return copy
       })
+    const ctrl = new AbortController()
+    abortRef.current = ctrl
     try {
-      await streamPost(`/content/items/${lessonId}/tutor/stream`, { query: q, history: prior }, appendToLast)
-    } catch {
-      setHistory((h) => {
-        const copy = [...h]
-        copy[copy.length - 1] = { role: "assistant", content: "Sorry — I couldn't reach the tutor right now. Please try again." }
-        return copy
-      })
+      await streamPost(`/content/items/${lessonId}/tutor/stream`, { query: q, history: prior }, appendToLast, ctrl.signal)
+    } catch (err: any) {
+      if (err?.name !== "AbortError") {
+        setHistory((h) => {
+          const copy = [...h]
+          copy[copy.length - 1] = { role: "assistant", content: "Sorry — I couldn't reach the tutor right now. Please try again." }
+          return copy
+        })
+      }
     } finally {
       setLoading(false)
     }

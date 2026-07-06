@@ -4,12 +4,13 @@
  */
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { adminService, extractError, DataSource } from "../../../../../services/admin-service"
 
 export interface UseDataSources {
   dataSources: DataSource[]
   uploading: boolean
+  deletingId: string | null
   error: string | null
   setError: (e: string | null) => void
   upload: (file: File) => Promise<void>
@@ -19,6 +20,8 @@ export interface UseDataSources {
 export function useDataSources(fwId: string): UseDataSources {
   const [dataSources, setDataSources] = useState<DataSource[]>([])
   const [uploading, setUploading] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const deletingRef = useRef<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async () => {
@@ -61,14 +64,22 @@ export function useDataSources(fwId: string): UseDataSources {
   )
 
   const remove = useCallback(async (dsId: string) => {
+    // Guard double-clicks: the second DELETE hit a now-missing resource and
+    // surfaced a spurious "Failed to delete" error.
+    if (deletingRef.current) return
+    deletingRef.current = dsId
+    setDeletingId(dsId)
     setError(null)
     try {
       await adminService.deleteDataSource(dsId)
       setDataSources((prev) => prev.filter((d) => d.id !== dsId))
     } catch (err) {
       setError(extractError(err, "Failed to delete data source"))
+    } finally {
+      deletingRef.current = null
+      setDeletingId(null)
     }
   }, [])
 
-  return { dataSources, uploading, error, setError, upload, remove }
+  return { dataSources, uploading, deletingId, error, setError, upload, remove }
 }

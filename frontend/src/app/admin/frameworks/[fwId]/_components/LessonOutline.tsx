@@ -41,8 +41,10 @@ export function LessonOutline({
     if (dragIndex === null || dragIndex === target) return
     const ids = items.map((i) => i.id)
     const [moved] = ids.splice(dragIndex, 1)
-    const insertAt = dragIndex < target ? target - 1 : target
-    ids.splice(insertAt, 0, moved)
+    // After removal, index `target` is already "after the hovered row" for
+    // downward drags — the old `target - 1` made dropping one row down a no-op
+    // and made the last position unreachable.
+    ids.splice(target, 0, moved)
     onReorder(ids)
   }
 

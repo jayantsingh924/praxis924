@@ -271,6 +271,14 @@ class TutorResponse(BaseModel):
 
 
 # --------------------------- Coding challenge -------------------------
+class ChallengeSummaryOut(BaseModel):
+    """A proposed challenge question (list view); the full problem is generated on selection."""
+    title: str
+    difficulty: str = "Easy"                      # Easy | Medium | Hard
+    topics: list[str] = Field(default_factory=list)
+    blurb: str = ""
+
+
 class ChallengeExample(BaseModel):
     input: str
     output: str

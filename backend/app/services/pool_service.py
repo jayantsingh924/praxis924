@@ -273,8 +273,16 @@ def parse_lesson_markdown(text: str) -> tuple[dict, dict]:
     fm: dict = {}
     body = text
     if text.lstrip().startswith("---"):
-        _, fm_block, body = text.split("---", 2)
-        fm = yaml.safe_load(fm_block) or {}
+        # Tolerate hand-edited files: an unclosed front-matter block or malformed
+        # YAML must not 500 a whole pool import mid-transaction.
+        parts = text.split("---", 2)
+        if len(parts) == 3:
+            _, fm_block, body = parts
+            try:
+                loaded = yaml.safe_load(fm_block)
+            except yaml.YAMLError:
+                loaded = None
+            fm = loaded if isinstance(loaded, dict) else {}
 
     parts = re.split(r"^##\s+(.+)$", body, flags=re.MULTILINE)
     sections: dict[str, str] = {}
@@ -294,9 +302,17 @@ def parse_lesson_markdown(text: str) -> tuple[dict, dict]:
 
 
 def parse_quiz_yaml(text: str) -> list[dict]:
-    data = yaml.safe_load(text) or {}
+    try:
+        data = yaml.safe_load(text) or {}
+    except yaml.YAMLError:
+        return []
+    if not isinstance(data, dict):
+        return []
     items = data.get("exercises") or data.get("questions") or []
-    return items if isinstance(items, list) else []
+    if not isinstance(items, list):
+        return []
+    # Callers do item.get(...) — drop non-dict entries (e.g. a bare string).
+    return [i for i in items if isinstance(i, dict)]
 
 
 def _read_json(path: str) -> dict:

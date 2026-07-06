@@ -45,6 +45,7 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
   const [bulkActive, setBulkActive] = useState(false)
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set())
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const mutatingRef = useRef(false)
 
   const markBusy = (id: string, on: boolean) =>
     setBusyIds((prev) => {
@@ -56,7 +57,9 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
 
   const loadContent = useCallback(async () => {
     const fresh = await adminService.listContent(fwId)
-    setItems(sortLessons(fresh))
+    // A poll response that was in flight when a reorder/insert started would
+    // snap the list back to the pre-mutation order — discard it.
+    if (!mutatingRef.current) setItems(sortLessons(fresh))
     return fresh
   }, [fwId])
 
@@ -217,7 +220,9 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
   const reorder = useCallback(
     async (orderedIds: string[]) => {
       setError(null)
-      // Optimistic: reflect the new order immediately, then persist.
+      // Optimistic: reflect the new order immediately, then persist. The
+      // mutatingRef tells the poll to discard in-flight stale responses.
+      mutatingRef.current = true
       const byId = new Map(items.map((i) => [i.id, i]))
       const next = orderedIds.map((id) => byId.get(id)).filter((i): i is ContentSummary => !!i)
       const prev = items
@@ -228,6 +233,8 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
       } catch (err) {
         setItems(prev) // revert
         setError(extractError(err, "Could not save the new order"))
+      } finally {
+        mutatingRef.current = false
       }
     },
     [fwId, items],
@@ -236,6 +243,7 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
   const insertAt = useCallback(
     async (index: number, data: { title: string; topic?: string; level: ContentSummary["level"] }) => {
       setError(null)
+      mutatingRef.current = true
       try {
         const created = await adminService.createContent(fwId, {
           title: data.title,
@@ -250,6 +258,8 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
         setItems(sortLessons(fresh))
       } catch (err) {
         setError(extractError(err, "Could not insert lesson"))
+      } finally {
+        mutatingRef.current = false
       }
     },
     [fwId, items],

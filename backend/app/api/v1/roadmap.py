@@ -233,9 +233,16 @@ def _generate_llm_roadmap(user: User) -> list:
             weeks_list = json.loads(raw)
         except Exception as e:
             logger.error(f"Error parsing generated roadmap JSON: {e}")
-    if not weeks_list:
+    if not _valid_weeks(weeks_list):
         weeks_list = _create_fallback_roadmap(role, exp, skills_str)
     return weeks_list
+
+
+def _valid_weeks(weeks) -> bool:
+    """A roadmap must be a non-empty list of dicts — the LLM (or a client PATCH
+    of roadmap_data) can produce any JSON shape, and downstream helpers iterate
+    with week.get(...), which would 500 on anything else."""
+    return bool(weeks) and isinstance(weeks, list) and all(isinstance(w, dict) for w in weeks)
 
 
 def _recompute_weeks(weeks: list) -> None:
@@ -296,6 +303,10 @@ def get_roadmap(
     try:
         weeks = json.loads(current_user.roadmap_data)
     except Exception:
+        return _build_and_save_roadmap(current_user, db)
+    # Stored data can have a bad shape too (e.g. PATCHed via /users/me) — a
+    # non-list would crash the sync helpers below on every request forever.
+    if not _valid_weeks(weeks):
         return _build_and_save_roadmap(current_user, db)
     # Keep lesson-linked tasks and unlock state in sync with real progress.
     _sync_lesson_progress(weeks, db, current_user)

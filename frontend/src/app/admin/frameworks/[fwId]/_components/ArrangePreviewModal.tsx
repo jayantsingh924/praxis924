@@ -4,8 +4,8 @@
  */
 "use client"
 
-import { useEffect } from "react"
-import { X, Wand2, ArrowRight, Check } from "lucide-react"
+import { useEffect, useState } from "react"
+import { X, Wand2, ArrowRight, Check, Loader2 } from "lucide-react"
 import { ContentSummary } from "../../../../../services/admin-service"
 
 export function ArrangePreviewModal({
@@ -23,8 +23,11 @@ export function ArrangePreviewModal({
   onApply: () => void
   onClose: () => void
 }) {
+  const [applying, setApplying] = useState(false)
+
   useEffect(() => {
     if (!open) return
+    setApplying(false)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose()
     }
@@ -33,6 +36,18 @@ export function ArrangePreviewModal({
   }, [open, onClose])
 
   if (!open) return null
+
+  const handleApply = async () => {
+    // Disable while the reorder request is in flight — a double-click fired
+    // two concurrent PATCHes.
+    if (applying) return
+    setApplying(true)
+    try {
+      await Promise.resolve(onApply())
+    } finally {
+      setApplying(false)
+    }
+  }
 
   const proposed = order.map((id) => itemsById.get(id)).filter((i): i is ContentSummary => !!i)
   const current = Array.from(itemsById.values()).sort((a, b) => a.order_index - b.order_index)
@@ -90,11 +105,12 @@ export function ArrangePreviewModal({
             Cancel
           </button>
           <button
-            onClick={onApply}
-            disabled={!changed}
+            onClick={handleApply}
+            disabled={!changed || applying}
             className="h-10 px-4 inline-flex items-center gap-2 rounded-lg bg-primary-container text-on-primary-container font-bold hover:bg-primary transition-all disabled:opacity-50 text-sm"
           >
-            <Check className="w-4 h-4" /> Apply order
+            {applying ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+            {applying ? "Applying…" : "Apply order"}
           </button>
         </footer>
       </div>

@@ -147,6 +147,8 @@ def generate_lesson(content_id: UUID) -> None:
             items = llm_service.generate_exercises(
                 kind=kind.value, kind_label=label, title=title, topic=topic, source=source, count=count
             )
+            if items is None:  # provider configured but failed — don't persist junk
+                raise LLMUnavailableError(f"LLM unavailable generating {label} exercises")
             for item in items:
                 if not isinstance(item, dict):
                     continue
@@ -174,6 +176,9 @@ def generate_lesson(content_id: UUID) -> None:
     except Exception as exc:  # noqa: BLE001 - record failure, never crash the worker
         logger.exception("Lesson generation failed for %s: %s", content_id, exc)
         try:
+            # The session may be in a pending-rollback state if the failure was a
+            # flush/commit error — clear it or the recovery query below throws too.
+            db.rollback()
             lesson = db.query(ContentItem).filter(ContentItem.id == content_id).first()
             if lesson:
                 lesson.generation_status = GenerationStatus.failed
@@ -246,9 +251,11 @@ def fill_lesson_gaps(db: Session, content_id: UUID) -> dict:
     exercises_added = 0
     next_order = len(lesson.exercises)
     for kind, label, count in missing_ex:
-        for item in llm_service.generate_exercises(
+        # None => provider configured but the call failed; skip this kind rather
+        # than crash — the admin can re-run fill-gaps when the provider recovers.
+        for item in (llm_service.generate_exercises(
             kind=kind.value, kind_label=label, title=title, topic=topic, source=source, count=count
-        ):
+        ) or []):
             if not isinstance(item, dict):
                 continue
             # Skip dev/quota-fallback placeholders so an outage never injects junk exercises.

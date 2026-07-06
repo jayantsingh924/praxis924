@@ -29,6 +29,14 @@ export interface ChallengeExample {
   explanation?: string | null
 }
 
+/** A proposed challenge question (list view); the full problem is generated on selection. */
+export interface ChallengeSummary {
+  title: string
+  difficulty: string                 // "Easy" | "Medium" | "Hard"
+  topics: string[]
+  blurb: string
+}
+
 export interface CodingChallenge {
   title: string
   description: string
@@ -68,8 +76,14 @@ export const contentService = {
     apiClient.get(`/content/items/${lessonId}`).then((r) => r.data),
   askTutor: (lessonId: string, query: string, history: TutorMessage[]): Promise<{ answer: string }> =>
     apiClient.post(`/content/items/${lessonId}/tutor`, { query, history }).then((r) => r.data),
-  getChallenge: (lessonId: string): Promise<CodingChallenge> =>
-    apiClient.get(`/content/items/${lessonId}/challenge`).then((r) => r.data),
+  listChallenges: (lessonId: string): Promise<ChallengeSummary[]> =>
+    apiClient.get(`/content/items/${lessonId}/challenges`).then((r) => r.data),
+  getChallenge: (lessonId: string, pick?: ChallengeSummary): Promise<CodingChallenge> =>
+    apiClient
+      .get(`/content/items/${lessonId}/challenge`, {
+        params: pick ? { title: pick.title, difficulty: pick.difficulty, hint: pick.blurb || undefined } : undefined,
+      })
+      .then((r) => r.data),
   gradeCode: (lessonId: string, challenge: string, code: string): Promise<GradeResult> =>
     apiClient.post(`/content/items/${lessonId}/grade`, { challenge, code }).then((r) => r.data),
   interviewTurn: (subject: string, level: string, history: TutorMessage[]): Promise<InterviewTurn> =>

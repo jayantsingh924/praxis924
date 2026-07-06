@@ -22,7 +22,9 @@ class LessonProgress(Base):
     lesson_id = Column(UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"), nullable=False, index=True)
     completed = Column(Boolean, nullable=False, default=True)
     challenge_passed = Column(Boolean, nullable=False, default=False)
-    completed_at = Column(DateTime, default=datetime.utcnow)
+    # No default: set explicitly on completion only. A default would stamp rows
+    # created via challenge-passed (completed=False) with a phantom completion time.
+    completed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

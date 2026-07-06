@@ -8,6 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Terraform skeleton for AWS** (`infra/terraform/`): version-controls the single-EC2
+  stack from docs/11 (EC2 + Elastic IP + security group + a **separate persistent data
+  EBS**) and a `user_data` bootstrap (swap, Docker with `data-root` on the data volume,
+  Nginx from the committed config, repo clone). Data-safe by design: `prevent_destroy`
+  on the data volume + EIP, and mkfs-only-if-empty so re-attaching never reformats.
+  App deploy stays with the CD pipeline; TLS/`.env` remain manual.
+- **Continuous deployment.** `.github/workflows/deploy.yml` deploys to the EC2 host
+  over SSH after CI passes on `main` (fast-forward to `origin/main` →
+  `docker compose up -d --build` → health-check). Requires `DEPLOY_*` repo secrets.
+- **Canonical Nginx config in-repo** ([`docs/nginx/praxis924.conf`](docs/nginx/praxis924.conf))
+  so the host reverse-proxy is version-controlled, with a prominent warning that the
+  `/api` `proxy_pass` must have **no trailing slash** (the trailing slash rewrote
+  `/api/v1/*` → `/v1/*` and caused the `/learn` "Not Found" outage).
+- **Favicon / app icon.** `frontend/src/app/favicon.ico` + `icon.svg` (brand mint "P"
+  on the dark surface) — removes the `/favicon.ico` 404 and sets the browser-tab icon.
+
+### Added (earlier)
 - **Content pool (shareable curriculum).** Export/import the corpus as a git-friendly,
   DevPedia-compatible folder of Markdown (reading) + quiz YAML (practice):
   `pool_service.py` (`serialize_pool`/`build_pool_zip`/`import_pool`), admin

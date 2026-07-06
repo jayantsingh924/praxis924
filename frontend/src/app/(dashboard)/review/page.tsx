@@ -25,19 +25,26 @@ export default function ReviewPage() {
   const [loading, setLoading] = useState(true)
   const [reviewing, setReviewing] = useState<string | null>(null)
   const [done, setDone] = useState<Set<string>>(new Set())
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     progressService
       .getReviewQueue()
       .then(setQueue)
+      // Without a catch, a failed fetch rendered the success state
+      // ("All caught up!") instead of telling the user something broke.
+      .catch(() => setError("Couldn't load your review queue. Please refresh to try again."))
       .finally(() => setLoading(false))
   }, [])
 
   const handle = async (lessonId: string, remembered: boolean) => {
     setReviewing(lessonId)
+    setError(null)
     try {
       await progressService.markReviewed(lessonId, remembered)
       setDone((prev) => new Set(prev).add(lessonId))
+    } catch {
+      setError("Couldn't save your review — check your connection and try again.")
     } finally {
       setReviewing(null)
     }
@@ -56,9 +63,17 @@ export default function ReviewPage() {
         </p>
       </div>
 
+      {error && (
+        <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>
+      )}
+
       {loading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="w-6 h-6 animate-spin text-primary" />
+        </div>
+      ) : error && queue.length === 0 ? (
+        <div className="text-center py-16 text-on-surface-variant text-sm">
+          Review queue unavailable.
         </div>
       ) : queue.length === 0 ? (
         <div className="text-center py-16 text-on-surface-variant">

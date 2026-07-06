@@ -127,9 +127,14 @@ def _improve_section_step(label: str, content: str, source: str, score: int) -> 
 
 @DBOS.step(retries_allowed=False)
 def _gen_exercises_step(kind: str, kind_label: str, title: str, topic: str, source: str, count: int) -> list:
-    return llm_service.generate_exercises(
+    items = llm_service.generate_exercises(
         kind=kind, kind_label=kind_label, title=title, topic=topic, source=source, count=count
     )
+    if items is None:
+        # Provider configured but call failed / output unparseable — fail the run
+        # (leaves the lesson re-runnable) instead of persisting placeholder junk.
+        raise LLMUnavailableError(f"LLM unavailable generating {kind_label} exercises")
+    return items
 
 
 @DBOS.step()
@@ -281,8 +286,22 @@ def enqueue_lesson_generation(db, lesson) -> GenerationRun:
     db.refresh(run)
 
     run_id = str(run.id)
-    with SetWorkflowID(run_id):
-        generation_queue.enqueue(generate_lesson_workflow, str(lesson.id), run_id)
+    try:
+        with SetWorkflowID(run_id):
+            generation_queue.enqueue(generate_lesson_workflow, str(lesson.id), run_id)
+    except Exception as exc:
+        # Enqueue failed (DBOS not launched / DB hiccup): without this rollback the
+        # lesson stays "generating" forever with no workflow, and the status guard
+        # on the generate endpoints blocks every retry.
+        db.rollback()
+        lesson.generation_status = GenerationStatus.failed
+        lesson.generation_error = f"Could not enqueue generation: {exc}"[:1000]
+        run.status = GenerationRunStatus.failed
+        run.error = str(exc)[:1000]
+        db.add(lesson)
+        db.add(run)
+        db.commit()
+        raise
 
     run.workflow_id = run_id
     db.add(run)

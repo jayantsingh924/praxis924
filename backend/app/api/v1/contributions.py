@@ -13,7 +13,7 @@ from app.core.exceptions import ResourceNotFoundError
 from app.api.deps import get_current_user, require_admin
 from app.models.user import User
 from app.models.contributions import LessonContribution, ContributionStatus
-from app.models.content import ContentItem, ContentStatus, GenerationStatus
+from app.models.content import ContentItem, ContentStatus, GenerationStatus, LessonLevel
 from app.repositories.content_repository import content_repository
 
 router = APIRouter()
@@ -23,8 +23,10 @@ router = APIRouter()
 
 class ContributionCreate(BaseModel):
     title: str = Field(..., min_length=2, max_length=255)
-    topic: Optional[str] = None
-    level: str = "basic"
+    topic: Optional[str] = Field(default=None, max_length=255)
+    # LessonLevel (not free-form str): the value is copied into ContentItem.level
+    # (a native enum column) on approval — an unknown value would 500 there.
+    level: LessonLevel = LessonLevel.basic
     framework_id: Optional[UUID] = None
     content_markdown: str = Field(..., min_length=50)
     notes: Optional[str] = None
@@ -68,6 +70,9 @@ def submit_contribution(
     user: User = Depends(get_current_user),
 ):
     """Submit a lesson for admin review. Any authenticated user can contribute."""
+    # Validate the optional FK up front — a dangling id would IntegrityError (500).
+    if payload.framework_id and not content_repository.get_framework(db, payload.framework_id):
+        raise ResourceNotFoundError("Framework not found")
     row = LessonContribution(
         submitter_id=user.id,
         title=payload.title,
@@ -105,7 +110,16 @@ def list_contributions(
     """List contributions filtered by status (pending / approved / rejected / all)."""
     q = db.query(LessonContribution)
     if status_filter and status_filter != "all":
-        q = q.filter(LessonContribution.status == status_filter)
+        # Coerce to the enum — an arbitrary string against a native PG enum
+        # column raises DataError (500) instead of returning a clean 422.
+        try:
+            status_enum = ContributionStatus(status_filter)
+        except ValueError:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Invalid status_filter '{status_filter}'",
+            )
+        q = q.filter(LessonContribution.status == status_enum)
     return q.order_by(LessonContribution.created_at.desc()).all()
 
 
@@ -139,9 +153,11 @@ def approve_contribution(
     if not fw:
         raise ResourceNotFoundError("Framework not found")
 
-    # Create draft lesson from the contribution.
+    # Create draft lesson from the contribution. Slug must be unique per framework
+    # (uq_content_framework_slug) — dedupe like every other content-creation path.
     from app.core.utils import slugify
-    slug = slugify(row.title)
+    from app.repositories.content_repository import _unique_slug
+    slug = _unique_slug(db, ContentItem, slugify(row.title), filters={"framework_id": fw.id})
     lesson = ContentItem(
         framework_id=fw.id,
         title=row.title,

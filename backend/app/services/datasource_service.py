@@ -107,6 +107,9 @@ def index_data_source(data_source_id: UUID, raw_bytes: bytes) -> None:
     except Exception as exc:  # noqa: BLE001
         logger.exception("Indexing failed for data source %s: %s", data_source_id, exc)
         try:
+            # Clear any pending-rollback state (e.g. a failed commit above), or the
+            # recovery query throws and the source is stuck at "indexing" forever.
+            db.rollback()
             ds = db.query(DataSource).filter(DataSource.id == data_source_id).first()
             if ds:
                 ds.status = DataSourceStatus.failed

@@ -20,24 +20,34 @@ export default function AdminContributionsPage() {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [acting, setActing] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<Record<string, string>>({})
-  const [frameworks, setFrameworks] = useState<Framework[]>([])
+  // Per-item framework lists: a single shared list meant picking a technology
+  // on one contribution silently replaced every other row's dropdown options.
+  const [frameworks, setFrameworks] = useState<Record<string, Framework[]>>({})
   const [approveTarget, setApproveTarget] = useState<Record<string, string>>({})
   const [techs, setTechs] = useState<Technology[]>([])
   const [techFilter, setTechFilter] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
 
-  const load = (s: StatusTab) => {
+  useEffect(() => {
+    // active flag: a slow earlier tab's response must not overwrite the
+    // currently selected tab's list.
+    let active = true
     setLoading(true)
-    contributionService.listAll(s).then(setItems).catch(() => setError("Failed to load.")).finally(() => setLoading(false))
-  }
-
-  useEffect(() => { load(tab) }, [tab])
+    contributionService
+      .listAll(tab)
+      .then((data) => { if (active) { setItems(data); setError(null) } })
+      .catch(() => { if (active) setError("Failed to load.") })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [tab])
   useEffect(() => { contentService.listTechnologies().then(setTechs).catch(() => {}) }, [])
 
   const loadFrameworks = async (techSlug: string, id: string) => {
-    const fws = await contentService.listFrameworks(techSlug).catch(() => [] as Framework[])
-    setFrameworks(fws)
+    // Changing technology invalidates the previously chosen framework.
     setTechFilter((prev) => ({ ...prev, [id]: techSlug }))
+    setApproveTarget((prev) => ({ ...prev, [id]: "" }))
+    const fws = await contentService.listFrameworks(techSlug).catch(() => [] as Framework[])
+    setFrameworks((prev) => ({ ...prev, [id]: fws }))
   }
 
   const approve = async (id: string) => {
@@ -168,7 +178,7 @@ export default function AdminContributionsPage() {
                             className="appearance-none bg-[#1a2820] border border-[#3a4a40]/30 rounded-lg px-3 py-1.5 pr-7 text-sm text-on-surface focus:outline-none focus:border-primary/60 transition-colors disabled:opacity-50"
                           >
                             <option value="">Framework…</option>
-                            {frameworks.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                            {(frameworks[item.id] || []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                           </select>
                           <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-on-surface-variant pointer-events-none" />
                         </div>

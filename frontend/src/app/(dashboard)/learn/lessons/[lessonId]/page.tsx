@@ -98,11 +98,18 @@ export default function LessonViewerPage() {
   const [sharing, setSharing] = useState(false)
 
   useEffect(() => {
+    // active flag: quickly switching lessons via the chapters rail races two
+    // fetches — without it the slower (older) response wins and the page shows
+    // the wrong lesson under the new URL. Also reset loading/error per lesson.
+    let active = true
+    setLoading(true)
+    setError(null)
     contentService
       .getLesson(lessonId)
-      .then(setLesson)
-      .catch((e) => setError(extractError(e, "Lesson not found")))
-      .finally(() => setLoading(false))
+      .then((l) => { if (active) setLesson(l) })
+      .catch((e) => { if (active) { setLesson(null); setError(extractError(e, "Lesson not found")) } })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
   }, [lessonId])
 
   if (loading) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
@@ -156,8 +163,8 @@ export default function LessonViewerPage() {
         onScroll={onReadScroll}
         className={focusMode ? "w-full" : "w-full lg:flex-1 lg:min-w-0 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto"}
       >
-        {/* Reading measure widens to use the freed space when the chapters rail is collapsed. */}
-        <div className={`mx-auto w-full space-y-6 transition-[max-width] duration-300 ${focusMode ? "max-w-3xl px-4 py-8" : showChapters ? "max-w-3xl lg:px-2" : "max-w-[96rem] lg:px-8"}`}>
+        {/* Reading measure: hugs the chapters rail when it's open (no dead gap), widens + centres when collapsed. */}
+        <div className={`w-full space-y-6 transition-[max-width] duration-300 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl lg:px-2" : "mx-auto max-w-[96rem] lg:px-8"}`}>
           {/* Sticky top bar: reading progress + actions */}
           <div className="sticky top-0 z-20 -mt-1 pt-1 bg-[#0f1714]/85 backdrop-blur-md">
             <div className="h-1 w-full rounded-full bg-[#233029] overflow-hidden">
