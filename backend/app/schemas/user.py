@@ -20,23 +20,26 @@ class UserBase(BaseModel):
 
 class UserCreate(BaseModel):
     # Minimal sign-up; the rest of the profile is collected during onboarding.
+    # Password max is 72: bcrypt rejects longer inputs with a ValueError (500).
     email: EmailStr
-    password: str = Field(..., min_length=8)
-    full_name: str
+    password: str = Field(..., min_length=8, max_length=72)
+    full_name: str = Field(..., min_length=1, max_length=255)
     experience_level: ExperienceLevel = ExperienceLevel.fresher
-    target_role: str = ""
-    target_companies: str = ""
+    target_role: str = Field(default="", max_length=100)
+    target_companies: str = Field(default="", max_length=512)
 
 class UserUpdate(BaseModel):
-    full_name: Optional[str] = None
+    # max_lengths mirror the VARCHAR column bounds — without them an oversized
+    # value 500s with StringDataRightTruncation instead of a clean 422.
+    full_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
     experience_level: Optional[ExperienceLevel] = None
-    target_role: Optional[str] = None
-    target_companies: Optional[str] = None
+    target_role: Optional[str] = Field(default=None, max_length=100)
+    target_companies: Optional[str] = Field(default=None, max_length=512)
     roadmap_data: Optional[str] = None
-    goal: Optional[str] = None
-    learning_track: Optional[str] = None
-    focus_areas: Optional[str] = None
-    target_timeline_weeks: Optional[int] = None
+    goal: Optional[str] = Field(default=None, max_length=40)
+    learning_track: Optional[str] = Field(default=None, max_length=100)
+    focus_areas: Optional[str] = Field(default=None, max_length=512)
+    target_timeline_weeks: Optional[int] = Field(default=None, ge=1, le=104)
     onboarding_completed: Optional[bool] = None
 
 class UserOut(UserBase):
@@ -47,6 +50,46 @@ class UserOut(UserBase):
 
     class Config:
         from_attributes = True
+
+
+# --------------------------- Admin user management ---------------------------
+class AdminUserCreate(BaseModel):
+    """Admin-side account creation (learner or admin)."""
+    email: EmailStr
+    password: str = Field(..., min_length=8, max_length=72)
+    full_name: str = Field(..., min_length=1, max_length=255)
+    role: UserRole = UserRole.user
+    experience_level: ExperienceLevel = ExperienceLevel.senior
+    target_role: str = Field(default="", max_length=100)
+    target_companies: str = Field(default="", max_length=512)
+
+
+class AdminUserUpdate(BaseModel):
+    """Admin-side account edit. All fields optional (partial update)."""
+    full_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    role: Optional[UserRole] = None
+    is_active: Optional[bool] = None
+    experience_level: Optional[ExperienceLevel] = None
+    target_role: Optional[str] = Field(default=None, max_length=100)
+    target_companies: Optional[str] = Field(default=None, max_length=512)
+    password: Optional[str] = Field(default=None, min_length=8, max_length=72)
+
+
+class AdminUserOut(UserOut):
+    updated_at: Optional[datetime] = None
+
+
+class UserListResponse(BaseModel):
+    items: List[AdminUserOut]
+    total: int
+
+
+class UserStats(BaseModel):
+    total: int
+    admins: int
+    learners: int
+    active: int
+    inactive: int
 
 class Token(BaseModel):
     access_token: str

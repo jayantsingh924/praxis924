@@ -52,6 +52,7 @@ async def lifespan(app: FastAPI):
     try:
         seed_admin(db)
     except Exception as exc:  # pragma: no cover - never block startup on seeding
+        db.rollback()  # leave the shared session usable for the next startup step
         logger.warning("Admin seeding skipped: %s", exc)
     # Optional: auto-seed lessons from a content-pool directory (idempotent).
     if settings.SEED_POOL_DIR and os.path.isdir(settings.SEED_POOL_DIR):
@@ -60,6 +61,7 @@ async def lifespan(app: FastAPI):
             stats = import_pool(db, settings.SEED_POOL_DIR)
             logger.info("Seeded content pool from %s: %s", settings.SEED_POOL_DIR, stats)
         except Exception as exc:  # pragma: no cover
+            db.rollback()
             logger.warning("Content-pool seeding skipped: %s", exc)
     # Dataset indexing is NOT a DBOS workflow and its uploaded bytes aren't persisted,
     # so an interrupted index can't resume — mark any left "indexing" as failed with a

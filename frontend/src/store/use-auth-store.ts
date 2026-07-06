@@ -24,12 +24,23 @@ interface AuthState {
   clearAuth: () => void
 }
 
+// Corrupted storage (partial write, old format, the literal string "undefined")
+// must not throw during module evaluation — that white-screens every route.
+function readStoredUser(): UserProfile | null {
+  if (typeof window === "undefined") return null
+  try {
+    const raw = localStorage.getItem("user")
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    try { localStorage.removeItem("user") } catch { /* ignore */ }
+    return null
+  }
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   token: typeof window !== "undefined" ? localStorage.getItem("token") : null,
   refreshToken: typeof window !== "undefined" ? localStorage.getItem("refreshToken") : null,
-  user: typeof window !== "undefined" && localStorage.getItem("user") 
-    ? JSON.parse(localStorage.getItem("user") || "null") 
-    : null,
+  user: readStoredUser(),
 
   setAuth: (token, refreshToken, user) => {
     if (typeof window !== "undefined") {

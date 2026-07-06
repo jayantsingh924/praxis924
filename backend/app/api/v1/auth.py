@@ -32,7 +32,9 @@ def login_user(login_in: LoginRequest, db: Session = Depends(get_db)):
     user = user_repository.get_by_email(db, login_in.email)
     if not user or not verify_password(login_in.password, user.password_hash):
         raise AuthenticationError("Incorrect email or password")
-        
+    if not user.is_active:
+        raise AuthenticationError("This account has been deactivated")
+
     access_token = create_access_token(user.id)
     refresh_token = create_refresh_token(user.id)
     return {
@@ -40,4 +42,32 @@ def login_user(login_in: LoginRequest, db: Session = Depends(get_db)):
         "refresh_token": refresh_token,
         "token_type": "bearer",
         "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    }
+
+
+@router.post("/refresh", response_model=Token)
+def refresh_access_token(payload: TokenRefreshRequest, db: Session = Depends(get_db)):
+    """Exchange a valid refresh token for a fresh access/refresh pair.
+
+    The frontend api-client calls this automatically on a 401; without it every
+    session hard-expires after ACCESS_TOKEN_EXPIRE_MINUTES.
+    """
+    import uuid
+    try:
+        data = jwt.decode(payload.refresh_token, settings.SECRET_KEY, algorithms=["HS256"])
+        if data.get("type") != "refresh" or not data.get("sub"):
+            raise AuthenticationError("Invalid refresh token")
+        user_id = uuid.UUID(data["sub"])
+    except (JWTError, ValueError):
+        raise AuthenticationError("Invalid refresh token")
+
+    user = user_repository.get(db, user_id)
+    if not user or not user.is_active:
+        raise AuthenticationError("User is inactive or no longer exists")
+
+    return {
+        "access_token": create_access_token(user.id),
+        "refresh_token": create_refresh_token(user.id),
+        "token_type": "bearer",
+        "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     }
