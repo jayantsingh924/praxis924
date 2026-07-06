@@ -136,7 +136,23 @@ The frontend API URL is compiled into its image. If the domain changes, update
 
 ## Phase 3: Nginx and HTTPS
 
-Create `/etc/nginx/sites-available/praxis924`:
+The canonical, ready-to-deploy config is committed at
+[`docs/nginx/praxis924.conf`](nginx/praxis924.conf) — copy it rather than
+retyping:
+
+```bash
+sudo cp docs/nginx/praxis924.conf /etc/nginx/sites-available/praxis924
+# then edit YOUR_DOMAIN in the file
+```
+
+> ⚠️ **Never put a trailing slash on the `/api` `proxy_pass` target.**
+> `proxy_pass http://127.0.0.1:8000/;` rewrites `/api/v1/...` → `/v1/...` and
+> every API call 404s (this caused the `/learn` "Not Found" outage). Use
+> `proxy_pass http://127.0.0.1:8000;` — no trailing slash. This lives on the
+> server (`/etc/nginx/sites-available/praxis924`), **not** in the container, so
+> a server rebuild can silently reintroduce the bug — re-copy the committed file.
+
+For reference, the config is:
 
 ```nginx
 server {
