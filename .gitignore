@@ -210,3 +210,21 @@ data_source/*
 backups/
 *.sql
 *.sql.gz
+
+# Terraform — never commit state (has secrets/IDs), real tfvars, or local plugins
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# SQLite database files
+backend/test.db
+
