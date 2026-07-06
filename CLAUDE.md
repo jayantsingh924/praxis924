@@ -62,8 +62,48 @@ frontend/src/
   components/         markdown renderer, lesson-tutor (drawer), badges
   store/             zustand auth store (token + role)
 content_pool/        shareable curriculum (Markdown + quiz YAML) — see docs/09_content_pool.md
-docs/                product/eng docs   |   data_source/   sample datasets (gitignored-ish, large)
+docs/                product/eng docs (incl. 11_aws_ec2_deployment_plan.md + nginx/praxis924.conf)
+infra/terraform/     AWS single-EC2 IaC (EC2/EIP/SG/data-EBS + user_data bootstrap) — see its README
+.github/workflows/   ci.yml (backend tests + frontend build) + deploy.yml (SSH CD to EC2, CI-gated)
 ```
+
+## Deploy & infra (production)
+Prod = one Ubuntu EC2 running the **same** Docker Compose stack behind host-level Nginx +
+Let's Encrypt (`docs/11_aws_ec2_deployment_plan.md`). Three layers — don't confuse them:
+- **Infra** (EC2, Elastic IP, security group, data EBS) → `infra/terraform/` (IaC, optional;
+  replaces console clicking). Read its README before `apply`.
+- **App deploy (CD)** → `.github/workflows/deploy.yml`: after **CI** (`ci.yml`) is green on
+  `main`, SSHes to the box, `git reset --hard origin/main`, `docker compose up -d --build`,
+  health-checks. Needs repo secrets `DEPLOY_{HOST,USER,SSH_KEY,PATH}` (+ optional `DEPLOY_PORT`).
+  Test once via **Actions → Deploy → Run workflow** before trusting auto-deploy.
+- **Host config** (Nginx, TLS) → NOT in containers. Canonical Nginx config is committed at
+  `docs/nginx/praxis924.conf`; certbot owns the TLS block on the box.
+- **Nginx `/api` trailing-slash trap:** `proxy_pass http://127.0.0.1:8000;` — **no trailing
+  slash**. A trailing slash rewrites `/api/v1/*` → `/v1/*` and every API call 404s (this caused
+  the `/learn` "Not Found" outage). It lives on the host (`/etc/nginx/sites-available/praxis924`),
+  so a server rebuild can silently reintroduce it — re-copy the committed file.
+
+### ⚠️ Don't nuke prod / lose data (read before destructive ops)
+The DB (learner progress + generated lessons) is the crown jewels. Stop and think before:
+- **`docker compose down -v` and the `db-reset` skill DROP volumes = wipe the DB** — dev-only,
+  NEVER on the server.
+- **CD runs `git reset --hard origin/main` on the box** → the server dir must be a real git
+  clone whose `origin` is the GitHub repo; **never hand-edit tracked files on the server**
+  (they get blown away). `.env` and data volumes are git-ignored, so they survive.
+- **Terraform:** DB lives on a **separate EBS** with `prevent_destroy`, so `terraform destroy`
+  errors instead of wiping it. Still — read every `plan`; confirm the data volume shows **no
+  change** before `apply` (changing `ami`/`instance_type` can replace the instance).
+- **This local working dir is NOT a git repo.** Real changes ship via the GitHub repo → server;
+  commit on the machine that holds the git checkout — edits here don't deploy by themselves.
+- **Never commit** `.env`, `*.tfstate`, or real `*.tfvars` (all git-ignored). Rotate leaked keys.
+
+### Moving to a new machine / fresh prod
+1. Get the code into the GitHub repo on `main` (this folder isn't git-tracked — copy + commit there).
+2. Set the `DEPLOY_*` repo secrets.
+3. Make the server dir a git clone of that repo (`origin` set, pull access) with a real `.env` present.
+4. (Optional) provision fresh infra via `infra/terraform/` — skeleton to evaluate; adopting it on an
+   already-manual box needs `terraform import` or a data-safe migration, not a blind `apply`.
+5. Smoke-test with **Actions → Deploy → Run workflow** before relying on push-to-deploy.
 
 ## Core domain model
 `Technology → Framework → ContentItem (a "lesson")`. A lesson has:
