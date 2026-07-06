@@ -9,7 +9,7 @@ WORKDIR /app
 
 # .npmrc carries legacy-peer-deps=true for the React 19 peers.
 COPY package.json package-lock.json .npmrc ./
-RUN npm ci
+RUN npm install
 
 # ---- builder: compile the Next.js standalone output --------------------------
 FROM node:20-alpine AS builder
