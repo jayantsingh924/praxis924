@@ -51,6 +51,11 @@ export default function ChatPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const streamAbortRef = useRef<AbortController | null>(null)
+
+  // Cancel any in-flight stream on unmount so tokens stop arriving (and stop
+  // calling setMessages) after the user navigates away.
+  useEffect(() => () => streamAbortRef.current?.abort(), [])
 
   useEffect(() => {
     if (!token) return   // guest — GuestWall renders below, no redirect
@@ -121,10 +126,14 @@ export default function ChatPage() {
     setAiLoading(true)
     const appendToAi = (t: string) =>
       setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: m.content + t } : m)))
+    const ctrl = new AbortController()
+    streamAbortRef.current = ctrl
     try {
-      await streamPost(`/chat/sessions/${sid}/message/stream`, { content: text }, appendToAi)
-    } catch {
-      setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: "Sorry — I couldn't respond right now. Please try again." } : m)))
+      await streamPost(`/chat/sessions/${sid}/message/stream`, { content: text }, appendToAi, ctrl.signal)
+    } catch (err: any) {
+      if (err?.name !== "AbortError") {
+        setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: "Sorry — I couldn't respond right now. Please try again." } : m)))
+      }
     } finally {
       setAiLoading(false)
     }

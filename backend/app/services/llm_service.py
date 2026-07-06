@@ -455,7 +455,7 @@ class LLMService:
                 })
         return items
 
-    def generate_exercises(self, *, kind: str, kind_label: str, title: str, topic: str, source: str, count: int) -> list:
+    def generate_exercises(self, *, kind: str, kind_label: str, title: str, topic: str, source: str, count: int) -> list | None:
         if not self.available:
             return self._fallback_exercises(kind, title, count)
         system = (
@@ -471,7 +471,10 @@ class LLMService:
         )
         out = self._run_llm(system, user, temperature=0.6)
         parsed = self._safe_json_list(out)
-        return parsed or self._fallback_exercises(kind, title, count)
+        # None => hard failure while a provider IS configured (mirrors
+        # generate_section). Returning placeholders here would let the workflow
+        # persist junk exercises and mark the lesson successfully generated.
+        return parsed or None
 
     def generate_syllabus(self, *, subject: str, technology: str, framework: str, notes: str = "") -> list:
         """Design an ordered, basics-to-advanced course outline. Returns a list of
@@ -550,15 +553,73 @@ class LLMService:
     # Lesson level → LeetCode-style difficulty pill.
     _DIFFICULTY_BY_LEVEL = {"basic": "Easy", "intermediate": "Medium", "advanced": "Hard"}
 
-    def generate_coding_challenge(self, *, title: str, topic: str, source: str, level: str = "basic") -> dict:
-        """Design a LeetCode-style, self-contained coding challenge for a lesson. Returns
-        {title, description, starting_code, difficulty, topics, examples, constraints, hints,
-        follow_up}. Falls back to a generic stub when no LLM provider is configured."""
+    def generate_challenge_list(self, *, title: str, topic: str, source: str, level: str = "basic") -> list[dict]:
+        """Propose a set of small coding-challenge questions for a lesson. Returns a list of
+        {title, difficulty, topics, blurb} summaries — the full problem is generated when the
+        learner picks one. Falls back to a single generic stub when no LLM provider is configured."""
         difficulty = self._DIFFICULTY_BY_LEVEL.get((level or "basic").lower(), "Easy")
 
         def _fallback():
-            return {
+            return [{
                 "title": f"Practice: {title}",
+                "difficulty": difficulty,
+                "topics": [t for t in [topic] if t],
+                "blurb": f'A hands-on exercise covering the key idea of "{title}".',
+            }]
+        if not self.available:
+            return _fallback()
+        system = (
+            "You are an expert programming instructor and competitive-programming problem setter. "
+            "Propose a set of small, self-contained coding challenges (each solvable in <30 lines of "
+            "Python) that reinforce the lesson. Respond as STRICT JSON only."
+        )
+        user = (
+            f"Lesson: {title}\nTopic: {topic or '-'}\nLevel: {level} (base difficulty: {difficulty})\n\n"
+            f"Base them on this lesson material:\n{(source or '')[:2000]}\n\n"
+            "Return a JSON array of 5-6 objects, ordered easiest first, each with:\n"
+            '- "title": short problem title\n'
+            '- "difficulty": one of "Easy","Medium","Hard"\n'
+            '- "topics": array of 1-3 short topic tags\n'
+            '- "blurb": one sentence describing what the problem asks (no examples, no code)'
+        )
+        parsed = self._safe_json_list(self._run_llm(system, user, temperature=0.6))
+        items: list[dict] = []
+        for obj in parsed or []:
+            if not isinstance(obj, dict):
+                continue
+            q_title = str(obj.get("title") or "").strip()
+            if not q_title:
+                continue
+            diff = str(obj.get("difficulty") or difficulty).strip().capitalize()
+            if diff not in ("Easy", "Medium", "Hard"):
+                diff = difficulty
+            topics = obj.get("topics")
+            topics = [str(x).strip() for x in topics if str(x).strip()] if isinstance(topics, list) else []
+            items.append({
+                "title": q_title,
+                "difficulty": diff,
+                "topics": topics or ([topic] if topic else []),
+                "blurb": str(obj.get("blurb") or "").strip(),
+            })
+        return items or _fallback()
+
+    def generate_coding_challenge(
+        self, *, title: str, topic: str, source: str, level: str = "basic",
+        focus_title: str | None = None, focus_difficulty: str | None = None,
+        focus_hint: str | None = None,
+    ) -> dict:
+        """Design a LeetCode-style, self-contained coding challenge for a lesson. Returns
+        {title, description, starting_code, difficulty, topics, examples, constraints, hints,
+        follow_up}. When `focus_*` is set (a question picked from generate_challenge_list), the
+        problem is built for that specific question. Falls back to a generic stub when no LLM
+        provider is configured."""
+        difficulty = self._DIFFICULTY_BY_LEVEL.get((level or "basic").lower(), "Easy")
+        if focus_difficulty and focus_difficulty.strip().capitalize() in ("Easy", "Medium", "Hard"):
+            difficulty = focus_difficulty.strip().capitalize()
+
+        def _fallback():
+            return {
+                "title": focus_title or f"Practice: {title}",
                 "description": (
                     f"Write a Python function that demonstrates a key idea from \"{title}\". "
                     "Configure an LLM provider for a lesson-specific challenge."
@@ -593,6 +654,12 @@ class LLMService:
             '- "starting_code": Python boilerplate with the empty function signature and a `pass`\n'
             '- "follow_up": optional one-line follow-up question, or "" if none'
         )
+        if focus_title:
+            user += (
+                f'\n\nThe challenge MUST be this specific problem (already shown to the learner): '
+                f'"{focus_title}"{f" — {focus_hint}" if focus_hint else ""}. '
+                f'Keep the title exactly "{focus_title}" and difficulty "{difficulty}".'
+            )
         parsed = self._safe_json_list(self._run_llm(system, user, temperature=0.5))
         obj = parsed[0] if parsed and isinstance(parsed[0], dict) else {}
         if not obj.get("description"):
@@ -624,7 +691,7 @@ class LLMService:
         follow = str(obj.get("follow_up") or "").strip() or None
 
         return {
-            "title": str(obj.get("title") or f"Practice: {title}"),
+            "title": focus_title or str(obj.get("title") or f"Practice: {title}"),
             "description": str(obj["description"]),
             "starting_code": str(obj.get("starting_code") or "def solution():\n    pass\n"),
             "difficulty": diff,

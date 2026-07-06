@@ -1,13 +1,14 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime
 from uuid import UUID
 
 class ChatSessionCreate(BaseModel):
-    role: str
+    # Column is VARCHAR(100) — without the bound an oversized value 500s.
+    role: str = Field(..., min_length=1, max_length=100)
 
 class ChatMessageCreate(BaseModel):
-    content: str
+    content: str = Field(..., min_length=1)
 
 class ChatMessageOut(BaseModel):
     id: UUID
