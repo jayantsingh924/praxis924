@@ -1,0 +1,17 @@
+# Praxis924 — Terraform variable values (copy to terraform.tfvars and edit).
+# terraform.tfvars is git-ignored — do NOT commit real values.
+
+region                = "ap-south-1"
+instance_type         = "t4g.small"   # ARM; use "t3.small" + instance_architecture="amd64" as fallback
+instance_architecture = "arm64"       # MUST match instance_type
+
+key_name              = "my-ec2-keypair"          # an EXISTING EC2 key pair name
+allowed_ssh_cidr      = "203.0.113.10/32"         # YOUR public IP /32 — never 0.0.0.0/0
+
+repo_url              = "https://github.com/you/praxis924.git"
+domain                = "praxis924.com"
+
+# Sizes (GiB) — defaults are fine for launch
+root_volume_size      = 30
+data_volume_size      = 20
+swap_size_gb          = 4
