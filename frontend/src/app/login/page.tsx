@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { authService } from "../../services/auth-service"
 import { useAuthStore } from "../../store/use-auth-store"
+import { apiClient } from "../../services/api-client"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -103,10 +104,10 @@ export default function LoginPage() {
 
   const axiosProfileFetch = async (token: string) => {
     try {
-      const res = await fetch("http://localhost:8000/api/v1/users/me", {
+      const res = await apiClient.get("/users/me", {
         headers: { Authorization: `Bearer ${token}` }
       })
-      if (res.ok) return await res.json()
+      return res.data
     } catch (e) {}
     return null
   }

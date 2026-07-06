@@ -3,8 +3,7 @@
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
 import { useAuthStore } from "../store/use-auth-store"
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"
+import { API_BASE_URL } from "./api-client"
 
 /** POST a JSON body and invoke onToken for each streamed text chunk. Resolves on [DONE]. */
 export async function streamPost(path: string, body: unknown, onToken: (t: string) => void): Promise<void> {
