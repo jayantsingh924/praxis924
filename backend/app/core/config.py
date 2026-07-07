@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     EMBED_DIM: int = 384
     MAX_INDEX_CHUNKS: int = 500   # cap chunks indexed per dataset (MVP)
 
+    # Code execution sandbox — "wandbox" (free public API, default) or "piston"
+    # (self-hosted; the public emkc.org Piston went whitelist-only in Feb 2026).
+    # To scale: run your own Piston and set CODE_RUNNER_PROVIDER=piston + its URL.
+    CODE_RUNNER_PROVIDER: str = "wandbox"
+    CODE_RUNNER_URL: str = "https://wandbox.org"
+    CODE_RUNNER_TIMEOUT: int = 15   # seconds per execution request
+
     # Optional: a content-pool directory to auto-import on startup (idempotent).
     # Leave empty to disable. Mount a pool + set this to seed an instance from files.
     SEED_POOL_DIR: str = ""

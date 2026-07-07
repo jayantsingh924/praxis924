@@ -248,24 +248,31 @@ docker system prune -f
 Before each deployment, create a database backup. Do not run `docker compose down
 -v` in production because `-v` deletes the database and Redis volumes.
 
-## Phase 6: GitHub Actions deployment
+## Phase 6: GitHub Actions deployment (implemented)
 
-Add CD only after the manual deployment succeeds. Recommended flow:
+CD is implemented in `.github/workflows/deploy.yml` (see also CLAUDE.md
+"Deploy & infra"). Actual flow:
 
-1. CI tests every push and pull request.
-2. A successful push to `main` connects over SSH to EC2.
-3. The server runs `git pull --ff-only` and `docker compose up -d --build`.
-4. The workflow calls `/health/ready` and fails if readiness does not return 200.
+1. `ci.yml` runs the backend tests and the frontend build on every push/PR to `main`.
+2. On a **successful** CI run on `main` (a `workflow_run` gate; also runnable manually
+   via `workflow_dispatch`), `deploy.yml` connects over SSH to EC2.
+3. The server runs `git reset --hard origin/main` (mirrors `main`) and
+   `docker compose up -d --build`.
+4. The workflow health-checks `http://127.0.0.1:8000/health` (and the frontend on
+   `:3000`) and fails the deploy if they do not come up.
 
-Required GitHub environment secrets:
+Required repository secrets:
 
-- `EC2_HOST`
-- `EC2_USER`
-- `EC2_SSH_KEY`
-- `DEPLOY_PATH` (`/opt/praxis924`)
+- `DEPLOY_HOST`
+- `DEPLOY_USER`
+- `DEPLOY_SSH_KEY`
+- `DEPLOY_PATH` (e.g. `/home/ubuntu/praxis924`)
+- `DEPLOY_PORT` (optional; defaults to 22)
 
-Use a protected GitHub `production` environment with manual approval initially.
-Never store `.env` or production credentials in GitHub source control.
+The deploy job references a GitHub `production` environment — enable manual approval on
+it initially, and test once via **Actions → Deploy → Run workflow** before trusting
+auto-deploy. Never store `.env` or production credentials in GitHub source control.
+Because the box is reset to `origin/main`, never hand-edit tracked files on the server.
 
 ## Migration exit plan
 

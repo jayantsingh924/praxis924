@@ -13,7 +13,7 @@ import {
   GenerationRun,
 } from "../../../../../services/admin-service"
 
-export type LessonBusy = null | "generate" | "fill" | "publish" | "delete"
+export type LessonBusy = null | "generate" | "fill" | "publish" | "delete" | "revise"
 
 export function useLesson(contentId: string) {
   const [lesson, setLesson] = useState<LessonDetail | null>(null)
@@ -148,6 +148,36 @@ export function useLesson(contentId: string) {
     }
   }, [])
 
+  /** AI-revise one section with a free-form instruction. */
+  const reviseSection = useCallback(async (sectionId: string, instruction: string) => {
+    setError(null)
+    try {
+      const updated = await adminService.reviseSection(sectionId, instruction)
+      setLesson((prev) =>
+        prev ? { ...prev, sections: prev.sections.map((s) => (s.id === sectionId ? { ...s, ...updated } : s)) } : prev,
+      )
+    } catch (err) {
+      setError(extractError(err, "AI revision failed — the section was left unchanged"))
+      throw err
+    }
+  }, [])
+
+  /** AI-revise every generated section with one instruction. Returns the summary message. */
+  const reviseLesson = useCallback(async (instruction: string): Promise<string | null> => {
+    setBusy("revise")
+    setError(null)
+    try {
+      const res = await adminService.reviseLesson(contentId, instruction)
+      await load()
+      return res.message
+    } catch (err) {
+      setError(extractError(err, "AI revision failed — the lesson was left unchanged"))
+      return null
+    } finally {
+      setBusy(null)
+    }
+  }, [contentId, load])
+
   const addExercise = useCallback(
     async (input: ExerciseInput) => {
       setError(null)
@@ -219,6 +249,8 @@ export function useLesson(contentId: string) {
     remove,
     updateMeta,
     saveSection,
+    reviseSection,
+    reviseLesson,
     addExercise,
     saveExercise,
     removeExercise,

@@ -65,6 +65,7 @@ content_pool/        shareable curriculum (Markdown + quiz YAML) — see docs/09
 docs/                product/eng docs (incl. 11_aws_ec2_deployment_plan.md + nginx/praxis924.conf)
 infra/terraform/     AWS single-EC2 IaC (EC2/EIP/SG/data-EBS + user_data bootstrap) — see its README
 .github/workflows/   ci.yml (backend tests + frontend build) + deploy.yml (SSH CD to EC2, CI-gated)
+openspec/            OpenSpec spec-driven workflow (specs/ source-of-truth + changes/) — see below
 ```
 
 ## Deploy & infra (production)
@@ -126,14 +127,19 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
   provider is down/quota'd.
 - **RAG grounding** (`datasource_service.py`): chunk dataset (alpaca-aware) → embed via HF →
   store in pgvector. Retrieval = vector (cosine) search, with keyword (`ILIKE`) then first-N fallback.
-- **Publish → learner:** `/learn` browses published lessons; the split-pane viewer renders sections
-  (markdown) + tabbed Practice / Code / Sources, with a timeline roadmap per framework.
+- **Publish → learner:** `/learn` browses published lessons; the lesson viewer (`/learn/lessons/[id]`)
+  is a single-column **focused reading view** (collapsible chapter rail) rendering the 4 markdown
+  sections with Sources inline, plus a per-framework timeline roadmap. Interactive **Practice / Code**
+  live in a separate `/practice/[lessonId]` workspace (login-gated) — they are not tabs in the viewer.
 - **Fill gaps** (`POST /admin/content/{id}/fill-gaps`, `content_generation.fill_lesson_gaps`):
   token-frugal regenerate — generates ONLY missing/empty sections + missing exercise kinds; 0 LLM
   calls when complete; filters out fallback placeholders so an outage never persists junk.
-- **Tutor / chat streaming** (`llm_service.stream_chat` → SSE): `POST /content/items/{id}/tutor/stream`
-  and `POST /chat/sessions/{id}/message/stream` emit tokens; frontend reads them via `services/stream.ts`.
-  Tutor is grounded in the lesson's own sections (capped at `MAX_SOURCE_CHARS`).
+- **Tutor / chat streaming** (SSE → `services/stream.ts`): the **lesson tutor**
+  (`POST /content/items/{id}/tutor[/stream]`) runs through `services/tutor_chain.py` (LangChain LCEL,
+  `stream_tutor_sse`/`call_tutor`) on the **separate** `core/lc_setup.py` provider singleton — grounded
+  in the lesson's own sections (capped at `_TUTOR_MAX_CONTEXT_CHARS`, ~3000). The **AI Teacher chat**
+  (`POST /chat/sessions/{id}/message/stream`) instead uses `llm_service.stream_chat`. Note: the LCEL
+  tutor path does **not** fail over between providers at runtime (only `llm_service._chat` does).
 - **Mock interview** (`POST /interview/turn`): stateless — client replays the transcript; after N
   answers the LLM scores it `/100`. **Progress** (`/api/v1/progress/*`): mark complete, record
   exercise attempts, summary (completion %, accuracy, streak).
@@ -147,6 +153,10 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 - **Embeddings always use HF** (`embeddings.py`, model `EMBED_MODEL`, dim `EMBED_DIM=384`) —
   independent of the generation provider.
 - Without any key → deterministic placeholder content (dev fallback).
+- **Caveat — the tutor bypasses `LLMService`.** The lesson tutor has its own LangChain provider in
+  `core/lc_setup.py` (used by `services/tutor_chain.py`), chosen by the same Groq→Gemini→HF priority
+  but with **no runtime failover**. Everything else (generation, AI Teacher chat, interview, grading)
+  routes through `LLMService._chat`, which *does* fail over.
 
 ## Gotchas / conventions (READ before changing things)
 - **Schema changes — hybrid (create_all + Alembic).** New *tables* are still auto-created by
@@ -185,3 +195,14 @@ cd backend && uv run pytest -q                        # unit; integration needs 
 ## Useful project commands & docs
 - Slash commands in `.claude/commands/` (rebuild, logs, db-reset, verify-generation).
 - Product/engineering docs in `docs/`. Changelog in `CHANGELOG.md`.
+
+## Spec-driven changes (OpenSpec)
+This repo is initialized with **OpenSpec** — agree on *what* to build before writing code.
+- **CLI** (`openspec ...`, in a terminal): `openspec list` (active changes), `openspec view`
+  (dashboard), `openspec validate <change>`, `openspec show <change>`.
+- **Chat** (`/opsx:...`, in the assistant): `/opsx:explore` (think it through), `/opsx:propose
+  "<idea>"` (draft proposal + delta specs + design + tasks), `/opsx:apply` (implement tasks),
+  `/opsx:sync` / `/opsx:archive` (merge delta specs into `openspec/specs/`, file the change away).
+- Layout: `openspec/specs/<domain>/spec.md` = source of truth; `openspec/changes/<name>/`
+  = one folder per proposed change (proposal.md, design.md, tasks.md, delta specs). Archived
+  changes move to `openspec/changes/archive/`. Config in `openspec/config.yaml` (profile: core).

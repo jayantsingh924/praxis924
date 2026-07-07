@@ -1,13 +1,31 @@
 schema: spec-driven
 
-# Project context (optional)
-# This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
+# Project context — shown to AI when creating artifacts.
+context: |
+  Praxis924 — an AI-powered skill-practice / learning platform. Admins build a
+  syllabus (Technology → Framework → Lessons); the system AI-generates each lesson
+  (4 sections + review loop + exercises), optionally RAG-grounded in an uploaded
+  dataset. Learners browse published lessons, practice exercises, take an AI-graded
+  coding challenge, use a lesson-anchored AI tutor, run mock interviews, and have
+  progress tracked. Curriculum is a portable content pool (export/import Markdown +
+  quiz YAML).
+
+  Stack: FastAPI (Python >= 3.14), SQLAlchemy, Pydantic, PostgreSQL + pgvector,
+  Redis, DBOS durable workflows; uv package manager. Frontend: Next.js 15 (App
+  Router), React 19, TypeScript, Tailwind, Zustand, Axios. AI generation via
+  provider chain Groq -> Gemini -> Hugging Face (first configured key wins);
+  embeddings always via Hugging Face. Infra: Docker Compose (db/redis/backend/
+  frontend); prod = single EC2 + host Nginx + Let's Encrypt; CI/CD via GitHub
+  Actions; optional Terraform IaC.
+
+  Conventions: thin routers -> services/ (logic) -> repositories/ (DB); custom
+  exceptions in core/exceptions.py; admin routes guarded by require_admin. New
+  tables via create_all, table ALTERs via Alembic. Secrets only in .env. See
+  CLAUDE.md for the authoritative architecture notes.
+
+  Note: specs under openspec/specs/ were backfilled to document ALREADY-BUILT
+  behavior (OpenSpec was adopted after these features shipped). Use the normal
+  propose -> apply -> archive flow for NEW work.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.

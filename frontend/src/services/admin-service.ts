@@ -129,6 +129,37 @@ export interface ArrangeResult {
   rationale?: string | null
 }
 
+export interface LessonReviseResult {
+  revised: string[]        // section labels that were AI-revised
+  failed: string[]         // labels that failed (provider hiccup) — retryable
+  message: string
+}
+
+// -------- Feedback-driven syllabus restructure --------
+export interface RestructurePlanItem {
+  id?: string | null       // existing lesson to keep/rename; null = brand-new lesson
+  title: string
+  topic?: string
+  level: string
+  summary?: string | null
+  action?: string | null   // keep | rename | add (from the preview)
+  old_title?: string | null
+}
+
+export interface RestructureProposal {
+  rationale?: string | null
+  lessons: RestructurePlanItem[]
+  removed: { id: string; title: string }[]
+}
+
+export interface RestructureResult {
+  created: number
+  updated: number
+  removed: number
+  skipped: string[]
+  message: string
+}
+
 export const SECTION_LABELS: Record<SectionType, string> = {
   main_explanation: "Main Explanation",
   practical_explanation: "Practical Example",
@@ -189,6 +220,15 @@ export const adminService = {
     apiClient.patch(`/admin/frameworks/${fwId}/content/reorder`, { order }).then((r) => r.data),
   arrangeContent: (fwId: string): Promise<ArrangeResult> =>
     apiClient.post(`/admin/frameworks/${fwId}/content/arrange`).then((r) => r.data),
+  // Feedback-driven syllabus restructure: preview then apply.
+  proposeRestructure: (fwId: string, feedback: string): Promise<RestructureProposal> =>
+    apiClient
+      .post(`/admin/frameworks/${fwId}/restructure`, { feedback }, { timeout: 180000 })
+      .then((r) => r.data),
+  applyRestructure: (fwId: string, lessons: RestructurePlanItem[]): Promise<RestructureResult> =>
+    apiClient
+      .post(`/admin/frameworks/${fwId}/restructure/apply`, { lessons }, { timeout: 120000 })
+      .then((r) => r.data),
 
   // ---------------- Data sources (RAG grounding) ----------------
   listDataSources: (fwId: string): Promise<DataSource[]> =>
@@ -241,6 +281,14 @@ export const adminService = {
   // ---------------- Section / exercise editing ----------------
   updateSection: (sectionId: string, payload: { content?: string; score?: number }): Promise<LessonSection> =>
     apiClient.patch(`/admin/content/sections/${sectionId}`, payload).then((r) => r.data),
+  reviseSection: (sectionId: string, instruction: string): Promise<LessonSection> =>
+    apiClient
+      .post(`/admin/content/sections/${sectionId}/revise`, { instruction }, { timeout: 180000 })
+      .then((r) => r.data),
+  reviseLesson: (contentId: string, instruction: string): Promise<LessonReviseResult> =>
+    apiClient
+      .post(`/admin/content/${contentId}/revise`, { instruction }, { timeout: 600000 })
+      .then((r) => r.data),
   createExercise: (contentId: string, payload: ExerciseInput): Promise<Exercise> =>
     apiClient.post(`/admin/content/${contentId}/exercises`, payload).then((r) => r.data),
   updateExercise: (exerciseId: string, payload: Partial<ExerciseInput>): Promise<Exercise> =>

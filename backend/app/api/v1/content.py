@@ -14,13 +14,17 @@ from app.api.deps import get_current_user, get_optional_user
 from app.models.user import User
 from app.models.content import ContentStatus
 from app.repositories.content_repository import content_repository
+from app.repositories.challenge_repository import challenge_repository
 from app.services.llm_service import llm_service
 from app.services.tutor_chain import stream_tutor_sse, call_tutor
 from app.services.datasource_service import search_lessons as _search_lessons
+from app.services import challenge_service
+from app.services.code_runner import code_runner
 from app.schemas.content import (
     TechnologyOut, FrameworkOut, ContentSummaryOut, ContentLearnerOut,
     TutorRequest, TutorResponse, ChallengeOut, ChallengeSummaryOut,
-    GradeRequest, GradeResponse, ExplainCodeRequest,
+    ChallengeGradeRequest, ChallengeAttemptOut, GradeResponse,
+    RunCodeRequest, RunCodeResponse, ExplainCodeRequest,
 )
 
 router = APIRouter()
@@ -130,55 +134,94 @@ async def tutor_stream(
     )
 
 
-@router.get("/items/{content_id}/challenges", response_model=list[ChallengeSummaryOut])
-def list_challenges(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    """Propose coding-challenge questions for the lesson (summaries only — the learner
-    picks one and the full problem is generated via GET .../challenge)."""
+def _published_item(db: Session, content_id: UUID):
     item = content_repository.get_content(db, content_id)
     if not item or item.status != ContentStatus.published:
         raise ResourceNotFoundError("Content not found")
-    questions = llm_service.generate_challenge_list(
-        title=item.title, topic=item.topic or "", source=_lesson_context(item),
-        level=getattr(item.level, "value", item.level) or "basic",
-    )
-    return [ChallengeSummaryOut(**q) for q in questions]
+    return item
 
 
-@router.get("/items/{content_id}/challenge", response_model=ChallengeOut)
+@router.get("/items/{content_id}/challenges", response_model=list[ChallengeSummaryOut])
+def list_challenges(
+    content_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The lesson's coding-challenge questions (generated once, then served from the DB),
+    annotated with the caller's per-question solved state and attempt count."""
+    item = _published_item(db, content_id)
+    rows = challenge_service.get_or_create_challenges(db, item)
+    stats = challenge_repository.stats_for_user(db, user.id, item.id)
+    return [
+        ChallengeSummaryOut(
+            id=row.id, title=row.title, difficulty=row.difficulty,
+            topics=row.topics or [], blurb=row.blurb or "",
+            solved=stats.get(row.id, {}).get("solved", False),
+            attempts=stats.get(row.id, {}).get("attempts", 0),
+        )
+        for row in rows
+    ]
+
+
+@router.get("/items/{content_id}/challenges/{challenge_id}", response_model=ChallengeOut)
 def get_challenge(
     content_id: UUID,
-    title: str | None = None,
-    difficulty: str | None = None,
-    hint: str | None = None,
+    challenge_id: UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
 ):
-    """A small coding challenge for the lesson, derived from its content. Optional
-    `title`/`difficulty`/`hint` focus the problem on a question picked from the list."""
-    item = content_repository.get_content(db, content_id)
-    if not item or item.status != ContentStatus.published:
-        raise ResourceNotFoundError("Content not found")
-    challenge = llm_service.generate_coding_challenge(
-        title=item.title, topic=item.topic or "", source=_lesson_context(item),
-        level=getattr(item.level, "value", item.level) or "basic",
-        focus_title=title, focus_difficulty=difficulty, focus_hint=hint,
+    """The full problem for one challenge — generated + persisted on first open,
+    a plain DB read afterwards."""
+    item = _published_item(db, content_id)
+    row = challenge_service.get_or_generate_challenge(db, item, challenge_id)
+    return ChallengeOut(
+        id=row.id, title=row.title, description=row.description,
+        starting_code=row.starting_code, difficulty=row.difficulty,
+        topics=row.topics or [], examples=row.examples or [],
+        constraints=row.constraints or [], hints=row.hints or [],
+        follow_up=row.follow_up,
+        solved=challenge_repository.has_solved(db, user.id, row.id),
     )
-    return ChallengeOut(**challenge)
 
 
-@router.post("/items/{content_id}/grade", response_model=GradeResponse)
-def grade_submission(
+@router.post("/items/{content_id}/challenges/{challenge_id}/grade", response_model=GradeResponse)
+def grade_challenge(
     content_id: UUID,
-    payload: GradeRequest,
+    challenge_id: UUID,
+    payload: ChallengeGradeRequest,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """AI-grade a submission against the challenge's full persisted problem. Records the
+    attempt; a passing Submit marks the question solved and the lesson's challenge passed."""
+    item = _published_item(db, content_id)
+    result = challenge_service.grade_attempt(
+        db, user=user, item=item, challenge_id=challenge_id,
+        code=payload.code, is_submit=payload.submit,
+    )
+    return GradeResponse(**result)
+
+
+@router.get("/items/{content_id}/challenges/{challenge_id}/attempts", response_model=list[ChallengeAttemptOut])
+def list_challenge_attempts(
+    content_id: UUID,
+    challenge_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The caller's recent attempts on this challenge (newest first)."""
+    _published_item(db, content_id)
+    return challenge_repository.attempts_for_user(db, user.id, challenge_id)
+
+
+@router.post("/run-code", response_model=RunCodeResponse)
+def run_code(
+    payload: RunCodeRequest,
     _: User = Depends(get_current_user),
 ):
-    """AI-grade a code submission against the lesson's coding challenge."""
-    item = content_repository.get_content(db, content_id)
-    if not item or item.status != ContentStatus.published:
-        raise ResourceNotFoundError("Content not found")
-    result = llm_service.grade_code(challenge=payload.challenge, code=payload.code)
-    return GradeResponse(**result)
+    """Execute Python code in the isolated Piston sandbox (never on this host) and
+    return real stdout/stderr/exit code — honest LeetCode-style "Run" semantics."""
+    return RunCodeResponse(**code_runner.run_python(payload.code, stdin=payload.stdin))
 
 
 @router.post("/explain-code")

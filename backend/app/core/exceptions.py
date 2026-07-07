@@ -24,6 +24,12 @@ class ValidationError(AppException):
     def __init__(self, message: str = "Invalid request payload"):
         super().__init__("VALIDATION_ERROR", message, status_code=422)
 
+class ServiceUnavailableError(AppException):
+    """A required upstream (LLM provider, code sandbox) is down or quota-exhausted.
+    The operation is safe to retry — nothing was persisted."""
+    def __init__(self, message: str = "Service temporarily unavailable — please try again"):
+        super().__init__("SERVICE_UNAVAILABLE", message, status_code=503)
+
 def register_exception_handlers(app: FastAPI):
     @app.exception_handler(AppException)
     async def app_exception_handler(request: Request, exc: AppException):

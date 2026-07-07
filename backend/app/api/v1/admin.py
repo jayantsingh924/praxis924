@@ -17,7 +17,11 @@ from app.models.content import (
 from app.repositories.content_repository import content_repository
 from app.services.content_ingestion import ingest_source
 from app.services.llm_service import llm_service
-from app.services.content_generation import create_syllabus, fill_lesson_gaps, LLMUnavailableError
+from app.services.content_generation import (
+    create_syllabus, fill_lesson_gaps, LLMUnavailableError,
+    revise_section_content, revise_lesson_content,
+    propose_syllabus_restructure, apply_syllabus_restructure,
+)
 from app.services.generation_workflow import enqueue_lesson_generation
 from app.services.datasource_service import index_data_source
 from app.services.pool_service import (
@@ -29,7 +33,8 @@ from app.schemas.content import (
     ContentCreate, ContentUpdate, ContentOut, ContentSummaryOut, LessonDetailOut,
     SyllabusRequest, DataSourceOut, GenerationRunOut, ReorderRequest, ArrangeResponse,
     SectionUpdate, LessonSectionOut, ExerciseCreate, ExerciseUpdate, ExerciseOut,
-    ExerciseReorderRequest,
+    ExerciseReorderRequest, ReviseRequest, LessonReviseResult,
+    RestructureRequest, RestructureProposal, RestructureApplyRequest, RestructureResult,
 )
 
 router = APIRouter()
@@ -400,6 +405,42 @@ def reorder_content(
     return content_repository.reorder_content(db, fw_id, payload.order)
 
 
+@router.post("/frameworks/{fw_id}/restructure", response_model=RestructureProposal)
+def restructure_syllabus_preview(
+    fw_id: UUID,
+    payload: RestructureRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Paste external reviewer feedback (e.g. from another AI tool) and get an
+    AI-proposed restructured syllabus: lessons to keep/rename/add and remove.
+    PREVIEW ONLY — nothing changes until /restructure/apply is called."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    try:
+        return propose_syllabus_restructure(db, fw, payload.feedback.strip())
+    except LLMUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/frameworks/{fw_id}/restructure/apply", response_model=RestructureResult)
+def restructure_syllabus_apply(
+    fw_id: UUID,
+    payload: RestructureApplyRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Persist a previewed restructure plan: rename/update kept lessons (generated
+    content preserved), create drafts for new lessons, DELETE lessons omitted from
+    the plan, and reorder. Destructive for removed lessons — the UI shows the
+    removal list before calling this."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    return apply_syllabus_restructure(db, fw, [l.model_dump() for l in payload.lessons])
+
+
 @router.post("/frameworks/{fw_id}/content/arrange", response_model=ArrangeResponse)
 def arrange_content(
     fw_id: UUID,
@@ -664,6 +705,37 @@ def update_section(
     if not section:
         raise ResourceNotFoundError("Section not found")
     return content_repository.update_section(db, section, payload.model_dump(exclude_unset=True))
+
+
+@router.post("/content/sections/{section_id}/revise", response_model=LessonSectionOut)
+def revise_section(
+    section_id: UUID,
+    payload: ReviseRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """AI-revise one generated section with a free-form instruction
+    (e.g. "add more code examples", "simplify for beginners"). Synchronous —
+    returns the updated section. 503 if the provider is down (section untouched)."""
+    try:
+        return revise_section_content(db, section_id, payload.instruction.strip())
+    except LLMUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/content/{content_id}/revise", response_model=LessonReviseResult)
+def revise_lesson(
+    content_id: UUID,
+    payload: ReviseRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """AI-revise EVERY generated section of the lesson with one instruction.
+    Partial-failure friendly: reports which sections were revised vs failed."""
+    try:
+        return revise_lesson_content(db, content_id, payload.instruction.strip())
+    except LLMUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
 
 @router.post(

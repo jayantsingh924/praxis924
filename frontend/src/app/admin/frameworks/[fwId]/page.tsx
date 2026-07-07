@@ -13,6 +13,7 @@ import { FrameworkHeader, computeStats } from "./_components/FrameworkHeader"
 import { LessonToolbar, matchesFilters, LevelFilter, StatusFilter } from "./_components/LessonToolbar"
 import { LessonOutline } from "./_components/LessonOutline"
 import { ArrangePreviewModal } from "./_components/ArrangePreviewModal"
+import { FeedbackRestructureModal } from "./_components/FeedbackRestructureModal"
 import { SetupPanel } from "./_components/SetupPanel"
 import { ArrangeResult } from "../../../../services/admin-service"
 
@@ -30,6 +31,8 @@ export default function AdminContentListPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [arranging, setArranging] = useState(false)
   const [arrangeResult, setArrangeResult] = useState<ArrangeResult | null>(null)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const filtered = useMemo(
     () => lessons.items.filter((i) => matchesFilters(i, search, levelFilter, statusFilter)),
@@ -93,6 +96,12 @@ export default function AdminContentListPage() {
       {error && (
         <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>
       )}
+      {notice && (
+        <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-sm text-emerald-200 flex items-center justify-between gap-3">
+          <span>{notice}</span>
+          <button onClick={() => setNotice(null)} className="shrink-0 text-emerald-300/70 hover:text-emerald-200">✕</button>
+        </div>
+      )}
 
       {lessons.loading ? (
         <div className="flex justify-center py-16">
@@ -130,6 +139,7 @@ export default function AdminContentListPage() {
             onArrange={handleArrange}
             arranging={arranging}
             canArrange={lessons.items.length >= 2}
+            onFeedback={() => setFeedbackOpen(true)}
           />
 
           {!reorderable && lessons.items.length > 1 && (
@@ -164,6 +174,17 @@ export default function AdminContentListPage() {
         itemsById={itemsById}
         onApply={applyArrange}
         onClose={() => setArrangeResult(null)}
+      />
+
+      <FeedbackRestructureModal
+        open={feedbackOpen}
+        fwId={fwId}
+        onApplied={(message) => {
+          setFeedbackOpen(false)
+          setNotice(message)
+          lessons.reload()
+        }}
+        onClose={() => setFeedbackOpen(false)}
       />
 
       <SetupPanel

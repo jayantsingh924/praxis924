@@ -8,6 +8,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Production challenge system.** Coding challenges are now first-class, persisted
+  content instead of throwaway per-visit LLM output:
+  - New `lesson_challenges` + `challenge_attempts` tables. The question list (5-6 per
+    lesson) is generated **once** and persisted; each full problem is generated on
+    first open and then served from the DB — LLM cost drops from O(learners × visits)
+    to O(lessons), and questions stay consistent. Concurrent first-opens are
+    serialized with a Postgres advisory lock; a quota'd/down provider raises a clean,
+    retryable 503 (`SERVICE_UNAVAILABLE`) and never persists placeholder junk.
+  - New learner API: `GET /content/items/{id}/challenges` (list + per-user solved /
+    attempt stats), `GET .../challenges/{cid}` (full problem),
+    `POST .../challenges/{cid}/grade` (records the attempt; a passing Submit marks the
+    question solved and the lesson's challenge passed server-side),
+    `GET .../challenges/{cid}/attempts` (history). Replaces the old stateless
+    `GET .../challenge` + `POST .../grade`.
+  - **Real code execution.** `POST /content/run-code` runs learner Python in a remote
+    sandbox (Wandbox by default; self-hosted Piston via `CODE_RUNNER_PROVIDER`) — the
+    editor's **Run** now returns true stdout/stderr/exit code (the public emkc.org
+    Piston went whitelist-only in Feb 2026, hence the Wandbox default). No user code
+    ever executes on the app host.
+  - **Structured AI grading.** The grader now judges against the full problem
+    (statement + examples + constraints) and returns 0-100 sub-scores for
+    correctness / complexity / style alongside the verdict.
+  - **LLM runtime failover.** `_chat` now cascades Groq → Gemini → HF when the active
+    provider produces nothing (e.g. Groq daily-quota 429s now fail over in seconds
+    instead of erroring), with per-provider model names.
+  - Practice UI: challenge question list with solved checkmarks + attempt counts and
+    retry-on-error; per-question editor autosave (localStorage); bottom panel gains
+    real **Output** (stdout/stderr), **AI Result** with score bars, and **Attempts**
+    history tabs.
 - **Terraform skeleton for AWS** (`infra/terraform/`): version-controls the single-EC2
   stack from docs/11 (EC2 + Elastic IP + security group + a **separate persistent data
   EBS**) and a `user_data` bootstrap (swap, Docker with `data-root` on the data volume,

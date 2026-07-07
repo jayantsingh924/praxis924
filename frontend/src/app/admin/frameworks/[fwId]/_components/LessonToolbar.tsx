@@ -4,7 +4,7 @@
  */
 "use client"
 
-import { Search, Sparkles, Send, Trash2, X, Loader2, Wand2 } from "lucide-react"
+import { Search, Sparkles, Send, Trash2, X, Loader2, Wand2, ClipboardCheck } from "lucide-react"
 import { ContentSummary } from "../../../../../services/admin-service"
 
 export type LevelFilter = "all" | "basic" | "intermediate" | "advanced"
@@ -51,6 +51,7 @@ export function LessonToolbar({
   onArrange,
   arranging,
   canArrange,
+  onFeedback,
 }: {
   search: string
   onSearch: (v: string) => void
@@ -71,6 +72,7 @@ export function LessonToolbar({
   onArrange: () => void
   arranging: boolean
   canArrange: boolean
+  onFeedback?: () => void
 }) {
   const selectionMode = selectedIds.length > 0
 
@@ -110,6 +112,15 @@ export function LessonToolbar({
           >
             {arranging ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
             {arranging ? "Arranging…" : "Arrange with AI"}
+          </button>
+        )}
+        {onFeedback && (
+          <button
+            onClick={onFeedback}
+            title="Paste reviewer feedback (e.g. from another AI) and restructure the whole syllabus around it"
+            className="h-10 px-4 inline-flex items-center gap-2 rounded-lg border border-primary/40 text-on-surface text-sm font-bold hover:bg-primary/10 transition-all"
+          >
+            <ClipboardCheck className="w-4 h-4" /> Apply feedback
           </button>
         )}
         {canGenerateAll && (

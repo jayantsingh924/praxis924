@@ -11,21 +11,27 @@ import { useParams, useRouter } from "next/navigation"
 import {
   ArrowLeft, Play, Loader2, RotateCcw, CheckCircle2, XCircle, Sparkles,
   Dumbbell, Database, Bot, Terminal, ClipboardCheck, FileText, BookOpen,
-  Lightbulb, ChevronDown, ChevronRight,
+  Lightbulb, ChevronDown, ChevronRight, History,
 } from "lucide-react"
-import { contentService, LearnerLesson, CodingChallenge, ChallengeExample, ChallengeSummary, GradeResult } from "../../../services/content-service"
+import {
+  contentService, LearnerLesson, CodingChallenge, ChallengeExample, ChallengeSummary,
+  ChallengeAttempt, GradeResult, GradeScores, RunResult,
+} from "../../../services/content-service"
 import { progressService } from "../../../services/progress-service"
-import { Citation } from "../../../services/admin-service"
+import { Citation, extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
 
 type Tab = "quiz" | "challenge" | "about"
-type BottomTab = "testcase" | "result"
+type BottomTab = "output" | "result" | "attempts"
 
 // Exercise kinds that record a definitive answer (drive auto-completion).
 const GRADEABLE = new Set(["mcq", "fill_blank"])
+
+// Editor autosave (per challenge) — survives refreshes and question switches.
+const codeKey = (challengeId: string) => `praxis924:code:${challengeId}`
 
 export default function PracticePage() {
   const router = useRouter()
@@ -38,25 +44,29 @@ export default function PracticePage() {
   const [error, setError] = useState<string | null>(null)
 
   // Challenge flow: question list first (lazy, on first tab open) → pick one → split editor.
+  // Questions and problems are persisted server-side; the client cache only avoids
+  // refetching within this session.
   const [questions, setQuestions] = useState<ChallengeSummary[] | null>(null)
   const [questionsLoading, setQuestionsLoading] = useState(false)
+  const [questionsError, setQuestionsError] = useState<string | null>(null)
   const questionsRequested = useRef(false)
   const [selected, setSelected] = useState<ChallengeSummary | null>(null)
   const [challenge, setChallenge] = useState<CodingChallenge | null>(null)
   const [challengeLoading, setChallengeLoading] = useState(false)
-  // Caches keyed by question title: generated problems + in-progress editor code,
-  // so switching between questions is instant and never loses work.
+  const [challengeError, setChallengeError] = useState<string | null>(null)
   const challengeCache = useRef<Map<string, CodingChallenge>>(new Map())
-  const codeCache = useRef<Map<string, string>>(new Map())
-  const selectedTitleRef = useRef<string | null>(null)
+  const selectedIdRef = useRef<string | null>(null)
 
   const [tab, setTab] = useState<Tab>("quiz")
   const [challengeTab, setChallengeTab] = useState<"description" | "solution">("description")
-  const [bottomTab, setBottomTab] = useState<BottomTab>("testcase")
+  const [bottomTab, setBottomTab] = useState<BottomTab>("output")
   const [bottomOpen, setBottomOpen] = useState(true)
 
   const [code, setCode] = useState("")
   const [result, setResult] = useState<GradeResult | null>(null)
+  const [runResult, setRunResult] = useState<RunResult | null>(null)
+  const [attempts, setAttempts] = useState<ChallengeAttempt[] | null>(null)
+  const [attemptsLoading, setAttemptsLoading] = useState(false)
   const [busy, setBusy] = useState<"run" | "submit" | null>(null)
   const [passed, setPassed] = useState(false)
 
@@ -90,55 +100,95 @@ export default function PracticePage() {
     return () => { active = false }
   }, [lessonId])
 
-  // Load the challenge question list the first time the tab is opened (token-frugal:
-  // nothing is generated until the learner actually visits the Challenge tab).
-  useEffect(() => {
-    if (tab !== "challenge" || questionsRequested.current) return
-    questionsRequested.current = true
+  // Load the persisted question list the first time the tab is opened. Server generates
+  // it once per lesson; afterwards this is a plain DB read.
+  const fetchQuestions = () => {
     setQuestionsLoading(true)
+    setQuestionsError(null)
     contentService
       .listChallenges(lessonId)
       .then(setQuestions)
-      .catch(() => setQuestions([]))
+      .catch((e) => {
+        setQuestions(null)
+        setQuestionsError(extractError(e, "Couldn't prepare challenge questions."))
+      })
       .finally(() => setQuestionsLoading(false))
+  }
+  useEffect(() => {
+    if (tab !== "challenge" || questionsRequested.current) return
+    questionsRequested.current = true
+    fetchQuestions()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, lessonId])
 
-  // Pick a question from the list → generate (or restore) its full problem.
+  // Pick a question from the list → load (server generates + persists on first open).
   const openQuestion = (q: ChallengeSummary) => {
-    if (selected) codeCache.current.set(selected.title, code)
-    selectedTitleRef.current = q.title
+    selectedIdRef.current = q.id
     setSelected(q)
     setResult(null)
-    setBottomTab("testcase")
-    const cached = challengeCache.current.get(q.title)
+    setRunResult(null)
+    setAttempts(null)
+    setChallengeError(null)
+    setBottomTab("output")
+    const cached = challengeCache.current.get(q.id)
     if (cached) {
       setChallenge(cached)
       setChallengeLoading(false)
-      setCode(codeCache.current.get(q.title) || cached.starting_code || "")
+      setCode(localStorage.getItem(codeKey(q.id)) ?? cached.starting_code ?? "")
       return
     }
     setChallenge(null)
+    setCode("")
     setChallengeLoading(true)
     contentService
-      .getChallenge(lessonId, q)
+      .getChallenge(lessonId, q.id)
       .then((c) => {
-        challengeCache.current.set(q.title, c)
-        if (selectedTitleRef.current !== q.title) return // switched away meanwhile
+        challengeCache.current.set(q.id, c)
+        if (selectedIdRef.current !== q.id) return // switched away meanwhile
         setChallenge(c)
-        setCode(codeCache.current.get(q.title) || c.starting_code || "")
+        setCode(localStorage.getItem(codeKey(q.id)) ?? c.starting_code ?? "")
       })
-      .catch(() => {})
+      .catch((e) => {
+        if (selectedIdRef.current === q.id)
+          setChallengeError(extractError(e, "Couldn't generate this challenge."))
+      })
       .finally(() => {
-        if (selectedTitleRef.current === q.title) setChallengeLoading(false)
+        if (selectedIdRef.current === q.id) setChallengeLoading(false)
       })
   }
 
   const backToQuestions = () => {
-    if (selected) codeCache.current.set(selected.title, code)
-    selectedTitleRef.current = null
+    selectedIdRef.current = null
     setSelected(null)
     setResult(null)
+    setRunResult(null)
+    setChallengeError(null)
   }
+
+  // Autosave the editor per challenge (debounced) — survives refreshes and switches.
+  useEffect(() => {
+    if (!selected || !challenge) return
+    const t = setTimeout(() => localStorage.setItem(codeKey(selected.id), code), 400)
+    return () => clearTimeout(t)
+  }, [code, selected, challenge])
+
+  // Attempt history — fetched lazily when the Attempts tab is opened.
+  useEffect(() => {
+    if (bottomTab !== "attempts" || !selected || attempts !== null || attemptsLoading) return
+    const qid = selected.id
+    setAttemptsLoading(true)
+    contentService
+      .listAttempts(lessonId, qid)
+      .then((rows) => { if (selectedIdRef.current === qid) setAttempts(rows) })
+      .catch(() => { if (selectedIdRef.current === qid) setAttempts([]) })
+      .finally(() => { if (selectedIdRef.current === qid) setAttemptsLoading(false) })
+  }, [bottomTab, selected, attempts, attemptsLoading, lessonId])
+
+  // Reflect a graded attempt into the list view (attempt count + solved checkmark).
+  const noteAttempt = (id: string, solvedNow: boolean) =>
+    setQuestions((prev) =>
+      prev ? prev.map((q) => (q.id === id ? { ...q, attempts: q.attempts + 1, solved: q.solved || solvedNow } : q)) : prev,
+    )
 
   // Drag-to-resize the split pane.
   useEffect(() => {
@@ -186,19 +236,36 @@ export default function PracticePage() {
   const handleAnswered = (exId: string) =>
     setAnswered((prev) => (prev.has(exId) ? prev : new Set(prev).add(exId)))
 
-  const grade = async (mode: "run" | "submit") => {
-    if (!challenge || !code.trim() || busy) return
-    setBusy(mode)
+  // Run — executes the code for REAL in an isolated sandbox (honest LeetCode semantics).
+  const runCode = async () => {
+    if (!code.trim() || busy) return
+    setBusy("run")
+    setRunResult(null)
+    setBottomOpen(true)
+    setBottomTab("output")
+    try {
+      setRunResult(await contentService.runCode(code))
+    } catch {
+      setRunResult({ ok: false, stdout: "", stderr: "", exit_code: -1, error: "Couldn't reach the code sandbox. Please try again." })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  // Submit — AI grades against the full persisted problem; the attempt is recorded and a
+  // pass rolls up into per-question + lesson-level progress (all server-side).
+  const submitCode = async () => {
+    if (!selected || !challenge || !code.trim() || busy) return
+    setBusy("submit")
     setResult(null)
     setBottomOpen(true)
     setBottomTab("result")
     try {
-      const r = await contentService.gradeCode(lessonId, challenge.description, code)
+      const r = await contentService.gradeChallenge(lessonId, selected.id, code, true)
       setResult(r)
-      if (mode === "submit" && r.passed) {
-        setPassed(true)
-        progressService.markChallengePassed(lessonId).catch(() => {})
-      }
+      setAttempts(null) // stale — refetched next time the Attempts tab opens
+      noteAttempt(selected.id, r.passed)
+      if (r.passed) setPassed(true)
     } catch {
       setResult({ passed: false, feedback: "Couldn't reach the AI grader. Please try again." })
     } finally {
@@ -250,17 +317,17 @@ export default function PracticePage() {
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {tab === "challenge" && (
+          {tab === "challenge" && selected && (
             <>
               <button
-                onClick={() => grade("run")}
+                onClick={runCode}
                 disabled={!canGrade}
                 className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-semibold border border-[#3a4a40]/40 text-on-surface hover:bg-[#233029] disabled:opacity-40 transition-colors"
               >
                 {busy === "run" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />} Run
               </button>
               <button
-                onClick={() => grade("submit")}
+                onClick={submitCode}
                 disabled={!canGrade}
                 className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-bold bg-primary-container text-on-primary-container hover:bg-primary disabled:opacity-40 transition-all"
               >
@@ -346,12 +413,88 @@ export default function PracticePage() {
           </div>
         )}
 
-        {/* CHALLENGE — optional, LeetCode-style split */}
-        {tab === "challenge" && (
-          <div ref={containerRef} className="h-full flex min-h-0">
+        {/* CHALLENGE — question list first; picking one opens the LeetCode-style split */}
+        {tab === "challenge" && !selected && (
+          <div className="h-full overflow-y-auto">
+            <div className="max-w-3xl mx-auto px-6 py-8">
+              <div className="mb-6">
+                <h2 className="text-xl font-bold text-on-surface">Coding challenges</h2>
+                <p className="text-sm text-on-surface-variant mt-1">
+                  AI-generated from this chapter — pick a question to open the editor.
+                </p>
+              </div>
+              {questionsLoading ? (
+                <div className="min-h-[40vh] flex flex-col items-center justify-center text-on-surface-variant">
+                  <Loader2 className="w-6 h-6 animate-spin text-primary mb-3" />
+                  <p className="text-xs">Preparing challenge questions…</p>
+                </div>
+              ) : questionsError ? (
+                <div className="min-h-[40vh] flex flex-col items-center justify-center text-center gap-4 px-6">
+                  <XCircle className="w-8 h-8 text-amber-300/70" />
+                  <p className="text-sm text-on-surface-variant max-w-md leading-relaxed">{questionsError}</p>
+                  <button
+                    onClick={fetchQuestions}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold border border-primary/40 text-primary hover:bg-primary/10 transition-colors"
+                  >
+                    <RotateCcw className="w-4 h-4" /> Try again
+                  </button>
+                </div>
+              ) : questions && questions.length > 0 ? (
+                <div className="space-y-3">
+                  {questions.map((q, i) => (
+                    <button
+                      key={q.id}
+                      onClick={() => openQuestion(q)}
+                      style={{ animationDelay: `${i * 60}ms` }}
+                      className="w-full text-left animate-rise bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-4 hover:border-primary/40 hover:bg-[#1c2822] transition-colors group"
+                    >
+                      <div className="flex items-center gap-4">
+                        {q.solved ? (
+                          <span title="Solved" className="shrink-0 w-7 h-7 rounded-full bg-emerald-500/15 grid place-items-center">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+                          </span>
+                        ) : (
+                          <span className="shrink-0 w-7 h-7 rounded-full bg-primary/10 text-primary text-xs font-bold grid place-items-center">{i + 1}</span>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-on-surface">{q.title}</span>
+                            <DifficultyPill difficulty={q.difficulty} />
+                            {q.topics.map((t) => (
+                              <span key={t} className="text-[10px] px-2 py-0.5 rounded-full bg-[#233029] text-on-surface-variant">{t}</span>
+                            ))}
+                          </div>
+                          {q.blurb && <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">{q.blurb}</p>}
+                          {q.attempts > 0 && (
+                            <p className="text-[10px] font-mono text-on-surface-variant/50 mt-1.5">
+                              {q.solved ? "Solved" : "Attempted"} · {q.attempts} {q.attempts === 1 ? "attempt" : "attempts"}
+                            </p>
+                          )}
+                        </div>
+                        <ChevronRight className="w-4 h-4 shrink-0 text-on-surface-variant/40 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState icon={<Terminal className="w-9 h-9" />} title="No coding challenges" hint="No challenge questions for this lesson yet — head back to the Quiz tab." />
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === "challenge" && selected && (
+          <div ref={containerRef} className="h-full flex min-h-0 animate-fade">
             {/* LEFT: problem statement (Description / Solution sub-tabs) */}
             <div className="flex flex-col min-h-0 border-r border-[#3a4a40]/30" style={{ width: `${leftWidth}%` }}>
               <div className="h-10 shrink-0 flex items-center gap-1 px-2 border-b border-[#3a4a40]/20">
+                <button
+                  onClick={backToQuestions}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:bg-[#18221d] transition-colors"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" /> Questions
+                </button>
+                <span className="h-4 w-px bg-[#3a4a40]/40 mx-1" />
                 <PaneTab small active={challengeTab === "description"} onClick={() => setChallengeTab("description")} icon={<FileText className="w-3.5 h-3.5" />}>Description</PaneTab>
                 <PaneTab small active={challengeTab === "solution"} onClick={() => setChallengeTab("solution")} icon={<BookOpen className="w-3.5 h-3.5" />}>Solution</PaneTab>
               </div>
@@ -359,10 +502,22 @@ export default function PracticePage() {
                 {challengeLoading ? (
                   <div className="h-full flex flex-col items-center justify-center text-on-surface-variant">
                     <Loader2 className="w-6 h-6 animate-spin text-primary mb-3" />
-                    <p className="text-xs">Generating a coding challenge…</p>
+                    <p className="text-xs">Generating “{selected.title}”…</p>
+                    <p className="text-[10px] text-on-surface-variant/50 mt-1">First open generates the problem; it's saved for everyone after that.</p>
                   </div>
                 ) : !challenge ? (
-                  <EmptyState icon={<Terminal className="w-9 h-9" />} title="No coding challenge" hint="This lesson doesn't have a coding challenge — head back to the Quiz tab." />
+                  <div className="h-full flex flex-col items-center justify-center text-center gap-4 px-6">
+                    <XCircle className="w-8 h-8 text-amber-300/70" />
+                    <p className="text-sm text-on-surface-variant max-w-xs leading-relaxed">
+                      {challengeError || "Couldn't generate this challenge."}
+                    </p>
+                    <button
+                      onClick={() => openQuestion(selected)}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold border border-primary/40 text-primary hover:bg-primary/10 transition-colors"
+                    >
+                      <RotateCcw className="w-4 h-4" /> Try again
+                    </button>
+                  </div>
                 ) : challengeTab === "description" ? (
                   <ChallengeDescription challenge={challenge} />
                 ) : (
@@ -395,12 +550,13 @@ export default function PracticePage() {
                 <CodeEditor value={code} onChange={setCode} language="python" />
               </div>
 
-              {/* Bottom panel: testcase / AI result */}
+              {/* Bottom panel: real run output / AI verdict / attempt history */}
               <div className="shrink-0 border-t border-[#3a4a40]/30 flex flex-col" style={{ height: bottomOpen ? 240 : 40 }}>
                 <div className="h-10 shrink-0 flex items-center justify-between px-3 border-b border-[#3a4a40]/20">
                   <div className="flex items-center gap-1">
-                    <PaneTab small active={bottomTab === "testcase"} onClick={() => { setBottomTab("testcase"); setBottomOpen(true) }} icon={<ClipboardCheck className="w-3.5 h-3.5" />}>Testcase</PaneTab>
+                    <PaneTab small active={bottomTab === "output"} onClick={() => { setBottomTab("output"); setBottomOpen(true) }} icon={<Terminal className="w-3.5 h-3.5" />}>Output</PaneTab>
                     <PaneTab small active={bottomTab === "result"} onClick={() => { setBottomTab("result"); setBottomOpen(true) }} icon={<Sparkles className="w-3.5 h-3.5" />}>AI Result</PaneTab>
+                    <PaneTab small active={bottomTab === "attempts"} onClick={() => { setBottomTab("attempts"); setBottomOpen(true) }} icon={<History className="w-3.5 h-3.5" />}>Attempts</PaneTab>
                   </div>
                   <button onClick={() => setBottomOpen((v) => !v)} className="text-xs text-on-surface-variant hover:text-on-surface transition-colors">
                     {bottomOpen ? "Hide" : "Show"}
@@ -409,31 +565,84 @@ export default function PracticePage() {
 
                 {bottomOpen && (
                   <div className="flex-1 min-h-0 overflow-y-auto p-4 text-sm">
-                    {bottomTab === "testcase" && (
-                      <div className="space-y-3">
+                    {bottomTab === "output" && (
+                      busy === "run" ? (
+                        <div className="flex items-center gap-2 text-on-surface-variant"><Loader2 className="w-4 h-4 animate-spin text-primary" /> Running your code in the sandbox…</div>
+                      ) : runResult ? (
+                        <div className="space-y-3">
+                          {runResult.error ? (
+                            <p className="text-xs text-amber-200 leading-relaxed">{runResult.error}</p>
+                          ) : (
+                            <>
+                              <div className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded ${runResult.ok ? "bg-emerald-500/10 text-emerald-300" : "bg-rose-500/10 text-rose-300"}`}>
+                                {runResult.ok ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />} Exit code {runResult.exit_code}
+                              </div>
+                              {runResult.stdout && (
+                                <div>
+                                  <p className="text-[10px] uppercase tracking-wider font-mono text-on-surface-variant/60 mb-1">stdout</p>
+                                  <pre className="bg-[#18221d] border border-[#3a4a40]/30 rounded-lg p-3 text-xs font-mono text-on-surface-variant overflow-x-auto whitespace-pre-wrap">{runResult.stdout}</pre>
+                                </div>
+                              )}
+                              {runResult.stderr && (
+                                <div>
+                                  <p className="text-[10px] uppercase tracking-wider font-mono text-rose-300/70 mb-1">stderr</p>
+                                  <pre className="bg-[#18221d] border border-rose-500/20 rounded-lg p-3 text-xs font-mono text-rose-200/90 overflow-x-auto whitespace-pre-wrap">{runResult.stderr}</pre>
+                                </div>
+                              )}
+                              {!runResult.stdout && !runResult.stderr && (
+                                <p className="text-xs text-on-surface-variant">No output — add <code className="font-mono bg-[#233029] px-1 rounded">print(...)</code> calls to test your function against the examples.</p>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      ) : (
                         <p className="text-xs text-on-surface-variant leading-relaxed">
-                          This challenge is <span className="text-primary font-semibold">AI-graded</span> — it reviews your solution for correctness, time/space complexity, and Python style. There are no fixed unit tests; use the examples in the description as your guide.
+                          <span className="text-primary font-semibold">Run</span> executes your code for real in an isolated sandbox — add <code className="font-mono bg-[#233029] px-1 rounded">print(...)</code> calls to test your function against the examples. <span className="text-primary font-semibold">Submit</span> sends it to the AI grader for the full verdict.
                         </p>
-                        {challenge?.starting_code && (
-                          <div>
-                            <p className="text-[10px] uppercase tracking-wider font-mono text-on-surface-variant/60 mb-1">Starter</p>
-                            <pre className="bg-[#18221d] border border-[#3a4a40]/30 rounded-lg p-3 text-xs font-mono text-on-surface-variant overflow-x-auto whitespace-pre">{challenge.starting_code}</pre>
-                          </div>
-                        )}
-                      </div>
+                      )
                     )}
                     {bottomTab === "result" && (
-                      busy ? (
+                      busy === "submit" ? (
                         <div className="flex items-center gap-2 text-on-surface-variant"><Loader2 className="w-4 h-4 animate-spin text-primary" /> AI grader reviewing your code…</div>
                       ) : result ? (
-                        <div className="space-y-2">
+                        <div className="space-y-3">
                           <div className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded ${result.passed ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>
                             {result.passed ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />} {result.passed ? "Accepted" : "Needs work"}
                           </div>
+                          {result.scores && <ScoreBars scores={result.scores} />}
                           <div className="text-on-surface-variant text-sm"><Markdown>{result.feedback}</Markdown></div>
                         </div>
                       ) : (
-                        <p className="text-xs text-on-surface-variant">Run or Submit your code to see the AI grader's verdict here.</p>
+                        <p className="text-xs text-on-surface-variant">Submit your code to see the AI grader's verdict — correctness, complexity, and style, scored like a real debrief.</p>
+                      )
+                    )}
+                    {bottomTab === "attempts" && (
+                      attemptsLoading ? (
+                        <div className="flex items-center gap-2 text-on-surface-variant"><Loader2 className="w-4 h-4 animate-spin text-primary" /> Loading your attempts…</div>
+                      ) : attempts && attempts.length > 0 ? (
+                        <ul className="space-y-2">
+                          {attempts.map((a) => (
+                            <li key={a.id} className="bg-[#18221d] border border-[#3a4a40]/20 rounded-lg p-3">
+                              <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <div className="flex items-center gap-2">
+                                  <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded ${a.passed ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>
+                                    {a.passed ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />} {a.passed ? "Passed" : "Failed"}
+                                  </span>
+                                  <span className="text-[10px] uppercase tracking-wider text-on-surface-variant/50 font-mono">{a.is_submit ? "Submit" : "Run"}</span>
+                                </div>
+                                <span className="text-[10px] font-mono text-on-surface-variant/50">{new Date(a.created_at + "Z").toLocaleString()}</span>
+                              </div>
+                              {a.scores && (
+                                <p className="text-[10px] font-mono text-on-surface-variant/60 mb-1">
+                                  correctness {a.scores.correctness} · complexity {a.scores.complexity} · style {a.scores.style}
+                                </p>
+                              )}
+                              <p className="text-xs text-on-surface-variant leading-relaxed line-clamp-2">{a.feedback}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-xs text-on-surface-variant">No attempts yet — Submit your solution and your history will show up here.</p>
                       )
                     )}
                   </div>
@@ -526,6 +735,32 @@ function EmptyState({ icon, title, hint }: { icon: React.ReactNode; title: strin
       <div className="opacity-40 mb-3">{icon}</div>
       <h4 className="font-bold text-on-surface mb-1">{title}</h4>
       <p className="text-xs max-w-xs">{hint}</p>
+    </div>
+  )
+}
+
+function ScoreBars({ scores }: { scores: GradeScores }) {
+  const rows: Array<[string, number]> = [
+    ["Correctness", scores.correctness],
+    ["Complexity", scores.complexity],
+    ["Style", scores.style],
+  ]
+  return (
+    <div className="max-w-xs space-y-1.5">
+      {rows.map(([label, val]) => (
+        <div key={label}>
+          <div className="flex justify-between text-[10px] font-mono text-on-surface-variant/60 mb-0.5">
+            <span>{label}</span>
+            <span className="text-primary tabular-nums">{val}/100</span>
+          </div>
+          <div className="h-1 bg-[#233029] rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${val >= 70 ? "bg-primary/70" : "bg-amber-400/60"}`}
+              style={{ width: `${val}%` }}
+            />
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

@@ -23,7 +23,7 @@ from app.models.content import (
 from app.repositories.content_repository import content_repository
 from app.services.llm_service import llm_service
 from app.services.datasource_service import retrieve, framework_has_data
-from app.core.exceptions import ResourceNotFoundError
+from app.core.exceptions import ResourceNotFoundError, ValidationError
 
 logger = logging.getLogger("Praxis924.Generation")
 
@@ -289,6 +289,103 @@ def fill_lesson_gaps(db: Session, content_id: UUID) -> dict:
     }
 
 
+def revise_section_content(db: Session, section_id: UUID, instruction: str) -> LessonSection:
+    """AI-revise one section following a free-form admin instruction.
+
+    Keeps the section grounded in the lesson's source. Raises LLMUnavailableError
+    when no provider is configured or the call fails — the section is never
+    overwritten with junk."""
+    section = content_repository.get_section(db, section_id)
+    if not section:
+        raise ResourceNotFoundError("Section not found")
+    if not (section.content or "").strip():
+        raise ValidationError("Section has no content yet — generate the lesson first")
+
+    lesson = db.query(ContentItem).filter(ContentItem.id == section.lesson_id).first()
+    if not lesson:
+        raise ResourceNotFoundError("Lesson not found")
+
+    label = next(
+        (lbl for stype, lbl, _instr in SECTION_PLAN if stype == section.section_type),
+        section.section_type.value,
+    )
+    source = _build_source(db, lesson)
+    revised = llm_service.revise_section(
+        section_label=label, content=section.content, instruction=instruction,
+        title=lesson.title, topic=lesson.topic or "", source=source,
+    )
+    if revised is None:
+        raise LLMUnavailableError(
+            "The AI provider is unavailable (or no provider is configured) — the section was left unchanged."
+        )
+
+    section.content = revised
+    # Re-score so the quality badge reflects the revised content.
+    section.score = llm_service.score_section(section_label=label, content=revised)
+    db.add(section)
+    lesson.version = (lesson.version or 1) + 1
+    db.add(lesson)
+    db.commit()
+    db.refresh(section)
+    return section
+
+
+def revise_lesson_content(db: Session, content_id: UUID, instruction: str) -> dict:
+    """AI-revise every non-empty section of a lesson with one instruction.
+
+    Partial-failure friendly: sections revised before a provider outage are kept;
+    the response reports which sections were revised vs skipped."""
+    lesson = db.query(ContentItem).filter(ContentItem.id == content_id).first()
+    if not lesson:
+        raise ResourceNotFoundError("Content item not found")
+    if lesson.generation_status == GenerationStatus.generating:
+        raise ValidationError("Generation is in progress — wait for it to finish before revising")
+
+    sections = [s for s in lesson.sections if (s.content or "").strip()]
+    if not sections:
+        raise ValidationError("This lesson has no generated sections to revise")
+
+    source = _build_source(db, lesson)
+    labels = {stype: lbl for stype, lbl, _instr in SECTION_PLAN}
+
+    revised_labels: list[str] = []
+    failed_labels: list[str] = []
+    for section in sections:
+        label = labels.get(section.section_type, section.section_type.value)
+        revised = llm_service.revise_section(
+            section_label=label, content=section.content, instruction=instruction,
+            title=lesson.title, topic=lesson.topic or "", source=source,
+        )
+        if revised is None:
+            failed_labels.append(label)
+            continue
+        section.content = revised
+        section.score = llm_service.score_section(section_label=label, content=revised)
+        db.add(section)
+        db.commit()  # commit per section so a later outage doesn't lose earlier work
+        revised_labels.append(label)
+
+    if revised_labels:
+        lesson.version = (lesson.version or 1) + 1
+        db.add(lesson)
+        db.commit()
+
+    if not revised_labels:
+        raise LLMUnavailableError(
+            "The AI provider is unavailable (or no provider is configured) — nothing was changed."
+        )
+
+    return {
+        "revised": revised_labels,
+        "failed": failed_labels,
+        "message": (
+            f"Revised {len(revised_labels)} section(s)"
+            + (f"; {len(failed_labels)} failed (provider hiccup — retry for those)" if failed_labels else "")
+            + "."
+        ),
+    }
+
+
 def create_syllabus(db: Session, framework: Framework, subject: str, notes: str = "") -> list:
     """Generate an ordered course outline and create lesson drafts under the framework.
     Synchronous (one LLM call). Returns the created ContentItem rows."""
@@ -331,6 +428,169 @@ def create_syllabus(db: Session, framework: Framework, subject: str, notes: str 
 
     logger.info("Syllabus created for framework %s: %s lessons", framework.id, len(created))
     return created
+
+
+MAX_RESTRUCTURE_LESSONS = 50
+
+
+def propose_syllabus_restructure(db: Session, framework: Framework, feedback: str) -> dict:
+    """Ask the AI to restructure this framework's syllabus per external reviewer
+    feedback. Pure PREVIEW — nothing is persisted. Returns the proposed plan with
+    per-lesson actions (keep/rename/add) and the list of removals."""
+    lessons = content_repository.list_content(db, framework.id)
+    if not lessons:
+        raise ValidationError("This framework has no lessons to restructure — generate a syllabus first")
+
+    tech = db.query(Technology).filter(Technology.id == framework.technology_id).first()
+    subject = f"{tech.name if tech else ''} / {framework.name}".strip(" /")
+    catalog = [
+        {"id": str(l.id), "title": l.title, "topic": l.topic or "",
+         "level": getattr(l.level, "value", l.level)}
+        for l in lessons
+    ]
+
+    result = llm_service.restructure_syllabus(
+        subject=subject, lessons=catalog, feedback=feedback, max_lessons=MAX_RESTRUCTURE_LESSONS,
+    )
+    if result is None:
+        raise LLMUnavailableError(
+            "The AI provider is unavailable (or returned an unusable plan) — the syllabus was left unchanged."
+        )
+
+    by_id = {str(l.id): l for l in lessons}
+    seen_ids: set[str] = set()
+    plan: list[dict] = []
+    for item in result["lessons"][:MAX_RESTRUCTURE_LESSONS]:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title", "")).strip()
+        if not title:
+            continue
+        level = str(item.get("level", "basic")).strip().lower()
+        if level not in _VALID_LEVELS:
+            level = "basic"
+        raw_id = item.get("id")
+        lesson_id = str(raw_id) if raw_id else None
+        # Only accept ids that really belong to this framework, once each.
+        if lesson_id and (lesson_id not in by_id or lesson_id in seen_ids):
+            lesson_id = None
+        existing = by_id.get(lesson_id) if lesson_id else None
+        if lesson_id:
+            seen_ids.add(lesson_id)
+        plan.append({
+            "id": lesson_id,
+            "title": title,
+            "topic": str(item.get("topic", "") or "").strip(),
+            "level": level,
+            "summary": (str(item.get("summary")).strip() if item.get("summary") else None),
+            "action": ("add" if not existing else ("rename" if existing.title != title else "keep")),
+            "old_title": existing.title if existing else None,
+        })
+
+    if not plan:
+        raise LLMUnavailableError("The AI returned an empty plan — the syllabus was left unchanged.")
+
+    removed = [
+        {"id": str(l.id), "title": l.title}
+        for l in lessons if str(l.id) not in seen_ids
+    ]
+    return {
+        "rationale": result.get("rationale") if isinstance(result.get("rationale"), str) else None,
+        "lessons": plan,
+        "removed": removed,
+    }
+
+
+def apply_syllabus_restructure(db: Session, framework: Framework, plan_lessons: list) -> dict:
+    """Apply a previewed restructure plan: update/rename kept lessons (their generated
+    content and slug are preserved), create drafts for new ones, DELETE lessons not in
+    the plan, and set the new order. Lessons mid-generation are never deleted."""
+    existing = {str(l.id): l for l in content_repository.list_content(db, framework.id)}
+    kept_ids: set[str] = set()
+    created = updated = 0
+    subject = framework.name
+
+    for idx, item in enumerate(plan_lessons[:MAX_RESTRUCTURE_LESSONS]):
+        title = str(item.get("title", "")).strip()
+        if not title:
+            continue
+        topic = str(item.get("topic", "") or subject).strip()
+        level = str(item.get("level", "basic")).strip().lower()
+        if level not in _VALID_LEVELS:
+            level = "basic"
+        summary = (str(item.get("summary")).strip() if item.get("summary") else None)
+        raw_id = item.get("id")
+        lesson_id = str(raw_id) if raw_id else None
+
+        row = existing.get(lesson_id) if lesson_id else None
+        if row and lesson_id not in kept_ids:
+            kept_ids.add(lesson_id)
+            changed = (
+                row.title != title or (row.topic or "") != topic
+                or getattr(row.level, "value", row.level) != level
+                or row.order_index != idx
+                or (summary and (row.summary or "") != summary)
+            )
+            if changed:
+                row.title = title
+                row.topic = topic
+                row.level = LessonLevel(level)
+                row.order_index = idx
+                if summary:
+                    row.summary = summary
+                db.add(row)
+                updated += 1
+        else:
+            seed = (
+                f"subject: {subject}\nframework: {framework.name}\n"
+                f"lesson: {title}\ntopic: {topic}\nlevel: {level}"
+            )
+            content_repository.create_content(
+                db,
+                framework_id=framework.id,
+                data={
+                    "title": title,
+                    "slug": None,
+                    "topic": topic,
+                    "summary": summary,
+                    "level": LessonLevel(level),
+                    "order_index": idx,
+                    "content_format": "text",
+                    "raw_content": seed,
+                    "status": ContentStatus.draft,
+                    "generation_status": GenerationStatus.pending,
+                },
+            )
+            created += 1
+
+    # Delete everything the plan dropped — except lessons mid-generation.
+    removed = 0
+    skipped: list[str] = []
+    for lid, row in existing.items():
+        if lid in kept_ids:
+            continue
+        if row.generation_status == GenerationStatus.generating:
+            skipped.append(row.title)
+            continue
+        db.delete(row)
+        removed += 1
+
+    db.commit()
+    logger.info(
+        "Restructured framework %s: %s created, %s updated, %s removed (%s skipped)",
+        framework.id, created, updated, removed, len(skipped),
+    )
+    return {
+        "created": created,
+        "updated": updated,
+        "removed": removed,
+        "skipped": skipped,
+        "message": (
+            f"Syllabus updated — {created} new draft(s), {updated} lesson(s) updated, {removed} removed."
+            + (f" Skipped (mid-generation): {', '.join(skipped)}." if skipped else "")
+            + (" Use Generate all to write content for the new drafts." if created else "")
+        ),
+    }
 
 
 def generate_all_pending(framework_id: UUID) -> None:

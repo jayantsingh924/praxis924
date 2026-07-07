@@ -176,6 +176,60 @@ class SectionUpdate(BaseModel):
     score: Optional[int] = None
 
 
+class ReviseRequest(BaseModel):
+    """Free-form admin instruction for AI-revising generated content
+    (e.g. "add more code examples", "make it beginner-friendly")."""
+    instruction: str = Field(..., min_length=3, max_length=2000)
+
+
+class LessonReviseResult(BaseModel):
+    revised: List[str]
+    failed: List[str]
+    message: str
+
+
+# ------------------- Syllabus restructure (feedback-driven) -------------------
+class RestructureRequest(BaseModel):
+    """External reviewer feedback (e.g. from another AI tool) to apply to the
+    framework's whole syllabus."""
+    feedback: str = Field(..., min_length=20, max_length=20000)
+
+
+class RestructurePlanItem(BaseModel):
+    id: Optional[UUID] = None          # existing lesson to keep/rename; None = new lesson
+    title: str = Field(..., min_length=1, max_length=255)
+    topic: Optional[str] = ""
+    level: str = "basic"
+    summary: Optional[str] = None
+    action: Optional[str] = None       # keep | rename | add (informational, set by preview)
+    old_title: Optional[str] = None
+
+
+class RestructureRemovedItem(BaseModel):
+    id: UUID
+    title: str
+
+
+class RestructureProposal(BaseModel):
+    rationale: Optional[str] = None
+    lessons: List[RestructurePlanItem]
+    removed: List[RestructureRemovedItem]
+
+
+class RestructureApplyRequest(BaseModel):
+    """The (possibly admin-tweaked) plan to persist. Lessons NOT referenced by id
+    here are DELETED — the UI must show the removal list before submitting."""
+    lessons: List[RestructurePlanItem] = Field(..., min_length=1)
+
+
+class RestructureResult(BaseModel):
+    created: int
+    updated: int
+    removed: int
+    skipped: List[str]
+    message: str
+
+
 # ----------------------------- Exercises ------------------------------
 class ExerciseCreate(BaseModel):
     exercise_type: ExerciseType = ExerciseType.mcq
@@ -272,11 +326,16 @@ class TutorResponse(BaseModel):
 
 # --------------------------- Coding challenge -------------------------
 class ChallengeSummaryOut(BaseModel):
-    """A proposed challenge question (list view); the full problem is generated on selection."""
+    """A persisted challenge question (list view) + the caller's solve stats."""
+    id: UUID
     title: str
     difficulty: str = "Easy"                      # Easy | Medium | Hard
     topics: list[str] = Field(default_factory=list)
     blurb: str = ""
+    solved: bool = False
+    attempts: int = 0
+
+    model_config = {"from_attributes": True}
 
 
 class ChallengeExample(BaseModel):
@@ -286,6 +345,7 @@ class ChallengeExample(BaseModel):
 
 
 class ChallengeOut(BaseModel):
+    id: UUID
     title: str
     description: str
     starting_code: str
@@ -295,16 +355,51 @@ class ChallengeOut(BaseModel):
     constraints: list[str] = Field(default_factory=list)
     hints: list[str] = Field(default_factory=list)
     follow_up: str | None = None
+    solved: bool = False
+
+    model_config = {"from_attributes": True}
 
 
-class GradeRequest(BaseModel):
-    challenge: str = Field(..., min_length=1)
+class ChallengeGradeRequest(BaseModel):
     code: str = Field(..., min_length=1)
+    submit: bool = True                           # False = "Run" practice check
+
+
+class GradeScores(BaseModel):
+    correctness: int = Field(..., ge=0, le=100)
+    complexity: int = Field(..., ge=0, le=100)
+    style: int = Field(..., ge=0, le=100)
 
 
 class GradeResponse(BaseModel):
     passed: bool
     feedback: str
+    scores: GradeScores | None = None
+    solved: bool = False
+
+
+class ChallengeAttemptOut(BaseModel):
+    id: UUID
+    is_submit: bool
+    passed: bool
+    feedback: str
+    scores: GradeScores | None = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class RunCodeRequest(BaseModel):
+    code: str = Field(..., min_length=1)
+    stdin: str = ""
+
+
+class RunCodeResponse(BaseModel):
+    ok: bool
+    stdout: str
+    stderr: str
+    exit_code: int
+    error: str | None = None
 
 
 # --------------------------- Code explanation -------------------------

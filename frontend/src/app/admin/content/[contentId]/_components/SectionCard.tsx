@@ -5,7 +5,7 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronDown, Pencil, Check, X, Loader2 } from "lucide-react"
+import { ChevronDown, Pencil, Check, X, Loader2, Wand2 } from "lucide-react"
 import { LessonSection, SECTION_LABELS } from "../../../../../services/admin-service"
 import { Markdown } from "../../../../../components/markdown"
 
@@ -21,14 +21,23 @@ function stripDuplicateHeading(content: string, label: string): string {
   return content
 }
 
+const REVISE_SUGGESTIONS = [
+  "Add more code examples",
+  "Simplify for beginners",
+  "Make it more concise",
+  "Add real-world use cases",
+]
+
 export function SectionCard({
   section,
   anchorId,
   onSave,
+  onRevise,
 }: {
   section: LessonSection
   anchorId: string
   onSave: (sectionId: string, content: string) => Promise<void>
+  onRevise?: (sectionId: string, instruction: string) => Promise<void>
 }) {
   const label = SECTION_LABELS[section.section_type] || section.section_type
   const [collapsed, setCollapsed] = useState(false)
@@ -36,9 +45,15 @@ export function SectionCard({
   const [draft, setDraft] = useState(section.content || "")
   const [saving, setSaving] = useState(false)
 
+  // AI revise (prompt-driven rewrite of this section)
+  const [revising, setRevising] = useState(false)
+  const [reviseOpen, setReviseOpen] = useState(false)
+  const [instruction, setInstruction] = useState("")
+
   const startEdit = () => {
     setDraft(section.content || "")
     setEditing(true)
+    setReviseOpen(false)
     setCollapsed(false)
   }
 
@@ -54,6 +69,22 @@ export function SectionCard({
     }
   }
 
+  const runRevise = async (text?: string) => {
+    const instr = (text ?? instruction).trim()
+    if (!instr || revising || !onRevise) return
+    setRevising(true)
+    try {
+      await onRevise(section.id, instr)
+      setInstruction("")
+      setReviseOpen(false)
+    } catch {
+      /* error surfaced by hook */
+    } finally {
+      setRevising(false)
+    }
+  }
+
+  const hasContent = Boolean((section.content || "").trim())
   const display = stripDuplicateHeading(section.content || "", label)
 
   return (
@@ -69,6 +100,15 @@ export function SectionCard({
               AI score {section.score}/10{section.rounds > 0 ? ` · ${section.rounds} round(s)` : ""}
             </span>
           )}
+          {!editing && onRevise && hasContent && (
+            <button
+              onClick={() => { setReviseOpen((o) => !o); setCollapsed(false) }}
+              className={`transition-colors ${reviseOpen ? "text-primary" : "text-on-surface-variant hover:text-primary"}`}
+              title="Revise with AI (give an instruction)"
+            >
+              <Wand2 className="w-4 h-4" />
+            </button>
+          )}
           {!editing && (
             <button onClick={startEdit} className="text-on-surface-variant hover:text-primary transition-colors" title="Edit section">
               <Pencil className="w-4 h-4" />
@@ -76,6 +116,50 @@ export function SectionCard({
           )}
         </div>
       </header>
+
+      {!collapsed && reviseOpen && !editing && (
+        <div className="px-4 py-3 border-b border-[#3a4a40]/20 bg-[#141c17] space-y-2">
+          <div className="flex items-center gap-2">
+            <Wand2 className="w-4 h-4 text-primary shrink-0" />
+            <input
+              value={instruction}
+              onChange={(e) => setInstruction(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") runRevise() }}
+              placeholder='Tell the AI what to change — e.g. "add a code example for async/await"'
+              disabled={revising}
+              className="flex-1 h-9 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary disabled:opacity-60"
+            />
+            <button
+              onClick={() => runRevise()}
+              disabled={revising || !instruction.trim()}
+              className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-50 shrink-0"
+            >
+              {revising ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+              {revising ? "Revising…" : "Revise"}
+            </button>
+            <button
+              onClick={() => { setReviseOpen(false); setInstruction("") }}
+              disabled={revising}
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-[#233029] transition-colors disabled:opacity-50 shrink-0"
+              title="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5 pl-6">
+            {REVISE_SUGGESTIONS.map((s) => (
+              <button
+                key={s}
+                onClick={() => runRevise(s)}
+                disabled={revising}
+                className="text-[11px] px-2 py-0.5 rounded-full border border-[#3a4a40]/30 text-on-surface-variant hover:text-primary hover:border-primary/40 transition-colors disabled:opacity-50"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!collapsed && (
         <div className="p-4">
@@ -104,6 +188,10 @@ export function SectionCard({
                 </button>
                 <span className="text-xs text-on-surface-variant ml-auto">Markdown supported</span>
               </div>
+            </div>
+          ) : revising ? (
+            <div className="flex items-center gap-3 py-8 justify-center text-on-surface-variant text-sm">
+              <Loader2 className="w-5 h-5 animate-spin text-primary" /> AI is revising this section…
             </div>
           ) : (
             <Markdown>{display || "_(empty)_"}</Markdown>

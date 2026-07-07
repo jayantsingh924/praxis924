@@ -30,6 +30,7 @@ from app.models.content import (
 )
 from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule  # noqa: F401 - create_all needs these
 from app.models.contributions import LessonContribution  # noqa: F401 - create_all needs this
+from app.models.challenge import LessonChallenge, ChallengeAttempt  # noqa: F401 - create_all needs these
 from app.core.seed import seed_admin
 
 # Construct the DBOS singleton and register the durable generation workflow + its

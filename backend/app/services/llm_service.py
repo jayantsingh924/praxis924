@@ -29,6 +29,12 @@ class LLMService:
         self.gemini = None
         self.provider = None
 
+        # Per-provider models — kept separate so runtime failover never sends one
+        # provider's model name to another.
+        self.groq_model = settings.GROQ_MODEL or "llama-3.3-70b-versatile"
+        self.gemini_model = settings.GEMINI_MODEL or "gemini-2.0-flash"
+        self.hf_model = settings.HF_MODEL or "Qwen/Qwen2.5-72B-Instruct"
+
         # Provider priority: Groq -> Gemini -> Hugging Face. (HF stays available for embeddings regardless.)
         if self.groq_key:
             self.provider = "groq"
@@ -55,7 +61,19 @@ class LLMService:
 
     @property
     def available(self) -> bool:
-        return bool(self.groq_key or self.gemini or self.hf_token)
+        return bool(self.groq_key or self.gemini_key or self.hf_token)
+
+    def _gemini_client(self):
+        """Lazily initialise the Gemini client — also needed when Gemini is the
+        failover (not the primary) provider."""
+        if self.gemini is None and self.gemini_key:
+            try:
+                from google import genai
+                self.gemini = genai.Client(api_key=self.gemini_key)
+            except Exception as e:
+                logger.error("Failed to initialise Gemini client: %s", e)
+                self.gemini_key = ""  # don't re-attempt on every call
+        return self.gemini
 
     def _query_huggingface(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
         """Call the Hugging Face router (OpenAI-compatible chat completions).
@@ -69,7 +87,7 @@ class LLMService:
             "Content-Type": "application/json",
         }
         payload = {
-            "model": self.model_name,
+            "model": self.hf_model,
             "messages": messages,
             "temperature": temperature,
             "max_tokens": max_tokens,
@@ -93,7 +111,7 @@ class LLMService:
                         logger.error(
                             "Hugging Face quota exhausted (HTTP 402 Payment Required) for model %s. "
                             "Add credits/upgrade the HF plan or switch HF_MODEL to a free model. %s",
-                            self.model_name, detail,
+                            self.hf_model, detail,
                         )
                     else:
                         logger.error("Hugging Face request rejected (HTTP %s): %s", e.code, detail)
@@ -128,7 +146,7 @@ class LLMService:
             "Accept": "application/json",
         }
         payload = {
-            "model": self.model_name,
+            "model": self.groq_model,
             "messages": messages,
             "temperature": temperature,
             "max_tokens": max_tokens,
@@ -150,6 +168,11 @@ class LLMService:
                 except Exception:
                     pass
                 if e.code == 429:
+                    # A daily-quota (TPD) exhaustion won't clear for hours — bail out
+                    # immediately so _chat can fail over to the next provider.
+                    if "per day" in detail or "TPD" in detail:
+                        logger.error("Groq daily token quota exhausted; failing over. %s", detail)
+                        return None
                     if attempt == max_attempts:
                         logger.error("Groq rate limit not cleared after %s attempts: %s", attempt, detail)
                         return None
@@ -188,7 +211,7 @@ class LLMService:
 
     def _query_gemini(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
         """Call Google Gemini with OpenAI-style messages. Returns text or None."""
-        if not self.gemini:
+        if not self._gemini_client():
             return None
         from google.genai import types
         system = None
@@ -203,20 +226,30 @@ class LLMService:
             cfg = types.GenerateContentConfig(
                 system_instruction=system, temperature=temperature, max_output_tokens=max_tokens,
             )
-            resp = self.gemini.models.generate_content(model=self.model_name, contents=contents, config=cfg)
+            resp = self.gemini.models.generate_content(model=self.gemini_model, contents=contents, config=cfg)
             return resp.text
         except Exception as e:
             logger.error("Gemini generation error: %s", e)
             return None
 
     def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
-        """Route a chat completion to the active provider (Groq > Gemini > HF)."""
-        if self.provider == "groq":
-            return self._query_groq(messages, temperature=temperature, max_tokens=max_tokens)
-        if self.provider == "gemini":
-            return self._query_gemini(messages, temperature=temperature, max_tokens=max_tokens)
-        if self.provider == "hf":
-            return self._query_huggingface(messages, temperature=temperature, max_tokens=max_tokens)
+        """Route a chat completion to the active provider, then fail over down the
+        priority chain (Groq -> Gemini -> HF) when it produces nothing — e.g. a
+        quota-exhausted primary no longer takes the whole platform down."""
+        queries = {
+            "groq": self._query_groq,
+            "gemini": self._query_gemini,
+            "hf": self._query_huggingface,
+        }
+        if self.provider not in queries:
+            return None
+        chain = [self.provider] + [p for p in ("groq", "gemini", "hf") if p != self.provider]
+        for name in chain:
+            result = queries[name](messages, temperature=temperature, max_tokens=max_tokens)
+            if result:
+                if name != self.provider:
+                    logger.warning("LLM failover: %s answered after %s produced nothing.", name, self.provider)
+                return result
         return None
 
     def _run_llm(self, system_prompt: str, user_message: str, *, temperature: float = 0.5):
@@ -429,6 +462,30 @@ class LLMService:
         )
         return self._run_llm(system, user, temperature=0.5) or content
 
+    def revise_section(self, *, section_label: str, content: str, instruction: str,
+                       title: str, topic: str, source: str) -> str | None:
+        """Rewrite an existing section following an admin's free-form instruction
+        (e.g. "add more code examples", "make it beginner-friendly").
+
+        Returns the revised Markdown, or None when no provider is configured OR the
+        call fails — callers must treat None as "leave the section untouched"."""
+        if not self.available:
+            return None
+        system = (
+            "You are an expert technical educator revising a lesson section for a developer "
+            "skill-practice platform. Apply the editor's instruction faithfully while keeping "
+            "the content accurate and well-structured. Preserve anything the instruction "
+            "doesn't ask to change. Return ONLY the revised section in Markdown — no preamble."
+        )
+        user = (
+            f"Lesson: {title}\nTopic: {topic or '-'}\nSection: {section_label}\n\n"
+            f"EDITOR'S INSTRUCTION:\n{instruction}\n\n"
+            f"CURRENT SECTION CONTENT:\n{content}\n\n"
+            f"Reference source material (stay consistent with it):\n{source or '(none)'}"
+        )
+        out = self._run_llm(system, user, temperature=0.5)
+        return out if (out and out.strip()) else None
+
     def _fallback_exercises(self, kind: str, title: str, count: int) -> list:
         items = []
         for i in range(count):
@@ -549,17 +606,66 @@ class LLMService:
         rationale = obj.get("rationale") if isinstance(obj.get("rationale"), str) else None
         return _result(order, rationale)
 
+    def restructure_syllabus(self, *, subject: str, lessons: list, feedback: str,
+                             max_lessons: int = 50) -> dict | None:
+        """Restructure an EXISTING syllabus according to external reviewer feedback
+        (e.g. a critique from another AI tool). Returns
+        {"rationale": str, "lessons": [{"id": <existing id or null>, "title", "topic",
+        "level", "summary"}]} in the recommended teaching order — where an item with
+        an id keeps/renames that existing lesson, an item without id is a NEW lesson,
+        and existing ids omitted from the list are to be REMOVED.
+
+        Returns None when no provider is configured or the output is unusable —
+        callers must not touch the syllabus in that case."""
+        if not self.available:
+            return None
+        system = (
+            "You are an expert curriculum designer revising a course syllabus based on "
+            "reviewer feedback. Apply the feedback faithfully: merge, rename, add, remove "
+            "and reorder lessons as it recommends. Reuse existing lessons (by id) whenever "
+            "a planned lesson matches or extends one — only omit an id when the lesson "
+            "should be deleted, and only add id-less items for genuinely new lessons. "
+            "Respond as STRICT JSON only — no markdown, no commentary."
+        )
+        catalog = "\n".join(
+            f'- id={l["id"]} | title="{l.get("title", "")}" | topic="{l.get("topic", "") or ""}" | level={l.get("level", "")}'
+            for l in lessons
+        )
+        user = (
+            f"Subject: {subject}\n\nCURRENT LESSONS (in current order):\n{catalog}\n\n"
+            f"REVIEWER FEEDBACK TO APPLY:\n{feedback}\n\n"
+            "Return JSON: {\"rationale\": \"<2-3 sentences summarising the changes>\", "
+            "\"lessons\": [{\"id\": \"<existing lesson id, or null for a new lesson>\", "
+            "\"title\": \"<final lesson title>\", \"topic\": \"<short topic>\", "
+            "\"level\": \"basic|intermediate|advanced\", "
+            "\"summary\": \"<one-line description of what the lesson covers>\"}]}.\n"
+            f"The lessons array is the COMPLETE final syllabus in teaching order (max {max_lessons} items). "
+            "If the feedback proposes a specific final lesson list, follow it closely."
+        )
+        out = self._run_llm(system, user, temperature=0.3)
+        parsed = self._safe_json_list(out)
+        obj = parsed[0] if parsed and isinstance(parsed[0], dict) else None
+        if not obj or not isinstance(obj.get("lessons"), list) or not obj["lessons"]:
+            return None
+        return obj
+
     # ====================== Coding challenge + grader =====================
     # Lesson level → LeetCode-style difficulty pill.
     _DIFFICULTY_BY_LEVEL = {"basic": "Easy", "intermediate": "Medium", "advanced": "Hard"}
 
-    def generate_challenge_list(self, *, title: str, topic: str, source: str, level: str = "basic") -> list[dict]:
+    def generate_challenge_list(
+        self, *, title: str, topic: str, source: str, level: str = "basic", strict: bool = False,
+    ) -> list[dict]:
         """Propose a set of small coding-challenge questions for a lesson. Returns a list of
         {title, difficulty, topics, blurb} summaries — the full problem is generated when the
-        learner picks one. Falls back to a single generic stub when no LLM provider is configured."""
+        learner picks one. Falls back to a single generic stub when no LLM provider is
+        configured; with strict=True a failed/unavailable generation returns [] instead, so
+        callers persisting the result never store placeholder junk."""
         difficulty = self._DIFFICULTY_BY_LEVEL.get((level or "basic").lower(), "Easy")
 
         def _fallback():
+            if strict:
+                return []
             return [{
                 "title": f"Practice: {title}",
                 "difficulty": difficulty,
@@ -606,18 +712,21 @@ class LLMService:
     def generate_coding_challenge(
         self, *, title: str, topic: str, source: str, level: str = "basic",
         focus_title: str | None = None, focus_difficulty: str | None = None,
-        focus_hint: str | None = None,
-    ) -> dict:
+        focus_hint: str | None = None, strict: bool = False,
+    ) -> dict | None:
         """Design a LeetCode-style, self-contained coding challenge for a lesson. Returns
         {title, description, starting_code, difficulty, topics, examples, constraints, hints,
         follow_up}. When `focus_*` is set (a question picked from generate_challenge_list), the
         problem is built for that specific question. Falls back to a generic stub when no LLM
-        provider is configured."""
+        provider is configured; with strict=True a failed/unavailable generation returns None
+        instead, so callers persisting the result never store placeholder junk."""
         difficulty = self._DIFFICULTY_BY_LEVEL.get((level or "basic").lower(), "Easy")
         if focus_difficulty and focus_difficulty.strip().capitalize() in ("Easy", "Medium", "Hard"):
             difficulty = focus_difficulty.strip().capitalize()
 
         def _fallback():
+            if strict:
+                return None
             return {
                 "title": focus_title or f"Practice: {title}",
                 "description": (
@@ -704,24 +813,44 @@ class LLMService:
 
     def grade_code(self, *, challenge: str, code: str) -> dict:
         """AI-grade a code submission against a challenge. Returns
-        {"passed": bool, "feedback": str}."""
+        {"passed": bool, "feedback": str, "scores": {"correctness","complexity","style"} | None}.
+        Scores are 0-100 sub-scores mirroring how a real interview debrief is broken down."""
         if not self.available:
-            return {"passed": False, "feedback": "AI grader unavailable — configure an LLM provider to get live feedback."}
+            return {
+                "passed": False, "scores": None,
+                "feedback": "AI grader unavailable — configure an LLM provider to get live feedback.",
+            }
         system = (
             "You are a strict but encouraging code reviewer for a learning platform. Evaluate the "
-            "submission for correctness, time/space complexity, and Python style (PEP 8). Respond as "
-            "STRICT JSON only."
+            "submission against the FULL problem (statement, examples, and constraints) for "
+            "correctness, time/space complexity, and Python style (PEP 8). Respond as STRICT JSON only."
         )
         user = (
             f"Challenge:\n{challenge}\n\nSubmitted code:\n```python\n{code}\n```\n\n"
-            'Return a JSON object: {"passed": <true if it correctly solves the challenge>, '
-            '"feedback": "<concise review: correctness, complexity, and style notes>"}.'
+            "Return a JSON object:\n"
+            '{"passed": <true only if it correctly solves the challenge including edge cases>,\n'
+            ' "scores": {"correctness": <0-100>, "complexity": <0-100 efficiency vs the optimal approach>, '
+            '"style": <0-100 PEP 8 / readability>},\n'
+            ' "feedback": "<concise review: what is right, what is wrong or missing, and one concrete improvement>"}'
         )
         parsed = self._safe_json_list(self._run_llm(system, user, temperature=0.2))
         obj = parsed[0] if parsed and isinstance(parsed[0], dict) else {}
         if "feedback" not in obj:
-            return {"passed": False, "feedback": "Could not grade the submission. Please try again."}
-        return {"passed": bool(obj.get("passed")), "feedback": str(obj["feedback"])}
+            return {"passed": False, "scores": None, "feedback": "Could not grade the submission. Please try again."}
+
+        def _clamp(val) -> int | None:
+            try:
+                return max(0, min(100, int(val)))
+            except (TypeError, ValueError):
+                return None
+
+        scores = None
+        raw = obj.get("scores")
+        if isinstance(raw, dict):
+            clamped = {k: _clamp(raw.get(k)) for k in ("correctness", "complexity", "style")}
+            if all(v is not None for v in clamped.values()):
+                scores = clamped
+        return {"passed": bool(obj.get("passed")), "scores": scores, "feedback": str(obj["feedback"])}
 
     # ========================= Mock interview ============================
     def interview_question(self, *, subject: str, level: str, history: list, qnum: int, total: int) -> str:

@@ -29,15 +29,42 @@ export interface ChallengeExample {
   explanation?: string | null
 }
 
-/** A proposed challenge question (list view); the full problem is generated on selection. */
+/** A persisted challenge question (list view) + the caller's solve stats. */
 export interface ChallengeSummary {
+  id: string
   title: string
   difficulty: string                 // "Easy" | "Medium" | "Hard"
   topics: string[]
   blurb: string
+  solved: boolean
+  attempts: number
+}
+
+export interface GradeScores {
+  correctness: number
+  complexity: number
+  style: number
+}
+
+export interface ChallengeAttempt {
+  id: string
+  is_submit: boolean
+  passed: boolean
+  feedback: string
+  scores?: GradeScores | null
+  created_at: string
+}
+
+export interface RunResult {
+  ok: boolean
+  stdout: string
+  stderr: string
+  exit_code: number
+  error?: string | null
 }
 
 export interface CodingChallenge {
+  id: string
   title: string
   description: string
   starting_code: string
@@ -47,11 +74,14 @@ export interface CodingChallenge {
   constraints: string[]
   hints: string[]
   follow_up?: string | null
+  solved: boolean
 }
 
 export interface GradeResult {
   passed: boolean
   feedback: string
+  scores?: GradeScores | null
+  solved?: boolean
 }
 
 export interface InterviewTurn {
@@ -78,14 +108,16 @@ export const contentService = {
     apiClient.post(`/content/items/${lessonId}/tutor`, { query, history }).then((r) => r.data),
   listChallenges: (lessonId: string): Promise<ChallengeSummary[]> =>
     apiClient.get(`/content/items/${lessonId}/challenges`).then((r) => r.data),
-  getChallenge: (lessonId: string, pick?: ChallengeSummary): Promise<CodingChallenge> =>
+  getChallenge: (lessonId: string, challengeId: string): Promise<CodingChallenge> =>
+    apiClient.get(`/content/items/${lessonId}/challenges/${challengeId}`).then((r) => r.data),
+  gradeChallenge: (lessonId: string, challengeId: string, code: string, submit: boolean): Promise<GradeResult> =>
     apiClient
-      .get(`/content/items/${lessonId}/challenge`, {
-        params: pick ? { title: pick.title, difficulty: pick.difficulty, hint: pick.blurb || undefined } : undefined,
-      })
+      .post(`/content/items/${lessonId}/challenges/${challengeId}/grade`, { code, submit })
       .then((r) => r.data),
-  gradeCode: (lessonId: string, challenge: string, code: string): Promise<GradeResult> =>
-    apiClient.post(`/content/items/${lessonId}/grade`, { challenge, code }).then((r) => r.data),
+  listAttempts: (lessonId: string, challengeId: string): Promise<ChallengeAttempt[]> =>
+    apiClient.get(`/content/items/${lessonId}/challenges/${challengeId}/attempts`).then((r) => r.data),
+  runCode: (code: string, stdin = ""): Promise<RunResult> =>
+    apiClient.post(`/content/run-code`, { code, stdin }).then((r) => r.data),
   interviewTurn: (subject: string, level: string, history: TutorMessage[]): Promise<InterviewTurn> =>
     apiClient.post(`/interview/turn`, { subject, level, history }).then((r) => r.data),
 }
