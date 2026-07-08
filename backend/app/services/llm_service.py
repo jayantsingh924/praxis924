@@ -26,17 +26,23 @@ class LLMService:
         self.hf_token = settings.HF_TOKEN
         self.gemini_key = settings.GEMINI_API_KEY
         self.groq_key = settings.GROQ_API_KEY
+        self.nvidia_key = settings.NVIDIA_API_KEY
         self.gemini = None
         self.provider = None
 
         # Per-provider models — kept separate so runtime failover never sends one
         # provider's model name to another.
+        self.nvidia_model = settings.NVIDIA_MODEL or "meta/llama-3.1-8b-instruct"
         self.groq_model = settings.GROQ_MODEL or "llama-3.3-70b-versatile"
         self.gemini_model = settings.GEMINI_MODEL or "gemini-2.0-flash"
         self.hf_model = settings.HF_MODEL or "Qwen/Qwen2.5-72B-Instruct"
 
-        # Provider priority: Groq -> Gemini -> Hugging Face. (HF stays available for embeddings regardless.)
-        if self.groq_key:
+        # Provider priority: NVIDIA -> Groq -> Gemini -> Hugging Face. (HF stays available for embeddings regardless.)
+        if self.nvidia_key:
+            self.provider = "nvidia"
+            self.model_name = self.nvidia_model
+            logger.info("Using NVIDIA NIM for LLM generation (model=%s).", self.model_name)
+        elif self.groq_key:
             self.provider = "groq"
             self.model_name = settings.GROQ_MODEL or "llama-3.3-70b-versatile"
             logger.info("Using Groq for LLM generation (model=%s).", self.model_name)
@@ -61,7 +67,7 @@ class LLMService:
 
     @property
     def available(self) -> bool:
-        return bool(self.groq_key or self.gemini_key or self.hf_token)
+        return bool(self.nvidia_key or self.groq_key or self.gemini_key or self.hf_token)
 
     def _gemini_client(self):
         """Lazily initialise the Gemini client — also needed when Gemini is the
@@ -128,6 +134,54 @@ class LLMService:
                     return None
                 wait = 2 ** (attempt - 1)
                 logger.warning("HF chat attempt %s failed (%s); retrying in %ss", attempt, e, wait)
+                time.sleep(wait)
+        return None
+
+    def _query_nvidia(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+        """Call NVIDIA NIM (OpenAI-compatible chat completions). Retries transient
+        failures (incl. 429 rate limits) with backoff. Returns the assistant text, or None."""
+        if not self.nvidia_key:
+            return None
+        url = "https://integrate.api.nvidia.com/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.nvidia_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.nvidia_model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        body = json.dumps(payload).encode("utf-8")
+
+        for attempt in range(1, _MAX_RETRIES + 1):
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=120) as response:
+                    res_data = json.loads(response.read().decode("utf-8"))
+                    return res_data["choices"][0]["message"]["content"]
+            except urllib.error.HTTPError as e:
+                detail = ""
+                try:
+                    detail = e.read().decode("utf-8")[:300]
+                except Exception:
+                    pass
+                if e.code in _NON_RETRYABLE_STATUS:
+                    logger.error("NVIDIA NIM request rejected (HTTP %s): %s", e.code, detail)
+                    return None  # auth/billing/model — won't fix on retry
+                if attempt == _MAX_RETRIES:
+                    logger.error("NVIDIA NIM error after %s attempts: HTTP %s %s", attempt, e.code, detail)
+                    return None
+                wait = 2 ** (attempt - 1)
+                logger.warning("NVIDIA NIM attempt %s failed (HTTP %s); retrying in %ss", attempt, e.code, wait)
+                time.sleep(wait)
+            except Exception as e:
+                if attempt == _MAX_RETRIES:
+                    logger.error("NVIDIA NIM error after %s attempts: %s", attempt, e)
+                    return None
+                wait = 2 ** (attempt - 1)
+                logger.warning("NVIDIA NIM attempt %s failed (%s); retrying in %ss", attempt, e, wait)
                 time.sleep(wait)
         return None
 
@@ -234,22 +288,24 @@ class LLMService:
 
     def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
         """Route a chat completion to the active provider, then fail over down the
-        priority chain (Groq -> Gemini -> HF) when it produces nothing — e.g. a
-        quota-exhausted primary no longer takes the whole platform down."""
+        priority chain (NVIDIA -> Groq -> Gemini -> HF) when it produces nothing —
+        e.g. a quota-exhausted primary no longer takes the whole platform down."""
         queries = {
+            "nvidia": self._query_nvidia,
             "groq": self._query_groq,
             "gemini": self._query_gemini,
             "hf": self._query_huggingface,
         }
         if self.provider not in queries:
             return None
-        chain = [self.provider] + [p for p in ("groq", "gemini", "hf") if p != self.provider]
+        chain = [self.provider] + [p for p in ("nvidia", "groq", "gemini", "hf") if p != self.provider]
         for name in chain:
             result = queries[name](messages, temperature=temperature, max_tokens=max_tokens)
             if result:
                 if name != self.provider:
                     logger.warning("LLM failover: %s answered after %s produced nothing.", name, self.provider)
                 return result
+        logger.error("All LLM providers failed (chain tried: %s).", ", ".join(chain))
         return None
 
     def _run_llm(self, system_prompt: str, user_message: str, *, temperature: float = 0.5):
@@ -305,7 +361,14 @@ class LLMService:
         if not self.available:
             yield "The AI service is not configured."
             return
-        if self.provider == "groq":
+        if self.provider == "nvidia":
+            headers = {
+                "Authorization": f"Bearer {self.nvidia_key}",
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream",
+            }
+            yield from self._stream_openai("https://integrate.api.nvidia.com/v1/chat/completions", headers, messages, temperature, max_tokens)
+        elif self.provider == "groq":
             headers = {
                 "Authorization": f"Bearer {self.groq_key}",
                 "Content-Type": "application/json",
