@@ -56,7 +56,7 @@ jobs:
             if [ -f "scripts/db-backup.sh" ]; then
               echo "==> Creating pre-deployment database backup"
               chmod +x scripts/db-backup.sh
-              ./scripts/db-backup.sh || true
+              sudo ./scripts/db-backup.sh || true
             fi
 
             echo "==> Syncing to origin/main"
