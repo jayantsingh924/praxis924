@@ -9,7 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule, SPACED_INTERVALS
-from app.models.content import ContentItem, ContentStatus
+from app.models.content import ContentItem, ContentStatus, Framework, Technology
 
 
 class ProgressRepository:
@@ -144,6 +144,40 @@ class ProgressRepository:
             "active_days": len(days),
             "streak_days": self._streak(days),
         }
+
+    def framework_progress(self, db: Session, user_id: UUID) -> list[dict]:
+        """Per-framework (course) completion breakdown for a user, across published
+        lessons only — one row per framework that has at least one published lesson."""
+        rows = (
+            db.query(
+                Framework.id,
+                Framework.name,
+                Technology.name,
+                func.count(ContentItem.id),
+                func.count(LessonProgress.id).filter(LessonProgress.completed.is_(True)),
+            )
+            .join(ContentItem, ContentItem.framework_id == Framework.id)
+            .join(Technology, Framework.technology_id == Technology.id)
+            .outerjoin(
+                LessonProgress,
+                (LessonProgress.lesson_id == ContentItem.id) & (LessonProgress.user_id == user_id),
+            )
+            .filter(ContentItem.status == ContentStatus.published)
+            .group_by(Framework.id, Framework.name, Technology.name)
+            .order_by(Technology.name, Framework.name)
+            .all()
+        )
+        return [
+            {
+                "framework_id": fid,
+                "framework_name": fname,
+                "technology_name": tname,
+                "lessons_completed": completed,
+                "lessons_total": total,
+                "completion_pct": round(100 * completed / total) if total else 0,
+            }
+            for fid, fname, tname, total, completed in rows
+        ]
 
     def get_review_queue(self, db: Session, user_id: UUID) -> list:
         """Return (ReviewSchedule, ContentItem) pairs due today or overdue."""

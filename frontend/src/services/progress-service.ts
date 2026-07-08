@@ -22,6 +22,15 @@ export interface ProgressSummary {
   streak_days: number
 }
 
+export interface Achievement {
+  key: string
+  label: string
+  description: string
+  icon: string
+  unlocked: boolean
+  unlocked_at?: string | null
+}
+
 export interface ReviewItem {
   lesson_id: string
   lesson_title: string
@@ -59,4 +68,6 @@ export const progressService = {
     apiClient.get("/progress/review-queue").then((r) => r.data),
   markReviewed: (lessonId: string, remembered: boolean): Promise<ReviewResult> =>
     apiClient.post(`/progress/lessons/${lessonId}/review`, { remembered }).then((r) => r.data),
+  getAchievements: (): Promise<Achievement[]> =>
+    apiClient.get("/progress/achievements").then((r) => r.data),
 }

@@ -11,6 +11,8 @@ from app.api.deps import get_current_user
 from app.models.user import User
 from app.models.content import ContentItem, Exercise
 from app.repositories.progress_repository import progress_repository
+from app.services import achievement_service
+from app.schemas.achievement import AchievementOut
 
 
 def _require_lesson(db: Session, lesson_id: UUID) -> None:
@@ -52,7 +54,9 @@ def set_complete(
     user: User = Depends(get_current_user),
 ):
     _require_lesson(db, lesson_id)
-    return progress_repository.set_lesson_complete(db, user.id, lesson_id, payload.completed)
+    row = progress_repository.set_lesson_complete(db, user.id, lesson_id, payload.completed)
+    achievement_service.sync_achievements(db, user.id)
+    return row
 
 
 @router.post("/lessons/{lesson_id}/challenge-passed", response_model=LessonProgressOut)
@@ -76,7 +80,16 @@ def record_attempt(
         db, user_id=user.id, exercise_id=exercise_id,
         lesson_id=payload.lesson_id, is_correct=payload.is_correct, answer=payload.answer,
     )
+    achievement_service.sync_achievements(db, user.id)
     return {"ok": True}
+
+
+# ── Achievements (gamification) ───────────────────────────────────────────────
+
+@router.get("/achievements", response_model=list[AchievementOut])
+def get_my_achievements(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Full catalog annotated with unlocked state + timestamp for the current user."""
+    return achievement_service.list_achievements(db, user.id)
 
 
 # ── Spaced-repetition review queue ────────────────────────────────────────────

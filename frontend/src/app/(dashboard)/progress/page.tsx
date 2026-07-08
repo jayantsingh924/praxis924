@@ -8,11 +8,12 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   Loader2, CheckCircle2, Target, Flame, CalendarDays, BookOpen,
-  Trophy, Zap, Star, Crown, Rocket, Lock, Sparkles, GraduationCap, ArrowRight,
+  Trophy, ArrowRight,
 } from "lucide-react"
-import { progressService, ProgressSummary } from "../../../services/progress-service"
+import { progressService, ProgressSummary, Achievement } from "../../../services/progress-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { GuestWall } from "../../../components/guest-wall"
+import { AchievementGrid } from "../../../components/achievement-badge"
 
 const LEVEL_TITLES = ["Novice", "Explorer", "Apprentice", "Practitioner", "Specialist", "Expert", "Master", "Grandmaster"]
 const XP_PER_LEVEL = 300
@@ -29,6 +30,7 @@ export default function ProgressPage() {
   const user = useAuthStore((s) => s.user)
   const token = useAuthStore((s) => s.token)
   const [summary, setSummary] = useState<ProgressSummary | null>(null)
+  const [achievements, setAchievements] = useState<Achievement[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -36,7 +38,13 @@ export default function ProgressPage() {
       setLoading(false)
       return
     }
-    progressService.summary().then(setSummary).catch(() => {}).finally(() => setLoading(false))
+    Promise.all([progressService.summary(), progressService.getAchievements()])
+      .then(([s, a]) => {
+        setSummary(s)
+        setAchievements(a)
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
   }, [token])
 
   if (!token) {
@@ -65,19 +73,6 @@ export default function ProgressPage() {
   const xp = s.lessons_completed * 100 + s.exercises_correct * 25
   const lvl = levelInfo(xp)
   const firstName = (user?.full_name || "").split(" ")[0] || "Learner"
-
-  // Achievement badges — all computed from real data.
-  const badges = [
-    { id: "first", label: "First Steps", desc: "Complete your first lesson", icon: BookOpen, unlocked: s.lessons_completed >= 1, color: "emerald" },
-    { id: "five", label: "Warming Up", desc: "Complete 5 lessons", icon: Zap, unlocked: s.lessons_completed >= 5, color: "emerald" },
-    { id: "ten", label: "Scholar", desc: "Complete 10 lessons", icon: GraduationCap, unlocked: s.lessons_completed >= 10, color: "sky" },
-    { id: "half", label: "Halfway There", desc: "Reach 50% completion", icon: Target, unlocked: s.completion_pct >= 50, color: "sky" },
-    { id: "all", label: "Champion", desc: "Complete every lesson", icon: Crown, unlocked: s.completion_pct >= 100, color: "amber" },
-    { id: "streak3", label: "On Fire", desc: "3-day streak", icon: Flame, unlocked: s.streak_days >= 3, color: "orange" },
-    { id: "streak7", label: "Unstoppable", desc: "7-day streak", icon: Rocket, unlocked: s.streak_days >= 7, color: "orange" },
-    { id: "sharp", label: "Sharp Shooter", desc: "80%+ accuracy (5+ tries)", icon: Star, unlocked: s.accuracy_pct >= 80 && s.exercises_attempted >= 5, color: "amber" },
-  ]
-  const unlocked = badges.filter((b) => b.unlocked).length
 
   // Motivational line
   const motivation = noActivity
@@ -211,27 +206,7 @@ export default function ProgressPage() {
       {/* Achievements rail */}
       <div className="xl:col-span-1">
         <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-2xl p-6 xl:sticky xl:top-20">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-bold text-on-surface flex items-center gap-2"><Sparkles className="w-4 h-4 text-amber-300" /> Achievements</h2>
-            <span className="text-xs font-bold text-on-surface-variant">{unlocked}/{badges.length}</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {badges.map((b, i) => {
-              const Icon = b.icon
-              return (
-                <div key={b.id} style={{ animationDelay: `${i * 50}ms` }}
-                  className={`animate-rise relative rounded-xl border p-4 text-center transition-all ${
-                    b.unlocked ? "border-primary/30 bg-primary/5 lift" : "border-[#3a4a40]/20 bg-[#0f1714]/40 opacity-60"
-                  }`}>
-                  <div className={`w-11 h-11 mx-auto rounded-full grid place-items-center mb-2 ${b.unlocked ? "bg-primary/15 text-primary" : "bg-[#233029] text-slate-500"}`}>
-                    {b.unlocked ? <Icon className="w-5 h-5" /> : <Lock className="w-4 h-4" />}
-                  </div>
-                  <p className={`text-xs font-bold ${b.unlocked ? "text-on-surface" : "text-on-surface-variant"}`}>{b.label}</p>
-                  <p className="text-[10px] text-on-surface-variant mt-0.5 leading-tight">{b.desc}</p>
-                </div>
-              )
-            })}
-          </div>
+          <AchievementGrid achievements={achievements} />
         </div>
       </div>
       </div>{/* /dashboard grid */}
