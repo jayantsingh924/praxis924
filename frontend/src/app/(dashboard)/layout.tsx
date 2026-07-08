@@ -28,7 +28,6 @@ const HEARTBEAT_INTERVAL_MS = 30_000
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
-  { label: "Review", href: "/review", icon: CalendarClock },
   { label: "Roadmap", href: "/roadmap", icon: Map },
   { label: "Progress", href: "/progress", icon: BarChart3 },
   { label: "People", href: "/people", icon: Users2 },
