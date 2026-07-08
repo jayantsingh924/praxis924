@@ -95,6 +95,7 @@ class Framework(Base):
     name = Column(String(120), nullable=False)
     slug = Column(String(120), nullable=False, index=True)
     description = Column(Text, nullable=True)
+    learning_outcome = Column(Text, nullable=True)
     order_index = Column(Integer, nullable=False, default=0)
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)

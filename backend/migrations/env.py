@@ -7,10 +7,15 @@ from alembic import context
 from app.core.database import Base, engine
 
 # Import every model module so its tables register on Base.metadata.
-import app.models.user      # noqa: F401
-import app.models.chat      # noqa: F401
-import app.models.content   # noqa: F401
-import app.models.progress  # noqa: F401
+import app.models.user          # noqa: F401
+import app.models.chat          # noqa: F401
+import app.models.content       # noqa: F401
+import app.models.progress      # noqa: F401
+import app.models.achievement   # noqa: F401
+import app.models.activity      # noqa: F401
+import app.models.challenge     # noqa: F401
+import app.models.follow        # noqa: F401
+import app.models.contributions # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

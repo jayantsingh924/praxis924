@@ -47,6 +47,7 @@ class TechnologyOut(TechnologyBase):
 class FrameworkBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=120)
     description: Optional[str] = None
+    learning_outcome: Optional[str] = None
     order_index: int = 0
     is_active: bool = True
 
@@ -59,6 +60,7 @@ class FrameworkUpdate(BaseModel):
     name: Optional[str] = None
     slug: Optional[str] = None
     description: Optional[str] = None
+    learning_outcome: Optional[str] = None
     order_index: Optional[int] = None
     is_active: Optional[bool] = None
 

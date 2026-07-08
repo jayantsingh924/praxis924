@@ -21,6 +21,7 @@ export interface Framework {
   name: string
   slug: string
   description?: string | null
+  learning_outcome?: string | null
   order_index: number
   is_active: boolean
   created_at: string

@@ -94,6 +94,14 @@ def list_items(fw_id: UUID, db: Session = Depends(get_db), _=Depends(get_optiona
     return content_repository.list_content(db, fw_id, status=ContentStatus.published)
 
 
+@router.get("/frameworks/{fw_id}", response_model=FrameworkOut)
+def get_framework(fw_id: UUID, db: Session = Depends(get_db), _=Depends(get_optional_user)):
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw or not fw.is_active:
+        raise ResourceNotFoundError("Framework not found")
+    return fw
+
+
 @router.get("/items/{content_id}", response_model=ContentLearnerOut)
 def get_item(content_id: UUID, db: Session = Depends(get_db), _=Depends(get_optional_user)):
     item = content_repository.get_content(db, content_id)

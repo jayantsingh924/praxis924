@@ -10,7 +10,7 @@ import Link from "next/link"
 import { ArrowLeft, BookOpen, Loader2, ChevronRight, Sparkles, Check } from "lucide-react"
 import { contentService } from "../../../../../services/content-service"
 import { progressService } from "../../../../../services/progress-service"
-import type { ContentSummary } from "../../../../../services/admin-service"
+import type { ContentSummary, Framework } from "../../../../../services/admin-service"
 import { extractError } from "../../../../../services/admin-service"
 
 const LEVEL_STYLES: Record<string, string> = {
@@ -24,12 +24,18 @@ export default function LearnLessonsPage() {
   const router = useRouter()
   const params = useParams()
   const fwId = params.fwId as string
+  const [framework, setFramework] = useState<Framework | null>(null)
   const [items, setItems] = useState<ContentSummary[]>([])
   const [completed, setCompleted] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    contentService
+      .getFramework(fwId)
+      .then(setFramework)
+      .catch(() => {})
+
     contentService
       .listLessons(fwId)
       .then((data) =>
@@ -51,8 +57,8 @@ export default function LearnLessonsPage() {
       </Link>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-on-surface">Lessons</h1>
-          <p className="text-on-surface-variant text-sm mt-1">Follow the path from basics → advanced.</p>
+          <h1 className="text-2xl font-bold text-on-surface">{framework?.name || "Lessons"}</h1>
+          <p className="text-on-surface-variant text-sm mt-1">{framework?.description || "Follow the path from basics → advanced."}</p>
         </div>
         {items.length > 0 && (
           <Link
@@ -63,6 +69,14 @@ export default function LearnLessonsPage() {
           </Link>
         )}
       </div>
+
+      {framework?.learning_outcome && (
+        <div className="bg-[#18221d] border border-primary/20 rounded-2xl p-6 relative overflow-hidden shadow-md">
+          <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 w-24 h-24 bg-primary/5 rounded-full blur-2xl pointer-events-none" />
+          <h2 className="text-xs uppercase tracking-wider font-extrabold text-primary mb-2">Learning Outcome</h2>
+          <p className="text-sm text-on-surface-variant leading-relaxed">{framework.learning_outcome}</p>
+        </div>
+      )}
 
       {error && <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>}
 
