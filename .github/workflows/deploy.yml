@@ -60,6 +60,7 @@ jobs:
             git reset --hard origin/main
 
             echo "==> Building and starting containers"
+            sudo docker rm -f praxis924_db praxis924_redis praxis924_backend praxis924_frontend || true
             sudo docker compose up -d --build --remove-orphans
 
             echo "==> Pruning dangling images"
