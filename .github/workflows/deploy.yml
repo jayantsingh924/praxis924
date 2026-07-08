@@ -53,6 +53,12 @@ jobs:
             set -euo pipefail
             cd "${{ secrets.DEPLOY_PATH }}"
 
+            if [ -f "scripts/db-backup.sh" ]; then
+              echo "==> Creating pre-deployment database backup"
+              chmod +x scripts/db-backup.sh
+              ./scripts/db-backup.sh || true
+            fi
+
             echo "==> Syncing to origin/main"
             git fetch --prune origin
             # Deploy host mirrors main exactly. .env and data volumes are git-ignored,
@@ -76,6 +82,9 @@ jobs:
               fi
               sleep 6
             done
+
+            echo "==> Running database migrations (Alembic)"
+            sudo docker compose exec -T backend alembic upgrade head
 
             echo "==> Waiting for frontend"
             for i in $(seq 1 15); do
