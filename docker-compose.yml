@@ -1,3 +1,5 @@
+name: praxis924
+
 x-logging: &default-logging
   driver: "json-file"
   options:
