@@ -16,6 +16,8 @@ const nextConfig = {
     const target = process.env.BACKEND_INTERNAL_URL || 'http://backend:8000'
     return [
       { source: '/api/v1/:path*', destination: `${target}/api/v1/:path*` },
+      // Profile photo uploads served directly by the backend (StaticFiles).
+      { source: '/uploads/:path*', destination: `${target}/uploads/:path*` },
     ]
   },
 }

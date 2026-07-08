@@ -32,6 +32,10 @@ class User(Base):
     focus_areas = Column(String(512), default="")           # comma-separated focus topics
     target_timeline_weeks = Column(Integer, nullable=True)  # desired plan length in weeks
     onboarding_completed = Column(Boolean, default=False, server_default="false")
+    # Profile
+    phone = Column(String(20), nullable=True)
+    avatar_url = Column(String(512), nullable=True)
+    email_verified = Column(Boolean, nullable=False, default=False, server_default="false")
     role = Column(Enum(UserRole), nullable=False, default=UserRole.user, server_default=UserRole.user.value)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)

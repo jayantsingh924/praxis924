@@ -67,8 +67,17 @@ export default function OnboardingPage() {
     if (!token) router.push("/login")
   }, [token, router])
 
+  // Pre-fill from the existing profile so redoing onboarding starts from
+  // current answers instead of a blank wizard.
   useEffect(() => {
-    if (user?.full_name) setFullName(user.full_name)
+    if (!user) return
+    if (user.full_name) setFullName(user.full_name)
+    if (user.experience_level) setExperience(user.experience_level)
+    if (user.goal) setGoal(user.goal)
+    if (user.learning_track) setTrack(user.learning_track)
+    if (user.focus_areas) setFocus(user.focus_areas.split(",").map((s) => s.trim()).filter(Boolean))
+    if (user.target_timeline_weeks) setTimelineWeeks(user.target_timeline_weeks)
+    if (user.target_companies) setSkills(user.target_companies.split(",").map((s) => s.trim()).filter(Boolean))
   }, [user])
 
   useEffect(() => {

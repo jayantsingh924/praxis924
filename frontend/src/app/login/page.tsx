@@ -10,6 +10,7 @@ import { apiClient } from "../../services/api-client"
 export default function LoginPage() {
   const router = useRouter()
   const setAuth = useAuthStore((state) => state.setAuth)
+  const setSessionId = useAuthStore((state) => state.setSessionId)
   
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -74,6 +75,7 @@ export default function LoginPage() {
       // Fetch user profile info
       const userProfile = await axiosProfileFetch(data.access_token)
       setAuth(data.access_token, data.refresh_token, userProfile)
+      setSessionId(data.session_id || null)
       // Admins → content console. New learners who haven't onboarded → onboarding wizard.
       if (userProfile?.role === "admin") {
         router.push("/admin")

@@ -19,5 +19,24 @@ export const authService = {
   async updateProfile(payload: any) {
     const response = await apiClient.patch("/users/me", payload)
     return response.data
-  }
+  },
+
+  async uploadAvatar(file: File) {
+    const form = new FormData()
+    form.append("file", file)
+    const response = await apiClient.post("/users/me/avatar", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    })
+    return response.data
+  },
+
+  async requestEmailVerification() {
+    const response = await apiClient.post("/users/me/email/verify/request")
+    return response.data
+  },
+
+  async confirmEmailVerification(token: string) {
+    const response = await apiClient.post("/users/me/email/verify/confirm", { token })
+    return response.data
+  },
 }

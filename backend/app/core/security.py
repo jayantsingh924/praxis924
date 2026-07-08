@@ -30,3 +30,10 @@ def create_refresh_token(subject: Union[str, Any], expires_delta: timedelta = No
         expire = datetime.now(timezone.utc) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     to_encode = {"exp": expire, "sub": str(subject), "type": "refresh"}
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
+
+def create_email_verify_token(subject: Union[str, Any], email: str) -> str:
+    """Binds the token to the email at issue time so a later email change
+    invalidates any outstanding verification links."""
+    expire = datetime.now(timezone.utc) + timedelta(hours=24)
+    to_encode = {"exp": expire, "sub": str(subject), "email": email, "type": "email_verify"}
+    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)

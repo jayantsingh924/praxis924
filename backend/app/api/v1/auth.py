@@ -1,10 +1,11 @@
-from datetime import timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import timedelta, datetime
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import verify_password, create_access_token, create_refresh_token
 from app.core.exceptions import AuthenticationError
 from app.repositories.user_repository import user_repository
+from app.models.activity import UserSession
 from app.schemas.user import UserCreate, UserOut, Token, TokenRefreshRequest
 from jose import jwt, JWTError
 from app.core.config import settings
@@ -28,7 +29,7 @@ def register_user(user_in: UserCreate, db: Session = Depends(get_db)):
     return user_repository.create_user(db, user_in=user_data)
 
 @router.post("/token", response_model=Token)
-def login_user(login_in: LoginRequest, db: Session = Depends(get_db)):
+def login_user(login_in: LoginRequest, request: Request, db: Session = Depends(get_db)):
     user = user_repository.get_by_email(db, login_in.email)
     if not user or not verify_password(login_in.password, user.password_hash):
         raise AuthenticationError("Incorrect email or password")
@@ -37,11 +38,28 @@ def login_user(login_in: LoginRequest, db: Session = Depends(get_db)):
 
     access_token = create_access_token(user.id)
     refresh_token = create_refresh_token(user.id)
+
+    now = datetime.utcnow()
+    session = UserSession(
+        user_id=user.id,
+        login_at=now,
+        last_seen_at=now,
+        # Prefer the proxy-forwarded client IP (set by the Nginx config in
+        # docs/nginx/praxis924.conf) — behind that proxy, request.client.host
+        # is always the loopback address, not the real visitor.
+        ip_address=(request.headers.get("x-real-ip") or request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else None)),
+        user_agent=request.headers.get("user-agent", "")[:512],
+    )
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,
         "token_type": "bearer",
-        "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+        "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        "session_id": str(session.id),
     }
 
 

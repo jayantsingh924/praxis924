@@ -17,6 +17,10 @@ class UserBase(BaseModel):
     focus_areas: Optional[str] = ""
     target_timeline_weeks: Optional[int] = None
     onboarding_completed: bool = False
+    # Profile
+    phone: Optional[str] = None
+    avatar_url: Optional[str] = None
+    email_verified: bool = False
 
 class UserCreate(BaseModel):
     # Minimal sign-up; the rest of the profile is collected during onboarding.
@@ -41,6 +45,10 @@ class UserUpdate(BaseModel):
     focus_areas: Optional[str] = Field(default=None, max_length=512)
     target_timeline_weeks: Optional[int] = Field(default=None, ge=1, le=104)
     onboarding_completed: Optional[bool] = None
+    phone: Optional[str] = Field(default=None, max_length=20, pattern=r"^[0-9+\-\s()]{6,20}$")
+
+class EmailVerifyConfirm(BaseModel):
+    token: str
 
 class UserOut(UserBase):
     id: UUID
@@ -96,6 +104,7 @@ class Token(BaseModel):
     refresh_token: str
     token_type: str
     expires_in: int
+    session_id: Optional[str] = None
 
 class TokenRefreshRequest(BaseModel):
     refresh_token: str

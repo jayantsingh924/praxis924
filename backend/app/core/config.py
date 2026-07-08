@@ -32,7 +32,9 @@ class Settings(BaseSettings):
     ]
     
     # AI Services
-    # Generation provider priority: Groq -> Gemini -> Hugging Face (first one with a key wins).
+    # Generation provider priority: NVIDIA -> Groq -> Gemini -> Hugging Face (first one with a key wins).
+    NVIDIA_API_KEY: str = ""
+    NVIDIA_MODEL: str = "meta/llama-3.1-70b-instruct"
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "llama-3.3-70b-versatile"
     GEMINI_API_KEY: str = ""
@@ -59,6 +61,22 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str = ""
     ADMIN_PASSWORD: str = ""
     ADMIN_FULL_NAME: str = "Platform Admin"
+
+    # Outbound email (verification links). Without SMTP_HOST set, emails are
+    # not sent — the link is logged instead (same dev-fallback pattern as the
+    # LLM providers above).
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM_EMAIL: str = "no-reply@praxis924.local"
+    SMTP_USE_TLS: bool = True
+    # Base URL used to build links inside emails (e.g. email verification).
+    FRONTEND_URL: str = "http://localhost:3000"
+
+    # Profile photo uploads — local disk, served at /uploads/*.
+    UPLOAD_DIR: str = "/app/uploads"
+    MAX_AVATAR_BYTES: int = 2 * 1024 * 1024  # 2 MB
 
     model_config = SettingsConfigDict(
         env_file=".env",

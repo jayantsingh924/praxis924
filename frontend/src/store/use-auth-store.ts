@@ -14,13 +14,20 @@ interface UserProfile {
   focus_areas?: string | null
   target_timeline_weeks?: number | null
   onboarding_completed?: boolean
+  // Profile
+  phone?: string | null
+  avatar_url?: string | null
+  email_verified?: boolean
 }
 
 interface AuthState {
   token: string | null
   refreshToken: string | null
   user: UserProfile | null
+  /** Current login session id (from /auth/token), used for activity heartbeats. */
+  sessionId: string | null
   setAuth: (token: string, refreshToken: string, user: UserProfile | null) => void
+  setSessionId: (sessionId: string | null) => void
   clearAuth: () => void
 }
 
@@ -41,6 +48,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   token: typeof window !== "undefined" ? localStorage.getItem("token") : null,
   refreshToken: typeof window !== "undefined" ? localStorage.getItem("refreshToken") : null,
   user: readStoredUser(),
+  sessionId: typeof window !== "undefined" ? localStorage.getItem("sessionId") : null,
 
   setAuth: (token, refreshToken, user) => {
     if (typeof window !== "undefined") {
@@ -55,12 +63,21 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ token, refreshToken, user })
   },
 
+  setSessionId: (sessionId) => {
+    if (typeof window !== "undefined") {
+      if (sessionId) localStorage.setItem("sessionId", sessionId)
+      else localStorage.removeItem("sessionId")
+    }
+    set({ sessionId })
+  },
+
   clearAuth: () => {
     if (typeof window !== "undefined") {
       localStorage.removeItem("token")
       localStorage.removeItem("refreshToken")
       localStorage.removeItem("user")
+      localStorage.removeItem("sessionId")
     }
-    set({ token: null, refreshToken: null, user: null })
+    set({ token: null, refreshToken: null, user: null, sessionId: null })
   }
 }))

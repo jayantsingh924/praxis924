@@ -1,11 +1,23 @@
-from fastapi import APIRouter, Depends, status
+import os
+import uuid
+import logging
+from fastapi import APIRouter, Depends, UploadFile, File
 from sqlalchemy.orm import Session
+from jose import jwt, JWTError
 from app.core.database import get_db
+from app.core.config import settings
+from app.core.security import create_email_verify_token
+from app.core.exceptions import ValidationError
 from app.api.deps import get_current_user
 from app.models.user import User
-from app.schemas.user import UserOut, UserUpdate
+from app.schemas.user import UserOut, UserUpdate, EmailVerifyConfirm
+from app.services.email_service import send_verification_email
 
 router = APIRouter()
+logger = logging.getLogger("Praxis924.Users")
+
+_ALLOWED_AVATAR_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
+
 
 @router.get("/me", response_model=UserOut)
 def get_my_profile(current_user: User = Depends(get_current_user)):
@@ -23,6 +35,67 @@ def update_my_profile(
     update_data = profile_in.model_dump(exclude_unset=True, exclude_none=True)
     for key, value in update_data.items():
         setattr(current_user, key, value)
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.post("/me/avatar", response_model=UserOut)
+async def upload_avatar(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    ext = _ALLOWED_AVATAR_TYPES.get(file.content_type)
+    if not ext:
+        raise ValidationError("Avatar must be a PNG, JPEG, or WEBP image.")
+    data = await file.read()
+    if len(data) > settings.MAX_AVATAR_BYTES:
+        raise ValidationError(f"Avatar must be under {settings.MAX_AVATAR_BYTES // (1024 * 1024)}MB.")
+
+    avatars_dir = os.path.join(settings.UPLOAD_DIR, "avatars")
+    os.makedirs(avatars_dir, exist_ok=True)
+    filename = f"{current_user.id}-{uuid.uuid4().hex[:8]}{ext}"
+    with open(os.path.join(avatars_dir, filename), "wb") as f:
+        f.write(data)
+
+    current_user.avatar_url = f"/uploads/avatars/{filename}"
+    db.add(current_user)
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.post("/me/email/verify/request")
+def request_email_verification(
+    current_user: User = Depends(get_current_user),
+):
+    if current_user.email_verified:
+        return {"message": "Email already verified."}
+    token = create_email_verify_token(current_user.id, current_user.email)
+    send_verification_email(current_user.email, token)
+    return {"message": "Verification email sent."}
+
+
+@router.post("/me/email/verify/confirm", response_model=UserOut)
+def confirm_email_verification(
+    payload: EmailVerifyConfirm,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        data = jwt.decode(payload.token, settings.SECRET_KEY, algorithms=["HS256"])
+    except JWTError:
+        raise ValidationError("Verification link is invalid or has expired.")
+    if (
+        data.get("type") != "email_verify"
+        or data.get("sub") != str(current_user.id)
+        or data.get("email") != current_user.email
+    ):
+        raise ValidationError("Verification link is invalid or has expired.")
+
+    current_user.email_verified = True
     db.add(current_user)
     db.commit()
     db.refresh(current_user)

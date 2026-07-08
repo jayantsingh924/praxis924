@@ -43,7 +43,7 @@ COPY --from=builder /app/.venv /app/.venv
 # Application source (filtered by .dockerignore).
 COPY . /app
 
-RUN chown -R appuser:appuser /app
+RUN mkdir -p /app/uploads && chown -R appuser:appuser /app
 USER appuser
 
 EXPOSE 8000

@@ -1,40 +1,42 @@
 "use client"
 
 import Link from "next/link"
+import { useEffect } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import {
   LayoutDashboard,
   Map,
-  GraduationCap,
   BarChart3,
   User,
   Brain,
   ShieldCheck,
   LogOut,
-  BookOpen,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  PenLine,
   CalendarClock,
+  Users2,
 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { useUIStore } from "../../store/use-ui-store"
+import { activityService } from "../../services/activity-service"
+
+// How often to ping the backend while a tab is visible. Kept short enough that
+// "last active" / time-spent tracking stays reasonably accurate.
+const HEARTBEAT_INTERVAL_MS = 30_000
 
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Learn", href: "/learn", icon: BookOpen },
   { label: "Search", href: "/search", icon: Search },
   { label: "Review", href: "/review", icon: CalendarClock },
   { label: "Roadmap", href: "/roadmap", icon: Map },
-  { label: "AI Teacher", href: "/chat", icon: GraduationCap },
   { label: "Progress", href: "/progress", icon: BarChart3 },
-  { label: "Contribute", href: "/contribute", icon: PenLine },
+  { label: "People", href: "/people", icon: Users2 },
+  { label: "Profile", href: "/profile", icon: User },
 ]
 
 const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Learn", href: "/learn", icon: BookOpen },
   { label: "Search", href: "/search", icon: Search },
   { label: "Progress", href: "/progress", icon: BarChart3 }
 ]
@@ -59,6 +61,7 @@ export default function DashboardLayout({
   const pathname = usePathname()
   const router = useRouter()
   const user = useAuthStore((state) => state.user)
+  const sessionId = useAuthStore((state) => state.sessionId)
   const clearAuth = useAuthStore((state) => state.clearAuth)
   const role = user?.role
 
@@ -66,7 +69,26 @@ export default function DashboardLayout({
   const toggleSidebar = useUIStore((state) => state.toggleSidebar)
   const focusMode = useUIStore((state) => state.focusMode)
 
+  // Activity heartbeat: while logged in and the tab is visible, periodically
+  // tell the backend "still here" (+ which lesson, if any) so admins can see
+  // login duration and per-lesson time-spent.
+  useEffect(() => {
+    if (!sessionId) return
+    const ping = () => {
+      if (document.visibilityState !== "visible") return
+      activityService.heartbeat(sessionId, useUIStore.getState().activeLessonId)
+    }
+    ping()
+    const interval = setInterval(ping, HEARTBEAT_INTERVAL_MS)
+    document.addEventListener("visibilitychange", ping)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener("visibilitychange", ping)
+    }
+  }, [sessionId])
+
   const handleLogout = () => {
+    if (sessionId) activityService.endSession(sessionId)
     clearAuth()
     router.push("/login")
   }
@@ -133,9 +155,18 @@ export default function DashboardLayout({
         {user ? (
           /* Logged-in user panel */
           <div className={`mt-auto py-4 mx-2 rounded-xl bg-[#26332c]/30 border border-[#3a4a40]/20 ${collapsed ? "px-2" : "px-4"}`}>
-            <div className={`flex items-center gap-3 ${collapsed ? "justify-center" : ""}`}>
-              <div className="w-10 h-10 rounded-full bg-[#115e4a]/20 flex items-center justify-center border border-primary/20 shrink-0">
-                <User className="w-5 h-5 text-primary" />
+            <Link
+              href="/profile"
+              title={collapsed ? "Profile" : undefined}
+              className={`flex items-center gap-3 rounded-lg -mx-1 px-1 py-1 hover:bg-[#233029] transition-colors ${collapsed ? "justify-center" : ""}`}
+            >
+              <div className="w-10 h-10 rounded-full bg-[#115e4a]/20 flex items-center justify-center border border-primary/20 shrink-0 overflow-hidden">
+                {user.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={user.avatar_url} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <User className="w-5 h-5 text-primary" />
+                )}
               </div>
               {!collapsed && (
                 <div className="min-w-0 flex-1">
@@ -145,7 +176,7 @@ export default function DashboardLayout({
                   <p className="font-body-sm text-on-surface-variant capitalize">{role || "user"}</p>
                 </div>
               )}
-            </div>
+            </Link>
             <button
               onClick={handleLogout}
               title="Sign out"
@@ -218,9 +249,18 @@ export default function DashboardLayout({
           <div className="flex items-center gap-3">
             {user ? (
               <>
-                <div className="w-8 h-8 rounded-full border border-primary/20 p-0.5 flex items-center justify-center bg-surface-container-high">
-                  <User className="w-3.5 h-3.5 text-primary" />
-                </div>
+                <Link
+                  href="/profile"
+                  title="Profile"
+                  className="w-8 h-8 rounded-full border border-primary/20 p-0.5 flex items-center justify-center bg-surface-container-high overflow-hidden hover:border-primary/50 transition-colors"
+                >
+                  {user.avatar_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={user.avatar_url} alt="" className="w-full h-full object-cover rounded-full" />
+                  ) : (
+                    <User className="w-3.5 h-3.5 text-primary" />
+                  )}
+                </Link>
                 <button
                   onClick={handleLogout}
                   title="Sign out"

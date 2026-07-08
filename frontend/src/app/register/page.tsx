@@ -9,6 +9,7 @@ import { useAuthStore } from "../../store/use-auth-store"
 export default function RegisterPage() {
   const router = useRouter()
   const setAuth = useAuthStore((s) => s.setAuth)
+  const setSessionId = useAuthStore((s) => s.setSessionId)
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -30,6 +31,7 @@ export default function RegisterPage() {
       await authService.register({ email, password, full_name: fullName })
       const tokens = await authService.login({ email, password })
       setAuth(tokens.access_token, tokens.refresh_token, null)
+      setSessionId(tokens.session_id || null)
       const profile = await authService.getProfile()
       setAuth(tokens.access_token, tokens.refresh_token, profile)
       router.push("/onboarding")

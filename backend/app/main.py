@@ -15,6 +15,7 @@ logger = logging.getLogger("Praxis924")
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.api.v1 import api_router
@@ -31,6 +32,9 @@ from app.models.content import (
 from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule  # noqa: F401 - create_all needs these
 from app.models.contributions import LessonContribution  # noqa: F401 - create_all needs this
 from app.models.challenge import LessonChallenge, ChallengeAttempt  # noqa: F401 - create_all needs these
+from app.models.activity import UserSession, LessonTimeSpent  # noqa: F401 - create_all needs these
+from app.models.follow import UserFollow  # noqa: F401 - create_all needs this
+from app.models.achievement import UserAchievement  # noqa: F401 - create_all needs this
 from app.core.seed import seed_admin
 
 # Construct the DBOS singleton and register the durable generation workflow + its
@@ -129,6 +133,10 @@ if settings.BACKEND_CORS_ORIGINS:
 
 # Register handlers
 register_exception_handlers(app)
+
+# Serve uploaded profile photos (persisted on the "uploads" Docker volume).
+os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
 
 # Include v1 Router Dispatcher
 app.include_router(api_router, prefix=settings.API_V1_STR)
