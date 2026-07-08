@@ -86,6 +86,46 @@ def get_or_generate_challenge(db: Session, item: ContentItem, challenge_id: UUID
     return challenge_repository.save_full_problem(db, row, problem)
 
 
+def regenerate_challenges(db: Session, item: ContentItem) -> list[LessonChallenge]:
+    """Admin-triggered fresh generation of the lesson's ENTIRE challenge list, discarding
+    the persisted set (and any learner attempts against it, via cascade). Use when the
+    existing questions are unsatisfactory — otherwise get_or_create_challenges already
+    serves the persisted set at no LLM cost."""
+    summaries = llm_service.generate_challenge_list(
+        title=item.title, topic=item.topic or "", source=_lesson_source(item),
+        level=getattr(item.level, "value", item.level) or "basic",
+        strict=True,
+    )
+    if not summaries:
+        raise ServiceUnavailableError(
+            "The AI provider is unavailable or out of quota — couldn't regenerate challenge "
+            "questions. The existing set was left untouched."
+        )
+    challenge_repository.delete_for_lesson(db, item.id)
+    return challenge_repository.create_many(db, item.id, summaries)
+
+
+def regenerate_challenge(db: Session, item: ContentItem, challenge_id: UUID) -> LessonChallenge:
+    """Admin-triggered fresh generation of ONE challenge's full problem, overwriting the
+    persisted version. Use when that specific problem is unsatisfactory."""
+    row = challenge_repository.get(db, challenge_id)
+    if not row or row.lesson_id != item.id:
+        raise ResourceNotFoundError("Challenge not found")
+
+    problem = llm_service.generate_coding_challenge(
+        title=item.title, topic=item.topic or "", source=_lesson_source(item),
+        level=getattr(item.level, "value", item.level) or "basic",
+        focus_title=row.title, focus_difficulty=row.difficulty, focus_hint=row.blurb,
+        strict=True,
+    )
+    if not problem:
+        raise ServiceUnavailableError(
+            "The AI provider is unavailable or out of quota — couldn't regenerate this "
+            "challenge. The existing version was left untouched."
+        )
+    return challenge_repository.save_full_problem(db, row, problem)
+
+
 def full_problem_text(row: LessonChallenge) -> str:
     """The complete problem as shown to the learner — what the grader must judge against."""
     parts = [f"# {row.title} ({row.difficulty})", row.description]

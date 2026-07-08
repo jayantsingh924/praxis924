@@ -15,8 +15,10 @@ from app.models.content import (
     ContentItem, GenerationRun,
 )
 from app.repositories.content_repository import content_repository
+from app.repositories.challenge_repository import challenge_repository
 from app.services.content_ingestion import ingest_source
 from app.services.llm_service import llm_service
+from app.services import challenge_service
 from app.services.content_generation import (
     create_syllabus, fill_lesson_gaps, LLMUnavailableError,
     revise_section_content, revise_lesson_content,
@@ -35,6 +37,7 @@ from app.schemas.content import (
     SectionUpdate, LessonSectionOut, ExerciseCreate, ExerciseUpdate, ExerciseOut,
     ExerciseReorderRequest, ReviseRequest, LessonReviseResult,
     RestructureRequest, RestructureProposal, RestructureApplyRequest, RestructureResult,
+    ChallengeSummaryOut, ChallengeOut,
 )
 
 router = APIRouter()
@@ -690,6 +693,81 @@ def fill_gaps(content_id: UUID, db: Session = Depends(get_db), _: User = Depends
         return fill_lesson_gaps(db, content_id)
     except LLMUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.get("/content/{content_id}/challenges", response_model=list[ChallengeSummaryOut])
+def list_challenges_admin(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """The lesson's coding-challenge questions for admin review (generated once, then
+    served from the DB, same as the learner-facing list — no per-user solve stats here)."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    rows = challenge_service.get_or_create_challenges(db, item)
+    return [
+        ChallengeSummaryOut(
+            id=row.id, title=row.title, difficulty=row.difficulty,
+            topics=row.topics or [], blurb=row.blurb or "",
+        )
+        for row in rows
+    ]
+
+
+@router.get("/content/{content_id}/challenges/{challenge_id}", response_model=ChallengeOut)
+def get_challenge_admin(
+    content_id: UUID, challenge_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """The full problem for one challenge, for admin review — generated + persisted on
+    first open, same cost model as the learner-facing endpoint."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    row = challenge_service.get_or_generate_challenge(db, item, challenge_id)
+    return ChallengeOut(
+        id=row.id, title=row.title, description=row.description,
+        starting_code=row.starting_code, difficulty=row.difficulty,
+        topics=row.topics or [], examples=row.examples or [],
+        constraints=row.constraints or [], hints=row.hints or [],
+        follow_up=row.follow_up,
+    )
+
+
+@router.post("/content/{content_id}/challenges/regenerate", response_model=list[ChallengeSummaryOut])
+def regenerate_challenges(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Discard the lesson's persisted challenge list and generate a fresh one — use when
+    the existing questions aren't satisfactory. WARNING: also deletes any learner attempts
+    recorded against the old questions (they cascade with their challenge)."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    rows = challenge_service.regenerate_challenges(db, item)
+    return [
+        ChallengeSummaryOut(
+            id=row.id, title=row.title, difficulty=row.difficulty,
+            topics=row.topics or [], blurb=row.blurb or "",
+        )
+        for row in rows
+    ]
+
+
+@router.post(
+    "/content/{content_id}/challenges/{challenge_id}/regenerate", response_model=ChallengeOut,
+)
+def regenerate_challenge(
+    content_id: UUID, challenge_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """Discard one challenge's persisted full problem and generate a fresh one, keeping
+    its place in the list — use when that specific problem isn't satisfactory."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    row = challenge_service.regenerate_challenge(db, item, challenge_id)
+    return ChallengeOut(
+        id=row.id, title=row.title, description=row.description,
+        starting_code=row.starting_code, difficulty=row.difficulty,
+        topics=row.topics or [], examples=row.examples or [],
+        constraints=row.constraints or [], hints=row.hints or [],
+        follow_up=row.follow_up,
+    )
 
 
 # ===================== Section / exercise editing =====================

@@ -13,11 +13,13 @@ import { LessonHeader } from "./_components/LessonHeader"
 import { LessonToc, TocEntry } from "./_components/LessonToc"
 import { SectionCard } from "./_components/SectionCard"
 import { ExercisesSection } from "./_components/ExercisesSection"
+import { ChallengesSection } from "./_components/ChallengesSection"
 import { CitationsPanel } from "./_components/CitationsPanel"
 import { RunHistory } from "./_components/RunHistory"
 
 const sectionAnchor = (id: string) => `section-${id}`
 const EXERCISES_ANCHOR = "exercises"
+const CHALLENGES_ANCHOR = "challenges"
 const CITATIONS_ANCHOR = "citations"
 
 export default function AdminLessonDetailPage() {
@@ -57,6 +59,7 @@ export default function AdminLessonDetailPage() {
       label: SECTION_LABELS[s.section_type] || s.section_type,
     }))
     if (lesson.exercises.length > 0) entries.push({ id: EXERCISES_ANCHOR, label: `Exercises (${lesson.exercises.length})` })
+    if (lesson.sections.length > 0) entries.push({ id: CHALLENGES_ANCHOR, label: "Coding Challenges" })
     if (lesson.citations.length > 0) entries.push({ id: CITATIONS_ANCHOR, label: `Sources (${lesson.citations.length})` })
     return entries
   }, [lesson])
@@ -221,6 +224,11 @@ export default function AdminLessonDetailPage() {
               onDelete={lessonState.removeExercise}
               onReorder={lessonState.reorderExercises}
             />
+          )}
+
+          {/* Coding challenges (persist-once; admin can regenerate the list or one question) */}
+          {lesson.sections.length > 0 && (
+            <ChallengesSection anchorId={CHALLENGES_ANCHOR} contentId={lesson.id} />
           )}
 
           {/* Source citations (RAG grounding provenance) */}

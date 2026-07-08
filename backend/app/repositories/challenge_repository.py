@@ -41,6 +41,11 @@ class ChallengeRepository:
             db.refresh(row)
         return rows
 
+    def delete_for_lesson(self, db: Session, lesson_id: UUID) -> None:
+        """Remove all persisted challenges for a lesson (and their attempts, via cascade)."""
+        db.query(LessonChallenge).filter(LessonChallenge.lesson_id == lesson_id).delete()
+        db.commit()
+
     def save_full_problem(self, db: Session, row: LessonChallenge, problem: dict) -> LessonChallenge:
         """Fill a summary row with its generated full problem (idempotent flip to is_generated)."""
         row.description = problem.get("description", "")

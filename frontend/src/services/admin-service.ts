@@ -129,6 +129,29 @@ export interface ArrangeResult {
   rationale?: string | null
 }
 
+export interface ChallengeSummary {
+  id: string
+  title: string
+  difficulty: string          // Easy | Medium | Hard
+  topics: string[]
+  blurb: string
+}
+
+export interface ChallengeExample {
+  input: string
+  output: string
+  explanation?: string | null
+}
+
+export interface ChallengeFull extends ChallengeSummary {
+  description: string
+  starting_code: string
+  examples: ChallengeExample[]
+  constraints: string[]
+  hints: string[]
+  follow_up?: string | null
+}
+
 export interface LessonReviseResult {
   revised: string[]        // section labels that were AI-revised
   failed: string[]         // labels that failed (provider hiccup) — retryable
@@ -277,6 +300,18 @@ export const adminService = {
     apiClient.post(`/admin/content/${id}/optimize`).then((r) => r.data),
   publishContent: (id: string): Promise<ContentItem> =>
     apiClient.post(`/admin/content/${id}/publish`).then((r) => r.data),
+
+  // ---------------- Coding challenges (persist-once, admin regenerate) ----------------
+  listChallenges: (id: string): Promise<ChallengeSummary[]> =>
+    apiClient.get(`/admin/content/${id}/challenges`, { timeout: 120000 }).then((r) => r.data),
+  getChallenge: (id: string, challengeId: string): Promise<ChallengeFull> =>
+    apiClient.get(`/admin/content/${id}/challenges/${challengeId}`, { timeout: 120000 }).then((r) => r.data),
+  regenerateChallenges: (id: string): Promise<ChallengeSummary[]> =>
+    apiClient.post(`/admin/content/${id}/challenges/regenerate`, {}, { timeout: 120000 }).then((r) => r.data),
+  regenerateChallenge: (id: string, challengeId: string): Promise<ChallengeFull> =>
+    apiClient
+      .post(`/admin/content/${id}/challenges/${challengeId}/regenerate`, {}, { timeout: 120000 })
+      .then((r) => r.data),
 
   // ---------------- Section / exercise editing ----------------
   updateSection: (sectionId: string, payload: { content?: string; score?: number }): Promise<LessonSection> =>
