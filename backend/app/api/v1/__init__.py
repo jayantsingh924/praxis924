@@ -10,6 +10,8 @@ from app.api.v1.content import router as content_router
 from app.api.v1.interview import router as interview_router
 from app.api.v1.progress import router as progress_router
 from app.api.v1.contributions import router as contributions_router
+from app.api.v1.activity import router as activity_router
+from app.api.v1.social import router as social_router
 
 api_router = APIRouter()
 api_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
@@ -23,3 +25,5 @@ api_router.include_router(content_router, prefix="/content", tags=["Content"])
 api_router.include_router(interview_router, prefix="/interview", tags=["Interview"])
 api_router.include_router(progress_router, prefix="/progress", tags=["Progress"])
 api_router.include_router(contributions_router, prefix="/contributions", tags=["Contributions"])
+api_router.include_router(activity_router, prefix="/activity", tags=["Activity"])
+api_router.include_router(social_router, prefix="/social", tags=["Social"])
