@@ -77,7 +77,7 @@ class ContentRepository:
         q = db.query(Framework).filter(Framework.technology_id == tech_id)
         if active_only:
             q = q.filter(Framework.is_active.is_(True))
-        return q.order_by(Framework.order_index, Framework.name).all()
+        return q.order_by(Framework.order_index, Framework.created_at).all()
 
     def get_framework(self, db: Session, fw_id: UUID) -> Optional[Framework]:
         return db.query(Framework).filter(Framework.id == fw_id).first()
@@ -124,7 +124,7 @@ class ContentRepository:
 
         leftovers = sorted(
             (i for i in items if i.id not in seen),
-            key=lambda i: (i.order_index, i.name),
+            key=lambda i: (i.order_index, i.created_at),
         )
         for item in leftovers:
             item.order_index = position
