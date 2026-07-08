@@ -84,6 +84,13 @@ export default function LessonViewerPage() {
     return () => setFocusMode(false)
   }, [setFocusMode])
 
+  // Attribute activity-heartbeat time-spent to this lesson while it's open.
+  const setActiveLessonId = useUIStore((state) => state.setActiveLessonId)
+  useEffect(() => {
+    setActiveLessonId(lessonId)
+    return () => setActiveLessonId(null)
+  }, [lessonId, setActiveLessonId])
+
   // Reading progress for the slim top bar (tracks the study-guide scroll container).
   const readRef = useRef<HTMLDivElement>(null)
   const [readProgress, setReadProgress] = useState(0)

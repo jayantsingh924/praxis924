@@ -81,6 +81,46 @@ export interface UserProgress {
   last_active: string | null
 }
 
+export interface LoginSession {
+  id: string
+  login_at: string
+  last_seen_at: string
+  ended_at: string | null
+  duration_seconds: number
+  ip_address: string | null
+  user_agent: string | null
+  is_online: boolean
+}
+
+export interface LessonTimeEntry {
+  lesson_id: string
+  title: string
+  total_seconds: number
+  last_heartbeat_at: string
+}
+
+export interface ActivityEvent {
+  type: "login" | "logout" | "lesson_completed" | "exercise_attempt"
+  at: string
+  label: string
+  meta?: { ip?: string | null } | null
+}
+
+export interface ActivityTotals {
+  session_count: number
+  total_login_seconds: number
+  avg_session_seconds: number
+  last_login_at: string | null
+  total_lesson_seconds: number
+}
+
+export interface UserActivity {
+  sessions: LoginSession[]
+  lesson_time: LessonTimeEntry[]
+  timeline: ActivityEvent[]
+  totals: ActivityTotals
+}
+
 export const adminUsersService = {
   list: (params: UserListParams = {}): Promise<UserListResponse> =>
     apiClient.get("/admin/users", { params }).then((r) => r.data),
@@ -90,6 +130,8 @@ export const adminUsersService = {
     apiClient.get(`/admin/users/${id}`).then((r) => r.data),
   progress: (id: string): Promise<UserProgress> =>
     apiClient.get(`/admin/users/${id}/progress`).then((r) => r.data),
+  activity: (id: string): Promise<UserActivity> =>
+    apiClient.get(`/admin/users/${id}/activity`).then((r) => r.data),
   create: (payload: CreateUserPayload): Promise<ManagedUser> =>
     apiClient.post("/admin/users", payload).then((r) => r.data),
   update: (id: string, payload: UpdateUserPayload): Promise<ManagedUser> =>

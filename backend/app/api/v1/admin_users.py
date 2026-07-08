@@ -1,9 +1,11 @@
 # Praxis924 — admin user-management API (list / create / edit / delete accounts).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+from datetime import datetime
 from uuid import UUID
 from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -12,6 +14,7 @@ from app.api.deps import require_admin
 from app.models.user import User, UserRole
 from app.models.progress import LessonProgress, ExerciseAttempt
 from app.models.content import ContentItem
+from app.models.activity import UserSession, LessonTimeSpent
 from app.repositories.user_repository import user_repository
 from app.repositories.progress_repository import progress_repository
 from app.schemas.user import (
@@ -156,6 +159,132 @@ def user_progress(
         "summary": summary,
         "recent_completions": recent_completions,
         "last_active": last_active,
+    }
+
+
+# A session with no heartbeat in this long is treated as "gone dark" rather
+# than genuinely still online, even if it was never explicitly logged out of.
+_ONLINE_WINDOW_SECONDS = 90
+
+
+@router.get("/{user_id}/activity")
+def user_activity(
+    user_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Full tracking report for one learner: login history (with duration and
+    IP), time spent per lesson, and a unified chronological activity timeline
+    (logins/logouts, lesson completions, exercise attempts)."""
+    user = user_repository.get(db, user_id)
+    if not user:
+        raise ResourceNotFoundError("User not found")
+
+    now = datetime.utcnow()
+
+    # Full session history (unbounded) so totals are correct however old the
+    # account is; the display list below is capped separately.
+    all_sessions = (
+        db.query(UserSession)
+        .filter(UserSession.user_id == user_id)
+        .order_by(UserSession.login_at.desc())
+        .all()
+    )
+    # duration_seconds comes from active_seconds (accumulated heartbeat-by-
+    # heartbeat, capped per step) rather than (last_seen_at - login_at) — the
+    # latter silently counts idle/backgrounded-tab gaps as active time the
+    # moment a later heartbeat arrives.
+    session_count = len(all_sessions)
+    total_login_seconds = sum(s.active_seconds for s in all_sessions)
+    avg_session_seconds = int(total_login_seconds / session_count) if session_count else 0
+    last_login_at = all_sessions[0].login_at if all_sessions else None
+
+    total_lesson_seconds = (
+        db.query(func.sum(LessonTimeSpent.total_seconds))
+        .filter(LessonTimeSpent.user_id == user_id)
+        .scalar()
+    ) or 0
+
+    sessions = all_sessions[:50]
+    sessions_out = [
+        {
+            "id": str(s.id),
+            "login_at": s.login_at,
+            "last_seen_at": s.last_seen_at,
+            "ended_at": s.ended_at,
+            "duration_seconds": s.active_seconds,
+            "ip_address": s.ip_address,
+            "user_agent": s.user_agent,
+            "is_online": s.ended_at is None and (now - s.last_seen_at).total_seconds() < _ONLINE_WINDOW_SECONDS,
+        }
+        for s in sessions
+    ]
+
+    lesson_time_rows = (
+        db.query(LessonTimeSpent, ContentItem.title)
+        .join(ContentItem, LessonTimeSpent.lesson_id == ContentItem.id)
+        .filter(LessonTimeSpent.user_id == user_id)
+        .order_by(LessonTimeSpent.total_seconds.desc())
+        .limit(50)
+        .all()
+    )
+    lesson_time_out = [
+        {
+            "lesson_id": str(lt.lesson_id),
+            "title": title,
+            "total_seconds": lt.total_seconds,
+            "last_heartbeat_at": lt.last_heartbeat_at,
+        }
+        for lt, title in lesson_time_rows
+    ]
+
+    # Unified timeline — merge distinct event kinds into one chronological feed.
+    events = []
+    for s in sessions:
+        events.append({"type": "login", "at": s.login_at, "label": "Logged in", "meta": {"ip": s.ip_address}})
+        if s.ended_at:
+            events.append({"type": "logout", "at": s.ended_at, "label": "Logged out", "meta": None})
+
+    completions = (
+        db.query(LessonProgress, ContentItem.title)
+        .join(ContentItem, LessonProgress.lesson_id == ContentItem.id)
+        .filter(LessonProgress.user_id == user_id, LessonProgress.completed.is_(True))
+        .order_by(LessonProgress.completed_at.desc())
+        .limit(50)
+        .all()
+    )
+    for lp, title in completions:
+        if lp.completed_at:
+            events.append({"type": "lesson_completed", "at": lp.completed_at, "label": f'Completed "{title}"', "meta": None})
+
+    attempts = (
+        db.query(ExerciseAttempt)
+        .filter(ExerciseAttempt.user_id == user_id)
+        .order_by(ExerciseAttempt.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    for a in attempts:
+        events.append({
+            "type": "exercise_attempt",
+            "at": a.created_at,
+            "label": "Answered an exercise correctly" if a.is_correct else "Answered an exercise incorrectly",
+            "meta": None,
+        })
+
+    events.sort(key=lambda e: e["at"], reverse=True)
+
+    return {
+        "sessions": sessions_out,
+        "lesson_time": lesson_time_out,
+        "timeline": events[:100],
+        "totals": {
+            "session_count": session_count,
+            "total_login_seconds": total_login_seconds,
+            "avg_session_seconds": avg_session_seconds,
+            "last_login_at": last_login_at,
+            "total_lesson_seconds": int(total_lesson_seconds),
+        },
     }
 
 

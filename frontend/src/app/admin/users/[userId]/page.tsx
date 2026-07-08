@@ -9,12 +9,32 @@ import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import {
   ArrowLeft, ShieldCheck, User as UserIcon, BookOpenCheck, Target, Flame,
-  CalendarDays, Trophy, Loader2, CircleCheck,
+  CalendarDays, Trophy, Loader2, CircleCheck, LogIn, LogOut, Clock, Circle,
+  Hourglass, History, Download,
 } from "lucide-react"
 import {
-  adminUsersService, ManagedUser, UserProgress,
+  adminUsersService, ManagedUser, UserProgress, UserActivity,
 } from "../../../../services/admin-users-service"
 import { extractError } from "../../../../services/admin-service"
+import { downloadUserActivityReport } from "../../../../utils/user-activity-report"
+import { parseUtc } from "../../../../utils/date"
+
+/** "3661" -> "1h 1m" ; "45" -> "45s" ; "125" -> "2m 5s" */
+function formatDuration(totalSeconds: number): string {
+  if (totalSeconds < 60) return `${totalSeconds}s`
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  if (hours > 0) return `${hours}h ${minutes}m`
+  return `${minutes}m ${seconds}s`
+}
+
+const TIMELINE_ICON: Record<UserActivity["timeline"][number]["type"], React.ReactNode> = {
+  login: <LogIn className="w-4 h-4 text-emerald-400" />,
+  logout: <LogOut className="w-4 h-4 text-on-surface-variant" />,
+  lesson_completed: <CircleCheck className="w-4 h-4 text-primary" />,
+  exercise_attempt: <Target className="w-4 h-4 text-amber-400" />,
+}
 
 export default function AdminUserDetailPage() {
   const params = useParams<{ userId: string }>()
@@ -23,6 +43,7 @@ export default function AdminUserDetailPage() {
 
   const [user, setUser] = useState<ManagedUser | null>(null)
   const [progress, setProgress] = useState<UserProgress | null>(null)
+  const [activity, setActivity] = useState<UserActivity | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -32,13 +53,15 @@ export default function AdminUserDetailPage() {
     const load = async () => {
       setLoading(true)
       try {
-        const [u, p] = await Promise.all([
+        const [u, p, a] = await Promise.all([
           adminUsersService.get(userId),
           adminUsersService.progress(userId),
+          adminUsersService.activity(userId),
         ])
         if (!active) return
         setUser(u)
         setProgress(p)
+        setActivity(a)
         setError(null)
       } catch (err) {
         if (active) setError(extractError(err, "Failed to load user"))
@@ -75,10 +98,17 @@ export default function AdminUserDetailPage() {
 
   return (
     <div className="space-y-8">
-      <div>
+      <div className="flex items-center justify-between gap-4">
         <Link href="/admin/users" className="inline-flex items-center gap-2 text-sm text-on-surface-variant hover:text-on-surface transition-colors">
           <ArrowLeft className="w-4 h-4" /> Back to users
         </Link>
+        <button
+          type="button"
+          onClick={() => downloadUserActivityReport(user, progress, activity)}
+          className="inline-flex items-center gap-2 bg-primary text-[#04261b] px-4 py-2 rounded-lg text-sm font-bold hover:opacity-90 active:scale-95 transition-all"
+        >
+          <Download className="w-4 h-4" /> Download report (PDF)
+        </button>
       </div>
 
       {/* Profile header */}
@@ -108,11 +138,11 @@ export default function AdminUserDetailPage() {
           </div>
         </div>
         <div className="text-xs text-on-surface-variant sm:text-right shrink-0 space-y-1">
-          <div>Joined {new Date(user.created_at).toLocaleDateString()}</div>
+          <div>Joined {parseUtc(user.created_at).toLocaleDateString()}</div>
           <div>
             Last active:{" "}
             {progress?.last_active
-              ? new Date(progress.last_active).toLocaleString()
+              ? parseUtc(progress.last_active).toLocaleString()
               : "never"}
           </div>
         </div>
@@ -164,7 +194,7 @@ export default function AdminUserDetailPage() {
                 <div className="flex-1 min-w-0">
                   <div className="text-sm text-on-surface truncate">{c.title}</div>
                   <div className="text-xs text-on-surface-variant">
-                    {c.completed_at ? new Date(c.completed_at).toLocaleString() : ""}
+                    {c.completed_at ? parseUtc(c.completed_at).toLocaleString() : ""}
                   </div>
                 </div>
                 {c.challenge_passed && (
@@ -178,6 +208,93 @@ export default function AdminUserDetailPage() {
         ) : (
           <div className="text-center py-10 text-on-surface-variant text-sm border border-dashed border-[#3a4a40]/30 rounded-xl">
             No lessons completed yet.
+          </div>
+        )}
+      </div>
+
+      {/* Login history */}
+      <div>
+        <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3">Login history</h2>
+        {activity && activity.sessions.length > 0 ? (
+          <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10">
+            {activity.sessions.map((s) => (
+              <div key={s.id} className="flex items-center gap-3 px-4 py-3 bg-[#18221d]/60">
+                {s.is_online ? (
+                  <Circle className="w-3 h-3 text-emerald-400 fill-emerald-400 shrink-0" />
+                ) : (
+                  <LogIn className="w-4 h-4 text-on-surface-variant shrink-0" />
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm text-on-surface">
+                    {parseUtc(s.login_at).toLocaleString()}
+                    {s.is_online && <span className="ml-2 text-[11px] text-emerald-400">Online now</span>}
+                  </div>
+                  <div className="text-xs text-on-surface-variant truncate">
+                    {s.ip_address || "IP unknown"}
+                    {s.user_agent ? ` · ${s.user_agent}` : ""}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-sm text-on-surface flex items-center gap-1 justify-end">
+                    <Clock className="w-3.5 h-3.5 text-on-surface-variant" /> {formatDuration(s.duration_seconds)}
+                  </div>
+                  <div className="text-[11px] text-on-surface-variant">
+                    {s.ended_at ? "logged out" : s.is_online ? "in progress" : "last seen " + parseUtc(s.last_seen_at).toLocaleTimeString()}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-10 text-on-surface-variant text-sm border border-dashed border-[#3a4a40]/30 rounded-xl">
+            No login history yet.
+          </div>
+        )}
+      </div>
+
+      {/* Time spent per lesson */}
+      <div>
+        <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3">Time spent per lesson</h2>
+        {activity && activity.lesson_time.length > 0 ? (
+          <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10">
+            {activity.lesson_time.map((lt) => (
+              <div key={lt.lesson_id} className="flex items-center gap-3 px-4 py-3 bg-[#18221d]/60">
+                <Hourglass className="w-4 h-4 text-primary shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm text-on-surface truncate">{lt.title}</div>
+                  <div className="text-xs text-on-surface-variant">
+                    Last viewed {parseUtc(lt.last_heartbeat_at).toLocaleString()}
+                  </div>
+                </div>
+                <div className="text-sm text-on-surface font-medium shrink-0">{formatDuration(lt.total_seconds)}</div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-10 text-on-surface-variant text-sm border border-dashed border-[#3a4a40]/30 rounded-xl">
+            No lesson time tracked yet.
+          </div>
+        )}
+      </div>
+
+      {/* Unified activity timeline */}
+      <div>
+        <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3 flex items-center gap-2">
+          <History className="w-4 h-4" /> Activity timeline
+        </h2>
+        {activity && activity.timeline.length > 0 ? (
+          <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10 max-h-[32rem] overflow-y-auto">
+            {activity.timeline.map((e, i) => (
+              <div key={`${e.type}-${e.at}-${i}`} className="flex items-center gap-3 px-4 py-2.5 bg-[#18221d]/60">
+                {TIMELINE_ICON[e.type]}
+                <div className="flex-1 min-w-0 text-sm text-on-surface truncate">{e.label}</div>
+                <div className="text-xs text-on-surface-variant shrink-0">{parseUtc(e.at).toLocaleString()}</div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-10 text-on-surface-variant text-sm border border-dashed border-[#3a4a40]/30 rounded-xl">
+            No activity recorded yet.
           </div>
         )}
       </div>
