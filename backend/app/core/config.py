@@ -75,7 +75,7 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:3000"
 
     # Profile photo uploads — local disk, served at /uploads/*.
-    UPLOAD_DIR: str = "/app/uploads"
+    UPLOAD_DIR: str = "uploads"
     MAX_AVATAR_BYTES: int = 2 * 1024 * 1024  # 2 MB
 
     model_config = SettingsConfigDict(
