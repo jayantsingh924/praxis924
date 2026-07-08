@@ -11,7 +11,11 @@ from app.core.config import settings
 
 logger = logging.getLogger("Praxis924.LLM")
 
-_MAX_RETRIES = 4
+_MAX_RETRIES = 2
+# Per-attempt socket timeout for sync chat calls. Kept short so a hung/overloaded
+# provider fails over quickly instead of eating the whole request's time budget
+# (nginx's proxy_read_timeout is the hard ceiling for the full _chat() failover chain).
+_REQUEST_TIMEOUT = 25
 # Client errors that won't resolve by retrying (auth, billing, missing model).
 _NON_RETRYABLE_STATUS = {400, 401, 402, 403, 404}
 
@@ -103,7 +107,7 @@ class LLMService:
         for attempt in range(1, _MAX_RETRIES + 1):
             req = urllib.request.Request(url, data=body, headers=headers, method="POST")
             try:
-                with urllib.request.urlopen(req, timeout=120) as response:
+                with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as response:
                     res_data = json.loads(response.read().decode("utf-8"))
                     return res_data["choices"][0]["message"]["content"]
             except urllib.error.HTTPError as e:
@@ -158,7 +162,7 @@ class LLMService:
         for attempt in range(1, _MAX_RETRIES + 1):
             req = urllib.request.Request(url, data=body, headers=headers, method="POST")
             try:
-                with urllib.request.urlopen(req, timeout=120) as response:
+                with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as response:
                     res_data = json.loads(response.read().decode("utf-8"))
                     return res_data["choices"][0]["message"]["content"]
             except urllib.error.HTTPError as e:
@@ -212,7 +216,7 @@ class LLMService:
         for attempt in range(1, max_attempts + 1):
             req = urllib.request.Request(url, data=body, headers=headers, method="POST")
             try:
-                with urllib.request.urlopen(req, timeout=120) as response:
+                with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as response:
                     res_data = json.loads(response.read().decode("utf-8"))
                     return res_data["choices"][0]["message"]["content"]
             except urllib.error.HTTPError as e:

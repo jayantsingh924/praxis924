@@ -438,9 +438,11 @@ class GenerationRunOut(BaseModel):
     lesson_id: UUID
     workflow_id: Optional[str] = None
     status: GenerationRunStatus
+    kind: str = "generate"
     attempt: int
     chunks_used: int
     error: Optional[str] = None
+    result_summary: Optional[str] = None
     queued_at: Optional[datetime] = None
     started_at: Optional[datetime] = None
     finished_at: Optional[datetime] = None

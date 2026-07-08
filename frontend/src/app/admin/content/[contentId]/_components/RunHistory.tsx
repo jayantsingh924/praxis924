@@ -15,6 +15,12 @@ const RUN_STATUS: Record<string, { cls: string; Icon: typeof CheckCircle2; spin?
   failed: { cls: "text-red-300 bg-red-500/15", Icon: XCircle },
 }
 
+const RUN_KIND_LABEL: Record<string, string> = {
+  generate: "Generate",
+  fill_gaps: "Fill gaps",
+  revise: "Revise",
+}
+
 function fmtDuration(start?: string | null, end?: string | null): string | null {
   if (!start || !end) return null
   const ms = new Date(end).getTime() - new Date(start).getTime()
@@ -42,7 +48,7 @@ export function RunHistory({ runs }: { runs: GenerationRun[] }) {
             return (
               <div key={run.id} className="bg-[#18221d] border border-[#3a4a40]/20 rounded-lg px-3 py-2 text-xs">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-on-surface-variant">Attempt {run.attempt}</span>
+                  <span className="text-on-surface-variant">{RUN_KIND_LABEL[run.kind] || run.kind} · Attempt {run.attempt}</span>
                   <span className={`inline-flex items-center gap-1 uppercase tracking-wider px-1.5 py-0.5 rounded ${meta.cls}`}>
                     <Icon className={`w-3 h-3 ${meta.spin ? "animate-spin" : ""}`} />
                     {run.status}
@@ -51,6 +57,7 @@ export function RunHistory({ runs }: { runs: GenerationRun[] }) {
                   {run.chunks_used > 0 && <span className="text-on-surface-variant">· {run.chunks_used} source chunk(s)</span>}
                   {when && <span className="text-on-surface-variant/60 ml-auto">{when}</span>}
                 </div>
+                {run.result_summary && <p className="mt-1 text-on-surface-variant/90 break-words">{run.result_summary}</p>}
                 {run.error && <p className="mt-1 text-red-300/90 break-words">{run.error}</p>}
               </div>
             )

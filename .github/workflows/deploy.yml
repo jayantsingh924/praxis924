@@ -65,6 +65,10 @@ jobs:
             # so this is safe; do not hand-edit tracked files on the server.
             git reset --hard origin/main
 
+            echo "==> Checking volume identity before touching containers"
+            chmod +x scripts/check_volume_identity.sh
+            sudo bash scripts/check_volume_identity.sh --non-interactive
+
             echo "==> Building and starting containers"
             sudo docker rm -f praxis924_db praxis924_redis praxis924_backend praxis924_frontend || true
             sudo docker compose up -d --build --remove-orphans
@@ -82,6 +86,9 @@ jobs:
               fi
               sleep 6
             done
+
+            echo "==> Checking migration state before touching the schema"
+            sudo docker compose exec -T backend python -m app.scripts.preflight_migration_check
 
             echo "==> Running database migrations (Alembic)"
             sudo docker compose exec -T backend alembic upgrade head

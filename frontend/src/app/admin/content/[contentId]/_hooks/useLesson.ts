@@ -77,16 +77,18 @@ export function useLesson(contentId: string) {
     }
   }, [contentId, load])
 
-  /** Token-frugal regenerate: fills only missing/empty parts. Returns the summary message. */
+  /** Token-frugal regenerate: fills only missing/empty parts. Runs as a durable DBOS
+   * workflow — returns immediately; the existing "generating" poll picks up completion
+   * and the outcome lands in `runs[0].result_summary`. */
   const fillGaps = useCallback(async (): Promise<string | null> => {
     setBusy("fill")
     setError(null)
     try {
-      const res = await adminService.fillGaps(contentId)
+      await adminService.fillGaps(contentId)
       await load()
-      return res.message
+      return "Fill-gaps started — this page updates automatically when it finishes."
     } catch (err) {
-      setError(extractError(err, "Could not fill gaps"))
+      setError(extractError(err, "Could not start fill-gaps"))
       return null
     } finally {
       setBusy(null)
@@ -162,16 +164,18 @@ export function useLesson(contentId: string) {
     }
   }, [])
 
-  /** AI-revise every generated section with one instruction. Returns the summary message. */
+  /** AI-revise every generated section with one instruction. Runs as a durable DBOS
+   * workflow — returns immediately; the existing "generating" poll picks up completion
+   * and the outcome lands in `runs[0].result_summary`. */
   const reviseLesson = useCallback(async (instruction: string): Promise<string | null> => {
     setBusy("revise")
     setError(null)
     try {
-      const res = await adminService.reviseLesson(contentId, instruction)
+      await adminService.reviseLesson(contentId, instruction)
       await load()
-      return res.message
+      return "Revision started — this page updates automatically when it finishes."
     } catch (err) {
-      setError(extractError(err, "AI revision failed — the lesson was left unchanged"))
+      setError(extractError(err, "Could not start AI revision"))
       return null
     } finally {
       setBusy(null)

@@ -25,7 +25,7 @@ from app.services.llm_service import llm_service
 from app.services.datasource_service import retrieve_chunks, framework_has_data
 from app.services.content_generation import (
     SECTION_PLAN, EXERCISE_PLAN, SCORE_THRESHOLD, MAX_IMPROVE_ROUNDS,
-    MAX_SOURCE_CHARS, LLMUnavailableError,
+    MAX_SOURCE_CHARS, LLMUnavailableError, _build_source,
 )
 
 logger = logging.getLogger("Praxis924.Generation")
@@ -264,9 +264,281 @@ def generate_lesson_workflow(content_id: str, run_id: str) -> None:
         raise
 
 
+# ======================== Fill-gaps: steps + workflow ========================
+@DBOS.step()
+def _fill_gaps_plan_step(content_id: str) -> dict:
+    """Diff the lesson against SECTION_PLAN/EXERCISE_PLAN to find what's missing."""
+    db = SessionLocal()
+    try:
+        lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
+        if not lesson:
+            raise ValueError(f"Lesson {content_id} not found")
+
+        by_type = {}
+        for s in lesson.sections:
+            by_type.setdefault(s.section_type, s)
+        missing_sections = [
+            {"order": order, "section_type": stype.value, "label": label, "instructions": instr}
+            for order, (stype, label, instr) in enumerate(SECTION_PLAN)
+            if not (by_type.get(stype) and (by_type[stype].content or "").strip())
+        ]
+
+        ex_counts = {}
+        for e in lesson.exercises:
+            ex_counts[e.exercise_type] = ex_counts.get(e.exercise_type, 0) + 1
+        missing_ex = [
+            {"kind": k.value, "label": l, "count": c}
+            for (k, l, c) in EXERCISE_PLAN if ex_counts.get(k, 0) == 0
+        ]
+
+        kept = [
+            label for (stype, label, _instr) in SECTION_PLAN
+            if by_type.get(stype) and (by_type[stype].content or "").strip()
+        ]
+        source = _build_source(db, lesson) if (missing_sections or missing_ex) else ""
+        return {
+            "title": lesson.title, "topic": lesson.topic or "", "source": source,
+            "missing_sections": missing_sections, "missing_ex": missing_ex, "kept": kept,
+            "existing_exercise_count": len(lesson.exercises),
+        }
+    finally:
+        db.close()
+
+
+@DBOS.step()
+def _persist_fill_section_step(
+    content_id: str, section_type: str, content: str, score: int, rounds: int, order_index: int,
+) -> None:
+    """Idempotent upsert of ONE section — unlike _persist_sections_step, never
+    touches the lesson's other (already-complete) sections."""
+    db = SessionLocal()
+    try:
+        lid = UUID(content_id)
+        stype = SectionType(section_type)
+        existing = (
+            db.query(LessonSection)
+            .filter(LessonSection.lesson_id == lid, LessonSection.section_type == stype)
+            .first()
+        )
+        if existing:
+            existing.content, existing.score, existing.rounds = content, score, rounds
+            db.add(existing)
+        else:
+            db.add(LessonSection(
+                lesson_id=lid, section_type=stype, content=content,
+                score=score, rounds=rounds, order_index=order_index,
+            ))
+        db.commit()
+    finally:
+        db.close()
+
+
+@DBOS.step()
+def _persist_fill_exercises_step(content_id: str, kind: str, title: str, items: list, start_order: int) -> int:
+    """Append new exercises (never replaces existing ones). Returns the count added."""
+    db = SessionLocal()
+    try:
+        lid = UUID(content_id)
+        order = start_order
+        added = 0
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            q, sol = str(item.get("question") or ""), str(item.get("solution") or "")
+            # Skip dev/quota-fallback placeholders so an outage never injects junk exercises.
+            if sol.startswith("Configure HF_TOKEN") or q.startswith(f"[{title}]"):
+                continue
+            options = item.get("options")
+            db.add(Exercise(
+                lesson_id=lid, exercise_type=ExerciseType(kind),
+                question=q.strip() or "Untitled question",
+                options=json.dumps(options) if isinstance(options, list) and options else None,
+                answer=(str(item["answer"]) if item.get("answer") is not None else None),
+                solution=(str(item["solution"]) if item.get("solution") is not None else None),
+                order_index=order,
+            ))
+            order += 1
+            added += 1
+        db.commit()
+        return added
+    finally:
+        db.close()
+
+
+@DBOS.step()
+def _finish_fill_gaps_step(content_id: str, run_id: str, sections_added: list, exercises_added: int, kept: list) -> None:
+    db = SessionLocal()
+    try:
+        now = datetime.utcnow()
+        lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
+        if lesson:
+            lesson.generation_status = GenerationStatus.generated
+            lesson.generation_error = None
+            db.add(lesson)
+        summary = (
+            f"Filled {len(sections_added)} section(s) and added {exercises_added} exercise(s); "
+            f"kept {len(kept)} existing section(s)."
+            if (sections_added or exercises_added)
+            else "Lesson already complete — nothing to regenerate (0 tokens used)."
+        )
+        db.query(GenerationRun).filter(GenerationRun.id == UUID(run_id)).update({
+            GenerationRun.status: GenerationRunStatus.generated,
+            GenerationRun.finished_at: now,
+            GenerationRun.result_summary: summary,
+        })
+        db.commit()
+        logger.info("Lesson %s fill-gaps: %s", content_id, summary)
+    finally:
+        db.close()
+
+
+@DBOS.workflow()
+def fill_gaps_workflow(content_id: str, run_id: str) -> None:
+    """Durable, token-frugal regenerate: only the missing/empty sections and
+    exercise kinds. Existing content is never touched."""
+    try:
+        _start_run_step(content_id, run_id)
+        plan = _fill_gaps_plan_step(content_id)
+        title, topic, source = plan["title"], plan["topic"], plan["source"]
+
+        sections_added = []
+        for m in plan["missing_sections"]:
+            label = m["label"]
+            content = _gen_section_step(label, m["instructions"], title, topic, source)
+            score = _score_section_step(label, content)
+            rounds = 0
+            while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
+                rounds += 1
+                content = _improve_section_step(label, content, source, score)
+                score = _score_section_step(label, content)
+            _persist_fill_section_step(content_id, m["section_type"], content, score, rounds, m["order"])
+            sections_added.append(label)
+
+        exercises_added = 0
+        next_order = plan["existing_exercise_count"]
+        for m in plan["missing_ex"]:
+            items = _gen_exercises_step(m["kind"], m["label"], title, topic, source, m["count"])
+            added = _persist_fill_exercises_step(content_id, m["kind"], title, items, next_order)
+            next_order += added
+            exercises_added += added
+
+        _finish_fill_gaps_step(content_id, run_id, sections_added, exercises_added, plan["kept"])
+    except Exception as exc:  # noqa: BLE001 - record failure, then surface to DBOS
+        logger.exception("Fill-gaps failed for %s: %s", content_id, exc)
+        _fail_run_step(content_id, run_id, str(exc))
+        raise
+
+
+# ========================== Revise: steps + workflow ==========================
+@DBOS.step()
+def _revise_plan_step(content_id: str) -> dict:
+    db = SessionLocal()
+    try:
+        lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
+        if not lesson:
+            raise ValueError(f"Lesson {content_id} not found")
+        sections = [s for s in lesson.sections if (s.content or "").strip()]
+        if not sections:
+            raise ValueError("This lesson has no generated sections to revise")
+        source = _build_source(db, lesson)
+        labels = {stype: lbl for stype, lbl, _instr in SECTION_PLAN}
+        section_list = [
+            {
+                "id": str(s.id), "label": labels.get(s.section_type, s.section_type.value),
+                "content": s.content,
+            }
+            for s in sections
+        ]
+        return {"title": lesson.title, "topic": lesson.topic or "", "source": source, "sections": section_list}
+    finally:
+        db.close()
+
+
+@DBOS.step(retries_allowed=False)
+def _revise_section_step(label: str, content: str, instruction: str, title: str, topic: str, source: str):
+    """Returns revised text, or None if the provider is unavailable — the workflow
+    treats that as a skip (partial-failure friendly), not an abort."""
+    return llm_service.revise_section(
+        section_label=label, content=content, instruction=instruction, title=title, topic=topic, source=source,
+    )
+
+
+@DBOS.step()
+def _persist_revised_section_step(section_id: str, content: str, score: int) -> None:
+    """Committed per-section so a mid-run provider outage doesn't lose earlier work."""
+    db = SessionLocal()
+    try:
+        section = db.query(LessonSection).filter(LessonSection.id == UUID(section_id)).first()
+        if section:
+            section.content = content
+            section.score = score
+            db.add(section)
+            db.commit()
+    finally:
+        db.close()
+
+
+@DBOS.step()
+def _finish_revise_step(content_id: str, run_id: str, revised: list, failed: list) -> None:
+    db = SessionLocal()
+    try:
+        now = datetime.utcnow()
+        lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
+        if lesson:
+            lesson.generation_status = GenerationStatus.generated
+            if revised:
+                lesson.version = (lesson.version or 1) + 1
+            db.add(lesson)
+        summary = (
+            f"Revised {len(revised)} section(s)"
+            + (f"; {len(failed)} failed (provider hiccup — retry for those)" if failed else "")
+            + "."
+        )
+        db.query(GenerationRun).filter(GenerationRun.id == UUID(run_id)).update({
+            GenerationRun.status: GenerationRunStatus.generated,
+            GenerationRun.finished_at: now,
+            GenerationRun.result_summary: summary,
+        })
+        db.commit()
+        logger.info("Lesson %s revised: %s", content_id, summary)
+    finally:
+        db.close()
+
+
+@DBOS.workflow()
+def revise_lesson_workflow(content_id: str, run_id: str, instruction: str) -> None:
+    """AI-revise every non-empty section with one instruction. Partial-failure
+    friendly: sections revised before a provider outage are kept."""
+    try:
+        _start_run_step(content_id, run_id)
+        plan = _revise_plan_step(content_id)
+        title, topic, source = plan["title"], plan["topic"], plan["source"]
+
+        revised, failed = [], []
+        for s in plan["sections"]:
+            new_content = _revise_section_step(s["label"], s["content"], instruction, title, topic, source)
+            if new_content is None:
+                failed.append(s["label"])
+                continue
+            score = _score_section_step(s["label"], new_content)
+            _persist_revised_section_step(s["id"], new_content, score)
+            revised.append(s["label"])
+
+        if not revised:
+            raise LLMUnavailableError(
+                "The AI provider is unavailable (or no provider is configured) — nothing was changed."
+            )
+
+        _finish_revise_step(content_id, run_id, revised, failed)
+    except Exception as exc:  # noqa: BLE001 - record failure, then surface to DBOS
+        logger.exception("Lesson revise failed for %s: %s", content_id, exc)
+        _fail_run_step(content_id, run_id, str(exc))
+        raise
+
+
 # ============================== Enqueue helpers ==============================
-def enqueue_lesson_generation(db, lesson) -> GenerationRun:
-    """Create a queued GenerationRun and durably enqueue its workflow. The DBOS
+def _enqueue_run(db, lesson, *, kind: str, workflow_fn, extra_args: tuple = ()) -> GenerationRun:
+    """Create a queued GenerationRun and durably enqueue a workflow. The DBOS
     workflow id is set equal to the run id for clean correlation + idempotency."""
     attempt = (
         db.query(GenerationRun).filter(GenerationRun.lesson_id == lesson.id).count() + 1
@@ -275,6 +547,7 @@ def enqueue_lesson_generation(db, lesson) -> GenerationRun:
         lesson_id=lesson.id,
         framework_id=lesson.framework_id,
         status=GenerationRunStatus.queued,
+        kind=kind,
         attempt=attempt,
     )
     db.add(run)
@@ -288,14 +561,14 @@ def enqueue_lesson_generation(db, lesson) -> GenerationRun:
     run_id = str(run.id)
     try:
         with SetWorkflowID(run_id):
-            generation_queue.enqueue(generate_lesson_workflow, str(lesson.id), run_id)
+            generation_queue.enqueue(workflow_fn, str(lesson.id), run_id, *extra_args)
     except Exception as exc:
         # Enqueue failed (DBOS not launched / DB hiccup): without this rollback the
         # lesson stays "generating" forever with no workflow, and the status guard
         # on the generate endpoints blocks every retry.
         db.rollback()
         lesson.generation_status = GenerationStatus.failed
-        lesson.generation_error = f"Could not enqueue generation: {exc}"[:1000]
+        lesson.generation_error = f"Could not enqueue {kind}: {exc}"[:1000]
         run.status = GenerationRunStatus.failed
         run.error = str(exc)[:1000]
         db.add(lesson)
@@ -308,3 +581,15 @@ def enqueue_lesson_generation(db, lesson) -> GenerationRun:
     db.commit()
     db.refresh(run)
     return run
+
+
+def enqueue_lesson_generation(db, lesson) -> GenerationRun:
+    return _enqueue_run(db, lesson, kind="generate", workflow_fn=generate_lesson_workflow)
+
+
+def enqueue_fill_gaps(db, lesson) -> GenerationRun:
+    return _enqueue_run(db, lesson, kind="fill_gaps", workflow_fn=fill_gaps_workflow)
+
+
+def enqueue_lesson_revise(db, lesson, instruction: str) -> GenerationRun:
+    return _enqueue_run(db, lesson, kind="revise", workflow_fn=revise_lesson_workflow, extra_args=(instruction,))

@@ -167,6 +167,13 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
   `docker compose exec backend alembic upgrade head`. Existing DBs are stamped at `0001_baseline`
   (`alembic stamp head` once). Config: `backend/alembic.ini`, env: `backend/migrations/env.py`
   (uses the app engine + `Base.metadata`). This replaces the old "reset the DB for any schema change" rule.
+  **If a DB is unstamped or its stamp doesn't match its real schema** (`alembic upgrade head`
+  crashing with `DuplicateColumn`/`UndefinedTable` instead of a clean no-op), don't guess — see
+  `docs/13_sre_troubleshooting_playbook.md`, Play 5 for the stamp-vs-migrate recovery procedure.
+  CI (`ci.yml`) and CD (`deploy.yml`) both guard against this: CI's migration-drift check
+  (`scripts/check_migration_drift.sh`) fails a PR if a model changed without a matching
+  migration; CD's pre-flight (`app/scripts/preflight_migration_check.py`) aborts before running
+  migrations against an unstamped production database instead of crashing mid-deploy.
 - **pgvector**: db image is `pgvector/pgvector:pg16`; the `vector` extension is created in
   `main.py` lifespan before `create_all`. The embedding column dim is fixed at `settings.EMBED_DIM`.
 - **Token/quota limits are the usual failure, not bugs.** Free tiers run out (HF 402, Gemini 429

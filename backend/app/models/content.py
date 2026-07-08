@@ -192,9 +192,12 @@ class GenerationRun(Base):
     )
     workflow_id = Column(String(255), nullable=True, index=True)   # DBOS workflow UUID
     status = Column(Enum(GenerationRunStatus), nullable=False, default=GenerationRunStatus.queued, index=True)
+    # "generate" (full pipeline), "fill_gaps" (missing parts only), "revise" (AI-revise every section).
+    kind = Column(String(20), nullable=False, default="generate")
     attempt = Column(Integer, nullable=False, default=1)
     chunks_used = Column(Integer, nullable=False, default=0)        # grounding chunks retrieved
     error = Column(Text, nullable=True)
+    result_summary = Column(Text, nullable=True)  # human-readable outcome for fill_gaps/revise runs
 
     queued_at = Column(DateTime, default=datetime.utcnow)
     started_at = Column(DateTime, nullable=True)

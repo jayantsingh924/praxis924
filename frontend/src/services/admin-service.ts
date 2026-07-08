@@ -104,9 +104,11 @@ export interface GenerationRun {
   lesson_id: string
   workflow_id?: string | null   // DBOS durable-workflow id (correlation/traceability)
   status: GenerationRunStatus
+  kind: "generate" | "fill_gaps" | "revise"
   attempt: number
   chunks_used: number
   error?: string | null
+  result_summary?: string | null
   queued_at?: string | null
   started_at?: string | null
   finished_at?: string | null
@@ -151,12 +153,6 @@ export interface ChallengeFull extends ChallengeSummary {
   constraints: string[]
   hints: string[]
   follow_up?: string | null
-}
-
-export interface LessonReviseResult {
-  revised: string[]        // section labels that were AI-revised
-  failed: string[]         // labels that failed (provider hiccup) — retryable
-  message: string
 }
 
 // -------- Feedback-driven syllabus restructure --------
@@ -271,7 +267,9 @@ export const adminService = {
     apiClient.get(`/admin/content/${id}/full`).then((r) => r.data),
   generateContent: (id: string): Promise<ContentItem> =>
     apiClient.post(`/admin/content/${id}/generate`).then((r) => r.data),
-  fillGaps: (id: string): Promise<{ filled: boolean; sections_added: string[]; exercises_added: number; skipped: string[]; message: string }> =>
+  // Runs as a durable DBOS workflow — returns immediately (generation_status "generating");
+  // poll listRuns/getContentFull for the outcome (result_summary on the latest run).
+  fillGaps: (id: string): Promise<ContentItem> =>
     apiClient.post(`/admin/content/${id}/fill-gaps`).then((r) => r.data),
   listRuns: (id: string): Promise<GenerationRun[]> =>
     apiClient.get(`/admin/content/${id}/runs`).then((r) => r.data),
@@ -321,10 +319,10 @@ export const adminService = {
     apiClient
       .post(`/admin/content/sections/${sectionId}/revise`, { instruction }, { timeout: 180000 })
       .then((r) => r.data),
-  reviseLesson: (contentId: string, instruction: string): Promise<LessonReviseResult> =>
-    apiClient
-      .post(`/admin/content/${contentId}/revise`, { instruction }, { timeout: 600000 })
-      .then((r) => r.data),
+  // Runs as a durable DBOS workflow — returns immediately (generation_status "generating");
+  // poll listRuns/getContentFull for the outcome (result_summary on the latest run).
+  reviseLesson: (contentId: string, instruction: string): Promise<ContentItem> =>
+    apiClient.post(`/admin/content/${contentId}/revise`, { instruction }).then((r) => r.data),
   createExercise: (contentId: string, payload: ExerciseInput): Promise<Exercise> =>
     apiClient.post(`/admin/content/${contentId}/exercises`, payload).then((r) => r.data),
   updateExercise: (exerciseId: string, payload: Partial<ExerciseInput>): Promise<Exercise> =>

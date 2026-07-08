@@ -20,11 +20,13 @@ from app.services.content_ingestion import ingest_source
 from app.services.llm_service import llm_service
 from app.services import challenge_service
 from app.services.content_generation import (
-    create_syllabus, fill_lesson_gaps, LLMUnavailableError,
-    revise_section_content, revise_lesson_content,
+    create_syllabus, LLMUnavailableError,
+    revise_section_content,
     propose_syllabus_restructure, apply_syllabus_restructure,
 )
-from app.services.generation_workflow import enqueue_lesson_generation
+from app.services.generation_workflow import (
+    enqueue_lesson_generation, enqueue_fill_gaps, enqueue_lesson_revise,
+)
 from app.services.datasource_service import index_data_source
 from app.services.pool_service import (
     build_pool_zip, import_pool, scan_pool_dir, default_pool_dir, POOL_DIRNAME,
@@ -35,7 +37,7 @@ from app.schemas.content import (
     ContentCreate, ContentUpdate, ContentOut, ContentSummaryOut, LessonDetailOut,
     SyllabusRequest, DataSourceOut, GenerationRunOut, ReorderRequest, ArrangeResponse,
     SectionUpdate, LessonSectionOut, ExerciseCreate, ExerciseUpdate, ExerciseOut,
-    ExerciseReorderRequest, ReviseRequest, LessonReviseResult,
+    ExerciseReorderRequest, ReviseRequest,
     RestructureRequest, RestructureProposal, RestructureApplyRequest, RestructureResult,
     ChallengeSummaryOut, ChallengeOut,
 )
@@ -677,22 +679,34 @@ def publish_content(content_id: UUID, db: Session = Depends(get_db), _: User = D
     return content_repository.update_content(db, item, {"status": ContentStatus.published})
 
 
-@router.post("/content/{content_id}/fill-gaps")
+@router.post("/content/{content_id}/fill-gaps", response_model=ContentOut, status_code=status.HTTP_202_ACCEPTED)
 def fill_gaps(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
-    """Token-frugal regenerate: synchronously generate ONLY the missing/empty sections
-    and exercise kinds (0 LLM calls if the lesson is already complete). Returns a summary
-    of what was filled vs kept."""
+    """Token-frugal regenerate, run as a durable DBOS workflow: generate ONLY the
+    missing/empty sections and exercise kinds (0 LLM calls if already complete).
+    Poll GET /content/{id} (generation_status) or GET /content/{id}/runs for the
+    outcome — the run's result_summary reports what was filled vs kept."""
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
-    if item.generation_status == GenerationStatus.generating:
-        # A DBOS workflow is mid-run and rewrites the same sections/exercises —
-        # running fill-gaps concurrently would duplicate or clobber its output.
+
+    # Atomic claim — see generate_content's comment for why this must be a
+    # conditional UPDATE rather than a plain read-check.
+    claimed = (
+        db.query(ContentItem)
+        .filter(
+            ContentItem.id == content_id,
+            ContentItem.generation_status != GenerationStatus.generating,
+        )
+        .update({ContentItem.generation_status: GenerationStatus.generating}, synchronize_session=False)
+    )
+    db.commit()
+    if not claimed:
         raise ValidationError("Generation is in progress for this lesson — wait for it to finish")
-    try:
-        return fill_lesson_gaps(db, content_id)
-    except LLMUnavailableError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+    db.refresh(item)
+
+    enqueue_fill_gaps(db, item)
+    db.refresh(item)
+    return item
 
 
 @router.get("/content/{content_id}/challenges", response_model=list[ChallengeSummaryOut])
@@ -801,19 +815,38 @@ def revise_section(
         raise HTTPException(status_code=503, detail=str(exc))
 
 
-@router.post("/content/{content_id}/revise", response_model=LessonReviseResult)
+@router.post("/content/{content_id}/revise", response_model=ContentOut, status_code=status.HTTP_202_ACCEPTED)
 def revise_lesson(
     content_id: UUID,
     payload: ReviseRequest,
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ):
-    """AI-revise EVERY generated section of the lesson with one instruction.
-    Partial-failure friendly: reports which sections were revised vs failed."""
-    try:
-        return revise_lesson_content(db, content_id, payload.instruction.strip())
-    except LLMUnavailableError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+    """AI-revise EVERY generated section of the lesson with one instruction, run as
+    a durable DBOS workflow (partial-failure friendly — sections revised before a
+    provider outage are kept). Poll GET /content/{id}/runs for the outcome."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    if not any((s.content or "").strip() for s in item.sections):
+        raise ValidationError("This lesson has no generated sections to revise")
+
+    claimed = (
+        db.query(ContentItem)
+        .filter(
+            ContentItem.id == content_id,
+            ContentItem.generation_status != GenerationStatus.generating,
+        )
+        .update({ContentItem.generation_status: GenerationStatus.generating}, synchronize_session=False)
+    )
+    db.commit()
+    if not claimed:
+        raise ValidationError("Generation is in progress for this lesson — wait for it to finish")
+    db.refresh(item)
+
+    enqueue_lesson_revise(db, item, payload.instruction.strip())
+    db.refresh(item)
+    return item
 
 
 @router.post(
