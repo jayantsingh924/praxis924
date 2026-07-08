@@ -126,5 +126,8 @@ services:
 
 volumes:
   pgdata:
+    name: praxis924_pgdata
   redisdata:
+    name: praxis924_redisdata
   uploads:
+    name: praxis924_uploads
