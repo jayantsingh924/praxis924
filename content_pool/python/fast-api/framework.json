@@ -1,5 +1,0 @@
-{
-  "name": "FastAPI",
-  "slug": "fast-api",
-  "description": "Build high-performance, type-safe Python web APIs with FastAPI — from routing and Pydantic validation to dependency injection, async, and authentication."
-}

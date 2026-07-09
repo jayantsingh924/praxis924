@@ -1,7 +1,0 @@
-[
-  {
-    "id": "TC001",
-    "title": "get_health_liveness_probe",
-    "description": "Verify that the GET /health endpoint returns a 200 status with a JSON body indicating the service is healthy and includes the version number."
-  }
-]
