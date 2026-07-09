@@ -21,7 +21,7 @@ _MAX_RETRIES = 2
 # Per-attempt socket timeout for sync chat calls. Kept short so a hung/overloaded
 # provider fails over quickly instead of eating the whole request's time budget
 # (nginx's proxy_read_timeout is the hard ceiling for the full _chat() failover chain).
-_REQUEST_TIMEOUT = 25
+_REQUEST_TIMEOUT = 90
 # Client errors that won't resolve by retrying (auth, billing, missing model).
 _NON_RETRYABLE_STATUS = {400, 401, 402, 403, 404}
 
