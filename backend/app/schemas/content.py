@@ -8,7 +8,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 from app.models.content import (
     ContentStatus, LessonLevel, GenerationStatus, SectionType, ExerciseType,
-    DataSourceStatus, GenerationRunStatus,
+    DataSourceStatus, GenerationRunStatus, LearningLevel, DifficultyLevel,
+    LearningPathType,
 )
 
 
@@ -49,11 +50,20 @@ class FrameworkBase(BaseModel):
     description: Optional[str] = None
     learning_outcome: Optional[str] = None
     order_index: int = 0
+    learning_level: LearningLevel = LearningLevel.Foundation
+    display_order: int = 1
+    difficulty: Optional[DifficultyLevel] = None
+    path_type: Optional[LearningPathType] = None
+    estimated_duration: Optional[str] = None
+    icon: Optional[str] = None
     is_active: bool = True
 
 
 class FrameworkCreate(FrameworkBase):
     slug: Optional[str] = None
+    # Override the base default so an omitted value survives `exclude_none=True`
+    # as None, letting the repository auto-place it at the end of its level.
+    display_order: Optional[int] = None
 
 
 class FrameworkUpdate(BaseModel):
@@ -62,6 +72,12 @@ class FrameworkUpdate(BaseModel):
     description: Optional[str] = None
     learning_outcome: Optional[str] = None
     order_index: Optional[int] = None
+    learning_level: Optional[LearningLevel] = None
+    display_order: Optional[int] = None
+    difficulty: Optional[DifficultyLevel] = None
+    path_type: Optional[LearningPathType] = None
+    estimated_duration: Optional[str] = None
+    icon: Optional[str] = None
     is_active: Optional[bool] = None
 
 
@@ -73,6 +89,63 @@ class FrameworkOut(FrameworkBase):
 
     class Config:
         from_attributes = True
+
+
+# ------------------------ AI curriculum generation ------------------------
+class FrameworkMetadataRequest(BaseModel):
+    """A short goal string used to draft a single learning path's metadata."""
+    goal: str = Field(..., min_length=1)
+
+
+class FrameworkMetadataDraft(BaseModel):
+    """An AI-drafted (not yet persisted) learning path's metadata. The admin
+    reviews/edits this before it is sent to the existing create/update-framework
+    endpoints — no Framework row is created by the generation call itself."""
+    name: Optional[str] = None
+    description: Optional[str] = None
+    learning_outcome: Optional[str] = None
+    estimated_duration: Optional[str] = None
+    difficulty: Optional[DifficultyLevel] = None
+    path_type: Optional[LearningPathType] = None
+    icon: Optional[str] = None
+    display_order: Optional[int] = None
+
+
+class CurriculumRequest(BaseModel):
+    """A goal profile used to draft a full multi-path roadmap for a technology."""
+    target_role: str = Field(..., min_length=1)
+    experience_level: Optional[str] = None
+    target_duration: Optional[str] = None
+    target_audience: Optional[str] = None
+    current_experience: Optional[str] = None
+    learning_goal: Optional[str] = None
+    learning_style: Optional[str] = None
+
+
+class CurriculumPathDraft(FrameworkMetadataDraft):
+    """One AI-drafted path within a proposed roadmap."""
+    learning_level: Optional[LearningLevel] = None
+
+
+class CurriculumDraftResponse(BaseModel):
+    """An AI-proposed multi-path roadmap (not yet persisted) for admin review."""
+    paths: list[CurriculumPathDraft]
+
+
+class CurriculumGapsRequest(BaseModel):
+    """The already-drafted roadmap to self-critique for missing prerequisite topics."""
+    target_role: str = Field(..., min_length=1)
+    paths: list[CurriculumPathDraft]
+
+
+class CurriculumGapsResponse(BaseModel):
+    """AI-suggested additional paths (missing prerequisites) for the admin to
+    optionally append to the draft roadmap before creating anything, plus an
+    optional full revised roadmap when the AI reviewer merged overly narrow
+    paths into broader ones. `revised_paths` empty means "no merge needed" —
+    it never means "replace the draft with nothing"."""
+    suggestions: list[CurriculumPathDraft]
+    revised_paths: list[CurriculumPathDraft] = []
 
 
 # ---------------------------- Content Item ----------------------------

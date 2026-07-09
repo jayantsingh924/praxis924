@@ -10,6 +10,7 @@ from app.core.security import create_email_verify_token
 from app.core.exceptions import ValidationError
 from app.api.deps import get_current_user
 from app.models.user import User
+from app.repositories.user_repository import user_repository
 from app.schemas.user import UserOut, UserUpdate, EmailVerifyConfirm
 from app.services.email_service import send_verification_email
 
@@ -33,11 +34,28 @@ def update_my_profile(
     # be written and blow up with an IntegrityError (500). None of these fields
     # legitimately accept null via this endpoint.
     update_data = profile_in.model_dump(exclude_unset=True, exclude_none=True)
+
+    new_email = update_data.pop("email", None)
+    email_changed = new_email is not None and new_email != current_user.email
+    if email_changed:
+        existing = user_repository.get_by_email(db, new_email)
+        if existing and existing.id != current_user.id:
+            raise ValidationError("That email is already in use by another account.")
+        current_user.email = new_email
+        # A changed address is unverified until proven otherwise — the old
+        # verification (if any) no longer means anything for this address.
+        current_user.email_verified = False
+
     for key, value in update_data.items():
         setattr(current_user, key, value)
     db.add(current_user)
     db.commit()
     db.refresh(current_user)
+
+    if email_changed:
+        token = create_email_verify_token(current_user.id, current_user.email)
+        send_verification_email(current_user.email, token)
+
     return current_user
 
 

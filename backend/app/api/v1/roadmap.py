@@ -8,6 +8,7 @@ from app.models.user import User
 from app.models.content import Technology, Framework, ContentItem, ContentStatus
 from app.models.progress import LessonProgress
 from app.services.llm_service import llm_service
+from app.repositories.content_repository import LEARNING_LEVEL_ORDER
 
 router = APIRouter()
 logger = logging.getLogger("Praxis924.Roadmap")
@@ -149,18 +150,26 @@ def _create_fallback_roadmap(role: str, experience: str, skills: str) -> list:
 # ── Roadmap built from the real curriculum (content pool) ────────────────────
 
 def _published_lessons_for_track(db: Session, track_slug: str) -> list[ContentItem]:
-    """All published lessons for a technology slug, in curriculum order."""
+    """All published lessons for a technology slug, in curriculum order — Frameworks
+    ordered the same way `content_repository.list_frameworks` orders them
+    (learning_level, then display_order, then created_at as a tiebreaker), not by
+    the vestigial `order_index` column, which the admin UI's "Arrange Order" no
+    longer writes."""
     if not track_slug:
         return []
-    return (
-        db.query(ContentItem)
+    rows = (
+        db.query(ContentItem, Framework)
         .join(Framework, ContentItem.framework_id == Framework.id)
         .join(Technology, Framework.technology_id == Technology.id)
         .filter(Technology.slug == track_slug)
         .filter(ContentItem.status == ContentStatus.published)
-        .order_by(Framework.order_index, ContentItem.order_index)
         .all()
     )
+    rows.sort(key=lambda r: (
+        LEARNING_LEVEL_ORDER.get(r[1].learning_level, 99), r[1].display_order, r[1].created_at,
+        r[0].order_index,
+    ))
+    return [item for item, _framework in rows]
 
 
 # Goal-aware end-of-week checkpoint tasks (no lesson; routed by `action`).

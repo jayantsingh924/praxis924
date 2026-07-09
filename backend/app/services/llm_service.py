@@ -8,6 +8,12 @@ import urllib.error
 import json
 import re
 from app.core.config import settings
+from app.models.content import DifficultyLevel, LearningPathType, LearningLevel
+from app.prompts.curriculum_designer import CURRICULUM_DESIGNER
+from app.prompts.learning_path_designer import LEARNING_PATH_DESIGNER
+from app.prompts.curriculum_gap_reviewer import CURRICULUM_GAP_REVIEWER
+from app.prompts.curriculum_granularity_reviewer import CURRICULUM_GRANULARITY_REVIEWER
+from app.prompts.syllabus_designer import SYLLABUS_DESIGNER
 
 logger = logging.getLogger("Praxis924.LLM")
 
@@ -312,13 +318,25 @@ class LLMService:
         logger.error("All LLM providers failed (chain tried: %s).", ", ".join(chain))
         return None
 
-    def _run_llm(self, system_prompt: str, user_message: str, *, temperature: float = 0.5):
+    def _run_llm(self, system_prompt: str, user_message: str, *, temperature: float = 0.5, max_tokens: int = 2048):
         """Run a single-turn completion. Returns text or None."""
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_message},
         ]
-        return self._chat(messages, temperature=temperature)
+        return self._chat(messages, temperature=temperature, max_tokens=max_tokens)
+
+    def _run_prompt(self, spec, **template_kwargs):
+        """Run a named `PromptSpec` and log its identity (name, version, provider,
+        output length) alongside the call — the minimal "which prompt produced this"
+        trail needed before any real usage-metrics/tracing system exists."""
+        user = spec.render_user(**template_kwargs)
+        out = self._run_llm(spec.system_prompt, user, temperature=spec.temperature, max_tokens=spec.max_tokens)
+        logger.info(
+            "LLM prompt=%s version=%s provider=%s output_chars=%s",
+            spec.name, spec.version, self.provider, len(out) if out else 0,
+        )
+        return out
 
     @staticmethod
     def _safe_json_list(text):
@@ -336,6 +354,32 @@ class LLMService:
         if isinstance(data, dict):
             return [data]
         return []
+
+    @staticmethod
+    def _safe_json_dict(text):
+        """Same fence-stripping/parsing as `_safe_json_list`, but for a single JSON
+        object response. Returns {} on failure or if the parsed value is a list."""
+        if not text:
+            return {}
+        t = text.strip()
+        t = re.sub(r"^```(json)?", "", t).strip()
+        t = re.sub(r"```$", "", t).strip()
+        try:
+            data = json.loads(t)
+        except Exception:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    @staticmethod
+    def _coerce_enum_value(value, enum_cls):
+        """Case-insensitive match of an AI-suggested string against an enum's values.
+        Returns the enum's string value on match, else None (never raises)."""
+        if not value or not isinstance(value, str):
+            return None
+        for member in enum_cls:
+            if member.value.lower() == value.strip().lower():
+                return member.value
+        return None
 
     # ============================== Chat ==============================
     def chat_response(self, system_prompt: str, user_message: str, history_messages: list) -> str:
@@ -612,24 +656,195 @@ class LLMService:
             ]
         if not self.available:
             return _fallback()
-        system = (
-            "You are an expert curriculum designer for a developer skill-practice platform. "
-            "Design a coherent course that takes a learner from basics to advanced. "
-            "Respond as STRICT JSON only — no markdown, no commentary."
+        out = self._run_prompt(
+            SYLLABUS_DESIGNER,
+            subject=subject, technology=technology or "-", framework=framework or "-", notes=notes or "-",
         )
-        user = (
-            f"Subject: {subject}\n"
-            f"Technology: {technology or '-'}\n"
-            f"Framework/Library: {framework or '-'}\n"
-            f"Guidance: {notes or '-'}\n\n"
-            "Design an ordered course outline. Return a JSON array of 8 to 20 lessons, ordered "
-            "from basics to advanced. Each item must have keys: "
-            '"title" (string, the lesson name), "topic" (short string), '
-            '"level" (one of "basic", "intermediate", "advanced").'
-        )
-        out = self._run_llm(system, user, temperature=0.4)
         parsed = self._safe_json_list(out)
         return parsed or _fallback()
+
+    def generate_framework_metadata(self, *, goal: str, technology: str, learning_level: str | None) -> dict:
+        """Draft a Learning Path's metadata from a short goal string. Returns a dict
+        with name, description, learning_outcome, estimated_duration, difficulty,
+        path_type, icon, display_order. Never raises — falls back to a deterministic
+        placeholder draft when no provider is configured or the LLM output is unusable."""
+        def _fallback():
+            return {
+                "name": goal.strip() or "New Learning Path",
+                "description": (
+                    "Configure an LLM provider for AI-generated curriculum. "
+                    f"This is a placeholder learning path for: {goal.strip() or 'your goal'}."
+                ),
+                "learning_outcome": None,
+                "estimated_duration": None,
+                "difficulty": None,
+                "path_type": None,
+                "icon": None,
+                "display_order": None,
+            }
+        if not self.available:
+            return _fallback()
+        out = self._run_prompt(
+            LEARNING_PATH_DESIGNER,
+            goal=goal, technology=technology or "-", learning_level=learning_level or "-",
+        )
+        parsed = self._safe_json_dict(out)
+        if not parsed:
+            return _fallback()
+        parsed["difficulty"] = self._coerce_enum_value(parsed.get("difficulty"), DifficultyLevel)
+        parsed["path_type"] = self._coerce_enum_value(parsed.get("path_type"), LearningPathType)
+        return parsed
+
+    def generate_curriculum_roadmap(
+        self,
+        *,
+        technology: str,
+        target_role: str,
+        experience_level: str,
+        target_duration: str,
+        target_audience: str = "",
+        current_experience: str = "",
+        learning_goal: str = "",
+        learning_style: str = "",
+    ) -> list[dict]:
+        """Design a full multi-path roadmap for a technology from a goal profile.
+        Returns a list of path dicts (same shape as `generate_framework_metadata`'s
+        output, plus `learning_level`). Never raises — falls back to a small generic
+        starter roadmap when no provider is configured or the LLM output is unusable."""
+        def _fallback():
+            return [
+                {
+                    "name": f"{technology} Fundamentals",
+                    "description": (
+                        "Configure an LLM provider for AI-generated curriculum. "
+                        f"This is a placeholder starter roadmap for {technology or 'this technology'}."
+                    ),
+                    "learning_outcome": None,
+                    "estimated_duration": None,
+                    "difficulty": None,
+                    "path_type": None,
+                    "icon": None,
+                    "display_order": None,
+                    "learning_level": LearningLevel.Foundation.value,
+                },
+                {
+                    "name": f"Core {technology}",
+                    "description": "Configure an LLM provider for AI-generated curriculum.",
+                    "learning_outcome": None,
+                    "estimated_duration": None,
+                    "difficulty": None,
+                    "path_type": None,
+                    "icon": None,
+                    "display_order": None,
+                    "learning_level": LearningLevel.Intermediate.value,
+                },
+                {
+                    "name": f"Advanced {technology}",
+                    "description": "Configure an LLM provider for AI-generated curriculum.",
+                    "learning_outcome": None,
+                    "estimated_duration": None,
+                    "difficulty": None,
+                    "path_type": None,
+                    "icon": None,
+                    "display_order": None,
+                    "learning_level": LearningLevel.Professional.value,
+                },
+            ]
+        if not self.available:
+            return _fallback()
+        out = self._run_prompt(
+            CURRICULUM_DESIGNER,
+            technology=technology,
+            target_role=target_role or "-",
+            target_audience=target_audience or "-",
+            current_experience=current_experience or experience_level or "-",
+            learning_goal=learning_goal or "-",
+            target_duration=target_duration or "-",
+            learning_style=learning_style or "-",
+        )
+        envelope = self._safe_json_dict(out)
+        parsed = envelope.get("roadmap") if isinstance(envelope.get("roadmap"), list) else None
+        if not parsed:
+            return _fallback()
+        result = self._map_roadmap_paths(parsed)
+        return result or _fallback()
+
+    def _map_roadmap_paths(self, raw_paths: list) -> list[dict]:
+        """Normalize a list of raw LLM roadmap-path dicts (using the prompt-facing
+        keys `duration`/`type`/`learning_outcomes`) onto the stable draft shape
+        (`estimated_duration`/`path_type`/`learning_outcome`) shared by every
+        curriculum-generation prompt's output."""
+        result = []
+        for path in raw_paths:
+            if not isinstance(path, dict):
+                continue
+            outcomes = path.get("learning_outcomes")
+            learning_outcome = (
+                "; ".join(o for o in outcomes if isinstance(o, str))
+                if isinstance(outcomes, list) and outcomes
+                else path.get("learning_outcome")
+            )
+            result.append({
+                "name": path.get("name"),
+                "description": path.get("description"),
+                "learning_outcome": learning_outcome,
+                "estimated_duration": path.get("duration") or path.get("estimated_duration"),
+                "difficulty": self._coerce_enum_value(path.get("difficulty"), DifficultyLevel),
+                "path_type": self._coerce_enum_value(path.get("type") or path.get("path_type"), LearningPathType),
+                "icon": path.get("icon"),
+                "display_order": path.get("display_order"),
+                "learning_level": self._coerce_enum_value(path.get("learning_level"), LearningLevel),
+            })
+        return result
+
+    def suggest_curriculum_gaps(self, *, technology: str, target_role: str, paths: list[dict]) -> list[dict]:
+        """Self-critique an already-drafted roadmap for missing prerequisite topics.
+        `paths` is the current draft (list of {name, learning_level, ...} dicts).
+        Returns a list of suggested additional path dicts (same shape as
+        `generate_curriculum_roadmap`'s output) to optionally append — never
+        removes or reorders the admin's existing draft. Never raises — returns an
+        empty list when no provider is configured or the LLM output is unusable."""
+        if not self.available or not paths:
+            return []
+        path_lines = "\n".join(
+            f"- [{p.get('learning_level', '-')}] {p.get('name', 'Untitled')}: {p.get('description', '') or '-'}"
+            for p in paths
+            if isinstance(p, dict)
+        )
+        out = self._run_prompt(
+            CURRICULUM_GAP_REVIEWER, technology=technology, target_role=target_role or "-", path_lines=path_lines,
+        )
+        parsed = self._safe_json_list(out)
+        for suggestion in parsed:
+            if not isinstance(suggestion, dict):
+                continue
+            suggestion["difficulty"] = self._coerce_enum_value(suggestion.get("difficulty"), DifficultyLevel)
+            suggestion["path_type"] = self._coerce_enum_value(suggestion.get("path_type"), LearningPathType)
+            suggestion["learning_level"] = self._coerce_enum_value(suggestion.get("learning_level"), LearningLevel)
+        return [s for s in parsed if isinstance(s, dict)]
+
+    def review_curriculum_granularity(self, *, technology: str, target_role: str, paths: list[dict]) -> list[dict]:
+        """Self-review an already-drafted roadmap for paths too narrow to justify a
+        full course (e.g. a path just for "Pointers"), merging them into broader
+        paths. `paths` is the current draft. Returns the FULL revised roadmap when
+        a merge is warranted, or an empty list when no merge is needed (or no
+        provider is configured) — an empty list always means "leave the draft as
+        is", never "replace it with nothing"."""
+        if not self.available or not paths:
+            return []
+        path_lines = "\n".join(
+            f"- [{p.get('learning_level', '-')}] {p.get('name', 'Untitled')}: {p.get('description', '') or '-'}"
+            for p in paths
+            if isinstance(p, dict)
+        )
+        out = self._run_prompt(
+            CURRICULUM_GRANULARITY_REVIEWER, technology=technology, target_role=target_role or "-", path_lines=path_lines,
+        )
+        envelope = self._safe_json_dict(out)
+        raw = envelope.get("roadmap") if isinstance(envelope.get("roadmap"), list) else None
+        if not raw:
+            return []
+        return self._map_roadmap_paths(raw)
 
     def arrange_lessons(self, *, subject: str, lessons: list) -> dict:
         """Reorder EXISTING lessons into the best basics→advanced learning sequence.

@@ -1,5 +1,5 @@
 /*
- * Praxis924 — admin: Frameworks for a technology.
+ * Praxis924 — admin: Learning Paths for a technology.
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
 "use client"
@@ -8,7 +8,40 @@ import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Plus, ChevronRight, ArrowLeft, Library, Edit, Trash2, X, ArrowUp, ArrowDown, Move } from "lucide-react"
-import { adminService, extractError, Framework, Technology } from "../../../../services/admin-service"
+import { adminService, extractError, Framework, Technology, CurriculumPathDraft } from "../../../../services/admin-service"
+
+type LearningLevel = "Foundation" | "Intermediate" | "Professional"
+type Difficulty = "Beginner" | "Intermediate" | "Advanced"
+type PathType = "core_language" | "framework" | "library" | "tool" | "platform" | "certification"
+
+const LEVEL_HELP: Record<LearningLevel, string> = {
+  Foundation: "Basic concepts for beginners.",
+  Intermediate: "Build practical skills.",
+  Professional: "Real-world engineering.",
+}
+
+// Caps by grapheme count (Array.from splits on code points), not UTF-16 length —
+// the native `maxlength` attribute miscounts multi-unit emoji and can silently
+// block OS emoji-picker insertion (e.g. Win+.) even under the limit.
+const capIcon = (value: string) => Array.from(value).slice(0, 4).join("")
+
+const PATH_TYPE_LABELS: Record<PathType, string> = {
+  core_language: "Core Language",
+  framework: "Framework",
+  library: "Library",
+  tool: "Tool",
+  platform: "Platform",
+  certification: "Certification",
+}
+
+const EXAMPLE_ROLES = [
+  "AI Engineer",
+  "Backend Developer",
+  "Embedded Engineer",
+  "Data Scientist",
+  "Full Stack Developer",
+  "DevOps Engineer",
+]
 
 export default function AdminFrameworksPage() {
   const router = useRouter()
@@ -22,7 +55,14 @@ export default function AdminFrameworksPage() {
 
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
+  const [learningLevel, setLearningLevel] = useState<LearningLevel>("Foundation")
+  const [displayOrderStr, setDisplayOrderStr] = useState("")
+  const [icon, setIcon] = useState("")
+  const [estimatedDuration, setEstimatedDuration] = useState("")
+  const [difficulty, setDifficulty] = useState<Difficulty | "">("")
+  const [pathType, setPathType] = useState<PathType | "">("")
   const [saving, setSaving] = useState(false)
+  const [generatingMetadata, setGeneratingMetadata] = useState(false)
 
   // Technology edit/delete states
   const [editingTech, setEditingTech] = useState<boolean>(false)
@@ -31,10 +71,16 @@ export default function AdminFrameworksPage() {
   const [updatingTech, setUpdatingTech] = useState(false)
   const [deletingTech, setDeletingTech] = useState(false)
 
-  // Framework edit/delete states
+  // Framework (Learning Path) edit/delete states
   const [editingFw, setEditingFw] = useState<Framework | null>(null)
   const [editFwName, setEditFwName] = useState("")
   const [editFwDesc, setEditFwDesc] = useState("")
+  const [editFwLevel, setEditFwLevel] = useState<LearningLevel>("Foundation")
+  const [editFwOrderStr, setEditFwOrderStr] = useState("")
+  const [editFwIcon, setEditFwIcon] = useState("")
+  const [editFwDuration, setEditFwDuration] = useState("")
+  const [editFwDifficulty, setEditFwDifficulty] = useState<Difficulty | "">("")
+  const [editFwPathType, setEditFwPathType] = useState<PathType | "">("")
   const [updatingFw, setUpdatingFw] = useState(false)
   const [deletingFw, setDeletingFw] = useState<Framework | null>(null)
 
@@ -42,6 +88,23 @@ export default function AdminFrameworksPage() {
   const [isReordering, setIsReordering] = useState(false)
   const [orderItems, setOrderItems] = useState<Framework[]>([])
   const [savingOrder, setSavingOrder] = useState(false)
+
+  // AI curriculum generation states
+  const [showCurriculumModal, setShowCurriculumModal] = useState(false)
+  const [targetRole, setTargetRole] = useState("")
+  const [experienceLevel, setExperienceLevel] = useState("")
+  const [targetDuration, setTargetDuration] = useState("")
+  const [targetAudience, setTargetAudience] = useState("")
+  const [currentExperience, setCurrentExperience] = useState("")
+  const [learningGoal, setLearningGoal] = useState("")
+  const [learningStyle, setLearningStyle] = useState("")
+  const [generatingCurriculum, setGeneratingCurriculum] = useState(false)
+  const [curriculumDrafts, setCurriculumDrafts] = useState<(CurriculumPathDraft & { _key: string })[] | null>(null)
+  const [confirmingCurriculum, setConfirmingCurriculum] = useState(false)
+  const [checkingGaps, setCheckingGaps] = useState(false)
+  const [gapsNotice, setGapsNotice] = useState<string | null>(null)
+  const [hasCheckedGaps, setHasCheckedGaps] = useState(false)
+  const [showSkipReviewConfirm, setShowSkipReviewConfirm] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -54,7 +117,7 @@ export default function AdminFrameworksPage() {
       setItems(fws)
       setError(null)
     } catch (err) {
-      setError(extractError(err, "Failed to load frameworks"))
+      setError(extractError(err, "Failed to load learning paths"))
     } finally {
       setLoading(false)
     }
@@ -73,14 +136,63 @@ export default function AdminFrameworksPage() {
       await adminService.createFramework(techId, {
         name: name.trim(),
         description: description.trim() || undefined,
-      })
+        learning_level: learningLevel,
+        display_order: displayOrderStr.trim() ? parseInt(displayOrderStr.trim(), 10) : undefined,
+        icon: icon.trim() || undefined,
+        estimated_duration: estimatedDuration.trim() || undefined,
+        difficulty: difficulty || undefined,
+        path_type: pathType || undefined,
+      } as any)
       setName("")
       setDescription("")
+      setLearningLevel("Foundation")
+      setDisplayOrderStr("")
+      setIcon("")
+      setEstimatedDuration("")
+      setDifficulty("")
+      setPathType("")
       await load()
     } catch (err) {
-      setError(extractError(err, "Failed to create framework"))
+      setError(extractError(err, "Failed to create learning path"))
     } finally {
       setSaving(false)
+    }
+  }
+
+  // AI-assist: create a bare framework from just the name/level, draft its
+  // metadata, then open it in the existing Edit modal for the admin to
+  // review/edit before saving — no new modal, reuses handleStartEditFw/handleUpdateFw.
+  const handleGenerateWithAI = async () => {
+    if (!name.trim()) return
+    setGeneratingMetadata(true)
+    try {
+      const created = await adminService.createFramework(techId, {
+        name: name.trim(),
+        learning_level: learningLevel,
+      } as any)
+      const draft = await adminService.generateFrameworkMetadata(created.id, name.trim())
+      setName("")
+      setLearningLevel("Foundation")
+      setDisplayOrderStr("")
+      setIcon("")
+      setEstimatedDuration("")
+      setDifficulty("")
+      setPathType("")
+      setDescription("")
+      await load()
+      // Only layer defined draft fields onto the created row — a null/undefined
+      // draft field (e.g. display_order) must not clobber the real persisted value.
+      const merged: Framework = { ...created }
+      for (const [key, value] of Object.entries(draft)) {
+        if (value !== null && value !== undefined) {
+          (merged as any)[key] = value
+        }
+      }
+      handleStartEditFw(merged)
+    } catch (err) {
+      setError(extractError(err, "Failed to generate learning path with AI"))
+    } finally {
+      setGeneratingMetadata(false)
     }
   }
 
@@ -121,11 +233,17 @@ export default function AdminFrameworksPage() {
     }
   }
 
-  // Framework handlers
+  // Framework (Learning Path) handlers
   const handleStartEditFw = (fw: Framework) => {
     setEditingFw(fw)
     setEditFwName(fw.name)
     setEditFwDesc(fw.description || "")
+    setEditFwLevel(fw.learning_level || "Foundation")
+    setEditFwOrderStr(fw.display_order ? String(fw.display_order) : "1")
+    setEditFwIcon(fw.icon || "")
+    setEditFwDuration(fw.estimated_duration || "")
+    setEditFwDifficulty(fw.difficulty || "")
+    setEditFwPathType(fw.path_type || "")
   }
 
   const handleUpdateFw = async (e: React.FormEvent) => {
@@ -136,11 +254,17 @@ export default function AdminFrameworksPage() {
       await adminService.updateFramework(editingFw.id, {
         name: editFwName.trim(),
         description: editFwDesc.trim() || null,
-      })
+        learning_level: editFwLevel,
+        display_order: editFwOrderStr.trim() ? parseInt(editFwOrderStr.trim(), 10) : 1,
+        icon: editFwIcon.trim() || null,
+        estimated_duration: editFwDuration.trim() || null,
+        difficulty: editFwDifficulty || null,
+        path_type: editFwPathType || null,
+      } as any)
       setEditingFw(null)
       await load()
     } catch (err) {
-      setError(extractError(err, "Failed to update framework"))
+      setError(extractError(err, "Failed to update learning path"))
     } finally {
       setUpdatingFw(false)
     }
@@ -153,7 +277,7 @@ export default function AdminFrameworksPage() {
       setDeletingFw(null)
       await load()
     } catch (err) {
-      setError(extractError(err, "Failed to delete framework"))
+      setError(extractError(err, "Failed to delete learning path"))
     }
   }
 
@@ -180,11 +304,134 @@ export default function AdminFrameworksPage() {
       setIsReordering(false)
       await load()
     } catch (err) {
-      setError(extractError(err, "Failed to save framework order"))
+      setError(extractError(err, "Failed to save learning path order"))
     } finally {
       setSavingOrder(false)
     }
   }
+
+  // AI curriculum generation handlers
+  const handleOpenCurriculumModal = () => {
+    setTargetRole("")
+    setExperienceLevel("")
+    setTargetDuration("")
+    setTargetAudience("")
+    setCurrentExperience("")
+    setLearningGoal("")
+    setLearningStyle("")
+    setCurriculumDrafts(null)
+    setGapsNotice(null)
+    setHasCheckedGaps(false)
+    setShowCurriculumModal(true)
+  }
+
+  const handlePickExampleRole = (role: string) => {
+    setTargetRole(role)
+  }
+
+  const handleGenerateCurriculum = async () => {
+    if (!targetRole.trim()) return
+    setGeneratingCurriculum(true)
+    try {
+      const result = await adminService.generateCurriculum(techId, {
+        target_role: targetRole.trim(),
+        experience_level: experienceLevel.trim() || undefined,
+        target_duration: targetDuration.trim() || undefined,
+        target_audience: targetAudience.trim() || undefined,
+        current_experience: currentExperience.trim() || undefined,
+        learning_goal: learningGoal.trim() || undefined,
+        learning_style: learningStyle.trim() || undefined,
+      })
+      setCurriculumDrafts(result.paths.map((p, i) => ({ ...p, _key: `${Date.now()}-${i}` })))
+      setHasCheckedGaps(false)
+    } catch (err) {
+      setError(extractError(err, "Failed to generate curriculum"))
+    } finally {
+      setGeneratingCurriculum(false)
+    }
+  }
+
+  const handleRemoveDraftPath = (key: string) => {
+    setCurriculumDrafts((prev) => (prev ? prev.filter((p) => p._key !== key) : prev))
+    setHasCheckedGaps(false) // edits after a review invalidate it — re-check before creating
+  }
+
+  const handleEditDraftPath = (key: string, field: keyof CurriculumPathDraft, value: string) => {
+    setCurriculumDrafts((prev) =>
+      prev ? prev.map((p) => (p._key === key ? { ...p, [field]: value } : p)) : prev
+    )
+    setHasCheckedGaps(false)
+  }
+
+  const handleCheckForGaps = async () => {
+    if (!curriculumDrafts || curriculumDrafts.length === 0) return
+    setCheckingGaps(true)
+    setGapsNotice(null)
+    try {
+      const { suggestions, revised_paths } = await adminService.generateCurriculumGaps(techId, {
+        target_role: targetRole.trim() || "-",
+        paths: curriculumDrafts,
+      })
+      // revised_paths empty means "no merge needed" — never replace the draft with nothing.
+      const base =
+        revised_paths.length > 0
+          ? revised_paths.map((p, i) => ({ ...p, _key: `merged-${Date.now()}-${i}` }))
+          : curriculumDrafts
+      const additions = suggestions.map((s, i) => ({ ...s, _key: `gap-${Date.now()}-${i}` }))
+      setCurriculumDrafts([...base, ...additions])
+      const notices = [
+        revised_paths.length > 0 ? "AI merged some overly narrow paths into broader ones." : null,
+        suggestions.length > 0 ? `AI suggested ${suggestions.length} missing prerequisite path(s).` : null,
+      ].filter(Boolean)
+      setGapsNotice(notices.length > 0 ? notices.join(" ") : "No gaps or granularity issues found.")
+      setHasCheckedGaps(true)
+    } catch (err) {
+      setError(extractError(err, "Failed to check for curriculum gaps"))
+    } finally {
+      setCheckingGaps(false)
+    }
+  }
+
+  const handleConfirmCurriculum = async () => {
+    if (!curriculumDrafts || curriculumDrafts.length === 0) return
+    setConfirmingCurriculum(true)
+    try {
+      // Sequential, in draft order, with display_order omitted so the backend
+      // auto-appends within each learning_level group.
+      for (const draft of curriculumDrafts) {
+        await adminService.createFramework(techId, {
+          name: draft.name || "Untitled Learning Path",
+          description: draft.description || undefined,
+          learning_outcome: draft.learning_outcome || undefined,
+          learning_level: draft.learning_level || "Foundation",
+          estimated_duration: draft.estimated_duration || undefined,
+          difficulty: draft.difficulty || undefined,
+          path_type: draft.path_type || undefined,
+          icon: draft.icon || undefined,
+        } as any)
+      }
+      setShowCurriculumModal(false)
+      setCurriculumDrafts(null)
+      await load()
+    } catch (err) {
+      setError(extractError(err, "Failed to create curriculum paths"))
+    } finally {
+      setConfirmingCurriculum(false)
+    }
+  }
+
+  // Soft gate: nudge (banner, always visible when unchecked) + an explicit extra
+  // confirmation click if the admin tries to create without ever running
+  // "Check for Gaps" on the current draft — never a hard block, admin can override.
+  const handleCreateClick = () => {
+    if (!hasCheckedGaps) {
+      setShowSkipReviewConfirm(true)
+      return
+    }
+    handleConfirmCurriculum()
+  }
+
+  const levels = ["Foundation", "Intermediate", "Professional"] as const
 
   return (
     <div className="space-y-8">
@@ -199,7 +446,7 @@ export default function AdminFrameworksPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-on-surface">{tech?.name} — Frameworks &amp; Libraries</h1>
+            <h1 className="text-2xl font-bold text-on-surface">{tech?.name} — Learning Paths</h1>
             {tech && (
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
@@ -220,48 +467,139 @@ export default function AdminFrameworksPage() {
             )}
           </div>
           <p className="text-on-surface-variant text-sm mt-1">
-            Add frameworks/libraries under this technology, then attach content to each.
+            Add learning paths under this technology, then attach content to each.
           </p>
         </div>
-        {items.length > 1 && (
+        <div className="flex items-center gap-2 shrink-0">
           <button
-            onClick={handleStartReorder}
-            className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-[#3a4a40]/30 text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all w-fit font-semibold"
+            onClick={handleOpenCurriculumModal}
+            className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 text-primary hover:bg-primary/10 transition-all w-fit font-semibold"
           >
-            <Move className="w-4 h-4" /> Arrange Order
+            ✨ Generate Curriculum
           </button>
-        )}
+          {items.length > 1 && (
+            <button
+              onClick={handleStartReorder}
+              className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-[#3a4a40]/30 text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all w-fit font-semibold"
+            >
+              <Move className="w-4 h-4" /> Arrange Order
+            </button>
+          )}
+        </div>
       </div>
 
       <form
         onSubmit={handleCreate}
-        className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 flex flex-col md:flex-row gap-3 md:items-end"
+        className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 space-y-3"
       >
-        <div className="flex-1 space-y-1.5">
-          <label className="text-xs uppercase tracking-wider text-on-surface-variant">Framework / Library</label>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. FastAPI"
-            className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
-          />
+        <div className="flex flex-col md:flex-row gap-3 md:items-start">
+          <div className="flex-1 space-y-1.5">
+            <label className="text-xs uppercase tracking-wider text-on-surface-variant">Learning Path Name</label>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Core C"
+              className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+            />
+          </div>
+          <div className="w-full md:w-44 space-y-1.5">
+            <label className="text-xs uppercase tracking-wider text-on-surface-variant">Learning Level</label>
+            <select
+              value={learningLevel}
+              onChange={(e) => setLearningLevel(e.target.value as LearningLevel)}
+              className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm"
+            >
+              <option value="Foundation">Foundation</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Professional">Professional</option>
+            </select>
+            <p className="text-[11px] text-on-surface-variant">{LEVEL_HELP[learningLevel]}</p>
+          </div>
+          <div className="w-full md:w-36 space-y-1.5">
+            <label className="text-xs uppercase tracking-wider text-on-surface-variant">Display Order</label>
+            <input
+              type="number"
+              value={displayOrderStr}
+              onChange={(e) => setDisplayOrderStr(e.target.value)}
+              placeholder="Auto"
+              min="1"
+              className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+            />
+            <p className="text-[11px] text-on-surface-variant">Leave empty to append at the end.</p>
+          </div>
         </div>
-        <div className="flex-1 space-y-1.5">
-          <label className="text-xs uppercase tracking-wider text-on-surface-variant">Description (optional)</label>
-          <input
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Short summary"
-            className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
-          />
+
+        <div className="flex flex-col md:flex-row gap-3 md:items-end">
+          <div className="w-full md:w-20 space-y-1.5">
+            <label className="text-xs uppercase tracking-wider text-on-surface-variant">Icon</label>
+            <input
+              value={icon}
+              onChange={(e) => setIcon(capIcon(e.target.value))}
+              placeholder="📘"
+              className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-center text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+            />
+          </div>
+          <div className="w-full md:w-36 space-y-1.5">
+            <label className="text-xs uppercase tracking-wider text-on-surface-variant">Duration (optional)</label>
+            <input
+              value={estimatedDuration}
+              onChange={(e) => setEstimatedDuration(e.target.value)}
+              placeholder="e.g. 4 Hours"
+              className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+            />
+          </div>
+          <div className="w-full md:w-40 space-y-1.5">
+            <label className="text-xs uppercase tracking-wider text-on-surface-variant">Difficulty (optional)</label>
+            <select
+              value={difficulty}
+              onChange={(e) => setDifficulty(e.target.value as Difficulty | "")}
+              className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm"
+            >
+              <option value="">Not set</option>
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+          </div>
+          <div className="w-full md:w-44 space-y-1.5">
+            <label className="text-xs uppercase tracking-wider text-on-surface-variant">Type (optional)</label>
+            <select
+              value={pathType}
+              onChange={(e) => setPathType(e.target.value as PathType | "")}
+              className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm"
+            >
+              <option value="">Not set</option>
+              {Object.entries(PATH_TYPE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex-1 space-y-1.5">
+            <label className="text-xs uppercase tracking-wider text-on-surface-variant">Description (optional)</label>
+            <input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe what learners will achieve."
+              className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleGenerateWithAI}
+            disabled={generatingMetadata || saving || !name.trim()}
+            title="Create this learning path and let AI draft its description, duration, difficulty, type, and icon for you to review"
+            className="h-11 px-5 inline-flex items-center justify-center gap-2 border border-primary/40 text-primary font-bold rounded-lg hover:bg-primary/10 transition-all disabled:opacity-60 shrink-0"
+          >
+            ✨ {generatingMetadata ? "Generating…" : "Generate with AI"}
+          </button>
+          <button
+            type="submit"
+            disabled={saving || generatingMetadata || !name.trim()}
+            className="h-11 px-5 inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60 shrink-0"
+          >
+            <Plus className="w-4 h-4" /> {saving ? "Creating…" : "Create Learning Path"}
+          </button>
         </div>
-        <button
-          type="submit"
-          disabled={saving || !name.trim()}
-          className="h-11 px-5 inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60"
-        >
-          <Plus className="w-4 h-4" /> Add
-        </button>
       </form>
 
       {error && (
@@ -273,44 +611,85 @@ export default function AdminFrameworksPage() {
       ) : items.length === 0 ? (
         <div className="text-center py-16 text-on-surface-variant">
           <Library className="w-10 h-10 mx-auto mb-3 opacity-50" />
-          No frameworks yet. Add one above.
+          <p>No learning paths yet.</p>
+          <p className="text-sm mt-1">Start building your learning roadmap by creating your first learning path.</p>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((f) => (
-            <button
-              key={f.id}
-              onClick={() => router.push(`/admin/frameworks/${f.id}`)}
-              className="text-left bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 hover:border-primary/40 hover:bg-[#1d2a23] transition-all group"
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-on-surface">{f.name}</h3>
-                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    onClick={() => handleStartEditFw(f)}
-                    className="p-1 text-on-surface-variant hover:text-primary transition-colors"
-                    title="Edit Framework"
-                  >
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => setDeletingFw(f)}
-                    className="p-1 text-on-surface-variant hover:text-red-400 transition-colors"
-                    title="Delete Framework"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                  <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors ml-1" />
+        <div className="space-y-10">
+          {levels.map((lvl) => {
+            const groupItems = items.filter((item) => item.learning_level === lvl)
+            if (groupItems.length === 0) return null
+
+            return (
+              <div key={lvl} className="space-y-4">
+                <div className="flex items-center justify-between border-b border-[#3a4a40]/30 pb-2">
+                  <h2 className="text-lg font-bold text-primary tracking-wide uppercase">{lvl}</h2>
+                  <span className="text-xs text-on-surface-variant">
+                    {groupItems.length} {groupItems.length === 1 ? "path" : "paths"}
+                  </span>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {groupItems.map((f) => (
+                    <button
+                      key={f.id}
+                      onClick={() => router.push(`/admin/frameworks/${f.id}`)}
+                      className="text-left bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 hover:border-primary/40 hover:bg-[#1d2a23] transition-all group"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-bold text-on-surface flex items-center gap-1.5">
+                          {f.icon && <span>{f.icon}</span>}
+                          {f.name}
+                        </h3>
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={() => handleStartEditFw(f)}
+                            className="p-1 text-on-surface-variant hover:text-primary transition-colors"
+                            title="Edit Learning Path"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setDeletingFw(f)}
+                            className="p-1 text-on-surface-variant hover:text-red-400 transition-colors"
+                            title="Delete Learning Path"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                          <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors ml-1" />
+                        </div>
+                      </div>
+                      <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">
+                        {f.description || "No description"}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 mt-3">
+                        <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
+                          {f.slug}
+                        </span>
+                        <span className="text-[10px] font-mono text-primary bg-[#0f1714] px-2 py-0.5 rounded">
+                          Order: {f.display_order}
+                        </span>
+                        {f.estimated_duration && (
+                          <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
+                            {f.estimated_duration}
+                          </span>
+                        )}
+                        {f.difficulty && (
+                          <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
+                            {f.difficulty}
+                          </span>
+                        )}
+                        {f.path_type && (
+                          <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
+                            {PATH_TYPE_LABELS[f.path_type]}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </div>
-              <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">
-                {f.description || "No description"}
-              </p>
-              <span className="mt-3 inline-block text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
-                {f.slug}
-              </span>
-            </button>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -368,8 +747,8 @@ export default function AdminFrameworksPage() {
           <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-sm space-y-4">
             <h3 className="text-lg font-bold text-on-surface">Delete Technology?</h3>
             <p className="text-sm text-on-surface-variant">
-              Are you sure you want to delete <span className="font-semibold text-on-surface">{tech?.name}</span>? 
-              This will permanently remove all associated frameworks, lessons, and content.
+              Are you sure you want to delete <span className="font-semibold text-on-surface">{tech?.name}</span>?
+              This will permanently remove all associated learning paths, lessons, and content.
             </p>
             <div className="flex justify-end gap-3 pt-2">
               <button
@@ -392,9 +771,9 @@ export default function AdminFrameworksPage() {
 
       {editingFw && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-md space-y-4">
+          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-on-surface">Edit Framework / Library</h3>
+              <h3 className="text-lg font-bold text-on-surface">Edit Learning Path</h3>
               <button onClick={() => setEditingFw(null)} className="text-on-surface-variant hover:text-on-surface">
                 <X className="w-5 h-5" />
               </button>
@@ -408,6 +787,78 @@ export default function AdminFrameworksPage() {
                   className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
                   required
                 />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">Learning Level</label>
+                <select
+                  value={editFwLevel}
+                  onChange={(e) => setEditFwLevel(e.target.value as LearningLevel)}
+                  className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm"
+                >
+                  <option value="Foundation">Foundation</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Professional">Professional</option>
+                </select>
+                <p className="text-[11px] text-on-surface-variant">{LEVEL_HELP[editFwLevel]}</p>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">Display Order</label>
+                <input
+                  type="number"
+                  value={editFwOrderStr}
+                  onChange={(e) => setEditFwOrderStr(e.target.value)}
+                  min="1"
+                  className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                  required
+                />
+              </div>
+              <div className="flex gap-3">
+                <div className="w-20 space-y-1.5">
+                  <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">Icon</label>
+                  <input
+                    value={editFwIcon}
+                    onChange={(e) => setEditFwIcon(capIcon(e.target.value))}
+                    placeholder="📘"
+                    className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-center text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                  />
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">Duration</label>
+                  <input
+                    value={editFwDuration}
+                    onChange={(e) => setEditFwDuration(e.target.value)}
+                    placeholder="e.g. 4 Hours"
+                    className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <div className="flex-1 space-y-1.5">
+                  <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">Difficulty</label>
+                  <select
+                    value={editFwDifficulty}
+                    onChange={(e) => setEditFwDifficulty(e.target.value as Difficulty | "")}
+                    className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm"
+                  >
+                    <option value="">Not set</option>
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                  </select>
+                </div>
+                <div className="flex-1 space-y-1.5">
+                  <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">Type</label>
+                  <select
+                    value={editFwPathType}
+                    onChange={(e) => setEditFwPathType(e.target.value as PathType | "")}
+                    className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary text-sm"
+                  >
+                    <option value="">Not set</option>
+                    {Object.entries(PATH_TYPE_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">Description</label>
@@ -442,9 +893,9 @@ export default function AdminFrameworksPage() {
       {deletingFw && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-sm space-y-4">
-            <h3 className="text-lg font-bold text-on-surface">Delete Framework?</h3>
+            <h3 className="text-lg font-bold text-on-surface">Delete Learning Path?</h3>
             <p className="text-sm text-on-surface-variant">
-              Are you sure you want to delete <span className="font-semibold text-on-surface">{deletingFw.name}</span>? 
+              Are you sure you want to delete <span className="font-semibold text-on-surface">{deletingFw.name}</span>?
               This will permanently remove all associated lessons and content.
             </p>
             <div className="flex justify-end gap-3 pt-2">
@@ -470,13 +921,13 @@ export default function AdminFrameworksPage() {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-md space-y-4">
             <div className="flex items-center justify-between border-b border-[#3a4a40]/20 pb-3">
-              <h3 className="text-lg font-bold text-on-surface">Arrange Framework Order</h3>
+              <h3 className="text-lg font-bold text-on-surface">Arrange Learning Path Order</h3>
               <button onClick={() => setIsReordering(false)} className="text-on-surface-variant hover:text-on-surface">
                 <X className="w-5 h-5" />
               </button>
             </div>
             <p className="text-xs text-on-surface-variant">
-              Use the Up and Down arrows to arrange the order of frameworks/libraries.
+              Use the Up and Down arrows to arrange the order of learning paths.
             </p>
             <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
               {orderItems.map((item, idx) => (
@@ -484,7 +935,9 @@ export default function AdminFrameworksPage() {
                   key={item.id}
                   className="flex items-center justify-between bg-[#0f1714] border border-[#3a4a40]/20 rounded-lg px-4 py-3"
                 >
-                  <span className="text-sm font-semibold text-on-surface">{item.name}</span>
+                  <span className="text-sm font-semibold text-on-surface">
+                    {item.name} <span className="text-xs text-on-surface-variant">({item.learning_level})</span>
+                  </span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -521,6 +974,274 @@ export default function AdminFrameworksPage() {
                 className="px-4 py-2 bg-primary text-[#0f1714] font-bold rounded-lg hover:bg-primary/95 transition-colors disabled:opacity-60"
               >
                 {savingOrder ? "Saving Order…" : "Save Order"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCurriculumModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-[#3a4a40]/20 pb-3">
+              <h3 className="text-lg font-bold text-on-surface">✨ Generate Curriculum</h3>
+              <button
+                onClick={() => setShowCurriculumModal(false)}
+                className="text-on-surface-variant hover:text-on-surface"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {!curriculumDrafts ? (
+              <div className="space-y-4">
+                <p className="text-sm text-on-surface-variant">
+                  Describe the learner's goal — AI will propose a full multi-level roadmap of learning
+                  paths for {tech?.name}.
+                </p>
+                <div className="space-y-1.5">
+                  <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">
+                    Target Role
+                  </label>
+                  <input
+                    value={targetRole}
+                    onChange={(e) => setTargetRole(e.target.value)}
+                    placeholder="e.g. AI Engineer"
+                    className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                  />
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {EXAMPLE_ROLES.map((role) => (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => handlePickExampleRole(role)}
+                        className="text-[11px] px-2.5 py-1 rounded-full border border-[#3a4a40]/30 text-on-surface-variant hover:border-primary/40 hover:text-primary transition-colors"
+                      >
+                        {role}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <div className="flex-1 space-y-1.5">
+                    <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">
+                      Target Audience (optional)
+                    </label>
+                    <select
+                      value={targetAudience}
+                      onChange={(e) => setTargetAudience(e.target.value)}
+                      className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                    >
+                      <option value="">Not set</option>
+                      <option value="Students">Students</option>
+                      <option value="Working Professionals">Working Professionals</option>
+                      <option value="Career Switchers">Career Switchers</option>
+                      <option value="College Beginners">College Beginners</option>
+                      <option value="Interview Preparation">Interview Preparation</option>
+                    </select>
+                  </div>
+                  <div className="flex-1 space-y-1.5">
+                    <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">
+                      Current Experience (optional)
+                    </label>
+                    <select
+                      value={currentExperience}
+                      onChange={(e) => setCurrentExperience(e.target.value)}
+                      className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                    >
+                      <option value="">Not set</option>
+                      <option value="No Programming">No Programming</option>
+                      <option value="Basic Programming">Basic Programming</option>
+                      <option value="Intermediate">Intermediate</option>
+                      <option value="Experienced">Experienced</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">
+                    Learning Goal (optional)
+                  </label>
+                  <input
+                    value={learningGoal}
+                    onChange={(e) => setLearningGoal(e.target.value)}
+                    placeholder="e.g. I want to become a Backend Engineer using Python."
+                    className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                  />
+                </div>
+                <div className="flex gap-3">
+                  <div className="flex-1 space-y-1.5">
+                    <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">
+                      Target Duration (optional)
+                    </label>
+                    <select
+                      value={targetDuration}
+                      onChange={(e) => setTargetDuration(e.target.value)}
+                      className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                    >
+                      <option value="">Not set</option>
+                      <option value="1 Month">1 Month</option>
+                      <option value="3 Months">3 Months</option>
+                      <option value="6 Months">6 Months</option>
+                      <option value="1 Year">1 Year</option>
+                    </select>
+                  </div>
+                  <div className="flex-1 space-y-1.5">
+                    <label className="text-xs uppercase tracking-wider text-on-surface-variant font-medium">
+                      Learning Style (optional)
+                    </label>
+                    <select
+                      value={learningStyle}
+                      onChange={(e) => setLearningStyle(e.target.value)}
+                      className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                    >
+                      <option value="">Not set</option>
+                      <option value="Practical">Practical</option>
+                      <option value="Balanced">Balanced</option>
+                      <option value="Academic">Academic</option>
+                      <option value="Interview Focused">Interview Focused</option>
+                      <option value="Project Based">Project Based</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowCurriculumModal(false)}
+                    className="px-4 py-2 border border-[#3a4a40]/30 rounded-lg text-on-surface hover:bg-[#1d2a23] transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGenerateCurriculum}
+                    disabled={generatingCurriculum || !targetRole.trim()}
+                    className="px-4 py-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-colors disabled:opacity-60"
+                  >
+                    {generatingCurriculum ? "Generating…" : "Generate Roadmap"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-sm text-on-surface-variant">
+                  Review the proposed roadmap below — edit or remove paths, then confirm to create them.
+                </p>
+                {gapsNotice && (
+                  <p className="text-xs text-primary bg-primary/10 border border-primary/20 rounded-lg px-3 py-2">
+                    {gapsNotice}
+                  </p>
+                )}
+                {curriculumDrafts.length === 0 ? (
+                  <p className="text-sm text-on-surface-variant py-8 text-center">
+                    No paths left in this draft. Cancel and generate again, or go back.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {curriculumDrafts.map((draft) => (
+                      <div
+                        key={draft._key}
+                        className="bg-[#0f1714] border border-[#3a4a40]/20 rounded-lg p-4 space-y-2"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-mono uppercase text-primary bg-[#18221d] px-2 py-0.5 rounded shrink-0">
+                            {draft.learning_level || "Foundation"}
+                          </span>
+                          <input
+                            value={draft.name || ""}
+                            onChange={(e) => handleEditDraftPath(draft._key, "name", e.target.value)}
+                            className="flex-1 h-9 bg-[#18221d] border border-[#3a4a40]/30 rounded-lg px-3 text-on-surface text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveDraftPath(draft._key)}
+                            className="p-1.5 text-on-surface-variant hover:text-red-400 transition-colors shrink-0"
+                            title="Remove this path"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <textarea
+                          value={draft.description || ""}
+                          onChange={(e) => handleEditDraftPath(draft._key, "description", e.target.value)}
+                          rows={2}
+                          className="w-full bg-[#18221d] border border-[#3a4a40]/30 rounded-lg p-2.5 text-on-surface text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary resize-none"
+                        />
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-variant">
+                          {draft.icon && <span>{draft.icon}</span>}
+                          {draft.estimated_duration && <span>{draft.estimated_duration}</span>}
+                          {draft.difficulty && <span>{draft.difficulty}</span>}
+                          {draft.path_type && <span>{PATH_TYPE_LABELS[draft.path_type]}</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {!hasCheckedGaps && curriculumDrafts.length > 0 && (
+                  <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+                    ⚠ This draft hasn't been AI-reviewed for missing prerequisites or overly narrow paths.
+                  </p>
+                )}
+                <div className="flex justify-between items-center gap-3 pt-2 border-t border-[#3a4a40]/20">
+                  <button
+                    type="button"
+                    onClick={handleCheckForGaps}
+                    disabled={checkingGaps || curriculumDrafts.length === 0}
+                    title="Ask AI to review this roadmap for missing prerequisite topics"
+                    className="px-4 py-2 border border-primary/40 text-primary rounded-lg hover:bg-primary/10 transition-colors disabled:opacity-60"
+                  >
+                    {checkingGaps ? "Checking…" : "✨ Check for Gaps"}
+                  </button>
+                  <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setCurriculumDrafts(null)}
+                    className="px-4 py-2 border border-[#3a4a40]/30 rounded-lg text-on-surface hover:bg-[#1d2a23] transition-colors"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCreateClick}
+                    disabled={confirmingCurriculum || curriculumDrafts.length === 0}
+                    className="px-4 py-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-colors disabled:opacity-60"
+                  >
+                    {confirmingCurriculum
+                      ? "Creating…"
+                      : `Create ${curriculumDrafts.length} Learning Path${curriculumDrafts.length === 1 ? "" : "s"}`}
+                  </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showSkipReviewConfirm && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-[60]">
+          <div className="bg-[#18221d] border border-amber-500/30 rounded-xl p-6 w-full max-w-sm space-y-4">
+            <h3 className="text-lg font-bold text-on-surface">Create without AI review?</h3>
+            <p className="text-sm text-on-surface-variant">
+              This draft hasn't been checked for missing prerequisites or overly narrow learning paths.
+              Create anyway, or go back and run "Check for Gaps" first?
+            </p>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowSkipReviewConfirm(false)}
+                className="px-4 py-2 border border-[#3a4a40]/30 rounded-lg text-on-surface hover:bg-[#1d2a23] transition-colors"
+              >
+                Go Back
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSkipReviewConfirm(false)
+                  handleConfirmCurriculum()
+                }}
+                className="px-4 py-2 bg-amber-500/20 text-amber-400 font-bold rounded-lg hover:bg-amber-500 hover:text-[#0f1714] transition-colors"
+              >
+                Create Anyway
               </button>
             </div>
           </div>

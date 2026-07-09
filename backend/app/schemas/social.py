@@ -1,6 +1,7 @@
 # Praxis924 — schemas for learner search + follow + peer progress viewing.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+from datetime import datetime
 from typing import List, Optional
 from uuid import UUID
 
@@ -21,6 +22,11 @@ class PublicUserOut(BaseModel):
 class FollowCounts(BaseModel):
     followers: int
     following: int
+
+
+class PeopleListResponse(BaseModel):
+    items: List[PublicUserOut]
+    total: int
 
 
 class ProgressSummaryOut(BaseModel):
@@ -47,3 +53,13 @@ class UserProgressOut(BaseModel):
     user: PublicUserOut
     overall: ProgressSummaryOut
     courses: List[FrameworkProgressOut]
+
+
+class FeedItemOut(BaseModel):
+    """One entry in the followed-users activity feed. `kind` distinguishes
+    `lesson_completed` from `challenge_passed` — both share the same shape."""
+    kind: str
+    user: PublicUserOut
+    lesson_id: UUID
+    lesson_title: str
+    at: datetime

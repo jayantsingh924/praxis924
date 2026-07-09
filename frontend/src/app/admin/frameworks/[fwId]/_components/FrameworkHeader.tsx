@@ -47,7 +47,7 @@ export function FrameworkHeader({
           <>
             <span>/</span>
             <Link href={`/admin/technologies/${framework.technology_id}`} className="hover:text-on-surface">
-              Frameworks
+              Learning Paths
             </Link>
             <span>/</span>
             <span className="text-on-surface">{framework.name}</span>
@@ -59,7 +59,7 @@ export function FrameworkHeader({
         <div>
           <h1 className="text-2xl font-bold text-on-surface">{framework?.name} — Lessons</h1>
           <p className="text-on-surface-variant text-sm mt-1">
-            Manage this framework&apos;s lessons. Open <strong>Setup</strong> to design a syllabus, add data
+            Manage this learning path&apos;s lessons. Open <strong>Setup</strong> to design a syllabus, add data
             sources, or create a lesson manually.
           </p>
         </div>

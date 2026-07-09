@@ -163,7 +163,7 @@ export default function AdminTechnologiesPage() {
         <div>
           <h1 className="text-2xl font-bold text-on-surface">Technologies</h1>
           <p className="text-on-surface-variant text-sm mt-1">
-            Pick a technology to manage its frameworks and learning content.
+            Pick a technology to manage its learning paths and learning content.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -198,7 +198,7 @@ export default function AdminTechnologiesPage() {
                 </p>
                 <p className="text-sm text-on-surface-variant mt-0.5">
                   Files were dropped into <span className="font-mono text-xs">content_pool/</span>. Import them to
-                  create technologies, frameworks & draft lessons — then refine, arrange and publish.
+                  create technologies, learning paths & draft lessons — then refine, arrange and publish.
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {scan.frameworks
@@ -368,7 +368,7 @@ export default function AdminTechnologiesPage() {
             <h3 className="text-lg font-bold text-on-surface">Delete Technology?</h3>
             <p className="text-sm text-on-surface-variant">
               Are you sure you want to delete <span className="font-semibold text-on-surface">{deletingTech.name}</span>? 
-              This will permanently remove all associated frameworks, lessons, and content.
+              This will permanently remove all associated learning paths, lessons, and content.
             </p>
             <div className="flex justify-end gap-3 pt-2">
               <button

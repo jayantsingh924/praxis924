@@ -7,8 +7,17 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 from app.models.content import (
     Technology, Framework, ContentItem, ContentStatus, LessonSection, Exercise,
+    LearningLevel,
 )
 from app.core.utils import slugify
+
+
+LEARNING_LEVEL_ORDER = {
+    LearningLevel.Foundation: 1,
+    LearningLevel.Intermediate: 2,
+    LearningLevel.Professional: 3,
+}
+
 
 
 def _dump_options(value) -> Optional[str]:
@@ -77,7 +86,9 @@ class ContentRepository:
         q = db.query(Framework).filter(Framework.technology_id == tech_id)
         if active_only:
             q = q.filter(Framework.is_active.is_(True))
-        return q.order_by(Framework.order_index, Framework.created_at).all()
+        fws = q.all()
+        fws.sort(key=lambda f: (LEARNING_LEVEL_ORDER.get(f.learning_level, 99), f.display_order, f.created_at))
+        return fws
 
     def get_framework(self, db: Session, fw_id: UUID) -> Optional[Framework]:
         return db.query(Framework).filter(Framework.id == fw_id).first()
@@ -85,6 +96,16 @@ class ContentRepository:
     def create_framework(self, db: Session, *, technology_id: UUID, data: dict) -> Framework:
         slug = data.get("slug") or data.get("name")
         data["slug"] = _unique_slug(db, Framework, slug, filters={"technology_id": technology_id})
+        
+        if not data.get("display_order"):
+            level = data.get("learning_level") or LearningLevel.Foundation
+            from sqlalchemy import func
+            max_order = db.query(func.max(Framework.display_order)).filter(
+                Framework.technology_id == technology_id,
+                Framework.learning_level == level
+            ).scalar()
+            data["display_order"] = (max_order or 0) + 1
+
         obj = Framework(technology_id=technology_id, **data)
         db.add(obj)
         db.commit()
@@ -106,29 +127,32 @@ class ContentRepository:
     def reorder_frameworks(
         self, db: Session, tech_id: UUID, ordered_ids: List[UUID]
     ) -> List[Framework]:
-        """Set order_index by position for the given framework ids (scoped to the technology).
-        Ids not present in `ordered_ids` are appended after, preserving their prior order.
+        """Set `display_order` by position for the given framework ids (scoped to the
+        technology), numbered per `learning_level` group since `list_frameworks` sorts
+        by (learning_level, display_order, created_at) — never `order_index`. Ids not
+        present in `ordered_ids` are appended after, preserving their prior order.
         Returns the technology's frameworks in the new order."""
         items = db.query(Framework).filter(Framework.technology_id == tech_id).all()
         by_id = {item.id: item for item in items}
 
-        position = 0
         seen = set()
+        ordered_items = []
         for fid in ordered_ids:
             item = by_id.get(fid)
             if item is None or item.id in seen:
                 continue
-            item.order_index = position
+            ordered_items.append(item)
             seen.add(item.id)
-            position += 1
 
         leftovers = sorted(
             (i for i in items if i.id not in seen),
-            key=lambda i: (i.order_index, i.created_at),
+            key=lambda i: (i.display_order, i.created_at),
         )
-        for item in leftovers:
-            item.order_index = position
-            position += 1
+
+        level_counters: dict = {}
+        for item in ordered_items + leftovers:
+            level_counters[item.learning_level] = level_counters.get(item.learning_level, 0) + 1
+            item.display_order = level_counters[item.learning_level]
 
         db.commit()
         return self.list_frameworks(db, tech_id)

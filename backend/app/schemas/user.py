@@ -35,6 +35,7 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     # max_lengths mirror the VARCHAR column bounds — without them an oversized
     # value 500s with StringDataRightTruncation instead of a clean 422.
+    email: Optional[EmailStr] = None
     full_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
     experience_level: Optional[ExperienceLevel] = None
     target_role: Optional[str] = Field(default=None, max_length=100)
@@ -85,6 +86,7 @@ class AdminUserUpdate(BaseModel):
 
 class AdminUserOut(UserOut):
     updated_at: Optional[datetime] = None
+    is_online: Optional[bool] = None
 
 
 class UserListResponse(BaseModel):

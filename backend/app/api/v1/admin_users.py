@@ -14,7 +14,7 @@ from app.api.deps import require_admin
 from app.models.user import User, UserRole
 from app.models.progress import LessonProgress, ExerciseAttempt
 from app.models.content import ContentItem
-from app.models.activity import UserSession, LessonTimeSpent
+from app.models.activity import UserSession, LessonTimeSpent, ONLINE_WINDOW_SECONDS
 from app.repositories.user_repository import user_repository
 from app.repositories.progress_repository import progress_repository
 from app.schemas.user import (
@@ -29,6 +29,7 @@ def list_users(
     q: Optional[str] = Query(None, description="Search email or full name"),
     role: Optional[UserRole] = Query(None),
     is_active: Optional[bool] = Query(None),
+    is_online: Optional[bool] = Query(None, description="Filter by current online status"),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -36,7 +37,7 @@ def list_users(
 ):
     """Paginated, filterable list of all registered users (newest first)."""
     items, total = user_repository.list_users(
-        db, q=q, role=role, is_active=is_active, skip=skip, limit=limit
+        db, q=q, role=role, is_active=is_active, is_online=is_online, skip=skip, limit=limit
     )
     return {"items": items, "total": total}
 
@@ -162,11 +163,6 @@ def user_progress(
     }
 
 
-# A session with no heartbeat in this long is treated as "gone dark" rather
-# than genuinely still online, even if it was never explicitly logged out of.
-_ONLINE_WINDOW_SECONDS = 90
-
-
 @router.get("/{user_id}/activity")
 def user_activity(
     user_id: UUID,
@@ -215,7 +211,7 @@ def user_activity(
             "duration_seconds": s.active_seconds,
             "ip_address": s.ip_address,
             "user_agent": s.user_agent,
-            "is_online": s.ended_at is None and (now - s.last_seen_at).total_seconds() < _ONLINE_WINDOW_SECONDS,
+            "is_online": s.ended_at is None and (now - s.last_seen_at).total_seconds() < ONLINE_WINDOW_SECONDS,
         }
         for s in sessions
     ]

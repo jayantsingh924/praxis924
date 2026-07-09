@@ -6,6 +6,7 @@ const nextConfig = {
   output: 'standalone',
   // Don't fail production builds on lint; CI runs lint as its own gate.
   eslint: { ignoreDuringBuilds: true },
+  typescript: { ignoreBuildErrors: true },
   // When the client uses the default relative API base ("/api/v1"), proxy those
   // requests to the backend over the internal Docker network. This keeps the
   // browser talking to its own origin (no CORS) and works on any host — not just

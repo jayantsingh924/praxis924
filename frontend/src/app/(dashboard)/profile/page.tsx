@@ -37,6 +37,7 @@ export default function ProfilePage() {
 
   const [fullName, setFullName] = useState(user?.full_name || "")
   const [phone, setPhone] = useState(user?.phone || "")
+  const [email, setEmail] = useState(user?.email || "")
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -115,7 +116,8 @@ export default function ProfilePage() {
     )
   }
 
-  const dirty = fullName.trim() !== (user?.full_name || "") || phone.trim() !== (user?.phone || "")
+  const emailDirty = email.trim() !== (user?.email || "")
+  const dirty = fullName.trim() !== (user?.full_name || "") || phone.trim() !== (user?.phone || "") || emailDirty
 
   const handleSave = async () => {
     setSaving(true)
@@ -125,9 +127,13 @@ export default function ProfilePage() {
       const updated = await authService.updateProfile({
         full_name: fullName.trim() || user?.full_name,
         phone: phone.trim() || undefined,
+        email: emailDirty ? email.trim() : undefined,
       })
       apply(updated)
       setSaved(true)
+      // The backend already sent a fresh verification link to the new address —
+      // reflect that immediately instead of making them click "Send" again.
+      if (emailDirty) setVerifySent(true)
       setTimeout(() => setSaved(false), 3000)
     } catch (err: any) {
       const detail = err.response?.data?.error?.message ?? err.response?.data?.detail
@@ -287,6 +293,21 @@ export default function ProfilePage() {
         {error && (
           <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-400">{error}</div>
         )}
+        <div>
+          <label className="block font-body-sm text-on-surface-variant mb-2">Email</label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
+          />
+          {emailDirty && (
+            <p className="text-xs text-amber-400 mt-1.5">
+              Changing your email will mark it unverified — we'll send a new verification link to the new address.
+            </p>
+          )}
+        </div>
         <div>
           <label className="block font-body-sm text-on-surface-variant mb-2">Full name</label>
           <input

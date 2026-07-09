@@ -33,6 +33,27 @@ class LessonLevel(str, enum.Enum):
     advanced = "advanced"
 
 
+class LearningLevel(str, enum.Enum):
+    Foundation = "Foundation"
+    Intermediate = "Intermediate"
+    Professional = "Professional"
+
+
+class DifficultyLevel(str, enum.Enum):
+    Beginner = "Beginner"
+    Intermediate = "Intermediate"
+    Advanced = "Advanced"
+
+
+class LearningPathType(str, enum.Enum):
+    core_language = "core_language"
+    framework = "framework"
+    library = "library"
+    tool = "tool"
+    platform = "platform"
+    certification = "certification"
+
+
 class GenerationStatus(str, enum.Enum):
     pending = "pending"        # not generated yet
     generating = "generating"  # AI pipeline in progress
@@ -97,6 +118,22 @@ class Framework(Base):
     description = Column(Text, nullable=True)
     learning_outcome = Column(Text, nullable=True)
     order_index = Column(Integer, nullable=False, default=0)
+    learning_level = Column(
+        Enum(LearningLevel),
+        nullable=False,
+        default=LearningLevel.Foundation,
+        server_default="Foundation",
+    )
+    display_order = Column(
+        Integer,
+        nullable=False,
+        default=1,
+        server_default="1",
+    )
+    difficulty = Column(Enum(DifficultyLevel), nullable=True)
+    path_type = Column(Enum(LearningPathType), nullable=True)
+    estimated_duration = Column(String(50), nullable=True)
+    icon = Column(String(10), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
