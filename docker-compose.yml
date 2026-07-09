@@ -9,7 +9,7 @@ x-logging: &default-logging
 services:
   db:
     image: pgvector/pgvector:pg16
-    container_name: praxis924_db
+    container_name: praxis924_db_app
     restart: always
     logging: *default-logging
     environment:
@@ -28,7 +28,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: praxis924_redis
+    container_name: praxis924_redis_app
     restart: always
     logging: *default-logging
     ports:
@@ -45,7 +45,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: praxis924_backend
+    container_name: praxis924_backend_app
     restart: always
     logging: *default-logging
     # Pin reliable resolvers — Docker Desktop's embedded DNS is intermittent for
@@ -109,7 +109,7 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
-    container_name: praxis924_frontend
+    container_name: praxis924_frontend_app
     restart: always
     logging: *default-logging
     ports:
