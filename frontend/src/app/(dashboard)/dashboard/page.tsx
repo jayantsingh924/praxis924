@@ -23,11 +23,13 @@ import {
   UserPlus,
   Lock,
   Star,
+  Activity,
+  Code2,
 } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { contentService } from "../../../services/content-service"
 import { progressService, ProgressSummary, Achievement } from "../../../services/progress-service"
-import { socialService, PublicUser } from "../../../services/social-service"
+import { socialService, PublicUser, FeedItem } from "../../../services/social-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
 
@@ -76,6 +78,7 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState<ProgressSummary | null>(null)
   const [achievements, setAchievements] = useState<Achievement[]>([])
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
+  const [feed, setFeed] = useState<FeedItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -84,16 +87,18 @@ export default function DashboardPage() {
 
     const loadDashboardData = async () => {
       try {
-        const [techList, progressSummary, userAchievements, followingList] = await Promise.all([
+        const [techList, progressSummary, userAchievements, followingList, feedItems] = await Promise.all([
           contentService.listTechnologies(),
           progressService.summary(),
           progressService.getAchievements(),
           socialService.listFollowing(user.id).catch(() => [] as PublicUser[]),
+          socialService.feed().catch(() => [] as FeedItem[]),
         ])
 
         setTechs(techList)
         setSummary(progressSummary)
         setAchievements(userAchievements)
+        setFeed(feedItems)
 
         // Load friend progress summaries for relative leaderboard
         const friendProgressPromises = followingList.map(async (friend) => {
@@ -278,7 +283,7 @@ export default function DashboardPage() {
                       <h3 className="font-bold text-on-surface">{t.name}</h3>
                       <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors" />
                     </div>
-                    <p className="text-xs text-on-surface-variant mt-2 line-clamp-2">{t.description || "Explore frameworks and courses"}</p>
+                    <p className="text-xs text-on-surface-variant mt-2 line-clamp-2">{t.description || "Explore learning roadmaps and paths"}</p>
                   </button>
                 ))}
               </div>
@@ -397,6 +402,45 @@ export default function DashboardPage() {
                   )
                 })}
               </div>
+            )}
+          </div>
+
+          {/* Followed-peers activity feed */}
+          <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 space-y-4">
+            <h3 className="font-bold text-on-surface flex items-center gap-2">
+              <Activity className="w-4 h-4 text-primary" />
+              <span>Activity</span>
+            </h3>
+            {feed.length === 0 ? (
+              <div className="text-center py-6 px-4 bg-[#0f1714]/40 rounded-lg border border-[#3a4a40]/10">
+                <Activity className="w-8 h-8 mx-auto mb-2 text-on-surface-variant opacity-40" />
+                <p className="text-xs text-on-surface-variant">
+                  {leaderboard.length <= 1
+                    ? "Follow peers to see their recent activity here."
+                    : "No recent activity from people you follow yet."}
+                </p>
+              </div>
+            ) : (
+              <ul className="space-y-3">
+                {feed.slice(0, 6).map((item, idx) => (
+                  <li key={`${item.kind}-${item.lesson_id}-${item.user.id}-${idx}`} className="flex items-start gap-2.5">
+                    <div className="w-7 h-7 rounded-full bg-[#233029] flex items-center justify-center shrink-0 mt-0.5">
+                      {item.kind === "challenge_passed" ? (
+                        <Code2 className="w-3.5 h-3.5 text-amber-400" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      )}
+                    </div>
+                    <div className="min-w-0 text-xs">
+                      <span className="font-bold text-on-surface">{item.user.full_name}</span>{" "}
+                      <span className="text-on-surface-variant">
+                        {item.kind === "challenge_passed" ? "passed the challenge for" : "completed"}
+                      </span>{" "}
+                      <span className="text-on-surface">{item.lesson_title}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </div>
