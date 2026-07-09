@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Admin bulk online-status visibility.** The admin user list (`GET /admin/users`)
+  now reports each user's live online/offline status (derived from the existing
+  heartbeat/`UserSession` tracking) and accepts an `is_online` filter; the admin user
+  management page shows an online/offline badge per row plus an "online only" toggle.
+- **Follow notifications + activity feed.** Following the existing learner-to-learner
+  follow system, a new `Notification` model now fires a "new follower" notification;
+  learners see it via a bell in the dashboard header (`GET/PATCH /notifications`).
+  A new `GET /social/feed` surfaces followed peers' recent lesson completions and
+  passed challenges on the dashboard, reusing existing progress/challenge data rather
+  than a separate activity log.
 - **Production challenge system.** Coding challenges are now first-class, persisted
   content instead of throwaway per-visit LLM output:
   - New `lesson_challenges` + `challenge_attempts` tables. The question list (5-6 per
