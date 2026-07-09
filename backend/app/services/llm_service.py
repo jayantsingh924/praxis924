@@ -348,7 +348,28 @@ class LLMService:
         try:
             data = json.loads(t)
         except Exception:
-            return []
+            # Fallback: slice string to extract the JSON block
+            start = t.find('[')
+            start_dict = t.find('{')
+            if start == -1:
+                start = start_dict
+            elif start_dict != -1:
+                start = min(start, start_dict)
+
+            end = t.rfind(']')
+            end_dict = t.rfind('}')
+            if end == -1:
+                end = end_dict
+            elif end_dict != -1:
+                end = max(end, end_dict)
+
+            if start != -1 and end != -1 and end > start:
+                try:
+                    data = json.loads(t[start:end+1])
+                except Exception:
+                    return []
+            else:
+                return []
         if isinstance(data, list):
             return data
         if isinstance(data, dict):
@@ -367,7 +388,15 @@ class LLMService:
         try:
             data = json.loads(t)
         except Exception:
-            return {}
+            start = t.find('{')
+            end = t.rfind('}')
+            if start != -1 and end != -1 and end > start:
+                try:
+                    data = json.loads(t[start:end+1])
+                except Exception:
+                    return {}
+            else:
+                return {}
         return data if isinstance(data, dict) else {}
 
     @staticmethod
