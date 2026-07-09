@@ -40,6 +40,8 @@ from app.schemas.content import (
     ExerciseReorderRequest, ReviseRequest,
     RestructureRequest, RestructureProposal, RestructureApplyRequest, RestructureResult,
     ChallengeSummaryOut, ChallengeOut,
+    FrameworkMetadataRequest, FrameworkMetadataDraft, CurriculumRequest, CurriculumDraftResponse,
+    CurriculumGapsRequest, CurriculumGapsResponse,
 )
 
 router = APIRouter()
@@ -218,6 +220,55 @@ def delete_technology(tech_id: UUID, db: Session = Depends(get_db), _: User = De
     content_repository.delete_technology(db, tech)
 
 
+@router.post("/technologies/{tech_id}/generate-curriculum", response_model=CurriculumDraftResponse)
+def generate_curriculum(
+    tech_id: UUID,
+    payload: CurriculumRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """AI-draft a full multi-path roadmap for a technology from a goal profile.
+    Returns drafts only — no Framework rows are created. The admin persists
+    approved paths individually via the existing create-framework endpoint."""
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    paths = llm_service.generate_curriculum_roadmap(
+        technology=tech.name,
+        target_role=payload.target_role,
+        experience_level=payload.experience_level or "",
+        target_duration=payload.target_duration or "",
+        target_audience=payload.target_audience or "",
+        current_experience=payload.current_experience or "",
+        learning_goal=payload.learning_goal or "",
+        learning_style=payload.learning_style or "",
+    )
+    return CurriculumDraftResponse(paths=paths)
+
+
+@router.post("/technologies/{tech_id}/generate-curriculum/gaps", response_model=CurriculumGapsResponse)
+def generate_curriculum_gaps(
+    tech_id: UUID,
+    payload: CurriculumGapsRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Self-critique an already-drafted (not yet persisted) roadmap: checks for
+    missing prerequisite topics AND for paths too narrow to justify a full course
+    (merging those into broader ones). Returns drafts only — no DB writes."""
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    raw_paths = [p.model_dump() for p in payload.paths]
+    suggestions = llm_service.suggest_curriculum_gaps(
+        technology=tech.name, target_role=payload.target_role, paths=raw_paths,
+    )
+    revised_paths = llm_service.review_curriculum_granularity(
+        technology=tech.name, target_role=payload.target_role, paths=raw_paths,
+    )
+    return CurriculumGapsResponse(suggestions=suggestions, revised_paths=revised_paths)
+
+
 # =============================== Frameworks ===============================
 @router.post(
     "/technologies/{tech_id}/frameworks",
@@ -265,6 +316,27 @@ def update_framework(
     if not fw:
         raise ResourceNotFoundError("Framework not found")
     return content_repository.update_framework(db, fw, payload.model_dump(exclude_unset=True))
+
+
+@router.post("/frameworks/{fw_id}/generate-metadata", response_model=FrameworkMetadataDraft)
+def generate_framework_metadata(
+    fw_id: UUID,
+    payload: FrameworkMetadataRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """AI-draft a learning path's metadata from a short goal. Returns a draft only —
+    no Framework row is created or modified."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    tech = content_repository.get_technology(db, fw.technology_id)
+    draft = llm_service.generate_framework_metadata(
+        goal=payload.goal,
+        technology=tech.name if tech else "",
+        learning_level=fw.learning_level.value if fw.learning_level else None,
+    )
+    return draft
 
 
 @router.delete("/frameworks/{fw_id}", status_code=status.HTTP_204_NO_CONTENT)
