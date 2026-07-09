@@ -12,6 +12,7 @@ from app.api.v1.progress import router as progress_router
 from app.api.v1.contributions import router as contributions_router
 from app.api.v1.activity import router as activity_router
 from app.api.v1.social import router as social_router
+from app.api.v1.notifications import router as notifications_router
 
 api_router = APIRouter()
 api_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
@@ -27,3 +28,4 @@ api_router.include_router(progress_router, prefix="/progress", tags=["Progress"]
 api_router.include_router(contributions_router, prefix="/contributions", tags=["Contributions"])
 api_router.include_router(activity_router, prefix="/activity", tags=["Activity"])
 api_router.include_router(social_router, prefix="/social", tags=["Social"])
+api_router.include_router(notifications_router, prefix="/notifications", tags=["Notifications"])

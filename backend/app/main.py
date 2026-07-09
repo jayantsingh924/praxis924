@@ -35,6 +35,7 @@ from app.models.challenge import LessonChallenge, ChallengeAttempt  # noqa: F401
 from app.models.activity import UserSession, LessonTimeSpent  # noqa: F401 - create_all needs these
 from app.models.follow import UserFollow  # noqa: F401 - create_all needs this
 from app.models.achievement import UserAchievement  # noqa: F401 - create_all needs this
+from app.models.notification import Notification  # noqa: F401 - create_all needs this
 from app.core.seed import seed_admin
 
 # Construct the DBOS singleton and register the durable generation workflow + its

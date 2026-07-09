@@ -20,6 +20,7 @@ import {
 import { useAuthStore } from "../../store/use-auth-store"
 import { useUIStore } from "../../store/use-ui-store"
 import { activityService } from "../../services/activity-service"
+import { NotificationBell } from "../../components/notification-bell"
 
 // How often to ping the backend while a tab is visible. Kept short enough that
 // "last active" / time-spent tracking stays reasonably accurate.
@@ -248,6 +249,7 @@ export default function DashboardLayout({
           <div className="flex items-center gap-3">
             {user ? (
               <>
+                <NotificationBell />
                 <Link
                   href="/profile"
                   title="Profile"
