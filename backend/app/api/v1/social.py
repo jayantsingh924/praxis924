@@ -10,15 +10,22 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.exceptions import ResourceNotFoundError, ValidationError
 from app.api.deps import get_current_user
+from app.models.challenge import ChallengeAttempt
+from app.models.content import ContentItem
+from app.models.progress import LessonProgress
 from app.models.user import User
 from app.repositories.follow_repository import follow_repository
 from app.repositories.progress_repository import progress_repository
 from app.repositories.user_repository import user_repository
-from app.services import achievement_service
+from app.services import achievement_service, notification_service
 from app.schemas.social import (
-    PublicUserOut, FollowCounts, UserProgressOut, FrameworkProgressOut,
+    PublicUserOut, FollowCounts, UserProgressOut, FrameworkProgressOut, FeedItemOut,
+    PeopleListResponse,
 )
 from app.schemas.achievement import AchievementOut
+
+# Feed is capped, not paginated — an MVP "recent activity" list, not a full history.
+_FEED_LIMIT = 30
 
 router = APIRouter()
 
@@ -30,22 +37,80 @@ def _public_user(user: User, *, is_following: bool = False) -> PublicUserOut:
     )
 
 
-@router.get("/search", response_model=list[PublicUserOut])
+@router.get("/search", response_model=PeopleListResponse)
 def search_users(
-    q: str = Query(..., min_length=2, description="Name or email fragment"),
+    q: Optional[str] = Query(None, min_length=2, description="Optional name/email filter"),
+    skip: int = Query(0, ge=0),
+    limit: int = Query(30, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Find other learners by name or email (self excluded), annotated with
-    whether the caller already follows each result."""
-    users = follow_repository.search_users(db, q, exclude_user_id=current_user.id)
+    """Browse other active learners (self excluded), annotated with whether the
+    caller already follows each result. With no `q`, returns the full
+    (paginated) roster — the People tab's default view; with `q`, filters by
+    name/email as before."""
+    users, total = follow_repository.search_users(
+        db, q, exclude_user_id=current_user.id, skip=skip, limit=limit,
+    )
     following = follow_repository.following_ids(db, current_user.id)
-    return [_public_user(u, is_following=u.id in following) for u in users]
+    return {"items": [_public_user(u, is_following=u.id in following) for u in users], "total": total}
 
 
 @router.get("/me/counts", response_model=FollowCounts)
 def my_follow_counts(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return follow_repository.counts(db, current_user.id)
+
+
+@router.get("/feed", response_model=list[FeedItemOut])
+def get_feed(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Recent lesson completions + passed challenges from users the caller
+    follows, newest first. Reuses existing progress/challenge data rather than
+    a separate activity log. Empty (not an error) if the caller follows no one
+    or their followed peers have no qualifying activity.
+
+    Registered before `/{user_id}` — that route has no explicit `:uuid` path
+    converter, so it would otherwise shadow the literal `/feed` segment and
+    422 trying to parse "feed" as a UUID."""
+    following = follow_repository.following_ids(db, current_user.id)
+    if not following:
+        return []
+
+    users_by_id = {u.id: u for u in db.query(User).filter(User.id.in_(following)).all()}
+
+    completions = (
+        db.query(LessonProgress.user_id, LessonProgress.lesson_id, ContentItem.title, LessonProgress.completed_at)
+        .join(ContentItem, LessonProgress.lesson_id == ContentItem.id)
+        .filter(LessonProgress.user_id.in_(following), LessonProgress.completed.is_(True))
+        .order_by(LessonProgress.completed_at.desc())
+        .limit(_FEED_LIMIT)
+        .all()
+    )
+    challenge_passes = (
+        db.query(ChallengeAttempt.user_id, ChallengeAttempt.lesson_id, ContentItem.title, ChallengeAttempt.created_at)
+        .join(ContentItem, ChallengeAttempt.lesson_id == ContentItem.id)
+        .filter(ChallengeAttempt.user_id.in_(following), ChallengeAttempt.passed.is_(True))
+        .order_by(ChallengeAttempt.created_at.desc())
+        .limit(_FEED_LIMIT)
+        .all()
+    )
+
+    items = [
+        FeedItemOut(
+            kind="lesson_completed", user=_public_user(users_by_id[uid], is_following=True),
+            lesson_id=lesson_id, lesson_title=title, at=at,
+        )
+        for uid, lesson_id, title, at in completions
+        if at is not None and uid in users_by_id
+    ] + [
+        FeedItemOut(
+            kind="challenge_passed", user=_public_user(users_by_id[uid], is_following=True),
+            lesson_id=lesson_id, lesson_title=title, at=at,
+        )
+        for uid, lesson_id, title, at in challenge_passes
+        if uid in users_by_id
+    ]
+    items.sort(key=lambda i: i.at, reverse=True)
+    return items[:_FEED_LIMIT]
 
 
 @router.get("/{user_id}", response_model=PublicUserOut)
@@ -70,6 +135,7 @@ def follow_user(user_id: UUID, db: Session = Depends(get_db), current_user: User
         raise ResourceNotFoundError("User not found")
     follow_repository.follow(db, current_user.id, user_id)
     achievement_service.sync_achievements(db, user_id)  # e.g. "first_follower" for the followee
+    notification_service.notify_follow(db, actor=current_user, recipient_id=user_id)
     return follow_repository.counts(db, user_id)
 
 

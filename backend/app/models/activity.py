@@ -9,6 +9,10 @@ from sqlalchemy.dialects.postgresql import UUID
 
 from app.core.database import Base
 
+# A session with no heartbeat in this long is treated as "gone dark" rather
+# than genuinely still online, even if it was never explicitly logged out of.
+ONLINE_WINDOW_SECONDS = 90
+
 
 class UserSession(Base):
     """One row per login. last_seen_at is the wall-clock time of the last

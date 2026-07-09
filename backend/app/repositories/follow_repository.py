@@ -1,6 +1,7 @@
 # Praxis924 — DB access for learner-to-learner follows.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+from typing import List, Optional, Tuple
 from uuid import UUID
 
 from sqlalchemy import func, or_
@@ -57,19 +58,26 @@ class FollowRepository:
             .all()
         )
 
-    def search_users(self, db: Session, query: str, exclude_user_id: UUID, limit: int = 20) -> list[User]:
-        like = f"%{query.strip()}%"
-        return (
-            db.query(User)
-            .filter(
-                User.id != exclude_user_id,
-                User.is_active.is_(True),
-                or_(User.full_name.ilike(like), User.email.ilike(like)),
-            )
-            .order_by(User.full_name)
-            .limit(limit)
+    def search_users(
+        self, db: Session, query: Optional[str], exclude_user_id: UUID,
+        *, skip: int = 0, limit: int = 30,
+    ) -> Tuple[List[User], int]:
+        """Browse/search other active learners. With no `query`, returns the
+        full (paginated) roster — People tab default view; with a query,
+        filters by name/email as before."""
+        q = db.query(User).filter(User.id != exclude_user_id, User.is_active.is_(True))
+        if query:
+            like = f"%{query.strip()}%"
+            q = q.filter(or_(User.full_name.ilike(like), User.email.ilike(like)))
+
+        total = q.order_by(None).count()
+        items = (
+            q.order_by(User.full_name)
+            .offset(max(0, skip))
+            .limit(max(1, min(limit, 100)))
             .all()
         )
+        return items, total
 
 
 follow_repository = FollowRepository()

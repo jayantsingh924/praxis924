@@ -18,6 +18,7 @@ export interface ManagedUser {
   target_companies: string
   created_at: string
   updated_at?: string | null
+  is_online?: boolean | null
 }
 
 export interface UserListResponse {
@@ -37,6 +38,7 @@ export interface UserListParams {
   q?: string
   role?: UserRole
   is_active?: boolean
+  is_online?: boolean
   skip?: number
   limit?: number
 }

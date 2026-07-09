@@ -52,9 +52,28 @@ export interface Achievement {
   unlocked_at?: string | null
 }
 
+export interface FeedItem {
+  kind: "lesson_completed" | "challenge_passed"
+  user: PublicUser
+  lesson_id: string
+  lesson_title: string
+  at: string
+}
+
+export interface PeopleListParams {
+  q?: string
+  skip?: number
+  limit?: number
+}
+
+export interface PeopleListResponse {
+  items: PublicUser[]
+  total: number
+}
+
 export const socialService = {
-  search: (q: string): Promise<PublicUser[]> =>
-    apiClient.get("/social/search", { params: { q } }).then((r) => r.data),
+  search: (params: PeopleListParams = {}): Promise<PeopleListResponse> =>
+    apiClient.get("/social/search", { params }).then((r) => r.data),
   myCounts: (): Promise<FollowCounts> =>
     apiClient.get("/social/me/counts").then((r) => r.data),
   getProfile: (userId: string): Promise<PublicUser> =>
@@ -75,4 +94,6 @@ export const socialService = {
     apiClient.get(`/social/${userId}/progress`).then((r) => r.data),
   getAchievements: (userId: string): Promise<Achievement[]> =>
     apiClient.get(`/social/${userId}/achievements`).then((r) => r.data),
+  feed: (): Promise<FeedItem[]> =>
+    apiClient.get("/social/feed").then((r) => r.data),
 }

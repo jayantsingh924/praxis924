@@ -32,6 +32,7 @@ export default function AdminUsersPage() {
   const [q, setQ] = useState("")
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("")
+  const [onlineOnly, setOnlineOnly] = useState(false)
   const [page, setPage] = useState(0)
 
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -48,6 +49,7 @@ export default function AdminUsersPage() {
         q: q.trim() || undefined,
         role: roleFilter || undefined,
         is_active: statusFilter === "" ? undefined : statusFilter === "active",
+        is_online: onlineOnly ? true : undefined,
         skip: page * PAGE_SIZE,
         limit: PAGE_SIZE,
       }
@@ -70,7 +72,7 @@ export default function AdminUsersPage() {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false)
     }
-  }, [q, roleFilter, statusFilter, page])
+  }, [q, roleFilter, statusFilter, onlineOnly, page])
 
   // Debounce search / filter changes.
   useEffect(() => {
@@ -160,6 +162,15 @@ export default function AdminUsersPage() {
           <option value="active">Active</option>
           <option value="inactive">Inactive</option>
         </select>
+        <label className="h-11 flex items-center gap-2 px-3 rounded-lg border border-[#3a4a40]/30 text-on-surface-variant cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={onlineOnly}
+            onChange={(e) => { setPage(0); setOnlineOnly(e.target.checked) }}
+            className="accent-primary"
+          />
+          Online only
+        </label>
       </div>
 
       {error && (
@@ -198,7 +209,13 @@ export default function AdminUsersPage() {
                     className="border-t border-[#3a4a40]/10 hover:bg-[#18221d]/60 cursor-pointer"
                   >
                     <td className="px-4 py-3">
-                      <div className="font-medium text-on-surface">
+                      <div className="font-medium text-on-surface flex items-center gap-1.5">
+                        <span
+                          title={u.is_online ? "Online" : "Offline"}
+                          className={`inline-block w-2 h-2 rounded-full ${
+                            u.is_online ? "bg-emerald-400" : "bg-[#3a4a40]"
+                          }`}
+                        />
                         {u.full_name}
                         {isSelf && <span className="ml-2 text-[10px] text-primary">(you)</span>}
                       </div>

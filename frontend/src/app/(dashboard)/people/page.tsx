@@ -1,47 +1,64 @@
 /*
- * Praxis924 — find and follow other learners.
+ * Praxis924 — browse and follow other learners.
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
 "use client"
 
-import { useState, useRef } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { Search, Loader2, UserPlus, UserCheck, Users2 } from "lucide-react"
 import { socialService, PublicUser } from "../../../services/social-service"
 import { extractError } from "../../../services/admin-service"
 
+const PAGE_SIZE = 24
+
 export default function PeoplePage() {
   const [query, setQuery] = useState("")
   const [results, setResults] = useState<PublicUser[]>([])
-  const [loading, setLoading] = useState(false)
-  const [searched, setSearched] = useState(false)
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [followBusy, setFollowBusy] = useState<Record<string, boolean>>({})
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const requestSeqRef = useRef(0)
 
-  const runSearch = (q: string) => {
-    if (q.trim().length < 2) {
-      setResults([])
-      setSearched(false)
-      return
-    }
-    setLoading(true)
+  const load = useCallback((q: string, skip: number) => {
+    const seq = ++requestSeqRef.current
+    if (skip === 0) setLoading(true)
+    else setLoadingMore(true)
     setError(null)
     socialService
-      .search(q.trim())
-      .then((rows) => {
-        setResults(rows)
-        setSearched(true)
+      .search({ q: q.trim() || undefined, skip, limit: PAGE_SIZE })
+      .then((res) => {
+        if (seq !== requestSeqRef.current) return
+        setResults((prev) => (skip === 0 ? res.items : [...prev, ...res.items]))
+        setTotal(res.total)
       })
-      .catch((err) => setError(extractError(err, "Search failed")))
-      .finally(() => setLoading(false))
-  }
+      .catch((err) => {
+        if (seq === requestSeqRef.current) setError(extractError(err, "Failed to load learners"))
+      })
+      .finally(() => {
+        if (seq === requestSeqRef.current) {
+          setLoading(false)
+          setLoadingMore(false)
+        }
+      })
+  }, [])
+
+  // Default view: the full (paginated) roster, no query required.
+  useEffect(() => {
+    load("", 0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const onChange = (value: string) => {
     setQuery(value)
     if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => runSearch(value), 350)
+    debounceRef.current = setTimeout(() => load(value, 0), 300)
   }
+
+  const loadMore = () => load(query, results.length)
 
   const toggleFollow = async (user: PublicUser) => {
     setFollowBusy((b) => ({ ...b, [user.id]: true }))
@@ -66,7 +83,7 @@ export default function PeoplePage() {
           <Users2 className="w-6 h-6 text-primary" /> Find learners
         </h1>
         <p className="text-sm text-on-surface-variant mt-1">
-          Search for other learners, follow them, and see how far they've gotten in their courses.
+          Browse other learners, follow them, and see how far they've gotten in their courses.
         </p>
       </div>
 
@@ -83,8 +100,10 @@ export default function PeoplePage() {
 
       {error && <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>}
 
-      {searched && !loading && results.length === 0 && !error && (
-        <p className="text-sm text-on-surface-variant">No learners found for "{query}".</p>
+      {!loading && results.length === 0 && !error && (
+        <p className="text-sm text-on-surface-variant">
+          {query.trim() ? `No learners found for "${query}".` : "No other learners have joined yet."}
+        </p>
       )}
 
       <div className="space-y-2">
@@ -125,6 +144,19 @@ export default function PeoplePage() {
           </div>
         ))}
       </div>
+
+      {!loading && results.length > 0 && results.length < total && (
+        <div className="flex justify-center">
+          <button
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="inline-flex items-center gap-2 text-sm font-bold text-primary hover:underline disabled:opacity-60"
+          >
+            {loadingMore && <Loader2 className="w-4 h-4 animate-spin" />}
+            Load more ({results.length}/{total})
+          </button>
+        </div>
+      )}
     </div>
   )
 }
