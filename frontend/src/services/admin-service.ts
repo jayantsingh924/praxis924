@@ -15,6 +15,7 @@ export interface Technology {
   created_at: string
 }
 
+// Represents a Learning Path under a Technology
 export interface Framework {
   id: string
   technology_id: string
@@ -25,6 +26,33 @@ export interface Framework {
   order_index: number
   is_active: boolean
   created_at: string
+  learning_level: "Foundation" | "Intermediate" | "Professional"
+  display_order: number
+  difficulty?: "Beginner" | "Intermediate" | "Advanced" | null
+  path_type?: "core_language" | "framework" | "library" | "tool" | "platform" | "certification" | null
+  estimated_duration?: string | null
+  icon?: string | null
+}
+
+// AI-drafted (not yet persisted) Learning Path metadata — same shape as the
+// editable Framework fields, without id/slug/technology_id/created_at.
+export interface FrameworkMetadataDraft {
+  name?: string | null
+  description?: string | null
+  learning_outcome?: string | null
+  estimated_duration?: string | null
+  difficulty?: "Beginner" | "Intermediate" | "Advanced" | null
+  path_type?: "core_language" | "framework" | "library" | "tool" | "platform" | "certification" | null
+  icon?: string | null
+  display_order?: number | null
+}
+
+export interface CurriculumPathDraft extends FrameworkMetadataDraft {
+  learning_level?: "Foundation" | "Intermediate" | "Professional" | null
+}
+
+export interface CurriculumDraftResponse {
+  paths: CurriculumPathDraft[]
 }
 
 export type ContentStatus = "draft" | "optimized" | "published"
@@ -228,6 +256,26 @@ export const adminService = {
     apiClient.delete(`/admin/frameworks/${fwId}`).then(() => undefined),
   reorderFrameworks: (techId: string, order: string[]): Promise<Framework[]> =>
     apiClient.patch(`/admin/technologies/${techId}/frameworks/reorder`, { order }).then((r) => r.data),
+  generateFrameworkMetadata: (fwId: string, goal: string): Promise<FrameworkMetadataDraft> =>
+    apiClient.post(`/admin/frameworks/${fwId}/generate-metadata`, { goal }).then((r) => r.data),
+  generateCurriculum: (
+    techId: string,
+    profile: {
+      target_role: string
+      experience_level?: string
+      target_duration?: string
+      target_audience?: string
+      current_experience?: string
+      learning_goal?: string
+      learning_style?: string
+    }
+  ): Promise<CurriculumDraftResponse> =>
+    apiClient.post(`/admin/technologies/${techId}/generate-curriculum`, profile).then((r) => r.data),
+  generateCurriculumGaps: (
+    techId: string,
+    payload: { target_role: string; paths: CurriculumPathDraft[] }
+  ): Promise<{ suggestions: CurriculumPathDraft[]; revised_paths: CurriculumPathDraft[] }> =>
+    apiClient.post(`/admin/technologies/${techId}/generate-curriculum/gaps`, payload).then((r) => r.data),
 
   // ---------------- Content ----------------
   listContent: (fwId: string): Promise<ContentSummary[]> =>

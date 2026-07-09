@@ -72,7 +72,7 @@ export default function AdminAnalyticsPage() {
 
       {/* Content headline */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatTile icon={<Boxes className="w-4 h-4" />} label="Technologies" value={content.technologies} sub={`${content.frameworks} frameworks`} />
+        <StatTile icon={<Boxes className="w-4 h-4" />} label="Technologies" value={content.technologies} sub={`${content.frameworks} learning paths`} />
         <StatTile icon={<Layers className="w-4 h-4" />} label="Lessons" value={content.lessons} sub={`${content.generated} AI-generated`} />
         <StatTile icon={<FileCheck2 className="w-4 h-4" />} label="Published" value={content.published} sub="live for learners" />
         <StatTile icon={<BookOpenCheck className="w-4 h-4" />} label="Completions" value={engagement.completions} sub={`${engagement.completions_7d} in last 7 days`} />
