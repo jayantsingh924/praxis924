@@ -61,24 +61,27 @@ frontend/src/
                      roadmap-service, chat-service, stream (SSE)
   components/         markdown renderer, lesson-tutor (drawer), badges
   store/             zustand auth store (token + role)
-content_pool/        shareable curriculum (Markdown + quiz YAML) — see docs/09_content_pool.md
-docs/                product/eng docs (incl. 11_aws_ec2_deployment_plan.md + nginx/praxis924.conf)
-infra/terraform/     AWS single-EC2 IaC (EC2/EIP/SG/data-EBS + user_data bootstrap) — see its README
+content_pool/        shareable curriculum (Markdown + quiz YAML) — see docs/features/content-pool.md
+docs/                product/eng docs: architecture/ decisions/ product/ features/ plans/ ops/ — see docs/README.md
 .github/workflows/   ci.yml (backend tests + frontend build) + deploy.yml (SSH CD to EC2, CI-gated)
 openspec/            OpenSpec spec-driven workflow (specs/ source-of-truth + changes/) — see below
 ```
 
 ## Deploy & infra (production)
 Prod = one Ubuntu EC2 running the **same** Docker Compose stack behind host-level Nginx +
-Let's Encrypt (`docs/11_aws_ec2_deployment_plan.md`). Three layers — don't confuse them:
-- **Infra** (EC2, Elastic IP, security group, data EBS) → `infra/terraform/` (IaC, optional;
-  replaces console clicking). Read its README before `apply`.
+Let's Encrypt (`docs/plans/aws-ec2-deployment-plan.md`). Three layers — don't confuse them:
+- **Infra** (EC2, Elastic IP, security group, data EBS) is provisioned **manually via the AWS
+  console** today, per `docs/plans/aws-ec2-deployment-plan.md` — there is no `infra/terraform/`
+  in this repo (an earlier draft of this doc described one as planned/optional; it was never
+  built). Any infra change (resize, replace instance, touch the data EBS) is a manual, unassisted
+  AWS console operation — double-check before applying, there's no `terraform plan` diff to
+  review first.
 - **App deploy (CD)** → `.github/workflows/deploy.yml`: after **CI** (`ci.yml`) is green on
   `main`, SSHes to the box, `git reset --hard origin/main`, `docker compose up -d --build`,
   health-checks. Needs repo secrets `DEPLOY_{HOST,USER,SSH_KEY,PATH}` (+ optional `DEPLOY_PORT`).
   Test once via **Actions → Deploy → Run workflow** before trusting auto-deploy.
 - **Host config** (Nginx, TLS) → NOT in containers. Canonical Nginx config is committed at
-  `docs/nginx/praxis924.conf`; certbot owns the TLS block on the box.
+  `docs/ops/nginx/praxis924.conf`; certbot owns the TLS block on the box.
 - **Nginx `/api` trailing-slash trap:** `proxy_pass http://127.0.0.1:8000;` — **no trailing
   slash**. A trailing slash rewrites `/api/v1/*` → `/v1/*` and every API call 404s (this caused
   the `/learn` "Not Found" outage). It lives on the host (`/etc/nginx/sites-available/praxis924`),
@@ -91,9 +94,11 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 - **CD runs `git reset --hard origin/main` on the box** → the server dir must be a real git
   clone whose `origin` is the GitHub repo; **never hand-edit tracked files on the server**
   (they get blown away). `.env` and data volumes are git-ignored, so they survive.
-- **Terraform:** DB lives on a **separate EBS** with `prevent_destroy`, so `terraform destroy`
-  errors instead of wiping it. Still — read every `plan`; confirm the data volume shows **no
-  change** before `apply` (changing `ami`/`instance_type` can replace the instance).
+- **No Terraform safety net exists.** The DB lives on a separate data EBS volume, but since
+  there's no IaC (`infra/terraform/` doesn't exist — see above), nothing prevents an accidental
+  `terraform destroy`-equivalent: any console action that detaches/deletes/reformats that EBS
+  volume, or replaces the instance without first re-attaching it, is unrecoverable. Treat that
+  volume as manually load-bearing and double-check every console action against it.
 - **This local working dir is NOT a git repo.** Real changes ship via the GitHub repo → server;
   commit on the machine that holds the git checkout — edits here don't deploy by themselves.
 - **Never commit** `.env`, `*.tfstate`, or real `*.tfvars` (all git-ignored). Rotate leaked keys.
@@ -102,8 +107,8 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 1. Get the code into the GitHub repo on `main` (this folder isn't git-tracked — copy + commit there).
 2. Set the `DEPLOY_*` repo secrets.
 3. Make the server dir a git clone of that repo (`origin` set, pull access) with a real `.env` present.
-4. (Optional) provision fresh infra via `infra/terraform/` — skeleton to evaluate; adopting it on an
-   already-manual box needs `terraform import` or a data-safe migration, not a blind `apply`.
+4. Provision fresh infra by following `docs/plans/aws-ec2-deployment-plan.md` step by step
+   (manual AWS console setup — no IaC exists yet to automate this).
 5. Smoke-test with **Actions → Deploy → Run workflow** before relying on push-to-deploy.
 
 ## Core domain model
@@ -143,7 +148,7 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 - **Mock interview** (`POST /interview/turn`): stateless — client replays the transcript; after N
   answers the LLM scores it `/100`. **Progress** (`/api/v1/progress/*`): mark complete, record
   exercise attempts, summary (completion %, accuracy, streak).
-- **Content pool** (`pool_service.py`, `docs/09_content_pool.md`): export published lessons to a
+- **Content pool** (`pool_service.py`, `docs/features/content-pool.md`): export published lessons to a
   DevPedia-compatible folder/zip (Markdown + quiz YAML) and import them back (idempotent). Admin
   Export/Import buttons, CLIs (`app.scripts.{export,import,validate}_pool`), opt-in `SEED_POOL_DIR`.
 
@@ -169,7 +174,7 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
   (uses the app engine + `Base.metadata`). This replaces the old "reset the DB for any schema change" rule.
   **If a DB is unstamped or its stamp doesn't match its real schema** (`alembic upgrade head`
   crashing with `DuplicateColumn`/`UndefinedTable` instead of a clean no-op), don't guess — see
-  `docs/13_sre_troubleshooting_playbook.md`, Play 5 for the stamp-vs-migrate recovery procedure.
+  `docs/ops/sre-troubleshooting-playbook.md`, Play 5 for the stamp-vs-migrate recovery procedure.
   CI (`ci.yml`) and CD (`deploy.yml`) both guard against this: CI's migration-drift check
   (`scripts/check_migration_drift.sh`) fails a PR if a model changed without a matching
   migration; CD's pre-flight (`app/scripts/preflight_migration_check.py`) aborts before running
@@ -201,7 +206,12 @@ cd backend && uv run pytest -q                        # unit; integration needs 
 
 ## Useful project commands & docs
 - Slash commands in `.claude/commands/` (rebuild, logs, db-reset, verify-generation).
-- Product/engineering docs in `docs/`. Changelog in `CHANGELOG.md`.
+- Product/engineering docs in `docs/` — see `docs/README.md` for the index. Layout:
+  `architecture/` (system + database + API design, folder structure), `decisions/` (ADRs — one
+  file per significant technical decision, numbered), `product/` (PRD, SRS, user stories, roadmap),
+  `features/` (per-feature specs, e.g. content pool), `plans/` (active/point-in-time implementation
+  plans, e.g. AWS EC2 deployment), `ops/` (runbooks: production deployment, SRE playbook, DB
+  migration notes, committed Nginx config). Changelog in `CHANGELOG.md`.
 
 ## Spec-driven changes (OpenSpec)
 This repo is initialized with **OpenSpec** — agree on *what* to build before writing code.

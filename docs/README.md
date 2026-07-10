@@ -1,0 +1,48 @@
+# Praxis924 Docs
+
+Documentation is organized by **kind**, not by when it was written. Before adding a new doc, pick
+the folder whose question it answers:
+
+| Folder | Answers | Lifespan |
+| --- | --- | --- |
+| [`architecture/`](architecture/) | "How is the system built, right now?" — system design, DB schema, API surface, repo layout. Kept in sync with the code; treat as living documents. | Living — update in place |
+| [`decisions/`](decisions/) | "Why did we build it that way, and what else did we consider?" — one Architecture Decision Record (ADR) per significant technical choice. | Frozen once accepted — superseded by a new ADR, never edited to reverse a decision |
+| [`product/`](product/) | "What are we building and for whom?" — PRD/vision, SRS, user stories, roadmap. | Evolves with product direction |
+| [`features/`](features/) | "How does this one feature work end-to-end?" — one file per user-facing feature/subsystem (e.g. content pool). | Living — update when the feature changes |
+| [`plans/`](plans/) | "What's the plan for a specific piece of work?" — point-in-time implementation/infra plans (e.g. AWS EC2 deployment plan). Once executed, a plan is a historical record, not a source of truth — check the code/architecture docs for current state. | Point-in-time — don't "keep current," supersede with a new plan or fold learnings into `architecture/`/`ops/` |
+| [`ops/`](ops/) | "How do I run/operate/fix this in production?" — deployment runbook, SRE troubleshooting playbook, migration notes, the committed Nginx config. | Living — update after every incident or process change |
+
+## Conventions
+
+- **File names**: kebab-case, no numeric prefixes (`database-design.md`, not `04_database_design.md`).
+  Ordering within a folder doesn't matter; findability by name does.
+- **Cross-linking**: link with relative paths from repo root, e.g.
+  `[docs/architecture/database-design.md](architecture/database-design.md)`.
+- **New significant technical decision** (new datastore, new provider, new framework, reversing a
+  prior decision, etc.) → add an ADR in `decisions/` (see its README for the template) *and*
+  update the relevant `architecture/` doc to reflect the resulting state. The ADR captures the
+  *why*; the architecture doc captures the *current what*.
+- **New feature with real surface area** (new API routes + UI + DB tables) → add a file under
+  `features/`, and extend `architecture/database-design.md` / `architecture/api-design.md` rather
+  than duplicating schema/endpoint details inside the feature doc — link to them instead.
+- Spec-driven change proposals (OpenSpec: proposal → design → tasks → delta specs) live in
+  `openspec/`, not here — see `CLAUDE.md`'s "Spec-driven changes (OpenSpec)" section. `openspec/`
+  is the workflow for *proposing and landing* a change; `docs/` is where the *result* is recorded
+  for long-term reference.
+
+## Index
+
+- **architecture/** — [system-architecture.md](architecture/system-architecture.md),
+  [architecture-design.md](architecture/architecture-design.md),
+  [database-design.md](architecture/database-design.md),
+  [api-design.md](architecture/api-design.md),
+  [folder-structure-and-strategy.md](architecture/folder-structure-and-strategy.md)
+- **decisions/** — [README.md](decisions/README.md) (ADR index + template)
+- **product/** — [prd-and-vision.md](product/prd-and-vision.md), [srs.md](product/srs.md),
+  [user-stories.md](product/user-stories.md), [roadmap-and-sprints.md](product/roadmap-and-sprints.md),
+  [ai-engineering-curriculum.md](product/ai-engineering-curriculum.md)
+- **features/** — [content-pool.md](features/content-pool.md)
+- **plans/** — [aws-ec2-deployment-plan.md](plans/aws-ec2-deployment-plan.md)
+- **ops/** — [production-deployment.md](ops/production-deployment.md),
+  [sre-troubleshooting-playbook.md](ops/sre-troubleshooting-playbook.md),
+  [migration.md](ops/migration.md), [nginx/praxis924.conf](ops/nginx/praxis924.conf)

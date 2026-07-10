@@ -71,7 +71,7 @@ docker compose exec backend alembic upgrade head
 ## The Content Pool
 
 Praxis924's curriculum lives in Postgres, but it can be serialized to a portable, git-friendly
-folder so anyone can contribute and grow it. See [docs/09_content_pool.md](docs/09_content_pool.md).
+folder so anyone can contribute and grow it. See [docs/features/content-pool.md](docs/features/content-pool.md).
 
 ```
 content_pool/
@@ -108,13 +108,14 @@ frontend/src/
   services/          api-client, *-service.ts (content, progress, roadmap, chat, stream, admin, auth)
   components/         markdown, lesson-tutor, badges
 content_pool/      shareable curriculum (Markdown + quiz YAML)
-docs/              product/engineering docs
+docs/              architecture/ decisions/ product/ features/ plans/ ops/ — see docs/README.md
 ```
 
 ---
 
 ## Docs & contributing
 
-- Architecture, API, DB design, and the content-pool guide live in [`docs/`](docs/).
+- Architecture, API, DB design, ADRs, product docs, and runbooks live in [`docs/`](docs/) —
+  see [docs/README.md](docs/README.md) for the index and where new docs should go.
 - Engineering conventions and gotchas for contributors (and Claude Code) are in [CLAUDE.md](CLAUDE.md).
 - Changes are tracked in [CHANGELOG.md](CHANGELOG.md). See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).

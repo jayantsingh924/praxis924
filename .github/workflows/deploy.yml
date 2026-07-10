@@ -1,10 +1,10 @@
 # Praxis924 — Continuous Deployment
 # Copyright (c) 2026 Jayant Singh. All Rights Reserved.
 #
-# Deploys to the single Ubuntu EC2 host over SSH (see docs/11_aws_ec2_deployment_plan.md).
+# Deploys to the single Ubuntu EC2 host over SSH (see docs/plans/aws-ec2-deployment-plan.md).
 # The server holds a git clone of this repo; deploy = fast-forward to origin/main and
 # `docker compose up -d --build`. Nginx/TLS are host-managed and NOT touched here
-# (certbot owns /etc/nginx/...); update them manually from docs/nginx/praxis924.conf.
+# (certbot owns /etc/nginx/...); update them manually from docs/ops/nginx/praxis924.conf.
 #
 # Runs ONLY after the CI workflow succeeds on main (workflow_run gate), so tests and
 # the frontend build must be green before anything ships. Also triggerable manually.

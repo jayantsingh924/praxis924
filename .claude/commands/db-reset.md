@@ -12,7 +12,7 @@ Steps:
    about a differently-named volume that looks like a prior instance of this project (e.g.
    `praxis924-main_pgdata`), tell the user before proceeding — they may think this command is
    about to wipe their real data when it's actually a volume Compose isn't even using (see
-   docs/13_sre_troubleshooting_playbook.md, Play 6). This is informational here, not a hard
+   docs/ops/sre-troubleshooting-playbook.md, Play 6). This is informational here, not a hard
    block, since `-v` intentionally creates fresh volumes regardless.
 2. Confirm the user really wants to wipe data if there is meaningful content; otherwise proceed.
 3. `docker compose down -v` (removes pgdata + redisdata volumes).

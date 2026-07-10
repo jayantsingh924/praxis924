@@ -8,6 +8,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Content deletion is now safe: in-progress guard + soft-delete/trash.** An audit
+  found that deleting a Technology/Framework/ContentItem/DataSource was a plain
+  hard delete with no protection at all:
+  - **In-progress guard.** Deleting a lesson/framework/technology while a DBOS
+    generation workflow is running underneath it (or a dataset while it's
+    indexing) previously corrupted the in-flight job (an orphaned `GenerationRun`
+    retrying forever against a deleted row, wasting LLM calls). Delete is now
+    blocked with a clear `ValidationError` until generation/indexing finishes —
+    mirrors the existing "generation already in progress" guard.
+  - **Soft-delete + Trash (Moodle/Canvas-style).** Deleting a Technology,
+    Framework, or ContentItem no longer destroys it immediately — it's hidden
+    from learners and non-trash admin views right away, but kept recoverable in
+    a new **Trash** admin page (`/admin/trash`) for `TRASH_RETENTION_DAYS`
+    (default 30) before permanent purge (checked once per backend startup, no
+    new scheduler infra). An admin can restore an accidental delete — including
+    every learner's progress, exercise attempts, notes, bookmarks, likes, and
+    discussion comments tied to that content — or purge it immediately. New
+    `deleted_at` column on `technologies`/`frameworks`/`content_items` (Alembic
+    migration). Also fixed a pre-existing gap where `app/models/__init__.py`
+    didn't import the `engagement` models module, which would have made
+    Alembic's autogenerate try to drop those tables on the next migration.
+- **Lesson engagement: notes, like/bookmark, discussions, content issue reports.**
+  The lesson viewer gains four learner-facing additions, all served from a new
+  `/api/v1/engagement` router:
+  - **Personal notes** — a learner can jot private notes on a lesson, optionally
+    anchored to a section, from a drawer alongside the AI tutor; a new "My Notes"
+    page (linked from Profile) lists notes across all lessons.
+  - **Like / bookmark** — a like and save-for-later toggle in the lesson viewer's
+    sticky action bar; a new "Saved Lessons" page (linked from Profile) lists
+    bookmarked lessons.
+  - **Discussion threads** — single-level comment/reply threads per lesson, with a
+    learner-facing report action and an admin moderation queue
+    (`/admin/discussions`) to hide/unhide/delete reported comments.
+  - **Content issue reports** — a "Suggest an edit" action per lesson section lets
+    a learner flag it as incorrect/outdated/unclear; admins review open reports
+    inline on the lesson editor and resolve/dismiss them (a manual signal toward
+    the existing fill-gaps regeneration flow — resolving does not itself trigger
+    regeneration).
+  New tables (`lesson_notes`, `lesson_likes`, `lesson_bookmarks`,
+  `discussion_comments`, `discussion_reports`, `content_issue_reports`) via
+  `create_all`, no migrations needed.
 - **Admin bulk online-status visibility.** The admin user list (`GET /admin/users`)
   now reports each user's live online/offline status (derived from the existing
   heartbeat/`UserSession` tracking) and accepts an `is_online` filter; the admin user
@@ -56,7 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Continuous deployment.** `.github/workflows/deploy.yml` deploys to the EC2 host
   over SSH after CI passes on `main` (fast-forward to `origin/main` →
   `docker compose up -d --build` → health-check). Requires `DEPLOY_*` repo secrets.
-- **Canonical Nginx config in-repo** ([`docs/nginx/praxis924.conf`](docs/nginx/praxis924.conf))
+- **Canonical Nginx config in-repo** ([`docs/ops/nginx/praxis924.conf`](docs/ops/nginx/praxis924.conf))
   so the host reverse-proxy is version-controlled, with a prominent warning that the
   `/api` `proxy_pass` must have **no trailing slash** (the trailing slash rewrote
   `/api/v1/*` → `/v1/*` and caused the `/learn` "Not Found" outage).

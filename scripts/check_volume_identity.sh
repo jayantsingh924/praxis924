@@ -65,7 +65,7 @@ done
 echo
 echo "Proceeding would make 'docker compose up' create a FRESH, EMPTY volume under the"
 echo "expected name instead of using this data — this is exactly how the 2026-07-08"
-echo "incident happened. See docs/13_sre_troubleshooting_playbook.md, Play 6 for how to"
+echo "incident happened. See docs/ops/sre-troubleshooting-playbook.md, Play 6 for how to"
 echo "migrate the data across, or confirm you really want a fresh volume."
 
 if [ "$NON_INTERACTIVE" = true ]; then

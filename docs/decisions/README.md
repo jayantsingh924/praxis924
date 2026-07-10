@@ -1,0 +1,53 @@
+# Architecture Decision Records (ADRs)
+
+An ADR captures a significant technical decision, the alternatives considered, and why we picked
+what we picked — so six months later nobody has to reverse-engineer the reasoning from a diff.
+
+## When to write one
+
+Write an ADR when a decision is: hard to reverse, affects multiple parts of the system, or picks
+one option over a plausible alternative for non-obvious reasons (cost, prior incident, team
+constraint). Don't write one for routine implementation choices that follow naturally from
+existing conventions — those belong in code comments or PR descriptions, not here.
+
+## Format
+
+One file per decision: `NNNN-short-kebab-title.md`, numbered sequentially, never renumbered or
+deleted. Each file:
+
+```markdown
+# NNNN. Title
+
+**Status:** Accepted | Superseded by [NNNN](NNNN-....md) | Deprecated
+**Date:** YYYY-MM-DD
+
+## Context
+What problem/forces led to needing a decision. What was true at the time.
+
+## Decision
+What we chose, stated plainly.
+
+## Alternatives considered
+What else was on the table and why it lost.
+
+## Consequences
+What this makes easier, what it makes harder, what it forecloses.
+```
+
+## Rule: ADRs are frozen
+
+Once accepted, don't edit an ADR to change its decision — reality moves on, the record shouldn't.
+If a decision is reversed or replaced, write a **new** ADR and mark the old one's status as
+"Superseded by [new ADR]". This is what makes the log trustworthy: every file reflects what was
+actually decided and known at that date, not a retroactively updated belief.
+
+## Index
+
+| # | Title | Status |
+| --- | --- | --- |
+| [0001](0001-postgres-pgvector-for-rag.md) | Use Postgres + pgvector for RAG storage, not a separate vector DB | Accepted |
+| [0002](0002-hybrid-schema-migrations.md) | Hybrid schema evolution: `create_all` for new tables, Alembic for alterations | Accepted |
+| [0003](0003-llm-provider-priority-and-failover.md) | LLM provider priority (Groq → Gemini → HF) with runtime failover in `LLMService` | Accepted |
+| [0004](0004-dbos-durable-generation-workflow.md) | DBOS for durable per-lesson generation workflows | Accepted |
+| [0005](0005-content-pool-portable-export.md) | Content pool as a portable Markdown+YAML export/import, decoupled from the live DB | Accepted |
+| [0006](0006-tutor-bypasses-llmservice.md) | Lesson tutor uses its own LangChain provider (no runtime failover), separate from `LLMService` | Accepted |
