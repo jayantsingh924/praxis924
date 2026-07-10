@@ -75,9 +75,19 @@ export default function PracticePage() {
   const [completed, setCompleted] = useState(false)
   const [answered, setAnswered] = useState<Set<string>>(new Set())
 
-  // Resizable horizontal split inside the Challenge tab (left % of the body width).
+  // Resizable horizontal split inside the Challenge tab (left % of the body width, desktop only).
   const [leftWidth, setLeftWidth] = useState(45)
   const containerRef = useRef<HTMLDivElement>(null)
+  // Below `lg` the split becomes a stacked single-pane view with a Problem/Code switcher.
+  const [mobilePane, setMobilePane] = useState<"problem" | "editor">("problem")
+  const [isDesktop, setIsDesktop] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)")
+    setIsDesktop(mq.matches)
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches)
+    mq.addEventListener("change", onChange)
+    return () => mq.removeEventListener("change", onChange)
+  }, [])
   const draggingRef = useRef(false)
 
   // Challenge + grading require a logged-in learner.
@@ -130,6 +140,7 @@ export default function PracticePage() {
     setAttempts(null)
     setChallengeError(null)
     setBottomTab("output")
+    setMobilePane("problem")
     const cached = challengeCache.current.get(q.id)
     if (cached) {
       setChallenge(cached)
@@ -484,10 +495,26 @@ export default function PracticePage() {
         )}
 
         {tab === "challenge" && selected && (
-          <div ref={containerRef} className="h-full flex min-h-0 animate-fade">
+          <div ref={containerRef} className="h-full flex flex-col lg:flex-row min-h-0 animate-fade">
+            {/* Mobile pane switcher: stacked layout below `lg` swaps Problem/Code instead of a side-by-side split */}
+            <div className="lg:hidden h-10 shrink-0 flex items-center gap-1 px-2 border-b border-[#3a4a40]/20">
+              <button
+                onClick={backToQuestions}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:bg-[#18221d] transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+              </button>
+              <span className="h-4 w-px bg-[#3a4a40]/40 mx-1" />
+              <PaneTab small active={mobilePane === "problem"} onClick={() => setMobilePane("problem")} icon={<FileText className="w-3.5 h-3.5" />}>Problem</PaneTab>
+              <PaneTab small active={mobilePane === "editor"} onClick={() => setMobilePane("editor")} icon={<Terminal className="w-3.5 h-3.5" />}>Code</PaneTab>
+            </div>
+
             {/* LEFT: problem statement (Description / Solution sub-tabs) */}
-            <div className="flex flex-col min-h-0 border-r border-[#3a4a40]/30" style={{ width: `${leftWidth}%` }}>
-              <div className="h-10 shrink-0 flex items-center gap-1 px-2 border-b border-[#3a4a40]/20">
+            <div
+              className={`${mobilePane === "problem" ? "flex" : "hidden"} lg:flex flex-1 lg:flex-none flex-col min-h-0 border-r-0 lg:border-r border-[#3a4a40]/30 w-full lg:w-auto lg:shrink-0`}
+              style={isDesktop ? { width: `${leftWidth}%` } : undefined}
+            >
+              <div className="hidden lg:flex h-10 shrink-0 items-center gap-1 px-2 border-b border-[#3a4a40]/20">
                 <button
                   onClick={backToQuestions}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:bg-[#18221d] transition-colors"
@@ -495,6 +522,10 @@ export default function PracticePage() {
                   <ArrowLeft className="w-3.5 h-3.5" /> Questions
                 </button>
                 <span className="h-4 w-px bg-[#3a4a40]/40 mx-1" />
+                <PaneTab small active={challengeTab === "description"} onClick={() => setChallengeTab("description")} icon={<FileText className="w-3.5 h-3.5" />}>Description</PaneTab>
+                <PaneTab small active={challengeTab === "solution"} onClick={() => setChallengeTab("solution")} icon={<BookOpen className="w-3.5 h-3.5" />}>Solution</PaneTab>
+              </div>
+              <div className="lg:hidden h-10 shrink-0 flex items-center gap-1 px-2 border-b border-[#3a4a40]/20">
                 <PaneTab small active={challengeTab === "description"} onClick={() => setChallengeTab("description")} icon={<FileText className="w-3.5 h-3.5" />}>Description</PaneTab>
                 <PaneTab small active={challengeTab === "solution"} onClick={() => setChallengeTab("solution")} icon={<BookOpen className="w-3.5 h-3.5" />}>Solution</PaneTab>
               </div>
@@ -526,19 +557,19 @@ export default function PracticePage() {
               </div>
             </div>
 
-            {/* Drag handle */}
+            {/* Drag handle (desktop split only) */}
             <div
               onMouseDown={() => {
                 draggingRef.current = true
                 document.body.style.cursor = "col-resize"
                 document.body.style.userSelect = "none"
               }}
-              className="w-1.5 shrink-0 cursor-col-resize bg-[#3a4a40]/20 hover:bg-primary/40 active:bg-primary/60 transition-colors"
+              className="hidden lg:block w-1.5 shrink-0 cursor-col-resize bg-[#3a4a40]/20 hover:bg-primary/40 active:bg-primary/60 transition-colors"
               title="Drag to resize"
             />
 
             {/* RIGHT: editor + AI verdict */}
-            <div className="flex-1 min-w-0 flex flex-col min-h-0">
+            <div className={`${mobilePane === "editor" ? "flex" : "hidden"} lg:flex flex-1 min-w-0 flex-col min-h-0`}>
               <div className="h-11 shrink-0 flex items-center justify-between px-3 border-b border-[#3a4a40]/20">
                 <span className="text-xs font-mono text-on-surface-variant flex items-center gap-1.5"><Terminal className="w-3.5 h-3.5 text-primary" /> Python</span>
                 <button onClick={() => setCode(challenge?.starting_code || "")} disabled={!challenge} className="inline-flex items-center gap-1 text-xs text-on-surface-variant hover:text-on-surface disabled:opacity-40 transition-colors">

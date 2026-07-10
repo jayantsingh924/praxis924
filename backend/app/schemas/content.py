@@ -253,8 +253,9 @@ class SectionUpdate(BaseModel):
 
 class ReviseRequest(BaseModel):
     """Free-form admin instruction for AI-revising generated content
-    (e.g. "add more code examples", "make it beginner-friendly")."""
-    instruction: str = Field(..., min_length=3, max_length=2000)
+    (e.g. "add more code examples", "make it beginner-friendly", or a full
+    multi-paragraph review pasted from another AI/review tool)."""
+    instruction: str = Field(..., min_length=3, max_length=8000)
 
 
 class LessonReviseResult(BaseModel):

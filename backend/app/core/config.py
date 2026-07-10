@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     EMBED_DIM: int = 384
     MAX_INDEX_CHUNKS: int = 500   # cap chunks indexed per dataset (MVP)
 
+    # Trash: soft-deleted Technology/Framework/ContentItem rows are recoverable
+    # for this many days (checked at backend startup) before permanent purge.
+    TRASH_RETENTION_DAYS: int = 30
+
     # Code execution sandbox — "wandbox" (free public API, default) or "piston"
     # (self-hosted; the public emkc.org Piston went whitelist-only in Feb 2026).
     # To scale: run your own Piston and set CODE_RUNNER_PROVIDER=piston + its URL.

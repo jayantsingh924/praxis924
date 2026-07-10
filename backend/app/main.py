@@ -36,6 +36,9 @@ from app.models.activity import UserSession, LessonTimeSpent  # noqa: F401 - cre
 from app.models.follow import UserFollow  # noqa: F401 - create_all needs this
 from app.models.achievement import UserAchievement  # noqa: F401 - create_all needs this
 from app.models.notification import Notification  # noqa: F401 - create_all needs this
+from app.models.engagement import (  # noqa: F401 - create_all needs these
+    LessonNote, LessonLike, LessonBookmark, DiscussionComment, DiscussionReport, ContentIssueReport,
+)
 from app.core.seed import seed_admin
 
 # Construct the DBOS singleton and register the durable generation workflow + its
@@ -93,6 +96,18 @@ async def lifespan(app: FastAPI):
     except Exception as exc:  # pragma: no cover - never block startup on recovery
         db.rollback()
         logger.warning("Orphaned-dataset recovery skipped: %s", exc)
+    # Trash retention: permanently purge technologies/frameworks/lessons that were
+    # soft-deleted more than TRASH_RETENTION_DAYS ago. No periodic scheduler exists
+    # in this codebase, so this runs once per boot (Docker Compose restarts on every
+    # deploy, which is frequent enough) — mirrors the orphaned-dataset recovery above.
+    try:
+        from app.repositories.content_repository import content_repository
+        purged = content_repository.purge_expired_trash(db, retention_days=settings.TRASH_RETENTION_DAYS)
+        if any(purged.values()):
+            logger.info("Purged expired trash (retention=%sd): %s", settings.TRASH_RETENTION_DAYS, purged)
+    except Exception as exc:  # pragma: no cover - never block startup on purge
+        db.rollback()
+        logger.warning("Trash retention purge skipped: %s", exc)
     finally:
         db.close()
 

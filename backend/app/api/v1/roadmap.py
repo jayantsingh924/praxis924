@@ -163,6 +163,7 @@ def _published_lessons_for_track(db: Session, track_slug: str) -> list[ContentIt
         .join(Technology, Framework.technology_id == Technology.id)
         .filter(Technology.slug == track_slug)
         .filter(ContentItem.status == ContentStatus.published)
+        .filter(ContentItem.deleted_at.is_(None), Framework.deleted_at.is_(None))
         .all()
     )
     rows.sort(key=lambda r: (

@@ -9,7 +9,9 @@ from app.models import (  # noqa: F401
     chat,
     content,
     contributions,
+    engagement,
     follow,
+    notification,
     progress,
     user,
 )

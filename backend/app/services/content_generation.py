@@ -58,31 +58,50 @@ EXERCISE_PLAN = [
 ]
 
 
+def is_valid_exercise_item(kind: str, item: dict) -> bool:
+    """Reject AI-generated exercise items that would be unanswerable: a blank/missing
+    answer, or an MCQ whose answer doesn't match any of its own options. Persisting
+    these silently produces exercises learners can never pass."""
+    if not isinstance(item, dict):
+        return False
+    answer = item.get("answer")
+    if answer is None or not str(answer).strip():
+        return False
+    if kind == ExerciseType.mcq.value:
+        options = item.get("options")
+        if not isinstance(options, list) or not options:
+            return False
+        norm = {str(o).strip().casefold() for o in options}
+        if str(answer).strip().casefold() not in norm:
+            return False
+    return True
+
+
 class LLMUnavailableError(RuntimeError):
     """Raised when a configured LLM provider fails mid-generation (e.g. HF quota/402,
     network) so the lesson is marked failed and stays re-runnable — rather than being
     silently persisted with placeholder content."""
 
 
-def _generate_one_section(section_type, label, instructions, *, title, topic, source):
+def _generate_one_section(section_type, label, instructions, *, title, topic, source, level):
     """Generate a section and run the AI review/improve loop. Returns (content, score, rounds)."""
     content = llm_service.generate_section(
-        section_label=label, instructions=instructions, title=title, topic=topic, source=source
+        section_label=label, instructions=instructions, title=title, topic=topic, source=source, level=level
     )
     if content is None:
         raise LLMUnavailableError(
             f"LLM unavailable while generating the '{label}' section "
             "(Hugging Face quota/network). Lesson left re-runnable."
         )
-    score = llm_service.score_section(section_label=label, content=content)
+    score = llm_service.score_section(section_label=label, content=content, title=title, level=level)
     rounds = 0
     while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
         rounds += 1
         logger.info("Section '%s' scored %s (<%s); improvement round %s", label, score, SCORE_THRESHOLD, rounds)
         content = llm_service.improve_section(
-            section_label=label, content=content, source=source, score=score
+            section_label=label, content=content, source=source, score=score, title=title, level=level
         )
-        score = llm_service.score_section(section_label=label, content=content)
+        score = llm_service.score_section(section_label=label, content=content, title=title, level=level)
     return content, score, rounds
 
 
@@ -117,6 +136,7 @@ def generate_lesson(content_id: UUID) -> None:
 
         title = lesson.title
         topic = lesson.topic or ""
+        level = getattr(lesson.level, "value", lesson.level) or "basic"
 
         # Ground the source in the framework's linked dataset when available.
         source = _build_source(db, lesson)
@@ -127,10 +147,12 @@ def generate_lesson(content_id: UUID) -> None:
         db.commit()
 
         # 3 + 4. Generate sections with the review loop.
+        section_texts = []
         for order, (section_type, label, instructions) in enumerate(SECTION_PLAN):
             content, score, rounds = _generate_one_section(
-                section_type, label, instructions, title=title, topic=topic, source=source
+                section_type, label, instructions, title=title, topic=topic, source=source, level=level
             )
+            section_texts.append(f"### {label}\n{content}")
             db.add(LessonSection(
                 lesson_id=lesson.id,
                 section_type=section_type,
@@ -141,11 +163,15 @@ def generate_lesson(content_id: UUID) -> None:
             ))
         db.commit()
 
+        # Ground exercises in what the lesson actually taught, not just the raw source.
+        lesson_content = "\n\n".join(section_texts)[:MAX_SOURCE_CHARS]
+
         # 5. Generate exercises.
         order = 0
         for kind, label, count in EXERCISE_PLAN:
             items = llm_service.generate_exercises(
-                kind=kind.value, kind_label=label, title=title, topic=topic, source=source, count=count
+                kind=kind.value, kind_label=label, title=title, topic=topic, source=source, count=count,
+                lesson_content=lesson_content,
             )
             if items is None:  # provider configured but failed — don't persist junk
                 raise LLMUnavailableError(f"LLM unavailable generating {label} exercises")
@@ -223,7 +249,10 @@ def revise_section_content(db: Session, section_id: UUID, instruction: str) -> L
 
     section.content = revised
     # Re-score so the quality badge reflects the revised content.
-    section.score = llm_service.score_section(section_label=label, content=revised)
+    level = getattr(lesson.level, "value", lesson.level) or "basic"
+    section.score = llm_service.score_section(
+        section_label=label, content=revised, title=lesson.title, level=level
+    )
     db.add(section)
     lesson.version = (lesson.version or 1) + 1
     db.add(lesson)
@@ -239,6 +268,11 @@ def create_syllabus(db: Session, framework: Framework, subject: str, notes: str 
     outline = llm_service.generate_syllabus(
         subject=subject, technology=tech.name if tech else "", framework=framework.name, notes=notes,
     )
+    if outline is None:
+        raise LLMUnavailableError(
+            "The AI provider failed to generate a syllabus outline (network/quota issue). "
+            "No lessons were created — try again."
+        )
 
     created = []
     for idx, item in enumerate(outline[:MAX_SYLLABUS_LESSONS]):

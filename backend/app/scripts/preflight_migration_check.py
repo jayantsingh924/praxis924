@@ -20,7 +20,7 @@ from sqlalchemy import create_engine
 from app.core.config import settings
 
 RUNBOOK_POINTER = (
-    "See docs/13_sre_troubleshooting_playbook.md, Play 5 for how to resolve this: "
+    "See docs/ops/sre-troubleshooting-playbook.md, Play 5 for how to resolve this: "
     "confirm whether the actual schema already matches head (then `alembic stamp "
     "head`) or is genuinely behind (then run `alembic upgrade head` directly, "
     "outside this blocked deploy)."

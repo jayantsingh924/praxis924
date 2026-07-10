@@ -1,17 +1,34 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 from uuid import UUID
 from app.core.database import get_db
 from app.api.deps import get_current_user
 from app.models.user import User
-from app.models.chat import ChatSession, ChatMessage
 from app.schemas.chat import ChatSessionCreate, ChatSessionOut, ChatMessageCreate, ChatMessageOut
-from app.services.llm_service import llm_service
-from app.prompts.chat_templates import get_role_system_prompt
+from app.repositories.chat_repository import chat_repository
+from app.services import lucy_service
 
 router = APIRouter()
+
+
+def _get_owned_session_or_404(db: Session, session_id: UUID, current_user: User):
+    session = chat_repository.get_session_for_user(db, session_id, current_user.id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Chat session not found")
+    return session
+
+
+def _grounding_override(message_in: ChatMessageCreate) -> dict | None:
+    if not (message_in.technology_id or message_in.framework_id or message_in.lesson_id):
+        return None
+    return {
+        "technology_id": message_in.technology_id,
+        "framework_id": message_in.framework_id,
+        "lesson_id": message_in.lesson_id,
+    }
+
 
 @router.post("/sessions", response_model=ChatSessionOut, status_code=status.HTTP_201_CREATED)
 def start_chat_session(
@@ -20,14 +37,12 @@ def start_chat_session(
     db: Session = Depends(get_db)
 ):
     """Starts a new user-AI chat thread with specific role guidelines."""
-    session = ChatSession(
-        user_id=current_user.id,
-        role=session_in.role
+    return chat_repository.create_session(
+        db, user_id=current_user.id, role=session_in.role,
+        technology_id=session_in.technology_id, framework_id=session_in.framework_id,
+        lesson_id=session_in.lesson_id,
     )
-    db.add(session)
-    db.commit()
-    db.refresh(session)
-    return session
+
 
 @router.get("/sessions", response_model=list[ChatSessionOut])
 def list_chat_sessions(
@@ -35,14 +50,8 @@ def list_chat_sessions(
     db: Session = Depends(get_db)
 ):
     """Lists all active chat sessions of the current learner."""
-    # selectinload: serializing ChatSessionOut.messages would otherwise lazy-load
-    # each session's history one query at a time (N+1).
-    return (
-        db.query(ChatSession)
-        .options(selectinload(ChatSession.messages))
-        .filter(ChatSession.user_id == current_user.id)
-        .all()
-    )
+    return chat_repository.list_sessions_for_user(db, current_user.id)
+
 
 @router.get("/sessions/{session_id}", response_model=ChatSessionOut)
 def get_chat_session(
@@ -51,13 +60,8 @@ def get_chat_session(
     db: Session = Depends(get_db)
 ):
     """Retrieves session details and dialog histories."""
-    session = db.query(ChatSession).filter(
-        ChatSession.id == session_id,
-        ChatSession.user_id == current_user.id
-    ).first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Chat session not found")
-    return session
+    return _get_owned_session_or_404(db, session_id, current_user)
+
 
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_chat_session(
@@ -66,16 +70,10 @@ def delete_chat_session(
     db: Session = Depends(get_db)
 ):
     """Deletes a chat session (and its messages) owned by the current learner."""
-    session = db.query(ChatSession).filter(
-        ChatSession.id == session_id,
-        ChatSession.user_id == current_user.id
-    ).first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Chat session not found")
-    db.query(ChatMessage).filter(ChatMessage.session_id == session_id).delete(synchronize_session=False)
-    db.delete(session)
-    db.commit()
+    session = _get_owned_session_or_404(db, session_id, current_user)
+    chat_repository.delete_session(db, session)
     return None
+
 
 @router.post("/sessions/{session_id}/message", response_model=ChatMessageOut)
 def send_chat_message(
@@ -84,58 +82,16 @@ def send_chat_message(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Sends a new prompt and returns Gemini's contextual response."""
-    session = db.query(ChatSession).filter(
-        ChatSession.id == session_id,
-        ChatSession.user_id == current_user.id
-    ).first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Chat session not found")
-        
-    # Save User message — flush (not commit) so a failed LLM call rolls the
-    # whole turn back; committing first meant a retry duplicated the user turn.
-    user_msg = ChatMessage(
-        session_id=session_id,
-        sender="user",
-        content=message_in.content
-    )
-    db.add(user_msg)
-    db.flush()
-
-    # Load history
-    history = []
-    # Query previous messages excluding current user message
-    db_messages = db.query(ChatMessage).filter(
-        ChatMessage.session_id == session_id,
-        ChatMessage.id != user_msg.id
-    ).order_by(ChatMessage.created_at).all()
-
-    for msg in db_messages:
-        history.append({"sender": msg.sender, "content": msg.content})
-
-    # Query the LLM
-    system_prompt = get_role_system_prompt(session.role)
+    """Sends a new prompt and returns the AI's contextual response."""
+    session = _get_owned_session_or_404(db, session_id, current_user)
     try:
-        ai_content = llm_service.chat_response(
-            system_prompt=system_prompt,
-            user_message=message_in.content,
-            history_messages=history
+        return lucy_service.send_message(
+            db, session=session, user=current_user, content=message_in.content,
+            grounding_override=_grounding_override(message_in),
+            exercise_attempt_id=message_in.exercise_attempt_id,
         )
     except Exception:
-        db.rollback()
         raise HTTPException(status_code=503, detail="The AI service is unavailable right now. Please try again.")
-
-    # Save AI message (atomically with the user message)
-    ai_msg = ChatMessage(
-        session_id=session_id,
-        sender="ai",
-        content=ai_content
-    )
-    db.add(ai_msg)
-    db.commit()
-    db.refresh(ai_msg)
-
-    return ai_msg
 
 
 @router.post("/sessions/{session_id}/message/stream")
@@ -146,25 +102,11 @@ def stream_chat_message(
     db: Session = Depends(get_db),
 ):
     """Streaming (SSE) variant: emits the AI reply token-by-token, then persists it."""
-    session = db.query(ChatSession).filter(
-        ChatSession.id == session_id,
-        ChatSession.user_id == current_user.id
-    ).first()
-    if not session:
-        raise HTTPException(status_code=404, detail="Chat session not found")
-
-    user_msg = ChatMessage(session_id=session_id, sender="user", content=message_in.content)
-    db.add(user_msg)
-    db.commit()
-
-    history = [
-        {"sender": m.sender, "content": m.content}
-        for m in db.query(ChatMessage)
-        .filter(ChatMessage.session_id == session_id, ChatMessage.id != user_msg.id)
-        .order_by(ChatMessage.created_at).all()
-    ]
-    messages = llm_service.build_chat_messages(
-        get_role_system_prompt(session.role), history, message_in.content,
+    session = _get_owned_session_or_404(db, session_id, current_user)
+    _, messages, style, grounding_label, resolved_attempt_id = lucy_service.build_stream_messages(
+        db, session=session, user=current_user, content=message_in.content,
+        grounding_override=_grounding_override(message_in),
+        exercise_attempt_id=message_in.exercise_attempt_id,
     )
 
     def gen():
@@ -173,16 +115,14 @@ def stream_chat_message(
         # already committed, and a missing AI turn corrupts the transcript.
         acc = []
         try:
-            for tok in llm_service.stream_chat(messages):
+            for tok in lucy_service.stream_reply_tokens(messages):
                 acc.append(tok)
                 yield f"data: {json.dumps({'t': tok})}\n\n"
             yield "data: [DONE]\n\n"
         finally:
-            try:
-                db.rollback()  # clear any failed state before writing
-                db.add(ChatMessage(session_id=session_id, sender="ai", content="".join(acc) or "(no response)"))
-                db.commit()
-            except Exception:
-                db.rollback()
+            lucy_service.persist_stream_reply(
+                db, session_id=session_id, accumulated="".join(acc),
+                style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
+            )
 
     return StreamingResponse(gen(), media_type="text/event-stream")

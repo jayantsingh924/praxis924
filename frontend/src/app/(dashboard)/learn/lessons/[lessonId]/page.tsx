@@ -20,6 +20,8 @@ import {
   X,
   Share2,
   Lock,
+  Lightbulb,
+  Sparkles,
 } from "lucide-react"
 import { contentService, LearnerLesson } from "../../../../../services/content-service"
 import { SECTION_LABELS, extractError, Citation } from "../../../../../services/admin-service"
@@ -27,6 +29,10 @@ import { Markdown } from "../../../../../components/markdown"
 import { LessonTutor } from "../../../../../components/lesson-tutor"
 import { LessonChapters } from "../../../../../components/lesson-chapters"
 import { InstagramShare } from "../../../../../components/instagram-share"
+import { LessonEngagementBar } from "../../../../../components/lesson-engagement-bar"
+import { LessonNotes } from "../../../../../components/lesson-notes"
+import { LessonDiscussion } from "../../../../../components/lesson-discussion"
+import { SuggestEditModal } from "../../../../../components/suggest-edit-modal"
 import { useUIStore } from "../../../../../store/use-ui-store"
 import { useAuthStore } from "../../../../../store/use-auth-store"
 
@@ -103,6 +109,9 @@ export default function LessonViewerPage() {
 
   // Instagram carousel share modal.
   const [sharing, setSharing] = useState(false)
+
+  // "Suggest an edit" — null = closed, undefined = whole-lesson report, id = section report.
+  const [suggestSectionId, setSuggestSectionId] = useState<string | null | undefined>(null)
 
   useEffect(() => {
     // active flag: quickly switching lessons via the chapters rail races two
@@ -203,6 +212,16 @@ export default function LessonViewerPage() {
                 </button>
               </div>
               <div className="flex items-center gap-1.5">
+                {!focusMode && token && <LessonEngagementBar lessonId={lessonId} />}
+                {!focusMode && token && (
+                  <a
+                    href={`/chat?lesson_id=${lessonId}`}
+                    title="Ask Lucy about this lesson"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors"
+                  >
+                    <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">Ask Lucy</span>
+                  </a>
+                )}
                 <button
                   onClick={() => setSharing(true)}
                   title="Share as an Instagram carousel"
@@ -235,10 +254,21 @@ export default function LessonViewerPage() {
           <div className="space-y-8">
             {lesson.sections.map((s, i) => (
               <section key={s.id} style={{ animationDelay: `${i * 80}ms` }} className={`animate-rise ${i > 0 ? "pt-8 border-t border-[#3a4a40]/15" : ""}`}>
-                <h2 className="text-xl font-bold text-primary mb-4 flex items-center gap-2.5">
-                  <span className="h-5 w-1 rounded-full bg-gradient-to-b from-[#10e0a0] to-[#10c98c]" />
-                  {SECTION_LABELS[s.section_type] || s.section_type}
-                </h2>
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <h2 className="text-xl font-bold text-primary flex items-center gap-2.5">
+                    <span className="h-5 w-1 rounded-full bg-gradient-to-b from-[#10e0a0] to-[#10c98c]" />
+                    {SECTION_LABELS[s.section_type] || s.section_type}
+                  </h2>
+                  {!focusMode && token && (
+                    <button
+                      onClick={() => setSuggestSectionId(s.id)}
+                      title="Suggest an edit to this section"
+                      className="shrink-0 inline-flex items-center gap-1 text-[11px] text-on-surface-variant hover:text-primary transition-colors"
+                    >
+                      <Lightbulb className="w-3.5 h-3.5" /> Suggest an edit
+                    </button>
+                  )}
+                </div>
                 <Markdown>{s.content || ""}</Markdown>
               </section>
             ))}
@@ -264,14 +294,30 @@ export default function LessonViewerPage() {
               </ol>
             </section>
           )}
+
+          {/* Discussion — reading is open to anyone viewing the published lesson;
+              posting/replying/reporting require login. */}
+          {!focusMode && <LessonDiscussion lessonId={lessonId} canPost={!!token} />}
         </div>
       </div>
 
       {/* Lesson-anchored, RAG-grounded AI tutor — hidden in focus mode and for guests */}
       {!focusMode && token && <LessonTutor lessonId={lessonId} lessonTitle={lesson.title} />}
 
+      {/* Personal notes drawer — hidden in focus mode and for guests */}
+      {!focusMode && token && <LessonNotes lessonId={lessonId} />}
+
       {/* Instagram carousel share — renders the lesson into downloadable 1080×1080 slides */}
       {sharing && <InstagramShare lesson={lesson} onClose={() => setSharing(false)} />}
+
+      {/* Suggest an edit / report a content issue */}
+      {suggestSectionId !== null && (
+        <SuggestEditModal
+          lessonId={lessonId}
+          sectionId={suggestSectionId}
+          onClose={() => setSuggestSectionId(null)}
+        />
+      )}
     </div>
   )
 }

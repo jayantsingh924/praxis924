@@ -379,6 +379,63 @@ export const adminService = {
     apiClient.delete(`/admin/content/exercises/${exerciseId}`).then(() => undefined),
   reorderExercises: (contentId: string, order: string[]): Promise<Exercise[]> =>
     apiClient.patch(`/admin/content/${contentId}/exercises/reorder`, { order }).then((r) => r.data),
+
+  // Content issue reports (learner-flagged content problems)
+  listIssueReports: (contentId: string, includeAll = false): Promise<IssueReportOut[]> =>
+    apiClient
+      .get(`/admin/content/${contentId}/issue-reports`, { params: { include: includeAll ? "all" : "open" } })
+      .then((r) => r.data),
+  updateIssueReportStatus: (reportId: string, status: "open" | "resolved" | "dismissed"): Promise<IssueReportOut> =>
+    apiClient.patch(`/admin/content/issue-reports/${reportId}`, { status }).then((r) => r.data),
+
+  // Discussion moderation
+  listDiscussionReports: (): Promise<ReportedCommentOut[]> =>
+    apiClient.get("/admin/discussions/reports").then((r) => r.data),
+  hideComment: (commentId: string): Promise<void> =>
+    apiClient.post(`/admin/discussions/comments/${commentId}/hide`).then(() => undefined),
+  unhideComment: (commentId: string): Promise<void> =>
+    apiClient.post(`/admin/discussions/comments/${commentId}/unhide`).then(() => undefined),
+  deleteComment: (commentId: string): Promise<void> =>
+    apiClient.delete(`/admin/discussions/comments/${commentId}`).then(() => undefined),
+
+  // Trash (soft-deleted technologies/frameworks/lessons)
+  listTrash: (): Promise<TrashItem[]> =>
+    apiClient.get("/admin/trash").then((r) => r.data),
+  restoreTrashItem: (kind: TrashKind, id: string): Promise<void> =>
+    apiClient.post(`/admin/trash/${kind}/${id}/restore`).then(() => undefined),
+  purgeTrashItem: (kind: TrashKind, id: string): Promise<void> =>
+    apiClient.delete(`/admin/trash/${kind}/${id}`).then(() => undefined),
+}
+
+export type TrashKind = "technology" | "framework" | "content"
+
+export interface TrashItem {
+  kind: TrashKind
+  id: string
+  name: string
+  deleted_at: string
+  days_remaining: number
+}
+
+export interface IssueReportOut {
+  id: string
+  content_id: string
+  section_id?: string | null
+  reason: "incorrect" | "outdated" | "unclear" | "other"
+  note?: string | null
+  status: "open" | "resolved" | "dismissed"
+  created_at: string
+}
+
+export interface ReportedCommentOut {
+  id: string
+  content_id: string
+  content: string
+  is_hidden: boolean
+  created_at: string
+  author: { id: string; full_name?: string | null; avatar_url?: string | null }
+  report_count: number
+  reasons: string[]
 }
 
 export interface PoolFrameworkScan {

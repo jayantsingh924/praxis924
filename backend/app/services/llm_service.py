@@ -47,15 +47,18 @@ class LLMService:
         self.gemini_model = settings.GEMINI_MODEL or "gemini-2.0-flash"
         self.hf_model = settings.HF_MODEL or "Qwen/Qwen2.5-72B-Instruct"
 
-        # Provider priority: NVIDIA -> Groq -> Gemini -> Hugging Face. (HF stays available for embeddings regardless.)
-        if self.nvidia_key:
-            self.provider = "nvidia"
-            self.model_name = self.nvidia_model
-            logger.info("Using NVIDIA NIM for LLM generation (model=%s).", self.model_name)
-        elif self.groq_key:
+        # Provider priority: Groq -> NVIDIA -> Gemini -> Hugging Face. (HF stays available for embeddings regardless.)
+        # NVIDIA NIM's free-tier endpoint has been hitting frequent read-timeouts and
+        # "Worker local total request limit reached" 503s during lesson generation, so it
+        # is kept as a failover provider rather than primary — Groq has been reliable.
+        if self.groq_key:
             self.provider = "groq"
             self.model_name = settings.GROQ_MODEL or "llama-3.3-70b-versatile"
             logger.info("Using Groq for LLM generation (model=%s).", self.model_name)
+        elif self.nvidia_key:
+            self.provider = "nvidia"
+            self.model_name = self.nvidia_model
+            logger.info("Using NVIDIA NIM for LLM generation (model=%s).", self.model_name)
         elif self.gemini_key:
             try:
                 from google import genai
@@ -298,7 +301,7 @@ class LLMService:
 
     def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
         """Route a chat completion to the active provider, then fail over down the
-        priority chain (NVIDIA -> Groq -> Gemini -> HF) when it produces nothing —
+        priority chain (Groq -> NVIDIA -> Gemini -> HF) when it produces nothing —
         e.g. a quota-exhausted primary no longer takes the whole platform down."""
         queries = {
             "nvidia": self._query_nvidia,
@@ -308,7 +311,7 @@ class LLMService:
         }
         if self.provider not in queries:
             return None
-        chain = [self.provider] + [p for p in ("nvidia", "groq", "gemini", "hf") if p != self.provider]
+        chain = [self.provider] + [p for p in ("groq", "nvidia", "gemini", "hf") if p != self.provider]
         for name in chain:
             result = queries[name](messages, temperature=temperature, max_tokens=max_tokens)
             if result:
@@ -549,7 +552,8 @@ class LLMService:
         return self._run_llm(system_prompt, user_message, temperature=0.4) or raw_content
 
     # ==================== Structured lesson generation ===================
-    def generate_section(self, *, section_label: str, instructions: str, title: str, topic: str, source: str):
+    def generate_section(self, *, section_label: str, instructions: str, title: str, topic: str, source: str,
+                          level: str = "basic"):
         """Returns the section Markdown. In dev mode (no HF_TOKEN) returns a placeholder.
         When a provider IS configured but the call fails, returns None so the caller can
         mark the lesson failed instead of persisting placeholder content."""
@@ -561,26 +565,41 @@ class LLMService:
                 f"```\n{(source or '').strip()[:600]}\n```"
             )
         system = (
-            "You are an expert technical educator creating a structured, beginner-to-advanced "
-            "lesson for a developer skill-practice platform. Write clear, accurate Markdown."
+            "You are an expert technical educator creating ONE lesson in a multi-lesson course for a "
+            "developer skill-practice platform. Write clear, accurate Markdown."
         )
         user = (
-            f"Lesson: {title}\nTopic: {topic or '-'}\n\n"
+            f"Lesson: {title}\nTopic: {topic or '-'}\nLesson level: {level}\n\n"
             f"Write the **{section_label}** section.\n{instructions}\n\n"
+            f"SCOPE — stay strictly within what this single lesson's title and level promise. This is one "
+            f"lesson among many; do not front-load concepts, patterns, or full working applications that "
+            f"belong to a *later* lesson. For example, a '{level}'-level lesson titled '{title}' should "
+            "only exercise the exact mechanism named in the title (e.g. a single minimal route), never a "
+            "complete CRUD app, database layer, or advanced validation unless the title itself says so. "
+            "If the practical example needs setup steps (install, virtual env, run command, verify in "
+            "browser), include those explicitly and concretely — don't skip straight to code.\n\n"
             f"Base it strictly on this source material:\n{source or '(no source provided)'}\n\n"
             "Return ONLY the section content in Markdown — no preamble or headings beyond the content."
         )
         out = self._run_llm(system, user, temperature=0.5)
         return out if (out and out.strip()) else None  # None => hard failure (provider configured)
 
-    def score_section(self, *, section_label: str, content: str) -> int:
+    def score_section(self, *, section_label: str, content: str, title: str = "", level: str = "basic") -> int:
         if not self.available:
             return 8  # fallback: assume acceptable so the loop ends
         system = (
             "You are a strict content-quality reviewer. Score the lesson section from 0 to 10 "
-            "for accuracy, clarity, completeness, and usefulness. Respond with ONLY the integer."
+            "for accuracy, clarity, completeness, and usefulness. Also penalize scope creep: if the "
+            "content covers concepts, patterns, or full applications more advanced than the lesson's "
+            "own title/level (e.g. a 'getting started' lesson containing a full CRUD app or database "
+            "code), score it below 7 regardless of how well-written it is. Respond with ONLY the integer."
         )
-        out = self._run_llm(system, f"Section type: {section_label}\n\nContent:\n{content}", temperature=0.0)
+        out = self._run_llm(
+            system,
+            f"Lesson title: {title or '-'}\nLesson level: {level}\nSection type: {section_label}\n\n"
+            f"Content:\n{content}",
+            temperature=0.0,
+        )
         if not out:
             return 7
         m = re.search(r"\d+", out)
@@ -588,17 +607,21 @@ class LLMService:
             return 7
         return max(0, min(10, int(m.group())))
 
-    def improve_section(self, *, section_label: str, content: str, source: str, score: int) -> str:
+    def improve_section(self, *, section_label: str, content: str, source: str, score: int,
+                         title: str = "", level: str = "basic") -> str:
         if not self.available:
             return content
         system = (
             "You are an expert technical educator improving a lesson section. Fix inaccuracies, "
-            "add missing depth, and improve clarity and examples. Return ONLY the improved Markdown."
+            "add missing depth, rein in scope creep (cut anything that belongs in a later lesson), "
+            "and improve clarity and examples. Return ONLY the improved Markdown."
         )
         user = (
-            f"Section type: {section_label}\nCurrent score: {score}/10 (target >= 7)\n\n"
+            f"Lesson title: {title or '-'}\nLesson level: {level}\nSection type: {section_label}\n"
+            f"Current score: {score}/10 (target >= 7)\n\n"
             f"Current content:\n{content}\n\nSource material:\n{source or '(none)'}\n\n"
-            "Rewrite it to be significantly better."
+            "Rewrite it to be significantly better, and make sure it stays scoped to exactly what this "
+            "lesson's title promises — no borrowing content from later, more advanced lessons."
         )
         return self._run_llm(system, user, temperature=0.5) or content
 
@@ -652,7 +675,8 @@ class LLMService:
                 })
         return items
 
-    def generate_exercises(self, *, kind: str, kind_label: str, title: str, topic: str, source: str, count: int) -> list | None:
+    def generate_exercises(self, *, kind: str, kind_label: str, title: str, topic: str, source: str, count: int,
+                            lesson_content: str = "") -> list | None:
         if not self.available:
             return self._fallback_exercises(kind, title, count)
         system = (
@@ -661,7 +685,12 @@ class LLMService:
         )
         user = (
             f"Lesson: {title}\nTopic: {topic or '-'}\n\n"
-            f"Generate exactly {count} {kind_label} exercises based on this source:\n{source or '(none)'}\n\n"
+            f"Generate exactly {count} {kind_label} exercises that test what THIS lesson actually taught — "
+            "the specific commands, decorators, syntax, or steps shown below — not generic textbook "
+            "definitions a learner could answer without ever reading the lesson (avoid questions like "
+            "'What is X?'; prefer 'Which decorator/command/line does Y?').\n\n"
+            f"Lesson content the learner just read:\n{(lesson_content or '(none)')[:3000]}\n\n"
+            f"Background source material:\n{source or '(none)'}\n\n"
             'Return a JSON array. Each item must have keys: "question" (string), '
             '"options" (array of strings; non-empty ONLY for multiple-choice, else []), '
             '"answer" (string), "solution" (string explanation or calculation steps).'
@@ -673,24 +702,28 @@ class LLMService:
         # persist junk exercises and mark the lesson successfully generated.
         return parsed or None
 
-    def generate_syllabus(self, *, subject: str, technology: str, framework: str, notes: str = "") -> list:
+    def generate_syllabus(self, *, subject: str, technology: str, framework: str, notes: str = "") -> list | None:
         """Design an ordered, basics-to-advanced course outline. Returns a list of
-        {title, topic, level} dicts. Falls back to a small generic outline."""
-        def _fallback():
+        {title, topic, level} dicts. When NO provider is configured at all, returns a
+        small generic dev-mode placeholder outline. When a provider IS configured but
+        the call fails or returns unusable output, returns None (hard failure) so the
+        caller can surface this instead of silently persisting a 4-lesson placeholder
+        syllabus as if generation succeeded."""
+        if not self.available:
             return [
                 {"title": f"{subject}: Introduction & Fundamentals", "topic": subject, "level": "basic"},
                 {"title": f"{subject}: Core Concepts", "topic": subject, "level": "basic"},
                 {"title": f"{subject}: Practical Techniques", "topic": subject, "level": "intermediate"},
                 {"title": f"{subject}: Advanced Topics", "topic": subject, "level": "advanced"},
             ]
-        if not self.available:
-            return _fallback()
         out = self._run_prompt(
             SYLLABUS_DESIGNER,
             subject=subject, technology=technology or "-", framework=framework or "-", notes=notes or "-",
         )
         parsed = self._safe_json_list(out)
-        return parsed or _fallback()
+        if not parsed:
+            logger.error("generate_syllabus: LLM call failed or returned unusable output for subject=%s", subject)
+        return parsed or None
 
     def generate_framework_metadata(self, *, goal: str, technology: str, learning_level: str | None) -> dict:
         """Draft a Learning Path's metadata from a short goal string. Returns a dict

@@ -25,7 +25,7 @@ from app.services.llm_service import llm_service
 from app.services.datasource_service import retrieve_chunks, framework_has_data
 from app.services.content_generation import (
     SECTION_PLAN, EXERCISE_PLAN, SCORE_THRESHOLD, MAX_IMPROVE_ROUNDS,
-    MAX_SOURCE_CHARS, LLMUnavailableError, _build_source,
+    MAX_SOURCE_CHARS, LLMUnavailableError, _build_source, is_valid_exercise_item,
 )
 
 logger = logging.getLogger("Praxis924.Generation")
@@ -79,6 +79,7 @@ def _ground_source_step(content_id: str, run_id: str) -> dict:
         if not source:
             source = lesson.raw_content or ""
         source = source[:MAX_SOURCE_CHARS]
+        level = getattr(lesson.level, "value", lesson.level) or "basic"
 
         # Replace this lesson's citations with the chunks that grounded this run.
         db.query(LessonCitation).filter(LessonCitation.lesson_id == lid).delete()
@@ -100,15 +101,15 @@ def _ground_source_step(content_id: str, run_id: str) -> dict:
             {GenerationRun.chunks_used: len(retrieved)}
         )
         db.commit()
-        return {"title": title, "topic": topic, "source": source}
+        return {"title": title, "topic": topic, "source": source, "level": level}
     finally:
         db.close()
 
 
 @DBOS.step(retries_allowed=False)
-def _gen_section_step(label: str, instructions: str, title: str, topic: str, source: str) -> str:
+def _gen_section_step(label: str, instructions: str, title: str, topic: str, source: str, level: str = "basic") -> str:
     content = llm_service.generate_section(
-        section_label=label, instructions=instructions, title=title, topic=topic, source=source
+        section_label=label, instructions=instructions, title=title, topic=topic, source=source, level=level
     )
     if content is None:
         raise LLMUnavailableError(f"LLM unavailable generating section '{label}'")
@@ -116,19 +117,24 @@ def _gen_section_step(label: str, instructions: str, title: str, topic: str, sou
 
 
 @DBOS.step(retries_allowed=False)
-def _score_section_step(label: str, content: str) -> int:
-    return llm_service.score_section(section_label=label, content=content)
+def _score_section_step(label: str, content: str, title: str = "", level: str = "basic") -> int:
+    return llm_service.score_section(section_label=label, content=content, title=title, level=level)
 
 
 @DBOS.step(retries_allowed=False)
-def _improve_section_step(label: str, content: str, source: str, score: int) -> str:
-    return llm_service.improve_section(section_label=label, content=content, source=source, score=score)
+def _improve_section_step(label: str, content: str, source: str, score: int, title: str = "", level: str = "basic") -> str:
+    return llm_service.improve_section(
+        section_label=label, content=content, source=source, score=score, title=title, level=level
+    )
 
 
 @DBOS.step(retries_allowed=False)
-def _gen_exercises_step(kind: str, kind_label: str, title: str, topic: str, source: str, count: int) -> list:
+def _gen_exercises_step(
+    kind: str, kind_label: str, title: str, topic: str, source: str, count: int, lesson_content: str = "",
+) -> list:
     items = llm_service.generate_exercises(
-        kind=kind, kind_label=kind_label, title=title, topic=topic, source=source, count=count
+        kind=kind, kind_label=kind_label, title=title, topic=topic, source=source, count=count,
+        lesson_content=lesson_content,
     )
     if items is None:
         # Provider configured but call failed / output unparseable — fail the run
@@ -168,7 +174,7 @@ def _persist_exercises_step(content_id: str, exercises: list) -> int:
         order = 0
         for kind, items in exercises:
             for item in items:
-                if not isinstance(item, dict):
+                if not is_valid_exercise_item(kind, item):
                     continue
                 options = item.get("options")
                 options_str = json.dumps(options) if isinstance(options, list) and options else None
@@ -231,17 +237,18 @@ def generate_lesson_workflow(content_id: str, run_id: str) -> None:
     try:
         _start_run_step(content_id, run_id)
         ctx = _ground_source_step(content_id, run_id)
-        title, topic, source = ctx["title"], ctx["topic"], ctx["source"]
+        title, topic, source, level = ctx["title"], ctx["topic"], ctx["source"], ctx["level"]
 
         sections = []
+        section_texts = []
         for order, (section_type, label, instructions) in enumerate(SECTION_PLAN):
-            content = _gen_section_step(label, instructions, title, topic, source)
-            score = _score_section_step(label, content)
+            content = _gen_section_step(label, instructions, title, topic, source, level)
+            score = _score_section_step(label, content, title, level)
             rounds = 0
             while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
                 rounds += 1
-                content = _improve_section_step(label, content, source, score)
-                score = _score_section_step(label, content)
+                content = _improve_section_step(label, content, source, score, title, level)
+                score = _score_section_step(label, content, title, level)
             sections.append({
                 "section_type": section_type.value,
                 "content": content,
@@ -249,11 +256,15 @@ def generate_lesson_workflow(content_id: str, run_id: str) -> None:
                 "rounds": rounds,
                 "order_index": order,
             })
+            section_texts.append(f"### {label}\n{content}")
         _persist_sections_step(content_id, sections)
+
+        # Ground exercises in what the lesson actually taught, not just the raw source.
+        lesson_content = "\n\n".join(section_texts)[:MAX_SOURCE_CHARS]
 
         exercises = []
         for kind, kind_label, count in EXERCISE_PLAN:
-            items = _gen_exercises_step(kind.value, kind_label, title, topic, source, count)
+            items = _gen_exercises_step(kind.value, kind_label, title, topic, source, count, lesson_content)
             exercises.append((kind.value, items))
         exercise_count = _persist_exercises_step(content_id, exercises)
 
@@ -295,10 +306,17 @@ def _fill_gaps_plan_step(content_id: str) -> dict:
             label for (stype, label, _instr) in SECTION_PLAN
             if by_type.get(stype) and (by_type[stype].content or "").strip()
         ]
+        existing_section_texts = [
+            f"### {label}\n{by_type[stype].content}"
+            for (stype, label, _instr) in SECTION_PLAN
+            if by_type.get(stype) and (by_type[stype].content or "").strip()
+        ]
         source = _build_source(db, lesson) if (missing_sections or missing_ex) else ""
+        level = getattr(lesson.level, "value", lesson.level) or "basic"
         return {
-            "title": lesson.title, "topic": lesson.topic or "", "source": source,
+            "title": lesson.title, "topic": lesson.topic or "", "source": source, "level": level,
             "missing_sections": missing_sections, "missing_ex": missing_ex, "kept": kept,
+            "existing_section_texts": existing_section_texts,
             "existing_exercise_count": len(lesson.exercises),
         }
     finally:
@@ -342,7 +360,7 @@ def _persist_fill_exercises_step(content_id: str, kind: str, title: str, items: 
         order = start_order
         added = 0
         for item in items:
-            if not isinstance(item, dict):
+            if not is_valid_exercise_item(kind, item):
                 continue
             q, sol = str(item.get("question") or ""), str(item.get("solution") or "")
             # Skip dev/quota-fallback placeholders so an outage never injects junk exercises.
@@ -399,25 +417,29 @@ def fill_gaps_workflow(content_id: str, run_id: str) -> None:
     try:
         _start_run_step(content_id, run_id)
         plan = _fill_gaps_plan_step(content_id)
-        title, topic, source = plan["title"], plan["topic"], plan["source"]
+        title, topic, source, level = plan["title"], plan["topic"], plan["source"], plan["level"]
 
+        section_texts = list(plan["existing_section_texts"])
         sections_added = []
         for m in plan["missing_sections"]:
             label = m["label"]
-            content = _gen_section_step(label, m["instructions"], title, topic, source)
-            score = _score_section_step(label, content)
+            content = _gen_section_step(label, m["instructions"], title, topic, source, level)
+            score = _score_section_step(label, content, title, level)
             rounds = 0
             while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
                 rounds += 1
-                content = _improve_section_step(label, content, source, score)
-                score = _score_section_step(label, content)
+                content = _improve_section_step(label, content, source, score, title, level)
+                score = _score_section_step(label, content, title, level)
             _persist_fill_section_step(content_id, m["section_type"], content, score, rounds, m["order"])
             sections_added.append(label)
+            section_texts.append(f"### {label}\n{content}")
+
+        lesson_content = "\n\n".join(section_texts)[:MAX_SOURCE_CHARS]
 
         exercises_added = 0
         next_order = plan["existing_exercise_count"]
         for m in plan["missing_ex"]:
-            items = _gen_exercises_step(m["kind"], m["label"], title, topic, source, m["count"])
+            items = _gen_exercises_step(m["kind"], m["label"], title, topic, source, m["count"], lesson_content)
             added = _persist_fill_exercises_step(content_id, m["kind"], title, items, next_order)
             next_order += added
             exercises_added += added
@@ -441,6 +463,7 @@ def _revise_plan_step(content_id: str) -> dict:
         if not sections:
             raise ValueError("This lesson has no generated sections to revise")
         source = _build_source(db, lesson)
+        level = getattr(lesson.level, "value", lesson.level) or "basic"
         labels = {stype: lbl for stype, lbl, _instr in SECTION_PLAN}
         section_list = [
             {
@@ -449,7 +472,10 @@ def _revise_plan_step(content_id: str) -> dict:
             }
             for s in sections
         ]
-        return {"title": lesson.title, "topic": lesson.topic or "", "source": source, "sections": section_list}
+        return {
+            "title": lesson.title, "topic": lesson.topic or "", "source": source, "level": level,
+            "sections": section_list,
+        }
     finally:
         db.close()
 
@@ -512,7 +538,7 @@ def revise_lesson_workflow(content_id: str, run_id: str, instruction: str) -> No
     try:
         _start_run_step(content_id, run_id)
         plan = _revise_plan_step(content_id)
-        title, topic, source = plan["title"], plan["topic"], plan["source"]
+        title, topic, source, level = plan["title"], plan["topic"], plan["source"], plan["level"]
 
         revised, failed = [], []
         for s in plan["sections"]:
@@ -520,7 +546,7 @@ def revise_lesson_workflow(content_id: str, run_id: str, instruction: str) -> No
             if new_content is None:
                 failed.append(s["label"])
                 continue
-            score = _score_section_step(s["label"], new_content)
+            score = _score_section_step(s["label"], new_content, title, level)
             _persist_revised_section_step(s["id"], new_content, score)
             revised.append(s["label"])
 

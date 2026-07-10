@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import {
   User as UserIcon, Camera, Loader2, CheckCircle2, ShieldCheck, ShieldAlert,
-  RotateCcw, Mail, Trophy, ChevronRight,
+  RotateCcw, Mail, Trophy, ChevronRight, NotebookPen, Bookmark,
 } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { authService } from "../../../services/auth-service"
@@ -231,6 +231,27 @@ export default function ProfilePage() {
           <ChevronRight className="w-4 h-4 text-on-surface-variant" />
         </Link>
       )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <Link
+          href="/notes"
+          className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/30 transition-colors"
+        >
+          <span className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+            <NotebookPen className="w-4 h-4 text-primary" /> My Notes
+          </span>
+          <ChevronRight className="w-4 h-4 text-on-surface-variant" />
+        </Link>
+        <Link
+          href="/saved"
+          className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/30 transition-colors"
+        >
+          <span className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+            <Bookmark className="w-4 h-4 text-primary" /> Saved Lessons
+          </span>
+          <ChevronRight className="w-4 h-4 text-on-surface-variant" />
+        </Link>
+      </div>
 
       {modal === "followers" && (
         <FollowListModal

@@ -32,6 +32,10 @@ class User(Base):
     focus_areas = Column(String(512), default="")           # comma-separated focus topics
     target_timeline_weeks = Column(Integer, nullable=True)  # desired plan length in weeks
     onboarding_completed = Column(Boolean, default=False, server_default="false")
+    # Lucy preference: opt into the Socratic "topper" style (never answers
+    # directly, always a guiding counter-question) instead of the
+    # experience_level-derived default.
+    topper_socratic_opt_in = Column(Boolean, nullable=False, default=False, server_default="false")
     # Profile
     phone = Column(String(20), nullable=True)
     avatar_url = Column(String(512), nullable=True)

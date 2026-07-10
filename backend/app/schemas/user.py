@@ -5,7 +5,12 @@ from uuid import UUID
 from app.models.user import ExperienceLevel, UserRole
 
 class UserBase(BaseModel):
-    email: EmailStr
+    # Plain str, not EmailStr: this is the base for *output* schemas (UserOut,
+    # AdminUserOut) — re-validating an already-persisted email on read would 500
+    # the whole list if any stored row has a technically-invalid address (e.g. a
+    # reserved-TLD address like a "*.local" service account). Input schemas
+    # (UserCreate, UserUpdate, AdminUserCreate) each declare their own EmailStr.
+    email: str
     full_name: str
     experience_level: ExperienceLevel
     target_role: str

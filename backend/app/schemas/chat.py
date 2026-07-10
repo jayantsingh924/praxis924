@@ -6,15 +6,30 @@ from uuid import UUID
 class ChatSessionCreate(BaseModel):
     # Column is VARCHAR(100) — without the bound an oversized value 500s.
     role: str = Field(..., min_length=1, max_length=100)
+    # Optional curriculum scope — most specific wins (lesson > framework > technology).
+    technology_id: Optional[UUID] = None
+    framework_id: Optional[UUID] = None
+    lesson_id: Optional[UUID] = None
 
 class ChatMessageCreate(BaseModel):
     content: str = Field(..., min_length=1)
+    # Per-message grounding override — takes precedence over the session's own
+    # scope for this turn only (doesn't change the session's stored scope).
+    technology_id: Optional[UUID] = None
+    framework_id: Optional[UUID] = None
+    lesson_id: Optional[UUID] = None
+    # Explicit reference only — never inferred from free text. Takes precedence
+    # over curriculum grounding for this turn when the attempt is owned by the caller.
+    exercise_attempt_id: Optional[UUID] = None
 
 class ChatMessageOut(BaseModel):
     id: UUID
     sender: str
     content: str
     created_at: datetime
+    style_used: Optional[str] = None
+    grounding_source: Optional[str] = None
+    exercise_attempt_id: Optional[UUID] = None
 
     class Config:
         from_attributes = True
@@ -23,6 +38,9 @@ class ChatSessionOut(BaseModel):
     id: UUID
     role: str
     created_at: datetime
+    technology_id: Optional[UUID] = None
+    framework_id: Optional[UUID] = None
+    lesson_id: Optional[UUID] = None
     messages: List[ChatMessageOut] = []
 
     class Config:

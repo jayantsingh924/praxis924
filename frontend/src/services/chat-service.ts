@@ -1,8 +1,8 @@
 import { apiClient } from "./api-client"
 
 export const chatService = {
-  async createSession(role: string) {
-    const response = await apiClient.post("/chat/sessions", { role })
+  async createSession(role: string, curriculumScope?: { lesson_id?: string; framework_id?: string; technology_id?: string }) {
+    const response = await apiClient.post("/chat/sessions", { role, ...curriculumScope })
     return response.data
   },
 

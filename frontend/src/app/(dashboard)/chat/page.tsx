@@ -1,12 +1,12 @@
 /*
- * Praxis924 — AI Teacher: real conversational chat (sessions + messages).
+ * Praxis924 — Lucy AI Teacher: real conversational chat (sessions + messages).
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
 "use client"
 
-import React, { useEffect, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
-import { Plus, Send, MessageSquare, Sparkles, GraduationCap, ChevronDown, Trash2, Check, Copy } from "lucide-react"
+import React, { Suspense, useEffect, useRef, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Plus, Send, MessageSquare, Sparkles, GraduationCap, Trash2, Check, Copy, BookOpen, Menu, X } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { chatService } from "../../../services/chat-service"
 import { contentService } from "../../../services/content-service"
@@ -15,7 +15,10 @@ import { Markdown } from "../../../components/markdown"
 import { GuestWall } from "../../../components/guest-wall"
 
 interface ChatMessage { id: string; sender: string; content: string; created_at: string }
-interface ChatSession { id: string; role: string; created_at: string; messages: ChatMessage[] }
+interface ChatSession {
+  id: string; role: string; created_at: string; messages: ChatMessage[]
+  lesson_id?: string | null; framework_id?: string | null; technology_id?: string | null
+}
 
 const STARTERS = [
   "Explain this topic like I'm a beginner",
@@ -23,6 +26,29 @@ const STARTERS = [
   "Give me a real-world example",
   "What are the most common mistakes?",
 ]
+
+function storageKey(userId?: string): string {
+  return `lucy_active_session_${userId || "anon"}`
+}
+
+function getStoredActiveId(userId?: string): string | null {
+  if (typeof window === "undefined") return null
+  try {
+    return window.localStorage.getItem(storageKey(userId))
+  } catch {
+    return null
+  }
+}
+
+function setStoredActiveId(userId: string | undefined, sessionId: string | null): void {
+  if (typeof window === "undefined") return
+  try {
+    if (sessionId) window.localStorage.setItem(storageKey(userId), sessionId)
+    else window.localStorage.removeItem(storageKey(userId))
+  } catch {
+    // ignore (private browsing / storage disabled)
+  }
+}
 
 function timeAgo(iso?: string): string {
   if (!iso) return ""
@@ -35,8 +61,9 @@ function timeAgo(iso?: string): string {
   return `${Math.floor(sec / 86400)}d ago`
 }
 
-export default function ChatPage() {
+function ChatPageContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const token = useAuthStore((s) => s.token)
   const user = useAuthStore((s) => s.user)
 
@@ -44,11 +71,10 @@ export default function ChatPage() {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [input, setInput] = useState("")
-  const [personas, setPersonas] = useState<string[]>(["General Tutor"])
   const [newRole, setNewRole] = useState("General Tutor")
-  const [roleOpen, setRoleOpen] = useState(false)
   const [aiLoading, setAiLoading] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [mobileSessionsOpen, setMobileSessionsOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const streamAbortRef = useRef<AbortController | null>(null)
@@ -59,14 +85,38 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (!token) return   // guest — GuestWall renders below, no redirect
-    chatService.listSessions().then((data: ChatSession[]) => {
+    chatService.listSessions().then(async (data: ChatSession[]) => {
       setSessions(data)
-      if (data.length > 0) loadSession(data[0].id)
+
+      // Arrived via an "Ask Lucy" entry point (e.g. the lesson viewer) — that
+      // takes priority over restoring whatever was open before. Reuse an
+      // existing session already scoped to this lesson rather than piling up
+      // a fresh one every time the learner clicks the button.
+      const lessonIdParam = searchParams.get("lesson_id")
+      if (lessonIdParam) {
+        const existing = data.find((s) => s.lesson_id === lessonIdParam)
+        if (existing) await loadSession(existing.id)
+        else await startSession(undefined, { lesson_id: lessonIdParam })
+        router.replace("/chat")
+        return
+      }
+
+      // Restore whichever session was open before a refresh/navigation, if it
+      // still exists; otherwise fall back to the most recent one. If there are
+      // no sessions at all, stay blank (first-time / all-deleted state).
+      const storedId = getStoredActiveId(user?.id)
+      const restored = data.find((s) => s.id === storedId)
+      const target = restored || data[0]
+      if (!target) { setStoredActiveId(user?.id, null); return }
+      const ok = await loadSession(target.id)
+      if (!ok) {
+        // Stored session vanished server-side — fall back to the most recent one, if different.
+        const fallback = data.find((s) => s.id !== target.id)
+        if (fallback) await loadSession(fallback.id)
+      }
     }).catch(console.error)
-    // Build personas from the live content pool (+ a general tutor).
+    // Default new sessions to the learner's own technology track, if known.
     contentService.listTechnologies().then((techs) => {
-      const list = ["General Tutor", ...techs.map((t) => `${t.name} Developer`)]
-      setPersonas(list)
       const trackName = techs.find((t) => t.slug === user?.learning_track)?.name
       if (trackName) setNewRole(`${trackName} Developer`)
     }).catch(() => {})
@@ -81,20 +131,30 @@ export default function ChatPage() {
     if (activeId) inputRef.current?.focus()
   }, [activeId])
 
-  const loadSession = async (id: string) => {
+  const loadSession = async (id: string): Promise<boolean> => {
     try {
       const data = await chatService.getSession(id)
       setActiveId(data.id)
       setMessages(data.messages || [])
-    } catch (e) { console.error(e) }
+      setStoredActiveId(user?.id, data.id)
+      return true
+    } catch (e) {
+      console.error(e)
+      // Stale/deleted session id (e.g. from another tab or stored pointer) — don't get stuck on it.
+      setStoredActiveId(user?.id, null)
+      return false
+    }
   }
 
-  const startSession = async (role?: string): Promise<string | null> => {
+  const startSession = async (
+    role?: string, curriculumScope?: { lesson_id?: string; framework_id?: string; technology_id?: string },
+  ): Promise<string | null> => {
     try {
-      const s = await chatService.createSession(role || newRole)
+      const s = await chatService.createSession(role || newRole, curriculumScope)
       setSessions((prev) => [s, ...prev])
       setActiveId(s.id)
       setMessages([])
+      setStoredActiveId(user?.id, s.id)
       return s.id
     } catch (e) { console.error(e); return null }
   }
@@ -104,7 +164,11 @@ export default function ChatPage() {
     try {
       await chatService.deleteSession(id)
       setSessions((prev) => prev.filter((s) => s.id !== id))
-      if (activeId === id) { setActiveId(null); setMessages([]) }
+      if (activeId === id) {
+        setActiveId(null)
+        setMessages([])
+        setStoredActiveId(user?.id, null)
+      }
     } catch (err) { console.error(err) }
   }
 
@@ -123,6 +187,14 @@ export default function ChatPage() {
       { id: `tmp-${Date.now()}`, sender: "user", content: text, created_at: "" },
       { id: aiId, sender: "ai", content: "", created_at: "" },
     ])
+    // Mirror the first user message into the sidebar's session list right away —
+    // sessionLabel() reads from here, and otherwise it keeps showing the generic
+    // role/persona until the next full refetch (e.g. a page refresh).
+    setSessions((prev) => prev.map((s) =>
+      s.id === sid && !s.messages?.some((m) => m.sender === "user")
+        ? { ...s, messages: [...(s.messages || []), { id: `tmp-label-${Date.now()}`, sender: "user", content: text, created_at: new Date().toISOString() }] }
+        : s
+    ))
     setAiLoading(true)
     const appendToAi = (t: string) =>
       setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: m.content + t } : m)))
@@ -155,12 +227,59 @@ export default function ChatPage() {
     return firstUser?.content?.slice(0, 40) || s.role
   }
 
+  const renderSessionList = (closeOnSelect: boolean) => (
+    <>
+      <div className="p-4 border-b border-[#3a4a40]/10">
+        <button
+          onClick={() => { startSession(); if (closeOnSelect) setMobileSessionsOpen(false) }}
+          className="w-full flex items-center justify-center gap-2 rounded-lg border border-[#3a4a40]/30 bg-[#0f1714] px-3 py-2.5 text-sm font-semibold text-on-surface hover:border-primary/40 hover:bg-[#18221d] active:scale-[0.99] transition-all"
+        >
+          <Plus className="w-4 h-4 text-primary" />
+          New chat
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-3 space-y-1">
+        {sessions.length === 0 ? (
+          <p className="text-[11px] text-on-surface-variant text-center mt-6 px-4">No conversations yet. Start one above.</p>
+        ) : (
+          sessions.map((s) => (
+            <div
+              key={s.id}
+              onClick={() => { loadSession(s.id); if (closeOnSelect) setMobileSessionsOpen(false) }}
+              className={`group w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-2 cursor-pointer transition-colors ${
+                activeId === s.id ? "bg-[#233029] text-on-surface" : "text-on-surface-variant hover:bg-[#18221d]"
+              }`}
+            >
+              {s.lesson_id ? (
+                <BookOpen className="w-4 h-4 shrink-0 text-primary" title="Grounded in a lesson" />
+              ) : (
+                <GraduationCap className="w-4 h-4 shrink-0 text-primary" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium truncate">{sessionLabel(s)}</p>
+                <p className="text-[10px] text-on-surface-variant truncate">{s.role} · {timeAgo(s.created_at)}</p>
+              </div>
+              <button
+                onClick={(e) => deleteSession(e, s.id)}
+                title="Delete conversation"
+                className="opacity-0 group-hover:opacity-100 text-on-surface-variant hover:text-red-400 transition-all shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </>
+  )
+
   if (!token) {
     return (
       <GuestWall
         icon={<GraduationCap className="w-7 h-7 text-primary" />}
-        feature="AI Teacher"
-        description="Have a real conversation with an AI that knows your curriculum. Ask anything — concept questions, architecture trade-offs, code review — and get answers grounded in your lesson content."
+        feature="Lucy AI Teacher"
+        description="Have a real conversation with Lucy, an AI that knows your curriculum. Ask anything — concept questions, architecture trade-offs, code review — and get answers grounded in your lesson content."
         bullets={[
           "Persistent chat sessions saved to your account",
           "Answers grounded in your lesson material (no hallucinations)",
@@ -173,87 +292,58 @@ export default function ChatPage() {
 
   return (
     <div className="flex h-[calc(100vh-80px)] -mx-4 -my-4 md:-mx-6 md:-my-6 bg-[#0f1714] overflow-hidden">
-      {/* Sessions sidebar */}
-      <section className="w-72 border-r border-[#3a4a40]/10 flex flex-col bg-[#0a100d] shrink-0">
-        <div className="p-4 border-b border-[#3a4a40]/10 space-y-2">
-          <label className="block text-xs font-semibold text-on-surface-variant">New conversation</label>
-          <div className="flex gap-2">
-            {/* Custom themed persona dropdown */}
-            <div className="relative flex-1">
+      {/* Sessions sidebar (desktop) */}
+      <section className="hidden md:flex w-72 border-r border-[#3a4a40]/10 flex-col bg-[#0a100d] shrink-0">
+        {renderSessionList(false)}
+      </section>
+
+      {/* Sessions drawer (mobile) */}
+      {mobileSessionsOpen && (
+        <div className="md:hidden fixed inset-0 z-50 flex">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileSessionsOpen(false)} />
+          <div className="relative w-72 max-w-[80vw] h-full bg-[#0a100d] border-r border-[#3a4a40]/20 flex flex-col animate-slide-in-left">
+            <div className="flex items-center justify-between px-4 pt-4">
+              <span className="text-sm font-bold text-primary">Conversations</span>
               <button
-                type="button"
-                onClick={() => setRoleOpen((v) => !v)}
-                className="w-full flex items-center justify-between gap-2 rounded-lg border border-[#3a4a40]/30 bg-[#0f1714] px-3 py-2 text-xs text-on-surface hover:border-primary/40 transition-colors"
+                onClick={() => setMobileSessionsOpen(false)}
+                aria-label="Close conversations"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
               >
-                <span className="truncate">{newRole}</span>
-                <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${roleOpen ? "rotate-180" : ""}`} />
+                <X className="w-4 h-4" />
               </button>
-              {roleOpen && (
-                <>
-                  <div className="fixed inset-0 z-10" onClick={() => setRoleOpen(false)} />
-                  <div className="absolute z-20 mt-1 w-full max-h-60 overflow-y-auto rounded-lg border border-[#3a4a40]/40 bg-[#131c17] shadow-xl py-1 animate-fade">
-                    {personas.map((p) => (
-                      <button
-                        key={p}
-                        onClick={() => { setNewRole(p); setRoleOpen(false) }}
-                        className={`w-full text-left px-3 py-2 text-xs transition-colors ${
-                          newRole === p ? "bg-primary/15 text-primary font-semibold" : "text-on-surface-variant hover:bg-[#233029] hover:text-on-surface"
-                        }`}
-                      >
-                        {p}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
             </div>
-            <button
-              onClick={() => startSession()}
-              title="Start new conversation"
-              className="rounded-lg bg-primary text-[#04261b] font-bold px-3 hover:opacity-90 active:scale-95 transition-all"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
+            {renderSessionList(true)}
           </div>
         </div>
-
-        <div className="flex-1 overflow-y-auto p-3 space-y-1">
-          {sessions.length === 0 ? (
-            <p className="text-[11px] text-on-surface-variant text-center mt-6 px-4">No conversations yet. Start one above.</p>
-          ) : (
-            sessions.map((s) => (
-              <div
-                key={s.id}
-                onClick={() => loadSession(s.id)}
-                className={`group w-full text-left px-3 py-2.5 rounded-lg flex items-center gap-2 cursor-pointer transition-colors ${
-                  activeId === s.id ? "bg-[#233029] text-on-surface" : "text-on-surface-variant hover:bg-[#18221d]"
-                }`}
-              >
-                <GraduationCap className="w-4 h-4 shrink-0 text-primary" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium truncate">{sessionLabel(s)}</p>
-                  <p className="text-[10px] text-on-surface-variant truncate">{s.role} · {timeAgo(s.created_at)}</p>
-                </div>
-                <button
-                  onClick={(e) => deleteSession(e, s.id)}
-                  title="Delete conversation"
-                  className="opacity-0 group-hover:opacity-100 text-on-surface-variant hover:text-red-400 transition-all shrink-0"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-      </section>
+      )}
 
       {/* Conversation */}
       <section className="flex-1 flex flex-col min-w-0">
+        {/* Mobile top bar: open sessions drawer */}
+        <div className="md:hidden flex items-center justify-between px-3 py-2.5 border-b border-[#3a4a40]/10 bg-[#0a100d]">
+          <button
+            onClick={() => setMobileSessionsOpen(true)}
+            className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
+          >
+            <Menu className="w-4 h-4" />
+            <span className="text-xs font-semibold">Conversations</span>
+          </button>
+          <button
+            onClick={() => startSession()}
+            title="New chat"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-primary hover:bg-[#233029] transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+          </button>
+        </div>
         {!activeId ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
             <Sparkles className="w-10 h-10 text-primary mb-3" />
-            <h3 className="font-bold text-on-surface text-lg">AI Teacher</h3>
-            <p className="text-sm mt-1 max-w-sm text-on-surface-variant">Pick a tutor and ask anything — or jump in with a starter below.</p>
+            <h3 className="font-bold text-on-surface text-lg">Lucy AI Teacher</h3>
+            <p className="text-sm mt-1 max-w-md text-on-surface-variant">
+              Lucy is your personal AI teacher — she knows your curriculum, explains exercise mistakes,
+              and adapts how she answers to how you learn. Ask anything to begin, or try a starter below.
+            </p>
             <div className="mt-6 grid sm:grid-cols-2 gap-2 max-w-lg w-full">
               {STARTERS.map((p) => (
                 <button
@@ -268,6 +358,12 @@ export default function ChatPage() {
           </div>
         ) : (
           <>
+            {sessions.find((s) => s.id === activeId)?.lesson_id && (
+              <div className="flex items-center gap-1.5 px-4 py-2 text-xs text-primary bg-primary/5 border-b border-primary/10">
+                <BookOpen className="w-3.5 h-3.5" />
+                Grounded in this lesson — Lucy already knows what you're studying.
+              </div>
+            )}
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-4">
               {messages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center text-on-surface-variant">
@@ -326,7 +422,7 @@ export default function ChatPage() {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={onKeyDown}
                 rows={1}
-                placeholder="Ask the AI Teacher…  (Enter to send, Shift+Enter for newline)"
+                placeholder="Ask Lucy…  (Enter to send, Shift+Enter for newline)"
                 className="flex-1 resize-none max-h-32 rounded-lg border border-[#3a4a40]/30 bg-[#0f1714] px-4 py-3 text-sm text-on-surface placeholder-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
               <button
@@ -341,5 +437,13 @@ export default function ChatPage() {
         )}
       </section>
     </div>
+  )
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense fallback={<div className="flex justify-center py-16"><div className="w-6 h-6 animate-spin border-2 border-primary border-t-transparent rounded-full" /></div>}>
+      <ChatPageContent />
+    </Suspense>
   )
 }

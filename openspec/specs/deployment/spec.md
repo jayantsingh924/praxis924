@@ -1,7 +1,7 @@
 # Deployment & Infrastructure Specification
 
 ## Purpose
-This domain governs how Praxis924 is built, run, deployed, and exposed to the internet. The same Docker Compose stack (`docker-compose.yml`) runs in dev and prod behind a host-managed Nginx reverse proxy with certbot TLS. GitHub Actions runs CI (`.github/workflows/ci.yml`) on every push/PR to `main` and gates a CD workflow (`.github/workflows/deploy.yml`) that ships to a single EC2 host over SSH. Optional Terraform (`infra/terraform/`) provisions that host while keeping the database on a separate, destruction-protected EBS volume.
+This domain governs how Praxis924 is built, run, deployed, and exposed to the internet. The same Docker Compose stack (`docker-compose.yml`) runs in dev and prod behind a host-managed Nginx reverse proxy with certbot TLS. GitHub Actions runs CI (`.github/workflows/ci.yml`) on every push/PR to `main` and gates a CD workflow (`.github/workflows/deploy.yml`) that ships to a single EC2 host over SSH. The EC2 host itself (instance, Elastic IP, security group, data EBS volume) is provisioned manually via the AWS console, per `docs/plans/aws-ec2-deployment-plan.md` — there is no infrastructure-as-code for it.
 
 ## Requirements
 
@@ -56,10 +56,10 @@ The system SHALL run the `Deploy` workflow (`.github/workflows/deploy.yml`) via 
 - **THEN** the `if` gate is false (not `workflow_dispatch`, `conclusion != 'success'`) and the deploy job is skipped, so nothing ships
 
 ### Requirement: Nginx reverse proxy with no trailing slash on the /api target
-The system SHALL front the stack with a host-level Nginx config (`docs/nginx/praxis924.conf`) that proxies `location /` to `http://127.0.0.1:3000` (Next.js) and `location /api/` to `http://127.0.0.1:8000` — the `/api` `proxy_pass` target MUST NOT carry a trailing slash, because a trailing slash rewrites the `/api/` prefix to `/` and delivers `/api/v1/...` to FastAPI as `/v1/...`, 404-ing every API call. The `/api/` location SHALL also disable buffering (`proxy_buffering off`) and use `proxy_read_timeout 300s` to support SSE streaming, and the server SHALL allow uploads up to `client_max_body_size 100m`. This config lives on the host (`/etc/nginx/sites-available/praxis924`), not in a container.
+The system SHALL front the stack with a host-level Nginx config (`docs/ops/nginx/praxis924.conf`) that proxies `location /` to `http://127.0.0.1:3000` (Next.js) and `location /api/` to `http://127.0.0.1:8000` — the `/api` `proxy_pass` target MUST NOT carry a trailing slash, because a trailing slash rewrites the `/api/` prefix to `/` and delivers `/api/v1/...` to FastAPI as `/v1/...`, 404-ing every API call. The `/api/` location SHALL also disable buffering (`proxy_buffering off`) and use `proxy_read_timeout 300s` to support SSE streaming, and the server SHALL allow uploads up to `client_max_body_size 100m`. This config lives on the host (`/etc/nginx/sites-available/praxis924`), not in a container.
 
 #### Scenario: API requests reach FastAPI with the full path intact
-- **GIVEN** the committed `docs/nginx/praxis924.conf` is installed with `proxy_pass http://127.0.0.1:8000;` (no trailing slash)
+- **GIVEN** the committed `docs/ops/nginx/praxis924.conf` is installed with `proxy_pass http://127.0.0.1:8000;` (no trailing slash)
 - **WHEN** a browser requests `https://YOUR_DOMAIN/api/v1/...`
 - **THEN** Nginx forwards the URI unchanged to the backend at `/api/v1/...` and FastAPI (which mounts its routes at `/api/v1`) matches the route instead of returning 404
 
@@ -76,15 +76,10 @@ The system SHALL terminate TLS at host Nginx using Let's Encrypt certificates is
 - **WHEN** the operator runs `sudo certbot --nginx -d YOUR_DOMAIN -d www.YOUR_DOMAIN`
 - **THEN** certbot adds the `:443` TLS server block and HTTP→HTTPS redirect to the host Nginx config and manages renewal, independent of the Compose stack and the CD pipeline
 
-### Requirement: Terraform provisions the host with the database on a protected separate EBS volume
-The system SHALL, via `infra/terraform/`, provision infrastructure only — an `aws_instance` (latest Canonical Ubuntu 24.04 AMI) with an `aws_eip`, an `aws_security_group` opening only SSH (22, restricted to `allowed_ssh_cidr`), HTTP (80), and HTTPS (443), and a SEPARATE `aws_ebs_volume` "data" (gp3, encrypted) attached via `aws_volume_attachment`. The data volume AND the EIP SHALL carry `lifecycle { prevent_destroy = true }` so `terraform destroy` errors rather than wiping them. The `user_data.sh.tftpl` bootstrap SHALL mount the data volume by filesystem LABEL (`praxisdata`) and run `mkfs.ext4` on it ONLY when `blkid -L` finds no existing filesystem, point Docker's `data-root` at the volume so `pgdata`/`redisdata` live there, and NOT start the app (no secrets baked in) — leaving `.env`, `docker compose up`, DNS, and certbot as manual/CD steps.
+### Requirement: EC2 host infrastructure is provisioned manually, with no automated protection for the data volume
+The system SHALL treat the EC2 instance, Elastic IP, security group, and data EBS volume as manually provisioned via the AWS console (there is no Terraform or other IaC in this repo). Because no `prevent_destroy`-equivalent guard exists, any console operation that detaches, deletes, or reformats the data EBS volume, or that replaces the instance without first re-attaching that volume, is destructive and unrecoverable by the system itself.
 
-#### Scenario: Destroy attempt is blocked for the data volume
-- **GIVEN** the Terraform stack has been applied and the `aws_ebs_volume.data` (and `aws_eip.app`) resources exist
-- **WHEN** an operator runs `terraform destroy`
-- **THEN** Terraform errors out because those resources declare `prevent_destroy = true`, protecting the database data (the crown jewels)
-
-#### Scenario: Re-attached data volume is never reformatted
-- **GIVEN** the persistent data EBS is attached to a freshly launched (replacement) instance and already carries a filesystem labelled `praxisdata`
-- **WHEN** `user_data.sh.tftpl` runs on first boot
-- **THEN** `blkid -L praxisdata` finds the existing filesystem, the script skips `mkfs.ext4`, mounts the volume by LABEL at `/mnt/data`, and Docker's `data-root` points there so existing `pgdata`/`redisdata` survive the instance replacement
+#### Scenario: No automated safeguard exists against destroying the data volume
+- **GIVEN** an operator is performing an infrastructure change via the AWS console (e.g. replacing the instance, resizing, or modifying the security group)
+- **WHEN** the operation would detach, delete, or reformat the data EBS volume
+- **THEN** nothing in the system stops it — the operator must manually verify the data volume is preserved and re-attached before relying on the new instance

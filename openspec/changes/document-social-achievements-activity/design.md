@@ -60,7 +60,7 @@ are called out explicitly so they can be revisited if desired.
   LLM-provider dev-fallback pattern in this codebase — no external dependency required for local
   dev/CI.
 - **Avatar storage is local disk (`{UPLOAD_DIR}/avatars/...`), not object storage.** Matches the
-  single-EC2 deployment model in `docs/11_aws_ec2_deployment_plan.md`; would need revisiting if
+  single-EC2 deployment model in `docs/plans/aws-ec2-deployment-plan.md`; would need revisiting if
   the app ever moves to multi-instance/ephemeral compute.
 
 ## Risks / Trade-offs

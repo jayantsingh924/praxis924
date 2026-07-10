@@ -18,7 +18,9 @@ from app.schemas.achievement import AchievementOut
 def _require_lesson(db: Session, lesson_id: UUID) -> None:
     """FK guard: writing progress rows against a nonexistent lesson would
     IntegrityError at commit (500) instead of a clean 404."""
-    if not db.query(ContentItem.id).filter(ContentItem.id == lesson_id).first():
+    if not db.query(ContentItem.id).filter(
+        ContentItem.id == lesson_id, ContentItem.deleted_at.is_(None)
+    ).first():
         raise ResourceNotFoundError("Lesson not found")
 from app.schemas.progress import (
     LessonProgressOut, CompleteRequest, AttemptRequest, ProgressSummaryOut,

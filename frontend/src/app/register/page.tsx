@@ -3,8 +3,10 @@
 import React, { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
+import { ArrowLeft } from "lucide-react"
 import { authService } from "../../services/auth-service"
 import { useAuthStore } from "../../store/use-auth-store"
+import { BrandLogo } from "../../components/brand-logo"
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -63,12 +65,10 @@ export default function RegisterPage() {
       </div>
 
       <div className="relative z-10 flex flex-col min-h-screen">
-        <header className="w-full h-20 flex items-center px-gutter max-w-container-max mx-auto">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center shadow-[0_0_20px_rgba(16,224,160,0.3)]">
-              <span className="material-symbols-outlined text-on-primary text-[24px]">psychology</span>
-            </div>
-            <span className="font-display-lg text-headline-lg tracking-tight text-primary">Praxis924</span>
+        <header className="w-full h-20 flex items-center justify-between px-gutter max-w-container-max mx-auto">
+          <BrandLogo />
+          <Link href="/" className="flex items-center gap-1.5 text-sm text-on-surface-variant hover:text-primary transition-colors">
+            <ArrowLeft className="w-4 h-4" /> Back to home
           </Link>
         </header>
 
@@ -78,7 +78,7 @@ export default function RegisterPage() {
               <div className="p-stack-lg border-b border-outline-variant/10">
                 <h1 className="font-headline-lg text-headline-lg text-on-surface mb-2">Create your account</h1>
                 <p className="font-body-base text-on-surface-variant">
-                  Join thousands of learners. Takes less than a minute.
+                  Free to start. Takes less than a minute.
                 </p>
               </div>
 

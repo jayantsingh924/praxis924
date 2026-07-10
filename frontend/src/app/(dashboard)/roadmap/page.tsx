@@ -409,7 +409,7 @@ export default function RoadmapPage() {
       >
         <MessageSquare className="w-6 h-6 fill-current" />
         <span className="absolute right-20 bg-[#18221d] px-4 py-2 rounded-lg text-sm border border-[#3a4a40]/30 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none text-white">
-          Ask AI Teacher
+          Ask Lucy
         </span>
       </button>
     </div>

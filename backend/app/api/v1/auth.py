@@ -45,7 +45,7 @@ def login_user(login_in: LoginRequest, request: Request, db: Session = Depends(g
         login_at=now,
         last_seen_at=now,
         # Prefer the proxy-forwarded client IP (set by the Nginx config in
-        # docs/nginx/praxis924.conf) — behind that proxy, request.client.host
+        # docs/ops/nginx/praxis924.conf) — behind that proxy, request.client.host
         # is always the loopback address, not the real visitor.
         ip_address=(request.headers.get("x-real-ip") or request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else None)),
         user_agent=request.headers.get("user-agent", "")[:512],

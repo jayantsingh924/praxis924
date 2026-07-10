@@ -16,6 +16,7 @@ import {
   Search,
   CalendarClock,
   Users2,
+  Sparkles,
 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { useUIStore } from "../../store/use-ui-store"
@@ -29,6 +30,7 @@ const HEARTBEAT_INTERVAL_MS = 30_000
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
+  { label: "Lucy AI Teacher", href: "/chat", icon: Sparkles },
   { label: "Roadmap", href: "/roadmap", icon: Map },
   { label: "Progress", href: "/progress", icon: BarChart3 },
   { label: "People", href: "/people", icon: Users2 },
@@ -37,6 +39,7 @@ const SIDEBAR_ITEMS = [
 
 const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Lucy", href: "/chat", icon: Sparkles },
   { label: "Search", href: "/search", icon: Search },
   { label: "Progress", href: "/progress", icon: BarChart3 }
 ]

@@ -43,8 +43,23 @@ from app.schemas.content import (
     FrameworkMetadataRequest, FrameworkMetadataDraft, CurriculumRequest, CurriculumDraftResponse,
     CurriculumGapsRequest, CurriculumGapsResponse,
 )
+from app.repositories.engagement_repository import engagement_repository
+from app.repositories.discussion_repository import discussion_repository
+from app.schemas.engagement import IssueReportOut, IssueReportStatusUpdate
+from app.schemas.discussion import ReportedCommentOut
+from datetime import datetime
+from pydantic import BaseModel
+from app.core.config import settings
 
 router = APIRouter()
+
+
+class TrashItemOut(BaseModel):
+    kind: str          # "technology" | "framework" | "content"
+    id: UUID
+    name: str
+    deleted_at: datetime
+    days_remaining: int
 
 # Upload guards: reading whole files into memory (and extracting zips) without a
 # cap lets one oversized upload OOM the container.
@@ -217,7 +232,11 @@ def delete_technology(tech_id: UUID, db: Session = Depends(get_db), _: User = De
     tech = content_repository.get_technology(db, tech_id)
     if not tech:
         raise ResourceNotFoundError("Technology not found")
-    content_repository.delete_technology(db, tech)
+    if content_repository.has_generating_lesson(db, technology_id=tech_id):
+        raise ValidationError("Cannot delete — a lesson under this technology is still generating. Try again once generation finishes.")
+    if content_repository.has_indexing_dataset(db, technology_id=tech_id):
+        raise ValidationError("Cannot delete — a dataset under this technology is still indexing. Try again once indexing finishes.")
+    content_repository.soft_delete_technology(db, tech)
 
 
 @router.post("/technologies/{tech_id}/generate-curriculum", response_model=CurriculumDraftResponse)
@@ -344,7 +363,11 @@ def delete_framework(fw_id: UUID, db: Session = Depends(get_db), _: User = Depen
     fw = content_repository.get_framework(db, fw_id)
     if not fw:
         raise ResourceNotFoundError("Framework not found")
-    content_repository.delete_framework(db, fw)
+    if content_repository.has_generating_lesson(db, framework_id=fw_id):
+        raise ValidationError("Cannot delete — a lesson in this framework is still generating. Try again once generation finishes.")
+    if content_repository.has_indexing_dataset(db, framework_id=fw_id):
+        raise ValidationError("Cannot delete — a dataset in this framework is still indexing. Try again once indexing finishes.")
+    content_repository.soft_delete_framework(db, fw)
 
 
 @router.patch("/technologies/{tech_id}/frameworks/reorder", response_model=list[FrameworkOut])
@@ -412,6 +435,8 @@ def delete_datasource(ds_id: UUID, db: Session = Depends(get_db), _: User = Depe
     ds = db.query(DataSource).filter(DataSource.id == ds_id).first()
     if not ds:
         raise ResourceNotFoundError("Data source not found")
+    if ds.status == DataSourceStatus.indexing:
+        raise ValidationError("Cannot delete — this dataset is still indexing. Try again once indexing finishes.")
     db.delete(ds)
     db.commit()
 
@@ -436,7 +461,10 @@ def generate_syllabus(
     subject = (payload.subject or fw.name or "").strip()
     if not subject:
         raise ValidationError("A subject is required to generate a syllabus")
-    return create_syllabus(db, fw, subject, payload.notes or "")
+    try:
+        return create_syllabus(db, fw, subject, payload.notes or "")
+    except LLMUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
 
 @router.post("/frameworks/{fw_id}/generate-all", status_code=status.HTTP_202_ACCEPTED)
@@ -461,9 +489,26 @@ def generate_all(
         .order_by(ContentItem.order_index)
         .all()
     )
+    enqueued = 0
     for lesson in lessons:
+        # Atomic claim per lesson — same as the single-lesson /generate endpoint.
+        # Without it, this listing races with a concurrent "Generate all" click (or an
+        # admin's individual "Generate" click) and the same lesson gets enqueued twice.
+        claimed = (
+            db.query(ContentItem)
+            .filter(
+                ContentItem.id == lesson.id,
+                ContentItem.generation_status != GenerationStatus.generating,
+            )
+            .update({ContentItem.generation_status: GenerationStatus.generating}, synchronize_session=False)
+        )
+        db.commit()
+        if not claimed:
+            continue
+        db.refresh(lesson)
         enqueue_lesson_generation(db, lesson)
-    return {"status": "scheduled", "enqueued": len(lessons)}
+        enqueued += 1
+    return {"status": "scheduled", "enqueued": enqueued}
 
 
 # ========================= Lesson ordering (manual + AI) =========================
@@ -655,7 +700,9 @@ def delete_content(content_id: UUID, db: Session = Depends(get_db), _: User = De
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
-    content_repository.delete_content(db, item)
+    if item.generation_status == GenerationStatus.generating:
+        raise ValidationError("Cannot delete — this lesson is still generating. Try again once generation finishes.")
+    content_repository.soft_delete_content(db, item)
 
 
 @router.post("/content/{content_id}/optimize", response_model=ContentOut)
@@ -973,3 +1020,126 @@ def reorder_exercises(
     if not item:
         raise ResourceNotFoundError("Content item not found")
     return content_repository.reorder_exercises(db, content_id, payload.order)
+
+
+# ── Content issue reports (learner-flagged content problems) ─────────────────
+
+@router.get("/content/{content_id}/issue-reports", response_model=list[IssueReportOut])
+def list_issue_reports(
+    content_id: UUID,
+    include: str = "open",
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    return engagement_repository.list_issue_reports(db, content_id, include_all=(include == "all"))
+
+
+@router.patch("/content/issue-reports/{report_id}", response_model=IssueReportOut)
+def update_issue_report(
+    report_id: UUID,
+    payload: IssueReportStatusUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    report = engagement_repository.get_issue_report(db, report_id)
+    if not report:
+        raise ResourceNotFoundError("Issue report not found")
+    return engagement_repository.update_issue_report_status(db, report, payload.status)
+
+
+# ── Discussion moderation ─────────────────────────────────────────────────────
+
+@router.get("/discussions/reports", response_model=list[ReportedCommentOut])
+def list_discussion_reports(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    rows = discussion_repository.list_reported_comments(db)
+    return [
+        ReportedCommentOut(
+            id=c.id, content_id=c.content_id, content=c.content, is_hidden=c.is_hidden,
+            created_at=c.created_at, author=c.author, report_count=count, reasons=reasons,
+        )
+        for c, count, reasons in rows
+    ]
+
+
+@router.post("/discussions/comments/{comment_id}/hide")
+def hide_comment(comment_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    comment = discussion_repository.get_comment(db, comment_id)
+    if not comment:
+        raise ResourceNotFoundError("Comment not found")
+    discussion_repository.set_hidden(db, comment, True)
+    return {"ok": True}
+
+
+@router.post("/discussions/comments/{comment_id}/unhide")
+def unhide_comment(comment_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    comment = discussion_repository.get_comment(db, comment_id)
+    if not comment:
+        raise ResourceNotFoundError("Comment not found")
+    discussion_repository.set_hidden(db, comment, False)
+    return {"ok": True}
+
+
+@router.delete("/discussions/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_comment(comment_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    comment = discussion_repository.get_comment(db, comment_id)
+    if not comment:
+        raise ResourceNotFoundError("Comment not found")
+    discussion_repository.delete_comment(db, comment)
+
+
+# ── Trash (soft-deleted technologies/frameworks/lessons) ─────────────────────
+
+_TRASH_GETTERS = {
+    "technology": lambda db, id_: content_repository.get_technology(db, id_, include_deleted=True),
+    "framework": lambda db, id_: content_repository.get_framework(db, id_, include_deleted=True),
+    "content": lambda db, id_: content_repository.get_content(db, id_, include_deleted=True),
+}
+_TRASH_RESTORERS = {
+    "technology": content_repository.restore_technology,
+    "framework": content_repository.restore_framework,
+    "content": content_repository.restore_content,
+}
+_TRASH_PURGERS = {
+    "technology": content_repository.purge_technology,
+    "framework": content_repository.purge_framework,
+    "content": content_repository.purge_content,
+}
+
+
+def _get_trashed_item(db: Session, kind: str, item_id: UUID):
+    getter = _TRASH_GETTERS.get(kind)
+    if not getter:
+        raise ValidationError(f"Unknown trash kind '{kind}'")
+    item = getter(db, item_id)
+    if not item or item.deleted_at is None:
+        raise ResourceNotFoundError("Trashed item not found")
+    return item
+
+
+@router.get("/trash", response_model=list[TrashItemOut])
+def list_trash(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    now = datetime.utcnow()
+    out = []
+    for row in content_repository.list_trash(db):
+        elapsed_days = (now - row["deleted_at"]).days
+        out.append(TrashItemOut(
+            kind=row["kind"], id=row["id"], name=row["name"], deleted_at=row["deleted_at"],
+            days_remaining=max(0, settings.TRASH_RETENTION_DAYS - elapsed_days),
+        ))
+    return out
+
+
+@router.post("/trash/{kind}/{item_id}/restore")
+def restore_trash_item(kind: str, item_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    item = _get_trashed_item(db, kind, item_id)
+    _TRASH_RESTORERS[kind](db, item)
+    return {"ok": True}
+
+
+@router.delete("/trash/{kind}/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def purge_trash_item(kind: str, item_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    item = _get_trashed_item(db, kind, item_id)
+    _TRASH_PURGERS[kind](db, item)

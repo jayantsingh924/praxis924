@@ -47,7 +47,7 @@ function StatCard({ icon, label, value, colorClass }: { icon: React.ReactNode; l
 const LINKS = {
   learn: { label: "Browse Lessons", desc: "Structured lessons, basics to advanced", href: "/learn", icon: BookOpen },
   roadmap: { label: "Your Roadmap", desc: "Your personalized week-by-week plan", href: "/roadmap", icon: Map },
-  chat: { label: "AI Teacher", desc: "Ask questions and discuss concepts", href: "/chat", icon: GraduationCap },
+  chat: { label: "Lucy — AI Teacher", desc: "Your personal AI teacher. Ask questions, get concepts explained", href: "/chat", icon: GraduationCap },
   mock: { label: "Mock Interview", desc: "Simulate a real technical interview", href: "/mock-interview", icon: Swords },
 } as const
 

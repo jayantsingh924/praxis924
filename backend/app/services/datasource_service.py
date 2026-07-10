@@ -194,6 +194,7 @@ def search_lessons(db: Session, query: str, k: int = 20):
         db.query(ContentItem)
         .filter(
             ContentItem.status == ContentStatus.published,
+            ContentItem.deleted_at.is_(None),
             or_(
                 ContentItem.title.ilike(f"%{query}%"),
                 ContentItem.topic.ilike(f"%{query}%"),
@@ -225,6 +226,7 @@ def search_lessons(db: Session, query: str, k: int = 20):
                 db.query(ContentItem)
                 .filter(
                     ContentItem.status == ContentStatus.published,
+                    ContentItem.deleted_at.is_(None),
                     ContentItem.framework_id.in_(fw_ids),
                     ~ContentItem.id.in_(seen_ids) if seen_ids else True,
                 )
