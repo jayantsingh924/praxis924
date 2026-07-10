@@ -37,3 +37,10 @@ def create_email_verify_token(subject: Union[str, Any], email: str) -> str:
     expire = datetime.now(timezone.utc) + timedelta(hours=24)
     to_encode = {"exp": expire, "sub": str(subject), "email": email, "type": "email_verify"}
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)
+
+def create_password_reset_token(subject: Union[str, Any], email: str) -> str:
+    """Short-lived token for the forgot-password flow. Bound to the email at
+    issue time so a later email change invalidates outstanding reset links."""
+    expire = datetime.now(timezone.utc) + timedelta(hours=1)
+    to_encode = {"exp": expire, "sub": str(subject), "email": email, "type": "password_reset"}
+    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=ALGORITHM)

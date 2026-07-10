@@ -1,12 +1,26 @@
+import uuid
 from datetime import timedelta, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.core.security import verify_password, create_access_token, create_refresh_token
-from app.core.exceptions import AuthenticationError
+from app.core.security import (
+    verify_password,
+    create_access_token,
+    create_refresh_token,
+    create_password_reset_token,
+)
+from app.core.exceptions import AuthenticationError, ValidationError
 from app.repositories.user_repository import user_repository
 from app.models.activity import UserSession
-from app.schemas.user import UserCreate, UserOut, Token, TokenRefreshRequest
+from app.schemas.user import (
+    UserCreate,
+    UserOut,
+    Token,
+    TokenRefreshRequest,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+)
+from app.services.email_service import send_password_reset_email
 from jose import jwt, JWTError
 from app.core.config import settings
 from pydantic import BaseModel
@@ -63,6 +77,35 @@ def login_user(login_in: LoginRequest, request: Request, db: Session = Depends(g
     }
 
 
+@router.post("/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    """Request a password-reset link. Always returns the same message so callers
+    cannot probe whether an email is registered."""
+    user = user_repository.get_by_email(db, payload.email)
+    if user and user.is_active:
+        token = create_password_reset_token(user.id, user.email)
+        send_password_reset_email(user.email, token)
+    return {"message": "If an account exists for that email, a reset link has been sent."}
+
+
+@router.post("/reset-password")
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    try:
+        data = jwt.decode(payload.token, settings.SECRET_KEY, algorithms=["HS256"])
+        if data.get("type") != "password_reset" or not data.get("sub") or not data.get("email"):
+            raise ValidationError("Invalid or expired reset link.")
+        user_id = uuid.UUID(data["sub"])
+    except (JWTError, ValueError):
+        raise ValidationError("Invalid or expired reset link.")
+
+    user = user_repository.get(db, user_id)
+    if not user or not user.is_active or user.email != data["email"]:
+        raise ValidationError("Invalid or expired reset link.")
+
+    user_repository.update_user(db, user, {"password": payload.password})
+    return {"message": "Password updated. You can sign in with your new password."}
+
+
 @router.post("/refresh", response_model=Token)
 def refresh_access_token(payload: TokenRefreshRequest, db: Session = Depends(get_db)):
     """Exchange a valid refresh token for a fresh access/refresh pair.
@@ -70,7 +113,6 @@ def refresh_access_token(payload: TokenRefreshRequest, db: Session = Depends(get
     The frontend api-client calls this automatically on a 401; without it every
     session hard-expires after ACCESS_TOKEN_EXPIRE_MINUTES.
     """
-    import uuid
     try:
         data = jwt.decode(payload.refresh_token, settings.SECRET_KEY, algorithms=["HS256"])
         if data.get("type") != "refresh" or not data.get("sub"):

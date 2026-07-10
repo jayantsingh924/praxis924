@@ -39,4 +39,14 @@ export const authService = {
     const response = await apiClient.post("/users/me/email/verify/confirm", { token })
     return response.data
   },
+
+  async forgotPassword(email: string) {
+    const response = await apiClient.post("/auth/forgot-password", { email })
+    return response.data
+  },
+
+  async resetPassword(token: string, password: string) {
+    const response = await apiClient.post("/auth/reset-password", { token, password })
+    return response.data
+  },
 }

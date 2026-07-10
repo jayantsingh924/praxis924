@@ -42,3 +42,16 @@ def send_verification_email(to: str, token: str) -> None:
             "This link expires in 24 hours. If you didn't request this, ignore this email."
         ),
     )
+
+
+def send_password_reset_email(to: str, token: str) -> None:
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={token}"
+    send_email(
+        to=to,
+        subject="Reset your Praxis924 password",
+        body=(
+            "We received a request to reset the password for your Praxis924 account.\n\n"
+            f"{link}\n\n"
+            "This link expires in 1 hour. If you didn't request this, ignore this email."
+        ),
+    )

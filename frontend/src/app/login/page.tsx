@@ -171,7 +171,12 @@ export default function LoginPage() {
 
             {/* Password Field */}
             <div className="space-y-unit">
-              <label className="font-code-label text-code-label text-on-surface-variant ml-1" htmlFor="password">PASSWORD</label>
+              <div className="flex items-center justify-between ml-1 mr-1">
+                <label className="font-code-label text-code-label text-on-surface-variant" htmlFor="password">PASSWORD</label>
+                <Link className="font-body-sm text-body-sm text-primary hover:underline" href="/forgot-password">
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative group">
                 <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors">lock</span>
                 <input 

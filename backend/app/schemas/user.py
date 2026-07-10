@@ -56,6 +56,13 @@ class UserUpdate(BaseModel):
 class EmailVerifyConfirm(BaseModel):
     token: str
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    password: str = Field(..., min_length=8, max_length=72)
+
 class UserOut(UserBase):
     id: UUID
     role: UserRole = UserRole.user
