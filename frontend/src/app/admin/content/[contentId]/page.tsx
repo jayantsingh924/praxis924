@@ -15,12 +15,14 @@ import { SectionCard } from "./_components/SectionCard"
 import { ExercisesSection } from "./_components/ExercisesSection"
 import { ChallengesSection } from "./_components/ChallengesSection"
 import { CitationsPanel } from "./_components/CitationsPanel"
+import { IssueReportsPanel } from "./_components/IssueReportsPanel"
 import { RunHistory } from "./_components/RunHistory"
 
 const sectionAnchor = (id: string) => `section-${id}`
 const EXERCISES_ANCHOR = "exercises"
 const CHALLENGES_ANCHOR = "challenges"
 const CITATIONS_ANCHOR = "citations"
+const ISSUE_REPORTS_ANCHOR = "issue-reports"
 
 export default function AdminLessonDetailPage() {
   const router = useRouter()
@@ -159,32 +161,34 @@ export default function AdminLessonDetailPage() {
 
             {reviseAllOpen && (
               <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-2">
-                <div className="flex items-center gap-2">
-                  <Wand2 className="w-4 h-4 text-primary shrink-0" />
-                  <input
+                <div className="flex items-start gap-2">
+                  <Wand2 className="w-4 h-4 text-primary shrink-0 mt-2.5" />
+                  <textarea
                     value={reviseAllInstruction}
                     onChange={(e) => setReviseAllInstruction(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") handleReviseAll() }}
-                    placeholder='One instruction applied to every section — e.g. "make the tone more practical, add code where relevant"'
+                    placeholder='One instruction applied to every section, or paste feedback from another review tool — e.g. "make the tone more practical, add code where relevant"'
                     disabled={busy === "revise"}
-                    className="flex-1 h-10 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary disabled:opacity-60"
+                    rows={Math.min(14, Math.max(2, reviseAllInstruction.split("\n").length + 1))}
+                    className="flex-1 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary disabled:opacity-60 resize-y"
                   />
-                  <button
-                    onClick={handleReviseAll}
-                    disabled={busy === "revise" || !reviseAllInstruction.trim()}
-                    className="h-10 px-4 inline-flex items-center gap-1.5 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-50 shrink-0"
-                  >
-                    {busy === "revise" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
-                    {busy === "revise" ? "Revising…" : "Revise lesson"}
-                  </button>
-                  <button
-                    onClick={() => setReviseAllOpen(false)}
-                    disabled={busy === "revise"}
-                    className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-[#233029] transition-colors disabled:opacity-50 shrink-0"
-                    title="Close"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                  <div className="flex flex-col gap-2 shrink-0">
+                    <button
+                      onClick={handleReviseAll}
+                      disabled={busy === "revise" || !reviseAllInstruction.trim()}
+                      className="h-10 px-4 inline-flex items-center gap-1.5 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-50"
+                    >
+                      {busy === "revise" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+                      {busy === "revise" ? "Revising…" : "Revise lesson"}
+                    </button>
+                    <button
+                      onClick={() => setReviseAllOpen(false)}
+                      disabled={busy === "revise"}
+                      className="h-10 w-10 inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-[#233029] transition-colors disabled:opacity-50 self-center"
+                      title="Close"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
                 <p className="text-[11px] text-on-surface-variant pl-6">
                   Rewrites all {lesson.sections.length} generated sections one by one (can take a minute). Sections already revised are kept even if a later one fails.
@@ -233,6 +237,9 @@ export default function AdminLessonDetailPage() {
 
           {/* Source citations (RAG grounding provenance) */}
           <CitationsPanel anchorId={CITATIONS_ANCHOR} citations={lesson.citations} />
+
+          {/* Learner-flagged content issues awaiting review */}
+          <IssueReportsPanel anchorId={ISSUE_REPORTS_ANCHOR} contentId={lesson.id} />
         </div>
 
         <LessonToc entries={tocEntries} />

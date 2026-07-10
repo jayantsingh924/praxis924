@@ -92,6 +92,9 @@ class Technology(Base):
     icon = Column(String(255), nullable=True)
     order_index = Column(Integer, nullable=False, default=0)
     is_active = Column(Boolean, nullable=False, default=True)
+    # Soft-delete: NULL = live. Set on admin delete, cleared on restore; a row
+    # older than settings.TRASH_RETENTION_DAYS is permanently purged at startup.
+    deleted_at = Column(DateTime, nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -135,6 +138,8 @@ class Framework(Base):
     estimated_duration = Column(String(50), nullable=True)
     icon = Column(String(10), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
+    # Soft-delete: NULL = live. See Technology.deleted_at for the full contract.
+    deleted_at = Column(DateTime, nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -176,6 +181,8 @@ class ContentItem(Base):
     generation_status = Column(Enum(GenerationStatus), nullable=False, default=GenerationStatus.pending)
     generation_error = Column(Text, nullable=True)
     version = Column(Integer, nullable=False, default=1)
+    # Soft-delete: NULL = live. See Technology.deleted_at for the full contract.
+    deleted_at = Column(DateTime, nullable=True, index=True)
     created_by = Column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
     )

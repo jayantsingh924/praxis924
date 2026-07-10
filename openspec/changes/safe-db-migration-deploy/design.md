@@ -18,7 +18,7 @@ Both failures share a root cause: the system has no explicit, checked notion of 
 - Rewriting or replacing the hybrid `create_all` + Alembic model. It stays as documented in CLAUDE.md.
 - Automatic, unattended repair of a drifted production database. The pre-flight step aborts and reports; a human decides the recovery action (this design deliberately keeps a human in the loop for prod schema surgery).
 - Zero-downtime / online-migration tooling (e.g. blue-green schema changes). Out of scope for this change.
-- Changing how Terraform provisions or protects the EBS data volume in prod (already handled via `prevent_destroy`); this change only addresses Compose-level volume identity for local dev and the EC2 host's Compose invocation.
+- Adding infrastructure-level protection for the EBS data volume in prod (there is no Terraform or other IaC in this repo — the volume is manually provisioned with no automated destroy-guard); this change only addresses Compose-level volume identity for local dev and the EC2 host's Compose invocation.
 
 ## Decisions
 

@@ -10,7 +10,7 @@
 
 - [x] 2.1 Added `backend/app/scripts/preflight_migration_check.py` — classifies unstamped / behind-head / at-head via `MigrationContext.get_current_revision()` vs `ScriptDirectory.get_current_head()`; aborts (exit 1) only on unstamped
 - [x] 2.2 Inserted `docker compose exec -T backend python -m app.scripts.preflight_migration_check` in `deploy.yml`, right before `alembic upgrade head`
-- [x] 2.3 Failure message names the condition explicitly ("Target database has no alembic_version row (unstamped)") and points to `docs/13_sre_troubleshooting_playbook.md`, Play 5 (added in section 4; folded into the existing playbook rather than a new file, matching its established "Play N: Symptoms/Resolution Steps" convention)
+- [x] 2.3 Failure message names the condition explicitly ("Target database has no alembic_version row (unstamped)") and points to `docs/ops/sre-troubleshooting-playbook.md`, Play 5 (added in section 4; folded into the existing playbook rather than a new file, matching its established "Play N: Symptoms/Resolution Steps" convention)
 - [x] 2.4 Verified locally against a scratch Postgres in all three states: unstamped → exit 1 with abort message; stamped-behind-head → exit 0, proceeds; at-head → exit 0, proceeds as no-op
 
 ## 3. Compose volume-identity guard
@@ -24,7 +24,7 @@
 
 ## 4. Documentation
 
-- [x] 4.1 Added "Play 5: Unstamped or Drifted Database Recovery" and "Play 6: Compose Volume-Identity Mismatch" to `docs/13_sre_troubleshooting_playbook.md`, matching its existing Symptoms/Resolution-Steps convention (chose the existing playbook over a new file — this repo already has one canonical operational runbook)
+- [x] 4.1 Added "Play 5: Unstamped or Drifted Database Recovery" and "Play 6: Compose Volume-Identity Mismatch" to `docs/ops/sre-troubleshooting-playbook.md`, matching its existing Symptoms/Resolution-Steps convention (chose the existing playbook over a new file — this repo already has one canonical operational runbook)
 - [x] 4.2 Linked from CLAUDE.md's Alembic gotcha section (`backend/migrations` bullet), naming both the runbook and the two automated guards (CI drift check, CD pre-flight)
 - [x] 4.3 Play 6 documents the volume guard's behavior and its intentional-bypass paths (interactive `y/N` confirmation locally, explicit `--non-interactive` understanding it proceeds, for CD)
 
@@ -36,4 +36,4 @@ the EC2 host from here) and are sequencing/merge decisions, not code changes:
 
 - [ ] 5.1 Land the CI drift check (Section 1) first and let it run on a few PRs before proceeding
 - [ ] 5.2 Land the deploy pre-flight check (Section 2) and volume guard (Section 3) together, since both touch `deploy.yml`
-- [ ] 5.3 Manually verify against the current EC2 production database that it is correctly stamped (not just schema-current) before the new pre-flight check goes live, to avoid an unexpected first-deploy abort — run `docker compose exec db psql -U postgres -d "$POSTGRES_DB" -c "SELECT * FROM alembic_version;"` on the host; if it errors, follow Play 5 in `docs/13_sre_troubleshooting_playbook.md` BEFORE merging section 2
+- [ ] 5.3 Manually verify against the current EC2 production database that it is correctly stamped (not just schema-current) before the new pre-flight check goes live, to avoid an unexpected first-deploy abort — run `docker compose exec db psql -U postgres -d "$POSTGRES_DB" -c "SELECT * FROM alembic_version;"` on the host; if it errors, follow Play 5 in `docs/ops/sre-troubleshooting-playbook.md` BEFORE merging section 2

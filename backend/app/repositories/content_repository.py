@@ -2,12 +2,13 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 import json
+from datetime import datetime, timedelta
 from typing import List, Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
 from app.models.content import (
     Technology, Framework, ContentItem, ContentStatus, LessonSection, Exercise,
-    LearningLevel,
+    LearningLevel, GenerationStatus, DataSource, DataSourceStatus,
 )
 from app.core.utils import slugify
 
@@ -18,6 +19,10 @@ LEARNING_LEVEL_ORDER = {
     LearningLevel.Professional: 3,
 }
 
+# Tolerance for "was this descendant soft-deleted as part of the same delete
+# action as its ancestor" when restoring — a cascaded soft-delete stamps every
+# row within the same request, so a sub-second window is generous but safe.
+_RESTORE_CASCADE_TOLERANCE = timedelta(seconds=5)
 
 
 def _dump_options(value) -> Optional[str]:
@@ -49,16 +54,23 @@ def _unique_slug(db: Session, model, base: str, *, filters: dict = None) -> str:
 class ContentRepository:
     # --------------------------- Technology ---------------------------
     def list_technologies(self, db: Session, *, active_only: bool = False) -> List[Technology]:
-        q = db.query(Technology)
+        q = db.query(Technology).filter(Technology.deleted_at.is_(None))
         if active_only:
             q = q.filter(Technology.is_active.is_(True))
         return q.order_by(Technology.order_index, Technology.name).all()
 
-    def get_technology(self, db: Session, tech_id: UUID) -> Optional[Technology]:
-        return db.query(Technology).filter(Technology.id == tech_id).first()
+    def get_technology(self, db: Session, tech_id: UUID, *, include_deleted: bool = False) -> Optional[Technology]:
+        q = db.query(Technology).filter(Technology.id == tech_id)
+        if not include_deleted:
+            q = q.filter(Technology.deleted_at.is_(None))
+        return q.first()
 
     def get_technology_by_slug(self, db: Session, slug: str) -> Optional[Technology]:
-        return db.query(Technology).filter(Technology.slug == slug).first()
+        return (
+            db.query(Technology)
+            .filter(Technology.slug == slug, Technology.deleted_at.is_(None))
+            .first()
+        )
 
     def create_technology(self, db: Session, *, data: dict) -> Technology:
         slug = data.get("slug") or data.get("name")
@@ -77,26 +89,75 @@ class ContentRepository:
         db.refresh(tech)
         return tech
 
-    def delete_technology(self, db: Session, tech: Technology) -> None:
+    def soft_delete_technology(self, db: Session, tech: Technology) -> None:
+        """Stamp deleted_at on the technology and every framework/lesson beneath it
+        (a plain UPDATE doesn't cascade the way a DELETE does, so this walks the
+        hierarchy explicitly via bulk updates rather than loading every row)."""
+        now = datetime.utcnow()
+        # Only touch descendants that are still live (deleted_at IS NULL) — an
+        # already-independently-trashed framework/lesson must keep its own
+        # deleted_at, or restoring this technology later would wrongly resurrect it.
+        fw_ids = [
+            fid for (fid,) in db.query(Framework.id)
+            .filter(Framework.technology_id == tech.id, Framework.deleted_at.is_(None))
+            .all()
+        ]
+        if fw_ids:
+            db.query(ContentItem).filter(
+                ContentItem.framework_id.in_(fw_ids), ContentItem.deleted_at.is_(None)
+            ).update({ContentItem.deleted_at: now}, synchronize_session=False)
+            db.query(Framework).filter(Framework.id.in_(fw_ids)).update(
+                {Framework.deleted_at: now}, synchronize_session=False
+            )
+        tech.deleted_at = now
+        db.add(tech)
+        db.commit()
+
+    def restore_technology(self, db: Session, tech: Technology) -> Technology:
+        """Clear deleted_at on the technology and on descendants soft-deleted at the
+        same time (same cascaded action) — an independently-trashed descendant
+        (different deleted_at) is left alone."""
+        cascade_at = tech.deleted_at
+        fw_ids = [fid for (fid,) in db.query(Framework.id).filter(Framework.technology_id == tech.id).all()]
+        if fw_ids and cascade_at is not None:
+            window = (cascade_at - _RESTORE_CASCADE_TOLERANCE, cascade_at + _RESTORE_CASCADE_TOLERANCE)
+            db.query(ContentItem).filter(
+                ContentItem.framework_id.in_(fw_ids),
+                ContentItem.deleted_at.between(*window),
+            ).update({ContentItem.deleted_at: None}, synchronize_session=False)
+            db.query(Framework).filter(
+                Framework.id.in_(fw_ids),
+                Framework.deleted_at.between(*window),
+            ).update({Framework.deleted_at: None}, synchronize_session=False)
+        tech.deleted_at = None
+        db.add(tech)
+        db.commit()
+        db.refresh(tech)
+        return tech
+
+    def purge_technology(self, db: Session, tech: Technology) -> None:
         db.delete(tech)
         db.commit()
 
     # --------------------------- Framework ----------------------------
     def list_frameworks(self, db: Session, tech_id: UUID, *, active_only: bool = False) -> List[Framework]:
-        q = db.query(Framework).filter(Framework.technology_id == tech_id)
+        q = db.query(Framework).filter(Framework.technology_id == tech_id, Framework.deleted_at.is_(None))
         if active_only:
             q = q.filter(Framework.is_active.is_(True))
         fws = q.all()
         fws.sort(key=lambda f: (LEARNING_LEVEL_ORDER.get(f.learning_level, 99), f.display_order, f.created_at))
         return fws
 
-    def get_framework(self, db: Session, fw_id: UUID) -> Optional[Framework]:
-        return db.query(Framework).filter(Framework.id == fw_id).first()
+    def get_framework(self, db: Session, fw_id: UUID, *, include_deleted: bool = False) -> Optional[Framework]:
+        q = db.query(Framework).filter(Framework.id == fw_id)
+        if not include_deleted:
+            q = q.filter(Framework.deleted_at.is_(None))
+        return q.first()
 
     def create_framework(self, db: Session, *, technology_id: UUID, data: dict) -> Framework:
         slug = data.get("slug") or data.get("name")
         data["slug"] = _unique_slug(db, Framework, slug, filters={"technology_id": technology_id})
-        
+
         if not data.get("display_order"):
             level = data.get("learning_level") or LearningLevel.Foundation
             from sqlalchemy import func
@@ -120,7 +181,32 @@ class ContentRepository:
         db.refresh(fw)
         return fw
 
-    def delete_framework(self, db: Session, fw: Framework) -> None:
+    def soft_delete_framework(self, db: Session, fw: Framework) -> None:
+        now = datetime.utcnow()
+        # Only stamp lessons that are still live — see soft_delete_technology's
+        # comment for why an already-trashed lesson must keep its own deleted_at.
+        db.query(ContentItem).filter(
+            ContentItem.framework_id == fw.id, ContentItem.deleted_at.is_(None)
+        ).update({ContentItem.deleted_at: now}, synchronize_session=False)
+        fw.deleted_at = now
+        db.add(fw)
+        db.commit()
+
+    def restore_framework(self, db: Session, fw: Framework) -> Framework:
+        cascade_at = fw.deleted_at
+        if cascade_at is not None:
+            window = (cascade_at - _RESTORE_CASCADE_TOLERANCE, cascade_at + _RESTORE_CASCADE_TOLERANCE)
+            db.query(ContentItem).filter(
+                ContentItem.framework_id == fw.id,
+                ContentItem.deleted_at.between(*window),
+            ).update({ContentItem.deleted_at: None}, synchronize_session=False)
+        fw.deleted_at = None
+        db.add(fw)
+        db.commit()
+        db.refresh(fw)
+        return fw
+
+    def purge_framework(self, db: Session, fw: Framework) -> None:
         db.delete(fw)
         db.commit()
 
@@ -161,13 +247,16 @@ class ContentRepository:
     def list_content(
         self, db: Session, fw_id: UUID, *, status: Optional[ContentStatus] = None
     ) -> List[ContentItem]:
-        q = db.query(ContentItem).filter(ContentItem.framework_id == fw_id)
+        q = db.query(ContentItem).filter(ContentItem.framework_id == fw_id, ContentItem.deleted_at.is_(None))
         if status is not None:
             q = q.filter(ContentItem.status == status)
         return q.order_by(ContentItem.order_index, ContentItem.title).all()
 
-    def get_content(self, db: Session, content_id: UUID) -> Optional[ContentItem]:
-        return db.query(ContentItem).filter(ContentItem.id == content_id).first()
+    def get_content(self, db: Session, content_id: UUID, *, include_deleted: bool = False) -> Optional[ContentItem]:
+        q = db.query(ContentItem).filter(ContentItem.id == content_id)
+        if not include_deleted:
+            q = q.filter(ContentItem.deleted_at.is_(None))
+        return q.first()
 
     def create_content(self, db: Session, *, framework_id: UUID, data: dict) -> ContentItem:
         slug = data.get("slug") or data.get("title")
@@ -186,7 +275,19 @@ class ContentRepository:
         db.refresh(item)
         return item
 
-    def delete_content(self, db: Session, item: ContentItem) -> None:
+    def soft_delete_content(self, db: Session, item: ContentItem) -> None:
+        item.deleted_at = datetime.utcnow()
+        db.add(item)
+        db.commit()
+
+    def restore_content(self, db: Session, item: ContentItem) -> ContentItem:
+        item.deleted_at = None
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return item
+
+    def purge_content(self, db: Session, item: ContentItem) -> None:
         db.delete(item)
         db.commit()
 
@@ -282,6 +383,93 @@ class ContentRepository:
             position += 1
         db.commit()
         return self.list_exercises(db, lesson_id)
+
+    # ------------------------ In-progress guards -----------------------
+    def has_generating_lesson(
+        self, db: Session, *, content_id: Optional[UUID] = None,
+        framework_id: Optional[UUID] = None, technology_id: Optional[UUID] = None,
+    ) -> bool:
+        """EXISTS-style check: is there a lesson with generation_status=generating
+        in the given scope? Exactly one of content_id/framework_id/technology_id
+        should be provided."""
+        q = db.query(ContentItem.id).filter(ContentItem.generation_status == GenerationStatus.generating)
+        if content_id is not None:
+            q = q.filter(ContentItem.id == content_id)
+        elif framework_id is not None:
+            q = q.filter(ContentItem.framework_id == framework_id)
+        elif technology_id is not None:
+            fw_ids = db.query(Framework.id).filter(Framework.technology_id == technology_id)
+            q = q.filter(ContentItem.framework_id.in_(fw_ids))
+        return db.query(q.exists()).scalar()
+
+    def has_indexing_dataset(
+        self, db: Session, *, datasource_id: Optional[UUID] = None,
+        framework_id: Optional[UUID] = None, technology_id: Optional[UUID] = None,
+    ) -> bool:
+        """EXISTS-style check: is there a DataSource with status=indexing in the
+        given scope? Exactly one of datasource_id/framework_id/technology_id
+        should be provided."""
+        q = db.query(DataSource.id).filter(DataSource.status == DataSourceStatus.indexing)
+        if datasource_id is not None:
+            q = q.filter(DataSource.id == datasource_id)
+        elif framework_id is not None:
+            q = q.filter(DataSource.framework_id == framework_id)
+        elif technology_id is not None:
+            fw_ids = db.query(Framework.id).filter(Framework.technology_id == technology_id)
+            q = q.filter(DataSource.framework_id.in_(fw_ids))
+        return db.query(q.exists()).scalar()
+
+    # ------------------------------- Trash ------------------------------
+    def list_trash(self, db: Session) -> list[dict]:
+        """Every soft-deleted technology/framework/lesson, newest-deleted first."""
+        rows: list[dict] = []
+        for tech in db.query(Technology).filter(Technology.deleted_at.isnot(None)).all():
+            rows.append({"kind": "technology", "id": tech.id, "name": tech.name, "deleted_at": tech.deleted_at})
+        for fw in db.query(Framework).filter(Framework.deleted_at.isnot(None)).all():
+            rows.append({"kind": "framework", "id": fw.id, "name": fw.name, "deleted_at": fw.deleted_at})
+        for item in db.query(ContentItem).filter(ContentItem.deleted_at.isnot(None)).all():
+            rows.append({"kind": "content", "id": item.id, "name": item.title, "deleted_at": item.deleted_at})
+        rows.sort(key=lambda r: r["deleted_at"], reverse=True)
+        return rows
+
+    def purge_expired_trash(self, db: Session, *, retention_days: int) -> dict:
+        """Permanently hard-delete anything soft-deleted longer than retention_days.
+        Purges top-of-hierarchy items only for each level walked (Technology first —
+        its cascade already removes descendant Frameworks/ContentItems, so a second
+        pass purging an already-cascaded child would just no-op on a missing row).
+        Called once at backend startup (no periodic scheduler in this codebase)."""
+        cutoff = datetime.utcnow() - timedelta(days=retention_days)
+        counts = {"technologies": 0, "frameworks": 0, "content": 0}
+
+        expired_techs = db.query(Technology).filter(Technology.deleted_at < cutoff).all()
+        expired_tech_ids = {t.id for t in expired_techs}
+        for tech in expired_techs:
+            db.delete(tech)
+            counts["technologies"] += 1
+        db.commit()
+
+        expired_fws = (
+            db.query(Framework)
+            .filter(Framework.deleted_at < cutoff, ~Framework.technology_id.in_(expired_tech_ids))
+            .all()
+        )
+        expired_fw_ids = {f.id for f in expired_fws}
+        for fw in expired_fws:
+            db.delete(fw)
+            counts["frameworks"] += 1
+        db.commit()
+
+        expired_items = (
+            db.query(ContentItem)
+            .filter(ContentItem.deleted_at < cutoff, ~ContentItem.framework_id.in_(expired_fw_ids))
+            .all()
+        )
+        for item in expired_items:
+            db.delete(item)
+            counts["content"] += 1
+        db.commit()
+
+        return counts
 
 
 content_repository = ContentRepository()

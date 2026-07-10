@@ -119,32 +119,34 @@ export function SectionCard({
 
       {!collapsed && reviseOpen && !editing && (
         <div className="px-4 py-3 border-b border-[#3a4a40]/20 bg-[#141c17] space-y-2">
-          <div className="flex items-center gap-2">
-            <Wand2 className="w-4 h-4 text-primary shrink-0" />
-            <input
+          <div className="flex items-start gap-2">
+            <Wand2 className="w-4 h-4 text-primary shrink-0 mt-2.5" />
+            <textarea
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") runRevise() }}
-              placeholder='Tell the AI what to change — e.g. "add a code example for async/await"'
+              placeholder='Tell the AI what to change, or paste feedback from another review tool — e.g. "add a code example for async/await"'
               disabled={revising}
-              className="flex-1 h-9 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary disabled:opacity-60"
+              rows={Math.min(12, Math.max(2, instruction.split("\n").length + 1))}
+              className="flex-1 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary disabled:opacity-60 resize-y"
             />
-            <button
-              onClick={() => runRevise()}
-              disabled={revising || !instruction.trim()}
-              className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-50 shrink-0"
-            >
-              {revising ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
-              {revising ? "Revising…" : "Revise"}
-            </button>
-            <button
-              onClick={() => { setReviseOpen(false); setInstruction("") }}
-              disabled={revising}
-              className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-[#233029] transition-colors disabled:opacity-50 shrink-0"
-              title="Close"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex flex-col gap-2 shrink-0">
+              <button
+                onClick={() => runRevise()}
+                disabled={revising || !instruction.trim()}
+                className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-50"
+              >
+                {revising ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+                {revising ? "Revising…" : "Revise"}
+              </button>
+              <button
+                onClick={() => { setReviseOpen(false); setInstruction("") }}
+                disabled={revising}
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-[#233029] transition-colors disabled:opacity-50 self-center"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
           <div className="flex flex-wrap gap-1.5 pl-6">
             {REVISE_SUGGESTIONS.map((s) => (
