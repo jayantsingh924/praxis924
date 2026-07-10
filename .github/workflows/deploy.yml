@@ -70,7 +70,7 @@ jobs:
             sudo bash scripts/check_volume_identity.sh --non-interactive
 
             echo "==> Building and starting containers"
-            sudo docker rm -f praxis924_db praxis924_redis praxis924_backend praxis924_frontend || true
+            sudo docker rm -f praxis924_db_app praxis924_redis_app praxis924_backend_app praxis924_frontend_app || true
             sudo docker compose up -d --build --remove-orphans
 
             echo "==> Pruning dangling images"
