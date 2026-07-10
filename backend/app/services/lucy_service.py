@@ -1,0 +1,235 @@
+# Praxis924 — Lucy AI Teacher chat orchestration (context assembly + LLM calls).
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+
+import re
+from uuid import UUID
+from sqlalchemy.orm import Session
+from app.models.chat import ChatMessage
+from app.models.content import Technology, Framework, ContentItem, ContentStatus, Exercise
+from app.models.progress import ExerciseAttempt
+from app.repositories.chat_repository import chat_repository
+from app.services.llm_service import llm_service
+from app.prompts.chat_templates import (
+    get_role_system_prompt, get_style_prompt_fragment,
+    build_grounding_instruction, build_error_correction_instruction,
+)
+
+# Matches the tutor's cap (services/tutor_chain.py's _TUTOR_MAX_CONTEXT_CHARS) —
+# curriculum context is re-sent in every prompt, so it must stay small enough
+# to not blow provider token/TPM limits once combined with style + persona + history.
+_LUCY_MAX_CONTEXT_CHARS = 3000
+
+_EXPERIENCED_LEVELS = {"3-5_years", "senior"}
+VALID_STYLES = {"tech_grad", "default", "topper_socratic", "motivator"}
+
+_STRESS_MARKERS = (
+    "i don't understand", "i dont understand", "this is confusing", "i'm stuck", "im stuck",
+    "i give up", "frustrated", "frustrating", "i hate this", "this is so hard", "makes no sense",
+    "still wrong", "still not working", "not working", "why doesn't this work", "why isn't this working",
+    "ugh", "so annoying", "i'm lost", "im lost",
+)
+
+
+def _is_stressed(message_text: str) -> bool:
+    text = (message_text or "").lower()
+    if any(marker in text for marker in _STRESS_MARKERS):
+        return True
+    # Multiple "!"/"?" in a short message reads as frustration ("this is wrong again??!").
+    if len(text) < 200 and len(re.findall(r"[!?]{2,}", text)) > 0:
+        return True
+    return False
+
+
+def select_style(
+    experience_level: str, topper_opt_in: bool, message_text: str, style_hint: str = None,
+) -> str:
+    """Pure function — no LLM call. Precedence: stress override > explicit
+    per-session style_hint > topper opt-in > experience-derived tier > default."""
+    if _is_stressed(message_text):
+        return "motivator"
+    if style_hint in VALID_STYLES:
+        return style_hint
+    if topper_opt_in:
+        return "topper_socratic"
+    if experience_level in _EXPERIENCED_LEVELS:
+        return "tech_grad"
+    return "default"
+
+
+def _history_as_dicts(messages) -> list:
+    return [{"sender": m.sender, "content": m.content} for m in messages]
+
+
+def build_grounding_context(db: Session, session, override: dict = None) -> tuple:
+    """Resolve the session's (or an explicit override's) curriculum scope into
+    (context_text, grounding_source_label) — most specific wins: lesson > framework
+    > technology. Returns (None, None) if no scope is set or the referenced row
+    no longer exists (deleted after the session/message was scoped to it)."""
+    scope = override or {
+        "lesson_id": session.lesson_id,
+        "framework_id": session.framework_id,
+        "technology_id": session.technology_id,
+    }
+    lesson_id = scope.get("lesson_id")
+    framework_id = scope.get("framework_id")
+    technology_id = scope.get("technology_id")
+
+    text, label = None, None
+    if lesson_id:
+        lesson = db.query(ContentItem).filter(ContentItem.id == lesson_id).first()
+        if lesson:
+            text = "\n\n".join(s.content for s in lesson.sections if s.content)
+            label = f"lesson:{lesson.title}"
+    elif framework_id:
+        framework = db.query(Framework).filter(Framework.id == framework_id).first()
+        if framework:
+            lessons = (
+                db.query(ContentItem)
+                .filter(ContentItem.framework_id == framework_id, ContentItem.status == ContentStatus.published)
+                .order_by(ContentItem.order_index)
+                .all()
+            )
+            text = f"Curriculum topics in {framework.name}: " + ", ".join(l.title for l in lessons)
+            label = f"framework:{framework.name}"
+    elif technology_id:
+        technology = db.query(Technology).filter(Technology.id == technology_id).first()
+        if technology:
+            frameworks = db.query(Framework).filter(Framework.technology_id == technology_id).all()
+            text = f"Curriculum frameworks in {technology.name}: " + ", ".join(f.name for f in frameworks)
+            label = f"technology:{technology.name}"
+
+    if text:
+        text = text[:_LUCY_MAX_CONTEXT_CHARS]
+    return text, label
+
+
+def build_error_correction_context(db: Session, *, exercise_attempt_id: UUID, caller_user_id: UUID) -> tuple:
+    """Load an ExerciseAttempt strictly scoped to caller_user_id — an attempt id
+    belonging to another learner (or that doesn't exist) returns None, exactly
+    as if no attempt had been referenced at all (no cross-learner data leak).
+    Returns (context_text, label, is_correct) or None."""
+    attempt = (
+        db.query(ExerciseAttempt)
+        .filter(ExerciseAttempt.id == exercise_attempt_id, ExerciseAttempt.user_id == caller_user_id)
+        .first()
+    )
+    if not attempt:
+        return None
+    exercise = db.query(Exercise).filter(Exercise.id == attempt.exercise_id).first()
+    if not exercise:
+        return None
+
+    lines = [f"Question: {exercise.question}"]
+    if exercise.options:
+        lines.append(f"Options: {exercise.options}")
+    lines.append(f"Correct answer: {exercise.answer}")
+    lines.append(f"Solution/explanation: {exercise.solution or 'N/A'}")
+    lines.append(f"Learner's submitted answer: {attempt.answer or '(no answer recorded)'}")
+    text = "\n".join(lines)[:_LUCY_MAX_CONTEXT_CHARS]
+    label = f"exercise_attempt:{exercise_attempt_id}"
+    return text, label, attempt.is_correct
+
+
+def _resolve_grounding(db: Session, *, session, user, grounding_override: dict, exercise_attempt_id) -> tuple:
+    """Returns (instruction_or_None, grounding_label_or_None, resolved_exercise_attempt_id_or_None).
+    An explicit, owned exercise_attempt_id takes precedence over curriculum
+    grounding; an unowned/nonexistent one is silently ignored — falls through
+    to ordinary curriculum grounding, per specs/lucy-error-correction/spec.md."""
+    if exercise_attempt_id:
+        result = build_error_correction_context(db, exercise_attempt_id=exercise_attempt_id, caller_user_id=user.id)
+        if result:
+            text, label, is_correct = result
+            return build_error_correction_instruction(text, is_correct), label, exercise_attempt_id
+
+    grounding_text, grounding_label = build_grounding_context(db, session, override=grounding_override)
+    instruction = build_grounding_instruction(grounding_text) if grounding_text else None
+    return instruction, grounding_label, None
+
+
+def _build_system_prompt(session, style: str, grounding_instruction: str) -> str:
+    parts = [get_role_system_prompt(session.role), get_style_prompt_fragment(style)]
+    if grounding_instruction:
+        parts.append(grounding_instruction)
+    return "\n\n".join(parts)
+
+
+def send_message(
+    db: Session, *, session, user, content: str, grounding_override: dict = None, exercise_attempt_id=None,
+) -> ChatMessage:
+    """Blocking reply: persist the user turn, call the LLM, persist the AI turn
+    atomically (rolls back the user turn too if the LLM call fails)."""
+    # flush (not commit) so a failed LLM call rolls the whole turn back —
+    # committing first meant a retry duplicated the user turn.
+    user_msg = chat_repository.add_message(
+        db, session_id=session.id, sender="user", content=content, commit=False
+    )
+
+    history = _history_as_dicts(
+        chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
+    )
+
+    style = select_style(user.experience_level, user.topper_socratic_opt_in, content, session.style_hint)
+    grounding_instruction, grounding_label, resolved_attempt_id = _resolve_grounding(
+        db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
+    )
+    system_prompt = _build_system_prompt(session, style, grounding_instruction)
+
+    try:
+        ai_content = llm_service.chat_response(
+            system_prompt=system_prompt,
+            user_message=content,
+            history_messages=history,
+        )
+    except Exception:
+        db.rollback()
+        raise
+
+    ai_msg = chat_repository.add_message(
+        db, session_id=session.id, sender="ai", content=ai_content,
+        style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
+    )
+    return ai_msg
+
+
+def build_stream_messages(
+    db: Session, *, session, user, content: str, grounding_override: dict = None, exercise_attempt_id=None,
+) -> tuple:
+    """Persist the user turn (committed immediately, matching existing streaming
+    semantics) and build the OpenAI-style messages list for `stream_chat`.
+    Returns (user_msg, messages, style, grounding_label, resolved_exercise_attempt_id)."""
+    user_msg = chat_repository.add_message(db, session_id=session.id, sender="user", content=content)
+
+    history = _history_as_dicts(
+        chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
+    )
+    style = select_style(user.experience_level, user.topper_socratic_opt_in, content, session.style_hint)
+    grounding_instruction, grounding_label, resolved_attempt_id = _resolve_grounding(
+        db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
+    )
+    system_prompt = _build_system_prompt(session, style, grounding_instruction)
+
+    messages = llm_service.build_chat_messages(system_prompt, history, content)
+    return user_msg, messages, style, grounding_label, resolved_attempt_id
+
+
+def stream_reply_tokens(messages: list):
+    """Yield assistant text chunks for the active provider (thin passthrough,
+    kept here so callers only depend on `lucy_service`, not `llm_service` directly)."""
+    yield from llm_service.stream_chat(messages)
+
+
+def persist_stream_reply(
+    db: Session, *, session_id: UUID, accumulated: str, style_used: str = None, grounding_source: str = None,
+    exercise_attempt_id=None,
+) -> None:
+    """Persist the (possibly partial) AI reply once a stream ends — normal
+    completion, client disconnect, or a mid-stream provider error all land here.
+    A `"(no response)"` sentinel is stored when no tokens were produced."""
+    try:
+        db.rollback()  # clear any failed state before writing
+        chat_repository.add_message(
+            db, session_id=session_id, sender="ai", content=accumulated or "(no response)",
+            style_used=style_used, grounding_source=grounding_source, exercise_attempt_id=exercise_attempt_id,
+        )
+    except Exception:
+        db.rollback()

@@ -21,3 +21,48 @@ def get_role_system_prompt(role: str) -> str:
         role,
         "You are a Senior Software Engineer AI Teaching Assistant. Help the developer learn best practices."
     )
+
+
+LUCY_STYLE_PROMPTS = {
+    "tech_grad": (
+        "Style: state the rule or definition first, then illustrate it with a worked example. "
+        "Keep it concise — this learner doesn't need heavy hand-holding."
+    ),
+    "default": (
+        "Style: start with a concrete, relatable example, then explain the general rule or definition behind it."
+    ),
+    "topper_socratic": (
+        "Style: do NOT answer directly. Respond only with a guiding counter-question that helps the learner "
+        "work toward the answer themselves."
+    ),
+    "motivator": (
+        "Style: the learner seems frustrated or stressed. Be extra encouraging and patient — "
+        "break the explanation into small, reassuring steps and acknowledge the difficulty before teaching."
+    ),
+}
+
+
+def get_style_prompt_fragment(style: str) -> str:
+    return LUCY_STYLE_PROMPTS.get(style, LUCY_STYLE_PROMPTS["default"])
+
+
+def build_grounding_instruction(context: str) -> str:
+    return (
+        "Use the following curriculum context to ground your answer when it's relevant to the "
+        "learner's question. Don't mention that this context was provided.\n\n"
+        f"---\n{context}\n---"
+    )
+
+
+def build_error_correction_instruction(context: str, is_correct: bool) -> str:
+    if is_correct:
+        return (
+            "The learner is asking about the following exercise, which they answered correctly. "
+            "Use it as grounding context, but do NOT frame your reply as correcting a mistake.\n\n"
+            f"---\n{context}\n---"
+        )
+    return (
+        "The learner got the following exercise wrong. Identify exactly what they got wrong and "
+        "explain how to fix it, grounded in the correct answer and solution below — don't just say 'wrong'.\n\n"
+        f"---\n{context}\n---"
+    )
