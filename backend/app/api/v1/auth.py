@@ -8,6 +8,7 @@ from app.core.security import (
     create_access_token,
     create_refresh_token,
     create_password_reset_token,
+    create_email_verify_token,
 )
 from app.core.exceptions import AuthenticationError, ValidationError
 from app.repositories.user_repository import user_repository
@@ -20,7 +21,7 @@ from app.schemas.user import (
     ForgotPasswordRequest,
     ResetPasswordRequest,
 )
-from app.services.email_service import send_password_reset_email
+from app.services.email_service import send_password_reset_email, send_verification_email
 from jose import jwt, JWTError
 from app.core.config import settings
 from pydantic import BaseModel
@@ -40,7 +41,13 @@ def register_user(user_in: UserCreate, db: Session = Depends(get_db)):
             detail="The user with this email already exists."
         )
     user_data = user_in.model_dump()
-    return user_repository.create_user(db, user_in=user_data)
+    new_user = user_repository.create_user(db, user_in=user_data)
+    
+    # Send verification email on registration
+    token = create_email_verify_token(new_user.id, new_user.email)
+    send_verification_email(new_user.email, token)
+    
+    return new_user
 
 @router.post("/token", response_model=Token)
 def login_user(login_in: LoginRequest, request: Request, db: Session = Depends(get_db)):
