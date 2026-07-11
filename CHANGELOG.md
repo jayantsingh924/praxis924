@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- **Duplicate lesson-anchored AI assistant.** The lesson viewer showed two separate "ask the AI"
+  entry points at once — a floating "Ask the Tutor" button (a standalone LangChain-based system:
+  `lesson-tutor.tsx`, `tutor_chain.py`, `core/lc_setup.py`, its own non-failover provider) and an
+  "Ask Lucy" link to the AI Teacher chat. Lucy already supported everything the tutor did (a
+  `ChatSession.lesson_id` + `lucy_service.build_grounding_context` ground her replies in the
+  lesson's own sections) via the failover-capable `LLMService` path, so the standalone tutor was
+  pure duplication. Removed the tutor drawer, its backend endpoints
+  (`POST /content/items/{id}/tutor[/stream]`), and the now-dead LangChain provider singleton —
+  "Ask Lucy" is the only AI entry point on a lesson now, and it's lesson-aware by default.
+
 ### Added
 - **Content deletion is now safe: in-progress guard + soft-delete/trash.** An audit
   found that deleting a Technology/Framework/ContentItem/DataSource was a plain

@@ -204,3 +204,100 @@ This playbook provides operational recovery guidelines for the Praxis924 product
    renamed the project and want a genuinely fresh start, confirm through the guard's interactive
    prompt (local) or pass `--non-interactive` deliberately understanding it will proceed and create
    fresh volumes (CD).
+
+---
+
+## Play 7: LLM Generation Is Slow (Provider Quota Cascade)
+
+### Symptoms
+- Lesson generation / AI Teacher chat / grading feels dramatically slower than usual, sometimes
+  taking 30s–3min+ per call instead of a few seconds.
+- Backend logs (`docker logs praxis924_backend_app`) show a repeating pattern: `Groq daily token
+  quota exhausted; failing over` immediately followed by `NVIDIA NIM attempt 1 failed (The read
+  operation timed out)` and/or `Gemini generation error: 429 RESOURCE_EXHAUSTED`, eventually
+  landing on `LLM failover: hf answered after groq produced nothing`.
+- Root cause: Groq's free tier caps at 100K tokens/day for `llama-3.3-70b-versatile` (much higher,
+  500K/day, for `meta-llama/llama-4-scout-17b-16e-instruct` — see `GROQ_MODEL` in `.env`). Heavy
+  generation load (esp. a bulk "generate-all") exhausts it, and every subsequent call then has to
+  fail through NVIDIA (frequently a slow ~90s timeout or free-tier-capacity 503) and Gemini
+  (free tier often shows `limit: 0`) before finally landing on Hugging Face — paying that full
+  cascade on every single call.
+
+### Resolution Steps
+1. **Confirm it's quota, not infra**: check load/memory/disk first (`uptime`, `free -h`, `df -h`,
+   `docker stats --no-stream`) — if those are normal, it's provider quota, not the box.
+2. **Check current provider errors**:
+   ```bash
+   sudo docker logs praxis924_backend_app --since 2h | grep -E 'Praxis924.LLM' | grep -v conductor
+   ```
+3. **Check `GROQ_MODEL`** — if it's still `llama-3.3-70b-versatile` (100K TPD), switching to
+   `meta-llama/llama-4-scout-17b-16e-instruct` (500K TPD, 30K TPM, comparable/better quality) is a
+   one-line `.env` change + backend restart that meaningfully raises the ceiling. Check current
+   free-tier limits at `console.groq.com/docs/rate-limits` before assuming these numbers still hold.
+4. **The per-provider cooldown in `llm_service.py`** (`_chat()`'s `_cooldown_until` map) already
+   skips a provider for a while after it reports daily-quota exhaustion / repeated timeouts, instead
+   of re-paying the full retry cost on every call — if this incident recurs and generation is still
+   slow despite the cooldown, check whether the cooldown durations (`_DEFAULT_COOLDOWN`) need
+   lengthening.
+5. **The Redis LLM response cache** (`docs/decisions/0007-redis-llm-response-cache.md`) means a
+   retried/regenerated call with *unchanged* input costs zero provider tokens for an hour — doesn't
+   help fresh/unique content, but avoids compounding the problem on repeated admin retries during
+   the incident.
+6. **No emergency action needed** — this self-resolves once the bulk job finishes or the daily
+   quota window rolls over. If it's actively blocking urgent work, get a Groq Dev Tier upgrade
+   (paid, raises the TPD ceiling) or check the Gemini AI Studio console — a `limit: 0` free-tier
+   quota there often means billing was never linked, not that quota was legitimately exhausted.
+
+---
+
+## Play 8: DBOS Lesson-Generation Workflow Stuck in `generating`/`PENDING`
+
+### Symptoms
+- Admin content list shows a lesson stuck on the blue "GENERATING" badge for hours, not
+  progressing, with several more lessons stuck "QUEUED" behind it (the generation queue runs
+  `concurrency=1`, so one stuck workflow blocks everything behind it).
+- `generation_runs.status = 'generating'` with no `error` and no forward progress for that row.
+- Root cause: a backend container restart (redeploy, `.env` change, manual restart) killed the
+  DBOS workflow process mid-step. DBOS's own crash recovery normally resumes a workflow from its
+  last completed step on the *same* executor, but if the DBOS Conductor connection is also broken
+  (see the recurring `Failed to connect to conductor... application practice_ai not found` log
+  spam — a separate, known, low-priority misconfiguration), automatic recovery across a
+  restart/new-executor doesn't reliably happen, leaving the workflow orphaned in `PENDING` forever.
+
+### Resolution Steps
+1. **Confirm the queue is actually stuck, not just slow** — check `generation_runs` directly:
+   ```bash
+   docker exec praxis924_db_app psql -U postgres -d practiceai -c \
+     "select ci.title, gr.status, gr.started_at from generation_runs gr \
+      join content_items ci on ci.id = gr.lesson_id \
+      where gr.status in ('queued','generating') order by gr.queued_at;"
+   ```
+   If `started_at` is hours old with zero matching activity in recent backend logs
+   (`docker logs praxis924_backend_app --since 2h | grep -v dbos:conductor | grep -i generat`),
+   it's genuinely stuck, not just slow.
+2. **Find the DBOS workflow id** — it's `generation_runs.id` (the workflow UUID and the
+   `generation_runs` row share an id in this app). Check its real DBOS-side status:
+   ```bash
+   docker exec praxis924_backend_app sh -c \
+     'dbos workflow get <id> --sys-db-url "$DBOS_SYSTEM_DATABASE_URL"'
+   docker exec praxis924_backend_app sh -c \
+     'dbos workflow steps <id> --sys-db-url "$DBOS_SYSTEM_DATABASE_URL"'
+   ```
+   `steps` shows exactly which steps already completed (and won't be re-run) — e.g. source
+   grounding often completes before the process dies mid-way into the first LLM-calling step.
+3. **Cancel then resume it** — `resume` only works on a `CANCELLED` workflow, so cancel first:
+   ```bash
+   docker exec praxis924_backend_app sh -c \
+     'dbos workflow cancel <id> --sys-db-url "$DBOS_SYSTEM_DATABASE_URL"'
+   docker exec praxis924_backend_app sh -c \
+     'dbos workflow resume <id> --sys-db-url "$DBOS_SYSTEM_DATABASE_URL"'
+   ```
+   This continues from the last completed step (per `dbos workflow steps` above), not from
+   scratch. Confirm completion via `dbos workflow get <id> ...` (`status: SUCCESS`) and the backend
+   log line `Lesson <id> generated: N sections, M exercises`. Once it clears, the rest of the
+   `queued` queue (concurrency=1) resumes automatically.
+4. **Avoid causing this**: don't restart the backend container while a bulk "generate-all" job is
+   actively running, if it can be helped — that's what creates this in the first place.
+5. **Longer-term fix, not yet done**: get the DBOS Conductor connection working (fix the
+   `application practice_ai not found` mismatch) so cross-restart recovery happens automatically
+   instead of needing this manual `cancel`+`resume`.
