@@ -2,6 +2,12 @@
 
 **Status:** Accepted
 **Date:** 2026-06
+**Correction (2026-07-11):** this ADR originally stated DBOS is "backed by Postgres + Redis."
+That was wrong — verified against `backend/app/core/dbos_instance.py`, DBOS's system database is
+Postgres only (`DBOS_SYSTEM_DATABASE_URL`); it has no Redis dependency. Redis sat completely unused
+in this stack (0 keys) until [0007](0007-redis-llm-response-cache.md) gave it an actual job. Left
+the body below as originally written rather than silently editing it — treat every "+ Redis"
+mention past this point as incorrect.
 
 ## Context
 Generating a single lesson is a multi-step, multi-minute pipeline: build grounded source →

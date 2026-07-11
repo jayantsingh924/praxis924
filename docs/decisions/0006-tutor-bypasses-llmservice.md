@@ -1,6 +1,13 @@
 # 0006. Lesson tutor uses its own LangChain provider (no runtime failover), separate from `LLMService`
 
-**Status:** Accepted
+**Status:** Superseded (2026-07) — the standalone lesson-tutor drawer (`lesson-tutor.tsx`,
+`tutor_chain.py`, `core/lc_setup.py`) was removed. It duplicated a capability Lucy (the AI Teacher
+chat) already grew independently: a `ChatSession.lesson_id` + `lucy_service.build_grounding_context`
+ground Lucy's replies in a lesson's own sections, using the failover-capable `LLMService` path this
+ADR's non-failover carve-out was meant to avoid touching. The lesson viewer's "Ask Lucy" link now
+opens that grounded chat directly; there is no second, separate tutor surface. Kept below for history.
+
+**Original status:** Accepted
 **Date:** 2026-06
 
 ## Context

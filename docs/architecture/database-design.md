@@ -11,7 +11,7 @@ blindly.
 | System | What it stores | Where |
 | --- | --- | --- |
 | **PostgreSQL 16 + pgvector** | All relational app data — users, curriculum, RAG chunks/embeddings, chat, progress, engagement, social/gamification, challenges. The one system of record. | Docker Compose service `db`, image `pgvector/pgvector:pg16` |
-| **Redis** | DBOS durable-workflow state/queue backing for the lesson-generation pipeline (`generation_workflow.py`); not used as an app cache today. | Docker Compose service `redis` |
+| **Redis** | LLM response cache only (`llm_service.py`, keyed on a hash of messages/temperature/max_tokens, 1h TTL) — a pure optimization that degrades to "always call the provider" if Redis is unreachable. **Not** used by DBOS: durable-workflow state lives entirely in Postgres (see `docs/decisions/0007-redis-llm-response-cache.md`, which corrects an earlier wrong assumption in ADR 0004). | Docker Compose service `redis` |
 | **pgvector extension (inside Postgres)** | Embedding vectors for RAG retrieval — `content_chunks.embedding`, a `Vector(EMBED_DIM)` column, `EMBED_DIM=384`. Not a separate vector DB service. | `content_chunks` table, extension created in `main.py` lifespan before `create_all` |
 | **`content_pool/` folder** | Git-friendly **export** of published lessons (Markdown + quiz YAML) for sharing/versioning curriculum outside the DB. Round-trips via `pool_service.py` / `app.scripts.{export,import,validate}_pool`. Not a live datastore the app reads from at request time. | Repo folder `content_pool/`, see `docs/features/content-pool.md` |
 | SQLite (tests only) | In-memory fixture DB for pytest unit tests. Never used outside `backend/app/tests/`. | pytest fixtures |

@@ -7,15 +7,17 @@ Guidance for Claude Code (and developers) working in this repo. Read this first.
 **syllabus** (Technology → Framework → Lessons) and the system **AI-generates** each lesson
 (4 sections + a review loop + exercises), optionally **grounded** in an uploaded dataset via
 RAG. Learners browse published lessons, practice interactive exercises, get an AI-graded
-coding challenge, ask a lesson-anchored **AI tutor**, run **mock interviews**, and have their
+coding challenge, ask **Lucy** (an AI Teacher chat that grounds itself in a lesson when opened from
+one), run **mock interviews**, and have their
 **progress** tracked. The curriculum is also a portable **content pool** (export/import a
 git-friendly folder of Markdown + quiz YAML) so it can be shared and grown across instances.
 
 Proprietary software © 2026 Jayant Singh <jayantsingh924@gmail.com>. See [LICENSE](LICENSE).
 
 ## Stack
-- **Backend:** FastAPI (Python ≥ 3.14), SQLAlchemy, Pydantic, PostgreSQL + **pgvector**, Redis,
-  **DBOS** (durable workflows for generation). Package manager: **uv**.
+- **Backend:** FastAPI (Python ≥ 3.14), SQLAlchemy, Pydantic, PostgreSQL + **pgvector**,
+  **DBOS** (durable workflows for generation, backed by Postgres — not Redis), Redis (LLM
+  response cache, see `docs/decisions/0007-redis-llm-response-cache.md`). Package manager: **uv**.
 - **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind, Zustand, Axios, react-markdown.
 - **AI:** generation via LLM provider (priority **Groq → Gemini → Hugging Face**); embeddings via HF.
 - **Infra:** Docker Compose (db / redis / backend / frontend).
@@ -38,7 +40,7 @@ Admins are auto-seeded on startup from `ADMIN_EMAIL`/`ADMIN_PASSWORD` and redire
 ```
 backend/app/
   api/v1/        auth, users, chat, roadmap, interview, progress, admin (content mgmt),
-                 content (learner-facing: lessons, tutor[+stream], challenge, grade)
+                 content (learner-facing: lessons, challenge, grade)
   core/          config, database, security, exceptions, seed, dbos_instance, utils
   models/        user, chat, content (Technology/Framework/ContentItem/LessonSection/
                  Exercise/DataSource/ContentChunk/GenerationRun + enums), progress
@@ -59,7 +61,7 @@ frontend/src/
                      Export/Import pool
   services/          api-client, auth-service, admin-service, content-service, progress-service,
                      roadmap-service, chat-service, stream (SSE)
-  components/         markdown renderer, lesson-tutor (drawer), badges
+  components/         markdown renderer, badges
   store/             zustand auth store (token + role)
 content_pool/        shareable curriculum (Markdown + quiz YAML) — see docs/features/content-pool.md
 docs/                product/eng docs: architecture/ decisions/ product/ features/ plans/ ops/ — see docs/README.md
@@ -139,12 +141,16 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 - **Fill gaps** (`POST /admin/content/{id}/fill-gaps`, `content_generation.fill_lesson_gaps`):
   token-frugal regenerate — generates ONLY missing/empty sections + missing exercise kinds; 0 LLM
   calls when complete; filters out fallback placeholders so an outage never persists junk.
-- **Tutor / chat streaming** (SSE → `services/stream.ts`): the **lesson tutor**
-  (`POST /content/items/{id}/tutor[/stream]`) runs through `services/tutor_chain.py` (LangChain LCEL,
-  `stream_tutor_sse`/`call_tutor`) on the **separate** `core/lc_setup.py` provider singleton — grounded
-  in the lesson's own sections (capped at `_TUTOR_MAX_CONTEXT_CHARS`, ~3000). The **AI Teacher chat**
-  (`POST /chat/sessions/{id}/message/stream`) instead uses `llm_service.stream_chat`. Note: the LCEL
-  tutor path does **not** fail over between providers at runtime (only `llm_service._chat` does).
+- **Chat streaming** (SSE → `services/stream.ts`): the **AI Teacher chat ("Lucy")**
+  (`POST /chat/sessions/{id}/message[/stream]`) uses `llm_service.stream_chat`, which *does* fail over
+  across providers. A `ChatSession` can carry an optional `lesson_id` (set when opened via
+  `/chat?lesson_id=...` from the lesson viewer's "Ask Lucy" link); `lucy_service.build_grounding_context`
+  then folds that lesson's section content into the system prompt (capped at `_LUCY_MAX_CONTEXT_CHARS`,
+  ~3000), so Lucy answers with the lesson's own material in view instead of generically. There used to be
+  a second, separate lesson-anchored tutor drawer (`components/lesson-tutor.tsx`,
+  `services/tutor_chain.py`, `core/lc_setup.py`, its own non-failover LangChain provider) — it was
+  removed in favor of routing everything through Lucy, since it duplicated the same "ground in this
+  lesson" capability Lucy now provides natively.
 - **Mock interview** (`POST /interview/turn`): stateless — client replays the transcript; after N
   answers the LLM scores it `/100`. **Progress** (`/api/v1/progress/*`): mark complete, record
   exercise attempts, summary (completion %, accuracy, streak).
@@ -158,10 +164,9 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 - **Embeddings always use HF** (`embeddings.py`, model `EMBED_MODEL`, dim `EMBED_DIM=384`) —
   independent of the generation provider.
 - Without any key → deterministic placeholder content (dev fallback).
-- **Caveat — the tutor bypasses `LLMService`.** The lesson tutor has its own LangChain provider in
-  `core/lc_setup.py` (used by `services/tutor_chain.py`), chosen by the same Groq→Gemini→HF priority
-  but with **no runtime failover**. Everything else (generation, AI Teacher chat, interview, grading)
-  routes through `LLMService._chat`, which *does* fail over.
+- Everything (generation, AI Teacher chat, interview, grading) routes through `LLMService._chat`,
+  which fails over across providers — there is no separate non-failover LLM path anymore (the old
+  standalone lesson-tutor LangChain singleton was removed; see the chat-streaming note above).
 
 ## Gotchas / conventions (READ before changing things)
 - **Schema changes — hybrid (create_all + Alembic).** New *tables* are still auto-created by
@@ -194,6 +199,38 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
   client components for anything interactive; API via `services/*-service.ts` using `apiClient`
   (injects JWT; base is env-driven `NEXT_PUBLIC_API_URL`, default `http://localhost:8000/api/v1`).
   Streaming endpoints use `services/stream.ts` (fetch + SSE), not axios. Match the dark-theme Tailwind tokens.
+- **UI & responsive conventions (READ before building any panel/modal/toolbar).** These are the
+  bug-classes that kept regressing every feature — don't reintroduce them:
+  - **Overlays: reuse the primitives, don't hand-roll.** A right-side drawer → `components/ui/side-panel.tsx`
+    (`<SidePanel>`); a centered dialog → `components/ui/modal.tsx` (`<Modal>`). Both bake in the correct
+    skeleton (see next point) + Escape-to-close + backdrop scroll-lock + **a `createPortal` to `document.body`**.
+    That portal is load-bearing: a `position:fixed` overlay is positioned relative to the nearest ancestor
+    with a `transform`/`filter`/`backdrop-filter` (those establish a containing block for fixed descendants),
+    not the viewport — and triggers frequently live inside a `backdrop-blur` sticky bar, which made a
+    hand-rolled fixed drawer peek from a corner instead of covering the screen. Hand-building a `fixed inset-0`
+    overlay from raw Tailwind is how the same layout bug got shipped ~17 times. `follow-list-modal.tsx`
+    and `instagram-share.tsx` predate the primitives and are already correct — leave them; new overlays use
+    the primitives.
+  - **Any `flex-col` container that scrolls needs `min-h-0` on the scrolling child.** A flex child defaults
+    to `min-height:auto`, so it demands its full content height and overflows the parent instead of
+    scrolling — which pushes a sticky footer (e.g. a drawer's compose box / a modal's Submit button) off
+    the bottom of the screen. Pattern: header `shrink-0`, body `flex-1 min-h-0 overflow-y-auto`, footer
+    `shrink-0`. (This exact miss broke the notes drawer.)
+  - **Centered modals need `max-h-[90vh]` + an internal-scroll body**, or a tall modal (or one with the
+    mobile keyboard open) hides its action buttons below the fold.
+  - **No fixed heights without a responsive variant.** `h-[520px]` etc. must be `h-[400px] sm:h-[520px]`
+    or similar — a desktop-sized fixed block wastes a phone screen or clips content.
+  - **`position:fixed` floating elements must clear the mobile bottom nav** (`layout.tsx` renders a
+    `fixed bottom-0 h-16` bar on `md:hidden`): offset them `bottom-24 md:bottom-6` or move the control into
+    the page's top action bar instead of floating it.
+  - **Dense toolbars/rows need `flex-wrap` or `overflow-x-auto`**, and long-label buttons should hide their
+    text under `sm` (`<span className="hidden sm:inline">`) — otherwise the row overflows a 375–414px phone.
+  - **Auth state (`useAuthStore`) is read from localStorage synchronously**, so anything that branches on
+    `user`/`token` in a layout must gate the first render behind a `mounted` flag (set in `useEffect`) or it
+    hydration-mismatches (React #418) — server renders as guest, client's first paint sees the real user.
+  - **Verifying "the build passes" is not verifying responsiveness.** `next build` type-checks (the
+    `typescript.ignoreBuildErrors` gate is now ON — a red `tsc` fails the build) but says nothing about
+    layout. For anything visual, actually reason through a 375px width, or drive the running app.
 - **File headers:** source files carry the proprietary copyright header — keep it on new files.
 - This is **not a git repo by default** in dev. Don't run git unless asked.
 

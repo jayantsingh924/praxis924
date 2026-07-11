@@ -1,12 +1,14 @@
 # Praxis924 — LLM operations via Hugging Face Inference Providers (OpenAI-compatible router).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+import hashlib
 import logging
 import time
 import urllib.request
 import urllib.error
 import json
 import re
+import redis
 from app.core.config import settings
 from app.models.content import DifficultyLevel, LearningPathType, LearningLevel
 from app.prompts.curriculum_designer import CURRICULUM_DESIGNER
@@ -26,11 +28,49 @@ _REQUEST_TIMEOUT = 90
 _NON_RETRYABLE_STATUS = {400, 401, 402, 403, 404}
 
 
+def _rich_formatting_guide(section_label: str) -> str:
+    """Shared instructions for callout boxes, an opening TL;DR, and optional
+    Mermaid diagrams — appended to every section generate/improve/revise prompt
+    so these conventions stay consistent across the whole pipeline. The
+    frontend markdown renderer recognizes these exact blockquote/fence forms."""
+    tldr = (
+        "- Start the section with a one-line takeaway: `> **TL;DR:** <the single most important "
+        "sentence a learner should remember>`. This must be the very first line.\n"
+        if section_label.strip().lower() != "summary" else ""
+    )
+    return (
+        "\nCALLOUTS — use a blockquote with one of these exact bold labels for asides that deserve "
+        "visual separation (don't force one in if there's no genuine aside):\n"
+        "- `> **Note:** ...` — background info or a clarification.\n"
+        "- `> **Warning:** ...` — a common mistake, gotcha, or something that breaks if ignored.\n"
+        "- `> **Tip:** ...` — a best practice or shortcut.\n"
+        f"{tldr}\n"
+        "DIAGRAMS — when explaining an architecture, a request/response flow, or a sequence of steps "
+        "between multiple components, include ONE diagram as a fenced ```mermaid code block "
+        "(flowchart TD/LR or sequenceDiagram, keep it under 8 nodes). Skip diagrams entirely for "
+        "purely conceptual or definitional content with no flow to visualize — don't force one in.\n"
+    )
+
+
 class LLMService:
     """All text-generation operations run against the Hugging Face Inference Providers
     router (https://router.huggingface.co/v1/chat/completions), which is OpenAI-compatible.
     A single HF_TOKEN powers every LLM call; methods degrade to deterministic fallbacks
     when no token is configured."""
+
+    # How long to skip a provider after it reports a failure that won't clear on
+    # the next request (quota exhaustion, overloaded free-tier capacity). Keeps
+    # _chat() from re-paying a slow timeout (esp. NVIDIA's ~90s x2 retries) on
+    # every single call while a provider is known to be down.
+    _DEFAULT_COOLDOWN = {"groq": 300, "nvidia": 120, "gemini": 60}
+    _MAX_COOLDOWN = 900
+
+    # Cache identical completions (same messages/temperature/max_tokens) in Redis so
+    # a retried/regenerated call with unchanged input never re-spends provider tokens.
+    # Purely an optimization: any Redis failure is caught and logged, never raised —
+    # a cache outage degrades to "always call the provider", not a broken request.
+    _CACHE_TTL_SECONDS = 3600
+    _CACHE_PREFIX = "llm_cache:v1:"
 
     def __init__(self):
         self.hf_token = settings.HF_TOKEN
@@ -39,6 +79,14 @@ class LLMService:
         self.nvidia_key = settings.NVIDIA_API_KEY
         self.gemini = None
         self.provider = None
+        self._cooldown_until: dict = {}  # provider name -> time.time() to resume trying it
+        self._redis = None
+        try:
+            self._redis = redis.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
+            self._redis.ping()
+        except Exception as e:
+            logger.warning("Redis unavailable (%s) — LLM response caching disabled.", e)
+            self._redis = None
 
         # Per-provider models — kept separate so runtime failover never sends one
         # provider's model name to another.
@@ -93,6 +141,52 @@ class LLMService:
                 logger.error("Failed to initialise Gemini client: %s", e)
                 self.gemini_key = ""  # don't re-attempt on every call
         return self.gemini
+
+    def _cache_key(self, messages: list, temperature: float, max_tokens: int) -> str:
+        raw = json.dumps({"m": messages, "t": temperature, "mt": max_tokens}, sort_keys=True)
+        return self._CACHE_PREFIX + hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def _get_cached(self, key: str) -> str | None:
+        if not self._redis:
+            return None
+        try:
+            cached = self._redis.get(key)
+            return cached.decode("utf-8") if cached else None
+        except Exception as e:
+            logger.warning("Redis GET failed (%s) — proceeding without cache.", e)
+            return None
+
+    def _set_cached(self, key: str, value: str) -> None:
+        if not self._redis or not value:
+            return
+        try:
+            self._redis.set(key, value.encode("utf-8"), ex=self._CACHE_TTL_SECONDS)
+        except Exception as e:
+            logger.warning("Redis SET failed (%s) — response not cached.", e)
+
+    def _in_cooldown(self, name: str) -> bool:
+        return time.time() < self._cooldown_until.get(name, 0)
+
+    def _set_cooldown(self, name: str, seconds: float | None = None):
+        """Mark a provider as known-down so _chat() skips it (instead of paying its
+        full retry/timeout cost again) until the cooldown expires."""
+        seconds = min(seconds or self._DEFAULT_COOLDOWN.get(name, 60), self._MAX_COOLDOWN)
+        self._cooldown_until[name] = time.time() + seconds
+        logger.info("LLM provider '%s' in cooldown for %.0fs.", name, seconds)
+
+    @staticmethod
+    def _parse_wait_seconds(detail: str) -> float | None:
+        """Best-effort extraction of a provider-suggested wait time from an error
+        body, e.g. Groq's "Please try again in 11m23.424s" or Gemini's
+        "'retryDelay': '30s'". Returns None if nothing parseable is found."""
+        m = re.search(r"try again in (?:(\d+)m)?([\d.]+)s", detail)
+        if m:
+            minutes = float(m.group(1)) if m.group(1) else 0.0
+            return minutes * 60 + float(m.group(2))
+        m = re.search(r"retryDelay['\"]?\s*:\s*['\"](\d+(?:\.\d+)?)s", detail)
+        if m:
+            return float(m.group(1))
+        return None
 
     def _query_huggingface(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
         """Call the Hugging Face router (OpenAI-compatible chat completions).
@@ -185,6 +279,7 @@ class LLMService:
                     return None  # auth/billing/model — won't fix on retry
                 if attempt == _MAX_RETRIES:
                     logger.error("NVIDIA NIM error after %s attempts: HTTP %s %s", attempt, e.code, detail)
+                    self._set_cooldown("nvidia")
                     return None
                 wait = 2 ** (attempt - 1)
                 logger.warning("NVIDIA NIM attempt %s failed (HTTP %s); retrying in %ss", attempt, e.code, wait)
@@ -192,6 +287,7 @@ class LLMService:
             except Exception as e:
                 if attempt == _MAX_RETRIES:
                     logger.error("NVIDIA NIM error after %s attempts: %s", attempt, e)
+                    self._set_cooldown("nvidia")
                     return None
                 wait = 2 ** (attempt - 1)
                 logger.warning("NVIDIA NIM attempt %s failed (%s); retrying in %ss", attempt, e, wait)
@@ -239,6 +335,7 @@ class LLMService:
                     # immediately so _chat can fail over to the next provider.
                     if "per day" in detail or "TPD" in detail:
                         logger.error("Groq daily token quota exhausted; failing over. %s", detail)
+                        self._set_cooldown("groq", self._parse_wait_seconds(detail))
                         return None
                     if attempt == max_attempts:
                         logger.error("Groq rate limit not cleared after %s attempts: %s", attempt, detail)
@@ -297,12 +394,19 @@ class LLMService:
             return resp.text
         except Exception as e:
             logger.error("Gemini generation error: %s", e)
+            if "RESOURCE_EXHAUSTED" in str(e) or "429" in str(e):
+                self._set_cooldown("gemini", self._parse_wait_seconds(str(e)))
             return None
 
     def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
         """Route a chat completion to the active provider, then fail over down the
         priority chain (Groq -> NVIDIA -> Gemini -> HF) when it produces nothing —
-        e.g. a quota-exhausted primary no longer takes the whole platform down."""
+        e.g. a quota-exhausted primary no longer takes the whole platform down.
+
+        Providers that recently failed with a known-won't-clear-soon error (daily
+        quota exhaustion, overloaded free-tier capacity) are skipped rather than
+        re-tried — HF has no cooldown (no daily quota, always tried last) so the
+        chain never goes fully empty."""
         queries = {
             "nvidia": self._query_nvidia,
             "groq": self._query_groq,
@@ -311,12 +415,26 @@ class LLMService:
         }
         if self.provider not in queries:
             return None
-        chain = [self.provider] + [p for p in ("groq", "nvidia", "gemini", "hf") if p != self.provider]
+
+        cache_key = self._cache_key(messages, temperature, max_tokens)
+        cached = self._get_cached(cache_key)
+        if cached:
+            logger.info("LLM cache hit — skipping provider call entirely.")
+            return cached
+
+        full_chain = [self.provider] + [p for p in ("groq", "nvidia", "gemini", "hf") if p != self.provider]
+        chain = [name for name in full_chain if not self._in_cooldown(name)]
+        if not chain:
+            chain = full_chain  # everything cooling down — try anyway rather than give up
+        elif len(chain) < len(full_chain):
+            skipped = [name for name in full_chain if name not in chain]
+            logger.info("LLM chain skipping providers in cooldown: %s", ", ".join(skipped))
         for name in chain:
             result = queries[name](messages, temperature=temperature, max_tokens=max_tokens)
             if result:
                 if name != self.provider:
                     logger.warning("LLM failover: %s answered after %s produced nothing.", name, self.provider)
+                self._set_cached(cache_key, result)
                 return result
         logger.error("All LLM providers failed (chain tried: %s).", ", ".join(chain))
         return None
@@ -566,7 +684,8 @@ class LLMService:
             )
         system = (
             "You are an expert technical educator creating ONE lesson in a multi-lesson course for a "
-            "developer skill-practice platform. Write clear, accurate Markdown."
+            "developer skill-practice platform. Write clear, accurate, and SCANNABLE Markdown — a learner "
+            "should be able to skim it and grasp the structure before reading a word closely."
         )
         user = (
             f"Lesson: {title}\nTopic: {topic or '-'}\nLesson level: {level}\n\n"
@@ -578,6 +697,17 @@ class LLMService:
             "complete CRUD app, database layer, or advanced validation unless the title itself says so. "
             "If the practical example needs setup steps (install, virtual env, run command, verify in "
             "browser), include those explicitly and concretely — don't skip straight to code.\n\n"
+            "FORMATTING — this is not optional, dense walls of prose are a failure mode:\n"
+            "- Break the section into short paragraphs of 2-4 sentences max. Never write a paragraph "
+            "longer than 5 sentences.\n"
+            "- Use `###` sub-headings to divide distinct ideas whenever the section covers more than one.\n"
+            "- Prefer bullet or numbered lists over prose whenever you're listing steps, options, rules, "
+            "or comparable items — numbered lists for sequential steps, bullets for unordered items.\n"
+            "- **Bold** key terms, keywords, and the first time you name something important, so a skimmer's "
+            "eye catches the vocabulary.\n"
+            "- Put any code in fenced ```language code blocks, never inline paragraphs of code.\n"
+            "- Prefer a short table over prose when comparing 3+ items across the same 2-3 attributes.\n"
+            f"{_rich_formatting_guide(section_label)}\n"
             f"Base it strictly on this source material:\n{source or '(no source provided)'}\n\n"
             "Return ONLY the section content in Markdown — no preamble or headings beyond the content."
         )
@@ -592,7 +722,10 @@ class LLMService:
             "for accuracy, clarity, completeness, and usefulness. Also penalize scope creep: if the "
             "content covers concepts, patterns, or full applications more advanced than the lesson's "
             "own title/level (e.g. a 'getting started' lesson containing a full CRUD app or database "
-            "code), score it below 7 regardless of how well-written it is. Respond with ONLY the integer."
+            "code), score it below 7 regardless of how well-written it is. Also penalize poor formatting: "
+            "if the section is a wall of long, undifferentiated paragraphs with no sub-headings, no bullet "
+            "lists for steps/rules/options, and no bold key terms, score it below 7 even if the prose "
+            "itself is accurate — it must be scannable, not just correct. Respond with ONLY the integer."
         )
         out = self._run_llm(
             system,
@@ -621,7 +754,11 @@ class LLMService:
             f"Current score: {score}/10 (target >= 7)\n\n"
             f"Current content:\n{content}\n\nSource material:\n{source or '(none)'}\n\n"
             "Rewrite it to be significantly better, and make sure it stays scoped to exactly what this "
-            "lesson's title promises — no borrowing content from later, more advanced lessons."
+            "lesson's title promises — no borrowing content from later, more advanced lessons. Make it "
+            "scannable: short paragraphs (2-4 sentences), `###` sub-headings between distinct ideas, "
+            "bullet/numbered lists for steps or rules instead of prose, **bold** key terms, and code in "
+            "fenced code blocks.\n"
+            f"{_rich_formatting_guide(section_label)}"
         )
         return self._run_llm(system, user, temperature=0.5) or content
 
@@ -638,13 +775,16 @@ class LLMService:
             "You are an expert technical educator revising a lesson section for a developer "
             "skill-practice platform. Apply the editor's instruction faithfully while keeping "
             "the content accurate and well-structured. Preserve anything the instruction "
-            "doesn't ask to change. Return ONLY the revised section in Markdown — no preamble."
+            "doesn't ask to change. Keep it scannable: short paragraphs, `###` sub-headings between "
+            "distinct ideas, bullet/numbered lists for steps or rules, **bold** key terms, and code in "
+            "fenced code blocks. Return ONLY the revised section in Markdown — no preamble."
         )
         user = (
             f"Lesson: {title}\nTopic: {topic or '-'}\nSection: {section_label}\n\n"
             f"EDITOR'S INSTRUCTION:\n{instruction}\n\n"
             f"CURRENT SECTION CONTENT:\n{content}\n\n"
-            f"Reference source material (stay consistent with it):\n{source or '(none)'}"
+            f"Reference source material (stay consistent with it):\n{source or '(none)'}\n"
+            f"{_rich_formatting_guide(section_label)}"
         )
         out = self._run_llm(system, user, temperature=0.5)
         return out if (out and out.strip()) else None

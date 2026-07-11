@@ -36,7 +36,9 @@ class Settings(BaseSettings):
     NVIDIA_API_KEY: str = ""
     NVIDIA_MODEL: str = "meta/llama-3.3-70b-instruct"
     GROQ_API_KEY: str = ""
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    # 500K TPD / 30K TPM free-tier budget (vs 100K TPD / 12K TPM for llama-3.3-70b-versatile) —
+    # switched 2026-07 after the 70b model's daily quota was getting exhausted by generation load.
+    GROQ_MODEL: str = "meta-llama/llama-4-scout-17b-16e-instruct"
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.0-flash"
     HF_TOKEN: str = ""

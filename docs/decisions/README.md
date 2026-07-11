@@ -48,6 +48,7 @@ actually decided and known at that date, not a retroactively updated belief.
 | [0001](0001-postgres-pgvector-for-rag.md) | Use Postgres + pgvector for RAG storage, not a separate vector DB | Accepted |
 | [0002](0002-hybrid-schema-migrations.md) | Hybrid schema evolution: `create_all` for new tables, Alembic for alterations | Accepted |
 | [0003](0003-llm-provider-priority-and-failover.md) | LLM provider priority (Groq → Gemini → HF) with runtime failover in `LLMService` | Accepted |
-| [0004](0004-dbos-durable-generation-workflow.md) | DBOS for durable per-lesson generation workflows | Accepted |
+| [0004](0004-dbos-durable-generation-workflow.md) | DBOS for durable per-lesson generation workflows | Accepted (corrected 2026-07-11 — see note) |
 | [0005](0005-content-pool-portable-export.md) | Content pool as a portable Markdown+YAML export/import, decoupled from the live DB | Accepted |
 | [0006](0006-tutor-bypasses-llmservice.md) | Lesson tutor uses its own LangChain provider (no runtime failover), separate from `LLMService` | Accepted |
+| [0007](0007-redis-llm-response-cache.md) | Redis-backed LLM response cache — corrects 0004's wrong "DBOS uses Postgres + Redis" claim (DBOS is Postgres-only) | Accepted |
