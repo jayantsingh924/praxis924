@@ -20,6 +20,7 @@ from app.repositories.progress_repository import progress_repository
 from app.schemas.user import (
     AdminUserCreate, AdminUserUpdate, AdminUserOut, UserListResponse, UserStats,
 )
+from app.services.email_service import send_reengagement_email
 
 router = APIRouter()
 
@@ -282,6 +283,20 @@ def user_activity(
             "total_lesson_seconds": int(total_lesson_seconds),
         },
     }
+
+
+@router.post("/{user_id}/send-reengagement-email")
+def send_reengagement_email_route(
+    user_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Nudge an inactive/returning learner back into the app via email."""
+    user = user_repository.get(db, user_id)
+    if not user:
+        raise ResourceNotFoundError("User not found")
+    send_reengagement_email(user.email, user.full_name)
+    return {"message": f"Re-engagement email sent to {user.email}."}
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)

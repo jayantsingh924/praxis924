@@ -15,6 +15,8 @@ from app.models.user import User
 from app.models.contributions import LessonContribution, ContributionStatus
 from app.models.content import ContentItem, ContentStatus, GenerationStatus, LessonLevel
 from app.repositories.content_repository import content_repository
+from app.repositories.user_repository import user_repository
+from app.services.email_service import send_contribution_reviewed_email
 
 router = APIRouter()
 
@@ -177,6 +179,12 @@ def approve_contribution(
     row.reviewed_at = datetime.utcnow()
     db.commit()
     db.refresh(row)
+
+    submitter = user_repository.get(db, row.submitter_id)
+    if submitter:
+        send_contribution_reviewed_email(
+            submitter.email, submitter.full_name, title=row.title, approved=True, feedback=row.review_feedback,
+        )
     return row
 
 
@@ -200,4 +208,10 @@ def reject_contribution(
     row.reviewed_at = datetime.utcnow()
     db.commit()
     db.refresh(row)
+
+    submitter = user_repository.get(db, row.submitter_id)
+    if submitter:
+        send_contribution_reviewed_email(
+            submitter.email, submitter.full_name, title=row.title, approved=False, feedback=row.review_feedback,
+        )
     return row

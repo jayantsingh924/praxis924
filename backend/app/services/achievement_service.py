@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 from app.repositories.achievement_repository import achievement_repository
 from app.repositories.progress_repository import progress_repository
 from app.repositories.follow_repository import follow_repository
+from app.repositories.user_repository import user_repository
 from app.services.achievement_catalog import ACHIEVEMENT_CATALOG, evaluate_thresholds
+from app.services.email_service import send_achievement_unlocked_email
 
 
 def sync_achievements(db: Session, user_id: UUID) -> list:
@@ -22,6 +24,23 @@ def sync_achievements(db: Session, user_id: UUID) -> list:
     if new_keys:
         achievement_repository.unlock_many(db, user_id, new_keys)
     return list(new_keys)
+
+
+def sync_achievements_and_notify(db: Session, user_id: UUID) -> list:
+    """Same as `sync_achievements`, plus emails the user for each newly unlocked
+    achievement. Use this at action call sites (lesson complete, exercise
+    attempt, follow) — NOT from `list_achievements`, which calls the plain
+    `sync_achievements` on every GET and would otherwise re-email on page load."""
+    new_keys = sync_achievements(db, user_id)
+    if new_keys:
+        user = user_repository.get(db, user_id)
+        if user:
+            catalog_by_key = {item["key"]: item for item in ACHIEVEMENT_CATALOG}
+            for key in new_keys:
+                item = catalog_by_key.get(key)
+                if item:
+                    send_achievement_unlocked_email(user.email, user.full_name, label=item["label"], description=item["description"])
+    return new_keys
 
 
 def list_achievements(db: Session, user_id: UUID) -> list[dict]:

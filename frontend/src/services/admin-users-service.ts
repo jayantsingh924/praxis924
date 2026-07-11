@@ -140,4 +140,6 @@ export const adminUsersService = {
     apiClient.patch(`/admin/users/${id}`, payload).then((r) => r.data),
   remove: (id: string): Promise<void> =>
     apiClient.delete(`/admin/users/${id}`).then(() => undefined),
+  sendReengagementEmail: (id: string): Promise<{ message: string }> =>
+    apiClient.post(`/admin/users/${id}/send-reengagement-email`).then((r) => r.data),
 }

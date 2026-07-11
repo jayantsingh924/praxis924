@@ -27,6 +27,8 @@ from app.services.content_generation import (
     SECTION_PLAN, EXERCISE_PLAN, SCORE_THRESHOLD, MAX_IMPROVE_ROUNDS,
     MAX_SOURCE_CHARS, LLMUnavailableError, _build_source, is_valid_exercise_item,
 )
+from app.models.user import User, UserRole
+from app.services.email_service import send_generation_failed_admin_email
 
 logger = logging.getLogger("Praxis924.Generation")
 
@@ -229,6 +231,27 @@ def _fail_run_step(content_id: str, run_id: str, error: str) -> None:
         db.close()
 
 
+@DBOS.step()
+def _notify_failure_step(content_id: str, error: str) -> None:
+    """Best-effort admin alert for a failed generation run — a separate,
+    discrete step (rather than folded into `_fail_run_step`) so an email-send
+    hiccup can't affect the DB-write step's checkpoint semantics."""
+    db = SessionLocal()
+    try:
+        lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
+        admins = db.query(User).filter(User.role == UserRole.admin, User.is_active.is_(True)).all()
+        send_generation_failed_admin_email(
+            [a.email for a in admins],
+            content_id=content_id,
+            lesson_title=lesson.title if lesson else "Unknown lesson",
+            error=error,
+        )
+    except Exception:
+        logger.exception("Failed to send generation-failure admin email for %s", content_id)
+    finally:
+        db.close()
+
+
 # ============================== Workflow ==============================
 @DBOS.workflow()
 def generate_lesson_workflow(content_id: str, run_id: str) -> None:
@@ -272,6 +295,7 @@ def generate_lesson_workflow(content_id: str, run_id: str) -> None:
     except Exception as exc:  # noqa: BLE001 - record failure, then surface to DBOS
         logger.exception("Lesson generation failed for %s: %s", content_id, exc)
         _fail_run_step(content_id, run_id, str(exc))
+        _notify_failure_step(content_id, str(exc))
         raise
 
 
@@ -448,6 +472,7 @@ def fill_gaps_workflow(content_id: str, run_id: str) -> None:
     except Exception as exc:  # noqa: BLE001 - record failure, then surface to DBOS
         logger.exception("Fill-gaps failed for %s: %s", content_id, exc)
         _fail_run_step(content_id, run_id, str(exc))
+        _notify_failure_step(content_id, str(exc))
         raise
 
 
@@ -559,6 +584,7 @@ def revise_lesson_workflow(content_id: str, run_id: str, instruction: str) -> No
     except Exception as exc:  # noqa: BLE001 - record failure, then surface to DBOS
         logger.exception("Lesson revise failed for %s: %s", content_id, exc)
         _fail_run_step(content_id, run_id, str(exc))
+        _notify_failure_step(content_id, str(exc))
         raise
 
 

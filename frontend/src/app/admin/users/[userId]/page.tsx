@@ -10,7 +10,7 @@ import Link from "next/link"
 import {
   ArrowLeft, ShieldCheck, User as UserIcon, BookOpenCheck, Target, Flame,
   CalendarDays, Trophy, Loader2, CircleCheck, LogIn, LogOut, Clock, Circle,
-  Hourglass, History, Download,
+  Hourglass, History, Download, Mail,
 } from "lucide-react"
 import {
   adminUsersService, ManagedUser, UserProgress, UserActivity,
@@ -46,6 +46,8 @@ export default function AdminUserDetailPage() {
   const [activity, setActivity] = useState<UserActivity | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [sendingEmail, setSendingEmail] = useState(false)
+  const [emailStatus, setEmailStatus] = useState<string | null>(null)
 
   useEffect(() => {
     if (!userId) return
@@ -96,20 +98,50 @@ export default function AdminUserDetailPage() {
 
   const s = progress?.summary
 
+  const handleSendReengagementEmail = async () => {
+    if (!userId) return
+    setSendingEmail(true)
+    setEmailStatus(null)
+    try {
+      const res = await adminUsersService.sendReengagementEmail(userId)
+      setEmailStatus(res.message)
+    } catch (err) {
+      setEmailStatus(extractError(err, "Failed to send email"))
+    } finally {
+      setSendingEmail(false)
+    }
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between gap-4">
         <Link href="/admin/users" className="inline-flex items-center gap-2 text-sm text-on-surface-variant hover:text-on-surface transition-colors">
           <ArrowLeft className="w-4 h-4" /> Back to users
         </Link>
-        <button
-          type="button"
-          onClick={() => downloadUserActivityReport(user, progress, activity)}
-          className="inline-flex items-center gap-2 bg-primary text-[#04261b] px-4 py-2 rounded-lg text-sm font-bold hover:opacity-90 active:scale-95 transition-all"
-        >
-          <Download className="w-4 h-4" /> Download report (PDF)
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSendReengagementEmail}
+            disabled={sendingEmail}
+            className="inline-flex items-center gap-2 bg-[#18221d] border border-[#3a4a40]/30 text-on-surface px-4 py-2 rounded-lg text-sm font-bold hover:bg-[#20302a] active:scale-95 transition-all disabled:opacity-60"
+          >
+            {sendingEmail ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
+            Send "come back" email
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadUserActivityReport(user, progress, activity)}
+            className="inline-flex items-center gap-2 bg-primary text-[#04261b] px-4 py-2 rounded-lg text-sm font-bold hover:opacity-90 active:scale-95 transition-all"
+          >
+            <Download className="w-4 h-4" /> Download report (PDF)
+          </button>
+        </div>
       </div>
+      {emailStatus && (
+        <div className="rounded-lg bg-primary/10 border border-primary/20 px-4 py-2.5 text-sm text-primary">
+          {emailStatus}
+        </div>
+      )}
 
       {/* Profile header */}
       <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center gap-4">

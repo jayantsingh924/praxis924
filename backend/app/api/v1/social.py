@@ -18,6 +18,7 @@ from app.repositories.follow_repository import follow_repository
 from app.repositories.progress_repository import progress_repository
 from app.repositories.user_repository import user_repository
 from app.services import achievement_service, notification_service
+from app.services.email_service import send_new_follower_email
 from app.schemas.social import (
     PublicUserOut, FollowCounts, UserProgressOut, FrameworkProgressOut, FeedItemOut,
     PeopleListResponse,
@@ -134,8 +135,9 @@ def follow_user(user_id: UUID, db: Session = Depends(get_db), current_user: User
     if not target or not target.is_active:
         raise ResourceNotFoundError("User not found")
     follow_repository.follow(db, current_user.id, user_id)
-    achievement_service.sync_achievements(db, user_id)  # e.g. "first_follower" for the followee
+    achievement_service.sync_achievements_and_notify(db, user_id)  # e.g. "first_follower" for the followee
     notification_service.notify_follow(db, actor=current_user, recipient_id=user_id)
+    send_new_follower_email(target.email, target.full_name, follower_name=current_user.full_name)
     return follow_repository.counts(db, user_id)
 
 

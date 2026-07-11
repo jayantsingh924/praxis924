@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.security import create_email_verify_token
 from app.core.exceptions import ValidationError
 from app.api.deps import get_current_user
+from app.models.content import Technology
 from app.models.user import User
 from app.repositories.user_repository import user_repository
 from app.schemas.user import UserOut, UserUpdate, EmailVerifyConfirm
@@ -20,9 +21,30 @@ logger = logging.getLogger("Praxis924.Users")
 _ALLOWED_AVATAR_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
 
 
+def _attach_track_validity(db: Session, user: User) -> User:
+    """Set a transient (never persisted) `learning_track_valid` attribute so
+    UserOut can report whether the learner's chosen technology still exists,
+    is active, and isn't soft-deleted/trashed — None if no track is set."""
+    if not user.learning_track:
+        setattr(user, "learning_track_valid", None)
+        return user
+    exists = (
+        db.query(Technology.id)
+        .filter(
+            Technology.slug == user.learning_track,
+            Technology.is_active.is_(True),
+            Technology.deleted_at.is_(None),
+        )
+        .first()
+        is not None
+    )
+    setattr(user, "learning_track_valid", exists)
+    return user
+
+
 @router.get("/me", response_model=UserOut)
-def get_my_profile(current_user: User = Depends(get_current_user)):
-    return current_user
+def get_my_profile(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return _attach_track_validity(db, current_user)
 
 @router.patch("/me", response_model=UserOut)
 def update_my_profile(
@@ -56,7 +78,7 @@ def update_my_profile(
         token = create_email_verify_token(current_user.id, current_user.email)
         send_verification_email(current_user.email, token)
 
-    return current_user
+    return _attach_track_validity(db, current_user)
 
 
 @router.post("/me/avatar", response_model=UserOut)

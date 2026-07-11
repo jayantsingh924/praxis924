@@ -255,6 +255,12 @@ def _valid_weeks(weeks) -> bool:
     return bool(weeks) and isinstance(weeks, list) and all(isinstance(w, dict) for w in weeks)
 
 
+def _is_lesson_based(weeks: list) -> bool:
+    """True if any task carries a lesson_id — i.e. this roadmap was built from
+    real curriculum content, not the topical LLM/hardcoded fallback."""
+    return any(task.get("lesson_id") for week in weeks for task in week.get("tasks", []))
+
+
 def _recompute_weeks(weeks: list) -> None:
     """Sequential unlock: completed weeks stay completed, the first not-finished
     week becomes 'active', and every week after it is 'locked'."""
@@ -317,6 +323,11 @@ def get_roadmap(
     # Stored data can have a bad shape too (e.g. PATCHed via /users/me) — a
     # non-list would crash the sync helpers below on every request forever.
     if not _valid_weeks(weeks):
+        return _build_and_save_roadmap(current_user, db)
+    # A topical/fallback roadmap was cached before real lessons existed for this
+    # track (or the track changed) — upgrade to the real curriculum the moment
+    # it becomes available instead of showing the generic version forever.
+    if not _is_lesson_based(weeks) and _published_lessons_for_track(db, current_user.learning_track):
         return _build_and_save_roadmap(current_user, db)
     # Keep lesson-linked tasks and unlock state in sync with real progress.
     _sync_lesson_progress(weeks, db, current_user)

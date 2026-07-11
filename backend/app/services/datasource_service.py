@@ -12,7 +12,9 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models.content import DataSource, ContentChunk, DataSourceStatus
+from app.models.user import User, UserRole
 from app.services.embeddings import embedding_service
+from app.services.email_service import send_datasource_processed_admin_email
 
 logger = logging.getLogger("Praxis924.DataSource")
 
@@ -103,6 +105,7 @@ def index_data_source(data_source_id: UUID, raw_bytes: bytes) -> None:
         db.add(ds)
         db.commit()
         logger.info("Indexed data source %s: %s chunks (embedded=%s)", ds.id, len(rows), embedded)
+        _notify_admins_datasource_processed(db, ds, success=True, error=None)
 
     except Exception as exc:  # noqa: BLE001
         logger.exception("Indexing failed for data source %s: %s", data_source_id, exc)
@@ -116,10 +119,23 @@ def index_data_source(data_source_id: UUID, raw_bytes: bytes) -> None:
                 ds.error = str(exc)[:1000]
                 db.add(ds)
                 db.commit()
+                _notify_admins_datasource_processed(db, ds, success=False, error=str(exc))
         except Exception:
             db.rollback()
     finally:
         db.close()
+
+
+def _notify_admins_datasource_processed(db: Session, ds: DataSource, *, success: bool, error: str | None) -> None:
+    try:
+        admins = db.query(User).filter(User.role == UserRole.admin, User.is_active.is_(True)).all()
+        send_datasource_processed_admin_email(
+            [a.email for a in admins],
+            framework_id=str(ds.framework_id), name=ds.name, success=success,
+            chunk_count=ds.chunk_count or 0, error=error,
+        )
+    except Exception:
+        logger.exception("Failed to send datasource-processed admin email for %s", ds.id)
 
 
 def retrieve_chunks(db: Session, framework_id: UUID, query: str, k: int = 6) -> List[dict]:

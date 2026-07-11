@@ -12,6 +12,7 @@ from app.models.user import User
 from app.models.content import ContentItem, Exercise
 from app.repositories.progress_repository import progress_repository
 from app.services import achievement_service
+from app.services.email_service import send_framework_completed_email
 from app.schemas.achievement import AchievementOut
 
 
@@ -56,8 +57,21 @@ def set_complete(
     user: User = Depends(get_current_user),
 ):
     _require_lesson(db, lesson_id)
+    lesson = db.query(ContentItem).filter(ContentItem.id == lesson_id).first()
+    existing_progress = progress_repository.get_lesson(db, user.id, lesson_id)
+    was_completed_before = bool(existing_progress and existing_progress.completed)
+
     row = progress_repository.set_lesson_complete(db, user.id, lesson_id, payload.completed)
-    achievement_service.sync_achievements(db, user.id)
+    achievement_service.sync_achievements_and_notify(db, user.id)
+
+    if payload.completed and not was_completed_before:
+        for fw in progress_repository.framework_progress(db, user.id):
+            if fw["framework_id"] == lesson.framework_id and fw["completion_pct"] == 100:
+                send_framework_completed_email(
+                    user.email, user.full_name,
+                    framework_name=fw["framework_name"], technology_name=fw["technology_name"],
+                )
+                break
     return row
 
 
@@ -82,7 +96,7 @@ def record_attempt(
         db, user_id=user.id, exercise_id=exercise_id,
         lesson_id=payload.lesson_id, is_correct=payload.is_correct, answer=payload.answer,
     )
-    achievement_service.sync_achievements(db, user.id)
+    achievement_service.sync_achievements_and_notify(db, user.id)
     return {"ok": True}
 
 

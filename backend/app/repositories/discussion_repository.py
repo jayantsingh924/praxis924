@@ -50,16 +50,19 @@ class DiscussionRepository:
             c.replies = replies_by_parent.get(c.id, [])
         return top_level
 
-    def report_comment(self, db: Session, *, user_id: UUID, comment_id: UUID, reason: str) -> None:
+    def report_comment(self, db: Session, *, user_id: UUID, comment_id: UUID, reason: str) -> bool:
+        """Returns True if this created a new report, False if this user already
+        reported this comment (a no-op, not an error)."""
         existing = (
             db.query(DiscussionReport)
             .filter(DiscussionReport.user_id == user_id, DiscussionReport.comment_id == comment_id)
             .first()
         )
         if existing:
-            return
+            return False
         db.add(DiscussionReport(user_id=user_id, comment_id=comment_id, reason=reason))
         db.commit()
+        return True
 
     def list_reported_comments(self, db: Session) -> list[tuple]:
         """(comment, report_count, [reasons]) for every comment with >=1 report."""

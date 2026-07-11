@@ -10,11 +10,13 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.exceptions import AuthorizationError, ResourceNotFoundError, ValidationError
 from app.api.deps import get_current_user
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.models.content import ContentStatus
 from app.repositories.content_repository import content_repository
 from app.repositories.engagement_repository import engagement_repository
 from app.repositories.discussion_repository import discussion_repository
+from app.repositories.user_repository import user_repository
+from app.services.email_service import send_issue_report_admin_email, send_comment_reported_admin_email
 from app.schemas.engagement import (
     NoteCreate, NoteUpdate, NoteOut, NoteWithLessonOut,
     LessonEngagementStateOut, IssueReportCreate, IssueReportOut,
@@ -153,10 +155,17 @@ def report_issue(
     item = _require_published_lesson(db, lesson_id)
     if payload.section_id:
         _validate_section(db, section_id=payload.section_id, content_id=item.id)
-    return engagement_repository.create_issue_report(
+    report = engagement_repository.create_issue_report(
         db, user_id=user.id, content_id=item.id, section_id=payload.section_id,
         reason=payload.reason, note=payload.note,
     )
+    admins, _ = user_repository.list_users(db, role=UserRole.admin, is_active=True, limit=200)
+    send_issue_report_admin_email(
+        [a.email for a in admins],
+        lesson_id=str(item.id), lesson_title=item.title, reporter_name=user.full_name,
+        reason=payload.reason.value, note=payload.note,
+    )
+    return report
 
 
 # ── Discussions ───────────────────────────────────────────────────────────────
@@ -205,5 +214,18 @@ def report_comment(
     comment = discussion_repository.get_comment(db, comment_id)
     if not comment:
         raise ResourceNotFoundError("Comment not found")
-    discussion_repository.report_comment(db, user_id=user.id, comment_id=comment_id, reason=payload.reason)
+    is_new_report = discussion_repository.report_comment(db, user_id=user.id, comment_id=comment_id, reason=payload.reason)
+    if is_new_report:
+        lesson = content_repository.get_content(db, comment.content_id)
+        comment_author = user_repository.get(db, comment.user_id)
+        admins, _ = user_repository.list_users(db, role=UserRole.admin, is_active=True, limit=200)
+        send_comment_reported_admin_email(
+            [a.email for a in admins],
+            lesson_id=str(comment.content_id),
+            lesson_title=lesson.title if lesson else "Unknown lesson",
+            reporter_name=user.full_name,
+            comment_author_name=comment_author.full_name if comment_author else "Unknown user",
+            comment_content=comment.content,
+            reason=payload.reason,
+        )
     return {"ok": True}

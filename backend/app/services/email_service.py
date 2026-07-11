@@ -1,4 +1,4 @@
-# Praxis924 — outbound email (verification links).
+# Praxis924 — outbound email (verification links, password resets).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 import logging
@@ -8,20 +8,82 @@ from app.core.config import settings
 
 logger = logging.getLogger("Praxis924.Email")
 
+_PRIMARY = "#10e0a0"
+_ON_PRIMARY = "#04261b"
+_TEXT = "#1a1a1a"
+_MUTED = "#6b7280"
+_BORDER = "#e5e7eb"
 
-def send_email(to: str, subject: str, body: str) -> None:
-    """Send a plaintext email. Without SMTP_HOST configured, this is a dev
+
+def _render_html(*, preheader: str, heading: str, paragraphs: list[str], cta_label: str, cta_url: str, footnote: str) -> str:
+    """A single, table-based transactional email layout shared by every email
+    this app sends — inline CSS only (email clients strip <style> tags and
+    don't run JS), light background (dark-mode HTML email support is patchy
+    across clients, unlike the app's own dark UI)."""
+    body_html = "".join(f'<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:{_TEXT};">{p}</p>' for p in paragraphs)
+    return f"""\
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">{preheader}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid {_BORDER};">
+        <tr>
+          <td style="padding:28px 32px 20px;border-bottom:1px solid {_BORDER};">
+            <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+              <td style="width:32px;height:32px;background:{_PRIMARY};border-radius:8px;text-align:center;vertical-align:middle;">
+                <span style="font-size:16px;line-height:32px;color:{_ON_PRIMARY};font-weight:700;">P</span>
+              </td>
+              <td style="padding-left:10px;font-size:18px;font-weight:700;color:{_TEXT};">
+                Praxis<span style="color:{_PRIMARY};">924</span>
+              </td>
+            </tr></table>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:32px;">
+            <h1 style="margin:0 0 16px;font-size:20px;font-weight:700;color:{_TEXT};">{heading}</h1>
+            {body_html}
+            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;">
+              <tr><td style="border-radius:10px;background:{_PRIMARY};">
+                <a href="{cta_url}" style="display:inline-block;padding:12px 28px;font-size:15px;font-weight:700;color:{_ON_PRIMARY};text-decoration:none;">{cta_label}</a>
+              </td></tr>
+            </table>
+            <p style="margin:0 0 4px;font-size:12px;line-height:1.6;color:{_MUTED};">Or paste this link into your browser:</p>
+            <p style="margin:0 0 20px;font-size:12px;line-height:1.6;color:{_MUTED};word-break:break-all;">{cta_url}</p>
+            <p style="margin:0;font-size:13px;line-height:1.6;color:{_MUTED};">{footnote}</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:20px 32px;background:#fafafa;border-top:1px solid {_BORDER};">
+            <p style="margin:0;font-size:12px;color:{_MUTED};">Praxis924 &middot; you're receiving this because this address is on a Praxis924 account.</p>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>"""
+
+
+def send_email(to: str, subject: str, text_body: str, html_body: str | None = None) -> None:
+    """Send an email — HTML with a plaintext fallback when `html_body` is given,
+    plaintext-only otherwise. Without SMTP_HOST configured, this is a dev
     fallback: the message is logged instead of sent (same pattern as the LLM
     providers degrading to placeholder content when no key is set)."""
     if not settings.SMTP_HOST:
-        logger.info("SMTP not configured — dev fallback, logging email instead of sending.\nTo: %s\nSubject: %s\n%s", to, subject, body)
+        logger.info("SMTP not configured — dev fallback, logging email instead of sending.\nTo: %s\nSubject: %s\n%s", to, subject, text_body)
         return
 
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = settings.SMTP_FROM_EMAIL
     msg["To"] = to
-    msg.set_content(body)
+    msg.set_content(text_body)
+    if html_body:
+        msg.add_alternative(html_body, subtype="html")
 
     with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
         if settings.SMTP_USE_TLS:
@@ -33,25 +95,261 @@ def send_email(to: str, subject: str, body: str) -> None:
 
 def send_verification_email(to: str, token: str) -> None:
     link = f"{settings.FRONTEND_URL.rstrip('/')}/verify-email?token={token}"
-    send_email(
-        to=to,
-        subject="Verify your Praxis924 email",
-        body=(
-            "Confirm your email address to finish securing your Praxis924 account.\n\n"
-            f"{link}\n\n"
-            "This link expires in 24 hours. If you didn't request this, ignore this email."
-        ),
+    text_body = (
+        "Confirm your email address to finish securing your Praxis924 account.\n\n"
+        f"{link}\n\n"
+        "This link expires in 24 hours. If you didn't request this, ignore this email."
     )
+    html_body = _render_html(
+        preheader="Confirm your email address to finish securing your Praxis924 account.",
+        heading="Verify your email address",
+        paragraphs=["Confirm your email address to finish securing your Praxis924 account."],
+        cta_label="Verify email",
+        cta_url=link,
+        footnote="This link expires in 24 hours. If you didn't request this, you can safely ignore this email.",
+    )
+    send_email(to=to, subject="Verify your Praxis924 email", text_body=text_body, html_body=html_body)
+
+
+def send_reengagement_email(to: str, full_name: str) -> None:
+    """Admin-triggered "come back" nudge — no token, just a link to the app."""
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/learn"
+    first_name = (full_name or "").split(" ")[0] or "there"
+    text_body = (
+        f"Hi {first_name},\n\n"
+        "We've missed you at Praxis924! There's new lessons, exercises, and features "
+        "waiting for you to pick up right where you left off.\n\n"
+        f"{link}\n\n"
+        "Jump back in whenever you're ready."
+    )
+    html_body = _render_html(
+        preheader="We've missed you — new lessons and features are waiting.",
+        heading=f"We've missed you, {first_name}!",
+        paragraphs=[
+            "It's been a while since your last visit to Praxis924. We've added new lessons, "
+            "exercises, and features since then — your progress is saved and waiting for you.",
+            "Come back and keep building on what you've already learned.",
+        ],
+        cta_label="Return to Praxis924",
+        cta_url=link,
+        footnote="You're receiving this because an admin invited you back to your Praxis924 account.",
+    )
+    send_email(to=to, subject="We've missed you at Praxis924", text_body=text_body, html_body=html_body)
+
+
+def send_contribution_reviewed_email(
+    to: str, full_name: str, *, title: str, approved: bool, feedback: str | None,
+) -> None:
+    """Tell a learner their submitted lesson contribution was approved or rejected."""
+    first_name = (full_name or "").split(" ")[0] or "there"
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/contribute"
+    if approved:
+        heading = "Your contribution was approved!"
+        opening = f'Great news — your lesson submission "{title}" was approved and is being turned into a lesson.'
+    else:
+        heading = "Your contribution wasn't accepted this time"
+        opening = f'Your lesson submission "{title}" wasn\'t accepted this time.'
+    paragraphs = [f"Hi {first_name},", opening]
+    if feedback:
+        paragraphs.append(f"Reviewer feedback: “{feedback}”")
+    text_body = "\n\n".join(paragraphs) + f"\n\n{link}"
+    html_body = _render_html(
+        preheader=opening,
+        heading=heading,
+        paragraphs=paragraphs,
+        cta_label="View your contributions",
+        cta_url=link,
+        footnote="You're receiving this because you submitted a lesson contribution to Praxis924.",
+    )
+    subject = f'Your contribution "{title}" was {"approved" if approved else "reviewed"}'
+    send_email(to=to, subject=subject, text_body=text_body, html_body=html_body)
+
+
+def send_new_follower_email(to: str, full_name: str, *, follower_name: str) -> None:
+    """Tell a learner someone new started following them."""
+    first_name = (full_name or "").split(" ")[0] or "there"
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/people"
+    text_body = (
+        f"Hi {first_name},\n\n"
+        f"{follower_name} just started following you on Praxis924.\n\n"
+        f"{link}"
+    )
+    html_body = _render_html(
+        preheader=f"{follower_name} started following you on Praxis924.",
+        heading="You have a new follower",
+        paragraphs=[f"Hi {first_name},", f"<strong>{follower_name}</strong> just started following you on Praxis924."],
+        cta_label="View your profile",
+        cta_url=link,
+        footnote="You're receiving this because someone followed you on Praxis924.",
+    )
+    send_email(to=to, subject=f"{follower_name} started following you", text_body=text_body, html_body=html_body)
+
+
+def send_issue_report_admin_email(
+    admin_emails: list[str], *, lesson_id: str, lesson_title: str, reporter_name: str, reason: str, note: str | None,
+) -> None:
+    """Alert admins that a learner flagged a content issue on a published lesson."""
+    if not admin_emails:
+        return
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/admin/content/{lesson_id}"
+    paragraphs = [
+        f'{reporter_name} reported an issue on "{lesson_title}".',
+        f"Reason: {reason}",
+    ]
+    if note:
+        paragraphs.append(f"Note: “{note}”")
+    text_body = "\n\n".join(paragraphs) + f"\n\n{link}"
+    html_body = _render_html(
+        preheader=f'{reporter_name} reported an issue on "{lesson_title}".',
+        heading="New content issue report",
+        paragraphs=paragraphs,
+        cta_label="Review lesson",
+        cta_url=link,
+        footnote="You're receiving this because you're a Praxis924 admin.",
+    )
+    for email in admin_emails:
+        send_email(to=email, subject=f'Issue reported: "{lesson_title}"', text_body=text_body, html_body=html_body)
+
+
+def send_comment_reported_admin_email(
+    admin_emails: list[str], *, lesson_id: str, lesson_title: str, reporter_name: str, comment_author_name: str,
+    comment_content: str, reason: str,
+) -> None:
+    """Alert admins that a learner flagged another learner's discussion comment."""
+    if not admin_emails:
+        return
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/admin/content/{lesson_id}"
+    snippet = comment_content if len(comment_content) <= 200 else comment_content[:197] + "..."
+    paragraphs = [
+        f'{reporter_name} reported a comment by {comment_author_name} on "{lesson_title}".',
+        f"Reason: {reason}",
+        f"Comment: “{snippet}”",
+    ]
+    text_body = "\n\n".join(paragraphs) + f"\n\n{link}"
+    html_body = _render_html(
+        preheader=f'{reporter_name} reported a comment on "{lesson_title}".',
+        heading="New comment report",
+        paragraphs=paragraphs,
+        cta_label="Review lesson",
+        cta_url=link,
+        footnote="You're receiving this because you're a Praxis924 admin.",
+    )
+    for email in admin_emails:
+        send_email(to=email, subject=f'Comment reported on "{lesson_title}"', text_body=text_body, html_body=html_body)
+
+
+def send_achievement_unlocked_email(to: str, full_name: str, *, label: str, description: str) -> None:
+    """Tell a learner they just unlocked a new achievement."""
+    first_name = (full_name or "").split(" ")[0] or "there"
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/progress"
+    text_body = (
+        f"Hi {first_name},\n\n"
+        f'You just unlocked "{label}" — {description}.\n\n'
+        f"{link}"
+    )
+    html_body = _render_html(
+        preheader=f'You unlocked "{label}"!',
+        heading="Achievement unlocked!",
+        paragraphs=[f"Hi {first_name},", f'You just unlocked <strong>"{label}"</strong> — {description}.'],
+        cta_label="View your achievements",
+        cta_url=link,
+        footnote="You're receiving this because you unlocked a new achievement on Praxis924.",
+    )
+    send_email(to=to, subject=f'Achievement unlocked: "{label}"', text_body=text_body, html_body=html_body)
+
+
+def send_framework_completed_email(to: str, full_name: str, *, framework_name: str, technology_name: str) -> None:
+    """Congratulate a learner on finishing every published lesson in a course."""
+    first_name = (full_name or "").split(" ")[0] or "there"
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/roadmap"
+    text_body = (
+        f"Hi {first_name},\n\n"
+        f'Congratulations — you completed every lesson in "{framework_name}" ({technology_name})!\n\n'
+        f"{link}"
+    )
+    html_body = _render_html(
+        preheader=f'You completed "{framework_name}"!',
+        heading="Course completed!",
+        paragraphs=[
+            f"Hi {first_name},",
+            f'Congratulations — you completed every lesson in <strong>"{framework_name}"</strong> ({technology_name})!',
+            "Check your roadmap for what to learn next.",
+        ],
+        cta_label="View your roadmap",
+        cta_url=link,
+        footnote="You're receiving this because you completed a Praxis924 course.",
+    )
+    send_email(to=to, subject=f'You completed "{framework_name}"!', text_body=text_body, html_body=html_body)
+
+
+def send_generation_failed_admin_email(
+    admin_emails: list[str], *, content_id: str, lesson_title: str, error: str,
+) -> None:
+    """Alert admins that a durable lesson-generation workflow failed (e.g. LLM
+    provider down/quota'd) — the lesson is left re-runnable, but someone should
+    look before a learner hits a stuck 'generating' lesson."""
+    if not admin_emails:
+        return
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/admin/content/{content_id}"
+    snippet = error if len(error) <= 300 else error[:297] + "..."
+    paragraphs = [
+        f'Generation failed for "{lesson_title}".',
+        f"Error: {snippet}",
+    ]
+    text_body = "\n\n".join(paragraphs) + f"\n\n{link}"
+    html_body = _render_html(
+        preheader=f'Generation failed for "{lesson_title}".',
+        heading="Lesson generation failed",
+        paragraphs=paragraphs,
+        cta_label="Review lesson",
+        cta_url=link,
+        footnote="You're receiving this because you're a Praxis924 admin.",
+    )
+    for email in admin_emails:
+        send_email(to=email, subject=f'Generation failed: "{lesson_title}"', text_body=text_body, html_body=html_body)
+
+
+def send_datasource_processed_admin_email(
+    admin_emails: list[str], *, framework_id: str, name: str, success: bool, chunk_count: int, error: str | None,
+) -> None:
+    """Alert admins that an uploaded RAG dataset finished indexing (or failed)."""
+    if not admin_emails:
+        return
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/admin/frameworks/{framework_id}"
+    if success:
+        heading = "Dataset indexed"
+        paragraphs = [f'"{name}" finished indexing — {chunk_count} chunks embedded and ready for grounding.']
+    else:
+        heading = "Dataset indexing failed"
+        snippet = (error or "Unknown error")
+        snippet = snippet if len(snippet) <= 300 else snippet[:297] + "..."
+        paragraphs = [f'"{name}" failed to index.', f"Error: {snippet}"]
+    text_body = "\n\n".join(paragraphs) + f"\n\n{link}"
+    html_body = _render_html(
+        preheader=paragraphs[0],
+        heading=heading,
+        paragraphs=paragraphs,
+        cta_label="View framework",
+        cta_url=link,
+        footnote="You're receiving this because you're a Praxis924 admin.",
+    )
+    for email in admin_emails:
+        send_email(to=email, subject=f'{heading}: "{name}"', text_body=text_body, html_body=html_body)
 
 
 def send_password_reset_email(to: str, token: str) -> None:
     link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?token={token}"
-    send_email(
-        to=to,
-        subject="Reset your Praxis924 password",
-        body=(
-            "We received a request to reset the password for your Praxis924 account.\n\n"
-            f"{link}\n\n"
-            "This link expires in 1 hour. If you didn't request this, ignore this email."
-        ),
+    text_body = (
+        "We received a request to reset the password for your Praxis924 account.\n\n"
+        f"{link}\n\n"
+        "This link expires in 1 hour. If you didn't request this, ignore this email."
     )
+    html_body = _render_html(
+        preheader="Reset the password for your Praxis924 account.",
+        heading="Reset your password",
+        paragraphs=["We received a request to reset the password for your Praxis924 account."],
+        cta_label="Reset password",
+        cta_url=link,
+        footnote="This link expires in 1 hour. If you didn't request this, you can safely ignore this email — your password won't change.",
+    )
+    send_email(to=to, subject="Reset your Praxis924 password", text_body=text_body, html_body=html_body)
