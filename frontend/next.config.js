@@ -6,7 +6,10 @@ const nextConfig = {
   output: 'standalone',
   // Don't fail production builds on lint; CI runs lint as its own gate.
   eslint: { ignoreDuringBuilds: true },
-  typescript: { ignoreBuildErrors: true },
+  // Type errors DO fail the build — a silenced typecheck let real bugs (a
+  // lucide icon given an invalid `title` prop, an unsafe enum index) ship
+  // unnoticed. `npm run build` is now a real correctness gate again.
+  typescript: { ignoreBuildErrors: false },
   // When the client uses the default relative API base ("/api/v1"), proxy those
   // requests to the backend over the internal Docker network. This keeps the
   // browser talking to its own origin (no CORS) and works on any host — not just

@@ -333,29 +333,29 @@ export default function PracticePage() {
               <button
                 onClick={runCode}
                 disabled={!canGrade}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-semibold border border-[#3a4a40]/40 text-on-surface hover:bg-[#233029] disabled:opacity-40 transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-semibold border border-[#3a4a40]/40 text-on-surface hover:bg-[#233029] disabled:opacity-40 transition-colors"
               >
-                {busy === "run" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />} Run
+                {busy === "run" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />} <span className="hidden sm:inline">Run</span>
               </button>
               <button
                 onClick={submitCode}
                 disabled={!canGrade}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-bold bg-primary-container text-on-primary-container hover:bg-primary disabled:opacity-40 transition-all"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-bold bg-primary-container text-on-primary-container hover:bg-primary disabled:opacity-40 transition-all"
               >
-                {busy === "submit" ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />} Submit
+                {busy === "submit" ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />} <span className="hidden sm:inline">Submit</span>
               </button>
             </>
           )}
           <button
             onClick={persistComplete}
             disabled={completed}
-            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
               completed
                 ? "bg-emerald-500/10 text-emerald-300 cursor-default"
                 : "border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
             }`}
           >
-            <CheckCircle2 className="w-4 h-4" /> {completed ? "Completed" : "Mark complete"}
+            <CheckCircle2 className="w-4 h-4" /> <span className="hidden sm:inline">{completed ? "Completed" : "Mark complete"}</span>
           </button>
         </div>
       </header>
@@ -581,8 +581,12 @@ export default function PracticePage() {
                 <CodeEditor value={code} onChange={setCode} language="python" />
               </div>
 
-              {/* Bottom panel: real run output / AI verdict / attempt history */}
-              <div className="shrink-0 border-t border-[#3a4a40]/30 flex flex-col" style={{ height: bottomOpen ? 240 : 40 }}>
+              {/* Bottom panel: real run output / AI verdict / attempt history.
+                  Shorter on mobile (h-44) than desktop (sm:h-60) — at the
+                  full 240px desktop height, this panel alone would eat most
+                  of a phone's vertical space and leave Monaco just a handful
+                  of visible lines. */}
+              <div className={`shrink-0 border-t border-[#3a4a40]/30 flex flex-col ${bottomOpen ? "h-44 sm:h-60" : "h-10"}`}>
                 <div className="h-10 shrink-0 flex items-center justify-between px-3 border-b border-[#3a4a40]/20">
                   <div className="flex items-center gap-1">
                     <PaneTab small active={bottomTab === "output"} onClick={() => { setBottomTab("output"); setBottomOpen(true) }} icon={<Terminal className="w-3.5 h-3.5" />}>Output</PaneTab>

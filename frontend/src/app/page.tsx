@@ -306,7 +306,7 @@ export default function Home() {
             </div>
 
             {/* Right — live preview */}
-            <div className="col-span-12 lg:col-span-6 grid grid-cols-6 grid-rows-6 gap-4 h-[520px]" style={{ opacity: 1 }}>
+            <div className="col-span-12 lg:col-span-6 grid grid-cols-6 grid-rows-6 gap-3 sm:gap-4 h-[400px] sm:h-[460px] lg:h-[520px] mt-10 lg:mt-0" style={{ opacity: 1 }}>
               {/* Code editor card */}
               <div className="col-span-6 row-span-4 glass-card rounded-2xl overflow-hidden flex flex-col">
                 <div className="bg-surface-container-high/50 px-4 py-2.5 border-b border-outline-variant/10 flex items-center justify-between flex-shrink-0">

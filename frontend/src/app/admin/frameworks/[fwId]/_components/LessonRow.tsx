@@ -43,7 +43,7 @@ export function LessonRow({
 
   return (
     <div
-      className={`bg-[#18221d] border rounded-xl p-4 flex items-center gap-3 transition-all ${
+      className={`bg-[#18221d] border rounded-xl p-4 flex items-center flex-wrap gap-3 transition-all ${
         dragging ? "opacity-40" : ""
       } ${selected ? "border-primary/60 bg-[#1d2a23]" : "border-[#3a4a40]/20 hover:border-primary/40"}`}
     >
@@ -64,7 +64,9 @@ export function LessonRow({
         <p className="text-xs text-on-surface-variant mt-0.5 truncate">{item.summary || item.slug}</p>
       </Link>
 
-      <div className="flex items-center gap-2 shrink-0">
+      {/* flex-wrap on the row lets this whole action cluster drop to its own
+          line under the title on narrow screens instead of overflowing. */}
+      <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
         <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded bg-[#0f1714] text-on-surface-variant hidden sm:inline">
           {item.level}
         </span>

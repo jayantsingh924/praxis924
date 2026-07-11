@@ -119,6 +119,13 @@
 }
 .animate-slide-in-left { animation: slideInLeft 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
+/* Slide-up from the bottom — mobile "More" nav sheet */
+@keyframes slideInUp {
+  from { opacity: 0; transform: translateY(100%); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-slide-in-up { animation: slideInUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
 /* Soft accent pulse — for active / "live" elements */
 @keyframes glowPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(16, 224, 160, 0.0); }
@@ -132,7 +139,7 @@
 
 /* Respect users who prefer reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise, .animate-fade, .animate-glow, .animate-slide-in-left { animation: none !important; }
+  .animate-rise, .animate-fade, .animate-glow, .animate-slide-in-left, .animate-slide-in-up { animation: none !important; }
   .lift:hover { transform: none; }
   * { scroll-behavior: auto !important; }
 }

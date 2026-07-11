@@ -135,15 +135,15 @@ export default function OnboardingPage() {
     <div className="flex flex-col min-h-screen bg-[#0f1714] text-[#eaf2ed] font-body-base">
       <header className="w-full sticky top-0 bg-[#0f1714]/40 backdrop-blur-xl border-b border-outline-variant/10 h-16 flex items-center justify-between px-gutter z-50">
         <div className="font-display-lg text-title-md font-bold text-primary">Praxis924</div>
-        <div className="flex items-center gap-stack-md">
+        <div className="flex items-center gap-2 sm:gap-stack-md">
           {!isCompleted && (
             <button type="button" onClick={() => router.push("/dashboard")} disabled={loading}
               className="font-body-sm text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-40">
               Skip for now
             </button>
           )}
-          <span className="font-body-sm text-on-surface-variant">Onboarding</span>
-          <div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center border border-outline-variant/20">
+          <span className="hidden sm:inline font-body-sm text-on-surface-variant">Onboarding</span>
+          <div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center border border-outline-variant/20 shrink-0">
             <UserIcon className="w-5 h-5 text-primary" />
           </div>
         </div>

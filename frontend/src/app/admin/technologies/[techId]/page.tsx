@@ -695,7 +695,7 @@ export default function AdminFrameworksPage() {
 
       {editingTech && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-md space-y-4">
+          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-on-surface">Edit Technology</h3>
               <button onClick={() => setEditingTech(false)} className="text-on-surface-variant hover:text-on-surface">
@@ -919,7 +919,7 @@ export default function AdminFrameworksPage() {
 
       {isReordering && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-md space-y-4">
+          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-md space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[#3a4a40]/20 pb-3">
               <h3 className="text-lg font-bold text-on-surface">Arrange Learning Path Order</h3>
               <button onClick={() => setIsReordering(false)} className="text-on-surface-variant hover:text-on-surface">

@@ -20,6 +20,14 @@ export default function LearnHomePage() {
   const [error, setError] = useState<string | null>(null)
   const user = useAuthStore((state) => state.user)
 
+  // useAuthStore reads localStorage synchronously at store-creation time, so
+  // the server always renders as a guest while the client's first paint
+  // already knows the real auth state — a hydration mismatch (React #418)
+  // for this banner. Gating it behind `mounted` keeps the first paint
+  // identical everywhere; it appears a moment later as a normal update.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
+
   useEffect(() => {
     contentService
       .listTechnologies()
@@ -31,7 +39,7 @@ export default function LearnHomePage() {
   return (
     <div className="space-y-6">
       {/* Guest banner */}
-      {!user && (
+      {mounted && !user && (
         <div className="flex items-center justify-between gap-4 rounded-xl bg-primary/8 border border-primary/20 px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
             <Sparkles className="w-4 h-4 text-primary flex-shrink-0" />

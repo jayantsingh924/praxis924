@@ -59,8 +59,9 @@ export default function MockInterviewPage() {
             </div>
           </div>
 
-          {/* Self View Mini */}
-          <div className="absolute bottom-6 right-6 w-32 h-24 rounded-lg overflow-hidden border-2 border-primary/40 shadow-2xl">
+          {/* Self View Mini — anchored top-right (not bottom-right) so it never
+              overlaps the question box, which spans the full card width on mobile */}
+          <div className="absolute top-4 right-4 w-20 h-14 sm:w-32 sm:h-24 rounded-lg overflow-hidden border-2 border-primary/40 shadow-2xl">
             <img
               className="w-full h-full object-cover"
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuDYkv1rEEcXWb6LP57hIojmcxJTGw6NaDujUNM6KYJ7hfTvjmM97txT0RMTAKtjnl783hcTE_Yqwc7heLLNbLsCQEQrQl17xqeReRzEvaiL_vwd5LMwFO8QrkjTfC875NMoQB8TjDFyJ2iGl0arZGpXDKQAhykEDixscnYUu8jAA3EhqpFyJBhtQPy-QGuRDD-Tux6qyM-5bYrrebfJ9uWMAseAM-TwByuZ2X8SmOaDJrX4YZlPxw1kxRt9gVHVfyC0cf4oDrWnWTzI"
@@ -72,16 +73,22 @@ export default function MockInterviewPage() {
           </div>
         </div>
 
-        {/* Input / Response Area */}
-        <div className="h-44 shrink-0 flex gap-4">
+        {/* Input / Response Area — stacks vertically below sm: the fixed
+            h-44 row plus a pr-44/absolute button overlay left almost no
+            typable width once the w-40 voice panel sat alongside it on a
+            phone screen. */}
+        <div className="h-auto sm:h-44 shrink-0 flex flex-col sm:flex-row gap-3 sm:gap-4">
           <form onSubmit={handleSubmit} className="flex-grow relative flex flex-col">
             <textarea
-              className="flex-1 bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 pr-44 text-sm text-[#eaf2ed] focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition-all resize-none"
+              className="flex-1 min-h-[120px] bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 pr-4 sm:pr-44 text-sm text-[#eaf2ed] focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition-all resize-none"
               placeholder="Type your response or click the microphone to speak..."
               value={responseText}
               onChange={(e) => setResponseText(e.target.value)}
             />
-            <div className="absolute bottom-4 right-4 flex gap-stack-sm">
+            {/* Below sm: normal flow under the textarea (room to breathe);
+                at sm+: overlaid bottom-right like before, since there's
+                enough width for both the text and the buttons. */}
+            <div className="static sm:absolute sm:bottom-4 sm:right-4 mt-2 sm:mt-0 flex justify-end gap-2 sm:gap-stack-sm">
               <button
                 type="button"
                 className="w-10 h-10 rounded-full glass-card hover:bg-slate-800 flex items-center justify-center transition-all border border-[#3a4a40]/30"
@@ -97,7 +104,7 @@ export default function MockInterviewPage() {
               </button>
             </div>
           </form>
-          <div className="w-40 flex flex-col">
+          <div className="w-full sm:w-40 h-20 sm:h-auto flex flex-col">
             <button
               onClick={() => alert("Recording started. Talk now...")}
               className="flex-grow flex flex-col items-center justify-center gap-2 bg-[#115e4a]/10 border-2 border-dashed border-secondary/40 rounded-xl hover:bg-[#115e4a]/20 transition-all group"

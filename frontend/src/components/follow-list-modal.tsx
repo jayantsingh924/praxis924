@@ -93,19 +93,23 @@ export function FollowListModal({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     onClick={() => onToggleFollow(u)}
-                    className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-bold transition-all ${
+                    title={u.is_following ? "Following" : "Follow"}
+                    className={`h-8 px-2 sm:px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-bold transition-all ${
                       u.is_following
                         ? "border border-[#3a4a40]/30 text-on-surface-variant hover:text-red-300 hover:border-red-500/30"
                         : "bg-primary-container text-on-primary-container hover:bg-primary"
                     }`}
                   >
                     {u.is_following ? <UserCheck className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
-                    {u.is_following ? "Following" : "Follow"}
+                    {/* Text hides on very narrow screens (esp. when the Remove
+                        button is also shown) so the learner's name isn't
+                        squeezed down to a few characters. */}
+                    <span className="hidden sm:inline">{u.is_following ? "Following" : "Follow"}</span>
                   </button>
                   {onRemove && (
                     <button
                       onClick={() => onRemove(u)}
-                      className="h-8 px-3 rounded-lg text-xs font-bold border border-[#3a4a40]/30 text-on-surface-variant hover:text-red-300 hover:border-red-500/30 transition-all"
+                      className="h-8 px-2 sm:px-3 rounded-lg text-xs font-bold border border-[#3a4a40]/30 text-on-surface-variant hover:text-red-300 hover:border-red-500/30 transition-all whitespace-nowrap"
                     >
                       Remove
                     </button>

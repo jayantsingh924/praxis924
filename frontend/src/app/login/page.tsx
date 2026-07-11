@@ -117,21 +117,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="bg-surface text-on-surface min-h-screen flex flex-col items-center justify-center relative overflow-hidden">
+    <div className="bg-surface text-on-surface min-h-screen flex flex-col relative overflow-hidden">
       {/* Atmospheric Background Elements */}
       <div className="absolute top-[-10%] right-[-5%] w-[400px] h-[400px] bg-primary/10 rounded-full blur-[120px] pointer-events-none"></div>
       <div className="absolute bottom-[-10%] left-[-5%] w-[400px] h-[400px] bg-secondary-container/20 rounded-full blur-[120px] pointer-events-none"></div>
-      
-      {/* Back to home — top-left, always reachable */}
-      <Link
-        href="/"
-        className="absolute top-6 left-6 z-20 flex items-center gap-1.5 text-sm text-on-surface-variant hover:text-primary transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" /> Back to home
-      </Link>
+
+      {/* Back to home — in normal document flow, so it can never overlap the
+          logo/card below it even when the page is taller than the viewport. */}
+      <header className="relative z-20 w-full h-16 flex items-center px-gutter shrink-0">
+        <Link
+          href="/"
+          className="flex items-center gap-1.5 text-sm text-on-surface-variant hover:text-primary transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to home
+        </Link>
+      </header>
 
       {/* Main Content Canvas */}
-      <main className="relative z-10 w-full max-w-container-max px-gutter flex flex-col items-center justify-center">
+      <main className="relative z-10 w-full max-w-container-max px-gutter flex-grow flex flex-col items-center justify-center py-stack-lg mx-auto">
         {/* Logo / Branding Anchor */}
         <div className="mb-stack-lg animate-fade-in">
           <BrandLogo />

@@ -78,8 +78,14 @@ export function NotificationBell() {
         )}
       </button>
 
+      {/* `right-0` below is relative to this narrow (button-sized) wrapper,
+          not the viewport — on mobile the bell usually isn't flush against
+          the screen edge, so a plain `right-0` panel can render partly
+          off-screen to the left. Below `sm` we anchor to the viewport via
+          `fixed inset-x-4` instead; at `sm+` the original edge-anchored
+          dropdown is fine since there's more header room either side. */}
       {open && (
-        <div className="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto bg-[#18221d] border border-[#3a4a40]/30 rounded-xl shadow-lg z-50">
+        <div className="fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 w-auto sm:w-80 max-h-96 overflow-y-auto bg-[#18221d] border border-[#3a4a40]/30 rounded-xl shadow-lg z-50">
           <div className="flex items-center justify-between px-4 py-3 border-b border-[#3a4a40]/20">
             <span className="text-sm font-bold text-on-surface">Notifications</span>
             {unreadCount > 0 && (

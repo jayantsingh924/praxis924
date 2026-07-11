@@ -103,7 +103,10 @@ export function LessonHeader({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* flex-wrap: 4 buttons don't fit one row on a 375-414px phone even
+            though the outer header already wraps this whole cluster below
+            the title — without this the cluster itself still overflows. */}
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={onGenerate}
             disabled={busy !== null || generating}

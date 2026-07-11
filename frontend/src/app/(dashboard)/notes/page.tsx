@@ -48,7 +48,7 @@ export default function MyNotesPage() {
               </div>
               {n.section_label && (
                 <span className="text-[10px] uppercase tracking-wider text-on-surface-variant">
-                  {SECTION_LABELS[n.section_label] || n.section_label}
+                  {(SECTION_LABELS as Record<string, string>)[n.section_label] || n.section_label}
                 </span>
               )}
               <p className="text-sm text-on-surface mt-1 whitespace-pre-wrap line-clamp-3">{n.content}</p>

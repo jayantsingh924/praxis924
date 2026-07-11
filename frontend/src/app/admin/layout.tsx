@@ -5,11 +5,16 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
-import { ShieldCheck, Layers, Users, BarChart3, LogOut, ArrowLeft, Loader2, MessageCircle, Trash2, Menu, X } from "lucide-react"
+import {
+  ShieldCheck, Layers, Users, BarChart3, LogOut, ArrowLeft, Loader2,
+  MessageCircle, Trash2, MoreHorizontal, X, User,
+} from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
+import { BrandLogo } from "../../components/brand-logo"
+import { NotificationBell } from "../../components/notification-bell"
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Content Library", icon: Layers },
@@ -19,11 +24,33 @@ const NAV_ITEMS = [
   { href: "/admin/trash", label: "Trash", icon: Trash2 },
 ]
 
+// Mirrors the learner dashboard's 4-slot bottom bar + "More" sheet pattern —
+// the two consoles used to open completely differently on mobile (hamburger
+// + full-screen drawer here vs. a bottom tab bar there).
+const MOBILE_NAV_ITEMS = NAV_ITEMS.slice(0, 4)
+const MOBILE_MORE_ITEMS = NAV_ITEMS.slice(4)
+
+/** Same breadcrumb logic as the learner header, minus the redundant leading
+ * "admin" segment (the sidebar/subtitle already says "Admin Console"). */
+function pageTitle(pathname: string | null): string {
+  const segments = (pathname || "").split("/").filter(Boolean).filter((s) => s !== "admin")
+  const clean = segments.filter(
+    (s) => !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s) && !/^\d+$/.test(s)
+  )
+  if (clean.length === 0) return "Content Library"
+  return clean
+    .map((s) => s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()))
+    .join(" › ")
+}
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const pathname = usePathname()
   const { token, user, refreshToken, setAuth, clearAuth } = useAuthStore()
   const [status, setStatus] = useState<"checking" | "ok" | "denied">("checking")
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+
+  useEffect(() => { setMoreOpen(false) }, [pathname])
 
   useEffect(() => {
     let active = true
@@ -89,108 +116,141 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="min-h-screen bg-[#0f1714] text-[#eaf2ed] font-body-base">
-      <aside className="hidden md:flex h-screen w-64 fixed left-0 top-0 bg-[#18221d] border-r border-[#3a4a40]/10 flex-col py-6 z-50">
-        <div className="px-6 mb-8 flex items-center gap-3">
-          <ShieldCheck className="text-primary w-7 h-7" />
-          <div>
-            <h1 className="font-display-lg text-title-md font-bold text-primary leading-tight">Praxis924</h1>
-            <p className="text-[10px] uppercase tracking-widest text-on-surface-variant">Admin Console</p>
-          </div>
+      {/* Sidebar for Desktop — structurally identical to the learner
+          dashboard sidebar (same outer classes, same nav-item classes, same
+          "switch console" link as the last nav item rather than a
+          bottom-pinned box) so the two consoles don't drift apart again. */}
+      <aside className="h-screen fixed left-0 top-0 bg-[#18221d] backdrop-blur-lg border-r border-[#3a4a40]/10 shadow-md flex flex-col py-stack-md z-50 hidden md:flex w-72">
+        <div className="mb-stack-lg flex items-center px-6">
+          <BrandLogo />
         </div>
-        <nav className="flex flex-col gap-1 px-2 flex-1">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className="flex items-center gap-3 rounded-lg px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
-            >
-              <Icon className="w-5 h-5" /> {label}
-            </Link>
-          ))}
-        </nav>
-        <div className="px-2 mt-auto space-y-1">
+        <p className="text-[10px] uppercase tracking-widest text-on-surface-variant -mt-4 mb-4 px-6">Admin Console</p>
+        <div className="flex flex-col gap-1 flex-1">
+          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            const isActive = pathname === href
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`flex items-center gap-stack-md rounded-lg py-3 mx-2 px-4 active:translate-x-0.5 transition-transform cursor-pointer ${
+                  isActive
+                    ? "bg-[#115e4a] text-[#5eead4] font-bold"
+                    : "text-on-surface-variant hover:text-on-surface hover:bg-[#233029]"
+                }`}
+              >
+                <Icon className="w-5 h-5 shrink-0" />
+                <span className="font-body-base whitespace-nowrap">{label}</span>
+              </Link>
+            )
+          })}
           <Link
             href="/dashboard"
-            className="flex items-center gap-3 rounded-lg px-4 py-2.5 text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors text-sm"
+            className="flex items-center gap-stack-md rounded-lg py-3 mx-2 mt-2 px-4 border border-primary/20 text-[#5eead4] hover:bg-[#233029] active:translate-x-0.5 transition-transform cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" /> Learner view
+            <ArrowLeft className="w-5 h-5 shrink-0" />
+            <span className="font-body-base whitespace-nowrap">Learner view</span>
           </Link>
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-3 rounded-lg px-4 py-2.5 text-on-surface-variant hover:text-red-300 hover:bg-red-500/10 transition-colors text-sm"
-          >
-            <LogOut className="w-4 h-4" /> Sign out
-          </button>
         </div>
       </aside>
 
-      {/* Nav drawer (mobile) */}
-      {mobileNavOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMobileNavOpen(false)} />
-          <div className="relative w-72 max-w-[80vw] h-full bg-[#18221d] border-r border-[#3a4a40]/20 p-4 flex flex-col overflow-y-auto animate-slide-in-left">
-            <div className="flex items-center justify-between mb-6 px-2">
-              <div className="flex items-center gap-3">
-                <ShieldCheck className="text-primary w-6 h-6" />
-                <div>
-                  <h1 className="font-display-lg text-title-md font-bold text-primary leading-tight">Praxis924</h1>
-                  <p className="text-[10px] uppercase tracking-widest text-on-surface-variant">Admin Console</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setMobileNavOpen(false)}
-                aria-label="Close menu"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
-              >
+      {/* Bottom Navigation for Mobile — identical pattern to the learner shell */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#18221d]/80 backdrop-blur-xl border-t border-[#3a4a40]/10 flex items-center justify-around px-4 z-50">
+        {MOBILE_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          const isActive = pathname === href
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={`flex flex-col items-center gap-0.5 ${isActive ? "text-[#10e0a0]" : "text-on-surface-variant"}`}
+            >
+              <Icon className="w-5 h-5" />
+              <span className={`text-[10px] ${isActive ? "font-bold" : ""}`}>{label}</span>
+            </Link>
+          )
+        })}
+        <button
+          onClick={() => setMoreOpen(true)}
+          className={`flex flex-col items-center gap-0.5 ${
+            moreOpen || MOBILE_MORE_ITEMS.some((i) => i.href === pathname) ? "text-[#10e0a0]" : "text-on-surface-variant"
+          }`}
+        >
+          <MoreHorizontal className="w-5 h-5" />
+          <span className="text-[10px]">More</span>
+        </button>
+      </nav>
+
+      {/* "More" bottom sheet (mobile only) */}
+      {moreOpen && (
+        <div className="md:hidden fixed inset-0 z-[60] flex items-end">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMoreOpen(false)} />
+          <div className="relative w-full bg-[#18221d] border-t border-[#3a4a40]/20 rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 animate-slide-in-up">
+            <div className="w-10 h-1 rounded-full bg-[#3a4a40]/50 mx-auto mb-2" />
+            <div className="flex items-center justify-between px-5 pb-2">
+              <span className="text-sm font-bold text-on-surface">More</span>
+              <button onClick={() => setMoreOpen(false)} aria-label="Close" className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029]">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <nav className="flex flex-col gap-1 px-2 flex-1">
-              {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  onClick={() => setMobileNavOpen(false)}
-                  className="flex items-center gap-3 rounded-lg px-4 py-3 text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
-                >
-                  <Icon className="w-5 h-5" /> {label}
-                </Link>
-              ))}
-            </nav>
-            <div className="px-2 mt-auto space-y-1">
+            <div className="px-2 pb-2">
+              {MOBILE_MORE_ITEMS.map(({ href, label, icon: Icon }) => {
+                const isActive = pathname === href
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={`flex items-center gap-3 rounded-lg px-4 py-3 ${
+                      isActive ? "bg-[#115e4a] text-[#5eead4] font-bold" : "text-on-surface-variant hover:bg-[#233029]"
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" /> {label}
+                  </Link>
+                )
+              })}
+              {/* Sign out lives only in the header — same as desktop */}
               <Link
                 href="/dashboard"
-                onClick={() => setMobileNavOpen(false)}
-                className="flex items-center gap-3 rounded-lg px-4 py-2.5 text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors text-sm"
+                className="flex items-center gap-3 rounded-lg py-3 px-4 border border-primary/20 text-[#5eead4] hover:bg-[#233029] mt-1"
               >
-                <ArrowLeft className="w-4 h-4" /> Learner view
+                <ArrowLeft className="w-5 h-5" /> Learner view
               </Link>
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center gap-3 rounded-lg px-4 py-2.5 text-on-surface-variant hover:text-red-300 hover:bg-red-500/10 transition-colors text-sm"
-              >
-                <LogOut className="w-4 h-4" /> Sign out
-              </button>
             </div>
           </div>
         </div>
       )}
 
-      <div className="md:ml-64 min-h-screen flex flex-col">
-        <header className="sticky top-0 bg-[#0f1714]/70 backdrop-blur-xl border-b border-[#3a4a40]/10 flex items-center justify-between px-5 h-14 z-40">
-          <div className="flex items-center gap-3 md:hidden">
-            <button
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Open menu"
-              className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors -ml-1.5"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <ShieldCheck className="text-primary w-5 h-5" />
-            <span className="font-bold text-primary">Praxis924 Admin</span>
+      <div className="md:ml-72 min-h-screen flex flex-col pb-20 md:pb-0">
+        <header className="w-full sticky top-0 bg-[#0f1714]/60 backdrop-blur-xl border-b border-[#3a4a40]/10 flex items-center justify-between px-gutter h-14 z-40">
+          <div className="flex items-center gap-3">
+            <div className="md:hidden">
+              <BrandLogo size="sm" hideText />
+            </div>
+            <h2 className="font-headline-lg text-title-md text-on-surface truncate max-w-[60vw]">
+              {pageTitle(pathname)}
+            </h2>
           </div>
-          <div className="hidden md:block text-sm text-on-surface-variant">Content Management</div>
-          <div className="text-xs text-on-surface-variant truncate max-w-[200px]">{user?.email}</div>
+          <div className="flex items-center gap-3">
+            <NotificationBell />
+            <Link
+              href="/profile"
+              title="Profile"
+              className="w-8 h-8 rounded-full border border-primary/20 p-0.5 flex items-center justify-center bg-surface-container-high overflow-hidden hover:border-primary/50 transition-colors"
+            >
+              {user?.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.avatar_url} alt="" className="w-full h-full object-cover rounded-full" />
+              ) : (
+                <User className="w-3.5 h-3.5 text-primary" />
+              )}
+            </Link>
+            <button
+              onClick={handleLogout}
+              title="Sign out"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-on-surface-variant hover:text-red-300 hover:bg-red-500/10 transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Sign out</span>
+            </button>
+          </div>
         </header>
         <main className="flex-grow p-4 md:p-8 max-w-6xl w-full mx-auto">{children}</main>
       </div>
