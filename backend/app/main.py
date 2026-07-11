@@ -36,6 +36,7 @@ from app.models.activity import UserSession, LessonTimeSpent  # noqa: F401 - cre
 from app.models.follow import UserFollow  # noqa: F401 - create_all needs this
 from app.models.achievement import UserAchievement  # noqa: F401 - create_all needs this
 from app.models.notification import Notification  # noqa: F401 - create_all needs this
+from app.models.chat_audit_log import ChatAuditLog  # noqa: F401 - create_all needs this
 from app.models.engagement import (  # noqa: F401 - create_all needs these
     LessonNote, LessonLike, LessonBookmark, DiscussionComment, DiscussionReport, ContentIssueReport,
 )

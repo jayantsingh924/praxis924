@@ -121,7 +121,7 @@ def stream_chat_message(
             yield "data: [DONE]\n\n"
         finally:
             lucy_service.persist_stream_reply(
-                db, session_id=session_id, accumulated="".join(acc),
+                db, session=session, user_message=message_in.content, accumulated="".join(acc),
                 style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
             )
 

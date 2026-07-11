@@ -7,6 +7,7 @@ from app.models import (  # noqa: F401
     activity,
     challenge,
     chat,
+    chat_audit_log,
     content,
     contributions,
     engagement,

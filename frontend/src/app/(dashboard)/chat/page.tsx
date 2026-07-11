@@ -252,7 +252,9 @@ function ChatPageContent() {
               }`}
             >
               {s.lesson_id ? (
-                <BookOpen className="w-4 h-4 shrink-0 text-primary" title="Grounded in a lesson" />
+                <span title="Grounded in a lesson" className="shrink-0 inline-flex">
+                  <BookOpen className="w-4 h-4 text-primary" />
+                </span>
               ) : (
                 <GraduationCap className="w-4 h-4 shrink-0 text-primary" />
               )}

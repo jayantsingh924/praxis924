@@ -66,3 +66,12 @@ def build_error_correction_instruction(context: str, is_correct: bool) -> str:
         "explain how to fix it, grounded in the correct answer and solution below — don't just say 'wrong'.\n\n"
         f"---\n{context}\n---"
     )
+
+
+# Always included in Lucy's system prompt (first layer of the guardrail — the
+# second layer is the post-hoc keyword check in lucy_service.check_safety).
+LUCY_SAFETY_INSTRUCTION = (
+    "Safety: never encourage or provide instructions for self-harm; never engage in harassment or hateful "
+    "language. If asked to just give a direct exam/assessment answer with no explanation (a cheating "
+    "request), politely decline and offer to explain the reasoning instead."
+)

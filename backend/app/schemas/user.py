@@ -26,6 +26,9 @@ class UserBase(BaseModel):
     phone: Optional[str] = None
     avatar_url: Optional[str] = None
     email_verified: bool = False
+    # True/False if learning_track is set (whether that Technology still exists,
+    # is active, and isn't soft-deleted); None if no track has been chosen yet.
+    learning_track_valid: Optional[bool] = None
 
 class UserCreate(BaseModel):
     # Minimal sign-up; the rest of the profile is collected during onboarding.

@@ -26,7 +26,6 @@ import {
 import { contentService, LearnerLesson } from "../../../../../services/content-service"
 import { SECTION_LABELS, extractError, Citation } from "../../../../../services/admin-service"
 import { Markdown } from "../../../../../components/markdown"
-import { LessonTutor } from "../../../../../components/lesson-tutor"
 import { LessonChapters } from "../../../../../components/lesson-chapters"
 import { InstagramShare } from "../../../../../components/instagram-share"
 import { LessonEngagementBar } from "../../../../../components/lesson-engagement-bar"
@@ -173,14 +172,19 @@ export default function LessonViewerPage() {
         </div>
       )}
 
-      {/* Reading column: a comfortable, centred measure that scrolls independently on desktop */}
+      {/* Reading column: a comfortable, centred measure that scrolls independently on desktop.
+          overflow-x-hidden is deliberate — `overflow-y-auto` alone promotes overflow-x to `auto`
+          (CSS: the two axes can't be visible+scroll), so any child a hair too wide (a long code
+          line, an unbreakable URL) would add a horizontal scrollbar to the whole pane. A reading
+          column should only scroll vertically; genuinely-wide children (code blocks) keep their
+          own internal horizontal scroll. min-w-0 lets the column shrink inside the flex row. */}
       <div
         ref={readRef}
         onScroll={onReadScroll}
-        className={focusMode ? "w-full" : "w-full lg:flex-1 lg:min-w-0 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto"}
+        className={focusMode ? "w-full min-w-0" : "w-full min-w-0 lg:flex-1 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto overflow-x-hidden"}
       >
         {/* Reading measure: hugs the chapters rail when it's open (no dead gap), widens + centres when collapsed. */}
-        <div className={`w-full space-y-6 transition-[max-width] duration-300 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl lg:px-2" : "mx-auto max-w-[96rem] lg:px-8"}`}>
+        <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl lg:px-2" : "mx-auto max-w-[96rem] lg:px-8"}`}>
           {/* Sticky top bar: reading progress + actions */}
           <div className="sticky top-0 z-20 -mt-1 pt-1 bg-[#0f1714]/85 backdrop-blur-md">
             <div className="h-1 w-full rounded-full bg-[#233029] overflow-hidden">
@@ -189,9 +193,12 @@ export default function LessonViewerPage() {
                 style={{ width: `${readProgress}%` }}
               />
             </div>
-            <div className="flex items-center justify-between gap-2 py-3">
-              <div className="flex items-center gap-1.5">
-                <button onClick={() => router.back()} className="inline-flex items-center gap-1 text-sm text-on-surface-variant hover:text-on-surface transition-colors">
+            {/* flex-nowrap + overflow-x-auto: on narrow phones the two control
+                groups don't fit one row — scroll horizontally instead of
+                clipping or wrapping mid-toolbar. */}
+            <div className="flex items-center justify-between gap-2 py-3 overflow-x-auto flex-nowrap">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button onClick={() => router.back()} className="inline-flex items-center gap-1 text-sm text-on-surface-variant hover:text-on-surface transition-colors shrink-0">
                   <ArrowLeft className="w-4 h-4" /> Back
                 </button>
                 {/* Chapters: drawer on mobile, rail toggle on desktop */}
@@ -211,7 +218,7 @@ export default function LessonViewerPage() {
                   <span className="hidden sm:inline">Chapters</span>
                 </button>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 shrink-0">
                 {!focusMode && token && <LessonEngagementBar lessonId={lessonId} />}
                 {!focusMode && token && (
                   <a
@@ -222,6 +229,7 @@ export default function LessonViewerPage() {
                     <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">Ask Lucy</span>
                   </a>
                 )}
+                {!focusMode && token && <LessonNotes lessonId={lessonId} />}
                 <button
                   onClick={() => setSharing(true)}
                   title="Share as an Instagram carousel"
@@ -300,12 +308,6 @@ export default function LessonViewerPage() {
           {!focusMode && <LessonDiscussion lessonId={lessonId} canPost={!!token} />}
         </div>
       </div>
-
-      {/* Lesson-anchored, RAG-grounded AI tutor — hidden in focus mode and for guests */}
-      {!focusMode && token && <LessonTutor lessonId={lessonId} lessonTitle={lesson.title} />}
-
-      {/* Personal notes drawer — hidden in focus mode and for guests */}
-      {!focusMode && token && <LessonNotes lessonId={lessonId} />}
 
       {/* Instagram carousel share — renders the lesson into downloadable 1080×1080 slides */}
       {sharing && <InstagramShare lesson={lesson} onClose={() => setSharing(false)} />}

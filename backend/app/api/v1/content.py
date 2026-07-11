@@ -16,13 +16,12 @@ from app.models.content import ContentStatus
 from app.repositories.content_repository import content_repository
 from app.repositories.challenge_repository import challenge_repository
 from app.services.llm_service import llm_service
-from app.services.tutor_chain import stream_tutor_sse, call_tutor
 from app.services.datasource_service import search_lessons as _search_lessons
 from app.services import challenge_service
 from app.services.code_runner import code_runner
 from app.schemas.content import (
     TechnologyOut, FrameworkOut, ContentSummaryOut, ContentLearnerOut,
-    TutorRequest, TutorResponse, ChallengeOut, ChallengeSummaryOut,
+    ChallengeOut, ChallengeSummaryOut,
     ChallengeGradeRequest, ChallengeAttemptOut, GradeResponse,
     RunCodeRequest, RunCodeResponse, ExplainCodeRequest,
 )
@@ -108,38 +107,6 @@ def get_item(content_id: UUID, db: Session = Depends(get_db), _=Depends(get_opti
     if not item or item.status != ContentStatus.published:
         raise ResourceNotFoundError("Content not found")
     return item
-
-
-@router.post("/items/{content_id}/tutor", response_model=TutorResponse)
-async def tutor_chat(
-    content_id: UUID,
-    payload: TutorRequest,
-    db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
-):
-    """Lesson-anchored AI tutor — LangChain LCEL chain, grounded in lesson sections."""
-    item = content_repository.get_content(db, content_id)
-    if not item or item.status != ContentStatus.published:
-        raise ResourceNotFoundError("Content not found")
-    answer = await call_tutor(item, payload.query, payload.history)
-    return TutorResponse(answer=answer)
-
-
-@router.post("/items/{content_id}/tutor/stream")
-async def tutor_stream(
-    content_id: UUID,
-    payload: TutorRequest,
-    db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
-):
-    """Streaming SSE tutor — LangChain astream, tokens emitted as they arrive."""
-    item = content_repository.get_content(db, content_id)
-    if not item or item.status != ContentStatus.published:
-        raise ResourceNotFoundError("Content not found")
-    return StreamingResponse(
-        stream_tutor_sse(item, payload.query, payload.history),
-        media_type="text/event-stream",
-    )
 
 
 def _published_item(db: Session, content_id: UUID):

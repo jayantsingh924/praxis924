@@ -11,6 +11,9 @@ interface UserProfile {
   // Onboarding profile
   goal?: string | null
   learning_track?: string | null
+  // True/false once a track is set (whether that Technology still exists and
+  // isn't soft-deleted); undefined/null if no track has been chosen yet.
+  learning_track_valid?: boolean | null
   focus_areas?: string | null
   target_timeline_weeks?: number | null
   onboarding_completed?: boolean

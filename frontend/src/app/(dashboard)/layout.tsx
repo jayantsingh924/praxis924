@@ -1,14 +1,13 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import {
   LayoutDashboard,
   Map,
   BarChart3,
   User,
-  Brain,
   ShieldCheck,
   LogOut,
   PanelLeftClose,
@@ -17,16 +16,23 @@ import {
   CalendarClock,
   Users2,
   Sparkles,
+  MoreHorizontal,
+  X,
 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { useUIStore } from "../../store/use-ui-store"
 import { activityService } from "../../services/activity-service"
+import { authService } from "../../services/auth-service"
 import { NotificationBell } from "../../components/notification-bell"
+import { BrandLogo } from "../../components/brand-logo"
+import { TrackReselectModal } from "../../components/track-reselect-modal"
 
 // How often to ping the backend while a tab is visible. Kept short enough that
 // "last active" / time-spent tracking stays reasonably accurate.
 const HEARTBEAT_INTERVAL_MS = 30_000
 
+// Profile isn't listed here — it's already one click away via the header
+// avatar (desktop and mobile both), so a sidebar entry would just duplicate it.
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
@@ -34,7 +40,6 @@ const SIDEBAR_ITEMS = [
   { label: "Roadmap", href: "/roadmap", icon: Map },
   { label: "Progress", href: "/progress", icon: BarChart3 },
   { label: "People", href: "/people", icon: Users2 },
-  { label: "Profile", href: "/profile", icon: User },
 ]
 
 const MOBILE_NAV_ITEMS = [
@@ -42,6 +47,14 @@ const MOBILE_NAV_ITEMS = [
   { label: "Lucy", href: "/chat", icon: Sparkles },
   { label: "Search", href: "/search", icon: Search },
   { label: "Progress", href: "/progress", icon: BarChart3 }
+]
+
+// Everything else from SIDEBAR_ITEMS that doesn't fit the 4-slot bottom bar —
+// surfaced through the "More" sheet instead of being unreachable on mobile.
+// (Profile is reachable via the header avatar, same as desktop — not repeated here.)
+const MOBILE_MORE_ITEMS = [
+  { label: "Roadmap", href: "/roadmap", icon: Map },
+  { label: "People", href: "/people", icon: Users2 },
 ]
 
 /** Build a clean breadcrumb from the path, dropping UUID / numeric id segments. */
@@ -64,13 +77,31 @@ export default function DashboardLayout({
   const pathname = usePathname()
   const router = useRouter()
   const user = useAuthStore((state) => state.user)
+  const token = useAuthStore((state) => state.token)
+  const refreshTokenValue = useAuthStore((state) => state.refreshToken)
   const sessionId = useAuthStore((state) => state.sessionId)
   const clearAuth = useAuthStore((state) => state.clearAuth)
+  const setAuth = useAuthStore((state) => state.setAuth)
   const role = user?.role
 
   const collapsed = useUIStore((state) => state.sidebarCollapsed)
   const toggleSidebar = useUIStore((state) => state.toggleSidebar)
   const focusMode = useUIStore((state) => state.focusMode)
+  const [moreOpen, setMoreOpen] = useState(false)
+
+  // Never leave the "More" sheet open across a navigation.
+  useEffect(() => { setMoreOpen(false) }, [pathname])
+
+  // useAuthStore reads localStorage synchronously at store-creation time, so
+  // the server (no window/localStorage) always renders as a guest while the
+  // client's very first paint already knows the real logged-in state — a
+  // hydration mismatch (React #418) for any UI that branches on `user`.
+  // Gating those branches behind `mounted` (false on both the server render
+  // and the client's first hydration pass, flipped true only after mount)
+  // keeps the first paint identical everywhere; the real auth UI appears a
+  // moment later as a normal post-hydration update, not a mismatch.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
 
   // Activity heartbeat: while logged in and the tab is visible, periodically
   // tell the backend "still here" (+ which lesson, if any) so admins can see
@@ -89,6 +120,18 @@ export default function DashboardLayout({
       document.removeEventListener("visibilitychange", ping)
     }
   }, [sessionId])
+
+  // Refresh the profile once per session so learning_track_valid reflects any
+  // admin-side deletion that happened after this login (localStorage's cached
+  // copy could otherwise say "valid" forever). Skips guests and re-checks are
+  // cheap — this is a single GET, not a poll.
+  useEffect(() => {
+    if (!token) return
+    authService.getProfile().then((profile) => {
+      if (profile) setAuth(token, refreshTokenValue || "", profile)
+    }).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token])
 
   const handleLogout = () => {
     if (sessionId) activityService.endSession(sessionId)
@@ -114,12 +157,9 @@ export default function DashboardLayout({
           collapsed ? "w-20" : "w-72"
         }`}
       >
-        <Link href="/" className={`mb-stack-lg flex items-center gap-3 ${collapsed ? "px-0 justify-center" : "px-6"}`}>
-          <Brain className="text-primary w-8 h-8 shrink-0" />
-          {!collapsed && (
-            <h1 className="font-display-lg text-title-md font-bold text-primary whitespace-nowrap">Praxis924</h1>
-          )}
-        </Link>
+        <div className={`mb-stack-lg flex items-center ${collapsed ? "justify-center px-0" : "px-6"}`}>
+          <BrandLogo hideText={collapsed} />
+        </div>
         <div className="flex flex-col gap-1 flex-1">
           {SIDEBAR_ITEMS.map((item) => {
             const isActive = pathname === item.href
@@ -142,7 +182,7 @@ export default function DashboardLayout({
               </Link>
             )
           })}
-          {role === "admin" && (
+          {mounted && role === "admin" && (
             <Link
               href="/admin"
               title={collapsed ? "Admin Console" : undefined}
@@ -155,41 +195,9 @@ export default function DashboardLayout({
             </Link>
           )}
         </div>
-        {user ? (
-          /* Logged-in user panel */
-          <div className={`mt-auto py-4 mx-2 rounded-xl bg-[#26332c]/30 border border-[#3a4a40]/20 ${collapsed ? "px-2" : "px-4"}`}>
-            <Link
-              href="/profile"
-              title={collapsed ? "Profile" : undefined}
-              className={`flex items-center gap-3 rounded-lg -mx-1 px-1 py-1 hover:bg-[#233029] transition-colors ${collapsed ? "justify-center" : ""}`}
-            >
-              <div className="w-10 h-10 rounded-full bg-[#115e4a]/20 flex items-center justify-center border border-primary/20 shrink-0 overflow-hidden">
-                {user.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={user.avatar_url} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  <User className="w-5 h-5 text-primary" />
-                )}
-              </div>
-              {!collapsed && (
-                <div className="min-w-0 flex-1">
-                  <p className="font-title-md text-body-base text-on-surface font-bold leading-tight truncate">
-                    {user.full_name || "Learner"}
-                  </p>
-                  <p className="font-body-sm text-on-surface-variant capitalize">{role || "user"}</p>
-                </div>
-              )}
-            </Link>
-            <button
-              onClick={handleLogout}
-              title="Sign out"
-              className="mt-3 w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-on-surface-variant hover:text-red-300 hover:bg-red-500/10 transition-colors"
-            >
-              <LogOut className="w-4 h-4 shrink-0" /> {!collapsed && "Sign out"}
-            </button>
-          </div>
-        ) : (
-          /* Guest panel — prompt to sign in */
+        {/* Profile + sign-out live only in the header now (was duplicated
+            here before). Guests still get a sign-up nudge at the bottom. */}
+        {mounted && !user && (
           <div className={`mt-auto py-4 mx-2 rounded-xl bg-primary/5 border border-primary/20 ${collapsed ? "px-2" : "px-4"}`}>
             {!collapsed && (
               <p className="text-xs text-on-surface-variant mb-3 leading-relaxed">
@@ -230,7 +238,64 @@ export default function DashboardLayout({
             </Link>
           )
         })}
+        {/* Everything not in the 4 core slots (Roadmap, People, Profile, Admin,
+            Sign out) lives behind this — otherwise those pages are completely
+            unreachable on mobile. */}
+        <button
+          onClick={() => setMoreOpen(true)}
+          className={`flex flex-col items-center gap-0.5 ${
+            moreOpen || MOBILE_MORE_ITEMS.some((i) => i.href === pathname) || pathname === "/admin"
+              ? "text-[#10e0a0]"
+              : "text-on-surface-variant"
+          }`}
+        >
+          <MoreHorizontal className="w-5 h-5" />
+          <span className="text-[10px]">More</span>
+        </button>
       </nav>
+
+      {/* "More" bottom sheet (mobile only) */}
+      {moreOpen && (
+        <div className="md:hidden fixed inset-0 z-[60] flex items-end">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMoreOpen(false)} />
+          <div className="relative w-full bg-[#18221d] border-t border-[#3a4a40]/20 rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 animate-slide-in-up">
+            <div className="w-10 h-1 rounded-full bg-[#3a4a40]/50 mx-auto mb-2" />
+            <div className="flex items-center justify-between px-5 pb-2">
+              <span className="text-sm font-bold text-on-surface">More</span>
+              <button onClick={() => setMoreOpen(false)} aria-label="Close" className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029]">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="px-2 pb-2">
+              {MOBILE_MORE_ITEMS.map((item) => {
+                const isActive = pathname === item.href
+                const Icon = item.icon
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-center gap-3 rounded-lg px-4 py-3 ${
+                      isActive ? "bg-[#115e4a] text-[#5eead4] font-bold" : "text-on-surface-variant hover:bg-[#233029]"
+                    }`}
+                  >
+                    <Icon className="w-5 h-5" /> {item.label}
+                  </Link>
+                )
+              })}
+              {/* Sign out lives only in the header (mobile included) — not
+                  repeated here, matching the admin console's "More" sheet. */}
+              {role === "admin" && (
+                <Link
+                  href="/admin"
+                  className="flex items-center gap-3 rounded-lg px-4 py-3 border border-primary/20 text-[#5eead4] hover:bg-[#233029] mt-1"
+                >
+                  <ShieldCheck className="w-5 h-5" /> Admin Console
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Content Area */}
       <div className={`min-h-screen flex flex-col pb-20 md:pb-0 transition-[margin] duration-200 ${collapsed ? "md:ml-20" : "md:ml-72"}`}>
@@ -244,13 +309,17 @@ export default function DashboardLayout({
             >
               {collapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
             </button>
-            <Brain className="text-primary w-6 h-6 md:hidden" />
+            <div className="md:hidden">
+              <BrandLogo size="sm" hideText />
+            </div>
             <h2 className="font-headline-lg text-title-md text-on-surface truncate max-w-[60vw]">
               {pageTitle(pathname)}
             </h2>
           </div>
+          {/* mounted-gated: renders nothing until after hydration so the
+              server's guest-only first paint always matches the client's. */}
           <div className="flex items-center gap-3">
-            {user ? (
+            {mounted && (user ? (
               <>
                 <NotificationBell />
                 <Link
@@ -281,7 +350,7 @@ export default function DashboardLayout({
               >
                 Sign up free
               </Link>
-            )}
+            ))}
           </div>
         </header>
 
@@ -295,6 +364,7 @@ export default function DashboardLayout({
           {children}
         </main>
       </div>
+      <TrackReselectModal />
     </div>
   )
 }

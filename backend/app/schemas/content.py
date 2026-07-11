@@ -384,21 +384,6 @@ class ContentLearnerOut(ContentSummaryOut):
     citations: List[CitationOut] = []
 
 
-# ------------------------------- Tutor --------------------------------
-class TutorMessage(BaseModel):
-    """One prior turn in the lesson-tutor conversation."""
-    role: str  # "user" | "assistant"
-    content: str
-
-
-class TutorRequest(BaseModel):
-    query: str = Field(..., min_length=1)
-    history: List[TutorMessage] = []
-
-
-class TutorResponse(BaseModel):
-    answer: str
-
 
 # --------------------------- Coding challenge -------------------------
 class ChallengeSummaryOut(BaseModel):

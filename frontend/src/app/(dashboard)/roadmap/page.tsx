@@ -164,7 +164,7 @@ export default function RoadmapPage() {
   return (
     <div className="space-y-6 relative pb-20">
       {/* Action Header */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <h3 className="font-title-md text-[#eaf2ed] font-semibold text-lg">Curriculum Progress</h3>
         <div className="flex items-center gap-2">
           <button
@@ -402,9 +402,10 @@ export default function RoadmapPage() {
         </div>
       )}
 
-      {/* Floating AI Chat */}
+      {/* Floating AI Chat — pushed above the mobile bottom-nav bar (h-16) on
+          small screens; desktop keeps the original bottom-10 offset. */}
       <button
-        className="fixed bottom-10 right-10 w-16 h-16 bg-primary rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.4)] flex items-center justify-center text-[#04261b] z-50 hover:scale-110 active:scale-90 transition-transform group border border-primary/20"
+        className="fixed bottom-24 right-6 md:bottom-10 md:right-10 w-14 h-14 md:w-16 md:h-16 bg-primary rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.4)] flex items-center justify-center text-[#04261b] z-50 hover:scale-110 active:scale-90 transition-transform group border border-primary/20"
         onClick={() => router.push("/chat")}
       >
         <MessageSquare className="w-6 h-6 fill-current" />

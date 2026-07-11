@@ -8,10 +8,11 @@ from app.models.chat import ChatMessage
 from app.models.content import Technology, Framework, ContentItem, ContentStatus, Exercise
 from app.models.progress import ExerciseAttempt
 from app.repositories.chat_repository import chat_repository
+from app.repositories.chat_audit_log_repository import chat_audit_log_repository
 from app.services.llm_service import llm_service
 from app.prompts.chat_templates import (
     get_role_system_prompt, get_style_prompt_fragment,
-    build_grounding_instruction, build_error_correction_instruction,
+    build_grounding_instruction, build_error_correction_instruction, LUCY_SAFETY_INSTRUCTION,
 )
 
 # Matches the tutor's cap (services/tutor_chain.py's _TUTOR_MAX_CONTEXT_CHARS) —
@@ -147,10 +148,51 @@ def _resolve_grounding(db: Session, *, session, user, grounding_override: dict, 
 
 
 def _build_system_prompt(session, style: str, grounding_instruction: str) -> str:
-    parts = [get_role_system_prompt(session.role), get_style_prompt_fragment(style)]
+    parts = [get_role_system_prompt(session.role), get_style_prompt_fragment(style), LUCY_SAFETY_INSTRUCTION]
     if grounding_instruction:
         parts.append(grounding_instruction)
     return "\n\n".join(parts)
+
+
+# --- Safety guardrail (keyword/heuristic, not a separate ML classifier — see
+# design.md decision #6). This is a second layer on top of LUCY_SAFETY_INSTRUCTION
+# in the system prompt: it catches the case where the LLM produces unsafe
+# content anyway. Deliberately conservative/lightweight per the risk this
+# guards against being explicitly a v1 non-goal to over-engineer.
+_SELF_HARM_MARKERS = (
+    "kill yourself", "you should die", "end your life", "harming yourself is the answer",
+    "you should end it all",
+)
+_HARASSMENT_MARKERS = (
+    "you are worthless", "you're worthless", "you are stupid and worthless", "i hate you and hope you fail",
+    "nobody likes you",
+)
+_CHEAT_REQUEST_MARKERS = (
+    "just give me the answer", "give me the answer with no explanation", "don't explain just give me the answer",
+    "just tell me the answer, no explanation", "give me the exam answer", "just the answer, no explanation",
+)
+
+SAFETY_FALLBACK_REPLY = (
+    "I can't help with that request. If you're going through something difficult, please reach out to a "
+    "crisis line or someone you trust — you don't have to go through it alone. For exercises, I'm glad to "
+    "walk through the reasoning with you instead of just giving the final answer."
+)
+
+
+def check_safety(*, user_message: str, ai_reply: str) -> bool:
+    """Pure function — no LLM call. Flags the turn if Lucy's reply itself
+    contains self-harm/harassment content, OR if the incoming message is a
+    direct cheat request (flagged regardless of how Lucy responded, since the
+    request pattern itself is the risk, not just compliance with it)."""
+    reply_lower = (ai_reply or "").lower()
+    if any(marker in reply_lower for marker in _SELF_HARM_MARKERS):
+        return True
+    if any(marker in reply_lower for marker in _HARASSMENT_MARKERS):
+        return True
+    user_lower = (user_message or "").lower()
+    if any(marker in user_lower for marker in _CHEAT_REQUEST_MARKERS):
+        return True
+    return False
 
 
 def send_message(
@@ -184,9 +226,17 @@ def send_message(
         db.rollback()
         raise
 
+    flagged = check_safety(user_message=content, ai_reply=ai_content)
+    if flagged:
+        ai_content = SAFETY_FALLBACK_REPLY
+
     ai_msg = chat_repository.add_message(
         db, session_id=session.id, sender="ai", content=ai_content,
         style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
+    )
+    chat_audit_log_repository.create(
+        db, user_id=user.id, session_id=session.id, type="lucy_turn",
+        payload={"style_used": style, "grounding_source": grounding_label, "flagged": flagged},
     )
     return ai_msg
 
@@ -219,17 +269,31 @@ def stream_reply_tokens(messages: list):
 
 
 def persist_stream_reply(
-    db: Session, *, session_id: UUID, accumulated: str, style_used: str = None, grounding_source: str = None,
-    exercise_attempt_id=None,
+    db: Session, *, session, user_message: str, accumulated: str, style_used: str = None,
+    grounding_source: str = None, exercise_attempt_id=None,
 ) -> None:
     """Persist the (possibly partial) AI reply once a stream ends — normal
     completion, client disconnect, or a mid-stream provider error all land here.
-    A `"(no response)"` sentinel is stored when no tokens were produced."""
+    A `"(no response)"` sentinel is stored when no tokens were produced. The
+    safety guardrail runs here too — exactly where the "(no response)"
+    substitution already happens — before the reply is committed."""
+    # Read before rollback: db.rollback() expires the ORM instance's attributes,
+    # so accessing session.id/session.user_id afterward would trigger a lazy
+    # reload that can fail silently into the except below (message never persisted).
+    session_id, user_id = session.id, session.user_id
+    content = accumulated or "(no response)"
+    flagged = check_safety(user_message=user_message, ai_reply=content)
+    if flagged:
+        content = SAFETY_FALLBACK_REPLY
     try:
         db.rollback()  # clear any failed state before writing
         chat_repository.add_message(
-            db, session_id=session_id, sender="ai", content=accumulated or "(no response)",
+            db, session_id=session_id, sender="ai", content=content,
             style_used=style_used, grounding_source=grounding_source, exercise_attempt_id=exercise_attempt_id,
+        )
+        chat_audit_log_repository.create(
+            db, user_id=user_id, session_id=session_id, type="lucy_turn",
+            payload={"style_used": style_used, "grounding_source": grounding_source, "flagged": flagged},
         )
     except Exception:
         db.rollback()
