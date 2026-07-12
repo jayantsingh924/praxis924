@@ -48,4 +48,5 @@ the folder whose question it answers:
 - **plans/** — [aws-ec2-deployment-plan.md](plans/aws-ec2-deployment-plan.md)
 - **ops/** — [production-deployment.md](ops/production-deployment.md),
   [sre-troubleshooting-playbook.md](ops/sre-troubleshooting-playbook.md),
-  [migration.md](ops/migration.md), [nginx/praxis924.conf](ops/nginx/praxis924.conf)
+  [migration.md](ops/migration.md), [nginx/praxis924.conf](ops/nginx/praxis924.conf),
+  [ci-cd-ghcr-offloading.md](ops/ci-cd-ghcr-offloading.md)
