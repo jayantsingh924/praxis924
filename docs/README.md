@@ -28,10 +28,13 @@ the folder whose question it answers:
 - Spec-driven change proposals (OpenSpec: proposal → design → tasks → delta specs) live in
   `openspec/`, not here — see `CLAUDE.md`'s "Spec-driven changes (OpenSpec)" section. `openspec/`
   is the workflow for *proposing and landing* a change; `docs/` is where the *result* is recorded
-  for long-term reference.
+  for long-term reference. New to OpenSpec? Start with the beginner's guide:
+  [openspec-guide.md](openspec-guide.md).
 
 ## Index
 
+- **[openspec-guide.md](openspec-guide.md)** — beginner's guide to the OpenSpec spec-driven workflow
+  (specs vs changes, the propose → apply → sync → archive loop, delta-spec syntax, a worked example)
 - **architecture/** — [system-architecture.md](architecture/system-architecture.md),
   [architecture-design.md](architecture/architecture-design.md),
   [database-design.md](architecture/database-design.md),

@@ -287,3 +287,42 @@ To move to Hetzner, Hostinger, Oracle Cloud, or another VPS:
 
 The application containers and data format remain unchanged; the migration is
 primarily backup/restore plus DNS switching.
+
+## Move to another AWS account
+
+The "exit plan" above is VPS-agnostic. Moving to a **different AWS account**
+specifically is now scripted on both ends:
+
+- **Off-box backups** — [`scripts/db-backup-s3.sh`](../../scripts/db-backup-s3.sh)
+  runs the local dump and pushes it to S3, and
+  [`scripts/db-restore-s3.sh`](../../scripts/db-restore-s3.sh) pulls the latest
+  dump back on a fresh box. A backup that lives only on the EC2 disk dies with the
+  account, so this off-box copy is what makes an account move safe (it closes the
+  gap Phase 5 warns about). Auth is via an **instance IAM role** — no AWS keys in
+  `.env`. Add the daily cron on the box:
+  ```cron
+  15 2 * * * /opt/praxis924/scripts/db-backup-s3.sh >> /var/log/praxis924-backup-s3.log 2>&1
+  ```
+  and set `BACKUP_S3_BUCKET` (and optionally `AWS_REGION`) in `.env`.
+- **Infra as code** — [`infra/terraform/`](../../infra/terraform/) reproduces the
+  EC2 + data EBS + security group + Elastic IP + S3 backup bucket + IAM role in
+  any account with `terraform apply`, instead of clicking through the console.
+  Crown-jewel resources carry `prevent_destroy`. See its
+  [README](../../infra/terraform/README.md). **This is a skeleton — review
+  `terraform plan` before applying; it has not been battle-tested.**
+
+Procedure:
+
+1. **Old account:** run `scripts/db-backup-s3.sh` and confirm the dump lands in S3.
+2. **New account:** point your AWS credentials at it, edit
+   `infra/terraform/terraform.tfvars` (new `key_name`, your `admin_cidr`, a new
+   globally-unique `backup_bucket_name`), and `terraform apply` with **fresh state**
+   (a new backend key per account). Adopting the existing hand-built box instead of
+   creating a new one? `terraform import` first — see the Terraform README.
+3. **New box:** mount the data EBS, clone the repo, drop `.env` (set
+   `BACKUP_S3_BUCKET` to the `backups_bucket` output), `docker compose up -d --build`.
+4. **Restore:** `scripts/db-restore-s3.sh` — grant the new account cross-account read
+   on the old bucket, or `aws s3 cp` the object across first.
+5. **Cutover:** lower DNS TTL, point the A record at the new Elastic IP, validate
+   (Phase 4), then decommission the old account. Keep the old box read-only until
+   validation completes.
