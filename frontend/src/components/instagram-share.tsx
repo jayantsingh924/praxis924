@@ -250,11 +250,11 @@ const SlideCanvas = ({
             alignItems: "center",
             justifyContent: "center",
             fontWeight: 800,
-            fontSize: 30,
+            fontSize: 34,
             letterSpacing: -1,
           }}
         >
-          IA
+          P
         </div>
         <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: -0.5 }}>Praxis924</span>
       </div>

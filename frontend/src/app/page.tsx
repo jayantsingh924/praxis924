@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { BrandLogo } from "../components/brand-logo"
+import { BlogPreview } from "../components/blog-preview"
 import {
   Zap,
   ArrowRight,
@@ -226,7 +227,7 @@ export default function Home() {
           </div>
 
           <nav className="hidden md:flex gap-8">
-            {[["Platform", "#platform"], ["Curriculum", "#curriculum"], ["Challenges", "#challenges"], ["Pricing", "#pricing"]].map(([label, href]) => (
+            {[["Platform", "#platform"], ["Curriculum", "#curriculum"], ["Challenges", "#challenges"], ["Blog", "/blog"], ["Pricing", "#pricing"]].map(([label, href]) => (
               <a key={label} href={href} className="text-on-surface-variant text-sm font-medium hover:text-primary transition-colors">{label}</a>
             ))}
           </nav>
@@ -243,7 +244,7 @@ export default function Home() {
 
         {mobileMenuOpen && (
           <div className="md:hidden border-t border-outline-variant/10 bg-[#0a100d] px-6 py-6 flex flex-col gap-5">
-            {[["Platform", "#platform"], ["Curriculum", "#curriculum"], ["Challenges", "#challenges"], ["Pricing", "#pricing"]].map(([label, href]) => (
+            {[["Platform", "#platform"], ["Curriculum", "#curriculum"], ["Challenges", "#challenges"], ["Blog", "/blog"], ["Pricing", "#pricing"]].map(([label, href]) => (
               <a key={label} href={href} className="text-on-surface-variant text-sm font-medium hover:text-primary transition-colors" onClick={() => setMobileMenuOpen(false)}>{label}</a>
             ))}
             <div className="flex flex-col gap-3 pt-4 border-t border-outline-variant/10">
@@ -525,6 +526,9 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        {/* ── Build journal preview ───────────────────────────────── */}
+        <BlogPreview />
 
         {/* ── Help us grow ─────────────────────────────────────────── */}
         <section className="py-24 fade-in-up">

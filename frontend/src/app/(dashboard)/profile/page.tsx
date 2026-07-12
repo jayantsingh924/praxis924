@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import {
   User as UserIcon, Camera, Loader2, CheckCircle2, ShieldCheck, ShieldAlert,
-  RotateCcw, Mail, Trophy, ChevronRight, NotebookPen, Bookmark,
+  RotateCcw, Mail, Trophy, NotebookPen, Bookmark,
 } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { authService } from "../../../services/auth-service"
@@ -172,85 +172,186 @@ export default function ProfilePage() {
     }
   }
 
+  const experienceLabel = user?.experience_level
+    ? EXPERIENCE_LABELS[user.experience_level] || user.experience_level
+    : null
+
   return (
-    <div className="max-w-2xl mx-auto space-y-6 pb-16">
-      <h3 className="font-title-md text-[#eaf2ed] font-semibold text-lg">Profile</h3>
-
-      {/* Avatar + identity */}
-      <section className="p-6 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 flex items-center gap-5">
-        <div className="relative shrink-0">
-          <div className="w-20 h-20 rounded-full overflow-hidden border-2 border-primary/30 bg-[#233029] flex items-center justify-center">
-            {user?.avatar_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={user.avatar_url} alt="Profile" className="w-full h-full object-cover" />
-            ) : (
-              <UserIcon className="w-9 h-9 text-primary" />
-            )}
+    <div className="max-w-2xl mx-auto space-y-8 pb-16">
+      {/* ── Hero identity ─────────────────────────────────────────────── */}
+      <section className="relative overflow-hidden p-6 sm:p-8 rounded-3xl border border-[#3a4a40]/20 bg-gradient-to-br from-[#1b2721] to-[#141d18]">
+        {/* soft accent glow, purely decorative */}
+        <div className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
+          <div className="relative shrink-0">
+            <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-primary/30 bg-[#233029] flex items-center justify-center ring-4 ring-primary/5">
+              {user?.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={user.avatar_url} alt="Profile" className="w-full h-full object-cover" />
+              ) : (
+                <UserIcon className="w-10 h-10 text-primary" />
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingAvatar}
+              title="Change photo"
+              className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-primary text-[#04261b] flex items-center justify-center shadow-lg hover:opacity-90 active:scale-95 transition-all disabled:opacity-50"
+            >
+              {uploadingAvatar ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
+            </button>
+            <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleAvatarChange} />
           </div>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploadingAvatar}
-            title="Change photo"
-            className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-primary text-[#04261b] flex items-center justify-center shadow-lg hover:opacity-90 active:scale-95 transition-all disabled:opacity-50"
-          >
-            {uploadingAvatar ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
-          </button>
-          <input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleAvatarChange} />
-        </div>
-        <div className="min-w-0">
-          <p className="font-title-md text-on-surface font-bold text-lg truncate">{user?.full_name || "Learner"}</p>
-          <p className="font-body-sm text-on-surface-variant truncate">{user?.email}</p>
-          {avatarError && <p className="text-xs text-red-400 mt-1">{avatarError}</p>}
 
-          {/* Instagram-style follower/following counts — opens a modal in place */}
-          <div className="flex items-center gap-4 mt-2">
-            <button onClick={() => openModal("followers")} className="text-sm hover:text-primary transition-colors">
-              <strong className="text-on-surface">{followCounts?.followers ?? "—"}</strong>{" "}
-              <span className="text-on-surface-variant">followers</span>
-            </button>
-            <button onClick={() => openModal("following")} className="text-sm hover:text-primary transition-colors">
-              <strong className="text-on-surface">{followCounts?.following ?? "—"}</strong>{" "}
-              <span className="text-on-surface-variant">following</span>
-            </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="font-title-md text-on-surface font-bold text-xl sm:text-2xl truncate">{user?.full_name || "Learner"}</h1>
+
+            {/* email + verification badge */}
+            <div className="flex items-center justify-center sm:justify-start gap-2 mt-1 flex-wrap">
+              <span className="font-body-sm text-on-surface-variant truncate max-w-[16rem]">{user?.email}</span>
+              {user?.email_verified ? (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+                  <ShieldCheck className="w-3 h-3" /> Verified
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-400">
+                  <ShieldAlert className="w-3 h-3" /> Unverified
+                </span>
+              )}
+            </div>
+
+            {experienceLabel && (
+              <span className="inline-block mt-3 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#233029] text-on-surface-variant border border-[#3a4a40]/30">
+                {experienceLabel}
+              </span>
+            )}
+
+            {/* Instagram-style follower/following counts — opens a modal in place */}
+            <div className="flex items-center justify-center sm:justify-start gap-5 mt-4">
+              <button onClick={() => openModal("followers")} className="text-sm hover:text-primary transition-colors">
+                <strong className="text-on-surface">{followCounts?.followers ?? "—"}</strong>{" "}
+                <span className="text-on-surface-variant">followers</span>
+              </button>
+              <span className="w-px h-4 bg-[#3a4a40]/40" />
+              <button onClick={() => openModal("following")} className="text-sm hover:text-primary transition-colors">
+                <strong className="text-on-surface">{followCounts?.following ?? "—"}</strong>{" "}
+                <span className="text-on-surface-variant">following</span>
+              </button>
+            </div>
+
+            {avatarError && <p className="text-xs text-red-400 mt-2">{avatarError}</p>}
           </div>
         </div>
       </section>
 
       {followError && <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{followError}</div>}
 
-      {/* Course progress + achievements live on the public profile page */}
-      {user?.id && (
-        <Link
-          href={`/people/${user.id}`}
-          className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/30 transition-colors"
-        >
-          <span className="flex items-center gap-2 text-sm font-semibold text-on-surface">
-            <Trophy className="w-4 h-4 text-primary" /> View course progress & achievements
-          </span>
-          <ChevronRight className="w-4 h-4 text-on-surface-variant" />
-        </Link>
-      )}
+      {/* ── Your content ──────────────────────────────────────────────── */}
+      <div className="space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant/70 px-1">Your content</p>
+        <div className="grid grid-cols-3 gap-3">
+          {user?.id && (
+            <Link href={`/people/${user.id}`} className="group flex flex-col items-center gap-2 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/40 hover:bg-[#18221d]/80 transition-all">
+              <span className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+                <Trophy className="w-5 h-5 text-primary" />
+              </span>
+              <span className="text-xs font-semibold text-on-surface text-center leading-tight">Achievements</span>
+            </Link>
+          )}
+          <Link href="/notes" className="group flex flex-col items-center gap-2 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/40 hover:bg-[#18221d]/80 transition-all">
+            <span className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+              <NotebookPen className="w-5 h-5 text-primary" />
+            </span>
+            <span className="text-xs font-semibold text-on-surface text-center leading-tight">My Notes</span>
+          </Link>
+          <Link href="/saved" className="group flex flex-col items-center gap-2 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/40 hover:bg-[#18221d]/80 transition-all">
+            <span className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+              <Bookmark className="w-5 h-5 text-primary" />
+            </span>
+            <span className="text-xs font-semibold text-on-surface text-center leading-tight">Saved</span>
+          </Link>
+        </div>
+      </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <Link
-          href="/notes"
-          className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/30 transition-colors"
-        >
-          <span className="flex items-center gap-2 text-sm font-semibold text-on-surface">
-            <NotebookPen className="w-4 h-4 text-primary" /> My Notes
-          </span>
-          <ChevronRight className="w-4 h-4 text-on-surface-variant" />
-        </Link>
-        <Link
-          href="/saved"
-          className="flex items-center justify-between gap-3 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/30 transition-colors"
-        >
-          <span className="flex items-center gap-2 text-sm font-semibold text-on-surface">
-            <Bookmark className="w-4 h-4 text-primary" /> Saved Lessons
-          </span>
-          <ChevronRight className="w-4 h-4 text-on-surface-variant" />
-        </Link>
+      {/* ── Account settings ──────────────────────────────────────────── */}
+      <div className="space-y-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant/70 px-1">Account settings</p>
+        <section className="p-6 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 space-y-4">
+          {error && (
+            <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-400">{error}</div>
+          )}
+          <div>
+            <label className="block font-body-sm text-on-surface-variant mb-2">Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
+            />
+            {emailDirty ? (
+              <p className="text-xs text-amber-400 mt-1.5">
+                Changing your email will mark it unverified — we'll send a new verification link to the new address.
+              </p>
+            ) : user?.email_verified ? (
+              <p className="flex items-center gap-1.5 text-xs text-primary mt-1.5">
+                <ShieldCheck className="w-3.5 h-3.5" /> This email is verified.
+              </p>
+            ) : verifySent ? (
+              <p className="text-xs text-on-surface-variant mt-1.5">
+                Verification link sent to <span className="text-on-surface">{user?.email}</span>. Open the link in your inbox to confirm.
+              </p>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSendVerification}
+                disabled={sendingVerify}
+                className="inline-flex items-center gap-2 text-xs font-bold text-primary hover:underline mt-2 disabled:opacity-50"
+              >
+                {sendingVerify ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
+                {sendingVerify ? "Sending…" : "Send verification email"}
+              </button>
+            )}
+          </div>
+          <div>
+            <label className="block font-body-sm text-on-surface-variant mb-2">Full name</label>
+            <input
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="e.g. Alex Rivera"
+              className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
+            />
+          </div>
+          <div>
+            <label className="block font-body-sm text-on-surface-variant mb-2">Contact number</label>
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="e.g. +91 98765 43210"
+              className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving || !dirty}
+              className="bg-primary text-[#04261b] px-6 py-2.5 rounded-lg font-bold hover:opacity-90 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-2"
+            >
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <CheckCircle2 className="w-4 h-4" /> : null}
+              {saving ? "Saving…" : saved ? "Saved" : "Save changes"}
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/onboarding")}
+              title="Rebuild your personalized roadmap — your answers are pre-filled."
+              className="inline-flex items-center gap-2 text-sm font-semibold text-on-surface-variant hover:text-primary transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" /> Redo onboarding
+            </button>
+          </div>
+        </section>
       </div>
 
       {modal === "followers" && (
@@ -274,113 +375,6 @@ export default function ProfilePage() {
           emptyLabel="Not following anyone yet."
         />
       )}
-
-      {/* Email verification */}
-      <section className="p-6 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 space-y-3">
-        <h4 className="font-body-base text-on-surface font-semibold flex items-center gap-2">
-          <Mail className="w-4 h-4 text-primary" /> Email verification
-        </h4>
-        {user?.email_verified ? (
-          <p className="flex items-center gap-2 text-sm text-primary">
-            <ShieldCheck className="w-4 h-4" /> Your email is verified.
-          </p>
-        ) : (
-          <>
-            <p className="flex items-center gap-2 text-sm text-amber-400">
-              <ShieldAlert className="w-4 h-4" /> Your email is not verified yet.
-            </p>
-            {verifySent ? (
-              <p className="text-sm text-on-surface-variant">
-                Verification link sent to <span className="text-on-surface">{user?.email}</span>. Check your inbox and open the link to confirm.
-              </p>
-            ) : (
-              <button
-                type="button"
-                onClick={handleSendVerification}
-                disabled={sendingVerify}
-                className="inline-flex items-center gap-2 border border-primary/40 text-primary px-4 py-2 rounded-lg text-sm font-bold hover:bg-primary/10 transition-colors active:scale-95 disabled:opacity-50"
-              >
-                {sendingVerify ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />}
-                {sendingVerify ? "Sending…" : "Send verification email"}
-              </button>
-            )}
-          </>
-        )}
-      </section>
-
-      {/* Editable details */}
-      <section className="p-6 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 space-y-4">
-        <h4 className="font-body-base text-on-surface font-semibold">Details</h4>
-        {error && (
-          <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-400">{error}</div>
-        )}
-        <div>
-          <label className="block font-body-sm text-on-surface-variant mb-2">Email</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
-          />
-          {emailDirty && (
-            <p className="text-xs text-amber-400 mt-1.5">
-              Changing your email will mark it unverified — we'll send a new verification link to the new address.
-            </p>
-          )}
-        </div>
-        <div>
-          <label className="block font-body-sm text-on-surface-variant mb-2">Full name</label>
-          <input
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder="e.g. Alex Rivera"
-            className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
-          />
-        </div>
-        <div>
-          <label className="block font-body-sm text-on-surface-variant mb-2">Contact number</label>
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="e.g. +91 98765 43210"
-            className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
-          />
-        </div>
-        {user?.experience_level && (
-          <p className="text-xs text-on-surface-variant">
-            Experience: <span className="text-on-surface">{EXPERIENCE_LABELS[user.experience_level] || user.experience_level}</span> — change this by redoing onboarding.
-          </p>
-        )}
-        <div className="flex items-center gap-3 pt-2">
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving || !dirty}
-            className="bg-primary text-[#04261b] px-6 py-2.5 rounded-lg font-bold hover:opacity-90 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-2"
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <CheckCircle2 className="w-4 h-4" /> : null}
-            {saving ? "Saving…" : saved ? "Saved" : "Save changes"}
-          </button>
-        </div>
-      </section>
-
-      {/* Redo onboarding */}
-      <section className="p-6 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 space-y-3">
-        <h4 className="font-body-base text-on-surface font-semibold flex items-center gap-2">
-          <RotateCcw className="w-4 h-4 text-primary" /> Redo onboarding
-        </h4>
-        <p className="text-sm text-on-surface-variant">
-          Changed your goal, track, or timeline? Redo onboarding to rebuild your personalized roadmap. Your answers are pre-filled — nothing is lost.
-        </p>
-        <button
-          type="button"
-          onClick={() => router.push("/onboarding")}
-          className="inline-flex items-center gap-2 border border-primary/40 text-primary px-4 py-2 rounded-lg text-sm font-bold hover:bg-primary/10 transition-colors active:scale-95"
-        >
-          <RotateCcw className="w-4 h-4" /> Redo onboarding
-        </button>
-      </section>
     </div>
   )
 }

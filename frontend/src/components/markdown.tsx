@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import ReactMarkdown from "react-markdown"
+import remarkGfm from "remark-gfm"
 import { Check, Copy, Sparkles, ChevronUp, Info, TriangleAlert, Lightbulb, Zap } from "lucide-react"
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter"
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism"
@@ -90,8 +91,10 @@ const LANG_ALIASES: Record<string, string> = {
   sh: "bash", shell: "bash", zsh: "bash", yml: "yaml", "": "text", code: "text",
 }
 
-/** Fenced code block with a language header, copy button, syntax highlighting + line numbers. */
-function CodeBlock({ className, children }: { className?: string; children: React.ReactNode }) {
+/** Fenced code block with a language header, copy button, syntax highlighting + line numbers.
+ * `explainable` gates the AI "Explain code" footer (needs an authed backend) — off on
+ * public pages like the blog, where an anonymous visitor can't call the endpoint. */
+function CodeBlock({ className, children, explainable = true }: { className?: string; children: React.ReactNode; explainable?: boolean }) {
   const [copied, setCopied] = useState(false)
   const [explaining, setExplaining] = useState(false)
   const [explanation, setExplanation] = useState("")
@@ -173,6 +176,7 @@ function CodeBlock({ className, children }: { className?: string; children: Reac
       </SyntaxHighlighter>
 
       {/* Explain footer */}
+      {explainable && (
       <div className="flex items-center justify-between px-3 py-2 border-t border-[#3a4a40]/30 bg-[#131c17] text-xs">
         <button
           onClick={explain}
@@ -189,9 +193,10 @@ function CodeBlock({ className, children }: { className?: string; children: Reac
         </button>
         <span className="text-[10px] uppercase tracking-widest text-on-surface-variant/30">Powered by AI</span>
       </div>
+      )}
 
       {/* Explanation panel */}
-      {showExplanation && (
+      {explainable && showExplanation && (
         <div className="border-t border-[#3a4a40]/30 px-4 py-3 bg-[#0a1410]">
           {explaining && !explanation ? (
             <p className="text-sm text-on-surface-variant/50 animate-pulse">Generating explanation…</p>
@@ -206,10 +211,34 @@ function CodeBlock({ className, children }: { className?: string; children: Reac
   )
 }
 
-export function Markdown({ children }: { children: string }) {
+export interface GlossaryEntry {
+  term: string
+  definition: string
+}
+
+export function Markdown({
+  children, glossary, glossaryHighlight, explainable = true,
+}: {
+  children: string
+  /** The lesson's full glossary (term -> definition). */
+  glossary?: GlossaryEntry[]
+  /** Lowercased term set: which of `glossary`'s terms should get an info badge
+   * in THIS render (typically just the section where each term first appears —
+   * computed once per lesson by the caller, not tracked via render-time state). */
+  glossaryHighlight?: Set<string>
+  /** Show the AI "Explain code" affordance on code blocks. Off for public pages
+   * (e.g. the blog) where an anonymous reader can't reach the backend. */
+  explainable?: boolean
+}) {
+  const glossaryMap =
+    glossary && glossary.length > 0
+      ? new Map(glossary.map((g) => [g.term.trim().toLowerCase(), g.definition]))
+      : null
+
   return (
     <div className="text-[15px] leading-7 text-on-surface space-y-4">
       <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
         components={{
           h1: (p) => <h1 className="text-xl font-bold text-on-surface mt-6 mb-3" {...p} />,
           h2: (p) => <h2 className="text-lg font-bold text-on-surface mt-6 mb-3" {...p} />,
@@ -218,7 +247,24 @@ export function Markdown({ children }: { children: string }) {
           ul: (p) => <ul className="list-disc pl-5 space-y-1.5 text-on-surface-variant marker:text-primary/50" {...p} />,
           ol: (p) => <ol className="list-decimal pl-5 space-y-1.5 text-on-surface-variant marker:text-primary/50 marker:font-semibold" {...p} />,
           li: (p) => <li className="leading-7 pl-1" {...p} />,
-          strong: (p) => <strong className="text-on-surface font-semibold" {...p} />,
+          strong: (p) => {
+            const key = nodeToText(p.children).trim().toLowerCase()
+            const definition = glossaryHighlight?.has(key) ? glossaryMap?.get(key) : null
+            if (definition) {
+              return (
+                <strong className="text-on-surface font-semibold">
+                  {p.children}
+                  <span
+                    className="inline-flex items-center justify-center w-3.5 h-3.5 ml-1 rounded-full bg-primary/15 text-primary align-[2px] cursor-help hover:bg-primary/25 transition-colors"
+                    title={definition}
+                  >
+                    <Info className="w-2.5 h-2.5" />
+                  </span>
+                </strong>
+              )
+            }
+            return <strong className="text-on-surface font-semibold" {...p} />
+          },
           a: (p) => <a className="text-primary hover:underline" {...p} />,
           blockquote: (p) => {
             const kind = detectCalloutKind(p.children)
@@ -255,7 +301,7 @@ export function Markdown({ children }: { children: string }) {
               if (lang === "mermaid") {
                 return <MermaidDiagram code={String(children).replace(/\n$/, "")} />
               }
-              return <CodeBlock className={className}>{children}</CodeBlock>
+              return <CodeBlock className={className} explainable={explainable}>{children}</CodeBlock>
             }
             return (
               <code className="bg-[#0f1714] px-1.5 py-0.5 rounded text-xs font-mono text-primary break-words" {...rest}>

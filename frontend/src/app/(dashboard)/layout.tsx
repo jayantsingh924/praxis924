@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import {
   LayoutDashboard,
@@ -16,8 +16,6 @@ import {
   CalendarClock,
   Users2,
   Sparkles,
-  MoreHorizontal,
-  X,
 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { useUIStore } from "../../store/use-ui-store"
@@ -31,29 +29,27 @@ import { TrackReselectModal } from "../../components/track-reselect-modal"
 // "last active" / time-spent tracking stays reasonably accurate.
 const HEARTBEAT_INTERVAL_MS = 30_000
 
-// Profile isn't listed here — it's already one click away via the header
-// avatar (desktop and mobile both), so a sidebar entry would just duplicate it.
+// Profile, Progress and People live in the header avatar menu (desktop + mobile
+// both), not here — a sidebar/nav entry would just duplicate the account menu.
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
   { label: "Lucy AI Teacher", href: "/chat", icon: Sparkles },
   { label: "Roadmap", href: "/roadmap", icon: Map },
-  { label: "Progress", href: "/progress", icon: BarChart3 },
-  { label: "People", href: "/people", icon: Users2 },
 ]
 
 const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: LayoutDashboard },
   { label: "Lucy", href: "/chat", icon: Sparkles },
   { label: "Search", href: "/search", icon: Search },
-  { label: "Progress", href: "/progress", icon: BarChart3 }
+  { label: "Roadmap", href: "/roadmap", icon: Map },
 ]
 
-// Everything else from SIDEBAR_ITEMS that doesn't fit the 4-slot bottom bar —
-// surfaced through the "More" sheet instead of being unreachable on mobile.
-// (Profile is reachable via the header avatar, same as desktop — not repeated here.)
-const MOBILE_MORE_ITEMS = [
-  { label: "Roadmap", href: "/roadmap", icon: Map },
+// Account-scoped destinations, surfaced only through the header avatar menu
+// (identical on desktop and mobile). Admin Console is appended for admins.
+const ACCOUNT_MENU_ITEMS = [
+  { label: "Profile", href: "/profile", icon: User },
+  { label: "Progress", href: "/progress", icon: BarChart3 },
   { label: "People", href: "/people", icon: Users2 },
 ]
 
@@ -87,10 +83,28 @@ export default function DashboardLayout({
   const collapsed = useUIStore((state) => state.sidebarCollapsed)
   const toggleSidebar = useUIStore((state) => state.toggleSidebar)
   const focusMode = useUIStore((state) => state.focusMode)
-  const [moreOpen, setMoreOpen] = useState(false)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const accountMenuRef = useRef<HTMLDivElement>(null)
 
-  // Never leave the "More" sheet open across a navigation.
-  useEffect(() => { setMoreOpen(false) }, [pathname])
+  // Never leave the account menu open across a navigation.
+  useEffect(() => { setAccountMenuOpen(false) }, [pathname])
+
+  // Close the account menu on an outside click or Escape.
+  useEffect(() => {
+    if (!accountMenuOpen) return
+    const onPointer = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAccountMenuOpen(false) }
+    document.addEventListener("mousedown", onPointer)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onPointer)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [accountMenuOpen])
 
   // useAuthStore reads localStorage synchronously at store-creation time, so
   // the server (no window/localStorage) always renders as a guest while the
@@ -220,7 +234,9 @@ export default function DashboardLayout({
         )}
       </aside>
 
-      {/* Bottom Navigation for Mobile */}
+      {/* Bottom Navigation for Mobile. Account-scoped pages (Profile, Progress,
+          People, Admin, Sign out) live in the header avatar menu, present on
+          mobile too — so the bar stays at 4 core slots with no "More" sheet. */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#18221d]/80 backdrop-blur-xl border-t border-[#3a4a40]/10 flex items-center justify-around px-4 z-50">
         {MOBILE_NAV_ITEMS.map((item) => {
           const isActive = pathname === item.href
@@ -238,64 +254,7 @@ export default function DashboardLayout({
             </Link>
           )
         })}
-        {/* Everything not in the 4 core slots (Roadmap, People, Profile, Admin,
-            Sign out) lives behind this — otherwise those pages are completely
-            unreachable on mobile. */}
-        <button
-          onClick={() => setMoreOpen(true)}
-          className={`flex flex-col items-center gap-0.5 ${
-            moreOpen || MOBILE_MORE_ITEMS.some((i) => i.href === pathname) || pathname === "/admin"
-              ? "text-[#10e0a0]"
-              : "text-on-surface-variant"
-          }`}
-        >
-          <MoreHorizontal className="w-5 h-5" />
-          <span className="text-[10px]">More</span>
-        </button>
       </nav>
-
-      {/* "More" bottom sheet (mobile only) */}
-      {moreOpen && (
-        <div className="md:hidden fixed inset-0 z-[60] flex items-end">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setMoreOpen(false)} />
-          <div className="relative w-full bg-[#18221d] border-t border-[#3a4a40]/20 rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 animate-slide-in-up">
-            <div className="w-10 h-1 rounded-full bg-[#3a4a40]/50 mx-auto mb-2" />
-            <div className="flex items-center justify-between px-5 pb-2">
-              <span className="text-sm font-bold text-on-surface">More</span>
-              <button onClick={() => setMoreOpen(false)} aria-label="Close" className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029]">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="px-2 pb-2">
-              {MOBILE_MORE_ITEMS.map((item) => {
-                const isActive = pathname === item.href
-                const Icon = item.icon
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`flex items-center gap-3 rounded-lg px-4 py-3 ${
-                      isActive ? "bg-[#115e4a] text-[#5eead4] font-bold" : "text-on-surface-variant hover:bg-[#233029]"
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" /> {item.label}
-                  </Link>
-                )
-              })}
-              {/* Sign out lives only in the header (mobile included) — not
-                  repeated here, matching the admin console's "More" sheet. */}
-              {role === "admin" && (
-                <Link
-                  href="/admin"
-                  className="flex items-center gap-3 rounded-lg px-4 py-3 border border-primary/20 text-[#5eead4] hover:bg-[#233029] mt-1"
-                >
-                  <ShieldCheck className="w-5 h-5" /> Admin Console
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Main Content Area */}
       <div className={`min-h-screen flex flex-col pb-20 md:pb-0 transition-[margin] duration-200 ${collapsed ? "md:ml-20" : "md:ml-72"}`}>
@@ -322,26 +281,69 @@ export default function DashboardLayout({
             {mounted && (user ? (
               <>
                 <NotificationBell />
-                <Link
-                  href="/profile"
-                  title="Profile"
-                  className="w-8 h-8 rounded-full border border-primary/20 p-0.5 flex items-center justify-center bg-surface-container-high overflow-hidden hover:border-primary/50 transition-colors"
-                >
-                  {user.avatar_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={user.avatar_url} alt="" className="w-full h-full object-cover rounded-full" />
-                  ) : (
-                    <User className="w-3.5 h-3.5 text-primary" />
+                <div className="relative" ref={accountMenuRef}>
+                  <button
+                    onClick={() => setAccountMenuOpen((v) => !v)}
+                    title="Account"
+                    aria-haspopup="menu"
+                    aria-expanded={accountMenuOpen}
+                    className={`w-8 h-8 rounded-full border p-0.5 flex items-center justify-center bg-surface-container-high overflow-hidden transition-colors ${
+                      accountMenuOpen ? "border-primary/60" : "border-primary/20 hover:border-primary/50"
+                    }`}
+                  >
+                    {user.avatar_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={user.avatar_url} alt="" className="w-full h-full object-cover rounded-full" />
+                    ) : (
+                      <User className="w-3.5 h-3.5 text-primary" />
+                    )}
+                  </button>
+                  {accountMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 top-full mt-2 w-56 rounded-xl bg-[#18221d] border border-[#3a4a40]/30 shadow-xl py-1.5 z-50 animate-slide-in-up"
+                    >
+                      <div className="px-4 py-2 border-b border-[#3a4a40]/20 mb-1">
+                        <p className="text-sm font-bold text-on-surface truncate">{user.full_name || "Learner"}</p>
+                        <p className="text-xs text-on-surface-variant truncate">{user.email}</p>
+                      </div>
+                      {ACCOUNT_MENU_ITEMS.map((item) => {
+                        const isActive = pathname === item.href
+                        const Icon = item.icon
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            role="menuitem"
+                            className={`flex items-center gap-3 px-4 py-2.5 text-sm ${
+                              isActive ? "text-[#5eead4] font-bold bg-[#115e4a]/40" : "text-on-surface-variant hover:text-on-surface hover:bg-[#233029]"
+                            }`}
+                          >
+                            <Icon className="w-4 h-4 shrink-0" /> {item.label}
+                          </Link>
+                        )
+                      })}
+                      {role === "admin" && (
+                        <Link
+                          href="/admin"
+                          role="menuitem"
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5eead4] hover:bg-[#233029]"
+                        >
+                          <ShieldCheck className="w-4 h-4 shrink-0" /> Admin Console
+                        </Link>
+                      )}
+                      <div className="border-t border-[#3a4a40]/20 mt-1 pt-1">
+                        <button
+                          onClick={handleLogout}
+                          role="menuitem"
+                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-on-surface-variant hover:text-red-300 hover:bg-red-500/10 transition-colors"
+                        >
+                          <LogOut className="w-4 h-4 shrink-0" /> Sign out
+                        </button>
+                      </div>
+                    </div>
                   )}
-                </Link>
-                <button
-                  onClick={handleLogout}
-                  title="Sign out"
-                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs text-on-surface-variant hover:text-red-300 hover:bg-red-500/10 transition-colors"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span className="hidden sm:inline">Sign out</span>
-                </button>
+                </div>
               </>
             ) : (
               <Link

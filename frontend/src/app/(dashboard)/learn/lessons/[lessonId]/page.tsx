@@ -4,7 +4,7 @@
  */
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import {
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   Loader2,
   BookText,
   ChevronDown,
+  Clock,
   Dumbbell,
   Maximize2,
   Minimize2,
@@ -22,6 +23,7 @@ import {
   Lock,
   Lightbulb,
   Sparkles,
+  BadgeCheck,
 } from "lucide-react"
 import { contentService, LearnerLesson } from "../../../../../services/content-service"
 import { SECTION_LABELS, extractError, Citation } from "../../../../../services/admin-service"
@@ -39,6 +41,96 @@ const LEVEL_STYLES: Record<string, string> = {
   basic: "text-emerald-300 bg-emerald-500/10",
   intermediate: "text-amber-300 bg-amber-500/10",
   advanced: "text-rose-300 bg-rose-500/10",
+}
+
+const WORDS_PER_MINUTE = 200
+
+/** Rough word count across the summary + all sections -> "~N min read". Doesn't
+ * bother stripping markdown syntax — close enough for an estimate. */
+function estimateReadMinutes(lesson: LearnerLesson): number {
+  const text = [lesson.summary || "", ...lesson.sections.map((s) => s.content || "")].join(" ")
+  const words = text.trim().split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.round(words / WORDS_PER_MINUTE))
+}
+
+/** For each glossary term, find the FIRST section (in display order) whose raw
+ * markdown bolds it, and return {sectionId -> Set<lowercased term>} for just
+ * that one section — the badge should only ever appear once per lesson. Pure
+ * function computed once per lesson (not render-time state), so it's immune to
+ * React StrictMode's dev-mode double-render. */
+function computeGlossaryHighlights(
+  glossary: LearnerLesson["glossary"], sections: LearnerLesson["sections"],
+): Record<string, Set<string>> {
+  const remaining = new Set((glossary || []).map((g) => g.term.trim().toLowerCase()))
+  const bySection: Record<string, Set<string>> = {}
+  const boldRegex = /\*\*(.+?)\*\*/g
+  for (const s of sections) {
+    const found = new Set<string>()
+    let m: RegExpExecArray | null
+    boldRegex.lastIndex = 0
+    while ((m = boldRegex.exec(s.content || "")) !== null) {
+      const key = m[1].trim().toLowerCase()
+      if (remaining.has(key)) {
+        found.add(key)
+        remaining.delete(key)
+      }
+    }
+    bySection[s.id] = found
+  }
+  return bySection
+}
+
+/** Isolated so its scroll-driven state updates re-render ONLY this slim bar,
+ * never the page around it (which holds the actual lesson content — code
+ * blocks, Mermaid diagrams, discussion thread). Listens to whichever element
+ * is actually scrolling: `containerRef` on desktop (the split-pane has its
+ * own `overflow-y-auto`), or the window on mobile (that pane has no internal
+ * scroll there) — rAF-throttled either way so a scroll doesn't cause more
+ * than one layout read + state update per frame. */
+function ReadingProgressBar({
+  containerRef, articleRef,
+}: {
+  containerRef: React.RefObject<HTMLDivElement | null>
+  articleRef: React.RefObject<HTMLDivElement | null>
+}) {
+  const [progress, setProgress] = useState(0)
+  const rafPending = useRef(false)
+
+  useEffect(() => {
+    const compute = () => {
+      if (rafPending.current) return
+      rafPending.current = true
+      requestAnimationFrame(() => {
+        rafPending.current = false
+        const el = articleRef.current
+        if (!el) return
+        const rect = el.getBoundingClientRect()
+        const total = rect.height - window.innerHeight
+        const scrolled = -rect.top
+        setProgress(total > 0 ? Math.min(100, Math.max(0, (scrolled / total) * 100)) : 0)
+      })
+    }
+    const container = containerRef.current
+    window.addEventListener("scroll", compute, { passive: true })
+    window.addEventListener("resize", compute)
+    container?.addEventListener("scroll", compute, { passive: true })
+    compute()
+    return () => {
+      window.removeEventListener("scroll", compute)
+      window.removeEventListener("resize", compute)
+      container?.removeEventListener("scroll", compute)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return (
+    <div className="h-1 w-full rounded-full bg-[#233029] overflow-hidden">
+      <div
+        className="h-full rounded-full bg-gradient-to-r from-primary to-[#10c98c] transition-[width] duration-150 ease-out"
+        style={{ width: `${progress}%` }}
+      />
+    </div>
+  )
 }
 
 export default function LessonViewerPage() {
@@ -96,15 +188,13 @@ export default function LessonViewerPage() {
     return () => setActiveLessonId(null)
   }, [lessonId, setActiveLessonId])
 
-  // Reading progress for the slim top bar (tracks the study-guide scroll container).
+  // Reading progress for the slim top bar. The %-complete STATE lives in its
+  // own isolated <ReadingProgressBar> component (see below), not here — if it
+  // lived in this page's state, every scroll-driven update would re-render
+  // this WHOLE page (all sections, every CodeBlock/MermaidDiagram instance),
+  // which is exactly what made scrolling feel janky/laggy.
   const readRef = useRef<HTMLDivElement>(null)
-  const [readProgress, setReadProgress] = useState(0)
-  const onReadScroll = () => {
-    const el = readRef.current
-    if (!el) return
-    const max = el.scrollHeight - el.clientHeight
-    setReadProgress(max > 0 ? Math.min(100, (el.scrollTop / max) * 100) : 0)
-  }
+  const articleRef = useRef<HTMLDivElement>(null)
 
   // Instagram carousel share modal.
   const [sharing, setSharing] = useState(false)
@@ -126,6 +216,12 @@ export default function LessonViewerPage() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [lessonId])
+
+  const glossaryHighlights = useMemo(
+    () => (lesson ? computeGlossaryHighlights(lesson.glossary, lesson.sections) : {}),
+    [lesson],
+  )
+  const readMinutes = useMemo(() => (lesson ? estimateReadMinutes(lesson) : 0), [lesson])
 
   if (loading) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
   if (!lesson) return <p className="text-red-400 text-sm">{error || "Lesson not found"}</p>
@@ -180,19 +276,15 @@ export default function LessonViewerPage() {
           own internal horizontal scroll. min-w-0 lets the column shrink inside the flex row. */}
       <div
         ref={readRef}
-        onScroll={onReadScroll}
         className={focusMode ? "w-full min-w-0" : "w-full min-w-0 lg:flex-1 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto overflow-x-hidden"}
       >
-        {/* Reading measure: hugs the chapters rail when it's open (no dead gap), widens + centres when collapsed. */}
+        {/* Reading measure: fills the available width rather than capping to a
+            fixed narrow measure — hugs the chapters rail when it's open (no
+            dead gap), widens + centres when collapsed. */}
         <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl lg:px-2" : "mx-auto max-w-[96rem] lg:px-8"}`}>
           {/* Sticky top bar: reading progress + actions */}
           <div className="sticky top-0 z-20 -mt-1 pt-1 bg-[#0f1714]/85 backdrop-blur-md">
-            <div className="h-1 w-full rounded-full bg-[#233029] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-primary to-[#10c98c] transition-[width] duration-150 ease-out"
-                style={{ width: `${readProgress}%` }}
-              />
-            </div>
+            <ReadingProgressBar containerRef={readRef} articleRef={articleRef} />
             {/* flex-nowrap + overflow-x-auto: on narrow phones the two control
                 groups don't fit one row — scroll horizontally instead of
                 clipping or wrapping mid-toolbar. */}
@@ -248,64 +340,79 @@ export default function LessonViewerPage() {
             </div>
           </div>
 
-          {/* Lesson header */}
-          <div>
-            <div className="flex items-center gap-2">
-              <span className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded ${LEVEL_STYLES[lesson.level] || ""}`}>{lesson.level}</span>
-              {lesson.topic && <span className="text-xs text-on-surface-variant">{lesson.topic}</span>}
+          <div ref={articleRef} className="space-y-8">
+            {/* Lesson header */}
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded ${LEVEL_STYLES[lesson.level] || ""}`}>{lesson.level}</span>
+                {lesson.topic && <span className="text-xs text-on-surface-variant">{lesson.topic}</span>}
+                <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
+                  <Clock className="w-3.5 h-3.5" /> ~{readMinutes} min read
+                </span>
+              </div>
+              <h1 className="text-3xl font-extrabold mt-2 tracking-tight bg-gradient-to-r from-[#10e0a0] via-[#5eead4] to-[#10c98c] bg-clip-text text-transparent animate-gradient-x bg-[length:200%_auto]">{lesson.title}</h1>
+              {lesson.summary && <p className="text-on-surface-variant mt-2 leading-7">{lesson.summary}</p>}
             </div>
-            <h1 className="text-3xl font-extrabold mt-2 tracking-tight bg-gradient-to-r from-[#10e0a0] via-[#5eead4] to-[#10c98c] bg-clip-text text-transparent animate-gradient-x bg-[length:200%_auto]">{lesson.title}</h1>
-            {lesson.summary && <p className="text-on-surface-variant mt-2 leading-7">{lesson.summary}</p>}
-          </div>
 
-          {/* Sections — clean article flow (no heavy card chrome, comfortable rhythm) */}
-          <div className="space-y-8">
-            {lesson.sections.map((s, i) => (
-              <section key={s.id} style={{ animationDelay: `${i * 80}ms` }} className={`animate-rise ${i > 0 ? "pt-8 border-t border-[#3a4a40]/15" : ""}`}>
-                <div className="flex items-center justify-between gap-2 mb-4">
-                  <h2 className="text-xl font-bold text-primary flex items-center gap-2.5">
-                    <span className="h-5 w-1 rounded-full bg-gradient-to-b from-[#10e0a0] to-[#10c98c]" />
-                    {SECTION_LABELS[s.section_type] || s.section_type}
-                  </h2>
-                  {!focusMode && token && (
-                    <button
-                      onClick={() => setSuggestSectionId(s.id)}
-                      title="Suggest an edit to this section"
-                      className="shrink-0 inline-flex items-center gap-1 text-[11px] text-on-surface-variant hover:text-primary transition-colors"
-                    >
-                      <Lightbulb className="w-3.5 h-3.5" /> Suggest an edit
-                    </button>
+            {/* Sections — clean article flow (no heavy card chrome, comfortable rhythm) */}
+            <div className="space-y-8">
+              {lesson.sections.map((s, i) => (
+                <section key={s.id} style={{ animationDelay: `${i * 80}ms` }} className={`animate-rise ${i > 0 ? "pt-8 border-t border-[#3a4a40]/15" : ""}`}>
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <h2 className="text-xl font-bold text-primary flex items-center gap-2.5">
+                      <span className="h-5 w-1 rounded-full bg-gradient-to-b from-[#10e0a0] to-[#10c98c]" />
+                      {SECTION_LABELS[s.section_type] || s.section_type}
+                    </h2>
+                    {!focusMode && token && (
+                      <button
+                        onClick={() => setSuggestSectionId(s.id)}
+                        title="Suggest an edit to this section"
+                        className="shrink-0 inline-flex items-center gap-1 text-[11px] text-on-surface-variant hover:text-primary transition-colors"
+                      >
+                        <Lightbulb className="w-3.5 h-3.5" /> Suggest an edit
+                      </button>
+                    )}
+                  </div>
+                  {s.section_type === "key_principles" ? (
+                    <PrincipleCards
+                      content={s.content || ""}
+                      glossary={lesson.glossary}
+                      glossaryHighlight={glossaryHighlights[s.id]}
+                    />
+                  ) : (
+                    <Markdown glossary={lesson.glossary} glossaryHighlight={glossaryHighlights[s.id]}>
+                      {s.content || ""}
+                    </Markdown>
                   )}
-                </div>
-                <Markdown>{s.content || ""}</Markdown>
+                </section>
+              ))}
+            </div>
+
+            {/* Practice — opens the focused full-screen workspace (quiz + Monaco + AI grader) */}
+            {!focusMode && (
+              <PracticeCallout lessonId={lessonId} exerciseCount={exerciseCount} loggedIn={!!token} />
+            )}
+
+            {/* Sources — RAG citations, shown as a closing reference section */}
+            {!focusMode && citationCount > 0 && (
+              <section className="bg-[#18221d] border border-[#3a4a40]/20 rounded-2xl p-6">
+                <h2 className="text-lg font-bold text-primary mb-1 flex items-center gap-2">
+                  <span className="h-4 w-1 rounded-full bg-gradient-to-b from-[#10e0a0] to-[#10c98c]" />
+                  Sources
+                </h2>
+                <p className="text-xs text-on-surface-variant mb-3">Grounded on the following material retrieved via vector search.</p>
+                <ol className="space-y-2">
+                  {lesson.citations.map((c, i) => (
+                    <CitationItem key={c.id} c={c} index={i + 1} />
+                  ))}
+                </ol>
               </section>
-            ))}
+            )}
+
+            {/* Discussion — reading is open to anyone viewing the published lesson;
+                posting/replying/reporting require login. */}
+            {!focusMode && <LessonDiscussion lessonId={lessonId} canPost={!!token} />}
           </div>
-
-          {/* Practice — opens the focused full-screen workspace (quiz + Monaco + AI grader) */}
-          {!focusMode && (
-            <PracticeCallout lessonId={lessonId} exerciseCount={exerciseCount} loggedIn={!!token} />
-          )}
-
-          {/* Sources — RAG citations, shown as a closing reference section */}
-          {!focusMode && citationCount > 0 && (
-            <section className="bg-[#18221d] border border-[#3a4a40]/20 rounded-2xl p-6">
-              <h2 className="text-lg font-bold text-primary mb-1 flex items-center gap-2">
-                <span className="h-4 w-1 rounded-full bg-gradient-to-b from-[#10e0a0] to-[#10c98c]" />
-                Sources
-              </h2>
-              <p className="text-xs text-on-surface-variant mb-3">Grounded on the following material retrieved via vector search.</p>
-              <ol className="space-y-2">
-                {lesson.citations.map((c, i) => (
-                  <CitationItem key={c.id} c={c} index={i + 1} />
-                ))}
-              </ol>
-            </section>
-          )}
-
-          {/* Discussion — reading is open to anyone viewing the published lesson;
-              posting/replying/reporting require login. */}
-          {!focusMode && <LessonDiscussion lessonId={lessonId} canPost={!!token} />}
         </div>
       </div>
 
@@ -320,6 +427,77 @@ export default function LessonViewerPage() {
           onClose={() => setSuggestSectionId(null)}
         />
       )}
+    </div>
+  )
+}
+
+const PRINCIPLE_ICONS = [BadgeCheck, Lightbulb, Sparkles, Clock, BookText, ArrowUpRight]
+
+/** "- **Title**: description" / "- **Title** — description" / "1. **Title** - description"
+ * for each top-level list item. Non-list lines (an intro sentence, a `###`
+ * sub-heading grouping principles) are collected separately as `intro` and
+ * rendered above the card grid via the normal Markdown path. */
+function parsePrinciples(markdown: string): { intro: string; items: { title: string; description: string }[] } {
+  const lines = markdown.split("\n")
+  const introLines: string[] = []
+  const items: { title: string; description: string }[] = []
+  let seenList = false
+  const itemPattern = /^(?:[-*]|\d+\.)\s+\*\*(.+?)\*\*\s*[:—-]?\s*(.*)$/
+  for (const raw of lines) {
+    const line = raw.trim()
+    const match = line.match(itemPattern)
+    if (match) {
+      seenList = true
+      items.push({ title: match[1].trim(), description: match[2].trim() })
+    } else if (!seenList) {
+      introLines.push(raw)
+    }
+    // Lines after the list starts that aren't parseable list items (rare —
+    // e.g. a stray sub-heading between groups) are simply dropped rather than
+    // risking a card with garbled content.
+  }
+  return { intro: introLines.join("\n").trim(), items }
+}
+
+function PrincipleCards({
+  content, glossary, glossaryHighlight,
+}: {
+  content: string
+  glossary?: LearnerLesson["glossary"]
+  glossaryHighlight?: Set<string>
+}) {
+  const { intro, items } = useMemo(() => parsePrinciples(content), [content])
+
+  // Fewer than 2 recognizable items -> the content isn't a clean bullet list of
+  // bold terms (prose, or an unusual format) — fall back to plain Markdown
+  // rather than risk a sparse or garbled card grid.
+  if (items.length < 2) {
+    return <Markdown glossary={glossary} glossaryHighlight={glossaryHighlight}>{content}</Markdown>
+  }
+
+  return (
+    <div className="space-y-4">
+      {intro && <Markdown glossary={glossary} glossaryHighlight={glossaryHighlight}>{intro}</Markdown>}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {items.map((item, i) => {
+          const Icon = PRINCIPLE_ICONS[i % PRINCIPLE_ICONS.length]
+          return (
+            <div key={i} className="flex items-start gap-3 rounded-xl border border-[#3a4a40]/25 bg-[#18221d] p-4">
+              <div className="w-8 h-8 rounded-lg bg-primary/10 grid place-items-center shrink-0">
+                <Icon className="w-4 h-4 text-primary" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-on-surface">{item.title}</div>
+                {item.description && (
+                  <div className="text-sm text-on-surface-variant mt-0.5 leading-6 [&>div]:text-sm [&>div]:leading-6 [&>div]:space-y-0 [&_p]:mb-0 [&_p]:mt-0">
+                    <Markdown glossary={glossary} glossaryHighlight={glossaryHighlight}>{item.description}</Markdown>
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
