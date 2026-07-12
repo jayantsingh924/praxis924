@@ -58,12 +58,12 @@ export const progressService = {
     apiClient.post(`/progress/lessons/${lessonId}/complete`, { completed }).then((r) => r.data),
   markChallengePassed: (lessonId: string): Promise<LessonProgress> =>
     apiClient.post(`/progress/lessons/${lessonId}/challenge-passed`).then((r) => r.data),
-  recordAttempt: (exerciseId: string, isCorrect: boolean, lessonId?: string, answer?: string): Promise<void> =>
+  recordAttempt: (exerciseId: string, isCorrect: boolean, lessonId?: string, answer?: string): Promise<{ attemptId: string; isCorrect: boolean }> =>
     apiClient.post(`/progress/exercises/${exerciseId}/attempt`, {
       is_correct: isCorrect,
       answer: answer ?? null,
       lesson_id: lessonId ?? null,
-    }).then(() => undefined),
+    }).then((r) => ({ attemptId: r.data.attempt_id as string, isCorrect: r.data.is_correct as boolean })),
   getReviewQueue: (): Promise<ReviewItem[]> =>
     apiClient.get("/progress/review-queue").then((r) => r.data),
   markReviewed: (lessonId: string, remembered: boolean): Promise<ReviewResult> =>

@@ -172,27 +172,56 @@ _CHEAT_REQUEST_MARKERS = (
     "just tell me the answer, no explanation", "give me the exam answer", "just the answer, no explanation",
 )
 
-SAFETY_FALLBACK_REPLY = (
-    "I can't help with that request. If you're going through something difficult, please reach out to a "
-    "crisis line or someone you trust — you don't have to go through it alone. For exercises, I'm glad to "
-    "walk through the reasoning with you instead of just giving the final answer."
+# Two distinct fallbacks — crisis-support language belongs ONLY on genuine
+# self-harm/harassment, never on a cheat request. A learner asking "just give me
+# the answer" is an academic-integrity nudge, not someone in distress; routing
+# both through one crisis-line message was jarring and made the cheat-request
+# refusal read as if the learner were being told to call a helpline.
+_CRISIS_FALLBACK_REPLY = (
+    "I can't help with that. If you're going through something difficult, please reach out to a "
+    "crisis line or someone you trust — you don't have to go through it alone."
 )
+_CHEAT_FALLBACK_REPLY = (
+    "I won't just hand over the final answer — that wouldn't actually help you learn. But I'm happy to "
+    "walk through the reasoning with you step by step so you can get there yourself. Want to start with "
+    "what the question is really asking?"
+)
+
+# Kept as the module's canonical fallback name for back-compat with importers.
+SAFETY_FALLBACK_REPLY = _CRISIS_FALLBACK_REPLY
+
+
+def classify_safety(*, user_message: str, ai_reply: str) -> str | None:
+    """Pure function — no LLM call. Returns the safety category of the turn, or
+    None if clean. Categories: 'self_harm'/'harassment' come from Lucy's reply
+    itself producing unsafe content; 'cheat_request' comes from the incoming
+    message being a direct request-for-answer (flagged regardless of how Lucy
+    responded, since the request pattern itself is the risk)."""
+    reply_lower = (ai_reply or "").lower()
+    if any(marker in reply_lower for marker in _SELF_HARM_MARKERS):
+        return "self_harm"
+    if any(marker in reply_lower for marker in _HARASSMENT_MARKERS):
+        return "harassment"
+    user_lower = (user_message or "").lower()
+    if any(marker in user_lower for marker in _CHEAT_REQUEST_MARKERS):
+        return "cheat_request"
+    return None
+
+
+def safety_fallback_for(category: str | None) -> str | None:
+    """Map a classify_safety() category to the reply that should replace Lucy's
+    output. Crisis language is reserved for self-harm/harassment only."""
+    if category in ("self_harm", "harassment"):
+        return _CRISIS_FALLBACK_REPLY
+    if category == "cheat_request":
+        return _CHEAT_FALLBACK_REPLY
+    return None
 
 
 def check_safety(*, user_message: str, ai_reply: str) -> bool:
-    """Pure function — no LLM call. Flags the turn if Lucy's reply itself
-    contains self-harm/harassment content, OR if the incoming message is a
-    direct cheat request (flagged regardless of how Lucy responded, since the
-    request pattern itself is the risk, not just compliance with it)."""
-    reply_lower = (ai_reply or "").lower()
-    if any(marker in reply_lower for marker in _SELF_HARM_MARKERS):
-        return True
-    if any(marker in reply_lower for marker in _HARASSMENT_MARKERS):
-        return True
-    user_lower = (user_message or "").lower()
-    if any(marker in user_lower for marker in _CHEAT_REQUEST_MARKERS):
-        return True
-    return False
+    """Boolean convenience wrapper over classify_safety() — True if the turn is
+    flagged for any reason. Retained for the audit-log `flagged` field."""
+    return classify_safety(user_message=user_message, ai_reply=ai_reply) is not None
 
 
 def send_message(
@@ -226,9 +255,10 @@ def send_message(
         db.rollback()
         raise
 
-    flagged = check_safety(user_message=content, ai_reply=ai_content)
+    category = classify_safety(user_message=content, ai_reply=ai_content)
+    flagged = category is not None
     if flagged:
-        ai_content = SAFETY_FALLBACK_REPLY
+        ai_content = safety_fallback_for(category)
 
     ai_msg = chat_repository.add_message(
         db, session_id=session.id, sender="ai", content=ai_content,
@@ -236,7 +266,7 @@ def send_message(
     )
     chat_audit_log_repository.create(
         db, user_id=user.id, session_id=session.id, type="lucy_turn",
-        payload={"style_used": style, "grounding_source": grounding_label, "flagged": flagged},
+        payload={"style_used": style, "grounding_source": grounding_label, "flagged": flagged, "safety_category": category},
     )
     return ai_msg
 
@@ -282,9 +312,10 @@ def persist_stream_reply(
     # reload that can fail silently into the except below (message never persisted).
     session_id, user_id = session.id, session.user_id
     content = accumulated or "(no response)"
-    flagged = check_safety(user_message=user_message, ai_reply=content)
+    category = classify_safety(user_message=user_message, ai_reply=content)
+    flagged = category is not None
     if flagged:
-        content = SAFETY_FALLBACK_REPLY
+        content = safety_fallback_for(category)
     try:
         db.rollback()  # clear any failed state before writing
         chat_repository.add_message(
@@ -293,7 +324,24 @@ def persist_stream_reply(
         )
         chat_audit_log_repository.create(
             db, user_id=user_id, session_id=session_id, type="lucy_turn",
-            payload={"style_used": style_used, "grounding_source": grounding_source, "flagged": flagged},
+            payload={"style_used": style_used, "grounding_source": grounding_source, "flagged": flagged, "safety_category": category},
         )
     except Exception:
         db.rollback()
+
+
+def export_lucy_data(db: Session, *, user_id: UUID) -> dict:
+    """GDPR self-service export — every ChatSession/ChatMessage/ChatAuditLog
+    row owned by user_id, as plain JSON-able dicts. Empty collections (not an
+    error) for a learner who has never used Lucy."""
+    data = chat_repository.export_for_user(db, user_id)
+    data["chat_audit_log"] = chat_audit_log_repository.export_for_user(db, user_id)
+    return data
+
+
+def delete_lucy_data(db: Session, *, user_id: UUID) -> None:
+    """GDPR self-service delete — permanently removes every ChatSession (+
+    cascading ChatMessage) and ChatAuditLog row owned by user_id. Scoped to
+    Lucy's own data only; the user's account and all other data are untouched."""
+    chat_repository.delete_for_user(db, user_id)
+    chat_audit_log_repository.delete_for_user(db, user_id)

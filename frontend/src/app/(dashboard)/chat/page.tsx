@@ -6,7 +6,7 @@
 
 import React, { Suspense, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Plus, Send, MessageSquare, Sparkles, GraduationCap, Trash2, Check, Copy, BookOpen, Menu, X } from "lucide-react"
+import { Plus, Send, MessageSquare, Sparkles, GraduationCap, Trash2, Check, Copy, BookOpen, Menu, X, Download, ShieldAlert } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { chatService } from "../../../services/chat-service"
 import { contentService } from "../../../services/content-service"
@@ -14,7 +14,10 @@ import { streamPost } from "../../../services/stream"
 import { Markdown } from "../../../components/markdown"
 import { GuestWall } from "../../../components/guest-wall"
 
-interface ChatMessage { id: string; sender: string; content: string; created_at: string }
+interface ChatMessage {
+  id: string; sender: string; content: string; created_at: string
+  style_used?: string | null; grounding_source?: string | null
+}
 interface ChatSession {
   id: string; role: string; created_at: string; messages: ChatMessage[]
   lesson_id?: string | null; framework_id?: string | null; technology_id?: string | null
@@ -26,6 +29,26 @@ const STARTERS = [
   "Give me a real-world example",
   "What are the most common mistakes?",
 ]
+
+// Friendly labels for Lucy's auto-selected reply style (see lucy_service.select_style).
+const STYLE_LABELS: Record<string, string> = {
+  tech_grad: "Rule-first mode",
+  default: "Example-first mode",
+  topper_socratic: "Socratic mode",
+  motivator: "Encouraging mode",
+}
+
+function triggerJsonDownload(filename: string, data: unknown): void {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
 
 function storageKey(userId?: string): string {
   return `lucy_active_session_${userId || "anon"}`
@@ -75,9 +98,18 @@ function ChatPageContent() {
   const [aiLoading, setAiLoading] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [mobileSessionsOpen, setMobileSessionsOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [deletingData, setDeletingData] = useState(false)
+  // Set when arriving via an exercise-result "Ask Lucy about this" entry point;
+  // attached to the very next message sent, then cleared (one-shot).
+  const [pendingExerciseAttemptId, setPendingExerciseAttemptId] = useState<string | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const streamAbortRef = useRef<AbortController | null>(null)
+  // Mirrors `activeId` for use inside async callbacks (e.g. after a stream
+  // finishes) where the state captured at call-time could be stale if the
+  // learner switched conversations while the request was still in flight.
+  const activeIdRef = useRef<string | null>(null)
 
   // Cancel any in-flight stream on unmount so tokens stop arriving (and stop
   // calling setMessages) after the user navigates away.
@@ -88,15 +120,23 @@ function ChatPageContent() {
     chatService.listSessions().then(async (data: ChatSession[]) => {
       setSessions(data)
 
-      // Arrived via an "Ask Lucy" entry point (e.g. the lesson viewer) — that
-      // takes priority over restoring whatever was open before. Reuse an
-      // existing session already scoped to this lesson rather than piling up
-      // a fresh one every time the learner clicks the button.
+      // Arrived via an "Ask Lucy" entry point (e.g. the lesson viewer, or an
+      // exercise result) — that takes priority over restoring whatever was
+      // open before. Reuse an existing session already scoped to this lesson
+      // rather than piling up a fresh one every time the learner clicks the button.
       const lessonIdParam = searchParams.get("lesson_id")
+      const exerciseAttemptIdParam = searchParams.get("exercise_attempt_id")
       if (lessonIdParam) {
         const existing = data.find((s) => s.lesson_id === lessonIdParam)
         if (existing) await loadSession(existing.id)
         else await startSession(undefined, { lesson_id: lessonIdParam })
+        if (exerciseAttemptIdParam) {
+          // Pre-populate the next message with this attempt's id (per design —
+          // error-correction grounding is a per-message field, not a session-level
+          // scope like lesson_id) and suggest a starter question the learner can edit/send.
+          setPendingExerciseAttemptId(exerciseAttemptIdParam)
+          setInput("Why did I get this wrong?")
+        }
         router.replace("/chat")
         return
       }
@@ -130,6 +170,8 @@ function ChatPageContent() {
   useEffect(() => {
     if (activeId) inputRef.current?.focus()
   }, [activeId])
+
+  useEffect(() => { activeIdRef.current = activeId }, [activeId])
 
   const loadSession = async (id: string): Promise<boolean> => {
     try {
@@ -200,14 +242,56 @@ function ChatPageContent() {
       setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: m.content + t } : m)))
     const ctrl = new AbortController()
     streamAbortRef.current = ctrl
+    const exerciseAttemptId = pendingExerciseAttemptId
+    if (exerciseAttemptId) setPendingExerciseAttemptId(null)  // one-shot — only attaches to this message
     try {
-      await streamPost(`/chat/sessions/${sid}/message/stream`, { content: text }, appendToAi, ctrl.signal)
+      await streamPost(
+        `/chat/sessions/${sid}/message/stream`,
+        { content: text, ...(exerciseAttemptId ? { exercise_attempt_id: exerciseAttemptId } : {}) },
+        appendToAi, ctrl.signal,
+      )
+      // Re-sync with the DB-persisted truth — swaps the temp ids/content for
+      // real ones and picks up style_used/grounding_source (not available from
+      // the token stream itself; see design decision #8). Skip if the learner
+      // has since switched to a different conversation.
+      if (activeIdRef.current === sid) await loadSession(sid)
     } catch (err: any) {
       if (err?.name !== "AbortError") {
         setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: "Sorry — I couldn't respond right now. Please try again." } : m)))
       }
     } finally {
       setAiLoading(false)
+    }
+  }
+
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      const data = await chatService.exportLucyData()
+      triggerJsonDownload(`lucy_data_export_${new Date().toISOString().slice(0, 10)}.json`, data)
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const handleDeleteAllData = async () => {
+    const confirmed = window.confirm(
+      "Delete all of your Lucy chat data? This permanently removes every conversation and cannot be undone. Your account and other progress are not affected."
+    )
+    if (!confirmed) return
+    setDeletingData(true)
+    try {
+      await chatService.deleteLucyData()
+      setSessions([])
+      setMessages([])
+      setActiveId(null)
+      setStoredActiveId(user?.id, null)
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setDeletingData(false)
     }
   }
 
@@ -272,6 +356,26 @@ function ChatPageContent() {
             </div>
           ))
         )}
+      </div>
+
+      {/* GDPR self-service: export/delete the learner's own Lucy data. */}
+      <div className="p-3 border-t border-[#3a4a40]/10 space-y-1">
+        <button
+          onClick={handleExport}
+          disabled={exporting}
+          className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-on-surface-variant hover:text-on-surface hover:bg-[#18221d] transition-colors disabled:opacity-50"
+        >
+          <Download className="w-3.5 h-3.5 shrink-0" />
+          {exporting ? "Exporting…" : "Export my data"}
+        </button>
+        <button
+          onClick={handleDeleteAllData}
+          disabled={deletingData}
+          className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-on-surface-variant hover:text-red-400 hover:bg-[#18221d] transition-colors disabled:opacity-50"
+        >
+          <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+          {deletingData ? "Deleting…" : "Delete my Lucy data"}
+        </button>
       </div>
     </>
   )
@@ -385,7 +489,13 @@ function ChatPageContent() {
                 </div>
               ) : (
                 messages.map((m) => (
-                  <div key={m.id} className={`group flex ${m.sender === "user" ? "justify-end" : "justify-start"}`}>
+                  <div key={m.id} className={`group flex flex-col ${m.sender === "user" ? "items-end" : "items-start"}`}>
+                    {m.sender === "ai" && m.style_used && (
+                      <span className="text-[10px] text-primary/70 mb-1 px-1 inline-flex items-center gap-1">
+                        <Sparkles className="w-2.5 h-2.5" />
+                        Lucy is in {(STYLE_LABELS[m.style_used] || m.style_used).toLowerCase()}
+                      </span>
+                    )}
                     <div className={`relative max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                       m.sender === "user" ? "bg-primary text-[#04261b] font-medium" : "bg-[#18221d] border border-[#3a4a40]/15 text-on-surface"
                     }`}>
@@ -417,6 +527,20 @@ function ChatPageContent() {
               )}
             </div>
 
+            {pendingExerciseAttemptId && (
+              <div className="flex items-center justify-between gap-2 px-4 py-2 text-xs text-primary bg-primary/5 border-t border-primary/10">
+                <span className="flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Your next message will be grounded in your recent exercise attempt.
+                </span>
+                <button
+                  onClick={() => setPendingExerciseAttemptId(null)}
+                  className="text-on-surface-variant hover:text-on-surface"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
             <form onSubmit={onSubmit} className="p-4 border-t border-[#3a4a40]/10 bg-[#0a100d] flex gap-2 items-end">
               <textarea
                 ref={inputRef}

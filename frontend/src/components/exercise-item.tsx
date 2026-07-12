@@ -6,7 +6,7 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle2, XCircle, Eye } from "lucide-react"
+import { CheckCircle2, XCircle, Eye, Sparkles } from "lucide-react"
 import { Exercise } from "../services/admin-service"
 import { progressService } from "../services/progress-service"
 
@@ -32,6 +32,10 @@ export function ExerciseItem({
   const [revealed, setRevealed] = useState(false)
   const [typed, setTyped] = useState("")
   const [recorded, setRecorded] = useState(false)
+  // Set once the attempt is recorded and wrong — powers the "Ask Lucy about
+  // this" entry point (error-correction grounding is per-message, keyed off
+  // this specific attempt id).
+  const [wrongAttemptId, setWrongAttemptId] = useState<string | null>(null)
 
   const isCorrect = (val: string) =>
     !!ex.answer && val.trim().toLowerCase() === ex.answer.trim().toLowerCase()
@@ -41,7 +45,11 @@ export function ExerciseItem({
     if (recorded) return
     setRecorded(true)
     onAnswered?.(ex.id)
-    progressService.recordAttempt(ex.id, correct, lessonId, answer).catch(() => {})
+    progressService.recordAttempt(ex.id, correct, lessonId, answer)
+      .then(({ attemptId, isCorrect: recordedCorrect }) => {
+        if (!recordedCorrect) setWrongAttemptId(attemptId)
+      })
+      .catch(() => {})
   }
 
   return (
@@ -126,6 +134,15 @@ export function ExerciseItem({
             </div>
           )}
         </div>
+      )}
+
+      {wrongAttemptId && (
+        <a
+          href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}`}
+          className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+        >
+          <Sparkles className="w-3.5 h-3.5" /> Ask Lucy about this
+        </a>
       )}
     </div>
   )

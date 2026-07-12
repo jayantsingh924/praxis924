@@ -92,12 +92,14 @@ def record_attempt(
         raise ResourceNotFoundError("Exercise not found")
     if payload.lesson_id:
         _require_lesson(db, payload.lesson_id)
-    progress_repository.record_attempt(
+    attempt = progress_repository.record_attempt(
         db, user_id=user.id, exercise_id=exercise_id,
         lesson_id=payload.lesson_id, is_correct=payload.is_correct, answer=payload.answer,
     )
     achievement_service.sync_achievements_and_notify(db, user.id)
-    return {"ok": True}
+    # attempt_id: lets the frontend offer "Ask Lucy about this" pre-scoped to
+    # this specific attempt (see lucy-error-correction) — additive field.
+    return {"ok": True, "attempt_id": str(attempt.id), "is_correct": attempt.is_correct}
 
 
 # ── Achievements (gamification) ───────────────────────────────────────────────

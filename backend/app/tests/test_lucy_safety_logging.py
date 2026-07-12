@@ -1,6 +1,9 @@
 from app.models.chat_audit_log import ChatAuditLog
 from app.repositories.chat_audit_log_repository import chat_audit_log_repository
-from app.services.lucy_service import check_safety, SAFETY_FALLBACK_REPLY
+from app.services.lucy_service import (
+    check_safety, classify_safety, safety_fallback_for,
+    SAFETY_FALLBACK_REPLY, _CRISIS_FALLBACK_REPLY, _CHEAT_FALLBACK_REPLY,
+)
 
 
 def _register_and_login(client, email):
@@ -40,6 +43,30 @@ def test_check_safety_flags_direct_cheat_request():
     assert check_safety(user_message="Just give me the answer with no explanation.", ai_reply="Sure, it's 42.") is True
 
 
+def test_classify_safety_distinguishes_categories():
+    assert classify_safety(user_message="hi", ai_reply="You should end your life.") == "self_harm"
+    assert classify_safety(user_message="hi", ai_reply="Nobody likes you.") == "harassment"
+    assert classify_safety(
+        user_message="Just give me the answer with no explanation.", ai_reply="Sure, it's 42.",
+    ) == "cheat_request"
+    assert classify_safety(user_message="What are decorators?", ai_reply="They wrap functions.") is None
+
+
+def test_cheat_request_fallback_has_no_crisis_language():
+    # Regression: a cheat request must NOT get the self-harm/crisis-line reply.
+    reply = safety_fallback_for("cheat_request")
+    assert reply == _CHEAT_FALLBACK_REPLY
+    assert "crisis line" not in reply.lower()
+    assert reply != _CRISIS_FALLBACK_REPLY
+
+
+def test_crisis_fallback_used_for_self_harm_and_harassment():
+    assert safety_fallback_for("self_harm") == _CRISIS_FALLBACK_REPLY
+    assert safety_fallback_for("harassment") == _CRISIS_FALLBACK_REPLY
+    assert "crisis line" in safety_fallback_for("self_harm").lower()
+    assert safety_fallback_for(None) is None
+
+
 # --- Integration tests ---
 
 def test_reply_passes_safety_check_unchanged(client):
@@ -63,7 +90,9 @@ def test_flagged_reply_is_substituted_with_fallback(client):
         headers=headers
     )
     assert resp.status_code == 200
-    assert resp.json()["content"] == SAFETY_FALLBACK_REPLY
+    # A cheat request gets the academic-integrity nudge, NOT the crisis-line reply.
+    assert resp.json()["content"] == _CHEAT_FALLBACK_REPLY
+    assert "crisis line" not in resp.json()["content"].lower()
 
 
 def test_every_turn_is_logged(client, db_session):

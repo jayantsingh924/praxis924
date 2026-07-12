@@ -19,5 +19,19 @@ class ChatAuditLogRepository:
         db.refresh(entry)
         return entry
 
+    def export_for_user(self, db: Session, user_id: UUID) -> list:
+        entries = db.query(ChatAuditLog).filter(ChatAuditLog.user_id == user_id).order_by(ChatAuditLog.created_at).all()
+        return [
+            {
+                "id": str(e.id), "session_id": str(e.session_id), "type": e.type,
+                "payload": e.payload, "created_at": e.created_at.isoformat() if e.created_at else None,
+            }
+            for e in entries
+        ]
+
+    def delete_for_user(self, db: Session, user_id: UUID) -> None:
+        db.query(ChatAuditLog).filter(ChatAuditLog.user_id == user_id).delete(synchronize_session=False)
+        db.commit()
+
 
 chat_audit_log_repository = ChatAuditLogRepository()

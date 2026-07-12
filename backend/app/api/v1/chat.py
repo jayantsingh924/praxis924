@@ -1,6 +1,6 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, JSONResponse
 from sqlalchemy.orm import Session
 from uuid import UUID
 from app.core.database import get_db
@@ -118,6 +118,11 @@ def stream_chat_message(
             for tok in lucy_service.stream_reply_tokens(messages):
                 acc.append(tok)
                 yield f"data: {json.dumps({'t': tok})}\n\n"
+            # Trailing metadata event (style/grounding were already resolved before
+            # streaming started) — lets the frontend show e.g. "Lucy (encouraging
+            # mode)" without a second round-trip. `{"t": ...}` token framing is
+            # unchanged; this is an additive event type distinguished by the "style" key.
+            yield f"data: {json.dumps({'style': style, 'grounding_source': grounding_label})}\n\n"
             yield "data: [DONE]\n\n"
         finally:
             lucy_service.persist_stream_reply(
@@ -126,3 +131,30 @@ def stream_chat_message(
             )
 
     return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@router.get("/me/export")
+def export_my_lucy_data(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """GDPR self-service export: every Lucy chat_sessions/chat_messages/chat_audit_log
+    row owned by the caller, as a downloadable JSON document. Scoped strictly to the
+    authenticated caller — independent of full account export/deletion."""
+    data = lucy_service.export_lucy_data(db, user_id=current_user.id)
+    return JSONResponse(
+        content=data,
+        headers={"Content-Disposition": "attachment; filename=lucy_data_export.json"},
+    )
+
+
+@router.delete("/me/data", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_lucy_data(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """GDPR self-service delete: permanently removes all of the caller's own Lucy
+    chat_sessions (+ cascading chat_messages) and chat_audit_log rows. Does not
+    touch the caller's account or any non-Lucy data."""
+    lucy_service.delete_lucy_data(db, user_id=current_user.id)
+    return None
