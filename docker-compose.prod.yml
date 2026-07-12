@@ -1,0 +1,8 @@
+services:
+  backend:
+    build: !reset null
+    image: ghcr.io/jayantsingh924/praxis924-backend:latest
+
+  frontend:
+    build: !reset null
+    image: ghcr.io/jayantsingh924/praxis924-frontend:latest

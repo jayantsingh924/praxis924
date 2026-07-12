@@ -49,9 +49,14 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           port: ${{ secrets.DEPLOY_PORT || 22 }}
           command_timeout: 20m
+          envs: GHCR_USER,GHCR_TOKEN
+          env:
+            GHCR_USER: ${{ github.actor }}
+            GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           script: |
             set -euo pipefail
             cd "${{ secrets.DEPLOY_PATH }}"
+            export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
 
             if [ -f "scripts/db-backup.sh" ]; then
               echo "==> Creating pre-deployment database backup"
@@ -69,9 +74,15 @@ jobs:
             chmod +x scripts/check_volume_identity.sh
             sudo bash scripts/check_volume_identity.sh --non-interactive
 
-            echo "==> Building and starting containers"
+            echo "==> Logging in to GHCR"
+            echo "${GHCR_TOKEN}" | sudo docker login ghcr.io -u "${GHCR_USER}" --password-stdin
+
+            echo "==> Pulling latest images from GHCR"
+            sudo docker compose pull
+
+            echo "==> Starting containers using pre-built images"
             sudo docker rm -f praxis924_db_app praxis924_redis_app praxis924_backend_app praxis924_frontend_app || true
-            sudo docker compose up -d --build --remove-orphans
+            sudo docker compose up -d --remove-orphans
 
             echo "==> Pruning dangling images"
             sudo docker image prune -f
