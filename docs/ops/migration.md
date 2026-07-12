@@ -15,6 +15,30 @@ Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 **Key point:** copying only the project folder loses the entire database. You must migrate the DB with a dump.
 
+## What to skip (safe to exclude, saves the most space)
+These are all regenerated automatically (by `docker compose up -d --build`, `npm install`, or `uv sync`)
+— excluding them from the copy/zip is safe and shrinks it drastically:
+
+| Folder/file | Why it's safe to skip |
+|-------------|------------------------|
+| `frontend/node_modules/` | Largest one by far. Rebuilt by `npm install` or the frontend Docker build. |
+| `frontend/.next/` | Next.js build output/cache. Rebuilt by `npm run build` or the Docker build. |
+| `backend/.venv/` | Python virtualenv (only exists if you've run the backend outside Docker). Rebuilt by `uv sync`. |
+| `**/__pycache__/` | Compiled Python bytecode, auto-regenerated. |
+| `.dbos/` | Local DBOS runtime scratch state, recreated on launch. |
+| `.git/` | Only skip if you don't need commit history on the new machine — otherwise keep it. |
+
+**Do NOT skip:** `.env` (secrets — git-ignored, so a plain `git clone` won't bring it either),
+`content_pool/`, and everything under `backend/app/` and `frontend/src/` (actual source).
+
+Quick copy that excludes all of the above (rsync, run from the project root):
+```bash
+rsync -av --progress \
+  --exclude 'frontend/node_modules' --exclude 'frontend/.next' \
+  --exclude 'backend/.venv' --exclude '__pycache__' --exclude '.dbos' \
+  ./ /path/to/destination/
+```
+
 ## Move procedure (full, lossless)
 
 **On the OLD machine**

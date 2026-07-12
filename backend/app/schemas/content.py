@@ -355,6 +355,12 @@ class ExerciseOut(BaseModel):
         return v
 
 
+# ----------------------------- Glossary --------------------------------
+class GlossaryEntryOut(BaseModel):
+    term: str
+    definition: str
+
+
 # ----------------------------- Citations ------------------------------
 class CitationOut(BaseModel):
     """A source reference: a retrieved chunk that grounded the lesson."""
@@ -382,7 +388,20 @@ class ContentLearnerOut(ContentSummaryOut):
     sections: List[LessonSectionOut] = []
     exercises: List[ExerciseOut] = []
     citations: List[CitationOut] = []
+    glossary: List[GlossaryEntryOut] = []
 
+    @field_validator("glossary", mode="before")
+    @classmethod
+    def _parse_glossary(cls, v):
+        if v is None:
+            return []
+        if isinstance(v, str):
+            try:
+                parsed = json.loads(v)
+                return parsed if isinstance(parsed, list) else []
+            except Exception:
+                return []
+        return v
 
 
 # --------------------------- Coding challenge -------------------------

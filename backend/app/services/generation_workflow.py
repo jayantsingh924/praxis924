@@ -167,6 +167,27 @@ def _persist_sections_step(content_id: str, sections: list) -> None:
 
 
 @DBOS.step()
+def _gen_and_persist_glossary_step(content_id: str, title: str, lesson_content: str) -> None:
+    """Best-effort: extract a small term/definition glossary from the lesson's own
+    generated content. Never raises — a glossary miss shouldn't fail the lesson."""
+    try:
+        glossary = llm_service.generate_glossary(title=title, lesson_content=lesson_content)
+    except Exception:
+        logger.exception("Glossary generation failed for %s (non-fatal)", content_id)
+        return
+    if not glossary:
+        return
+    db = SessionLocal()
+    try:
+        db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).update(
+            {ContentItem.glossary: json.dumps(glossary)}
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+@DBOS.step()
 def _persist_exercises_step(content_id: str, exercises: list) -> int:
     """Idempotent: replace any existing exercises for this lesson. Returns the count."""
     db = SessionLocal()
@@ -285,6 +306,8 @@ def generate_lesson_workflow(content_id: str, run_id: str) -> None:
         # Ground exercises in what the lesson actually taught, not just the raw source.
         lesson_content = "\n\n".join(section_texts)[:MAX_SOURCE_CHARS]
 
+        _gen_and_persist_glossary_step(content_id, title, lesson_content)
+
         exercises = []
         for kind, kind_label, count in EXERCISE_PLAN:
             items = _gen_exercises_step(kind.value, kind_label, title, topic, source, count, lesson_content)
@@ -342,6 +365,7 @@ def _fill_gaps_plan_step(content_id: str) -> dict:
             "missing_sections": missing_sections, "missing_ex": missing_ex, "kept": kept,
             "existing_section_texts": existing_section_texts,
             "existing_exercise_count": len(lesson.exercises),
+            "glossary_missing": not (lesson.glossary or "").strip(),
         }
     finally:
         db.close()
@@ -459,6 +483,9 @@ def fill_gaps_workflow(content_id: str, run_id: str) -> None:
             section_texts.append(f"### {label}\n{content}")
 
         lesson_content = "\n\n".join(section_texts)[:MAX_SOURCE_CHARS]
+
+        if plan["glossary_missing"]:
+            _gen_and_persist_glossary_step(content_id, title, lesson_content)
 
         exercises_added = 0
         next_order = plan["existing_exercise_count"]

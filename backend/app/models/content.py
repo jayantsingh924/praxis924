@@ -176,6 +176,9 @@ class ContentItem(Base):
     content_format = Column(String(20), nullable=False, default="yaml")
     raw_content = Column(Text, nullable=True)          # YAML source (converted from JSON)
     optimized_content = Column(Text, nullable=True)    # legacy single-blob output
+    # JSON-encoded list of {"term": str, "definition": str} — same Text+json.dumps
+    # convention as Exercise.options (no native JSON column type used in this codebase).
+    glossary = Column(Text, nullable=True)
 
     status = Column(Enum(ContentStatus), nullable=False, default=ContentStatus.draft)
     generation_status = Column(Enum(GenerationStatus), nullable=False, default=GenerationStatus.pending)

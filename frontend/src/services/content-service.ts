@@ -12,10 +12,16 @@ import type {
   Citation,
 } from "./admin-service"
 
+export interface GlossaryEntry {
+  term: string
+  definition: string
+}
+
 export interface LearnerLesson extends ContentSummary {
   sections: LessonSection[]
   exercises: Exercise[]
   citations: Citation[]
+  glossary: GlossaryEntry[]
 }
 
 export interface TutorMessage {

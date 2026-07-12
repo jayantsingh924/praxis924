@@ -842,6 +842,37 @@ class LLMService:
         # persist junk exercises and mark the lesson successfully generated.
         return parsed or None
 
+    def generate_glossary(self, *, title: str, lesson_content: str, max_terms: int = 8) -> list:
+        """Extract the key technical terms this lesson introduces, with a one-sentence
+        definition each — powers the "hover for definition" badges on first mention.
+        Best-effort: unlike section/exercise generation, returns [] (never None/raises)
+        on any failure so a glossary hiccup can never fail the whole lesson."""
+        if not self.available or not (lesson_content or "").strip():
+            return []
+        system = (
+            "You extract a short glossary of key technical terms from a lesson. "
+            "Respond as STRICT JSON only — no markdown, no commentary."
+        )
+        user = (
+            f"Lesson: {title}\n\n"
+            f"Lesson content:\n{lesson_content[:4000]}\n\n"
+            f"Pick up to {max_terms} of the most important technical terms this lesson introduces or relies "
+            "on (skip generic words a developer already knows, e.g. 'function' or 'variable', unless this "
+            "lesson specifically redefines them). For each, write ONE short, precise sentence a learner can "
+            "understand without re-reading the lesson.\n\n"
+            'Return a JSON array. Each item must have keys: "term" (string, exactly as it appears in the '
+            'lesson, e.g. "Dependency Injection"), "definition" (string, one sentence).'
+        )
+        out = self._run_llm(system, user, temperature=0.3)
+        parsed = self._safe_json_list(out)
+        if not parsed:
+            return []
+        return [
+            {"term": str(item.get("term", "")).strip(), "definition": str(item.get("definition", "")).strip()}
+            for item in parsed
+            if isinstance(item, dict) and str(item.get("term", "")).strip() and str(item.get("definition", "")).strip()
+        ]
+
     def generate_syllabus(self, *, subject: str, technology: str, framework: str, notes: str = "") -> list | None:
         """Design an ordered, basics-to-advanced course outline. Returns a list of
         {title, topic, level} dicts. When NO provider is configured at all, returns a
