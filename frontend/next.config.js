@@ -24,6 +24,20 @@ const nextConfig = {
       { source: '/uploads/:path*', destination: `${target}/uploads/:path*` },
     ]
   },
+  async redirects() {
+    return [
+      {
+        source: '/blog',
+        destination: '/admin/blog',
+        permanent: true,
+      },
+      {
+        source: '/blog/:path*',
+        destination: '/admin/blog/:path*',
+        permanent: true,
+      },
+    ]
+  },
 }
 
 module.exports = nextConfig

@@ -17,7 +17,6 @@ export function PublicNav({ active }: { active?: "home" | "blog" }) {
         <BrandLogo />
         <nav className="flex items-center gap-6 sm:gap-8">
           <Link href="/" className={link("/", "Home", "home")}>Home</Link>
-          <Link href="/blog" className={link("/blog", "Blog", "blog")}>Blog</Link>
           <Link href="/learn" className="hidden sm:inline text-sm font-medium text-on-surface-variant hover:text-primary transition-colors">Curriculum</Link>
           <Link href="/login" className="hidden sm:inline text-sm font-medium text-on-surface-variant hover:text-primary transition-colors">Sign In</Link>
           <Link href="/register" className="bg-primary text-on-primary px-4 sm:px-5 py-2 rounded-lg text-sm font-bold hover:brightness-110 transition-all active:scale-95 shadow-lg shadow-primary/20">
