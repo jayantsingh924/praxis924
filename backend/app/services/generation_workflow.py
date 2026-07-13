@@ -24,9 +24,10 @@ from app.models.content import (
 from app.services.llm_service import llm_service
 from app.services.datasource_service import retrieve_chunks, framework_has_data
 from app.services.content_generation import (
-    SECTION_PLAN, EXERCISE_PLAN, SCORE_THRESHOLD, MAX_IMPROVE_ROUNDS,
+    SECTION_PLAN, SCORE_THRESHOLD, MAX_IMPROVE_ROUNDS,
     MAX_SOURCE_CHARS, LLMUnavailableError, _build_source, is_valid_exercise_item,
 )
+from app.services.exercise_planner import exercise_planner
 from app.models.user import User, UserRole
 from app.services.email_service import send_generation_failed_admin_email
 
@@ -132,11 +133,11 @@ def _improve_section_step(label: str, content: str, source: str, score: int, tit
 
 @DBOS.step(retries_allowed=False)
 def _gen_exercises_step(
-    kind: str, kind_label: str, title: str, topic: str, source: str, count: int, lesson_content: str = "",
+    kind: str, kind_label: str, title: str, topic: str, source: str, count: int, lesson_content: str = "", objective: str = ""
 ) -> list:
     items = llm_service.generate_exercises(
         kind=kind, kind_label=kind_label, title=title, topic=topic, source=source, count=count,
-        lesson_content=lesson_content,
+        lesson_content=lesson_content, objective=objective
     )
     if items is None:
         # Provider configured but call failed / output unparseable — fail the run
@@ -308,10 +309,29 @@ def generate_lesson_workflow(content_id: str, run_id: str) -> None:
 
         _gen_and_persist_glossary_step(content_id, title, lesson_content)
 
+        # 5. Extract metadata and plan exercises dynamically.
+        raw_metadata = llm_service.extract_lesson_metadata(title, lesson_content)
+        validated_metadata = exercise_planner.validate_metadata(raw_metadata)
+        exercise_slots = exercise_planner.plan_exercises(validated_metadata, target_count=6)
+
+        logger.info(
+            "Exercise Plan resolved for '%s': type=%s capabilities=%s slots=%s",
+            title, validated_metadata.lesson_type, validated_metadata.exercise_capabilities, len(exercise_slots)
+        )
+
         exercises = []
-        for kind, kind_label, count in EXERCISE_PLAN:
-            items = _gen_exercises_step(kind.value, kind_label, title, topic, source, count, lesson_content)
-            exercises.append((kind.value, items))
+        for slot in exercise_slots:
+            items = _gen_exercises_step(
+                slot.exercise_type.value,
+                slot.kind_label,
+                title,
+                topic,
+                source,
+                1,
+                lesson_content,
+                slot.objective,
+            )
+            exercises.append((slot.exercise_type.value, items))
         exercise_count = _persist_exercises_step(content_id, exercises)
 
         _finish_run_step(content_id, run_id, len(sections), exercise_count)
@@ -344,20 +364,42 @@ def _fill_gaps_plan_step(content_id: str) -> dict:
         ex_counts = {}
         for e in lesson.exercises:
             ex_counts[e.exercise_type] = ex_counts.get(e.exercise_type, 0) + 1
-        missing_ex = [
-            {"kind": k.value, "label": l, "count": c}
-            for (k, l, c) in EXERCISE_PLAN if ex_counts.get(k, 0) == 0
-        ]
 
-        kept = [
-            label for (stype, label, _instr) in SECTION_PLAN
-            if by_type.get(stype) and (by_type[stype].content or "").strip()
-        ]
         existing_section_texts = [
             f"### {label}\n{by_type[stype].content}"
             for (stype, label, _instr) in SECTION_PLAN
             if by_type.get(stype) and (by_type[stype].content or "").strip()
         ]
+        lesson_content = "\n\n".join(existing_section_texts)[:MAX_SOURCE_CHARS]
+        raw_metadata = llm_service.extract_lesson_metadata(lesson.title, lesson_content)
+        validated_metadata = exercise_planner.validate_metadata(raw_metadata)
+        expected_slots = exercise_planner.plan_exercises(validated_metadata, target_count=6)
+
+        expected_counts = {}
+        cap_labels = {
+            ExerciseType.mcq: "multiple-choice (MCQ)",
+            ExerciseType.fill_blank: "fill-in-the-blank",
+            ExerciseType.calculation: "calculation problem",
+        }
+        for slot in expected_slots:
+            expected_counts[slot.exercise_type] = expected_counts.get(slot.exercise_type, 0) + 1
+
+        missing_ex = []
+        for etype, count in expected_counts.items():
+            missing_count = count - ex_counts.get(etype, 0)
+            if missing_count > 0:
+                missing_ex.append({
+                    "kind": etype.value,
+                    "label": cap_labels[etype],
+                    "count": missing_count,
+                    "objective": next((s.objective for s in expected_slots if s.exercise_type == etype), ""),
+                })
+
+        kept = [
+            label for (stype, label, _instr) in SECTION_PLAN
+            if by_type.get(stype) and (by_type[stype].content or "").strip()
+        ]
+
         source = _build_source(db, lesson) if (missing_sections or missing_ex) else ""
         level = getattr(lesson.level, "value", lesson.level) or "basic"
         return {
@@ -490,7 +532,7 @@ def fill_gaps_workflow(content_id: str, run_id: str) -> None:
         exercises_added = 0
         next_order = plan["existing_exercise_count"]
         for m in plan["missing_ex"]:
-            items = _gen_exercises_step(m["kind"], m["label"], title, topic, source, m["count"], lesson_content)
+            items = _gen_exercises_step(m["kind"], m["label"], title, topic, source, m["count"], lesson_content, objective=m.get("objective", ""))
             added = _persist_fill_exercises_step(content_id, m["kind"], title, items, next_order)
             next_order += added
             exercises_added += added

@@ -815,20 +815,52 @@ class LLMService:
                 })
         return items
 
+    def extract_lesson_metadata(self, title: str, lesson_content: str) -> dict:
+        """Analyze generated lesson content to extract structured metadata (type, difficulty, objectives, skills, capabilities)."""
+        if not self.available:
+            return {
+                "lesson_type": "theory",
+                "difficulty": "beginner",
+                "learning_objectives": ["Understand the core concept of the lesson"],
+                "skills": ["conceptual"],
+                "exercise_capabilities": ["mcq", "fill_blank"]
+            }
+        system = (
+            "You are an expert curriculum metadata extractor. Analyze the given lesson content and "
+            "extract structured pedagogical characteristics. Respond as STRICT JSON only matching the schema."
+        )
+        user = (
+            f"Lesson Title: {title}\n\n"
+            f"Lesson Content:\n{lesson_content[:3000]}\n\n"
+            "Return a JSON object with exactly these keys:\n"
+            '- "lesson_type" (string: one of "setup", "theory", "programming", "database", "algorithms")\n'
+            '- "difficulty" (string: one of "beginner", "intermediate", "advanced")\n'
+            '- "learning_objectives" (array of strings: 2-4 key learning objectives the student should master)\n'
+            '- "skills" (array of strings: subset of ["conceptual", "procedural", "coding", "mathematical", "analytical"])\n'
+            '- "exercise_capabilities" (array of strings: subset of ["mcq", "fill_blank", "calculation"] indicating what is logical and relevant to assess based on the content)\n\n'
+            "Ensure 'calculation' is ONLY included in capabilities if the lesson requires actual numerical calculations or math. "
+            "Ensure 'setup' is the lesson_type if the lesson details software installation, command configuration, or local setup."
+        )
+        out = self._run_llm(system, user, temperature=0.2)
+        parsed = self._safe_json_dict(out)
+        return parsed
+
     def generate_exercises(self, *, kind: str, kind_label: str, title: str, topic: str, source: str, count: int,
-                            lesson_content: str = "") -> list | None:
+                            lesson_content: str = "", objective: str = "") -> list | None:
         if not self.available:
             return self._fallback_exercises(kind, title, count)
         system = (
             "You are an expert exam author generating high-quality practice exercises for a "
             "developer lesson. Respond as STRICT JSON only — no markdown, no commentary."
         )
+        objective_prompt = f"Specifically, target and evaluate the learning objective: '{objective}'." if objective else ""
         user = (
             f"Lesson: {title}\nTopic: {topic or '-'}\n\n"
             f"Generate exactly {count} {kind_label} exercises that test what THIS lesson actually taught — "
             "the specific commands, decorators, syntax, or steps shown below — not generic textbook "
             "definitions a learner could answer without ever reading the lesson (avoid questions like "
-            "'What is X?'; prefer 'Which decorator/command/line does Y?').\n\n"
+            f"'What is X?'; prefer 'Which decorator/command/line does Y?').\n"
+            f"{objective_prompt}\n\n"
             f"Lesson content the learner just read:\n{(lesson_content or '(none)')[:3000]}\n\n"
             f"Background source material:\n{source or '(none)'}\n\n"
             'Return a JSON array. Each item must have keys: "question" (string), '
@@ -837,9 +869,6 @@ class LLMService:
         )
         out = self._run_llm(system, user, temperature=0.6)
         parsed = self._safe_json_list(out)
-        # None => hard failure while a provider IS configured (mirrors
-        # generate_section). Returning placeholders here would let the workflow
-        # persist junk exercises and mark the lesson successfully generated.
         return parsed or None
 
     def generate_glossary(self, *, title: str, lesson_content: str, max_terms: int = 8) -> list:

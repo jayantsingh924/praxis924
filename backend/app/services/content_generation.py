@@ -22,6 +22,7 @@ from app.models.content import (
 )
 from app.repositories.content_repository import content_repository
 from app.services.llm_service import llm_service
+from app.services.exercise_planner import exercise_planner
 from app.services.datasource_service import retrieve, framework_has_data
 from app.core.exceptions import ResourceNotFoundError, ValidationError
 
@@ -48,13 +49,6 @@ SECTION_PLAN = [
      "List the key points, rules, and principles as concise, memorable bullet points."),
     (SectionType.summary, "Summary",
      "Summarize the lesson in a short, clear recap a learner can revise quickly."),
-]
-
-# Exercise kind -> (human label, count)
-EXERCISE_PLAN = [
-    (ExerciseType.mcq, "multiple-choice (MCQ)", 3),
-    (ExerciseType.fill_blank, "fill-in-the-blank", 2),
-    (ExerciseType.calculation, "calculation problem", 2),
 ]
 
 
@@ -166,15 +160,31 @@ def generate_lesson(content_id: UUID) -> None:
         # Ground exercises in what the lesson actually taught, not just the raw source.
         lesson_content = "\n\n".join(section_texts)[:MAX_SOURCE_CHARS]
 
-        # 5. Generate exercises.
+        # 5. Extract metadata and plan exercises dynamically.
+        raw_metadata = llm_service.extract_lesson_metadata(title, lesson_content)
+        validated_metadata = exercise_planner.validate_metadata(raw_metadata)
+        exercise_slots = exercise_planner.plan_exercises(validated_metadata, target_count=6)
+
+        # Log details of the dynamic exercise allocation
+        logger.info(
+            "Exercise Plan resolved for '%s': type=%s capabilities=%s slots=%s",
+            title, validated_metadata.lesson_type, validated_metadata.exercise_capabilities, len(exercise_slots)
+        )
+
         order = 0
-        for kind, label, count in EXERCISE_PLAN:
+        for slot in exercise_slots:
             items = llm_service.generate_exercises(
-                kind=kind.value, kind_label=label, title=title, topic=topic, source=source, count=count,
+                kind=slot.exercise_type.value,
+                kind_label=slot.kind_label,
+                title=title,
+                topic=topic,
+                source=source,
+                count=1,
                 lesson_content=lesson_content,
+                objective=slot.objective,
             )
             if items is None:  # provider configured but failed — don't persist junk
-                raise LLMUnavailableError(f"LLM unavailable generating {label} exercises")
+                raise LLMUnavailableError(f"LLM unavailable generating {slot.kind_label} exercises")
             for item in items:
                 if not isinstance(item, dict):
                     continue
@@ -182,7 +192,7 @@ def generate_lesson(content_id: UUID) -> None:
                 options_str = json.dumps(options) if isinstance(options, list) and options else None
                 db.add(Exercise(
                     lesson_id=lesson.id,
-                    exercise_type=kind,
+                    exercise_type=slot.exercise_type,
                     question=str(item.get("question", "")).strip() or "Untitled question",
                     options=options_str,
                     answer=(str(item["answer"]) if item.get("answer") is not None else None),
