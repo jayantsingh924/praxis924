@@ -84,7 +84,7 @@ export default async function BlogPostPage({
 
         {/* Markdown Post Body */}
         <div className="prose prose-invert max-w-none text-sm sm:text-base leading-relaxed space-y-6 text-on-surface">
-          <Markdown content={post.content} />
+          <Markdown>{post.content}</Markdown>
         </div>
 
         {/* Footer actions */}
