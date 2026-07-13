@@ -281,7 +281,7 @@ export default function LessonViewerPage() {
         {/* Reading measure: fills the available width rather than capping to a
             fixed narrow measure — hugs the chapters rail when it's open (no
             dead gap), widens + centres when collapsed. */}
-        <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl lg:px-2" : "mx-auto max-w-[96rem] lg:px-8"}`}>
+        <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl px-4 lg:px-2" : "mx-auto max-w-[96rem] px-4 lg:px-8"}`}>
           {/* Sticky top bar: reading progress + actions */}
           <div className="sticky top-0 z-20 -mt-1 pt-1 bg-[#0f1714]/85 backdrop-blur-md">
             <ReadingProgressBar containerRef={readRef} articleRef={articleRef} />
