@@ -82,10 +82,29 @@ export default async function BlogPostPage({
           {post.summary}
         </div>
 
-        {/* Markdown Post Body */}
-        <div className="prose prose-invert max-w-none text-sm sm:text-base leading-relaxed space-y-6 text-on-surface">
-          <Markdown>{post.content}</Markdown>
-        </div>
+        {/* Body — full markdown article when written, else the short fallback */}
+        {post.article ? (
+          <div className="prose prose-invert max-w-none text-sm sm:text-base leading-relaxed space-y-6 text-on-surface">
+            <Markdown>{post.article}</Markdown>
+          </div>
+        ) : (
+          <div className="space-y-8">
+            {post.body.map((section) => (
+              <section key={section.h} className="space-y-3">
+                <h2 className="text-xl font-bold text-on-surface tracking-tight">
+                  {section.h}
+                </h2>
+                <div className="space-y-3.5">
+                  {section.p.map((para, i) => (
+                    <p key={i} className="text-on-surface-variant text-sm sm:text-base leading-relaxed">
+                      {para}
+                    </p>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
 
         {/* Footer actions */}
         <div className="mt-10 pt-6 border-t border-[#3a4a40]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
