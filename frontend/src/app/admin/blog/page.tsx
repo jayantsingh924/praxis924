@@ -6,8 +6,8 @@
 import Link from "next/link"
 import type { Metadata } from "next"
 import { ArrowRight, Clock } from "lucide-react"
-import { PublicNav } from "../../components/public-nav"
-import { BLOG_POSTS, postsByMonth } from "../../data/blog-posts"
+import { PublicNav } from "../../../components/public-nav"
+import { BLOG_POSTS, postsByMonth } from "../../../data/blog-posts"
 
 export const metadata: Metadata = {
   title: "Build Journal — Praxis924",
