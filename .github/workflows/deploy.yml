@@ -56,7 +56,11 @@ jobs:
           script: |
             set -euo pipefail
             cd "${{ secrets.DEPLOY_PATH }}"
-            export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+
+            # Helper function to run docker compose with production overrides under sudo (since sudo strips exported env vars by default)
+            dcompose() {
+              sudo COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml docker compose "$@"
+            }
 
             if [ -f "scripts/db-backup.sh" ]; then
               echo "==> Creating pre-deployment database backup"
@@ -78,11 +82,11 @@ jobs:
             echo "${GHCR_TOKEN}" | sudo docker login ghcr.io -u "${GHCR_USER}" --password-stdin
 
             echo "==> Pulling latest images from GHCR"
-            sudo docker compose pull
+            dcompose pull
 
             echo "==> Starting containers using pre-built images"
             sudo docker rm -f praxis924_db_app praxis924_redis_app praxis924_backend_app praxis924_frontend_app || true
-            sudo docker compose up -d --remove-orphans
+            dcompose up -d --remove-orphans
 
             echo "==> Pruning dangling images"
             sudo docker image prune -f
@@ -93,16 +97,16 @@ jobs:
                 echo "backend healthy"; break
               fi
               if [ "$i" -eq 20 ]; then
-                echo "backend did not become healthy in time"; sudo docker compose ps; sudo docker compose logs --tail=50 backend; exit 1
+                echo "backend did not become healthy in time"; dcompose ps; dcompose logs --tail=50 backend; exit 1
               fi
               sleep 6
             done
 
             echo "==> Checking migration state before touching the schema"
-            sudo docker compose exec -T backend python -m app.scripts.preflight_migration_check
+            dcompose exec -T backend python -m app.scripts.preflight_migration_check
 
             echo "==> Running database migrations (Alembic)"
-            sudo docker compose exec -T backend alembic upgrade head
+            dcompose exec -T backend alembic upgrade head
 
             echo "==> Waiting for frontend"
             for i in $(seq 1 15); do
@@ -110,11 +114,11 @@ jobs:
                 echo "frontend up"; break
               fi
               if [ "$i" -eq 15 ]; then
-                echo "frontend did not respond in time"; sudo docker compose ps; sudo docker compose logs --tail=50 frontend; exit 1
+                echo "frontend did not respond in time"; dcompose ps; dcompose logs --tail=50 frontend; exit 1
               fi
               sleep 4
             done
 
             echo "==> Deploy complete"
-            sudo docker compose ps
+            dcompose ps
 
