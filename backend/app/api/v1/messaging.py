@@ -224,14 +224,28 @@ async def messaging_ws(websocket: WebSocket, token: str = Query(...)):
                 continue
             etype = data.get("type")
             cid = data.get("conversation_id")
-            if etype == "join" and cid:
+            if etype == "ping":
+                # App-level heartbeat: lets the client detect a half-open socket
+                # (it force-reconnects if pongs stop) and keeps traffic flowing so
+                # proxies/NATs never see the connection as idle.
+                await websocket.send_text('{"type": "pong"}')
+            elif etype == "join" and cid:
                 if await run_in_threadpool(_is_participant, user_id, cid):
                     joined.add(cid)
                     ws_manager.join_room(cid, uid)
+                    already_viewing = await run_in_threadpool(messaging_events.room_members, cid)
                     messaging_events.mark_in_room(cid, uid)
                     messaging_events.publish_event(
                         {"type": "presence", "conversation_id": cid, "user_id": uid, "online": True}
                     )
+                    # Presence snapshot for the JOINER: the publish above only tells
+                    # people already in the room about us — without this, "Online"
+                    # only ever shows for whoever opened the thread second.
+                    for member in already_viewing:
+                        if member != uid:
+                            await websocket.send_text(json.dumps(
+                                {"type": "presence", "conversation_id": cid, "user_id": member, "online": True}
+                            ))
             elif etype == "leave" and cid:
                 joined.discard(cid)
                 ws_manager.leave_room(cid, uid)

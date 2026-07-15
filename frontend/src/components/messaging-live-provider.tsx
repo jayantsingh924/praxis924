@@ -45,6 +45,13 @@ export function MessagingLiveProvider() {
     // Fan out to the inline thread (it handles the conversation it's showing).
     emitSocketEvent(ev)
 
+    if (ev.type === "connected") {
+      // (Re)connected after a gap — messages may have arrived while we were
+      // offline. Resync the unread badge + conversation list (both listen to
+      // unreadSignal); the open thread rejoins/refetches off the bus event above.
+      bumpUnread()
+      return
+    }
     if (ev.type !== "message") return
     // A message for the conversation the /messages pane is actively showing is
     // handled there (append + auto-read) — don't also toast it.

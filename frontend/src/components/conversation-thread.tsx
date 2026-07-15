@@ -79,6 +79,7 @@ export function ConversationThread({
   const [otherReadAt, setOtherReadAt] = useState<string | null>(null)
 
   const cid = conversation.id
+  const cidRef = useRef(cid)
   const seenIds = useRef<Set<string>>(new Set())
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const typingSentAt = useRef(0)
@@ -102,41 +103,68 @@ export function ConversationThread({
   const avatarFor = useCallback((userId: string | null): string | null | undefined =>
     conversation.participants.find((p) => p.user_id === userId)?.avatar_url, [conversation])
 
+  // (Re)load the newest page of history, replacing local state. Used on open AND
+  // on socket reconnect (messages that arrived while offline are never pushed —
+  // they can only be recovered by refetching). Guarded against a stale response
+  // landing after the user switched conversations.
+  const loadHistory = useCallback(async (conversationId: string) => {
+    try {
+      const res = await messagingService.listMessages(conversationId)
+      if (cidRef.current !== conversationId) return
+      seenIds.current = new Set()
+      res.items.forEach((m) => addCapped(seenIds.current, m.id))
+      setMessages(res.items)
+    } catch { /* silent — the poll/backstop surfaces persistent API failures */ }
+  }, [])
+
+  // Mark read over REST (not the socket): a WS frame is silently DROPPED while the
+  // socket is still connecting/reconnecting, and the old fire-and-forget socket
+  // read raced the badge refetch (badge often refetched BEFORE the server marked
+  // read → stale unread count). REST is awaited, then the badge resyncs.
+  const markReadAndSync = useCallback(async (conversationId: string) => {
+    try { await messagingService.markRead(conversationId) } catch { /* silent */ }
+    bumpUnread()
+  }, [bumpUnread])
+
   // Load history + join the room whenever the open conversation changes.
   useEffect(() => {
+    cidRef.current = cid
     setMessages([])
     setTypingName(null)
     setOnline(false)
     setOtherReadAt(null)
     seenIds.current = new Set()
     setViewing(cid)
-    const sock = socketRef.current
-    let alive = true
-    messagingService.listMessages(cid).then((res) => {
-      if (!alive) return
-      res.items.forEach((m) => addCapped(seenIds.current, m.id))
-      setMessages(res.items)
-    }).catch(() => undefined)
-    sock?.join(cid)
-    sock?.sendRead(cid)
-    bumpUnread()  // we just read it → refresh the header badge
+    loadHistory(cid)
+    socketRef.current?.join(cid)
+    markReadAndSync(cid)
     return () => {
-      alive = false
       socketRef.current?.leave(cid)
       setViewing(null)
     }
-  }, [cid, setViewing, bumpUnread])
+  }, [cid, setViewing, loadHistory, markReadAndSync])
 
   // Live events for THIS conversation, off the shared bus.
   useEffect(() => {
     const unsub = subscribeSocketEvents((ev) => {
+      if (ev.type === "connected") {
+        // Socket (re)connected: the server forgot our room membership (typing/
+        // presence would stay dead) and messages may have arrived while offline.
+        // Rejoin + refetch + re-read. Also covers the initial-open race where
+        // join() was dropped because the socket was still connecting.
+        socketRef.current?.join(cid)
+        loadHistory(cid)
+        markReadAndSync(cid)
+        return
+      }
+      if (ev.type === "pong") return
       if (ev.conversation_id !== cid) return
       if (ev.type === "message") {
         if (seenIds.current.has(ev.message.id)) return
         addCapped(seenIds.current, ev.message.id)
         setMessages((prev) => [...prev, ev.message])
         if (ev.message.sender_id && ev.message.sender_id !== me) {
-          socketRef.current?.sendRead(cid)  // auto-read while viewing
+          markReadAndSync(cid)  // auto-read while viewing (REST — never dropped)
         }
       } else if (ev.type === "typing" && ev.user_id !== me) {
         if (ev.state === "start") {
@@ -151,7 +179,7 @@ export function ConversationThread({
       }
     })
     return () => { unsub(); if (typingTimer.current) clearTimeout(typingTimer.current) }
-  }, [cid, me, nameFor])
+  }, [cid, me, nameFor, loadHistory, markReadAndSync])
 
   // Keep the thread pinned to the newest message (scroll the body, not the page).
   useEffect(() => {

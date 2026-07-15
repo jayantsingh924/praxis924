@@ -47,6 +47,12 @@ export type WsEvent =
   | { type: "read"; conversation_id: string; user_id: string }
   | { type: "typing"; conversation_id: string; user_id: string; state: "start" | "stop" }
   | { type: "presence"; conversation_id: string; user_id: string; online: boolean }
+  // Heartbeat reply (consumed inside the socket hook, never reaches subscribers).
+  | { type: "pong" }
+  // SYNTHETIC (client-side, emitted by the hook on every (re)connect): the server
+  // forgot our room memberships and we may have missed events while offline —
+  // subscribers must rejoin + resync.
+  | { type: "connected" }
 
 export const messagingService = {
   listConversations: (): Promise<ConversationListResponse> =>

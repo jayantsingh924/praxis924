@@ -90,6 +90,12 @@ function ChatPageContent() {
   const token = useAuthStore((s) => s.token)
   const user = useAuthStore((s) => s.user)
 
+  // Auth is read from localStorage synchronously, so branching the render on
+  // `token` without this gate hydration-mismatches (server = guest, client's
+  // first paint = logged-in). Same pattern as the dashboard layout.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
+
   const [sessions, setSessions] = useState<ChatSession[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -380,6 +386,7 @@ function ChatPageContent() {
     </>
   )
 
+  if (!mounted) return null
   if (!token) {
     return (
       <GuestWall
@@ -397,7 +404,13 @@ function ChatPageContent() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-80px)] -mx-4 -my-4 md:-mx-6 md:-my-6 bg-[#0f1714] overflow-hidden">
+    // Height budget (same math as /messages): mobile = 100dvh − h-14 header
+    // (3.5rem) − h-16 bottom nav (4rem) − 0.5rem slack = −8rem; desktop has no
+    // bottom nav → −3.5rem. dvh (not vh) so the box shrinks when the mobile
+    // keyboard opens instead of pushing the composer off-screen; the old
+    // `100vh-80px` ignored the header and buried ~40px of the composer under
+    // the fixed bottom nav.
+    <div className="flex h-[calc(100dvh-8rem)] md:h-[calc(100dvh-3.5rem)] -mx-4 -my-4 md:-mx-6 md:-my-6 bg-[#0f1714] overflow-hidden">
       {/* Sessions sidebar (desktop) */}
       <section className="hidden md:flex w-72 border-r border-[#3a4a40]/10 flex-col bg-[#0a100d] shrink-0">
         {renderSessionList(false)}

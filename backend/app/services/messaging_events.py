@@ -27,6 +27,10 @@ logger = logging.getLogger("Praxis924.Messaging")
 # conversation_id. Simpler than per-conversation channels and fine at this scale.
 EVENT_CHANNEL = "messaging:events"
 _ROOM_KEY = "messaging:room:{cid}"  # Redis set of user_ids currently viewing a conversation
+# A room set is normally cleaned by leave/disconnect, but a crashed worker or a
+# half-open socket skips that path — expire the set so stale "viewing" state
+# self-heals instead of showing someone Online forever. Refreshed on every join.
+_ROOM_TTL_SECONDS = 6 * 3600
 
 _redis = None
 _last_attempt = 0.0
@@ -78,10 +82,28 @@ def mark_in_room(conversation_id, user_id) -> None:
     if not client:
         return
     try:
-        client.sadd(_ROOM_KEY.format(cid=conversation_id), str(user_id))
+        key = _ROOM_KEY.format(cid=conversation_id)
+        client.sadd(key, str(user_id))
+        client.expire(key, _ROOM_TTL_SECONDS)
     except Exception as e:  # noqa: BLE001
         logger.warning("Messaging mark_in_room failed (%s).", e)
         _drop_client()
+
+
+def room_members(conversation_id) -> set[str]:
+    """User ids currently viewing a conversation, across ALL workers. Read on WS
+    room-join to send the joiner a presence snapshot — without it, "Online" only
+    ever shows for whoever joins second. Best-effort: empty set when Redis is down."""
+    client = _client()
+    if not client:
+        return set()
+    try:
+        members = client.smembers(_ROOM_KEY.format(cid=conversation_id))
+        return {m.decode() if isinstance(m, bytes) else str(m) for m in members}
+    except Exception as e:  # noqa: BLE001
+        logger.warning("Messaging room_members failed (%s).", e)
+        _drop_client()
+        return set()
 
 
 def clear_from_room(conversation_id, user_id) -> None:

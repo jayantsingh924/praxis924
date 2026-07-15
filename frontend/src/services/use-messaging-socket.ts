@@ -36,6 +36,15 @@ export function useMessagingSocket(onEvent: (e: WsEvent) => void): MessagingSock
     if (!token) return
     closedRef.current = false
 
+    // Heartbeat state: `lastActivity` is bumped by ANY inbound frame (pongs
+    // included). If the socket claims to be OPEN but nothing has arrived for
+    // STALE_AFTER_MS, it's half-open (wifi sleep, network change, proxy restart) —
+    // the browser would keep believing in it for minutes while events silently
+    // vanish. Force-close it; onclose schedules the reconnect.
+    const PING_INTERVAL_MS = 25_000
+    const STALE_AFTER_MS = 70_000 // ~2 missed pongs — tolerate one slow/lost frame
+    let lastActivity = Date.now()
+
     const connect = () => {
       if (closedRef.current) return
       const ws = new WebSocket(messagingWsUrl(token))
@@ -46,11 +55,19 @@ export function useMessagingSocket(onEvent: (e: WsEvent) => void): MessagingSock
       let stableTimer: ReturnType<typeof setTimeout> | null = null
 
       ws.onopen = () => {
+        lastActivity = Date.now()
         stableTimer = setTimeout(() => { attemptRef.current = 0 }, 3000)
+        // Tell the app we (re)connected: the server has no memory of our room
+        // memberships, and events may have been missed while offline — subscribers
+        // rejoin + refetch on this signal.
+        onEventRef.current({ type: "connected" })
       }
       ws.onmessage = (ev) => {
+        lastActivity = Date.now()
         try {
-          onEventRef.current(JSON.parse(ev.data) as WsEvent)
+          const parsed = JSON.parse(ev.data) as WsEvent
+          if (parsed.type === "pong") return // heartbeat bookkeeping only
+          onEventRef.current(parsed)
         } catch {
           /* ignore malformed frame */
         }
@@ -58,6 +75,10 @@ export function useMessagingSocket(onEvent: (e: WsEvent) => void): MessagingSock
       ws.onclose = () => {
         if (stableTimer) { clearTimeout(stableTimer); stableTimer = null }
         if (closedRef.current) return
+        // A newer socket may have replaced this one (wake() reconnected while this
+        // was still closing) — only the CURRENT socket may schedule a reconnect,
+        // or we'd end up with two live connections.
+        if (wsRef.current !== ws) return
         // Reconnect with capped exponential backoff (1s, 2s, 4s … max 15s).
         const delay = Math.min(1000 * 2 ** attemptRef.current, 15000)
         attemptRef.current += 1
@@ -68,10 +89,44 @@ export function useMessagingSocket(onEvent: (e: WsEvent) => void): MessagingSock
       }
     }
 
+    const pingTimer = setInterval(() => {
+      const ws = wsRef.current
+      if (!ws || ws.readyState !== WebSocket.OPEN) return
+      if (Date.now() - lastActivity > STALE_AFTER_MS) {
+        try { ws.close() } catch { /* noop */ } // half-open — onclose reconnects
+        return
+      }
+      try { ws.send(JSON.stringify({ type: "ping" })) } catch { /* noop */ }
+    }, PING_INTERVAL_MS)
+
+    // Network restored / tab foregrounded: reconnect NOW instead of waiting out the
+    // backoff (and kick a socket that slept through its heartbeats while the tab's
+    // timers were throttled in the background).
+    const wake = () => {
+      if (closedRef.current) return
+      const ws = wsRef.current
+      if (ws && ws.readyState === WebSocket.CONNECTING) return
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        if (Date.now() - lastActivity > STALE_AFTER_MS) {
+          try { ws.close() } catch { /* noop */ }
+        }
+        return
+      }
+      if (reconnectRef.current) { clearTimeout(reconnectRef.current); reconnectRef.current = null }
+      attemptRef.current = 0
+      connect()
+    }
+    const onVisible = () => { if (document.visibilityState === "visible") wake() }
+    window.addEventListener("online", wake)
+    document.addEventListener("visibilitychange", onVisible)
+
     connect()
 
     return () => {
       closedRef.current = true
+      clearInterval(pingTimer)
+      window.removeEventListener("online", wake)
+      document.removeEventListener("visibilitychange", onVisible)
       if (reconnectRef.current) clearTimeout(reconnectRef.current)
       try { wsRef.current?.close() } catch { /* noop */ }
       wsRef.current = null
