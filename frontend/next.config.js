@@ -36,6 +36,10 @@ const nextConfig = {
         destination: '/admin/blog/:path*',
         permanent: true,
       },
+      // People was folded into Messaging — keep old links working (temporary
+      // redirect; not permanent in case the social hub's URLs evolve).
+      { source: '/people', destination: '/messages', permanent: false },
+      { source: '/people/:path*', destination: '/messages', permanent: false },
     ]
   },
 }
