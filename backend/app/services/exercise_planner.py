@@ -30,6 +30,13 @@ class ExercisePlanner:
 
         skills = [str(sk).strip().lower() for sk in raw_metadata.get("skills", []) if str(sk).strip()]
 
+        # --- Python Deterministic Override Rules ---
+        if lesson_type in ("setup", "installation"):
+            if "mathematical" in skills:
+                skills.remove("mathematical")
+            if "procedural" not in skills:
+                skills.append("procedural")
+
         # Exercises are MCQ-only platform-wide (fill_blank/calculation are legacy kinds
         # kept in the enum for old rows, but never generated for new lessons).
         capabilities = [ExerciseType.mcq.value]

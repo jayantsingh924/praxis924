@@ -89,7 +89,11 @@ class UserRepository:
         for user, last_seen_at in rows:
             # Not a persisted column — attached for this response only, read by
             # AdminUserOut's from_attributes serialization.
-            user.is_online = bool(last_seen_at is not None and last_seen_at >= online_cutoff)
+            if last_seen_at is not None:
+                last_seen_dt = last_seen_at if last_seen_at.tzinfo is not None else last_seen_at.replace(tzinfo=timezone.utc)
+                user.is_online = bool(last_seen_dt >= online_cutoff)
+            else:
+                user.is_online = False
             items.append(user)
         return items, total
 

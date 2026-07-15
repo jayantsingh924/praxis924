@@ -21,7 +21,7 @@ def test_planner_setup_lesson_overrides():
     assert "procedural" in validated.skills
     assert "mathematical" not in validated.skills
     assert ExerciseType.calculation.value not in validated.exercise_capabilities
-    assert ExerciseType.fill_blank.value in validated.exercise_capabilities
+    assert ExerciseType.mcq.value in validated.exercise_capabilities
 
 def test_planner_theory_lesson_overrides():
     """Verify that theory lessons without mathematical skills specified have calculation removed."""

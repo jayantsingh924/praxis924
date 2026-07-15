@@ -8,9 +8,19 @@
 # assert on; live-provider behavior is verified manually (see tasks.md) since it's
 # non-deterministic and requires a real key.
 
+import pytest
 from app.core.security import get_password_hash
 from app.models.user import ExperienceLevel, User, UserRole
-from app.services.llm_service import LLMService
+from app.services.llm_service import LLMService, llm_service
+
+
+@pytest.fixture(autouse=True)
+def force_dev_fallback_llm(monkeypatch):
+    monkeypatch.setattr(llm_service, "nvidia_key", "")
+    monkeypatch.setattr(llm_service, "groq_key", "")
+    monkeypatch.setattr(llm_service, "gemini_key", "")
+    monkeypatch.setattr(llm_service, "hf_token", "")
+    monkeypatch.setattr(llm_service, "provider", None)
 
 
 def _make_admin(db_session, *, email="curriculum-admin@domain.com"):

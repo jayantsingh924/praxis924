@@ -1141,9 +1141,11 @@ def list_trash(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     now = datetime.now(timezone.utc)
     out = []
     for row in content_repository.list_trash(db):
-        elapsed_days = (now - row["deleted_at"]).days
+        deleted_at = row["deleted_at"]
+        deleted_at_aware = deleted_at if deleted_at.tzinfo is not None else deleted_at.replace(tzinfo=timezone.utc)
+        elapsed_days = (now - deleted_at_aware).days
         out.append(TrashItemOut(
-            kind=row["kind"], id=row["id"], name=row["name"], deleted_at=row["deleted_at"],
+            kind=row["kind"], id=row["id"], name=row["name"], deleted_at=deleted_at,
             days_remaining=max(0, settings.TRASH_RETENTION_DAYS - elapsed_days),
         ))
     return out
