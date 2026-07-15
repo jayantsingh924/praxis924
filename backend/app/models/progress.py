@@ -2,9 +2,9 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import Column, Boolean, DateTime, Date, ForeignKey, Integer, Text, UniqueConstraint
+from sqlalchemy import Column, Boolean, DateTime, Date, ForeignKey, Integer, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.core.database import Base
@@ -24,9 +24,9 @@ class LessonProgress(Base):
     challenge_passed = Column(Boolean, nullable=False, default=False)
     # No default: set explicitly on completion only. A default would stamp rows
     # created via challenge-passed (completed=False) with a phantom completion time.
-    completed_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (
         UniqueConstraint("user_id", "lesson_id", name="uq_lesson_progress_user_lesson"),
@@ -43,7 +43,7 @@ class ExerciseAttempt(Base):
     lesson_id = Column(UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"), nullable=True, index=True)
     is_correct = Column(Boolean, nullable=False, default=False)
     answer = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), index=True)
 
 
 class ReviewSchedule(Base):
@@ -59,9 +59,9 @@ class ReviewSchedule(Base):
     lesson_id = Column(UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"), nullable=False, index=True)
     interval_index = Column(Integer, nullable=False, default=0)
     next_review_date = Column(Date, nullable=False, index=True)
-    last_reviewed_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    last_reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     __table_args__ = (
         UniqueConstraint("user_id", "lesson_id", name="uq_review_schedule_user_lesson"),

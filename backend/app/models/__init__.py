@@ -12,6 +12,7 @@ from app.models import (  # noqa: F401
     contributions,
     engagement,
     follow,
+    messaging,
     notification,
     progress,
     user,

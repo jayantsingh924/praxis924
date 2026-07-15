@@ -1,7 +1,7 @@
 import uuid
 import enum
-from datetime import datetime
-from sqlalchemy import Column, String, Boolean, DateTime, ARRAY, Enum, Integer
+from datetime import datetime, timezone
+from sqlalchemy import Column, String, Boolean, DateTime, ARRAY, Enum, Integer, func
 from sqlalchemy.dialects.postgresql import UUID
 from app.core.database import Base
 
@@ -42,5 +42,5 @@ class User(Base):
     email_verified = Column(Boolean, nullable=False, default=False, server_default="false")
     role = Column(Enum(UserRole), nullable=False, default=UserRole.user, server_default=UserRole.user.value)
     is_active = Column(Boolean, default=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))

@@ -2,9 +2,9 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import Column, String, Text, Boolean, DateTime, Integer, ForeignKey, JSON
+from sqlalchemy import Column, String, Text, Boolean, DateTime, Integer, ForeignKey, JSON, func
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 
 from app.core.database import Base
@@ -46,8 +46,8 @@ class LessonChallenge(Base):
     hints = Column(JSONColumn, nullable=False, default=list)
     follow_up = Column(Text, nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
 
 class ChallengeAttempt(Base):
@@ -73,4 +73,4 @@ class ChallengeAttempt(Base):
     passed = Column(Boolean, nullable=False, default=False)
     feedback = Column(Text, nullable=False, default="")
     scores = Column(JSONColumn, nullable=True)                  # {"correctness": 0-100, "complexity": .., "style": ..}
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), index=True)

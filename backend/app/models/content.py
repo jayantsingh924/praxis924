@@ -3,9 +3,9 @@
 
 import uuid
 import enum
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import (
-    Column, String, Text, Boolean, DateTime, Integer, Float, Enum, ForeignKey, UniqueConstraint
+    Column, String, Text, Boolean, DateTime, Integer, Float, Enum, ForeignKey, UniqueConstraint, func
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -94,9 +94,9 @@ class Technology(Base):
     is_active = Column(Boolean, nullable=False, default=True)
     # Soft-delete: NULL = live. Set on admin delete, cleared on restore; a row
     # older than settings.TRASH_RETENTION_DAYS is permanently purged at startup.
-    deleted_at = Column(DateTime, nullable=True, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     frameworks = relationship(
         "Framework",
@@ -139,9 +139,9 @@ class Framework(Base):
     icon = Column(String(10), nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
     # Soft-delete: NULL = live. See Technology.deleted_at for the full contract.
-    deleted_at = Column(DateTime, nullable=True, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     technology = relationship("Technology", back_populates="frameworks")
     content_items = relationship(
@@ -185,12 +185,12 @@ class ContentItem(Base):
     generation_error = Column(Text, nullable=True)
     version = Column(Integer, nullable=False, default=1)
     # Soft-delete: NULL = live. See Technology.deleted_at for the full contract.
-    deleted_at = Column(DateTime, nullable=True, index=True)
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
     created_by = Column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True,
     )
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     framework = relationship("Framework", back_populates="content_items")
     sections = relationship(
@@ -246,11 +246,11 @@ class GenerationRun(Base):
     error = Column(Text, nullable=True)
     result_summary = Column(Text, nullable=True)  # human-readable outcome for fill_gaps/revise runs
 
-    queued_at = Column(DateTime, default=datetime.utcnow)
-    started_at = Column(DateTime, nullable=True)
-    finished_at = Column(DateTime, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    queued_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     lesson = relationship("ContentItem", back_populates="generation_runs")
 
@@ -269,8 +269,8 @@ class LessonSection(Base):
     score = Column(Integer, nullable=True)   # AI review score (0-10)
     rounds = Column(Integer, nullable=False, default=0)  # improvement rounds used
     order_index = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     lesson = relationship("ContentItem", back_populates="sections")
 
@@ -290,7 +290,7 @@ class Exercise(Base):
     answer = Column(Text, nullable=True)
     solution = Column(Text, nullable=True)   # explanation / calculation steps
     order_index = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
 
     lesson = relationship("ContentItem", back_populates="exercises")
 
@@ -309,8 +309,8 @@ class DataSource(Base):
     chunk_count = Column(Integer, nullable=False, default=0)
     embedded = Column(Boolean, nullable=False, default=False)   # True if vector search is available
     error = Column(Text, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     chunks = relationship("ContentChunk", back_populates="data_source", cascade="all, delete-orphan")
 
@@ -331,7 +331,7 @@ class ContentChunk(Base):
     text = Column(Text, nullable=False)
     embedding = Column(Vector(settings.EMBED_DIM), nullable=True)
     order_index = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
 
     data_source = relationship("DataSource", back_populates="chunks")
 
@@ -356,17 +356,17 @@ class LessonCitation(Base):
     )
     chunk_id = Column(
         UUID(as_uuid=True), ForeignKey("content_chunks.id", ondelete="SET NULL"),
-        nullable=True,
+        nullable=True, index=True,
     )
     data_source_id = Column(
         UUID(as_uuid=True), ForeignKey("data_sources.id", ondelete="SET NULL"),
-        nullable=True,
+        nullable=True, index=True,
     )
     source_name = Column(String(255), nullable=True)   # denormalized DataSource.name
     snippet = Column(Text, nullable=False)             # denormalized chunk text (<= MAX_CHUNK_CHARS)
     score = Column(Float, nullable=True)               # similarity 0..1 (vector search); null otherwise
     method = Column(String(20), nullable=False, default="fallback")  # vector | keyword | fallback
     order_index = Column(Integer, nullable=False, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
 
     lesson = relationship("ContentItem", back_populates="citations")

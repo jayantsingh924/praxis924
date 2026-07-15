@@ -3,9 +3,9 @@
 
 import uuid
 import enum
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import Column, Boolean, DateTime, Enum, ForeignKey, Text, String, UniqueConstraint
+from sqlalchemy import Column, Boolean, DateTime, Enum, ForeignKey, Text, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -36,8 +36,8 @@ class LessonNote(Base):
     # the note survives as a whole-lesson note rather than being lost.
     section_id = Column(UUID(as_uuid=True), ForeignKey("lesson_sections.id", ondelete="SET NULL"), nullable=True)
     content = Column(Text, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), index=True)
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
 
 class LessonLike(Base):
@@ -47,7 +47,7 @@ class LessonLike(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     content_id = Column(UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"), nullable=False, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
 
     __table_args__ = (UniqueConstraint("user_id", "content_id", name="uq_lesson_like_user_content"),)
 
@@ -59,7 +59,7 @@ class LessonBookmark(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     content_id = Column(UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"), nullable=False, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), index=True)
 
     __table_args__ = (UniqueConstraint("user_id", "content_id", name="uq_lesson_bookmark_user_content"),)
 
@@ -76,7 +76,7 @@ class DiscussionComment(Base):
     parent_id = Column(UUID(as_uuid=True), ForeignKey("discussion_comments.id", ondelete="CASCADE"), nullable=True, index=True)
     content = Column(Text, nullable=False)
     is_hidden = Column(Boolean, nullable=False, default=False)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), index=True)
 
     author = relationship("User", foreign_keys=[user_id])
 
@@ -89,7 +89,7 @@ class DiscussionReport(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     comment_id = Column(UUID(as_uuid=True), ForeignKey("discussion_comments.id", ondelete="CASCADE"), nullable=False, index=True)
     reason = Column(String(255), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
 
     __table_args__ = (UniqueConstraint("user_id", "comment_id", name="uq_discussion_report_user_comment"),)
 
@@ -106,5 +106,5 @@ class ContentIssueReport(Base):
     reason = Column(Enum(IssueReportReason), nullable=False)
     note = Column(Text, nullable=True)
     status = Column(Enum(IssueReportStatus), nullable=False, default=IssueReportStatus.open, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), index=True)
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
