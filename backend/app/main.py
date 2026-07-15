@@ -34,8 +34,10 @@ from app.models.contributions import LessonContribution  # noqa: F401 - create_a
 from app.models.challenge import LessonChallenge, ChallengeAttempt  # noqa: F401 - create_all needs these
 from app.models.activity import UserSession, LessonTimeSpent  # noqa: F401 - create_all needs these
 from app.models.follow import UserFollow  # noqa: F401 - create_all needs this
+from app.models.messaging import Conversation, ConversationParticipant, Message  # noqa: F401 - create_all needs these
 from app.models.achievement import UserAchievement  # noqa: F401 - create_all needs this
 from app.models.notification import Notification  # noqa: F401 - create_all needs this
+from app.models.push_subscription import PushSubscription  # noqa: F401 - create_all needs this
 from app.models.chat_audit_log import ChatAuditLog  # noqa: F401 - create_all needs this
 from app.models.engagement import (  # noqa: F401 - create_all needs these
     LessonNote, LessonLike, LessonBookmark, DiscussionComment, DiscussionReport, ContentIssueReport,
@@ -46,6 +48,7 @@ from app.core.seed import seed_admin
 # queue. Importing these has no DB side effects; DBOS only connects at launch().
 from dbos import DBOS
 import app.services.generation_workflow  # noqa: F401 - registers @workflow/@step + queue
+import app.services.streak_reminder_workflow  # noqa: F401 - registers the daily @scheduled push job
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -109,6 +112,16 @@ async def lifespan(app: FastAPI):
     except Exception as exc:  # pragma: no cover - never block startup on purge
         db.rollback()
         logger.warning("Trash retention purge skipped: %s", exc)
+    # Notification retention: drop read notifications older than the window (never
+    # unread). Same once-per-boot approach as the trash purge above.
+    try:
+        from app.repositories.notification_repository import notification_repository
+        n_purged = notification_repository.purge_expired(db, retention_days=settings.NOTIFICATION_RETENTION_DAYS)
+        if n_purged:
+            logger.info("Purged %s expired read notifications (retention=%sd).", n_purged, settings.NOTIFICATION_RETENTION_DAYS)
+    except Exception as exc:  # pragma: no cover - never block startup on purge
+        db.rollback()
+        logger.warning("Notification retention purge skipped: %s", exc)
     finally:
         db.close()
 
@@ -120,9 +133,22 @@ async def lifespan(app: FastAPI):
     except Exception as exc:  # pragma: no cover - surface but don't hard-crash boot
         logger.error("DBOS launch failed (generation will be unavailable): %s", exc)
 
+    # Start the messaging WebSocket backplane subscriber (best-effort — live delivery
+    # only; if it can't start, REST messaging still works).
+    try:
+        from app.services.ws_manager import ws_manager
+        await ws_manager.start()
+    except Exception as exc:  # pragma: no cover
+        logger.warning("Messaging WS subscriber not started: %s", exc)
+
     yield
 
-    # Graceful shutdown: stop queue workers / close the system-DB connection.
+    # Graceful shutdown: stop the WS subscriber, then DBOS.
+    try:
+        from app.services.ws_manager import ws_manager
+        await ws_manager.stop()
+    except Exception as exc:  # pragma: no cover
+        logger.warning("Messaging WS subscriber shutdown skipped: %s", exc)
     try:
         DBOS.destroy()
     except Exception as exc:  # pragma: no cover
