@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.0-flash"
     HF_TOKEN: str = ""
     HF_MODEL: str = "Qwen/Qwen2.5-72B-Instruct"
+    # Independent lesson-quality review: force a specific provider ("groq" |
+    # "nvidia" | "gemini" | "hf") for review calls so the reviewer can differ
+    # from the generator. Empty (default) = use the normal failover chain.
+    REVIEW_LLM_PROVIDER: str = ""
     # Embeddings (for dataset grounding / RAG) — always via Hugging Face.
     EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     EMBED_DIM: int = 384

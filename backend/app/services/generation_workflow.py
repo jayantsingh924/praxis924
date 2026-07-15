@@ -28,6 +28,8 @@ from app.services.content_generation import (
     MAX_SOURCE_CHARS, LLMUnavailableError, _build_source, is_valid_exercise_item,
 )
 from app.services.exercise_planner import exercise_planner
+from app.services.lesson_review import compute_review
+from app.repositories.review_repository import review_repository
 from app.models.user import User, UserRole
 from app.services.email_service import send_generation_failed_admin_email
 
@@ -256,6 +258,57 @@ def _fail_run_step(content_id: str, run_id: str, error: str) -> None:
 
 
 @DBOS.step()
+def _set_review_status_step(run_id: str, review_status: str) -> None:
+    db = SessionLocal()
+    try:
+        db.query(GenerationRun).filter(GenerationRun.id == UUID(run_id)).update(
+            {GenerationRun.review_status: review_status}
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+@DBOS.step()
+def _review_lesson_step(content_id: str, run_id: str) -> None:
+    """Independent lesson-quality review (validators + one AI review call),
+    persisted as a LessonReviewRun. Same failure posture as _notify_failure_step:
+    catches and logs EVERYTHING internally — a review hiccup (a nice-to-have)
+    must never fail the admin's generation workflow. Sets
+    GenerationRun.review_status to completed/failed accordingly."""
+    db = SessionLocal()
+    try:
+        lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
+        if not lesson:
+            logger.warning("Review skipped: lesson %s no longer exists", content_id)
+            return
+        result = compute_review(lesson)
+        review_repository.save(
+            db, lesson_id=lesson.id, generation_run_id=UUID(run_id), result=result,
+        )
+        db.query(GenerationRun).filter(GenerationRun.id == UUID(run_id)).update(
+            {GenerationRun.review_status: "completed"}
+        )
+        db.commit()
+        logger.info(
+            "Lesson %s reviewed: overall=%s findings=%s",
+            content_id, result["overall_score"], result["finding_count"],
+        )
+    except Exception as exc:  # noqa: BLE001 - review must never fail generation
+        logger.exception("Lesson review failed for %s (non-fatal): %s", content_id, exc)
+        try:
+            db.rollback()
+            db.query(GenerationRun).filter(GenerationRun.id == UUID(run_id)).update(
+                {GenerationRun.review_status: "failed"}
+            )
+            db.commit()
+        except Exception:
+            logger.exception("Could not record review failure for run %s", run_id)
+    finally:
+        db.close()
+
+
+@DBOS.step()
 def _notify_failure_step(content_id: str, error: str) -> None:
     """Best-effort admin alert for a failed generation run — a separate,
     discrete step (rather than folded into `_fail_run_step`) so an email-send
@@ -278,9 +331,11 @@ def _notify_failure_step(content_id: str, error: str) -> None:
 
 # ============================== Workflow ==============================
 @DBOS.workflow()
-def generate_lesson_workflow(content_id: str, run_id: str) -> None:
+def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = True) -> None:
     """Durable end-to-end generation. Each step is checkpointed; on restart the
-    workflow resumes from the last completed step."""
+    workflow resumes from the last completed step. `run_review=True` (single-
+    lesson default) runs the independent quality review after generation;
+    bulk generate-all passes False to keep it cheap."""
     try:
         _start_run_step(content_id, run_id)
         ctx = _ground_source_step(content_id, run_id)
@@ -338,6 +393,13 @@ def generate_lesson_workflow(content_id: str, run_id: str) -> None:
         exercise_count = _persist_exercises_step(content_id, exercises)
 
         _finish_run_step(content_id, run_id, len(sections), exercise_count)
+
+        # Independent quality review — after generation is fully finished, so a
+        # review failure can never affect the lesson's own generated status.
+        if run_review:
+            _review_lesson_step(content_id, run_id)
+        else:
+            _set_review_status_step(run_id, "skipped")
     except Exception as exc:  # noqa: BLE001 - record failure, then surface to DBOS
         logger.exception("Lesson generation failed for %s: %s", content_id, exc)
         _fail_run_step(content_id, run_id, str(exc))
@@ -504,9 +566,10 @@ def _finish_fill_gaps_step(content_id: str, run_id: str, sections_added: list, e
 
 
 @DBOS.workflow()
-def fill_gaps_workflow(content_id: str, run_id: str) -> None:
+def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) -> None:
     """Durable, token-frugal regenerate: only the missing/empty sections and
-    exercise kinds. Existing content is never touched."""
+    exercise kinds. Existing content is never touched. `run_review=True`
+    reviews the now-complete lesson after the gaps are filled."""
     try:
         _start_run_step(content_id, run_id)
         plan = _fill_gaps_plan_step(content_id)
@@ -542,6 +605,11 @@ def fill_gaps_workflow(content_id: str, run_id: str) -> None:
             exercises_added += added
 
         _finish_fill_gaps_step(content_id, run_id, sections_added, exercises_added, plan["kept"])
+
+        if run_review:
+            _review_lesson_step(content_id, run_id)
+        else:
+            _set_review_status_step(run_id, "skipped")
     except Exception as exc:  # noqa: BLE001 - record failure, then surface to DBOS
         logger.exception("Fill-gaps failed for %s: %s", content_id, exc)
         _fail_run_step(content_id, run_id, str(exc))
@@ -662,9 +730,13 @@ def revise_lesson_workflow(content_id: str, run_id: str, instruction: str) -> No
 
 
 # ============================== Enqueue helpers ==============================
-def _enqueue_run(db, lesson, *, kind: str, workflow_fn, extra_args: tuple = ()) -> GenerationRun:
+def _enqueue_run(
+    db, lesson, *, kind: str, workflow_fn, extra_args: tuple = (), review_status: str = "skipped",
+) -> GenerationRun:
     """Create a queued GenerationRun and durably enqueue a workflow. The DBOS
-    workflow id is set equal to the run id for clean correlation + idempotency."""
+    workflow id is set equal to the run id for clean correlation + idempotency.
+    `review_status` seeds the run's review lifecycle ("pending" when the
+    workflow will run the independent review, else "skipped")."""
     attempt = (
         db.query(GenerationRun).filter(GenerationRun.lesson_id == lesson.id).count() + 1
     )
@@ -674,6 +746,7 @@ def _enqueue_run(db, lesson, *, kind: str, workflow_fn, extra_args: tuple = ()) 
         status=GenerationRunStatus.queued,
         kind=kind,
         attempt=attempt,
+        review_status=review_status,
     )
     db.add(run)
     # Mirror the queued state on the lesson so existing UI/polling reflects it.
@@ -708,12 +781,18 @@ def _enqueue_run(db, lesson, *, kind: str, workflow_fn, extra_args: tuple = ()) 
     return run
 
 
-def enqueue_lesson_generation(db, lesson) -> GenerationRun:
-    return _enqueue_run(db, lesson, kind="generate", workflow_fn=generate_lesson_workflow)
+def enqueue_lesson_generation(db, lesson, *, run_review: bool = True) -> GenerationRun:
+    return _enqueue_run(
+        db, lesson, kind="generate", workflow_fn=generate_lesson_workflow,
+        extra_args=(run_review,), review_status="pending" if run_review else "skipped",
+    )
 
 
-def enqueue_fill_gaps(db, lesson) -> GenerationRun:
-    return _enqueue_run(db, lesson, kind="fill_gaps", workflow_fn=fill_gaps_workflow)
+def enqueue_fill_gaps(db, lesson, *, run_review: bool = True) -> GenerationRun:
+    return _enqueue_run(
+        db, lesson, kind="fill_gaps", workflow_fn=fill_gaps_workflow,
+        extra_args=(run_review,), review_status="pending" if run_review else "skipped",
+    )
 
 
 def enqueue_lesson_revise(db, lesson, instruction: str) -> GenerationRun:

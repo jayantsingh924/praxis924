@@ -5,13 +5,16 @@ import uuid
 import enum
 from datetime import datetime, timezone
 from sqlalchemy import (
-    Column, String, Text, Boolean, DateTime, Integer, Float, Enum, ForeignKey, UniqueConstraint, func
+    Column, String, Text, Boolean, DateTime, Integer, Float, Enum, ForeignKey, JSON, UniqueConstraint, func
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from pgvector.sqlalchemy import Vector
 from app.core.database import Base
 from app.core.config import settings
+
+# JSONB on Postgres (prod), plain JSON elsewhere (unit tests run on SQLite).
+JSONColumn = JSON().with_variant(JSONB(), "postgresql")
 
 
 class DataSourceStatus(str, enum.Enum):
@@ -217,6 +220,12 @@ class ContentItem(Base):
         cascade="all, delete-orphan",
         order_by="LessonCitation.order_index",
     )
+    review_runs = relationship(
+        "LessonReviewRun",
+        back_populates="lesson",
+        cascade="all, delete-orphan",
+        order_by="LessonReviewRun.created_at.desc()",
+    )
 
 
 class GenerationRun(Base):
@@ -245,6 +254,11 @@ class GenerationRun(Base):
     chunks_used = Column(Integer, nullable=False, default=0)        # grounding chunks retrieved
     error = Column(Text, nullable=True)
     result_summary = Column(Text, nullable=True)  # human-readable outcome for fill_gaps/revise runs
+    # Independent lesson-quality review outcome for this run:
+    # "pending" | "completed" | "failed" | "skipped". NULL on rows predating the
+    # review feature (reads as "no review info"). Plain string, not an enum —
+    # per the enums→strings direction in openspec/changes/standardize-db-schema.
+    review_status = Column(String(20), nullable=True, index=True)
 
     queued_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
     started_at = Column(DateTime(timezone=True), nullable=True)
@@ -253,6 +267,75 @@ class GenerationRun(Base):
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     lesson = relationship("ContentItem", back_populates="generation_runs")
+
+
+class LessonReviewRun(Base):
+    """One independent quality review of a lesson (deterministic validators +
+    one structured AI review call), persisted as append-only history — every
+    regeneration/manual trigger adds a new row, mirroring how GenerationRun
+    accumulates. Key metrics are real queryable columns (filter on
+    `pedagogy_score < 6` without JSON-path queries); `validator_results` and
+    `ai_review` keep the full raw payloads. `prompt_version`/`review_model`/
+    `review_provider` make a score change months later traceable to "the prompt
+    changed" vs "the model changed".
+    """
+    __tablename__ = "lesson_review_runs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lesson_id = Column(
+        UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    generation_run_id = Column(
+        UUID(as_uuid=True), ForeignKey("generation_runs.id", ondelete="SET NULL"),
+        nullable=True, index=True,   # NULL for manually-triggered reviews
+    )
+
+    overall_score = Column(Float, nullable=True)
+    accuracy_score = Column(Float, nullable=True)
+    pedagogy_score = Column(Float, nullable=True)
+    completeness_score = Column(Float, nullable=True)
+    beginner_score = Column(Float, nullable=True)
+    finding_count = Column(Integer, nullable=False, default=0)
+    error_count = Column(Integer, nullable=False, default=0)
+    gap_count = Column(Integer, nullable=False, default=0)
+
+    prompt_version = Column(String(20), nullable=False, default="v1")
+    review_model = Column(String(120), nullable=True)
+    review_provider = Column(String(20), nullable=True)
+
+    validator_results = Column(JSONColumn, nullable=False, default=list)  # Layer-1 findings
+    ai_review = Column(JSONColumn, nullable=False, default=dict)          # full Layer-2 payload
+    review_duration_ms = Column(Integer, nullable=True)
+
+    # Admin triage state for the whole run: "open" | "acknowledged" | "dismissed".
+    status = Column(String(20), nullable=False, default="open", index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+
+    lesson = relationship("ContentItem", back_populates="review_runs")
+
+
+class TaxonomyEntry(Base):
+    """Curated Technology/Framework/Library taxonomy reference — the zero-LLM
+    lookup layer behind `taxonomy_service.classify`. `parent_id` is a real
+    self-FK (not a name string) so renames can't leave stale references;
+    `source` records where the row came from ("seed" | "ai_approved").
+    Deliberately decoupled from the Technology/Framework catalog tables.
+    """
+    __tablename__ = "taxonomy_entries"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name = Column(String(120), nullable=False, unique=True, index=True)
+    aliases = Column(JSONColumn, nullable=False, default=list)  # list[str], matched case-insensitively
+    kind = Column(String(20), nullable=False)  # "technology" | "framework" | "library"
+    parent_id = Column(
+        UUID(as_uuid=True), ForeignKey("taxonomy_entries.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
+    source = Column(String(20), nullable=False, default="seed")  # "seed" | "ai_approved"
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+
+    parent = relationship("TaxonomyEntry", remote_side=[id])
 
 
 class LessonSection(Base):

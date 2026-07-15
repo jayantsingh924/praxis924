@@ -944,6 +944,100 @@ class LLMService:
             if isinstance(item, dict) and str(item.get("term", "")).strip() and str(item.get("definition", "")).strip()
         ]
 
+    def review_lesson(self, *, title: str, topic: str, level: str, lesson_content: str) -> dict | None:
+        """Independent whole-lesson quality review — ONE structured-JSON call,
+        deliberately separate from the per-section self-review loop that runs
+        during generation (that loop asks the writer to grade itself; this one
+        scores the finished lesson end-to-end).
+
+        Returns {"scores": {accuracy, pedagogy, completeness, beginner_friendly},
+        "findings": [{severity, area, note, confidence}], "suggestions":
+        [{issue, recommendation, priority}]}, scores clamped to 0-10 and
+        confidence to 0-1. Routes to REVIEW_LLM_PROVIDER when configured
+        (operator-chosen independent reviewer, no failover), else the normal
+        `_chat()` failover chain. Dev fallback (no provider at all) returns a
+        deterministic placeholder; a configured-but-failed call returns None so
+        the review step can record `review_status="failed"`."""
+        if not self.available:
+            return {
+                "scores": {"accuracy": 8, "pedagogy": 8, "completeness": 8, "beginner_friendly": 8},
+                "findings": [],
+                "suggestions": [{
+                    "issue": "No LLM provider configured — placeholder review.",
+                    "recommendation": "Set GROQ_API_KEY / GEMINI_API_KEY / HF_TOKEN for a real AI review.",
+                    "priority": "low",
+                }],
+            }
+        system = (
+            "You are an independent lesson-quality reviewer for a developer learning platform. "
+            "You did NOT write this lesson — audit it critically and impartially. "
+            "Score each dimension 0-10 and report concrete findings. "
+            "Respond as STRICT JSON only — no markdown, no commentary."
+        )
+        user = (
+            f"Lesson title: {title}\nTopic: {topic or '-'}\nDeclared level: {level}\n\n"
+            f"Full lesson content:\n{lesson_content}\n\n"
+            "Return a JSON object with exactly these keys:\n"
+            '- "scores": object with integer/decimal values 0-10 for "accuracy" (technically correct, '
+            'no hallucinated APIs/facts), "pedagogy" (well-structured teaching: motivation, examples, '
+            'progression), "completeness" (covers what the title/level promises, no obvious gaps), '
+            'and "beginner_friendly" (approachable at the declared level, jargon explained)\n'
+            '- "findings": array (empty if none) of {"severity": "high"|"medium"|"low", '
+            '"area": "accuracy"|"pedagogy"|"completeness"|"beginner_friendly", '
+            '"note": string (specific, quotable problem), '
+            '"confidence": number 0-1 (how certain you are this is a real problem)}\n'
+            '- "suggestions": array (empty if none) of {"issue": string, "recommendation": string, '
+            '"priority": "high"|"medium"|"low"}\n\n'
+            "Report only genuine problems — do not invent findings to fill the array."
+        )
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        forced = (settings.REVIEW_LLM_PROVIDER or "").strip().lower()
+        queries = {
+            "nvidia": self._query_nvidia,
+            "groq": self._query_groq,
+            "gemini": self._query_gemini,
+            "hf": self._query_huggingface,
+        }
+        if forced in queries:
+            out = queries[forced](messages, temperature=0.2, max_tokens=2048)
+        else:
+            out = self._chat(messages, temperature=0.2, max_tokens=2048)
+        parsed = self._safe_json_dict(out)
+        raw_scores = parsed.get("scores")
+        if not isinstance(raw_scores, dict):
+            return None  # hard failure — provider configured but no usable review
+
+        def _clamp(value, lo, hi, default):
+            try:
+                return max(lo, min(hi, float(value)))
+            except (TypeError, ValueError):
+                return default
+
+        scores = {
+            dim: _clamp(raw_scores.get(dim), 0.0, 10.0, 5.0)
+            for dim in ("accuracy", "pedagogy", "completeness", "beginner_friendly")
+        }
+        findings = []
+        for f in parsed.get("findings") or []:
+            if not isinstance(f, dict) or not str(f.get("note", "")).strip():
+                continue
+            findings.append({
+                "severity": str(f.get("severity", "medium")).strip().lower() or "medium",
+                "area": str(f.get("area", "accuracy")).strip().lower() or "accuracy",
+                "note": str(f["note"]).strip(),
+                "confidence": _clamp(f.get("confidence"), 0.0, 1.0, 0.5),
+            })
+        suggestions = []
+        for s in parsed.get("suggestions") or []:
+            if not isinstance(s, dict) or not str(s.get("recommendation", "")).strip():
+                continue
+            suggestions.append({
+                "issue": str(s.get("issue", "")).strip(),
+                "recommendation": str(s["recommendation"]).strip(),
+                "priority": str(s.get("priority", "medium")).strip().lower() or "medium",
+            })
+        return {"scores": scores, "findings": findings, "suggestions": suggestions}
+
     def generate_syllabus(self, *, subject: str, technology: str, framework: str, notes: str = "") -> list | None:
         """Design an ordered, basics-to-advanced course outline. Returns a list of
         {title, topic, level} dicts. When NO provider is configured at all, returns a

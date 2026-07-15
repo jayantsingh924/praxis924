@@ -27,7 +27,7 @@ from app.models.user import User
 from app.models.chat import ChatSession, ChatMessage
 from app.models.content import (
     Technology, Framework, ContentItem, LessonSection, Exercise, DataSource, ContentChunk,
-    GenerationRun,
+    GenerationRun, LessonReviewRun, TaxonomyEntry,  # noqa: F401 - create_all needs these
 )
 from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule  # noqa: F401 - create_all needs these
 from app.models.contributions import LessonContribution  # noqa: F401 - create_all needs this
