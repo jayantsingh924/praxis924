@@ -315,7 +315,9 @@ export default function AdminTechnologiesPage() {
 
       {editingTech && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-md space-y-4">
+          {/* max-h + internal scroll so the Save/Cancel row stays reachable on a
+              short phone viewport with the keyboard open. */}
+          <div className="bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-on-surface">Edit Technology</h3>
               <button onClick={() => setEditingTech(null)} className="text-on-surface-variant hover:text-on-surface">

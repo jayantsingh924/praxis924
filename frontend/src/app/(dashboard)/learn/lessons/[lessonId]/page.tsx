@@ -319,8 +319,12 @@ export default function LessonViewerPage() {
             fixed narrow measure — hugs the chapters rail when it's open (no
             dead gap), widens + centres when collapsed. */}
         <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl px-4 lg:px-2" : "mx-auto max-w-[96rem] px-4 lg:px-8"}`}>
-          {/* Sticky top bar: reading progress + actions */}
-          <div className="sticky top-0 z-20 -mt-1 pt-1 bg-[#0f1714]/85 backdrop-blur-md">
+          {/* Sticky top bar: reading progress + actions. Mobile scrolls the PAGE
+              (not this column), so sticking to top-0 buries this bar under the
+              layout's h-14 sticky header — offset by top-14 there. Desktop (lg)
+              scrolls the column internally → top-0 is correct; focus mode has no
+              app header at all → top-0 everywhere. */}
+          <div className={`sticky ${focusMode ? "top-0" : "top-14 lg:top-0"} z-20 -mt-1 pt-1 bg-[#0f1714]/85 backdrop-blur-md`}>
             <ReadingProgressBar containerRef={readRef} articleRef={articleRef} />
             {/* flex-nowrap + overflow-x-auto: on narrow phones the two control
                 groups don't fit one row — scroll horizontally instead of

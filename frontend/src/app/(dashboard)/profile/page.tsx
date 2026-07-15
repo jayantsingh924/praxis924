@@ -97,10 +97,17 @@ export default function ProfilePage() {
   const [sendingVerify, setSendingVerify] = useState(false)
   const [verifySent, setVerifySent] = useState(false)
 
+  const [hydrated, setHydrated] = useState(false)
+  useEffect(() => { setHydrated(true) }, [])
+
   const apply = (updated: any) => {
     if (token && refreshToken) setAuth(token, refreshToken, updated)
   }
 
+  // Auth comes from localStorage synchronously — without the mounted gate the
+  // server renders GuestWall while a logged-in client's first paint renders the
+  // profile → React #418 hydration mismatch (same pattern as the layout).
+  if (!hydrated) return null
   if (!token) {
     return (
       <GuestWall

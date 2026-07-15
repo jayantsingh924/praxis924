@@ -112,7 +112,7 @@ export function FeedbackRestructureModal({
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
           {!proposal ? (
             <>
               <p className="text-sm text-on-surface-variant">

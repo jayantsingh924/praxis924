@@ -506,7 +506,9 @@ def generate_all(
         if not claimed:
             continue
         db.refresh(lesson)
-        enqueue_lesson_generation(db, lesson)
+        # Bulk generation stays cheap: no independent review per lesson
+        # (review_status = "skipped"; an admin can trigger one manually later).
+        enqueue_lesson_generation(db, lesson, run_review=False)
         enqueued += 1
     return {"status": "scheduled", "enqueued": enqueued}
 

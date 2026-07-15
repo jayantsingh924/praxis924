@@ -20,6 +20,21 @@
   }
 }
 
+/* ── iOS input auto-zoom guard ────────────────────────────────────────
+   iOS Safari zooms the whole page when focusing any input/select/textarea whose
+   font-size is under 16px — and most of ours are Tailwind `text-sm` (14px). The
+   page then stays zoomed-in after blur, which reads as "the layout is broken on
+   my phone". Forcing 16px on phone-width viewports kills the zoom at the source.
+   `!important` is required: Tailwind text-* utilities outrank a base-layer rule.
+   Desktop (≥640px) keeps the designed sizes. */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 .material-symbols-outlined {
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
   vertical-align: middle;

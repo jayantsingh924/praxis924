@@ -470,7 +470,7 @@ export default function AdminFrameworksPage() {
             Add learning paths under this technology, then attach content to each.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             onClick={handleOpenCurriculumModal}
             className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 text-primary hover:bg-primary/10 transition-all w-fit font-semibold"

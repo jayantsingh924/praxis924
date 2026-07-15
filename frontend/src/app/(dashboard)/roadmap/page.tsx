@@ -344,7 +344,10 @@ export default function RoadmapPage() {
       {/* Customize-path modal */}
       {showModal && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade" onClick={() => !saving && setShowModal(false)}>
-          <div className="w-full max-w-lg bg-[#151b15] border border-[#3a4a40]/40 rounded-2xl shadow-2xl p-6 space-y-5 animate-rise" onClick={(e) => e.stopPropagation()}>
+          {/* max-h + internal scroll: with many track chips (or a short/keyboard-
+              shrunk phone viewport) the stack outgrows the screen — without this
+              the fixed wrapper clips it and the Generate button is unreachable. */}
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#151b15] border border-[#3a4a40]/40 rounded-2xl shadow-2xl p-6 space-y-5 animate-rise" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-on-surface">Customize your path</h3>
               <button onClick={() => !saving && setShowModal(false)} className="text-on-surface-variant hover:text-on-surface"><X className="w-5 h-5" /></button>

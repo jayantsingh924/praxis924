@@ -75,7 +75,10 @@ export function ArrangePreviewModal({
           </button>
         </header>
 
-        <div className="p-5 overflow-y-auto space-y-3">
+        {/* flex-1 min-h-0 keeps a long lesson list scrolling INSIDE the modal —
+            without them this child demands its full content height and pushes
+            the Apply-order footer past the max-h cap (unreachable on a phone). */}
+        <div className="flex-1 min-h-0 p-5 overflow-y-auto space-y-3">
           {rationale && <p className="text-sm text-on-surface-variant italic">{rationale}</p>}
           {!changed && <p className="text-sm text-emerald-300">The current order already matches the AI&apos;s recommendation.</p>}
           <ol className="space-y-1.5">

@@ -56,7 +56,7 @@ export function TrackReselectModal() {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-      <div className="w-full max-w-md bg-[#18221d] border border-[#3a4a40]/30 rounded-2xl p-6 animate-fade">
+      <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-[#18221d] border border-[#3a4a40]/30 rounded-2xl p-6 animate-fade">
         <div className="flex items-center gap-2 text-amber-300 mb-3">
           <AlertTriangle className="w-5 h-5 shrink-0" />
           <h2 className="font-bold text-base text-on-surface">Your track is no longer available</h2>

@@ -368,7 +368,7 @@ function CreateUserModal({ onClose, onCreated }: { onClose: () => void; onCreate
       <form
         onSubmit={submit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 space-y-4"
+        className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-[#18221d] border border-[#3a4a40]/30 rounded-xl p-6 space-y-4"
       >
         <div className="flex items-center gap-2">
           <UserPlus className="w-5 h-5 text-primary" />
