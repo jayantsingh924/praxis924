@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     # Trash: soft-deleted Technology/Framework/ContentItem rows are recoverable
     # for this many days (checked at backend startup) before permanent purge.
     TRASH_RETENTION_DAYS: int = 30
+    # Read notifications older than this are purged on boot (unread are never purged).
+    NOTIFICATION_RETENTION_DAYS: int = 60
 
     # Code execution sandbox — "wandbox" (free public API, default) or "piston"
     # (self-hosted; the public emkc.org Piston went whitelist-only in Feb 2026).
@@ -83,6 +85,13 @@ class Settings(BaseSettings):
     # Profile photo uploads — local disk, served at /uploads/*.
     UPLOAD_DIR: str = "uploads"
     MAX_AVATAR_BYTES: int = 2 * 1024 * 1024  # 2 MB
+
+    # Web Push (VAPID). Without VAPID_PRIVATE_KEY set, push delivery is a no-op
+    # (logged, not sent) — same dev-fallback pattern as SMTP/LLM providers above.
+    # Generate a keypair with: `vapid --gen` (py-vapid) or the `web-push` CLI.
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_PRIVATE_KEY: str = ""
+    VAPID_SUBJECT: str = "mailto:jayantsingh924@gmail.com"
 
     model_config = SettingsConfigDict(
         env_file=".env",

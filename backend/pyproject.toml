@@ -26,6 +26,7 @@ dependencies = [
     "pgvector>=0.3.6",
     "psycopg[binary]>=3.3.4",
     "pydantic-settings>=2.14.1",
+    "pywebpush>=2.0.3",
     "python-jose>=3.5.0",
     "python-multipart>=0.0.9",
     "pyyaml>=6.0.2",
