@@ -290,6 +290,10 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
     the page's top action bar instead of floating it.
   - **Dense toolbars/rows need `flex-wrap` or `overflow-x-auto`**, and long-label buttons should hide their
     text under `sm` (`<span className="hidden sm:inline">`) — otherwise the row overflows a 375–414px phone.
+  - **iOS input auto-zoom is neutralized globally** — `globals.css` forces `font-size: 16px !important` on
+    `input/select/textarea` below 640px, because iOS Safari zooms the whole page (and stays zoomed) when
+    focusing any field under 16px, and most fields here are `text-sm`. Don't remove that rule, and don't
+    "fix" a mobile input's size per-component — the global rule already wins over Tailwind text-* utilities.
   - **Auth state (`useAuthStore`) is read from localStorage synchronously**, so anything that branches on
     `user`/`token` in a layout must gate the first render behind a `mounted` flag (set in `useEffect`) or it
     hydration-mismatches (React #418) — server renders as guest, client's first paint sees the real user.

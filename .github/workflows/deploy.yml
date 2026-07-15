@@ -119,6 +119,16 @@ jobs:
               sleep 4
             done
 
+            echo "==> Verifying host nginx has the messaging WebSocket block"
+            # Nginx is host-managed and NOT deployed here — a server rebuild (or an
+            # old config) silently drops the WS upgrade block and all live messaging
+            # (toasts, unread badge, typing, presence) dies while REST keeps working.
+            if sudo grep -qs "location /api/v1/messaging/ws" /etc/nginx/sites-enabled/* ; then
+              echo "nginx WS block present"
+            else
+              echo "::warning title=nginx missing WebSocket block::/etc/nginx/sites-enabled/* has no 'location /api/v1/messaging/ws' block — live messaging will NOT work. Re-apply docs/ops/nginx/praxis924.conf (keep certbot's TLS block) and reload nginx."
+            fi
+
             echo "==> Deploy complete"
             dcompose ps
 

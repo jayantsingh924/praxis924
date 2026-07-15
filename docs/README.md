@@ -55,4 +55,5 @@ the folder whose question it answers:
 - **ops/** — [production-deployment.md](ops/production-deployment.md),
   [sre-troubleshooting-playbook.md](ops/sre-troubleshooting-playbook.md),
   [migration.md](ops/migration.md), [nginx/praxis924.conf](ops/nginx/praxis924.conf),
-  [ci-cd-ghcr-offloading.md](ops/ci-cd-ghcr-offloading.md)
+  [ci-cd-ghcr-offloading.md](ops/ci-cd-ghcr-offloading.md),
+  [ec2-server-inventory.md](ops/ec2-server-inventory.md) (full audit of the prod box: instance, storage, docker, TLS, backups, known issues)
