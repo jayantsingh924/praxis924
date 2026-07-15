@@ -209,6 +209,20 @@ export function useLesson(contentId: string) {
     }
   }, [])
 
+  /** AI-revise one exercise with a free-form instruction. */
+  const reviseExercise = useCallback(async (exerciseId: string, instruction: string) => {
+    setError(null)
+    try {
+      const updated = await adminService.reviseExercise(exerciseId, instruction)
+      setLesson((prev) =>
+        prev ? { ...prev, exercises: prev.exercises.map((e) => (e.id === exerciseId ? updated : e)) } : prev,
+      )
+    } catch (err) {
+      setError(extractError(err, "AI revision failed — the exercise was left unchanged"))
+      throw err
+    }
+  }, [])
+
   const removeExercise = useCallback(async (exerciseId: string) => {
     setError(null)
     try {
@@ -257,6 +271,7 @@ export function useLesson(contentId: string) {
     reviseLesson,
     addExercise,
     saveExercise,
+    reviseExercise,
     removeExercise,
     reorderExercises,
   }

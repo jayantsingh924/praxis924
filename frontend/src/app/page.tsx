@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { useAuthStore } from "../store/use-auth-store"
 import { BrandLogo } from "../components/brand-logo"
 import { BlogPreview } from "../components/blog-preview"
 import {
@@ -196,6 +197,15 @@ export default function Home() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [openFaq, setOpenFaq] = useState<number | null>(null)
 
+  // Auth-aware header CTA. Read from localStorage-backed store, but gate behind
+  // `mounted` so the server render and the client's first paint match (#418).
+  const token = useAuthStore((s) => s.token)
+  const role = useAuthStore((s) => s.user?.role)
+  const [authMounted, setAuthMounted] = useState(false)
+  useEffect(() => { setAuthMounted(true) }, [])
+  const loggedIn = authMounted && !!token
+  const appHref = role === "admin" ? "/admin" : "/dashboard"
+
   useEffect(() => {
     const cards = document.querySelectorAll('.glass-card') as NodeListOf<HTMLElement>
     const cleanups: Array<() => void> = []
@@ -233,8 +243,14 @@ export default function Home() {
           </nav>
 
           <div className="hidden md:flex items-center gap-4">
-            <Link href="/login" className="text-sm font-medium text-on-surface-variant hover:text-primary transition-colors">Sign In</Link>
-            <Link href="/register" className="bg-primary text-on-primary px-5 py-2 rounded-lg text-sm font-bold hover:brightness-110 transition-all active:scale-95 shadow-lg shadow-primary/20">Get Started Free</Link>
+            {loggedIn ? (
+              <Link href={appHref} className="bg-primary text-on-primary px-5 py-2 rounded-lg text-sm font-bold hover:brightness-110 transition-all active:scale-95 shadow-lg shadow-primary/20">Go to Dashboard</Link>
+            ) : (
+              <>
+                <Link href="/login" className="text-sm font-medium text-on-surface-variant hover:text-primary transition-colors">Sign In</Link>
+                <Link href="/register" className="bg-primary text-on-primary px-5 py-2 rounded-lg text-sm font-bold hover:brightness-110 transition-all active:scale-95 shadow-lg shadow-primary/20">Get Started Free</Link>
+              </>
+            )}
           </div>
 
           <button className="md:hidden p-2 rounded-lg text-on-surface-variant hover:text-primary transition-colors" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label="Toggle menu">
@@ -248,8 +264,14 @@ export default function Home() {
               <a key={label} href={href} className="text-on-surface-variant text-sm font-medium hover:text-primary transition-colors" onClick={() => setMobileMenuOpen(false)}>{label}</a>
             ))}
             <div className="flex flex-col gap-3 pt-4 border-t border-outline-variant/10">
-              <Link href="/login" className="text-sm font-medium text-center text-on-surface-variant py-2">Sign In</Link>
-              <Link href="/register" className="bg-primary text-on-primary px-5 py-3 rounded-lg text-sm font-bold text-center hover:brightness-110 transition-all">Get Started Free</Link>
+              {loggedIn ? (
+                <Link href={appHref} className="bg-primary text-on-primary px-5 py-3 rounded-lg text-sm font-bold text-center hover:brightness-110 transition-all">Go to Dashboard</Link>
+              ) : (
+                <>
+                  <Link href="/login" className="text-sm font-medium text-center text-on-surface-variant py-2">Sign In</Link>
+                  <Link href="/register" className="bg-primary text-on-primary px-5 py-3 rounded-lg text-sm font-bold text-center hover:brightness-110 transition-all">Get Started Free</Link>
+                </>
+              )}
             </div>
           </div>
         )}

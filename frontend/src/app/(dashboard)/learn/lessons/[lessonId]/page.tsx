@@ -25,10 +25,10 @@ import {
   Sparkles,
   BadgeCheck,
 } from "lucide-react"
-import { contentService, LearnerLesson } from "../../../../../services/content-service"
-import { SECTION_LABELS, extractError, Citation } from "../../../../../services/admin-service"
+import { contentService, LearnerLesson, LAST_LESSON_KEY } from "../../../../../services/content-service"
+import { SECTION_LABELS, extractError, Citation, ContentSummary } from "../../../../../services/admin-service"
 import { Markdown } from "../../../../../components/markdown"
-import { LessonChapters } from "../../../../../components/lesson-chapters"
+import { LessonChapters, sortChapters } from "../../../../../components/lesson-chapters"
 import { InstagramShare } from "../../../../../components/instagram-share"
 import { LessonEngagementBar } from "../../../../../components/lesson-engagement-bar"
 import { LessonNotes } from "../../../../../components/lesson-notes"
@@ -142,6 +142,12 @@ export default function LessonViewerPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Sibling lessons in the same framework, sorted basics→advanced — drives both Previous/Next
+  // nav and the <LessonChapters> rail/drawer (passed down as a prop so it fetches only once
+  // here instead of duplicating the same listLessons request itself).
+  const [siblingChapters, setSiblingChapters] = useState<ContentSummary[]>([])
+  const [siblingLoading, setSiblingLoading] = useState(true)
+
   // Chapter nav (docs-style table of contents). Persistent rail on desktop; drawer on mobile.
   const [showChapters, setShowChapters] = useState(true)
   const [mobileChapters, setMobileChapters] = useState(false)
@@ -188,6 +194,18 @@ export default function LessonViewerPage() {
     return () => setActiveLessonId(null)
   }, [lessonId, setActiveLessonId])
 
+  // Remember the last lesson opened so the Library home can offer a "Continue" shortcut.
+  // Best-effort: private browsing / storage-disabled / quota-exceeded can throw here, and
+  // this is a non-essential nicety — never let it break the lesson page itself.
+  useEffect(() => {
+    if (!lesson) return
+    try {
+      localStorage.setItem(LAST_LESSON_KEY, JSON.stringify({ id: lesson.id, title: lesson.title }))
+    } catch {
+      /* ignore */
+    }
+  }, [lesson])
+
   // Reading progress for the slim top bar. The %-complete STATE lives in its
   // own isolated <ReadingProgressBar> component (see below), not here — if it
   // lived in this page's state, every scroll-driven update would re-render
@@ -217,11 +235,30 @@ export default function LessonViewerPage() {
     return () => { active = false }
   }, [lessonId])
 
+  // Fetch siblings once the lesson (and its framework_id) is known — feeds both the
+  // Previous/Next nav below and the <LessonChapters> rail/drawer.
+  useEffect(() => {
+    if (!lesson) return
+    let active = true
+    setSiblingLoading(true)
+    contentService
+      .listLessons(lesson.framework_id)
+      .then((data) => { if (active) setSiblingChapters(sortChapters(data)) })
+      .catch(() => {})
+      .finally(() => { if (active) setSiblingLoading(false) })
+    return () => { active = false }
+  }, [lesson?.framework_id])
+
   const glossaryHighlights = useMemo(
     () => (lesson ? computeGlossaryHighlights(lesson.glossary, lesson.sections) : {}),
     [lesson],
   )
   const readMinutes = useMemo(() => (lesson ? estimateReadMinutes(lesson) : 0), [lesson])
+
+  const chapterIndex = siblingChapters.findIndex((c) => c.id === lessonId)
+  const prevChapter = chapterIndex > 0 ? siblingChapters[chapterIndex - 1] : null
+  const nextChapter = chapterIndex >= 0 && chapterIndex < siblingChapters.length - 1
+    ? siblingChapters[chapterIndex + 1] : null
 
   if (loading) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
   if (!lesson) return <p className="text-red-400 text-sm">{error || "Lesson not found"}</p>
@@ -245,7 +282,7 @@ export default function LessonViewerPage() {
       {/* Chapter rail: docs-style table of contents (desktop, collapsible) */}
       {!focusMode && showChapters && (
         <aside className="hidden lg:block lg:w-60 lg:shrink-0 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
-          <LessonChapters frameworkId={lesson.framework_id} currentId={lessonId} />
+          <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} />
         </aside>
       )}
 
@@ -263,7 +300,7 @@ export default function LessonViewerPage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <LessonChapters frameworkId={lesson.framework_id} currentId={lessonId} onNavigate={() => setMobileChapters(false)} />
+            <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} onNavigate={() => setMobileChapters(false)} />
           </div>
         </div>
       )}
@@ -387,6 +424,32 @@ export default function LessonViewerPage() {
                 </section>
               ))}
             </div>
+
+            {/* Previous/Next chapter nav — same order as the chapters rail (basics→advanced, order_index) */}
+            {!focusMode && (prevChapter || nextChapter) && (
+              <div className="flex items-stretch gap-3 border-t border-[#3a4a40]/20 pt-6">
+                {prevChapter ? (
+                  <button
+                    onClick={() => router.push(`/learn/lessons/${prevChapter.id}`)}
+                    className="flex-1 min-w-0 text-left px-4 py-3 rounded-xl border border-[#3a4a40]/30 hover:bg-[#233029] transition-colors"
+                  >
+                    <p className="text-[10px] uppercase tracking-wider text-on-surface-variant/70">← Previous</p>
+                    <p className="text-sm font-semibold text-on-surface truncate mt-0.5">{prevChapter.title}</p>
+                  </button>
+                ) : (
+                  <div className="flex-1" />
+                )}
+                {nextChapter && (
+                  <button
+                    onClick={() => router.push(`/learn/lessons/${nextChapter.id}`)}
+                    className="flex-1 min-w-0 text-right px-4 py-3 rounded-xl border border-[#3a4a40]/30 hover:bg-[#233029] transition-colors"
+                  >
+                    <p className="text-[10px] uppercase tracking-wider text-on-surface-variant/70">Next →</p>
+                    <p className="text-sm font-semibold text-on-surface truncate mt-0.5">{nextChapter.title}</p>
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Practice — opens the focused full-screen workspace (quiz + Monaco + AI grader) */}
             {!focusMode && (

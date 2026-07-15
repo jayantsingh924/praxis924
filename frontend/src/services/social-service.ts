@@ -9,7 +9,8 @@ export interface PublicUser {
   full_name: string
   avatar_url?: string | null
   target_role?: string | null
-  is_following: boolean
+  is_following: boolean          // me → them
+  follows_me?: boolean           // them → me (both true == can message)
 }
 
 export interface FollowCounts {

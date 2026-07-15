@@ -7,7 +7,6 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Check, Loader2, BookText } from "lucide-react"
-import { contentService } from "../services/content-service"
 import { progressService } from "../services/progress-service"
 import type { ContentSummary, LessonLevel } from "../services/admin-service"
 
@@ -18,40 +17,40 @@ const LEVEL_LABELS: Record<string, string> = {
   advanced: "Advanced",
 }
 
+/** Basics→advanced, then by order_index — the canonical lesson sequence for a framework.
+ * Shared with the lesson viewer so Previous/Next chapter nav matches this chapters rail. */
+export function sortChapters(items: ContentSummary[]): ContentSummary[] {
+  return [...items].sort(
+    (a, b) => (LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]) || (a.order_index - b.order_index)
+  )
+}
+
 /**
  * Docs-style table of contents for the lesson viewer: lists every published lesson in the
  * current framework, grouped basics→advanced, with the active lesson highlighted and a ✓ on
  * completed ones. Navigates client-side (Link) so switching lessons stays snappy.
+ *
+ * `items` is fetched once by the parent page (which also needs the same sorted list for
+ * Previous/Next chapter nav) and passed down here, rather than this component fetching its
+ * own copy — avoids firing the same `listLessons` request twice per page load.
  */
 export function LessonChapters({
-  frameworkId,
+  items,
+  loading,
   currentId,
   onNavigate,
 }: {
-  frameworkId: string
+  items: ContentSummary[]
+  loading: boolean
   currentId: string
   /** Called when a lesson link is clicked — used to close the mobile drawer. */
   onNavigate?: () => void
 }) {
-  const [items, setItems] = useState<ContentSummary[]>([])
   const [completed, setCompleted] = useState<Set<string>>(new Set())
-  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    contentService
-      .listLessons(frameworkId)
-      .then((data) =>
-        setItems(
-          [...data].sort(
-            (a, b) =>
-              (LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]) || (a.order_index - b.order_index)
-          )
-        )
-      )
-      .catch(() => {})
-      .finally(() => setLoading(false))
     progressService.completedLessonIds().then((ids) => setCompleted(new Set(ids))).catch(() => {})
-  }, [frameworkId])
+  }, [])
 
   // Group while preserving the basics→advanced sort order.
   const groups: { level: LessonLevel; lessons: ContentSummary[] }[] = []
@@ -66,8 +65,15 @@ export function LessonChapters({
 
   return (
     <nav className="space-y-5">
-      <div className="flex items-center gap-2 px-2 text-[11px] font-bold uppercase tracking-widest text-on-surface-variant/70">
-        <BookText className="w-3.5 h-3.5" /> Chapters
+      <div className="flex items-center justify-between gap-2 px-2">
+        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-on-surface-variant/70">
+          <BookText className="w-3.5 h-3.5" /> Chapters
+        </div>
+        {!loading && items.length > 0 && (
+          <span className="text-[10px] font-mono text-on-surface-variant/60 tabular-nums">
+            {completed.size}/{items.length}
+          </span>
+        )}
       </div>
 
       {loading ? (

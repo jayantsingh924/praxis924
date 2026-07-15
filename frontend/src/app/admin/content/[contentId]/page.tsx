@@ -225,6 +225,7 @@ export default function AdminLessonDetailPage() {
               exercises={lesson.exercises}
               onAdd={lessonState.addExercise}
               onSave={lessonState.saveExercise}
+              onRevise={lessonState.reviseExercise}
               onDelete={lessonState.removeExercise}
               onReorder={lessonState.reorderExercises}
             />

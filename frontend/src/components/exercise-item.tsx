@@ -9,11 +9,24 @@ import { useState } from "react"
 import { CheckCircle2, XCircle, Eye, Sparkles } from "lucide-react"
 import { Exercise } from "../services/admin-service"
 import { progressService } from "../services/progress-service"
+import { enqueueAttempt } from "../services/offline-queue"
 
 const EX_LABELS: Record<string, string> = {
   mcq: "Multiple Choice",
   fill_blank: "Fill in the Blank",
   calculation: "Calculation",
+}
+
+/** Fisher-Yates — options are stored in a fixed DB order, so without this the correct
+ * answer sits in the same position every time the learner sees the question (revisits,
+ * review queue, retries), letting them memorize a slot instead of the content. */
+function shuffle<T>(arr: T[]): T[] {
+  const out = [...arr]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
 }
 
 export function ExerciseItem({
@@ -36,9 +49,26 @@ export function ExerciseItem({
   // this" entry point (error-correction grounding is per-message, keyed off
   // this specific attempt id).
   const [wrongAttemptId, setWrongAttemptId] = useState<string | null>(null)
+  // Shuffled once per mount (parent keys ExerciseItem by ex.id, so this is stable
+  // for as long as this question is on screen, but varies across visits).
+  const [shuffledOptions] = useState(() => (ex.options ? shuffle(ex.options) : []))
 
-  const isCorrect = (val: string) =>
-    !!ex.answer && val.trim().toLowerCase() === ex.answer.trim().toLowerCase()
+  const isCorrect = (val: string) => {
+    const answer = (ex.answer || "").trim()
+    if (!answer) return false
+    if (val.trim().toLowerCase() === answer.toLowerCase()) return true
+    // Numeric tolerance so a correct-but-rounded calculation still counts
+    // (e.g. learner types 0.97, the stored answer is 0.9746). Word answers
+    // (fill-in-the-blank) parse to NaN here and fall back to the exact match above.
+    const parseNum = (s: string) => parseFloat(s.replace(/[^0-9.eE+-]/g, ""))
+    const na = parseNum(val)
+    const nb = parseNum(answer)
+    if (Number.isFinite(na) && Number.isFinite(nb)) {
+      const tol = Math.max(1e-6, Math.abs(nb) * 0.01) // within 1%
+      return Math.abs(na - nb) <= tol
+    }
+    return false
+  }
 
   // Record the first definitive answer for this exercise (MCQ pick / fill-blank check).
   const recordOnce = (correct: boolean, answer: string) => {
@@ -49,7 +79,15 @@ export function ExerciseItem({
       .then(({ attemptId, isCorrect: recordedCorrect }) => {
         if (!recordedCorrect) setWrongAttemptId(attemptId)
       })
-      .catch(() => {})
+      .catch((err) => {
+        // No `response` means the request never reached the server (offline) —
+        // queue it for replay instead of silently dropping the attempt. A real
+        // server error (4xx/5xx) is left as-is; the answer was still recorded
+        // on screen, only the server-side persistence failed.
+        if (!err?.response) {
+          enqueueAttempt({ exerciseId: ex.id, lessonId, isCorrect: correct, answer }).catch(() => {})
+        }
+      })
   }
 
   return (
@@ -65,7 +103,7 @@ export function ExerciseItem({
       {/* MCQ */}
       {ex.exercise_type === "mcq" && ex.options && ex.options.length > 0 && (
         <ul className="mt-4 space-y-2">
-          {ex.options.map((o, idx) => {
+          {shuffledOptions.map((o, idx) => {
             const chosen = picked === o
             const correct = isCorrect(o)
             const letter = String.fromCharCode(65 + idx)
@@ -79,7 +117,7 @@ export function ExerciseItem({
             return (
               <li key={idx}>
                 <button
-                  onClick={() => { if (!picked) { setPicked(o); recordOnce(correct, o) } }}
+                  onClick={() => { if (!picked) { setPicked(o); recordOnce(correct, o); if (!correct) setRevealed(true) } }}
                   disabled={!!picked}
                   className={`group w-full text-left text-sm px-3 py-2.5 rounded-xl border transition-all duration-150 flex items-center gap-3 ${picked ? "cursor-default" : "active:scale-[0.99]"} ${cls}`}
                 >
@@ -94,43 +132,62 @@ export function ExerciseItem({
         </ul>
       )}
 
-      {/* Fill in the blank */}
-      {ex.exercise_type === "fill_blank" && (
-        <div className="mt-3 flex gap-2">
-          <input
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            placeholder="Your answer"
-            className="flex-1 h-10 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
-          />
-          <button
-            onClick={() => { setRevealed(true); if (typed.trim()) recordOnce(isCorrect(typed), typed) }}
-            className="px-3 h-10 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all"
-          >
-            Check
-          </button>
+      {/* Fill in the blank & Calculation — the learner types an answer, checks it,
+          and can reveal the worked solution. (Calculation used to only "Show solution"
+          with no way to actually attempt it — that made it not a real exercise.) */}
+      {(ex.exercise_type === "fill_blank" || ex.exercise_type === "calculation") && (
+        <div className="mt-3 space-y-2">
+          <div className="flex gap-2">
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !revealed && typed.trim()) { setRevealed(true); recordOnce(isCorrect(typed), typed) } }}
+              disabled={revealed}
+              placeholder={ex.exercise_type === "calculation" ? "Your answer (e.g. a number or expression)" : "Your answer"}
+              className="flex-1 min-w-0 h-10 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
+            />
+            <button
+              onClick={() => { setRevealed(true); if (typed.trim()) recordOnce(isCorrect(typed), typed) }}
+              disabled={revealed}
+              className="shrink-0 px-3 h-10 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-60"
+            >
+              Check
+            </button>
+          </div>
+          {!revealed ? (
+            <button
+              onClick={() => setRevealed(true)}
+              className="inline-flex items-center gap-1.5 text-xs text-on-surface-variant hover:text-primary transition-colors"
+            >
+              <Eye className="w-3.5 h-3.5" /> Show {ex.exercise_type === "calculation" ? "solution" : "answer"}
+            </button>
+          ) : (
+            <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2">
+              {typed.trim() && (
+                <p className={isCorrect(typed) ? "text-emerald-300 font-medium" : "text-red-300 font-medium"}>
+                  {isCorrect(typed) ? "Correct!" : "Not quite — compare with the answer below."}
+                </p>
+              )}
+              {ex.answer && <p className="text-emerald-300 mt-1">Answer: {ex.answer}</p>}
+              {ex.solution && <p className="mt-1">💡 {ex.solution}</p>}
+            </div>
+          )}
         </div>
       )}
-      {ex.exercise_type === "fill_blank" && typed && revealed && (
-        <p className={`mt-2 text-sm ${isCorrect(typed) ? "text-emerald-300" : "text-red-300"}`}>
-          {isCorrect(typed) ? "Correct!" : `Answer: ${ex.answer}`}
-        </p>
-      )}
 
-      {/* Calculation / reveal */}
-      {(ex.exercise_type === "calculation" || (picked && ex.exercise_type === "mcq")) && (
+      {/* MCQ explanation reveal (the correct option is already highlighted above) */}
+      {picked && ex.exercise_type === "mcq" && (ex.solution || ex.answer) && (
         <div className="mt-3">
           {!revealed ? (
             <button
               onClick={() => setRevealed(true)}
               className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
             >
-              <Eye className="w-3.5 h-3.5" /> Show {ex.exercise_type === "calculation" ? "solution" : "explanation"}
+              <Eye className="w-3.5 h-3.5" /> Show explanation
             </button>
           ) : (
             <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2 mt-1">
-              {ex.answer && <p className="text-emerald-300">Answer: {ex.answer}</p>}
-              {ex.solution && <p className="mt-1">💡 {ex.solution}</p>}
+              {ex.solution && <p>💡 {ex.solution}</p>}
             </div>
           )}
         </div>

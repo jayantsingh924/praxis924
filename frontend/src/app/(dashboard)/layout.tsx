@@ -14,8 +14,8 @@ import {
   PanelLeftOpen,
   Search,
   CalendarClock,
-  Users2,
   Sparkles,
+  MessageCircle,
 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { useUIStore } from "../../store/use-ui-store"
@@ -24,6 +24,11 @@ import { authService } from "../../services/auth-service"
 import { NotificationBell } from "../../components/notification-bell"
 import { BrandLogo } from "../../components/brand-logo"
 import { TrackReselectModal } from "../../components/track-reselect-modal"
+import { MessagingLiveProvider } from "../../components/messaging-live-provider"
+import { MessageToaster } from "../../components/message-toaster"
+import { MessagesNavBadge } from "../../components/messages-nav-badge"
+import { ProfileSidePanel } from "../../components/profile-side-panel"
+import { ChatDock } from "../../components/chat-dock"
 
 // How often to ping the backend while a tab is visible. Kept short enough that
 // "last active" / time-spent tracking stays reasonably accurate.
@@ -35,6 +40,7 @@ const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
   { label: "Lucy AI Teacher", href: "/chat", icon: Sparkles },
+  { label: "Messages", href: "/messages", icon: MessageCircle },
   { label: "Roadmap", href: "/roadmap", icon: Map },
 ]
 
@@ -47,10 +53,10 @@ const MOBILE_NAV_ITEMS = [
 
 // Account-scoped destinations, surfaced only through the header avatar menu
 // (identical on desktop and mobile). Admin Console is appended for admins.
+// "People" was retired — discovery/following/profiles now live in Messaging.
 const ACCOUNT_MENU_ITEMS = [
   { label: "Profile", href: "/profile", icon: User },
   { label: "Progress", href: "/progress", icon: BarChart3 },
-  { label: "People", href: "/people", icon: Users2 },
 ]
 
 /** Build a clean breadcrumb from the path, dropping UUID / numeric id segments. */
@@ -259,27 +265,32 @@ export default function DashboardLayout({
       {/* Main Content Area */}
       <div className={`min-h-screen flex flex-col pb-20 md:pb-0 transition-[margin] duration-200 ${collapsed ? "md:ml-20" : "md:ml-72"}`}>
         <header className="w-full sticky top-0 bg-[#0f1714]/60 backdrop-blur-xl border-b border-[#3a4a40]/10 flex items-center justify-between px-gutter h-14 z-40">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
               onClick={toggleSidebar}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="hidden md:flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
+              className="hidden md:flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors shrink-0"
             >
               {collapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
             </button>
-            <div className="md:hidden">
+            <div className="md:hidden shrink-0">
               <BrandLogo size="sm" hideText />
             </div>
-            <h2 className="font-headline-lg text-title-md text-on-surface truncate max-w-[60vw]">
+            {/* min-w-0 lets this actually shrink inside the flex row instead of
+                holding its max-w cap even when the right-side icon cluster needs
+                the room — without it, a long breadcrumb (e.g. a nested technology/
+                framework/lesson title) pushed the header past 375px on mobile. */}
+            <h2 className="font-headline-lg text-title-md text-on-surface truncate min-w-0 max-w-[45vw] sm:max-w-[60vw]">
               {pageTitle(pathname)}
             </h2>
           </div>
           {/* mounted-gated: renders nothing until after hydration so the
               server's guest-only first paint always matches the client's. */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             {mounted && (user ? (
               <>
+                <MessagesNavBadge />
                 <NotificationBell />
                 <div className="relative" ref={accountMenuRef}>
                   <button
@@ -356,17 +367,22 @@ export default function DashboardLayout({
           </div>
         </header>
 
-        {/* The lesson viewer manages its own reading width, so it opts out of the
-            global content cap and gets the full main area; all other pages stay capped. */}
+        {/* The lesson viewer and the messaging hub manage their own width (the
+            hub needs the full main area for its 2-pane WhatsApp-Web-style layout),
+            so both opt out of the global content cap; all other pages stay capped. */}
         <main
           className={`flex-grow p-4 md:p-6 w-full ${
-            pathname?.startsWith("/learn/lessons/") ? "" : "max-w-container-max mx-auto"
+            pathname?.startsWith("/learn/lessons/") || pathname === "/messages" ? "" : "max-w-container-max mx-auto"
           }`}
         >
           {children}
         </main>
       </div>
       <TrackReselectModal />
+      <MessagingLiveProvider />
+      <MessageToaster />
+      <ProfileSidePanel />
+      <ChatDock />
     </div>
   )
 }

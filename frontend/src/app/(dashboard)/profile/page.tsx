@@ -17,6 +17,7 @@ import { GuestWall } from "../../../components/guest-wall"
 import { socialService, FollowCounts, PublicUser } from "../../../services/social-service"
 import { extractError } from "../../../services/admin-service"
 import { FollowListModal } from "../../../components/follow-list-modal"
+import { PushNotificationToggle } from "../../../components/push-notification-toggle"
 
 type ModalKind = "followers" | "following" | null
 
@@ -352,6 +353,7 @@ export default function ProfilePage() {
             </button>
           </div>
         </section>
+        <PushNotificationToggle />
       </div>
 
       {modal === "followers" && (

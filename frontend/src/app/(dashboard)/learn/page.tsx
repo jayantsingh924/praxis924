@@ -6,9 +6,9 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Boxes, ChevronRight, Loader2, Sparkles } from "lucide-react"
+import { Boxes, ChevronRight, Loader2, Sparkles, PlayCircle } from "lucide-react"
 import Link from "next/link"
-import { contentService } from "../../../services/content-service"
+import { contentService, LAST_LESSON_KEY } from "../../../services/content-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
@@ -19,6 +19,7 @@ export default function LearnHomePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const user = useAuthStore((state) => state.user)
+  const [lastLesson, setLastLesson] = useState<{ id: string; title: string } | null>(null)
 
   // useAuthStore reads localStorage synchronously at store-creation time, so
   // the server always renders as a guest while the client's first paint
@@ -26,7 +27,15 @@ export default function LearnHomePage() {
   // for this banner. Gating it behind `mounted` keeps the first paint
   // identical everywhere; it appears a moment later as a normal update.
   const [mounted, setMounted] = useState(false)
-  useEffect(() => { setMounted(true) }, [])
+  useEffect(() => {
+    setMounted(true)
+    try {
+      const raw = localStorage.getItem(LAST_LESSON_KEY)
+      if (raw) setLastLesson(JSON.parse(raw))
+    } catch {
+      /* ignore malformed/blocked storage */
+    }
+  }, [])
 
   useEffect(() => {
     contentService
@@ -52,6 +61,23 @@ export default function LearnHomePage() {
             Sign up free
           </Link>
         </div>
+      )}
+
+      {/* Resume shortcut — last lesson opened on this device (not synced across devices). */}
+      {mounted && lastLesson && (
+        <button
+          onClick={() => router.push(`/learn/lessons/${lastLesson.id}`)}
+          className="w-full flex items-center justify-between gap-4 rounded-xl bg-[#18221d] border border-[#3a4a40]/20 px-5 py-4 hover:border-primary/40 hover:bg-[#1d2a23] transition-all text-left group"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <PlayCircle className="w-5 h-5 text-primary flex-shrink-0" />
+            <p className="text-sm min-w-0 truncate">
+              <span className="text-on-surface-variant">Continue where you left off —</span>{" "}
+              <span className="font-semibold text-on-surface">{lastLesson.title}</span>
+            </p>
+          </div>
+          <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors flex-shrink-0" />
+        </button>
       )}
 
       <div>

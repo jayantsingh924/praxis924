@@ -375,6 +375,10 @@ export const adminService = {
     apiClient.post(`/admin/content/${contentId}/exercises`, payload).then((r) => r.data),
   updateExercise: (exerciseId: string, payload: Partial<ExerciseInput>): Promise<Exercise> =>
     apiClient.patch(`/admin/content/exercises/${exerciseId}`, payload).then((r) => r.data),
+  reviseExercise: (exerciseId: string, instruction: string): Promise<Exercise> =>
+    apiClient
+      .post(`/admin/content/exercises/${exerciseId}/revise`, { instruction }, { timeout: 180000 })
+      .then((r) => r.data),
   deleteExercise: (exerciseId: string): Promise<void> =>
     apiClient.delete(`/admin/content/exercises/${exerciseId}`).then(() => undefined),
   reorderExercises: (contentId: string, order: string[]): Promise<Exercise[]> =>

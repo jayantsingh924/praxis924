@@ -5,7 +5,7 @@
 "use client"
 
 import { useState } from "react"
-import { Pencil, Trash2, Check, X, Plus, ChevronUp, ChevronDown, Loader2 } from "lucide-react"
+import { Pencil, Trash2, Check, X, Plus, ChevronUp, ChevronDown, Loader2, Wand2 } from "lucide-react"
 import { Exercise, ExerciseInput, ExerciseType } from "../../../../../services/admin-service"
 
 const EX_LABELS: Record<string, string> = {
@@ -13,6 +13,12 @@ const EX_LABELS: Record<string, string> = {
   fill_blank: "Fill in the blank",
   calculation: "Calculation",
 }
+const REVISE_SUGGESTIONS = [
+  "Make it harder",
+  "Simplify the wording",
+  "Improve the distractors",
+  "Add a clearer explanation",
+]
 const inputCls =
   "w-full bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
 
@@ -21,6 +27,7 @@ export function ExercisesSection({
   exercises,
   onAdd,
   onSave,
+  onRevise,
   onDelete,
   onReorder,
 }: {
@@ -28,6 +35,7 @@ export function ExercisesSection({
   exercises: Exercise[]
   onAdd: (input: ExerciseInput) => Promise<void>
   onSave: (id: string, input: ExerciseInput) => Promise<void>
+  onRevise?: (id: string, instruction: string) => Promise<void>
   onDelete: (id: string) => void
   onReorder: (orderedIds: string[]) => void
 }) {
@@ -78,6 +86,7 @@ export function ExercisesSection({
             isFirst={i === 0}
             isLast={i === exercises.length - 1}
             onSave={(input) => onSave(ex.id, input)}
+            onRevise={onRevise ? (instruction) => onRevise(ex.id, instruction) : undefined}
             onDelete={() => onDelete(ex.id)}
             onMoveUp={() => move(i, -1)}
             onMoveDown={() => move(i, 1)}
@@ -94,6 +103,7 @@ function ExerciseRow({
   isFirst,
   isLast,
   onSave,
+  onRevise,
   onDelete,
   onMoveUp,
   onMoveDown,
@@ -103,11 +113,31 @@ function ExerciseRow({
   isFirst: boolean
   isLast: boolean
   onSave: (input: ExerciseInput) => Promise<void>
+  onRevise?: (instruction: string) => Promise<void>
   onDelete: () => void
   onMoveUp: () => void
   onMoveDown: () => void
 }) {
   const [editing, setEditing] = useState(false)
+  // AI revise (prompt-driven rewrite of this exercise)
+  const [revising, setRevising] = useState(false)
+  const [reviseOpen, setReviseOpen] = useState(false)
+  const [instruction, setInstruction] = useState("")
+
+  const runRevise = async (text?: string) => {
+    const instr = (text ?? instruction).trim()
+    if (!instr || revising || !onRevise) return
+    setRevising(true)
+    try {
+      await onRevise(instr)
+      setInstruction("")
+      setReviseOpen(false)
+    } catch {
+      /* error surfaced by hook */
+    } finally {
+      setRevising(false)
+    }
+  }
 
   if (editing) {
     return (
@@ -138,6 +168,15 @@ function ExerciseRow({
           <button onClick={onMoveDown} disabled={isLast} className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors disabled:opacity-30" title="Move down">
             <ChevronDown className="w-4 h-4" />
           </button>
+          {onRevise && (
+            <button
+              onClick={() => setReviseOpen((o) => !o)}
+              className={`p-1.5 rounded-lg transition-colors ${reviseOpen ? "text-primary bg-primary/10" : "text-on-surface-variant hover:text-primary hover:bg-primary/10"}`}
+              title="Revise with AI (give an instruction)"
+            >
+              <Wand2 className="w-4 h-4" />
+            </button>
+          )}
           <button onClick={() => setEditing(true)} className="p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-primary/10 transition-colors" title="Edit">
             <Pencil className="w-4 h-4" />
           </button>
@@ -146,6 +185,59 @@ function ExerciseRow({
           </button>
         </div>
       </div>
+
+      {reviseOpen && onRevise && (
+        <div className="mb-3 rounded-lg border border-primary/30 bg-[#141c17] p-3 space-y-2">
+          <div className="flex items-start gap-2">
+            <Wand2 className="w-4 h-4 text-primary shrink-0 mt-2.5" />
+            <textarea
+              value={instruction}
+              onChange={(e) => setInstruction(e.target.value)}
+              placeholder='Tell the AI what to change — e.g. "make it harder" or "the marked answer is wrong, fix it"'
+              disabled={revising}
+              rows={Math.min(10, Math.max(2, instruction.split("\n").length + 1))}
+              className="flex-1 min-w-0 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary disabled:opacity-60 resize-y"
+            />
+            <div className="flex flex-col gap-2 shrink-0">
+              <button
+                onClick={() => runRevise()}
+                disabled={revising || !instruction.trim()}
+                className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-50"
+              >
+                {revising ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+                <span className="hidden sm:inline">{revising ? "Revising…" : "Revise"}</span>
+              </button>
+              <button
+                onClick={() => { setReviseOpen(false); setInstruction("") }}
+                disabled={revising}
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-on-surface-variant hover:bg-[#233029] transition-colors disabled:opacity-50 self-center"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5 pl-6">
+            {REVISE_SUGGESTIONS.map((s) => (
+              <button
+                key={s}
+                onClick={() => runRevise(s)}
+                disabled={revising}
+                className="text-[11px] px-2 py-0.5 rounded-full border border-[#3a4a40]/30 text-on-surface-variant hover:text-primary hover:border-primary/40 transition-colors disabled:opacity-50"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {revising ? (
+        <div className="flex items-center gap-3 py-6 justify-center text-on-surface-variant text-sm">
+          <Loader2 className="w-5 h-5 animate-spin text-primary" /> AI is revising this exercise…
+        </div>
+      ) : (
+      <>
       <p className="text-sm text-on-surface font-medium whitespace-pre-wrap">{ex.question}</p>
       {ex.options && ex.options.length > 0 && (
         <ul className="mt-2 space-y-1">
@@ -163,6 +255,8 @@ function ExerciseRow({
       )}
       {ex.answer && (!ex.options || ex.options.length === 0) && <p className="mt-2 text-sm text-emerald-300">Answer: {ex.answer}</p>}
       {ex.solution && <p className="mt-2 text-xs text-on-surface-variant whitespace-pre-wrap">💡 {ex.solution}</p>}
+      </>
+      )}
     </div>
   )
 }

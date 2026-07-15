@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
@@ -12,6 +12,22 @@ export default function RegisterPage() {
   const router = useRouter()
   const setAuth = useAuthStore((s) => s.setAuth)
   const setSessionId = useAuthStore((s) => s.setSessionId)
+  const token = useAuthStore((s) => s.token)
+  const role = useAuthStore((s) => s.user?.role)
+
+  // Only redirect a PRE-EXISTING session (captured at mount) — a fresh registration
+  // via the form does its own onboarding routing and must not be hijacked here.
+  const [mounted, setMounted] = useState(false)
+  const wasLoggedInOnMount = useRef(false)
+  useEffect(() => {
+    wasLoggedInOnMount.current = !!useAuthStore.getState().token
+    setMounted(true)
+  }, [])
+  useEffect(() => {
+    if (mounted && wasLoggedInOnMount.current && token) {
+      router.replace(role === "admin" ? "/admin" : "/dashboard")
+    }
+  }, [mounted, token, role, router])
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -54,6 +70,8 @@ export default function RegisterPage() {
       setLoading(false)
     }
   }
+
+  if (mounted && wasLoggedInOnMount.current && token) return null
 
   return (
     <div className="bg-background text-on-background min-h-screen font-body-base overflow-x-hidden selection:bg-primary/30 flex flex-col">

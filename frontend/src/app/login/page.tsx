@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
@@ -13,11 +13,29 @@ export default function LoginPage() {
   const router = useRouter()
   const setAuth = useAuthStore((state) => state.setAuth)
   const setSessionId = useAuthStore((state) => state.setSessionId)
-  
+  const token = useAuthStore((state) => state.token)
+  const role = useAuthStore((state) => state.user?.role)
+
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Already logged in ON ARRIVAL? Skip the form and go into the app. Only for a
+  // PRE-EXISTING session — captured once at mount — so a fresh login via the form
+  // (which sets the token and does its own onboarding/dashboard routing) is NOT
+  // hijacked by this redirect. (mounted-gated to avoid a hydration mismatch.)
+  const [mounted, setMounted] = useState(false)
+  const wasLoggedInOnMount = useRef(false)
+  useEffect(() => {
+    wasLoggedInOnMount.current = !!useAuthStore.getState().token
+    setMounted(true)
+  }, [])
+  useEffect(() => {
+    if (mounted && wasLoggedInOnMount.current && token) {
+      router.replace(role === "admin" ? "/admin" : "/dashboard")
+    }
+  }, [mounted, token, role, router])
 
   useEffect(() => {
     // Spotlight and focus scaling logic
@@ -115,6 +133,9 @@ export default function LoginPage() {
     } catch (e) {}
     return null
   }
+
+  // Redirecting an already-authenticated (pre-existing) session — render nothing.
+  if (mounted && wasLoggedInOnMount.current && token) return null
 
   return (
     <div className="bg-surface text-on-surface min-h-screen flex flex-col relative overflow-hidden">

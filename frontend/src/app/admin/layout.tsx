@@ -15,6 +15,11 @@ import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
 import { BrandLogo } from "../../components/brand-logo"
 import { NotificationBell } from "../../components/notification-bell"
+import { MessagingLiveProvider } from "../../components/messaging-live-provider"
+import { MessageToaster } from "../../components/message-toaster"
+import { MessagesNavBadge } from "../../components/messages-nav-badge"
+import { ProfileSidePanel } from "../../components/profile-side-panel"
+import { ChatDock } from "../../components/chat-dock"
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Content Library", icon: Layers },
@@ -221,15 +226,19 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       <div className="md:ml-72 min-h-screen flex flex-col pb-20 md:pb-0">
         <header className="w-full sticky top-0 bg-[#0f1714]/60 backdrop-blur-xl border-b border-[#3a4a40]/10 flex items-center justify-between px-gutter h-14 z-40">
-          <div className="flex items-center gap-3">
-            <div className="md:hidden">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="md:hidden shrink-0">
               <BrandLogo size="sm" hideText />
             </div>
-            <h2 className="font-headline-lg text-title-md text-on-surface truncate max-w-[60vw]">
+            {/* min-w-0 lets this actually shrink inside the flex row instead of
+                holding its max-w cap even when the right-side icon cluster needs
+                the room — matches the same fix in the learner (dashboard) layout. */}
+            <h2 className="font-headline-lg text-title-md text-on-surface truncate min-w-0 max-w-[45vw] sm:max-w-[60vw]">
               {pageTitle(pathname)}
             </h2>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
+            <MessagesNavBadge />
             <NotificationBell />
             <Link
               href="/profile"
@@ -255,6 +264,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </header>
         <main className="flex-grow p-4 md:p-8 max-w-6xl w-full mx-auto">{children}</main>
       </div>
+      <MessagingLiveProvider />
+      <MessageToaster />
+      <ProfileSidePanel />
+      <ChatDock />
     </div>
   )
 }

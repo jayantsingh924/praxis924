@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import {
   ArrowLeft, Play, Loader2, RotateCcw, CheckCircle2, XCircle, Sparkles,
-  Dumbbell, Database, Bot, Terminal, ClipboardCheck, FileText, BookOpen,
+  Dumbbell, Database, Bot, Terminal, FileText, BookOpen,
   Lightbulb, ChevronDown, ChevronRight, History,
 } from "lucide-react"
 import {
@@ -346,17 +346,11 @@ export default function PracticePage() {
               </button>
             </>
           )}
-          <button
-            onClick={persistComplete}
-            disabled={completed}
-            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
-              completed
-                ? "bg-emerald-500/10 text-emerald-300 cursor-default"
-                : "border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
-            }`}
-          >
-            <CheckCircle2 className="w-4 h-4" /> <span className="hidden sm:inline">{completed ? "Completed" : "Mark complete"}</span>
-          </button>
+          {completed && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-bold bg-emerald-500/10 text-emerald-300">
+              <CheckCircle2 className="w-4 h-4" /> <span className="hidden sm:inline">Completed</span>
+            </span>
+          )}
         </div>
       </header>
 
@@ -388,8 +382,8 @@ export default function PracticePage() {
                         {gradeableIds.size > 0
                           ? completed
                             ? "You've completed this lesson. Keep practicing if you like."
-                            : `Answer all ${gradeableIds.size} graded ${gradeableIds.size === 1 ? "question" : "questions"} to complete the lesson — or use “Mark complete” to finish anytime.`
-                          : "Work through these to reinforce the lesson, then mark it complete when you're ready."}
+                            : `Answer all ${gradeableIds.size} graded ${gradeableIds.size === 1 ? "question" : "questions"} to complete the lesson.`
+                          : "Work through these to reinforce the lesson."}
                       </p>
                     </div>
                     {gradeableIds.size > 0 && (
@@ -406,19 +400,9 @@ export default function PracticePage() {
                       <ExerciseItem key={ex.id} ex={ex} index={i + 1} lessonId={lessonId} onAnswered={handleAnswered} />
                     ))}
                   </div>
-                  {!completed && (
-                    <div className="mt-8 flex items-center justify-center gap-3 border-t border-[#3a4a40]/20 pt-6">
-                      <button
-                        onClick={persistComplete}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 transition-all"
-                      >
-                        <ClipboardCheck className="w-4 h-4" /> Mark lesson complete
-                      </button>
-                    </div>
-                  )}
                 </>
               ) : (
-                <EmptyState icon={<Dumbbell className="w-9 h-9" />} title="No quiz for this lesson" hint="This lesson has no practice questions. Try the Challenge tab, or mark it complete." />
+                <EmptyState icon={<Dumbbell className="w-9 h-9" />} title="No quiz for this lesson" hint="This lesson has no practice questions. Try the Challenge tab instead." />
               )}
             </div>
           </div>

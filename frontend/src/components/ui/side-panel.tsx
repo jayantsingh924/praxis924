@@ -10,7 +10,9 @@
  * Bake the correct skeleton once here; features supply header/body/footer only.
  *
  * Skeleton guaranteed correct-by-construction:
- *   panel  → flex flex-col h-screen        (fills viewport height exactly)
+ *   panel  → flex flex-col h-[100dvh]      (fills the *visible* viewport; 100vh
+ *                                          overshoots on mobile — the browser
+ *                                          chrome pushes the footer off-screen)
  *   header → shrink-0                       (never scrolls, never shrinks)
  *   body   → flex-1 min-h-0 overflow-y-auto (scrolls internally, the fix)
  *   footer → shrink-0                       (always reachable, pinned bottom)
@@ -55,6 +57,17 @@ export function SidePanel({
     return () => document.removeEventListener("keydown", onKey)
   }, [open, onClose])
 
+  // Lock background scroll while open — but only on mobile, where the panel is
+  // a full-screen sheet. On desktop the drawer sits beside its own column and
+  // the user still needs to scroll the page behind it, so leave scroll alone.
+  useEffect(() => {
+    if (!open) return
+    if (!window.matchMedia("(max-width: 639px)").matches) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => { document.body.style.overflow = prev }
+  }, [open])
+
   if (!mounted) return null
 
   return createPortal(
@@ -66,7 +79,7 @@ export function SidePanel({
         role="dialog"
         aria-modal="true"
         aria-hidden={!open}
-        className={`fixed top-0 right-0 z-[61] h-screen w-full ${widthClass} bg-[#0f1714] border-l border-[#3a4a40]/20 shadow-2xl flex flex-col transition-transform duration-300 ${
+        className={`fixed top-0 right-0 z-[61] h-[100dvh] w-full ${widthClass} bg-[#0f1714] border-l border-[#3a4a40]/20 shadow-2xl flex flex-col transition-transform duration-300 ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >
