@@ -1,0 +1,85 @@
+# Engineering Backlog — Praxis924
+
+> **The single index of planned/deferred engineering work** that isn't done yet. If you're looking
+> for "what should we pick up next," start here. Product/feature direction lives in
+> [product/roadmap-and-sprints.md](product/roadmap-and-sprints.md); this file is for **technical
+> work and tech-debt** — refactors, migrations, follow-ups, and deferrals.
+>
+> **How this works:** each item links to its detailed plan. Substantial changes get a full OpenSpec
+> change under `openspec/changes/<name>/` (proposal + design + tasks); smaller ones are described
+> inline here. When an item is finished, move it to the "Done" section (or delete it once archived).
+> Keep this file current — it's only useful if it's trusted.
+
+## Legend
+
+- **Risk:** Low (mechanical / isolated) · Medium (touches several modules) · High (cross-codebase, prod-data, or behavioral)
+- **Status:** Planned · In progress · Blocked · Done
+
+---
+
+## Active / planned
+
+### 1. Database schema standardization — *remaining phases*
+**OpenSpec:** [`openspec/changes/standardize-db-schema/`](../openspec/changes/standardize-db-schema/) (proposal · design · tasks) — active
+**Origin:** the 2026-07-13 DB architecture audit. Schema is fundamentally sound (UUID PKs, real FK delete rules, reversible migrations); these items close the consistency gaps.
+
+Already **done & verified** this cycle (see the change's `tasks.md` for detail):
+- ✅ Missing FK indexes (`chat_sessions.user_id` + 5 others) — migration `b1c2d3e4f5a6`
+- ✅ Timezone-aware timestamps + DB defaults across all models — migration `c2d3e4f5a6b7`
+- ✅ `docs/architecture/database-design.md` refreshed to match the schema + new "Schema conventions" section
+
+**Deferred (each should be its own focused, individually-verified pass):**
+
+| # | Task | Risk | Why deferred / what to watch |
+|---|---|---|---|
+| 1a | **Enum columns → validated strings.** Convert the ~15 native PG `Enum` columns (`role`, `status`, `experience_level`, `generation_status`, …) to `String` validated in Pydantic/services. | **High** | Silently breaks every `col == SomeEnum.member` comparison across services/schemas. Needs a grep-driven audit of all comparison sites + tests before touching the migration. |
+| 1b | **`content_items.glossary` / `exercises.options` → JSONB-variant.** Move from `Text`+`json.dumps` to `JSON().with_variant(JSONB, "postgresql")`. | **High** | Ripples across ~6 files (content_generation, generation_workflow, pool_service, content_repository, lucy_service) + tests. Missing one `json.loads`/`dumps` site → crash or double-encoded JSON. |
+| 1c | **Naming consistency renames.** `engagement.content_id` → `lesson_id`; `chat_audit_log` → `chat_audit_logs`. | **High** | Breaking, cross-codebase (backend repos/services + frontend types) + Alembic renames. Do each atomically (model + refs + migration together). |
+| 1d | **Shared `UUIDPrimaryKeyMixin`.** Dedup the identical `id` column across ~30 models. | **Low** | Pure cosmetic DRY, ~55 mechanical edits, zero behavior/schema change. Lowest value — do only if bundling with other model edits. |
+| 1e | **`hnsw` ANN index on `content_chunks.embedding`.** Cosine-opclass index so RAG retrieval stops full-scanning. | **Medium** | Unit tests run on SQLite (can't build hnsw) and `alembic check` mis-compares opclass indexes → false drift. Needs `include_object`/comparison config in `migrations/env.py` (or an events-based PG-only index). "Acceptable at current scale" per the audit. |
+
+**Recommended order:** 1e (self-contained) → 1b (JSON) → 1a (enums) → 1c (renames) → 1d (cosmetic, optional). Each ships via the GitHub checkout → CD; migrations must be tested up+down against the local Docker DB and pass the CI drift check before merge.
+
+### 2. Direct messaging (real-time DMs)
+**OpenSpec:** [`openspec/changes/add-direct-messaging/`](../openspec/changes/add-direct-messaging/) — **built & backend-verified**; awaiting a manual two-browser visual test, then archive.
+**Status:** Backend done & verified (REST 9/9 + live WebSocket 4/4 through the Redis backplane); nginx WS block added; pytest suite written; frontend built & type-checks clean. Tables `conversations`/`conversation_participants`/`messages` live.
+**UI:** `/messages` is the inbox list; threads open in a **floating ChatDock** (`components/chat-dock.tsx`, mounted in the dashboard layout) that persists across navigation and owns the single app-wide WebSocket — Messenger/Instagram-style "chat while you work".
+**Audit follow-ups — DEFERRED (from the 2026-07-14 audit; the High/impactful ones were fixed):**
+- **DM dedup race** (Medium): concurrent "start chat" between the same two users can create two 1-on-1 conversations — no DB-level uniqueness. Fix = a deterministic ordered-pair `dm_key` column + unique index (schema change).
+- **Multi-tab room eviction** (Medium): `ws_manager._rooms` is keyed by user_id, not per-socket — closing one tab evicts a second tab's live typing/presence for the same conversation. Fix = per-(user, socket) room refcount.
+- **Idle token / socket** (Medium): if the JWT expires while idle with zero REST traffic, the WS reconnect loops on the stale token until a REST call refreshes it (largely mitigated in practice by the 30s heartbeat/notification polls refreshing the token). Fix = trigger a refresh on an auth-style WS close.
+- **Focus-mode / layout socket churn** (M6): the socket/dock/toaster unmount in distraction-free lesson mode and reconnect on every dashboard↔admin navigation (both layouts mount their own ChatDock). Fix = mount the socket owner in the root layout.
+- **Minor**: messages inbox double-fetch on mount; new-message picker + dock/toaster use `fixed` not `createPortal` (CLAUDE.md overlay rule — fragile if a transformed ancestor is added); MessagesNavBadge count briefly lags on open before the read is processed.
+
+**Deferred follow-ups (not in v1 — pick up later):**
+- Multiple simultaneous floating windows (v1 shows one at a time); auto-pop/notify the dock on an incoming message when it's closed.
+- Rate-limiting / anti-abuse on message send (mutual-follow gating is the only v1 guard).
+- Media/attachments, message edit/delete, reactions, threads.
+- Per-member group read receipts (v1 uses one `last_read_at` per participant).
+- **Web push** (notify when the tab/app is closed) — pairs with the existing PWA work; needs a browser push service (VAPID). v1 relies on in-app notifications only.
+- hnsw-style scaling review if concurrent WebSocket connections grow large.
+
+### 3. Fold the People section into Messaging (one social hub)
+**OpenSpec:** [`openspec/changes/fold-people-into-messaging/`](../openspec/changes/fold-people-into-messaging/) — **implemented & build-verified**; awaiting manual visual pass + deleting the old `people/*` files, then archive.
+**What:** retire the standalone People page/nav; make Messaging the single social hub — discover + search people, follow/unfollow, a **lite social profile in a right-side SidePanel** (identity + follow + followers/following with follow-from-there + Message on mutual), and start chats. Extract a shared `PersonRow` (kills the People-page / follow-list-modal / messaging-search triplication). Redirect old `/people*` links → `/messages`. Mostly frontend; backend already has all endpoints (`social-service` incl. `follows_me`).
+**Risk:** Medium · UX/nav churn + nested overlays (followers list over the profile panel) + must not 404 old deep links. Rich profile (progress/achievements) intentionally dropped from the messaging profile.
+
+### 4. Separate notifications from messages + scale the notification center
+**OpenSpec:** [`openspec/changes/separate-notifications-and-messages/`](../openspec/changes/separate-notifications-and-messages/) — **implemented & backend-verified**; awaiting manual two-browser check + archive. (Deferred: dock scroll-up "load older" — dock already loads a bounded latest page.)
+**What:** stop putting direct messages in the general notification bell (they duplicate the dock/toast/inbox); make the bell a proper notification center — **latest ~15 + "Load more"** (cursor pagination), **per-item dismiss + clear-all**, **retention purge** of old read notifications, and **type-driven rendering** so new kinds need no schema change. Messages stay their own surface (unread count + toast + dock); wire conversation "load older" and make `aggregate_unread` a single query.
+**Risk:** Low-Medium · mostly additive; one intentional removal (messages out of the bell). No schema change. Retention must only delete **read** rows.
+**Deferred within this:** live push of non-message notifications over WebSocket (bell still polls + `notifSignal` nudge); per-user row cap.
+
+### 4. Lucy error-correction answer cache
+**OpenSpec:** [`openspec/changes/add-lucy-error-correction-cache/`](../openspec/changes/add-lucy-error-correction-cache/) — proposed, **not yet implemented** (`/opsx:apply` to start)
+**What:** cache the LLM explanation for "why did I get this wrong?" keyed by `(exercise_id, is_correct, normalized_answer)` so repeat identical error-correction turns are served from the DB with zero LLM call. Includes invalidation-on-exercise-edit + TTL.
+**Risk:** Medium · **Why:** cuts repeated LLM cost (many learners make the same wrong choice); watch cache-staleness on content edits.
+
+---
+
+## Done (recent, for reference — prune when archived)
+
+- **DB: timezone-aware timestamps** — migration `c2d3e4f5a6b7` (2026-07-13).
+- **DB: missing FK indexes** — migration `b1c2d3e4f5a6` (2026-07-13).
+- **DB: design doc refresh** — `docs/architecture/database-design.md` re-synced to schema (2026-07-13).
+- **Lucy safety-fallback fix** — cheat requests no longer get the crisis-line reply; change `add-lucy-ai-teacher` archived (2026-07-12).

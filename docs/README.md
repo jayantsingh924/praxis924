@@ -30,9 +30,15 @@ the folder whose question it answers:
   is the workflow for *proposing and landing* a change; `docs/` is where the *result* is recorded
   for long-term reference. New to OpenSpec? Start with the beginner's guide:
   [openspec-guide.md](openspec-guide.md).
+- **Deferring work?** Any task you decide to do later — a refactor, a follow-up, a known gap — gets
+  one row in **[backlog.md](backlog.md)** so it isn't lost. Substantial items also get a full
+  OpenSpec change under `openspec/changes/`; the backlog row links to it. This is the one place
+  future engineering work is tracked.
 
 ## Index
 
+- **[backlog.md](backlog.md)** — 📋 the engineering backlog: the single index of planned/deferred
+  technical work (refactors, migrations, follow-ups). Start here for "what's left to do."
 - **[openspec-guide.md](openspec-guide.md)** — beginner's guide to the OpenSpec spec-driven workflow
   (specs vs changes, the propose → apply → sync → archive loop, delta-spec syntax, a worked example)
 - **architecture/** — [system-architecture.md](architecture/system-architecture.md),
@@ -44,7 +50,7 @@ the folder whose question it answers:
 - **product/** — [prd-and-vision.md](product/prd-and-vision.md), [srs.md](product/srs.md),
   [user-stories.md](product/user-stories.md), [roadmap-and-sprints.md](product/roadmap-and-sprints.md),
   [ai-engineering-curriculum.md](product/ai-engineering-curriculum.md)
-- **features/** — [content-pool.md](features/content-pool.md)
+- **features/** — [content-pool.md](features/content-pool.md), [pwa.md](features/pwa.md)
 - **plans/** — [aws-ec2-deployment-plan.md](plans/aws-ec2-deployment-plan.md)
 - **ops/** — [production-deployment.md](ops/production-deployment.md),
   [sre-troubleshooting-playbook.md](ops/sre-troubleshooting-playbook.md),

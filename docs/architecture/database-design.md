@@ -18,6 +18,30 @@ blindly.
 
 Everything below this line is **PostgreSQL**.
 
+## Schema conventions (the rules every model follows)
+
+Codified as the `database-conventions` capability spec (`openspec/specs/database-conventions/`). New
+models must follow these so the schema stays consistent and this doc stays matched:
+
+- **Primary keys:** every table has a UUID `id` (`Column(UUID(as_uuid=True), primary_key=True,
+  default=uuid.uuid4)`). No int/serial PKs anywhere.
+- **Timestamps:** all timestamp columns are **timezone-aware** (`DateTime(timezone=True)` →
+  `timestamptz`) with a DB-side `server_default=func.now()` on defaulted columns (plus a tz-aware
+  Python `default` so ORM-created rows get the value immediately, and `onupdate` on `updated_at`).
+  The deprecated naive `datetime.utcnow` default is no longer used. Nullable event timestamps
+  (e.g. `deleted_at`, `read_at`, `completed_at`) are tz-aware with no default.
+- **Foreign keys:** every FK declares an explicit `ondelete` rule — **CASCADE** for owned children,
+  **SET NULL** for references that must survive their target's deletion (e.g. a chat message keeps
+  existing after the lesson it discussed is deleted). FK columns that are filtered/joined on are
+  indexed.
+- **Schemaless payloads** use `JSON().with_variant(JSONB, "postgresql")` (JSONB on Postgres, JSON on
+  the SQLite test DB), e.g. `notifications.payload`, `chat_audit_log.payload`, the challenge JSON
+  columns. A flat `type` + JSONB `payload` shape avoids a migration per new kind.
+- **Naming:** table names are plural; a FK to the same target uses the same column name across models.
+- **Enums:** _in transition_ — some columns are native PG `Enum` types, some are validated strings.
+  The target convention is **string columns validated at the application layer** (Pydantic/service),
+  which is cheaper to evolve; the conversion is planned (see Roadmap / known gaps).
+
 ## How schema changes ship (read this before adding/altering a column)
 
 Hybrid model — see `CLAUDE.md` for the authoritative rule:
@@ -46,7 +70,13 @@ Hybrid model — see `CLAUDE.md` for the authoritative rule:
 | `4a889f7db305_add_kind_and_result_summary_to_` | `generation_runs`: add `kind` (backfilled `"generate"`), `result_summary`. |
 | `f15f408f53b3_add_learning_level_and_display_order_to_` | `frameworks`: add enum `learninglevel`, columns `learning_level`, `display_order` (backfilled from `order_index`). |
 | `d37023784f11_add_difficulty_path_type_duration_icon_` | `frameworks`: add enums `difficultylevel`/`learningpathtype`, columns `difficulty`, `path_type`, `estimated_duration`, `icon`. |
-| `8d8600dd087f_add_index_on_chat_messages_session_id_` **(head)** | `chat_messages`: composite index `ix_chat_messages_session_id_created_at` on `(session_id, created_at)`. |
+| `8d8600dd087f_add_index_on_chat_messages_session_id_` | `chat_messages`: composite index `ix_chat_messages_session_id_created_at` on `(session_id, created_at)`. |
+| `512ce3417249_add_deleted_at_to_technologies_` | `technologies`, `frameworks`, `content_items`: add soft-delete `deleted_at` (nullable, indexed; NULL = live). |
+| `03b87f6437fd_add_lucy_style_hint_columns_and_` | `users`: add `topper_socratic_opt_in`. `chat_sessions`: add `style_hint`, `technology_id`, `framework_id`, `lesson_id` (Lucy curriculum grounding). `chat_messages`: add `style_used`, `grounding_source`. |
+| `7ab87f45753a_add_exercise_attempt_id_to_chat_messages` | `chat_messages`: add `exercise_attempt_id` (FK→`exercise_attempts`, SET NULL) for Lucy error-correction grounding. |
+| `545db093ed12_add_content_items_glossary_column` | `content_items`: add `glossary`. |
+| `b1c2d3e4f5a6_add_missing_fk_indexes` | Add B-tree indexes on `chat_sessions.user_id`, `notifications.actor_id`, `lesson_contributions.reviewer_id`, `content_items.created_by`, `lesson_citations.chunk_id`, `lesson_citations.data_source_id`. |
+| `c2d3e4f5a6b7_timezone_aware_timestamps` **(head)** | All timestamp columns → `timestamptz` (existing naive values read as UTC); `created_at`/`updated_at` and other defaulted timestamps get a DB-side `server_default now()`. Replaces the deprecated Python-side `datetime.utcnow` default. |
 
 ## Full ERD
 
@@ -54,6 +84,12 @@ Hybrid model — see `CLAUDE.md` for the authoritative rule:
 erDiagram
     users ||--o{ chat_sessions : owns
     chat_sessions ||--o{ chat_messages : contains
+    users ||--o{ chat_audit_log : logs
+    chat_sessions ||--o{ chat_audit_log : records
+    technologies ||--o{ chat_sessions : grounds
+    frameworks ||--o{ chat_sessions : grounds
+    content_items ||--o{ chat_sessions : grounds
+    exercise_attempts ||--o{ chat_messages : explains
     technologies ||--o{ frameworks : has
     frameworks ||--o{ content_items : has
     frameworks ||--o{ data_sources : grounds
@@ -93,6 +129,11 @@ erDiagram
     users ||--o{ challenge_attempts : attempts
     lesson_challenges ||--o{ challenge_attempts : of
     content_items ||--o{ challenge_attempts : of
+    users ||--o{ conversations : creates
+    conversations ||--o{ conversation_participants : has
+    users ||--o{ conversation_participants : joins
+    conversations ||--o{ messages : contains
+    users ||--o{ messages : sends
 ```
 
 ## Users / Auth
@@ -119,22 +160,23 @@ erDiagram
 | `email_verified` | Boolean | NOT NULL, default `false` |
 | `role` | Enum `UserRole` | `user`\|`admin`, default `user` |
 | `is_active` | Boolean | default `true` |
-| `created_at`, `updated_at` | DateTime | auto |
+| `topper_socratic_opt_in` | Boolean | NOT NULL, default `false` — Lucy: opt into the Socratic "topper" style |
+| `created_at`, `updated_at` | `timestamptz` | tz-aware, DB `server_default now()` (see Schema conventions) |
 
 ## Content / Curriculum
 
 Hierarchy: `technologies → frameworks → content_items ("lesson") → {lesson_sections, exercises, lesson_citations, generation_runs, lesson_challenges}`.
 
 ### `technologies`
-`id` PK · `name` String(120) NOT NULL · `slug` String(120) unique+indexed NOT NULL · `description` Text · `icon` String(255) · `order_index` Int default 0 · `is_active` Bool default true · timestamps.
+`id` PK · `name` String(120) NOT NULL · `slug` String(120) unique+indexed NOT NULL · `description` Text · `icon` String(255) · `order_index` Int default 0 · `is_active` Bool default true · `deleted_at` `timestamptz` nullable, indexed (soft-delete; NULL = live) · timestamps.
 Relationship: `frameworks` (cascade delete-orphan, ordered by `order_index`).
 
 ### `frameworks` — unique `(technology_id, slug)`
-`id` PK · `technology_id` FK→`technologies.id` **CASCADE**, indexed, NOT NULL · `name` String(120) NOT NULL · `slug` String(120) indexed NOT NULL · `description` Text · `learning_outcome` Text · `order_index` Int default 0 · `learning_level` Enum `LearningLevel`{Foundation,Intermediate,Professional} default Foundation · `display_order` Int default 1 · `difficulty` Enum `DifficultyLevel`{Beginner,Intermediate,Advanced} nullable · `path_type` Enum `LearningPathType`{core_language,framework,library,tool,platform,certification} nullable · `estimated_duration` String(50) · `icon` String(10) · `is_active` Bool default true · timestamps.
+`id` PK · `technology_id` FK→`technologies.id` **CASCADE**, indexed, NOT NULL · `name` String(120) NOT NULL · `slug` String(120) indexed NOT NULL · `description` Text · `learning_outcome` Text · `order_index` Int default 0 · `learning_level` Enum `LearningLevel`{Foundation,Intermediate,Professional} default Foundation · `display_order` Int default 1 · `difficulty` Enum `DifficultyLevel`{Beginner,Intermediate,Advanced} nullable · `path_type` Enum `LearningPathType`{core_language,framework,library,tool,platform,certification} nullable · `estimated_duration` String(50) · `icon` String(10) · `is_active` Bool default true · `deleted_at` `timestamptz` nullable, indexed (soft-delete) · timestamps.
 Relationships: `technology`, `content_items` (cascade, ordered).
 
 ### `content_items` (the "lesson") — unique `(framework_id, slug)`
-`id` PK · `framework_id` FK→`frameworks.id` **CASCADE**, indexed, NOT NULL · `title` String(255) NOT NULL · `slug` String(255) indexed NOT NULL · `topic` String(255) · `summary` Text · `level` Enum `LessonLevel`{basic,intermediate,advanced} default basic · `order_index` Int default 0 · `content_format` String(20) default `"yaml"` · `raw_content` Text · `optimized_content` Text · `status` Enum `ContentStatus`{draft,optimized,published} default draft · `generation_status` Enum `GenerationStatus`{pending,generating,generated,failed} default pending · `generation_error` Text · `version` Int default 1 · `created_by` FK→`users.id` **SET NULL**, nullable · timestamps.
+`id` PK · `framework_id` FK→`frameworks.id` **CASCADE**, indexed, NOT NULL · `title` String(255) NOT NULL · `slug` String(255) indexed NOT NULL · `topic` String(255) · `summary` Text · `level` Enum `LessonLevel`{basic,intermediate,advanced} default basic · `order_index` Int default 0 · `content_format` String(20) default `"yaml"` · `raw_content` Text · `optimized_content` Text · `status` Enum `ContentStatus`{draft,optimized,published} default draft · `generation_status` Enum `GenerationStatus`{pending,generating,generated,failed} default pending · `generation_error` Text · `version` Int default 1 · `glossary` Text nullable (JSON-array string of `{term, definition}`; powers hover-definition badges) · `deleted_at` `timestamptz` nullable, indexed (soft-delete) · `created_by` FK→`users.id` **SET NULL**, nullable, indexed · timestamps.
 Relationships: `framework`, `sections`, `exercises`, `generation_runs` (ordered desc by `created_at`), `citations` — all cascade delete-orphan.
 
 ### `lesson_sections` — 4 per lesson
@@ -157,17 +199,21 @@ Relationship: `chunks` (cascade).
 This is the only vector-typed column in the schema — retrieval is cosine similarity search over it (`datasource_service.py`), with `ILIKE` keyword then first-N fallback.
 
 ### `lesson_citations` — grounding provenance shown inline in a lesson
-`id` PK · `lesson_id` FK→`content_items.id` **CASCADE**, indexed, NOT NULL · `run_id` FK→`generation_runs.id` **SET NULL**, indexed, nullable · `chunk_id` FK→`content_chunks.id` **SET NULL**, nullable · `data_source_id` FK→`data_sources.id` **SET NULL**, nullable · `source_name` String(255) · `snippet` Text NOT NULL · `score` Float nullable (0..1 similarity) · `method` String(20) default `"fallback"` (`vector`\|`keyword`\|`fallback`) · `order_index` Int default 0 · `created_at`.
+`id` PK · `lesson_id` FK→`content_items.id` **CASCADE**, indexed, NOT NULL · `run_id` FK→`generation_runs.id` **SET NULL**, indexed, nullable · `chunk_id` FK→`content_chunks.id` **SET NULL**, nullable, indexed · `data_source_id` FK→`data_sources.id` **SET NULL**, nullable, indexed · `source_name` String(255) · `snippet` Text NOT NULL · `score` Float nullable (0..1 similarity) · `method` String(20) default `"fallback"` (`vector`\|`keyword`\|`fallback`) · `order_index` Int default 0 · `created_at`.
 
 ## Chat
 
 ### `chat_sessions`
-`id` PK · `user_id` FK→`users.id` **CASCADE**, NOT NULL · `role` String(100) NOT NULL (AI-prompt role context, e.g. "Python Developer") · `created_at`.
-Relationship: `messages` (cascade delete-orphan, ordered by `created_at`).
+`id` PK · `user_id` FK→`users.id` **CASCADE**, NOT NULL, indexed · `role` String(100) NOT NULL (AI-prompt role context, e.g. "Python Developer") · `style_hint` String(30) nullable (manual Lucy style override; rarely set) · `technology_id` FK→`technologies.id` **SET NULL**, nullable · `framework_id` FK→`frameworks.id` **SET NULL**, nullable · `lesson_id` FK→`content_items.id` **SET NULL**, nullable — the optional curriculum scope Lucy grounds replies in · `created_at`.
+Relationship: `messages` (cascade delete-orphan, ordered by `created_at`). SET NULL on the scope FKs: deleting a technology/framework/lesson must not delete a learner's chat history.
 
 ### `chat_messages`
-`id` PK · `session_id` FK→`chat_sessions.id` **CASCADE**, NOT NULL · `sender` String(50) NOT NULL (`user`\|`ai`) · `content` Text NOT NULL · `created_at`.
+`id` PK · `session_id` FK→`chat_sessions.id` **CASCADE**, NOT NULL · `sender` String(50) NOT NULL (`user`\|`ai`) · `content` Text NOT NULL · `style_used` String(30) nullable (which Lucy style produced an AI reply) · `grounding_source` String(255) nullable (what the reply was grounded in) · `exercise_attempt_id` FK→`exercise_attempts.id` **SET NULL**, nullable (set only for error-correction replies, explicit reference) · `created_at`.
 **Index**: composite `ix_chat_messages_session_id_created_at` on `(session_id, created_at)`.
+
+### `chat_audit_log` — append-only log of Lucy AI turns
+`id` PK · `user_id` FK→`users.id` **CASCADE**, NOT NULL, indexed · `session_id` FK→`chat_sessions.id` **CASCADE**, NOT NULL, indexed · `type` String(50) NOT NULL (e.g. `lucy_turn`) · `payload` **JSONB** (`JSON().with_variant(JSONB, "postgresql")`) NOT NULL default `{}` (style used, grounding source, `flagged`, `safety_category`) · `created_at` NOT NULL, indexed.
+Append-only by convention — the repository exposes only create/delete (deletion via the learner's GDPR data-deletion flow), no update. Flat `type` + JSONB `payload` so new payload shapes need no migration.
 
 ## Progress
 
@@ -180,7 +226,7 @@ Relationship: `messages` (cascade delete-orphan, ordered by `created_at`).
 ### `review_schedules` — spaced repetition, unique `(user_id, lesson_id)`
 `id` PK · `user_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `lesson_id` FK→`content_items.id` **CASCADE**, indexed, NOT NULL · `interval_index` Int default 0 (indexes into `SPACED_INTERVALS = [1, 3, 7, 14, 30]` days) · `next_review_date` Date NOT NULL, indexed · `last_reviewed_at` DateTime nullable · timestamps.
 
-## Engagement / Discussion (in-progress feature area — models exist, not yet in a migration)
+## Engagement / Discussion
 
 ### `lesson_notes`
 `id` PK · `user_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `content_id` FK→`content_items.id` **CASCADE**, indexed, NOT NULL · `section_id` FK→`lesson_sections.id` **SET NULL**, nullable · `content` Text NOT NULL · `created_at` indexed · `updated_at`.
@@ -200,15 +246,17 @@ Relationship: `messages` (cascade delete-orphan, ordered by `created_at`).
 ### `content_issue_reports` — "suggest an edit" / flag content
 `id` PK · `user_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `content_id` FK→`content_items.id` **CASCADE**, indexed, NOT NULL · `section_id` FK→`lesson_sections.id` **SET NULL**, nullable · `reason` Enum `IssueReportReason`{incorrect,outdated,unclear,other} NOT NULL · `note` Text nullable · `status` Enum `IssueReportStatus`{open,resolved,dismissed} default open, indexed · `created_at` indexed · `updated_at`.
 
-> ⚠️ These 6 tables are new SQLAlchemy models (`models/engagement.py`) not yet reflected in an
-> Alembic migration. Since they're brand-new tables, `create_all` will create them on next backend
-> restart with no migration needed — but double-check `backend/app/models/__init__.py` imports
-> `engagement` before relying on that.
+> **Note:** these tables (like several others — `chat_audit_log`, `user_follows`, `notifications`,
+> `user_achievements`, the `activity`/`contributions`/`challenge` tables) were created by
+> `Base.metadata.create_all`, not by a create-table Alembic migration. That's by design per the
+> repo's hybrid rule (new tables via `create_all`; only *alterations* to existing tables go through
+> Alembic). Any model module must be imported in `backend/app/models/__init__.py` for `create_all`
+> (and Alembic autogenerate) to see it.
 
 ## Social / Gamification
 
 ### `user_achievements` — unique `(user_id, key)`
-`id` PK · `user_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `key` String(50) NOT NULL · `unlocked_at` DateTime default utcnow.
+`id` PK · `user_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `key` String(50) NOT NULL · `unlocked_at` `timestamptz` default `now()`.
 Achievement catalog/definitions live in code, not the DB — this table only records unlocks.
 
 ### `user_sessions` — login/activity tracking
@@ -219,15 +267,33 @@ Module constant `ONLINE_WINDOW_SECONDS = 90` (used to derive "is this user onlin
 `id` PK · `user_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `lesson_id` FK→`content_items.id` **CASCADE**, indexed, NOT NULL · `total_seconds` Int NOT NULL default 0 · `last_heartbeat_at` DateTime NOT NULL.
 
 ### `lesson_contributions` — community-submitted lessons awaiting admin review
-`id` PK · `submitter_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `framework_id` FK→`frameworks.id` **SET NULL**, indexed, nullable · `title` String(255) NOT NULL · `topic` String(255) nullable · `level` String(32) default `"basic"` · `content_markdown` Text NOT NULL · `notes` Text nullable · `status` Enum `ContributionStatus`{pending,approved,rejected} default pending, indexed · `reviewer_id` FK→`users.id` **SET NULL**, nullable · `review_feedback` Text nullable · `reviewed_at` DateTime nullable · timestamps.
+`id` PK · `submitter_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `framework_id` FK→`frameworks.id` **SET NULL**, indexed, nullable · `title` String(255) NOT NULL · `topic` String(255) nullable · `level` String(32) default `"basic"` · `content_markdown` Text NOT NULL · `notes` Text nullable · `status` Enum `ContributionStatus`{pending,approved,rejected} default pending, indexed · `reviewer_id` FK→`users.id` **SET NULL**, nullable, indexed · `review_feedback` Text nullable · `reviewed_at` DateTime nullable · timestamps.
 On approval, an admin action creates a draft `content_items` row from this.
 
 ### `user_follows` — directional, unique `(follower_id, followee_id)`
 `id` PK · `follower_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `followee_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `created_at`.
 
 ### `notifications`
-`id` PK · `user_id` FK→`users.id` **CASCADE**, indexed, NOT NULL (recipient) · `actor_id` FK→`users.id` **CASCADE**, nullable (who triggered it) · `type` String(50) NOT NULL · `payload` **JSONB** (`JSON().with_variant(JSONB(), "postgresql")`) NOT NULL default `{}` · `read_at` DateTime nullable · `created_at` NOT NULL, indexed.
+`id` PK · `user_id` FK→`users.id` **CASCADE**, indexed, NOT NULL (recipient) · `actor_id` FK→`users.id` **CASCADE**, nullable, indexed (who triggered it) · `type` String(50) NOT NULL · `payload` **JSONB** (`JSON().with_variant(JSONB(), "postgresql")`) NOT NULL default `{}` · `read_at` DateTime nullable · `created_at` NOT NULL, indexed.
 Flat `type` + JSONB `payload` design deliberately avoids a migration for every new notification kind.
+
+## Direct messaging (real-time DMs)
+
+Real-time 1-on-1 and group messaging between mutually-following users. Live delivery is over
+WebSocket (`/api/v1/messaging/ws`) with a Redis pub/sub backplane (see
+`services/ws_manager.py` + `services/messaging_events.py`); history/management is plain REST.
+
+### `conversations`
+`id` PK · `is_group` Bool default false · `title` String(255) nullable (groups only) · `created_by` FK→`users.id` **SET NULL**, nullable, indexed · timestamps.
+Relationships: `participants`, `messages` (both cascade delete-orphan).
+
+### `conversation_participants` — unique `(conversation_id, user_id)`
+`id` PK · `conversation_id` FK→`conversations.id` **CASCADE**, indexed, NOT NULL · `user_id` FK→`users.id` **CASCADE**, indexed, NOT NULL · `role` String(20) default `"member"` (`member`\|`admin`, validated string) · `last_read_at` `timestamptz` nullable (drives unread counts + read receipts) · `joined_at` `timestamptz`.
+
+### `messages`
+`id` PK · `conversation_id` FK→`conversations.id` **CASCADE**, indexed, NOT NULL · `sender_id` FK→`users.id` **SET NULL**, indexed, nullable · `content` Text NOT NULL · `created_at` `timestamptz`.
+**Index**: composite `ix_messages_conversation_id_created_at` on `(conversation_id, created_at)` for ordered thread reads.
+Typing indicators and presence are **ephemeral** (broadcast over the backplane, never stored); a `new_message` notification is created for recipients not currently viewing the conversation.
 
 ## Challenge (coding-challenge practice)
 
@@ -253,7 +319,13 @@ interview schemas — this file is large), `chat.py`, `progress.py`, `achievemen
 ## Roadmap / known gaps
 
 - `users.roadmap_data` is still an unstructured JSON string, not normalized into `roadmaps` +
-  `roadmap_tasks` tables.
-- No `audit_logs` table for admin actions yet.
-- `engagement.py` tables (notes/likes/bookmarks/comments/reports/issue reports) exist as models
-  but have not yet gone through an Alembic migration — see the callout above.
+  `roadmap_tasks` tables. `users.focus_areas`/`target_companies` are comma-separated strings.
+- No **admin-action** audit log yet. (`chat_audit_log` exists, but it only records Lucy AI turns,
+  not admin operations.)
+- **Planned schema-standardization work** (see `openspec/changes/standardize-db-schema`): convert
+  the native PG `Enum` columns to validated strings; move `content_items.glossary` /
+  `exercises.options` from `Text`-holding-JSON to the JSONB-variant type; rename `engagement`'s
+  `content_id` → `lesson_id` and pluralize `chat_audit_log` → `chat_audit_logs` for naming
+  consistency; add a shared `UUIDPrimaryKeyMixin` / `TimestampMixin`; add an ANN (`hnsw`) index on
+  `content_chunks.embedding`. Timezone-aware timestamps + missing FK indexes are **done** (migrations
+  `c2d3e4f5a6b7`, `b1c2d3e4f5a6`).

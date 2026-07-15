@@ -43,6 +43,19 @@ grounded by RAG and made durable with DBOS — is complete, not future work.
 *   **Content pool** export/import (Markdown + quiz YAML; idempotent; admin UI + CLI + opt-in startup seed).
 *   **Contributions**: learners submit lessons; admins approve (→ draft lesson) / reject.
 
+### Installability (PWA) ✅
+*   Web app manifest + hand-rolled service worker (no third-party build plugin — `next-pwa`
+    was evaluated and rejected for an unmaintained, vulnerable dependency chain): installable
+    on Android/desktop, cache-first static assets, network-first pages with an offline
+    fallback page. `/api/v1/*` and `/uploads/*` are never cached. Manifest shortcuts + a custom
+    in-app install banner; a user-acknowledged update prompt instead of a silent takeover;
+    offline queueing of exercise-attempt submissions (Background Sync + foreground fallback);
+    Web Push notifications (VAPID) for new followers, achievement unlocks, and a daily
+    streak-reminder job — piggybacking on the existing notification trigger points. Push
+    delivery no-ops until a real VAPID keypair is generated and set in `.env`. See
+    `docs/features/pwa.md` and `openspec/changes/add-pwa-support/` (+ 4 follow-on changes, none
+    archived yet).
+
 ---
 
 ## 2. Near-Term Follow-Ups
@@ -63,6 +76,12 @@ These build on the shipped base; none are blockers for current use.
 *   Caching of expensive read paths (Redis) for the learner library and search.
 *   Observability around DBOS runs and LLM provider failover.
 *   Expanded automated test coverage (unit + live-stack integration).
+
+### PWA / Installability
+*   Final app icon + iOS splash screens — blocked on a design deliverable
+    (`openspec/changes/polish-pwa-branding/`).
+*   Generate and configure a real VAPID keypair so Web Push actually delivers (currently
+    shipped but no-ops without it — see "Installability (PWA)" above).
 
 ---
 

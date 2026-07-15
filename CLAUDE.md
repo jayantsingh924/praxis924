@@ -36,27 +36,56 @@ Frontend dep/code changed → `up -d --build frontend` (runs `next build`, type-
 **Login creds** (seeded admin + a demo learner) live in `.env` / `CLAUDE.local.md`.
 Admins are auto-seeded on startup from `ADMIN_EMAIL`/`ADMIN_PASSWORD` and redirect to `/admin`.
 
+### Local dev iteration mode (native, no rebuild loop)
+Docker is still the source of truth for anything shipped/tested end-to-end (see warning above),
+but rebuilding the backend/frontend image on every code change is slow, so **day-to-day dev runs
+backend/frontend natively on the host**, with only `db`+`redis` in Docker:
+```bash
+docker compose up -d db redis          # keep these two in Docker
+docker compose stop backend frontend   # free ports 8000/3000 if their containers are running
+
+cd backend && uv run uvicorn app.main:app --reload --port 8000    # hot-reloads on save
+cd frontend && npm run dev                                        # next dev, port 3000
+```
+This requires `backend/.env` (git-ignored, not `.env.example`) with `DATABASE_URL` /
+`DBOS_SYSTEM_DATABASE_URL` / `REDIS_URL` hostnames pointed at `localhost` instead of the
+container names `db`/`redis` (root `.env` uses `db`/`redis` since that's what the compose network
+resolves), and `frontend/.env.local` with `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`.
+**If you're a Claude Code session in this repo:** before running `docker compose up -d --build
+backend frontend` to "start the app", check `docker compose ps` — if backend/frontend containers
+are already stopped and something's listening on 8000/3000 natively, native dev is in progress;
+don't silently switch it back to Docker (bringing the containers up will port-conflict with the
+native processes, or silently shadow them). Ask/confirm before changing which mode is active.
+To go back to the full Docker stack: stop the native processes (Ctrl-C, or free the ports) then
+`docker compose up -d --build`.
+
 ## Repo layout
 ```
 backend/app/
-  api/v1/        auth, users, chat, roadmap, interview, progress, admin (content mgmt),
+  api/v1/        auth, users, chat (Lucy), messaging (DMs — REST + the /ws WebSocket),
+                 notifications, social, roadmap, interview, progress, admin (content mgmt),
                  content (learner-facing: lessons, challenge, grade)
   core/          config, database, security, exceptions, seed, dbos_instance, utils
-  models/        user, chat, content (Technology/Framework/ContentItem/LessonSection/
+  models/        user, chat, chat_audit_log, content (Technology/Framework/ContentItem/LessonSection/
                  Exercise/DataSource/ContentChunk/GenerationRun + enums), progress
-                 (LessonProgress, ExerciseAttempt)
+                 (LessonProgress, ExerciseAttempt), messaging (Conversation/
+                 ConversationParticipant/Message), notification, follow, engagement, activity
   repositories/  user_repository, content_repository, progress_repository
   schemas/       pydantic IO models
-  services/      llm_service (providers + stream_chat), embeddings (HF), datasource_service (RAG),
+  services/      llm_service (providers + stream_chat), lucy_service (AI Teacher chat),
+                 embeddings (HF), datasource_service (RAG),
                  content_generation (syllabus + sections/exercises + fill_lesson_gaps),
                  generation_workflow (DBOS durable per-lesson pipeline), content_ingestion,
-                 pool_service (content-pool export/import)
+                 pool_service (content-pool export/import),
+                 messaging_service + ws_manager (async WebSocket fan-out) + messaging_events
+                 (sync Redis pub/sub backplane) — direct messaging
   scripts/       export_pool, import_pool, validate_pool, ingest_python_topics
   migrations/    Alembic env + versions (0001_baseline)
   tests/         pytest (+ live-stack integration, marker: integration)
 frontend/src/
   app/(dashboard)/   learner shell: dashboard, learn/* (library + timeline + lesson viewer),
-                     roadmap, chat (AI Teacher), progress
+                     roadmap, chat (AI Teacher), messages (DM inbox; threads open in the
+                     floating ChatDock mounted app-wide), progress
   app/admin/         admin console: technologies → frameworks → content/[id] (generate, fill-gaps),
                      Export/Import pool
   services/          api-client, auth-service, admin-service, content-service, progress-service,
@@ -151,6 +180,22 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
   `services/tutor_chain.py`, `core/lc_setup.py`, its own non-failover LangChain provider) — it was
   removed in favor of routing everything through Lucy, since it duplicated the same "ground in this
   lesson" capability Lucy now provides natively.
+- **Direct messaging** (`services/messaging_service.py`, `api/v1/messaging.py`): real-time 1-on-1
+  **and** group DMs between users who **mutually follow** (both directions in `user_follows`).
+  History/CRUD is REST; live delivery (new message, typing, read receipt, presence) is over a
+  **WebSocket** (`/api/v1/ws/messaging`, JWT via `?token=`) — the platform's first WS channel. Fan-out
+  uses a **Redis pub/sub backplane** (`messaging_events.py` = sync publish + room presence;
+  `ws_manager.py` = async subscriber that pushes to locally-connected sockets), so a recipient on a
+  different worker still gets events; a message is always persisted even if live fan-out is down. Unread
+  counts + read receipts come from `conversation_participants.last_read_at`; typing/presence are
+  ephemeral (never stored). Frontend: `/messages` is the inbox; threads open in a **floating ChatDock**
+  (`components/chat-dock.tsx`) mounted in the dashboard **and** admin layouts so it survives navigation
+  and owns the single app-wide socket. Direct messages deliberately do **NOT** create general
+  notifications — an unread DM is surfaced only by the messaging surface (unread badge + live toast).
+- **Notifications** (`api/v1/notifications.py`) are the **general** center (follows, achievements, …),
+  separate from messages: paginated (latest + "load more" via a `created_at` cursor), per-item
+  dismiss + clear-all, read tracking, and a boot-time retention purge of read+old rows. Rendered in
+  the header bell; messages have their own header badge (`MessagesNavBadge`).
 - **Mock interview** (`POST /interview/turn`): stateless — client replays the transcript; after N
   answers the LLM scores it `/100`. **Progress** (`/api/v1/progress/*`): mark complete, record
   exercise attempts, summary (completion %, accuracy, streak).
@@ -186,6 +231,26 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
   migrations against an unstamped production database instead of crashing mid-deploy.
 - **pgvector**: db image is `pgvector/pgvector:pg16`; the `vector` extension is created in
   `main.py` lifespan before `create_all`. The embedding column dim is fixed at `settings.EMBED_DIM`.
+- **Real-time transports — two, don't confuse them.** *SSE* (`services/stream.ts`) is one-way, used
+  for Lucy chat streaming. *WebSocket* (`/api/v1/ws/messaging`) is the two-way channel for direct
+  messaging, with a **Redis pub/sub backplane** (`messaging_events.py` sync-publish + `ws_manager.py`
+  async-subscribe) so events fan out across workers. **Prod nginx needs a WS `location` block**
+  (`Upgrade`/`Connection` headers) — it's committed in `docs/ops/nginx/praxis924.conf`; a host rebuild
+  can drop it (same class as the `/api` trailing-slash trap). **Dev caveat:** the Next dev server does
+  NOT proxy the WS upgrade, so `messagingWsUrl` points the browser straight at the backend `:8000` in
+  dev (keyed on `NODE_ENV`); prod is same-origin behind nginx.
+- **Timestamps are timezone-aware.** DateTime columns use `DateTime(timezone=True)` with
+  `server_default=func.now()`; in app code use **`datetime.now(timezone.utc)`**, never the deprecated
+  naive `datetime.utcnow()` — comparing/subtracting a naive value against a DB-read aware value raises
+  `TypeError` (this caused a `/activity/heartbeat` 500). The broader schema-standardization
+  (enums→strings, JSON→JSONB, naming) is tracked in `openspec/changes/standardize-db-schema` +
+  `docs/backlog.md`.
+- **Run the backend via Docker (or `uv run`), never bare `uvicorn`.** Deps live in the `uv` venv /
+  the Docker image, not system Python — bare `uvicorn` fails with `ModuleNotFoundError: bcrypt`. The
+  native `uv run uvicorn` backend can also hang at `DBOS.launch()` in some local envs; **Docker is the
+  reliable path** (DBOS runs in-process, its durable state in the `db` container's `*_dbos_sys`
+  database — it is NOT a separate service/container). Frontend on `localhost` talks directly to
+  `localhost:8000`.
 - **Token/quota limits are the usual failure, not bugs.** Free tiers run out (HF 402, Gemini 429
   `limit:0`, Groq 429 TPM). The grounded `source` is capped (`MAX_SOURCE_CHARS`, ~3000) because it's
   re-sent in every prompt and blows tokens-per-minute. Groq sits behind Cloudflare → its calls send a
