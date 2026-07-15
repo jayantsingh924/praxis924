@@ -1,7 +1,7 @@
 # Praxis924 — lesson engagement data access (notes, likes/bookmarks, content issue reports).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID
 from typing import Optional
 
@@ -30,7 +30,7 @@ class EngagementRepository:
 
     def update_note(self, db: Session, note: LessonNote, content: str) -> LessonNote:
         note.content = content
-        note.updated_at = datetime.utcnow()
+        note.updated_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(note)
         return note
@@ -141,7 +141,7 @@ class EngagementRepository:
 
     def update_issue_report_status(self, db: Session, report: ContentIssueReport, status: IssueReportStatus) -> ContentIssueReport:
         report.status = status
-        report.updated_at = datetime.utcnow()
+        report.updated_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(report)
         return report

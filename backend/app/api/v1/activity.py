@@ -1,7 +1,7 @@
 # Praxis924 — learner activity tracking (session heartbeat + per-lesson time).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
@@ -51,7 +51,7 @@ def heartbeat(
     if not session or session.ended_at:
         return {"ok": False}
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     elapsed = min((now - session.last_seen_at).total_seconds(), _MAX_CREDIT_SECONDS)
     session.last_seen_at = now
     if elapsed > 0:
@@ -88,7 +88,7 @@ def end_session(
         .first()
     )
     if session and not session.ended_at:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         session.ended_at = now
         session.last_seen_at = now
         db.add(session)

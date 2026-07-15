@@ -671,7 +671,7 @@ class LLMService:
 
     # ==================== Structured lesson generation ===================
     def generate_section(self, *, section_label: str, instructions: str, title: str, topic: str, source: str,
-                          level: str = "basic"):
+                          level: str = "basic", previously_written: str = ""):
         """Returns the section Markdown. In dev mode (no HF_TOKEN) returns a placeholder.
         When a provider IS configured but the call fails, returns None so the caller can
         mark the lesson failed instead of persisting placeholder content."""
@@ -687,6 +687,10 @@ class LLMService:
             "developer skill-practice platform. Write clear, accurate, and SCANNABLE Markdown — a learner "
             "should be able to skim it and grasp the structure before reading a word closely."
         )
+        anti_repeat_block = (
+            f"Content already written for earlier sections of THIS SAME lesson — do NOT repeat the same "
+            f"explanations, examples, or points; cover new ground only:\n{previously_written}\n\n"
+        ) if previously_written else ""
         user = (
             f"Lesson: {title}\nTopic: {topic or '-'}\nLesson level: {level}\n\n"
             f"Write the **{section_label}** section.\n{instructions}\n\n"
@@ -708,6 +712,7 @@ class LLMService:
             "- Put any code in fenced ```language code blocks, never inline paragraphs of code.\n"
             "- Prefer a short table over prose when comparing 3+ items across the same 2-3 attributes.\n"
             f"{_rich_formatting_guide(section_label)}\n"
+            f"{anti_repeat_block}"
             f"Base it strictly on this source material:\n{source or '(no source provided)'}\n\n"
             "Return ONLY the section content in Markdown — no preamble or headings beyond the content."
         )
@@ -788,6 +793,43 @@ class LLMService:
         )
         out = self._run_llm(system, user, temperature=0.5)
         return out if (out and out.strip()) else None
+
+    def revise_exercise(self, *, kind: str, kind_label: str, question: str,
+                        options: list | None, answer: str, solution: str,
+                        instruction: str, title: str, topic: str, source: str,
+                        lesson_content: str = "") -> dict | None:
+        """AI-revise one exercise following an admin's free-form instruction
+        (e.g. "make it harder", "fix the answer", "rewrite the distractors").
+
+        Returns a dict with keys question/options/answer/solution, or None when no
+        provider is configured OR the call fails — callers must treat None as
+        "leave the exercise untouched"."""
+        if not self.available:
+            return None
+        system = (
+            "You are an expert exam author revising ONE practice exercise for a developer "
+            "lesson. Apply the editor's instruction faithfully while keeping the exercise "
+            "accurate, unambiguous, and answerable. Preserve anything the instruction does not "
+            "ask you to change, and keep the same exercise type. Respond as STRICT JSON only — "
+            "no markdown, no commentary."
+        )
+        opts_json = json.dumps(options or [])
+        user = (
+            f"Lesson: {title}\nTopic: {topic or '-'}\nExercise type: {kind_label}\n\n"
+            f"EDITOR'S INSTRUCTION:\n{instruction}\n\n"
+            f"CURRENT EXERCISE (JSON):\n"
+            f'{{"question": {json.dumps(question)}, "options": {opts_json}, '
+            f'"answer": {json.dumps(answer or "")}, "solution": {json.dumps(solution or "")}}}\n\n'
+            f"Lesson content the learner read:\n{(lesson_content or '(none)')[:3000]}\n\n"
+            f"Background source material:\n{source or '(none)'}\n\n"
+            'Return a JSON object with keys: "question" (string), '
+            '"options" (array of strings; non-empty ONLY for multiple-choice, else []), '
+            '"answer" (string; for multiple-choice it MUST exactly match one of the options), '
+            '"solution" (string explanation or calculation steps).'
+        )
+        out = self._run_llm(system, user, temperature=0.5)
+        parsed = self._safe_json_dict(out)
+        return parsed or None
 
     def _fallback_exercises(self, kind: str, title: str, count: int) -> list:
         items = []

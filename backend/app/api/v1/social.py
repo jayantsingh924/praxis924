@@ -31,10 +31,10 @@ _FEED_LIMIT = 30
 router = APIRouter()
 
 
-def _public_user(user: User, *, is_following: bool = False) -> PublicUserOut:
+def _public_user(user: User, *, is_following: bool = False, follows_me: bool = False) -> PublicUserOut:
     return PublicUserOut(
         id=user.id, full_name=user.full_name, avatar_url=user.avatar_url,
-        target_role=user.target_role, is_following=is_following,
+        target_role=user.target_role, is_following=is_following, follows_me=follows_me,
     )
 
 
@@ -54,7 +54,14 @@ def search_users(
         db, q, exclude_user_id=current_user.id, skip=skip, limit=limit,
     )
     following = follow_repository.following_ids(db, current_user.id)
-    return {"items": [_public_user(u, is_following=u.id in following) for u in users], "total": total}
+    followers = follow_repository.follower_ids(db, current_user.id)
+    return {
+        "items": [
+            _public_user(u, is_following=u.id in following, follows_me=u.id in followers)
+            for u in users
+        ],
+        "total": total,
+    }
 
 
 @router.get("/me/counts", response_model=FollowCounts)
@@ -119,7 +126,11 @@ def get_public_profile(user_id: UUID, db: Session = Depends(get_db), current_use
     user = user_repository.get(db, user_id)
     if not user or not user.is_active:
         raise ResourceNotFoundError("User not found")
-    return _public_user(user, is_following=follow_repository.is_following(db, current_user.id, user_id))
+    return _public_user(
+        user,
+        is_following=follow_repository.is_following(db, current_user.id, user_id),
+        follows_me=follow_repository.is_following(db, user_id, current_user.id),
+    )
 
 
 @router.get("/{user_id}/counts", response_model=FollowCounts)

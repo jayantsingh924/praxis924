@@ -11,6 +11,7 @@ from app.repositories.follow_repository import follow_repository
 from app.repositories.user_repository import user_repository
 from app.services.achievement_catalog import ACHIEVEMENT_CATALOG, evaluate_thresholds
 from app.services.email_service import send_achievement_unlocked_email
+from app.services import push_service
 
 
 def sync_achievements(db: Session, user_id: UUID) -> list:
@@ -40,6 +41,12 @@ def sync_achievements_and_notify(db: Session, user_id: UUID) -> list:
                 item = catalog_by_key.get(key)
                 if item:
                     send_achievement_unlocked_email(user.email, user.full_name, label=item["label"], description=item["description"])
+                    push_service.send_to_user(
+                        db, user_id,
+                        title="Achievement unlocked!",
+                        body=item["label"],
+                        url="/progress",
+                    )
     return new_keys
 
 

@@ -29,38 +29,10 @@ class ExercisePlanner:
             learning_objectives = ["Understand the core concept of the lesson"]
 
         skills = [str(sk).strip().lower() for sk in raw_metadata.get("skills", []) if str(sk).strip()]
-        exercise_capabilities = [str(cap).strip().lower() for cap in raw_metadata.get("exercise_capabilities", []) if str(cap).strip()]
 
-        # Standardize allowed capabilities matching ExerciseType enum values
-        allowed_caps = {ExerciseType.mcq.value, ExerciseType.fill_blank.value, ExerciseType.calculation.value}
-        capabilities = [cap for cap in exercise_capabilities if cap in allowed_caps]
-        
-        # Default capabilities if empty
-        if not capabilities:
-            capabilities = [ExerciseType.mcq.value, ExerciseType.fill_blank.value]
-
-        # --- Python Deterministic Override Rules ---
-        # 1. Setup / Installation lessons should NEVER generate calculation problems
-        if lesson_type in ("setup", "installation"):
-            if ExerciseType.calculation.value in capabilities:
-                capabilities.remove(ExerciseType.calculation.value)
-            if "mathematical" in skills:
-                skills.remove("mathematical")
-            # Setup lessons should emphasize procedural skill
-            if "procedural" not in skills:
-                skills.append("procedural")
-            # Always ensure fill_blank or mcq are present for configuration/setup
-            if ExerciseType.fill_blank.value not in capabilities:
-                capabilities.append(ExerciseType.fill_blank.value)
-
-        # 2. Pure theory lessons shouldn't have calculation unless mathematical skill is specified
-        if lesson_type == "theory" and "mathematical" not in skills:
-            if ExerciseType.calculation.value in capabilities:
-                capabilities.remove(ExerciseType.calculation.value)
-
-        # Ensure we have at least one capability remaining
-        if not capabilities:
-            capabilities = [ExerciseType.mcq.value]
+        # Exercises are MCQ-only platform-wide (fill_blank/calculation are legacy kinds
+        # kept in the enum for old rows, but never generated for new lessons).
+        capabilities = [ExerciseType.mcq.value]
 
         return LessonMetadata(
             lesson_type=lesson_type,

@@ -10,7 +10,7 @@
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID
 
 from dbos import DBOS, Queue, SetWorkflowID
@@ -43,7 +43,7 @@ generation_queue = Queue("lesson_generation", concurrency=max(1, settings.GENERA
 def _start_run_step(content_id: str, run_id: str) -> None:
     db = SessionLocal()
     try:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         db.query(GenerationRun).filter(GenerationRun.id == UUID(run_id)).update(
             {GenerationRun.status: GenerationRunStatus.generating, GenerationRun.started_at: now}
         )
@@ -110,9 +110,11 @@ def _ground_source_step(content_id: str, run_id: str) -> dict:
 
 
 @DBOS.step(retries_allowed=False)
-def _gen_section_step(label: str, instructions: str, title: str, topic: str, source: str, level: str = "basic") -> str:
+def _gen_section_step(label: str, instructions: str, title: str, topic: str, source: str, level: str = "basic",
+                       previously_written: str = "") -> str:
     content = llm_service.generate_section(
-        section_label=label, instructions=instructions, title=title, topic=topic, source=source, level=level
+        section_label=label, instructions=instructions, title=title, topic=topic, source=source, level=level,
+        previously_written=previously_written,
     )
     if content is None:
         raise LLMUnavailableError(f"LLM unavailable generating section '{label}'")
@@ -222,7 +224,7 @@ def _persist_exercises_step(content_id: str, exercises: list) -> int:
 def _finish_run_step(content_id: str, run_id: str, section_count: int, exercise_count: int) -> None:
     db = SessionLocal()
     try:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
         if lesson:
             lesson.generation_status = GenerationStatus.generated
@@ -241,7 +243,7 @@ def _finish_run_step(content_id: str, run_id: str, section_count: int, exercise_
 def _fail_run_step(content_id: str, run_id: str, error: str) -> None:
     db = SessionLocal()
     try:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).update(
             {ContentItem.generation_status: GenerationStatus.failed, ContentItem.generation_error: error[:1000]}
         )
@@ -287,7 +289,8 @@ def generate_lesson_workflow(content_id: str, run_id: str) -> None:
         sections = []
         section_texts = []
         for order, (section_type, label, instructions) in enumerate(SECTION_PLAN):
-            content = _gen_section_step(label, instructions, title, topic, source, level)
+            previously_written = "\n\n".join(section_texts)[-1500:]
+            content = _gen_section_step(label, instructions, title, topic, source, level, previously_written)
             score = _score_section_step(label, content, title, level)
             rounds = 0
             while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
@@ -312,7 +315,7 @@ def generate_lesson_workflow(content_id: str, run_id: str) -> None:
         # 5. Extract metadata and plan exercises dynamically.
         raw_metadata = llm_service.extract_lesson_metadata(title, lesson_content)
         validated_metadata = exercise_planner.validate_metadata(raw_metadata)
-        exercise_slots = exercise_planner.plan_exercises(validated_metadata, target_count=6)
+        exercise_slots = exercise_planner.plan_exercises(validated_metadata, target_count=10)
 
         logger.info(
             "Exercise Plan resolved for '%s': type=%s capabilities=%s slots=%s",
@@ -373,7 +376,7 @@ def _fill_gaps_plan_step(content_id: str) -> dict:
         lesson_content = "\n\n".join(existing_section_texts)[:MAX_SOURCE_CHARS]
         raw_metadata = llm_service.extract_lesson_metadata(lesson.title, lesson_content)
         validated_metadata = exercise_planner.validate_metadata(raw_metadata)
-        expected_slots = exercise_planner.plan_exercises(validated_metadata, target_count=6)
+        expected_slots = exercise_planner.plan_exercises(validated_metadata, target_count=10)
 
         expected_counts = {}
         cap_labels = {
@@ -477,7 +480,7 @@ def _persist_fill_exercises_step(content_id: str, kind: str, title: str, items: 
 def _finish_fill_gaps_step(content_id: str, run_id: str, sections_added: list, exercises_added: int, kept: list) -> None:
     db = SessionLocal()
     try:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
         if lesson:
             lesson.generation_status = GenerationStatus.generated
@@ -513,7 +516,8 @@ def fill_gaps_workflow(content_id: str, run_id: str) -> None:
         sections_added = []
         for m in plan["missing_sections"]:
             label = m["label"]
-            content = _gen_section_step(label, m["instructions"], title, topic, source, level)
+            previously_written = "\n\n".join(section_texts)[-1500:]
+            content = _gen_section_step(label, m["instructions"], title, topic, source, level, previously_written)
             score = _score_section_step(label, content, title, level)
             rounds = 0
             while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
@@ -602,7 +606,7 @@ def _persist_revised_section_step(section_id: str, content: str, score: int) -> 
 def _finish_revise_step(content_id: str, run_id: str, revised: list, failed: list) -> None:
     db = SessionLocal()
     try:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
         if lesson:
             lesson.generation_status = GenerationStatus.generated

@@ -19,6 +19,10 @@ class FollowRepository:
             .exists()
         ).scalar()
 
+    def mutually_follow(self, db: Session, a_id: UUID, b_id: UUID) -> bool:
+        """True iff a and b each follow the other — the gate for direct messaging."""
+        return self.is_following(db, a_id, b_id) and self.is_following(db, b_id, a_id)
+
     def follow(self, db: Session, follower_id: UUID, followee_id: UUID) -> None:
         if follower_id == followee_id or self.is_following(db, follower_id, followee_id):
             return
@@ -38,6 +42,11 @@ class FollowRepository:
 
     def following_ids(self, db: Session, follower_id: UUID) -> set:
         rows = db.query(UserFollow.followee_id).filter(UserFollow.follower_id == follower_id).all()
+        return {r[0] for r in rows}
+
+    def follower_ids(self, db: Session, user_id: UUID) -> set:
+        """Ids of users who follow `user_id` (the reverse of following_ids)."""
+        rows = db.query(UserFollow.follower_id).filter(UserFollow.followee_id == user_id).all()
         return {r[0] for r in rows}
 
     def list_following(self, db: Session, user_id: UUID) -> list[User]:

@@ -12,6 +12,8 @@ class NotificationOut(BaseModel):
     id: UUID
     type: str
     actor_id: Optional[UUID] = None
+    actor_name: Optional[str] = None       # resolved from actor_id (works for old rows too)
+    actor_avatar_url: Optional[str] = None
     payload: dict
     read_at: Optional[datetime] = None
     created_at: datetime
@@ -22,3 +24,5 @@ class NotificationOut(BaseModel):
 class NotificationListResponse(BaseModel):
     items: List[NotificationOut]
     unread_count: int
+    # created_at of the oldest returned notification — pass back as `before` to page older.
+    next_before: Optional[datetime] = None

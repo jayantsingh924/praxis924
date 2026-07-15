@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
@@ -93,7 +93,7 @@ class ContentRepository:
         """Stamp deleted_at on the technology and every framework/lesson beneath it
         (a plain UPDATE doesn't cascade the way a DELETE does, so this walks the
         hierarchy explicitly via bulk updates rather than loading every row)."""
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         # Only touch descendants that are still live (deleted_at IS NULL) — an
         # already-independently-trashed framework/lesson must keep its own
         # deleted_at, or restoring this technology later would wrongly resurrect it.
@@ -182,7 +182,7 @@ class ContentRepository:
         return fw
 
     def soft_delete_framework(self, db: Session, fw: Framework) -> None:
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         # Only stamp lessons that are still live — see soft_delete_technology's
         # comment for why an already-trashed lesson must keep its own deleted_at.
         db.query(ContentItem).filter(
@@ -276,7 +276,7 @@ class ContentRepository:
         return item
 
     def soft_delete_content(self, db: Session, item: ContentItem) -> None:
-        item.deleted_at = datetime.utcnow()
+        item.deleted_at = datetime.now(timezone.utc)
         db.add(item)
         db.commit()
 
@@ -438,7 +438,7 @@ class ContentRepository:
         its cascade already removes descendant Frameworks/ContentItems, so a second
         pass purging an already-cascaded child would just no-op on a missing row).
         Called once at backend startup (no periodic scheduler in this codebase)."""
-        cutoff = datetime.utcnow() - timedelta(days=retention_days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
         counts = {"technologies": 0, "frameworks": 0, "content": 0}
 
         expired_techs = db.query(Technology).filter(Technology.deleted_at < cutoff).all()

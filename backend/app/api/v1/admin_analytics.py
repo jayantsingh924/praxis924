@@ -1,7 +1,7 @@
 # Praxis924 — admin platform-analytics API (users, content, engagement).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
-from datetime import datetime, timedelta, date
+from datetime import datetime, timedelta, date, timezone
 from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -22,7 +22,7 @@ TREND_DAYS = 14  # daily series length for the dashboard mini-charts
 def _daily_counts(rows: list[tuple[date, int]], days: int = TREND_DAYS) -> list[dict]:
     """Fill a {date -> count} query result into a dense last-N-days series."""
     by_day = {d: c for d, c in rows}
-    today = datetime.utcnow().date()
+    today = datetime.now(timezone.utc).date()
     return [
         {"date": (today - timedelta(days=offset)).isoformat(),
          "count": by_day.get(today - timedelta(days=offset), 0)}
@@ -35,7 +35,7 @@ def analytics_overview(db: Session = Depends(get_db), _: User = Depends(require_
     """Everything the admin analytics dashboard shows, in one round trip:
     user/content headcounts, engagement totals, 14-day signup & activity trends,
     most-completed lessons, and the latest signups."""
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     week_ago = now - timedelta(days=7)
     trend_start = now - timedelta(days=TREND_DAYS)
 

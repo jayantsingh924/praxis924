@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 from uuid import UUID
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -176,7 +176,7 @@ def approve_contribution(
     row.status = ContributionStatus.approved
     row.reviewer_id = admin.id
     row.review_feedback = payload.feedback
-    row.reviewed_at = datetime.utcnow()
+    row.reviewed_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
 
@@ -205,7 +205,7 @@ def reject_contribution(
     row.status = ContributionStatus.rejected
     row.reviewer_id = admin.id
     row.review_feedback = payload.feedback
-    row.reviewed_at = datetime.utcnow()
+    row.reviewed_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(row)
 

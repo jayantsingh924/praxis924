@@ -14,7 +14,8 @@ class PublicUserOut(BaseModel):
     full_name: str
     avatar_url: Optional[str] = None
     target_role: Optional[str] = None
-    is_following: bool = False
+    is_following: bool = False      # caller → this user
+    follows_me: bool = False        # this user → caller (both true == can message)
 
     model_config = {"from_attributes": True}
 

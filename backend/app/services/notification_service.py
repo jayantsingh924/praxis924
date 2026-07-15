@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.repositories.notification_repository import notification_repository
+from app.services import push_service
 
 
 def notify_follow(db: Session, *, actor: User, recipient_id: UUID) -> None:
@@ -19,4 +20,10 @@ def notify_follow(db: Session, *, actor: User, recipient_id: UUID) -> None:
         actor_id=actor.id,
         type="follow",
         payload={"actor_name": actor.full_name},
+    )
+    push_service.send_to_user(
+        db, recipient_id,
+        title="New follower",
+        body=f"{actor.full_name} started following you.",
+        url="/people",
     )

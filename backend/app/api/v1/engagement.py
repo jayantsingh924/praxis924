@@ -2,7 +2,7 @@
 # discussions, and content issue reports.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -184,7 +184,7 @@ def post_comment(
         if parent.parent_id is not None:
             raise ValidationError("Replies are single-level only — cannot reply to a reply")
 
-    recent_cutoff = datetime.utcnow() - timedelta(seconds=_COMMENT_MIN_INTERVAL_SECONDS)
+    recent_cutoff = datetime.now(timezone.utc) - timedelta(seconds=_COMMENT_MIN_INTERVAL_SECONDS)
     from app.models.engagement import DiscussionComment
     too_recent = (
         db.query(DiscussionComment.id)

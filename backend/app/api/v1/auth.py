@@ -1,5 +1,5 @@
 import uuid
-from datetime import timedelta, datetime
+from datetime import timedelta, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
@@ -60,7 +60,7 @@ def login_user(login_in: LoginRequest, request: Request, db: Session = Depends(g
     access_token = create_access_token(user.id)
     refresh_token = create_refresh_token(user.id)
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     session = UserSession(
         user_id=user.id,
         login_at=now,

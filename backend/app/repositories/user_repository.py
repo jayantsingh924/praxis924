@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Tuple
 from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
@@ -53,7 +53,7 @@ class UserRepository:
             .group_by(UserSession.user_id)
             .subquery()
         )
-        online_cutoff = datetime.utcnow() - timedelta(seconds=ONLINE_WINDOW_SECONDS)
+        online_cutoff = datetime.now(timezone.utc) - timedelta(seconds=ONLINE_WINDOW_SECONDS)
 
         query = db.query(User, last_seen_subq.c.last_seen_at).outerjoin(
             last_seen_subq, User.id == last_seen_subq.c.user_id

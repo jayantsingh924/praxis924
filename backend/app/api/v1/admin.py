@@ -21,7 +21,7 @@ from app.services.llm_service import llm_service
 from app.services import challenge_service
 from app.services.content_generation import (
     create_syllabus, LLMUnavailableError,
-    revise_section_content,
+    revise_section_content, revise_exercise_content,
     propose_syllabus_restructure, apply_syllabus_restructure,
 )
 from app.services.generation_workflow import (
@@ -47,7 +47,7 @@ from app.repositories.engagement_repository import engagement_repository
 from app.repositories.discussion_repository import discussion_repository
 from app.schemas.engagement import IssueReportOut, IssueReportStatusUpdate
 from app.schemas.discussion import ReportedCommentOut
-from datetime import datetime
+from datetime import datetime, timezone
 from pydantic import BaseModel
 from app.core.config import settings
 
@@ -1000,6 +1000,23 @@ def update_exercise(
     return content_repository.update_exercise(db, ex, payload.model_dump(exclude_unset=True))
 
 
+@router.post("/content/exercises/{exercise_id}/revise", response_model=ExerciseOut)
+def revise_exercise(
+    exercise_id: UUID,
+    payload: ReviseRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """AI-revise one exercise with a free-form instruction (e.g. "make it harder",
+    "fix the answer", "rewrite the distractors"). Synchronous — returns the updated
+    exercise. 503 if the provider is down; 422 if the AI returns an unanswerable item
+    (exercise untouched in both cases)."""
+    try:
+        return revise_exercise_content(db, exercise_id, payload.instruction.strip())
+    except LLMUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
 @router.delete("/content/exercises/{exercise_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_exercise(exercise_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     ex = content_repository.get_exercise(db, exercise_id)
@@ -1121,7 +1138,7 @@ def _get_trashed_item(db: Session, kind: str, item_id: UUID):
 
 @router.get("/trash", response_model=list[TrashItemOut])
 def list_trash(db: Session = Depends(get_db), _: User = Depends(require_admin)):
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     out = []
     for row in content_repository.list_trash(db):
         elapsed_days = (now - row["deleted_at"]).days

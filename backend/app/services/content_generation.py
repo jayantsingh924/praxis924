@@ -77,10 +77,11 @@ class LLMUnavailableError(RuntimeError):
     silently persisted with placeholder content."""
 
 
-def _generate_one_section(section_type, label, instructions, *, title, topic, source, level):
+def _generate_one_section(section_type, label, instructions, *, title, topic, source, level, previously_written=""):
     """Generate a section and run the AI review/improve loop. Returns (content, score, rounds)."""
     content = llm_service.generate_section(
-        section_label=label, instructions=instructions, title=title, topic=topic, source=source, level=level
+        section_label=label, instructions=instructions, title=title, topic=topic, source=source, level=level,
+        previously_written=previously_written,
     )
     if content is None:
         raise LLMUnavailableError(
@@ -143,8 +144,10 @@ def generate_lesson(content_id: UUID) -> None:
         # 3 + 4. Generate sections with the review loop.
         section_texts = []
         for order, (section_type, label, instructions) in enumerate(SECTION_PLAN):
+            previously_written = "\n\n".join(section_texts)[-1500:]
             content, score, rounds = _generate_one_section(
-                section_type, label, instructions, title=title, topic=topic, source=source, level=level
+                section_type, label, instructions, title=title, topic=topic, source=source, level=level,
+                previously_written=previously_written,
             )
             section_texts.append(f"### {label}\n{content}")
             db.add(LessonSection(
@@ -163,7 +166,7 @@ def generate_lesson(content_id: UUID) -> None:
         # 5. Extract metadata and plan exercises dynamically.
         raw_metadata = llm_service.extract_lesson_metadata(title, lesson_content)
         validated_metadata = exercise_planner.validate_metadata(raw_metadata)
-        exercise_slots = exercise_planner.plan_exercises(validated_metadata, target_count=6)
+        exercise_slots = exercise_planner.plan_exercises(validated_metadata, target_count=10)
 
         # Log details of the dynamic exercise allocation
         logger.info(
@@ -269,6 +272,77 @@ def revise_section_content(db: Session, section_id: UUID, instruction: str) -> L
     db.commit()
     db.refresh(section)
     return section
+
+
+_EX_LABELS = {
+    ExerciseType.mcq: "multiple-choice",
+    ExerciseType.fill_blank: "fill-in-the-blank",
+    ExerciseType.calculation: "calculation",
+}
+
+
+def revise_exercise_content(db: Session, exercise_id: UUID, instruction: str) -> Exercise:
+    """AI-revise one exercise following a free-form admin instruction
+    (e.g. "make it harder", "fix the wrong answer", "improve the distractors").
+
+    Keeps the exercise grounded in the lesson. Raises LLMUnavailableError when no
+    provider is configured or the call fails, and ValidationError if the AI returns
+    an unanswerable item — the exercise is never overwritten with junk."""
+    exercise = content_repository.get_exercise(db, exercise_id)
+    if not exercise:
+        raise ResourceNotFoundError("Exercise not found")
+
+    lesson = db.query(ContentItem).filter(ContentItem.id == exercise.lesson_id).first()
+    if not lesson:
+        raise ResourceNotFoundError("Lesson not found")
+
+    # Exercise.options is stored as a JSON-array string — parse it back to a list.
+    options: list = []
+    if exercise.options:
+        try:
+            parsed = json.loads(exercise.options)
+            if isinstance(parsed, list):
+                options = parsed
+        except (ValueError, TypeError):
+            options = []
+
+    kind = exercise.exercise_type
+    source = _build_source(db, lesson)
+    lesson_content = "\n\n".join((s.content or "") for s in lesson.sections)
+    revised = llm_service.revise_exercise(
+        kind=kind.value, kind_label=_EX_LABELS.get(kind, kind.value),
+        question=exercise.question, options=options,
+        answer=exercise.answer or "", solution=exercise.solution or "",
+        instruction=instruction, title=lesson.title, topic=lesson.topic or "",
+        source=source, lesson_content=lesson_content,
+    )
+    if revised is None:
+        raise LLMUnavailableError(
+            "The AI provider is unavailable (or no provider is configured) — the exercise was left unchanged."
+        )
+
+    # Normalize the AI output, then guard against unanswerable items before persisting.
+    new_options = revised.get("options") if kind == ExerciseType.mcq else None
+    if kind == ExerciseType.mcq and not isinstance(new_options, list):
+        new_options = options
+    candidate = {
+        "question": str(revised.get("question") or exercise.question).strip(),
+        "options": new_options,
+        "answer": str(revised.get("answer") or "").strip() or (exercise.answer or ""),
+        "solution": str(revised.get("solution") or exercise.solution or "").strip() or None,
+    }
+    if not is_valid_exercise_item(kind.value, candidate):
+        raise ValidationError(
+            "The AI returned an invalid exercise (blank answer, or an answer that matches no option) — "
+            "the exercise was left unchanged. Try rephrasing your instruction."
+        )
+
+    updated = content_repository.update_exercise(db, exercise, candidate)
+    lesson.version = (lesson.version or 1) + 1
+    db.add(lesson)
+    db.commit()
+    db.refresh(updated)
+    return updated
 
 
 def create_syllabus(db: Session, framework: Framework, subject: str, notes: str = "") -> list:

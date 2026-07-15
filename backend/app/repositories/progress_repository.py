@@ -1,7 +1,7 @@
 # Praxis924 — learner progress data access (completion, attempts, summary).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
-from datetime import datetime, timedelta, date
+from datetime import datetime, timedelta, date, timezone
 from uuid import UUID
 from typing import Optional
 
@@ -22,7 +22,7 @@ class ProgressRepository:
 
     def set_lesson_complete(self, db: Session, user_id: UUID, lesson_id: UUID, completed: bool) -> LessonProgress:
         row = self.get_lesson(db, user_id, lesson_id)
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         if not row:
             row = LessonProgress(
                 user_id=user_id, lesson_id=lesson_id,
@@ -48,7 +48,7 @@ class ProgressRepository:
             return existing
         # UTC everywhere: timestamps are stored via utcnow(), so schedule dates
         # must use the same clock or due dates drift by a day on non-UTC servers.
-        next_date = datetime.utcnow().date() + timedelta(days=SPACED_INTERVALS[0])
+        next_date = datetime.now(timezone.utc).date() + timedelta(days=SPACED_INTERVALS[0])
         if not existing:
             entry = ReviewSchedule(
                 user_id=user_id, lesson_id=lesson_id,
@@ -181,7 +181,7 @@ class ProgressRepository:
 
     def get_review_queue(self, db: Session, user_id: UUID) -> list:
         """Return (ReviewSchedule, ContentItem) pairs due today or overdue."""
-        today = datetime.utcnow().date()
+        today = datetime.now(timezone.utc).date()
         return (
             db.query(ReviewSchedule, ContentItem)
             .join(ContentItem, ReviewSchedule.lesson_id == ContentItem.id)
@@ -204,18 +204,43 @@ class ProgressRepository:
             db.add(row)
         new_idx = min(row.interval_index + 1, len(SPACED_INTERVALS) - 1) if remembered else 0
         row.interval_index = new_idx
-        row.next_review_date = datetime.utcnow().date() + timedelta(days=SPACED_INTERVALS[new_idx])
-        row.last_reviewed_at = datetime.utcnow()
+        row.next_review_date = datetime.now(timezone.utc).date() + timedelta(days=SPACED_INTERVALS[new_idx])
+        row.last_reviewed_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(row)
         return row
+
+    def list_users_with_streak_at_risk(self, db: Session) -> list[UUID]:
+        """Users who were active yesterday (so their streak includes at least
+        yesterday) but have no activity yet today — i.e. the streak lapses if
+        today ends with nothing recorded. Bounded to yesterday's active users
+        rather than scanning every learner's full history."""
+        today = datetime.now(timezone.utc).date()
+        yesterday = today - timedelta(days=1)
+
+        def active_user_ids(day: date) -> set[UUID]:
+            completions = (
+                db.query(LessonProgress.user_id)
+                .filter(LessonProgress.completed.is_(True), func.date(LessonProgress.completed_at) == day)
+                .distinct()
+            )
+            attempts = (
+                db.query(ExerciseAttempt.user_id)
+                .filter(func.date(ExerciseAttempt.created_at) == day)
+                .distinct()
+            )
+            return {uid for (uid,) in completions.all()} | {uid for (uid,) in attempts.all()}
+
+        active_yesterday = active_user_ids(yesterday)
+        active_today = active_user_ids(today)
+        return list(active_yesterday - active_today)
 
     @staticmethod
     def _streak(days: set) -> int:
         """Consecutive days of activity ending today (or yesterday)."""
         if not days:
             return 0
-        today = datetime.utcnow().date()
+        today = datetime.now(timezone.utc).date()
         if today in days:
             cur = today
         elif (today - timedelta(days=1)) in days:

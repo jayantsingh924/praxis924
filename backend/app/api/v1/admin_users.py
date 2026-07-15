@@ -1,7 +1,7 @@
 # Praxis924 — admin user-management API (list / create / edit / delete accounts).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
-from datetime import datetime
+from datetime import datetime, timezone
 from uuid import UUID
 from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
@@ -177,7 +177,7 @@ def user_activity(
     if not user:
         raise ResourceNotFoundError("User not found")
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
 
     # Full session history (unbounded) so totals are correct however old the
     # account is; the display list below is capped separately.
