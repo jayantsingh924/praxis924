@@ -50,7 +50,9 @@ the folder whose question it answers:
 - **product/** — [prd-and-vision.md](product/prd-and-vision.md), [srs.md](product/srs.md),
   [user-stories.md](product/user-stories.md), [roadmap-and-sprints.md](product/roadmap-and-sprints.md),
   [ai-engineering-curriculum.md](product/ai-engineering-curriculum.md)
-- **features/** — [content-pool.md](features/content-pool.md), [pwa.md](features/pwa.md)
+- **features/** — [content-pool.md](features/content-pool.md), [pwa.md](features/pwa.md),
+  [seo-and-marketing-site.md](features/seo-and-marketing-site.md) (public landing/contact/legal pages,
+  metadata, robots/sitemap, structured data, analytics — **read §5 before touching `NEXT_PUBLIC_SITE_URL`**)
 - **plans/** — [aws-ec2-deployment-plan.md](plans/aws-ec2-deployment-plan.md)
 - **ops/** — [production-deployment.md](ops/production-deployment.md),
   [sre-troubleshooting-playbook.md](ops/sre-troubleshooting-playbook.md),

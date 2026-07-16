@@ -75,10 +75,24 @@ Already **done & verified** this cycle (see the change's `tasks.md` for detail):
 **What:** cache the LLM explanation for "why did I get this wrong?" keyed by `(exercise_id, is_correct, normalized_answer)` so repeat identical error-correction turns are served from the DB with zero LLM call. Includes invalidation-on-exercise-edit + TTL.
 **Risk:** Medium · **Why:** cuts repeated LLM cost (many learners make the same wrong choice); watch cache-staleness on content edits.
 
+### 5. SEO & marketing site — follow-ups
+**Feature doc:** [`docs/features/seo-and-marketing-site.md`](features/seo-and-marketing-site.md) — the core work shipped 2026-07-16; these are the known gaps left behind.
+
+| # | Task | Risk | Notes |
+|---|---|---|---|
+| 5a | **`www` → apex 301 in nginx.** `praxis924.com` and `www.praxis924.com` both serve 200 with no redirect = duplicate content. | **Low** | Canonical tags mitigate it, but the redirect is the real fix. Host-managed config — update [`docs/ops/nginx/praxis924.conf`](ops/nginx/praxis924.conf) *and* re-apply on the box (keep certbot's TLS block). Cert SAN already covers both. |
+| 5b | **Plausible account + `NEXT_PUBLIC_PLAUSIBLE_DOMAIN` repo variable.** | **Low** | Code is shipped and inert until the variable is set — no analytics data is being collected today. Bare domain, no scheme. |
+| 5c | **Search Console + Bing verification tokens** (`NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `..._BING_...`). | **Low** | Until these are set there's no visibility into impressions/queries/coverage — i.e. no way to tell if any of the SEO work is working. |
+| 5d | **Per-lesson metadata.** `generateMetadata` on `/learn/lessons/[id]` (+ frameworks/technologies). | **Medium** | Lessons are in the sitemap but every one shares the generic title/description/OG card — the main reason indexed lessons won't rank on their own topic. Highest-value item here. |
+| 5e | **Lawyer review of `/terms` + `/privacy`.** | **Low now / High later** | Both carry a visible "not lawyer-reviewed" note. Becomes blocking before paid plans or a real EU user base. |
+| 5f | **Self-serve account deletion + data export.** | **Medium** | `/privacy` currently documents both as *manual requests* because no endpoint exists. If the manual path gets slow, this becomes a compliance problem, not a nicety. |
+| 5g | **Admin UI for contact messages.** | **Low** | `GET/PATCH /contact/admin/messages` exist; triage is Swagger-only today. Admins are emailed each message, so this is convenience. |
+
 ---
 
 ## Done (recent, for reference — prune when archived)
 
+- **SEO & marketing site** — contact form (public API + `/contact`), full metadata/OG/Twitter, robots, sitemap, `next/og` OG image, JSON-LD, legal pages, Plausible wiring, and CI guards against the de-index trap (2026-07-16). See [`features/seo-and-marketing-site.md`](features/seo-and-marketing-site.md); follow-ups are item 5 above.
 - **DB: timezone-aware timestamps** — migration `c2d3e4f5a6b7` (2026-07-13).
 - **DB: missing FK indexes** — migration `b1c2d3e4f5a6` (2026-07-13).
 - **DB: design doc refresh** — `docs/architecture/database-design.md` re-synced to schema (2026-07-13).
