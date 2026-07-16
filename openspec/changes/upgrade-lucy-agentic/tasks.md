@@ -77,14 +77,19 @@ before any graph work. Each phase is independently shippable and revertible.
       it must be caught by test, not by review)
       — DONE, and the guard was proven by deliberately breaking it: adding a module that
       imports ChatGroq turns 2.2 red, removing it turns it green again (task 6.2, done early).
-- [ ] 2.4 Add the AG-UI dependency and re-emit the streaming endpoint as typed AG-UI events:
+- [x] 2.4 Add the AG-UI dependency and re-emit the streaming endpoint as typed AG-UI events:
       message lifecycle (start / content delta / end), structured references, typed errors,
       terminal completion. Retire the `{"t": token}` shape — no dual-emit window
-- [ ] 2.5 Emit structured curriculum references from the grounding step (id + title + deep link).
+      — `ag-ui-protocol` (python). NOTE a deliberate spec deviation: a DAILY-LIMIT refusal stays
+      an HTTP 429 with a coded JSON body rather than a RUN_ERROR event, because it is refused
+      BEFORE the run starts (no user turn committed, no stream to put an event on). RUN_ERROR
+      carries mid-run provider failures. Both codes are distinct, which is what the requirement
+      actually protects.
+- [x] 2.5 Emit structured curriculum references from the grounding step (id + title + deep link).
       `grounding_source` is already a resolved label that reaches typed client state and is then
       dropped — do not ask the LLM to cite (the prompt says "Don't mention that this context was
       provided", and LLM-authored citations hallucinate)
-- [ ] 2.6 Infer the learner's current lesson from `LessonProgress` when a session carries no
+- [x] 2.6 Infer the learner's current lesson from `LessonProgress` when a session carries no
       explicit scope (today Lucy is grounded only if the client passes `lesson_id`)
 - [ ] 2.7 Replace `frontend/src/services/stream.ts` with an AG-UI client — it currently discards
       `res.status`, which is why a 429 renders as "Sorry — I couldn't respond right now"
