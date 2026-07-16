@@ -29,28 +29,39 @@ before any graph work. Each phase is independently shippable and revertible.
 
 ## 1. LangGraph-independent wins (roadmap steps 3, 4, 6)
 
-- [ ] 1.1 Add a token-budgeted history window to `lucy_service`: cap the replayed transcript by
+- [x] 1.1 Add a token-budgeted history window to `lucy_service`: cap the replayed transcript by
       token budget, not message count (a single long code paste blows a count-based cap at n=2)
-- [ ] 1.2 Add a stable running summary for overflowed turns, persisted on `ChatSession` —
+- [x] 1.2 Add a stable running summary for overflowed turns, persisted on `ChatSession` —
       summarise ONLY on window overflow and reuse the stored text, so `sha256(messages)` cache
       lookups still hit; add a test asserting an unchanged prefix yields byte-identical messages
-- [ ] 1.3 Add a per-learner daily usage counter in Redis with a configurable limit, enforced at the
+- [x] 1.3 Add a per-learner daily usage counter in Redis with a configurable limit, enforced at the
       chat routes before any LLM call; **fail open** if Redis is unreachable
-- [ ] 1.4 Return a real 429 on limit exhaustion, carrying a machine-readable code
-- [ ] 1.5 Add an off-topic scope instruction to Lucy's system prompt plus a lightweight post-hoc
+- [x] 1.4 Return a real 429 on limit exhaustion, carrying a machine-readable code
+- [x] 1.5 Add an off-topic scope instruction to Lucy's system prompt plus a lightweight post-hoc
       check consistent with the existing guardrail's posture (explicitly NOT a second LLM call)
-- [ ] 1.6 Make tone learning-phase aware: feed `user.learning_track` and a progress signal into
+- [x] 1.6 Make tone learning-phase aware: feed `user.learning_track` and a progress signal into
       `select_style` (today `learning_track` is never read by Lucy)
-- [ ] 1.7 Give `style_hint` a real API path (`ChatSessionCreate` + `chat_repository.create_session`,
+- [x] 1.7 Give `style_hint` a real API path (`ChatSessionCreate` + `chat_repository.create_session`,
       validated against the four styles) — today it is second-highest precedence in `select_style`
       and no code can set it. `select_style` MUST end with exactly ONE documented precedence chain:
       **stress → style_hint → topper opt-in → learning phase → experience_level → default**
-- [ ] 1.8 Mount a global floating Lucy launcher in the dashboard layout (today it exists only on
+- [x] 1.8 Mount a global floating Lucy launcher in the dashboard layout (today it exists only on
       `/roadmap`); offset it `bottom-24 md:bottom-6` to clear the `md:hidden fixed bottom-0 h-16`
       mobile nav — do NOT reuse `chat-dock.tsx`, which is direct-messaging only
-- [ ] 1.9 Backend tests: history stays within budget over a long session; limit refusal makes no LLM
+- [x] 1.9 Backend tests: history stays within budget over a long session; limit refusal makes no LLM
       call; limit is per-learner; Redis down ⇒ request allowed; off-topic refusal; style precedence
-- [ ] 1.10 Verify at 375px that the floating launcher clears the mobile nav and overlaps nothing
+      — 46 new tests; suite 195 passed, 4 skipped (was 149).
+- [x] 1.10 Verify at 375px that the floating launcher clears the mobile nav and overlaps nothing
+      — driven in a real headless Chromium at 375×812: the launcher renders on every dashboard
+      page (dashboard/learn/roadmap/progress/messages), clears the h-16 mobile nav on all of them,
+      causes no horizontal body overflow, and hides itself on /chat. /roadmap has exactly one
+      (the old page-local copy is gone).
+      FOUND, NOT MINE: `/roadmap` and `/progress` emit React #418 (hydration mismatch). Proven
+      pre-existing by A/B — rebuilding with the launcher REMOVED still reproduces it, and
+      `/progress` (untouched by this change) reproduces it too. Root cause matches the trap
+      documented in CLAUDE.md: `progress/page.tsx` branches on `useAuthStore`'s `user`/`token`
+      with NO `mounted` gate, so the server renders as guest while the client's first paint knows
+      the real user. Tracked separately — out of scope for this phase.
 
 ## 2. AG-UI cutover (roadmap step 3) — atomic backend + frontend
 
