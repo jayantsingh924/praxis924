@@ -58,9 +58,12 @@ daily work.
 
 ## Phase 1: provision EC2
 
-1. Launch Ubuntu Server 24.04 LTS.
+1. Launch Ubuntu Server 26.04 LTS ("resolute"). *The live box runs 26.04; this step
+   said 24.04 until 2026-07-16.*
 2. Allocate and associate an Elastic IP.
-3. Use at least 25-30 GiB gp3 storage.
+3. Use at least 25-30 GiB gp3 storage. *The live box has 50 GiB, which is what
+   `infra/terraform/` now defaults to — Docker images and build cache filled a smaller
+   disk to 79% once (inventory §4).*
 4. Security group inbound rules:
    - TCP 22 from the administrator's IP only.
    - TCP 80 from `0.0.0.0/0` and `::/0`.
@@ -304,12 +307,19 @@ specifically is now scripted on both ends:
   15 2 * * * /opt/praxis924/scripts/db-backup-s3.sh >> /var/log/praxis924-backup-s3.log 2>&1
   ```
   and set `BACKUP_S3_BUCKET` (and optionally `AWS_REGION`) in `.env`.
-- **Infra as code** — [`infra/terraform/`](../../infra/terraform/) reproduces the
-  EC2 + data EBS + security group + Elastic IP + S3 backup bucket + IAM role in
+- **Infra as code** — [`infra/terraform/`](../../infra/terraform/) creates the
+  EC2 + optional data EBS + security group + Elastic IP + S3 backup bucket + IAM role in
   any account with `terraform apply`, instead of clicking through the console.
   Crown-jewel resources carry `prevent_destroy`. See its
-  [README](../../infra/terraform/README.md). **This is a skeleton — review
-  `terraform plan` before applying; it has not been battle-tested.**
+  [README](../../infra/terraform/README.md) and
+  [ADR 0008](../decisions/0008-terraform-unapplied-skeleton-for-account-migration.md).
+  **It has never been applied and `terraform plan` has never run** — review the plan
+  line by line before applying. It covers the **infra layer only**: everything in
+  Phase 2+ below (mount, clone, `.env`, Compose, Nginx/certbot, DNS) stays manual, so
+  this is not a one-click Praxis924.
+  **Note:** the module provisions a dedicated data EBS by default (`create_data_volume`),
+  which the live box does **not** have — prod keeps Postgres on the root disk. A new
+  account gets the safer layout; that is a deliberate divergence, not a reproduction.
 
 Procedure:
 
@@ -317,10 +327,13 @@ Procedure:
 2. **New account:** point your AWS credentials at it, edit
    `infra/terraform/terraform.tfvars` (new `key_name`, your `admin_cidr`, a new
    globally-unique `backup_bucket_name`), and `terraform apply` with **fresh state**
-   (a new backend key per account). Adopting the existing hand-built box instead of
-   creating a new one? `terraform import` first — see the Terraform README.
-3. **New box:** mount the data EBS, clone the repo, drop `.env` (set
-   `BACKUP_S3_BUCKET` to the `backups_bucket` output), `docker compose up -d --build`.
+   (a new backend key per account). **Do not `terraform import` the live box** — it is
+   the only path here that can destroy real data, and it buys nothing for a migration
+   that creates fresh resources anyway (ADR 0008).
+3. **New box:** mount the data EBS if you provisioned one (`mkfs` ONCE — verify the
+   device name first; Terraform deliberately never formats it), clone the repo, drop
+   `.env` (set `BACKUP_S3_BUCKET` to the `backups_bucket` output),
+   `docker compose up -d --build`.
 4. **Restore:** `scripts/db-restore-s3.sh` — grant the new account cross-account read
    on the old bucket, or `aws s3 cp` the object across first.
 5. **Cutover:** lower DNS TTL, point the A record at the new Elastic IP, validate

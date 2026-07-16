@@ -52,3 +52,4 @@ actually decided and known at that date, not a retroactively updated belief.
 | [0005](0005-content-pool-portable-export.md) | Content pool as a portable Markdown+YAML export/import, decoupled from the live DB | Accepted |
 | [0006](0006-tutor-bypasses-llmservice.md) | Lesson tutor uses its own LangChain provider (no runtime failover), separate from `LLMService` | Accepted |
 | [0007](0007-redis-llm-response-cache.md) | Redis-backed LLM response cache — corrects 0004's wrong "DBOS uses Postgres + Redis" claim (DBOS is Postgres-only) | Accepted |
+| [0008](0008-terraform-unapplied-skeleton-for-account-migration.md) | Terraform is an unapplied skeleton for standing up fresh AWS accounts; it never imports or manages the live box — corrects the repo-wide "there is no IaC" and "the DB lives on a separate data EBS volume" claims | Accepted |

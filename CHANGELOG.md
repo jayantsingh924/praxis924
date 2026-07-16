@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Documentation described infrastructure that does not exist.** A live audit (2026-07-15,
+  `docs/ops/ec2-server-inventory.md`) and a follow-up (2026-07-16) disproved claims repeated
+  across six files. Corrected in `CLAUDE.md`, the server inventory, this changelog, and
+  `docs/plans/aws-ec2-deployment-plan.md`; the OpenSpec specs are handled by the
+  `iac-posture-and-account-migration` change. The claims and the reality:
+  - *"There is no Terraform or other IaC in this repo."* → `infra/terraform/` has existed since
+    2026-07-06 as an **unapplied skeleton** — no state, manages nothing. See
+    [ADR 0008](docs/decisions/0008-terraform-unapplied-skeleton-for-account-migration.md).
+  - *"The DB lives on a separate data EBS volume."* → It does not. The host has **one** disk, a
+    50 GiB gp3 root volume, and Postgres is the `praxis924_pgdata` Docker volume on it — so
+    losing the root volume or the instance loses the database, and no detach/re-attach
+    discipline mitigates that.
+  - *Server inventory §10: "no backup dumps found on disk."* → 28 hand-made dumps existed
+    (2026-07-08 → 2026-07-16), on-box only. The gap was never "nobody dumps the DB"; it is that
+    nothing is scheduled and nothing leaves the disk it is meant to protect. A one-time off-box
+    copy (29 dumps + `.env`) was taken 2026-07-16; it does not recur.
+  - *`prod-readiness` spec: "Automated Daily Database Backups" via a 02:00 UTC cron.* → No cron
+    exists. `scripts/db-backup-s3.sh` cannot run at all: `BACKUP_S3_BUCKET` is absent from
+    `.env`, no bucket exists, and the box has no instance IAM role.
+
+### Changed
+- **`infra/terraform/` aligned to the audited box and validated for the first time.** Region
+  `ap-south-1` → `eu-north-1`/`eu-north-1b`, root volume 30 → 50 GiB, and Ubuntu 24.04 → 26.04
+  via a single `ubuntu_lts` variable whose codename is derived from a `local` map. An earlier
+  two-variable form (`ubuntu_release` + `ubuntu_version`) was tested and proved unsound —
+  `noble` + `26.04` passes both validations and matches no AMI **silently**. New
+  `create_data_volume` toggle: the module provisions a dedicated Postgres volume by default
+  rather than encoding production's single-root-disk defect. `terraform fmt`/`validate` pass and
+  the `admin_cidr`/`ubuntu_lts` guardrails were proven to fire; **`plan` has never run** (no AWS
+  credentials), so nothing is verified against AWS yet.
+- **`scripts/db-backup.sh`'s deletion is now documented.** It prunes `-mtime +7` on every run,
+  unconditionally — on 2026-07-16 that would have removed five 2026-07-08 dumps. Rolling
+  retention is correct once backups are scheduled and off-box, not before.
+
 ### Removed
 - **Duplicate lesson-anchored AI assistant.** The lesson viewer showed two separate "ask the AI"
   entry points at once — a floating "Ask the Tutor" button (a standalone LangChain-based system:
@@ -100,11 +135,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     real **Output** (stdout/stderr), **AI Result** with score bars, and **Attempts**
     history tabs.
 - **Terraform skeleton for AWS** (`infra/terraform/`): version-controls the single-EC2
-  stack from docs/11 (EC2 + Elastic IP + security group + a **separate persistent data
-  EBS**) and a `user_data` bootstrap (swap, Docker with `data-root` on the data volume,
-  Nginx from the committed config, repo clone). Data-safe by design: `prevent_destroy`
-  on the data volume + EIP, and mkfs-only-if-empty so re-attaching never reformats.
-  App deploy stays with the CD pipeline; TLS/`.env` remain manual.
+  stack from docs/11 (EC2 + Elastic IP + security group + an optional persistent data
+  EBS + an S3 backup bucket + an instance IAM role) and a `user_data` bootstrap (swap,
+  Docker, Nginx/certbot packages, ufw). `prevent_destroy` on the data volume, EIP, and
+  backup bucket. App deploy stays with the CD pipeline; TLS/`.env` remain manual.
+  **Never applied** — no state, does not manage the live box; see
+  [ADR 0008](docs/decisions/0008-terraform-unapplied-skeleton-for-account-migration.md).
+  <br>*Corrected 2026-07-16:* this entry originally claimed the `user_data` sets Docker's
+  `data-root` on the data volume, installs Nginx from the committed config, clones the
+  repo, and does mkfs-only-if-empty. It does **none** of those — mounting and formatting
+  are deliberately manual, because an auto-`mkfs` would reformat (wipe) the data volume
+  on every re-attach. It also called the data EBS a description of production; prod has
+  no data volume at all (Postgres is a Docker volume on the root disk).
 - **Continuous deployment.** `.github/workflows/deploy.yml` deploys to the EC2 host
   over SSH after CI passes on `main` (fast-forward to `origin/main` →
   `docker compose up -d --build` → health-check). Requires `DEPLOY_*` repo secrets.

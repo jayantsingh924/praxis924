@@ -224,7 +224,7 @@ each generate→publish→export batch — see auto-memory.)
 | 1 | **No scheduled/off-box DB backups** + no separate data volume. Manual dumps exist but only on the box (§10); a one-time off-box copy was taken 2026-07-16 | 🔴 High | `db-backup-s3.sh` can't run yet: `BACKUP_S3_BUCKET` is absent from `.env` (§8), no bucket exists, and the box has no instance IAM role — so create bucket + role first (`infra/terraform/`), then cron it (§10) |
 | 2 | ~~Root disk 79 % full (28 GB dead build cache)~~ | ✅ Fixed 2026-07-15 | Pruned to 20 % used (§4) |
 | 3 | nginx drift vs committed conf (no rate-limit, no `client_max_body_size` → big uploads 413) | 🟠 Medium | Re-apply committed conf around certbot lines (§6) |
-| 4 | CLAUDE.md claims a separate data EBS volume exists — it does not | 🟠 Medium | Fix CLAUDE.md; or actually attach a data volume + migrate pgdata |
+| 4 | ~~Docs claim a separate data EBS volume exists — it does not~~ Docs fixed 2026-07-16 (CLAUDE.md, CHANGELOG, deployment plan, ADR 0008). **The underlying risk remains**: Postgres is still on the root disk | 🟠 Medium | Attaching a data volume + migrating `pgdata` is DB surgery on the crown jewels — needs its own change, not a doc edit |
 | 5 | `deploy` user half-configured (sudo, no keys, unused) | 🟡 Low | Delete it, or move CD onto it with least privilege |
 | 6 | 2 GB RAM with ~800 MB available | 🟡 Low | Watch under load; t3.small → t3.medium is the cheap fix |
 | 7 | Smoke-test users `ws-e2e-*@example.com` accumulate in prod DB per run | 🟡 Low | Periodic cleanup query |

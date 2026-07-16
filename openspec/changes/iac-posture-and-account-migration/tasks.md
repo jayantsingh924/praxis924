@@ -10,8 +10,11 @@
 - [ ] 2.2 Fix `openspec/specs/deployment/spec.md` **Purpose** (line ~4) — it repeats both false claims and is not covered by the requirement delta
 - [ ] 2.3 Apply the `prod-readiness` delta: off-box durability, proven restore, and the honest "currently unmet" status
 - [ ] 2.4 Add the new `infrastructure-as-code` spec
-- [ ] 2.5 Sweep the remaining false claims: `openspec/config.yaml` (~line 19, "optional Terraform IaC") and `openspec/changes/safe-db-migration-deploy/design.md` (~line 21, "there is no Terraform or other IaC in this repo")
-- [ ] 2.6 Grep the repo for `data EBS`, `separate data volume`, and `no Terraform` to confirm no fifth copy of either myth survives
+- [ ] 2.5 Sweep the remaining false claims in the OpenSpec tree: `openspec/config.yaml` (~line 19, "optional Terraform IaC") and `openspec/changes/safe-db-migration-deploy/design.md` (~line 21, "there is no Terraform or other IaC in this repo")
+- [x] 2.6 Grep the repo for `data EBS`, `separate data volume`, and `no Terraform`. **Done 2026-07-16 — this task's own list (2.5) was incomplete.** The myth lived in **six** files, not four; `CHANGELOG.md` and `docs/plans/aws-ec2-deployment-plan.md` were missed entirely. Re-run this grep after 2.5 and after any future edit; do not trust a hand-written list of locations
+- [x] 2.7 Fix `CHANGELOG.md` — its Terraform entry described a `user_data` that sets Docker `data-root` on the data volume, installs Nginx from the committed config, clones the repo, and does mkfs-only-if-empty. It does **none** of these. Corrected 2026-07-16, plus an `[Unreleased]` entry for this work
+- [x] 2.8 Fix `docs/plans/aws-ec2-deployment-plan.md` — said "Ubuntu 24.04" (prod runs 26.04), "25-30 GiB" (module now 50), and referred to the data EBS as if prod had one. Corrected 2026-07-16
+- [x] 2.9 Write ADR 0008 recording the posture and its rejected alternatives. **This exists because `design.md` gets archived on sync** — burying the "why we never import" reasoning in `openspec/changes/archive/`. ADRs are permanent and indexed; the change docs are not
 
 ## 3. Make the Terraform module real (it has never been parsed)
 
