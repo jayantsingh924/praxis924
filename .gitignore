@@ -31,8 +31,12 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# Anchored to the repo root: these are Python distribution artifacts, but an
+# unanchored "lib/" matches at ANY depth and silently swallowed the frontend's
+# own source directory (frontend/src/lib/) — a committed-nothing, builds-locally,
+# breaks-in-CI class of bug. Keep the leading slash.
+/lib/
+/lib64/
 parts/
 sdist/
 var/

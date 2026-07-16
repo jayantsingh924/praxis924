@@ -115,6 +115,32 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # The production frontend image is built HERE, not on the deploy host (CD only
+      # pulls from GHCR), so every NEXT_PUBLIC_* value the site needs must be passed
+      # as a build arg on this step — they are inlined at build time and cannot be
+      # supplied later from the server's .env.
+      #
+      # NEXT_PUBLIC_SITE_URL missing is not a cosmetic default: frontend/src/app/robots.ts
+      # treats a non-https origin as non-production and emits "Disallow: /", so an unset
+      # variable ships an image that tells every crawler to de-index the entire site —
+      # silently, with a green deploy. Fail the build instead.
+      - name: Verify public site URL is configured
+        env:
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+        run: |
+          if [ -z "${SITE_URL}" ]; then
+            echo "::error title=NEXT_PUBLIC_SITE_URL is not set::Set the repository variable NEXT_PUBLIC_SITE_URL (Settings -> Secrets and variables -> Actions -> Variables) to the public https origin, e.g. https://praxis924.com. Without it the frontend image bakes in the localhost default and robots.txt will de-index the whole site."
+            exit 1
+          fi
+          case "${SITE_URL}" in
+            https://*) ;;
+            *)
+              echo "::error title=NEXT_PUBLIC_SITE_URL must be https::Got '${SITE_URL}'. robots.ts only treats an https origin as production; anything else ships a Disallow: / robots.txt."
+              exit 1
+              ;;
+          esac
+          echo "Public site URL: ${SITE_URL}"
+
       - name: Build and Push Frontend Image
         uses: docker/build-push-action@v5
         with:
@@ -126,3 +152,8 @@ jobs:
           cache-to: type=gha,mode=max
           build-args: |
             NEXT_PUBLIC_API_URL=/api/v1
+            NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL }}
+            NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=${{ vars.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }}
+            NEXT_PUBLIC_BING_SITE_VERIFICATION=${{ vars.NEXT_PUBLIC_BING_SITE_VERIFICATION }}
+            NEXT_PUBLIC_PLAUSIBLE_DOMAIN=${{ vars.NEXT_PUBLIC_PLAUSIBLE_DOMAIN }}
+            NEXT_PUBLIC_PLAUSIBLE_HOST=${{ vars.NEXT_PUBLIC_PLAUSIBLE_HOST }}

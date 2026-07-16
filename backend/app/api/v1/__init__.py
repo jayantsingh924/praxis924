@@ -16,6 +16,7 @@ from app.api.v1.notifications import router as notifications_router
 from app.api.v1.engagement import router as engagement_router
 from app.api.v1.messaging import router as messaging_router
 from app.api.v1.push import router as push_router
+from app.api.v1.contact import router as contact_router
 
 api_router = APIRouter()
 api_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
@@ -35,3 +36,4 @@ api_router.include_router(notifications_router, prefix="/notifications", tags=["
 api_router.include_router(engagement_router, prefix="/engagement", tags=["Engagement"])
 api_router.include_router(messaging_router, prefix="/messaging", tags=["Messaging"])
 api_router.include_router(push_router, prefix="/push", tags=["Push"])
+api_router.include_router(contact_router, prefix="/contact", tags=["Contact"])

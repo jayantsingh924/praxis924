@@ -22,6 +22,24 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
 ARG NEXT_PUBLIC_API_URL=/api/v1
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 
+# SEO identity. NEXT_PUBLIC_* is inlined at build time, so these must arrive as
+# build ARGs — passing them only at runtime leaves the compiled bundle pointing at
+# the localhost default, which de-indexes the site (robots.ts treats a non-https
+# origin as non-production) and breaks every canonical URL and link preview.
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+ARG NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=
+ENV NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=${NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION}
+ARG NEXT_PUBLIC_BING_SITE_VERIFICATION=
+ENV NEXT_PUBLIC_BING_SITE_VERIFICATION=${NEXT_PUBLIC_BING_SITE_VERIFICATION}
+
+# Plausible analytics. Unset = no script is rendered and no third-party request is
+# made at all, which is what keeps dev/preview builds out of production stats.
+ARG NEXT_PUBLIC_PLAUSIBLE_DOMAIN=
+ENV NEXT_PUBLIC_PLAUSIBLE_DOMAIN=${NEXT_PUBLIC_PLAUSIBLE_DOMAIN}
+ARG NEXT_PUBLIC_PLAUSIBLE_HOST=
+ENV NEXT_PUBLIC_PLAUSIBLE_HOST=${NEXT_PUBLIC_PLAUSIBLE_HOST}
+
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

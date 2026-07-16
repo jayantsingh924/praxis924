@@ -1,6 +1,7 @@
 # Praxis924 — outbound email (verification links, password resets).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+import html
 import logging
 import smtplib
 from email.message import EmailMessage
@@ -335,6 +336,85 @@ def send_datasource_processed_admin_email(
     )
     for email in admin_emails:
         send_email(to=email, subject=f'{heading}: "{name}"', text_body=text_body, html_body=html_body)
+
+
+def send_contact_admin_email(
+    admin_emails: list[str], *, name: str, email: str, topic: str, message: str,
+    is_registered_user: bool,
+) -> None:
+    """Forward a public contact-form submission to the admins.
+
+    Every interpolated value here is attacker-controlled — this is the one email
+    built from a fully public, unauthenticated form — so each is HTML-escaped
+    before it reaches `_render_html`, which interpolates its inputs raw."""
+    if not admin_emails:
+        return
+    safe_name, safe_email = html.escape(name), html.escape(email)
+    safe_topic, safe_message = html.escape(topic), html.escape(message)
+    origin = "registered user" if is_registered_user else "anonymous visitor"
+    paragraphs = [
+        f"<strong>{safe_name}</strong> &lt;{safe_email}&gt; ({origin}) sent a message via the contact form.",
+        f"Topic: {safe_topic}",
+        f"Message: “{safe_message}”",
+    ]
+    text_body = (
+        f"{name} <{email}> ({origin}) sent a message via the contact form.\n\n"
+        f"Topic: {topic}\n\nMessage:\n{message}\n\n"
+        f"Reply to: {email}"
+    )
+    html_body = _render_html(
+        preheader=f"{safe_name} sent a message via the contact form.",
+        heading="New contact form message",
+        paragraphs=paragraphs,
+        cta_label=f"Reply to {safe_name}",
+        # Replying goes straight to the sender — there's no admin inbox UI, and a
+        # mailto: keeps the whole loop inside the admin's own mail client.
+        cta_url=f"mailto:{safe_email}",
+        footnote="You're receiving this because you're a Praxis924 admin.",
+    )
+    for admin_email in admin_emails:
+        send_email(
+            to=admin_email,
+            subject=f"[Contact · {topic}] {name}",
+            text_body=text_body,
+            html_body=html_body,
+        )
+
+
+def send_contact_ack_email(to: str, name: str) -> None:
+    """Confirm to the sender that their contact message landed.
+
+    Deliberately does NOT echo the submitted message back. Anyone can type any
+    address into a public form, so this email can be aimed at a stranger — quoting
+    attacker-supplied text would turn the ack into a delivery vehicle for it. A
+    bare confirmation is worthless to abuse and still useful to a real sender."""
+    first_name = html.escape((name or "").split(" ")[0] or "there")
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/learn"
+    text_body = (
+        f"Hi {first_name},\n\n"
+        "Thanks for reaching out to Praxis924 — your message landed and a real person "
+        "will read it. We usually reply within a couple of days.\n\n"
+        "In the meantime, the curriculum is free and open to browse:\n"
+        f"{link}\n\n"
+        "If you didn't contact us, someone entered your address by mistake — you can ignore this."
+    )
+    html_body = _render_html(
+        preheader="Thanks for reaching out — your message landed.",
+        heading="We got your message",
+        paragraphs=[
+            f"Hi {first_name},",
+            "Thanks for reaching out to Praxis924 — your message landed and a real person will "
+            "read it. We usually reply within a couple of days.",
+            "In the meantime, the curriculum is free and open to browse.",
+        ],
+        cta_label="Browse the curriculum",
+        cta_url=link,
+        footnote=(
+            "You're receiving this because this address was used on the Praxis924 contact form. "
+            "If that wasn't you, you can safely ignore this email."
+        ),
+    )
+    send_email(to=to, subject="We got your message — Praxis924", text_body=text_body, html_body=html_body)
 
 
 def send_password_reset_email(to: str, token: str) -> None:
