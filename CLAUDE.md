@@ -256,6 +256,27 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
   re-sent in every prompt and blows tokens-per-minute. Groq sits behind Cloudflare → its calls send a
   `User-Agent` header (else HTTP 403 "error code 1010").
 - **Secrets** live only in `.env` (git-ignored via `.env*`). Never commit keys. Rotate if exposed.
+- **`NEXT_PUBLIC_SITE_URL` is a build ARG, not a runtime env — same trap as `NEXT_PUBLIC_API_URL`.**
+  Every SEO surface (`metadataBase`, canonicals, OG image URLs, `robots.ts`, `sitemap.ts`, JSON-LD)
+  reads it via `frontend/src/lib/site.ts`. `NEXT_PUBLIC_*` is inlined at **build** time, so setting it
+  only at runtime leaves the bundle on the `http://localhost:3000` default — and `robots.ts` treats any
+  non-https/localhost origin as non-production and emits `Disallow: /`, i.e. **a prod deploy that forgets
+  the build ARG silently de-indexes the whole site**. It's wired through `docker-compose.yml` → frontend
+  `Dockerfile` ARG chain; a different build path must pass it explicitly.
+- **`sitemap.ts` must stay `force-dynamic`.** It fetches the catalogue from the API, which is NOT
+  reachable from the Docker build network — prerendering it bakes in the empty fallback (static routes,
+  zero lessons) and serves that until the first ISR revalidation. Don't "optimise" it back to static.
+- **Landing/legal/contact pages are server components on purpose.** `app/page.tsx` holds `metadata` +
+  JSON-LD and delegates interactivity to `app/_components/landing-page.tsx` — a `"use client"` page can
+  export neither, and crawlers never run client JS, so structured data must be in the initial HTML.
+  FAQ copy lives in `app/_components/landing-faqs.ts` so the accordion and the `FAQPage` JSON-LD can't
+  drift (mismatched structured data is a manual-action risk).
+- **Public contact form** (`api/v1/contact.py`, `/contact`): unauthenticated, so it persists the row
+  first and treats email as best-effort. Honeypot + per-IP/per-email rate limits + duplicate suppression
+  all return the **same success body** — a distinguishable rejection is a free oracle for bots. Contact
+  text is attacker-controlled and `email_service._render_html` interpolates raw, so it's HTML-escaped at
+  the call site; the ack email deliberately never echoes the submitted message (anyone can type a
+  stranger's address into a public form).
 - **Backend conventions:** thin routers → `services/` for logic, `repositories/` for DB access;
   custom exceptions in `core/exceptions.py` (e.g. `ResourceNotFoundError`, `AuthorizationError`);
   admin routes guarded by `require_admin` (role on `User`). New models must be imported in

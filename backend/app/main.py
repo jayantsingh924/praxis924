@@ -42,6 +42,7 @@ from app.models.chat_audit_log import ChatAuditLog  # noqa: F401 - create_all ne
 from app.models.engagement import (  # noqa: F401 - create_all needs these
     LessonNote, LessonLike, LessonBookmark, DiscussionComment, DiscussionReport, ContentIssueReport,
 )
+from app.models.contact import ContactMessage  # noqa: F401 - create_all needs this
 from app.core.seed import seed_admin
 
 # Construct the DBOS singleton and register the durable generation workflow + its
