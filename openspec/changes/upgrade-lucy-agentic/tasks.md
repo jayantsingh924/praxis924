@@ -30,10 +30,10 @@ before any graph work. Each phase is independently shippable and revertible.
       check consistent with the existing guardrail's posture (explicitly NOT a second LLM call)
 - [ ] 1.6 Make tone learning-phase aware: feed `user.learning_track` and a progress signal into
       `select_style` (today `learning_track` is never read by Lucy)
-- [ ] 1.7 Resolve the `style_hint` question from design.md's Open Questions and implement the
-      decision: either give it a real API path (`ChatSessionCreate` + `chat_repository.create_session`)
-      or delete the dead column. Whichever is chosen, `select_style` MUST end with ONE unambiguous,
-      documented precedence order
+- [ ] 1.7 Give `style_hint` a real API path (`ChatSessionCreate` + `chat_repository.create_session`,
+      validated against the four styles) — today it is second-highest precedence in `select_style`
+      and no code can set it. `select_style` MUST end with exactly ONE documented precedence chain:
+      **stress → style_hint → topper opt-in → learning phase → experience_level → default**
 - [ ] 1.8 Mount a global floating Lucy launcher in the dashboard layout (today it exists only on
       `/roadmap`); offset it `bottom-24 md:bottom-6` to clear the `md:hidden fixed bottom-0 h-16`
       mobile nav — do NOT reuse `chat-dock.tsx`, which is direct-messaging only
@@ -82,11 +82,11 @@ before any graph work. Each phase is independently shippable and revertible.
 - [ ] 3.4 Run the graph request-scoped with in-memory state — NO checkpointer. A checkpointer would
       add a fourth store of learner conversation content outside `export_lucy_data` /
       `delete_lucy_data`, i.e. a GDPR regression (design.md Decision 3)
-- [ ] 3.5 Fix the tool list (design.md Open Question) before building it — candidates: curriculum
-      search, progress lookup, error-history query, exercise fetch. If it collapses to one
-      read-only tool, revisit Decision 1's cheaper alternative instead of proceeding
-- [ ] 3.6 Implement `app/services/lucy_tools.py`: read-only, learner-scoped tools; no tool may
-      mutate curriculum or progress
+- [ ] 3.5 Implement `app/services/lucy_tools.py` with the four tools fixed in design.md Decision
+      10b — curriculum lookup, error-history query, practice-exercise fetch, progress lookup — all
+      read-only and learner-scoped; no tool may mutate curriculum or progress, and a practice
+      exercise is SELECTED from existing curriculum, never authored
+- [ ] 3.6 Bind the tools to the graph and wire the progress lookup into current-module inference
 - [ ] 3.7 Enforce a hard per-turn LLM call budget (config, small default): on exhaustion stop
       looping, return the best reply so far, and record budget exhaustion in the audit log
 - [ ] 3.8 Backend tests: simple turn takes no tool; guardrail + audit still run on every graph turn;
@@ -112,23 +112,26 @@ before any graph work. Each phase is independently shippable and revertible.
 
 ## 5. MCP exposure and evaluation (roadmap step 2's deferred items)
 
-- [ ] 5.1 Resolve the MCP auth model (design.md Open Question) — a service token acting for a
-      learner vs a learner-scoped token. Ownership scoping and daily limits must be expressible on
-      that path; this blocks everything below
+- [ ] 5.1 Add an MCP service-token setting to `core/config.py` (per design.md Decision 10a: a
+      service token acting for a NAMED learner, not a per-learner JWT — an external agentic system
+      holds no learner's JWT). Secret lives in `.env` only, never committed
 - [ ] 5.2 Add the MCP dependency and create `app/services/lucy_mcp.py` exposing Lucy as a
-      discoverable skill with declared inputs/outputs
+      discoverable skill whose declared inputs include the learner being acted for
 - [ ] 5.3 Route MCP through the same `lucy_service` entry point as REST so ownership, safety, usage
       limits, and audit logging apply identically — the MCP path must not reach the graph directly
-- [ ] 5.4 Backend tests: unauthenticated MCP invocation refused; safety substitution applies;
-      audit entry written; daily limit enforced; a caller cannot reach another learner's data
-- [ ] 5.5 Add `deepeval` as a dev dependency
-- [ ] 5.6 Create a version-controlled scenario set with declared thresholds: ungrounded question,
+- [ ] 5.4 Record MCP-originated turns distinguishably in the audit log (the service token can act
+      for any learner, so its use must be traceable)
+- [ ] 5.5 Backend tests: invocation without a valid service token refused; invocation naming no
+      learner refused; safety substitution applies; audit entry written and marked MCP-originated;
+      daily limit enforced; a caller acting for learner A cannot reach learner B's data
+- [ ] 5.6 Add `deepeval` as a dev dependency
+- [ ] 5.7 Create a version-controlled scenario set with declared thresholds: ungrounded question,
       lesson-grounded question, error-correction turn, tool-heavy turn
-- [ ] 5.7 Implement faithfulness-to-grounding, answer-relevancy, and style-adherence metrics
-- [ ] 5.8 Assert the tool-heavy scenario respects the per-turn call budget
-- [ ] 5.9 Keep evaluation OFF the PR gate (it needs real LLM calls and burns quota; CI has no keys)
-      — make it an on-demand/scheduled job, and confirm the ordinary suite still passes with no
-      provider credentials
+- [ ] 5.8 Implement faithfulness-to-grounding, answer-relevancy, and style-adherence metrics
+- [ ] 5.9 Assert the tool-heavy scenario respects the per-turn call budget
+- [ ] 5.10 Keep evaluation OFF the PR gate — it needs real LLM calls and burns quota, and CI holds
+      no provider credentials. Wire it as an on-demand/scheduled job and confirm the ordinary suite
+      still passes with no provider credentials configured
 
 ## 6. Verification
 

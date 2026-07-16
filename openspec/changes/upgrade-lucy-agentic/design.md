@@ -52,14 +52,17 @@ protocol (query error history → decide → offer exercise) and tool calling (c
 decide). Today's linear function cannot express either without hand-rolling a state machine.
 **Alternatives considered:**
 - *Keep the linear function; add a ~40-line tool loop.* Cheapest, and honestly sufficient for 1–2
-  tools. Rejected because the 7-step protocol plus tools plus interrupts is 3+ branch points, and
-  hand-rolled state machines rot. Revisit if Phase 2 lands and Phase 3+ is cancelled.
+  tools. Rejected because the 7-step protocol plus four tools is 3+ branch points, and hand-rolled
+  state machines rot.
 - *DBOS.* It is durable-workflow-shaped (crash recovery across steps), not agent-loop-shaped
   (conditional cycles within one request). Wrong tool; also would make every Lucy turn a durable
   workflow, which it is not.
 **Honest note:** LangGraph buys *nothing* for roadmap steps 1–4 and 6–8. Its value is entirely in
-step 5 (7-step) and step 3's "future tool calls". If those are descoped, this decision should be
-reversed rather than defended.
+step 5 (the 7-step protocol) and the tool calls in Decision 10b. This decision therefore hangs
+entirely on those two surviving — if step 5 is descoped and the tool set collapses toward one
+read-only tool, this decision should be **reversed rather than defended**, and the 40-line loop
+above is the fallback. As specified today the roadmap requires four tools and three of them need a
+cycle, so it stands.
 
 ### 2. `llm_service` behind a LangChain `Runnable` — native provider classes are BANNED
 **Decision:** Implement `services/llm_runnable.py` exposing a `Runnable` (and a
@@ -152,7 +155,37 @@ current lesson from `LessonProgress` when unscoped.
 ownership scoping, safety, usage limits, and audit logging apply identically.
 **Rationale:** An MCP path that bypassed the guardrails would be an unaudited, unlimited,
 unauthenticated Lucy — precisely the surface an external agentic system would hammer.
-**Open:** auth model for MCP callers (see Open Questions).
+
+### 10a. MCP auth: a service token that acts *for* a named learner
+**Decision:** MCP callers authenticate with a **service token**, not a per-learner JWT, and pass the
+learner they are acting for as an explicit parameter. Lucy then resolves that learner and applies
+per-learner grounding, ownership scoping, daily limits, and audit logging exactly as on REST.
+**Rationale:** The requirement is that Lucy be *"callable by any agentic system"* — an external
+system holds no learner's JWT, so a learner-scoped token would make the stated goal unreachable.
+Naming the learner per call keeps every per-learner guarantee expressible, which Decision 10
+depends on.
+**Alternatives considered:**
+- *Learner-scoped JWT.* Preserves the REST auth model exactly, but an external agentic system has
+  no way to obtain one without impersonating a learner. Rejected as incompatible with the goal.
+- *Anonymous/unauthenticated MCP.* Rejected outright — an unaudited, unlimited Lucy.
+**Trade-off:** the service token is a high-value credential that can act for any learner. It MUST be
+treated as a secret (`.env` only, never committed) and its use is audited per turn like any other
+path. Scoping a token to a *subset* of learners is deliberately out of scope for this change.
+
+### 10b. Lucy's tool set is fixed at four read-only tools
+**Decision:** Lucy gets exactly these tools, all read-only and learner-scoped where applicable:
+1. **curriculum lookup** — resolve/search lessons, backing the clickable references (roadmap step 4).
+2. **error-history query** — the learner's past wrong attempts, backing "connect to past errors"
+   (roadmap step 5, currently architecturally impossible).
+3. **practice-exercise fetch** — select an existing exercise to offer (roadmap step 5's final step).
+4. **progress lookup** — the learner's current module/phase, backing tone and current-lesson
+   inference.
+**Rationale:** This settles Decision 1's dependency. The roadmap requires all four independently, and
+three of them (2, 3, 4) require *acting then deciding* within a turn — a cycle. Four tools with
+branching is past the point where a hand-rolled loop stays honest, so **Decision 1 stands**; the
+"if it collapses to one read-only tool, revisit" escape hatch does not fire.
+**Non-goal:** no write tools. Lucy never authors an exercise, mutates progress, or edits curriculum
+— she selects from what exists.
 
 ### 11. Delete the dead LangChain tutor before adding LangGraph
 **Decision:** Remove `services/tutor_chain.py`, `core/lc_setup.py`, `components/lesson-tutor.tsx`,
@@ -207,20 +240,25 @@ Phased; each phase is independently shippable and reversible.
 Rollback for phases 1, 4, 5 is a plain revert. Phase 2 is the only atomic frontend+backend cutover.
 No destructive DB migration is expected (usage counters live in Redis; error history is read-only).
 
+## Resolved Questions
+
+Kept for the record — these were open during drafting and are now decided.
+
+- **MCP auth model** → Decision 10a: a service token acting for a named learner. A learner-scoped
+  token was rejected as incompatible with "callable by any agentic system".
+- **Which tools does Lucy get?** → Decision 10b: four read-only tools (curriculum lookup,
+  error-history query, practice-exercise fetch, progress lookup). This is what keeps Decision 1
+  (LangGraph) standing.
+- **Does `style_hint` survive?** → Yes. `specs/lucy-personality` gives it a real API path and pins
+  ONE precedence chain: stress → `style_hint` → topper opt-in → learning phase → `experience_level`
+  → default. Deleting the column was the alternative; the proposal commits to giving it an API path.
+- **DeepEval in CI or nightly?** → Nightly / on-demand, never the PR gate (`specs/lucy-evaluation`).
+  Not really a judgement call: CI holds no provider credentials and metric eval burns real quota,
+  so the PR gate must stay runnable without keys.
+
 ## Open Questions
 
-- **MCP auth model.** REST uses a per-learner JWT. What does an external agentic system present —
-  a service token acting *for* a learner, or a learner-scoped token? This decides whether
-  per-learner ownership scoping and daily limits are even expressible on that path (Decision 10
-  assumes they are). Must be resolved before Phase 5.
-- **Which tools does Lucy actually get?** Decision 1's justification rests on tools existing.
-  Candidates: curriculum search, learner progress lookup, error-history query, exercise fetch.
-  The list should be fixed before Phase 3 — if it collapses to one read-only tool, revisit
-  Decision 1's alternative (the 40-line loop).
-- **Does `style_hint` survive?** It is currently dead. Reviving it via API and *also* adding
-  learning-phase inference gives two competing tone inputs with an undefined precedence. Cheaper
-  option: delete the column and let learning phase own tone.
-- **DeepEval in CI or nightly?** Metric-based eval needs real LLM calls, which CI has no keys for
-  and which cost quota. Likely a separate nightly/manual job, not the PR gate.
 - **Summary regeneration policy** (Decision 5): when the window overflows repeatedly, does the
-  summary get re-summarised (drift risk) or appended to (growth risk)?
+  summary get re-summarised (drift risk) or appended to (growth risk)? Deferrable — the chat delta
+  only requires the summary be stable *until the next overflow*, so Phase 1 can ship the simpler
+  policy and revisit if drift shows up.

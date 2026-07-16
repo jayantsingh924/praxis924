@@ -43,16 +43,37 @@ the provider. Budget exhaustion MUST be recorded in the audit log.
 
 ### Requirement: Tools are read-only and ownership-scoped
 Tools exposed to the graph SHALL be read-only with respect to curriculum and learner data. Any tool
-reading learner-specific data MUST be scoped to the calling learner, so a tool cannot surface
-another learner's data.
+reading learner-specific data MUST be scoped to the learner the turn is for, so a tool cannot
+surface another learner's data.
 
 #### Scenario: A tool cannot read another learner's data
 - **WHEN** the graph invokes a learner-scoped tool during a turn
-- **THEN** the tool returns data belonging only to the calling learner
+- **THEN** the tool returns data belonging only to the learner the turn is for
 
 #### Scenario: No tool mutates curriculum
 - **WHEN** any tool available to the graph is invoked
 - **THEN** no curriculum or progress record is created, updated, or deleted
+
+### Requirement: Lucy's tool set is exactly four read-only tools
+The graph SHALL expose these tools and no others in this change:
+
+1. **curriculum lookup** — resolve or search lessons, backing navigable references.
+2. **error-history query** — the learner's past incorrect attempts, ownership-scoped.
+3. **practice-exercise fetch** — select an existing exercise to offer.
+4. **progress lookup** — the learner's current module and learning phase.
+
+Lucy SHALL NOT author curriculum content: a practice exercise MUST be selected from exercises that
+already exist, never generated.
+
+#### Scenario: A practice exercise is selected, not authored
+- **WHEN** Lucy offers the learner a practice exercise
+- **THEN** the offered exercise is one that already exists in the curriculum
+- **AND** no new exercise record is created
+
+#### Scenario: Current module comes from progress, not from the client
+- **WHEN** a turn has no explicit curriculum scope supplied by the caller
+- **THEN** the graph MAY resolve the learner's current module via the progress lookup tool
+- **AND** grounding for that turn is based on the resolved module
 
 ### Requirement: Graph state is request-scoped and not separately persisted
 The graph SHALL NOT persist conversation state to a store outside the existing chat tables.
