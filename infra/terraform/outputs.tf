@@ -12,8 +12,8 @@ output "instance_id" {
 }
 
 output "data_volume_id" {
-  description = "Data EBS volume id (the DB lives here — treat as load-bearing)."
-  value       = aws_ebs_volume.data.id
+  description = "Data EBS volume id (the DB lives here — treat as load-bearing). null when create_data_volume = false."
+  value       = one(aws_ebs_volume.data[*].id)
 }
 
 output "backups_bucket" {

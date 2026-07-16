@@ -29,7 +29,7 @@
 | Login user | `ubuntu` (1 key in `authorized_keys`) |
 | `deploy` user | Exists (in `sudo` group) but **unused** — empty home, no `authorized_keys`. CD connects as `ubuntu`. Vestigial; remove or wire up deliberately. |
 | Root login | Via `sudo` from ubuntu (cloud-init default) |
-| AWS console | Manual ops only — **no IaC/Terraform exists**; treat every console action as unguarded (see CLAUDE.md warnings) |
+| AWS console | Manual ops only. [`infra/terraform/`](../../infra/terraform/) exists but is an **unapplied skeleton** (no state, doesn't manage this box), so treat every console action as unguarded (see CLAUDE.md warnings) |
 
 ## 3. OS & resources
 
@@ -158,12 +158,34 @@ in a password manager.
 | `practiceai` | Main application DB (SQLAlchemy models, pgvector embeddings) |
 | `practiceai_dbos_sys` | **DBOS durable-workflow state** (generation pipeline) — in-process, not a separate service |
 
-## 10. Backups — ⚠️ CURRENTLY NOT SCHEDULED
+## 10. Backups — ⚠️ NOT SCHEDULED, NOT OFF-BOX
 
-At audit: **no cron jobs exist** (user or root, beyond system certbot/e2scrub),
-**no backup dumps found on disk**, and there is **no separate data volume** (§4).
-The backup **scripts** exist (`scripts/db-backup*.sh`, incl. S3 variants) but
-nothing runs them automatically.
+> **Corrected 2026-07-16.** The 2026-07-15 audit claimed "no backup dumps found on
+> disk". That was **wrong** — see below. Everything else in this section held.
+
+At audit: **no cron jobs exist** (user or root, beyond system certbot/e2scrub) and
+there is **no separate data volume** (§4). The backup **scripts** exist
+(`scripts/db-backup*.sh`, incl. S3 variants) but nothing runs them automatically.
+
+**Dumps DO exist** — 28 of them in `~/praxis924/backups/`, dated 2026-07-08 →
+2026-07-16, created by hand (roughly per the generate→publish→export batch habit).
+Recent ones are ~250-310 KB and grow steadily; a few early ones are 20-byte
+(failed/empty) artifacts. So the gap was never "nobody dumps the DB" — it is:
+
+1. **Nothing is scheduled** — dumps happen only when someone remembers.
+2. **They only ever lived on the box.** A dump on the root disk dies with the root
+   disk, which is also where Postgres lives (§4). It protects against `DROP TABLE`,
+   not against losing the instance.
+
+**Off-box copy taken 2026-07-16:** all 29 dumps + `.env` pulled to the maintainer's
+laptop and integrity-checked. That was a **one-time manual action** — it does not
+recur, and this section stays 🔴 until S3 + cron exist (§13 issue #1).
+
+### ⚠️ `db-backup.sh` deletes on every run
+Line ~20 prunes `-mtime +7`, i.e. **any dump older than 7 days, unconditionally**.
+On 2026-07-16 that would have removed the five 2026-07-08 dumps. Rolling retention
+is fine once backups are scheduled and off-box; run it knowingly, not by surprise.
+To dump without pruning, run the `pg_dump` line directly (note `sudo` — §7).
 
 **Current real risk: a lost root volume = total data loss.** Recommended minimum:
 
@@ -199,7 +221,7 @@ each generate→publish→export batch — see auto-memory.)
 
 | # | Issue | Severity | Fix |
 |---|---|---|---|
-| 1 | **No scheduled DB backups** + no separate data volume | 🔴 High | Schedule `db-backup-s3.sh` via cron (§10) |
+| 1 | **No scheduled/off-box DB backups** + no separate data volume. Manual dumps exist but only on the box (§10); a one-time off-box copy was taken 2026-07-16 | 🔴 High | `db-backup-s3.sh` can't run yet: `BACKUP_S3_BUCKET` is absent from `.env` (§8), no bucket exists, and the box has no instance IAM role — so create bucket + role first (`infra/terraform/`), then cron it (§10) |
 | 2 | ~~Root disk 79 % full (28 GB dead build cache)~~ | ✅ Fixed 2026-07-15 | Pruned to 20 % used (§4) |
 | 3 | nginx drift vs committed conf (no rate-limit, no `client_max_body_size` → big uploads 413) | 🟠 Medium | Re-apply committed conf around certbot lines (§6) |
 | 4 | CLAUDE.md claims a separate data EBS volume exists — it does not | 🟠 Medium | Fix CLAUDE.md; or actually attach a data volume + migrate pgdata |
