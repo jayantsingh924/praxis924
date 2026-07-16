@@ -36,6 +36,8 @@ class ChatMessageOut(BaseModel):
     style_used: Optional[str] = None
     grounding_source: Optional[str] = None
     exercise_attempt_id: Optional[UUID] = None
+    # [{id, title, kind, url}] — navigable curriculum citations for this reply.
+    references: Optional[list] = None
 
     class Config:
         from_attributes = True

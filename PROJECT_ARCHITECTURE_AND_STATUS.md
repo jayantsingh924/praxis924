@@ -1070,7 +1070,7 @@ Frontend:
 - Elastic IP.
 - Encrypted/versioned/private S3 backup bucket with lifecycle retention.
 
-The file explicitly says the running production box was provisioned manually and this skeleton needs review/import before applying.
+The file explicitly says the running production box was provisioned manually and this skeleton needs review before applying. It has **never been applied** — no state, manages nothing. As of 2026-07-16 `terraform validate` passes but `plan` has never run (no AWS credentials). Importing the live box is **rejected**, not merely deferred — see [ADR 0008](docs/decisions/0008-terraform-unapplied-skeleton-for-account-migration.md). Note the data EBS above describes the *module*; production has no data volume (Postgres sits on the root disk).
 
 ### Backups
 

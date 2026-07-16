@@ -1,9 +1,13 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, DateTime, ForeignKey, Text, Index, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import JSON, Column, String, DateTime, ForeignKey, Text, Index, func
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 from app.core.database import Base
+
+# JSONB on Postgres, plain JSON on SQLite (tests) — same helper the content
+# models use.
+JSONColumn = JSON().with_variant(JSONB(), "postgresql")
 
 class ChatSession(Base):
     __tablename__ = "chat_sessions"
@@ -55,6 +59,12 @@ class ChatMessage(Base):
     # AI-reply metadata (nullable — additive, never set on "user" rows).
     style_used = Column(String(30), nullable=True)
     grounding_source = Column(String(255), nullable=True)
+    # Navigable citations for this reply: [{id, title, kind, url}]. Persisted for
+    # the same reason style_used is — the client reloads a session from the DB
+    # after every turn, so anything living only on the event stream vanishes the
+    # instant the reply lands, and never survives a page refresh at all.
+    # Backend-derived from the resolved grounding scope, never model-authored.
+    references = Column(JSONColumn, nullable=True)
     # Set only when this reply was grounded in a specific exercise attempt
     # (explicit reference, never inferred from free text). SET NULL: deleting
     # an attempt shouldn't delete the chat message that discussed it.

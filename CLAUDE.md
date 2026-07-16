@@ -101,12 +101,14 @@ openspec/            OpenSpec spec-driven workflow (specs/ source-of-truth + cha
 ## Deploy & infra (production)
 Prod = one Ubuntu EC2 running the **same** Docker Compose stack behind host-level Nginx +
 Let's Encrypt (`docs/plans/aws-ec2-deployment-plan.md`). Three layers — don't confuse them:
-- **Infra** (EC2, Elastic IP, security group, data EBS) is provisioned **manually via the AWS
-  console** today, per `docs/plans/aws-ec2-deployment-plan.md` — there is no `infra/terraform/`
-  in this repo (an earlier draft of this doc described one as planned/optional; it was never
-  built). Any infra change (resize, replace instance, touch the data EBS) is a manual, unassisted
-  AWS console operation — double-check before applying, there's no `terraform plan` diff to
-  review first.
+- **Infra** (EC2, Elastic IP, security group) is provisioned **manually via the AWS console**
+  today, per `docs/plans/aws-ec2-deployment-plan.md`. `infra/terraform/` **does exist** but is an
+  **unapplied skeleton** — it has never been run, holds no state, and does NOT manage the live
+  box; it exists so a *fresh* AWS account can be stood up with `terraform apply` (e.g. when the
+  free tier expires). So any change to the *running* box is still a manual, unassisted console
+  operation with no `terraform plan` diff to review first. Don't `terraform import` the live box
+  without reading `infra/terraform/README.md` — the module has known drift from prod and a bad
+  post-import plan can destroy data.
 - **App deploy (CD)** → `.github/workflows/deploy.yml`: after **CI** (`ci.yml`) is green on
   `main`, SSHes to the box, `git reset --hard origin/main`, `docker compose up -d --build`,
   health-checks. Needs repo secrets `DEPLOY_{HOST,USER,SSH_KEY,PATH}` (+ optional `DEPLOY_PORT`).
@@ -125,11 +127,14 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 - **CD runs `git reset --hard origin/main` on the box** → the server dir must be a real git
   clone whose `origin` is the GitHub repo; **never hand-edit tracked files on the server**
   (they get blown away). `.env` and data volumes are git-ignored, so they survive.
-- **No Terraform safety net exists.** The DB lives on a separate data EBS volume, but since
-  there's no IaC (`infra/terraform/` doesn't exist — see above), nothing prevents an accidental
-  `terraform destroy`-equivalent: any console action that detaches/deletes/reformats that EBS
-  volume, or replaces the instance without first re-attaching it, is unrecoverable. Treat that
-  volume as manually load-bearing and double-check every console action against it.
+- **No Terraform safety net protects prod.** `infra/terraform/` exists but was never applied, so
+  its `prevent_destroy` guards protect nothing today — every console action is unguarded.
+- **The DB is on the ROOT volume — there is NO separate data EBS.** (Audited 2026-07-15;
+  `docs/ops/ec2-server-inventory.md` §4. An earlier version of this file claimed otherwise.)
+  Postgres lives in the `praxis924_pgdata` Docker volume on the single 50 GiB root disk, so
+  **losing the root volume or the instance = losing the database**, and there are **no scheduled
+  backups** (inventory §10, issue #1 — the scripts exist, nothing runs them). Treat the instance
+  itself as load-bearing and double-check every console action against it.
 - **This local working dir is NOT a git repo.** Real changes ship via the GitHub repo → server;
   commit on the machine that holds the git checkout — edits here don't deploy by themselves.
 - **Never commit** `.env`, `*.tfstate`, or real `*.tfvars` (all git-ignored). Rotate leaked keys.

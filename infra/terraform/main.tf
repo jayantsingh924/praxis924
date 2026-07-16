@@ -25,14 +25,24 @@ resource "aws_default_subnet" "this" {
   availability_zone = var.availability_zone
 }
 
-# ---- AMI: latest Ubuntu 24.04 LTS unless ami_id is pinned ----
+# ---- AMI: latest Ubuntu LTS (var.ubuntu_lts) unless ami_id is pinned ----
+# Codename is derived from the version, never supplied separately: the AMI filter needs
+# both, and a mismatched pair matches nothing *silently*. One input = no mismatch.
+locals {
+  ubuntu_codenames = {
+    "24.04" = "noble"
+    "26.04" = "resolute" # Resolute Raccoon, released 2026-04-23. What prod runs.
+  }
+  ubuntu_codename = local.ubuntu_codenames[var.ubuntu_lts]
+}
+
 data "aws_ami" "ubuntu" {
   most_recent = true
   owners      = ["099720109477"] # Canonical
 
   filter {
     name   = "name"
-    values = ["ubuntu/images/hvm-ssd*/ubuntu-noble-24.04-${var.architecture}-server-*"]
+    values = ["ubuntu/images/hvm-ssd*/ubuntu-${local.ubuntu_codename}-${var.ubuntu_lts}-${var.architecture}-server-*"]
   }
   filter {
     name   = "virtualization-type"
@@ -149,7 +159,11 @@ resource "aws_instance" "app" {
 }
 
 # ---- Data EBS: the Postgres/pgvector volume. THE CROWN JEWELS. ----
+# NOT a mirror of prod: the live box has no data volume (inventory §4). This is the
+# layout a fresh account SHOULD get. create_data_volume = false to opt out.
 resource "aws_ebs_volume" "data" {
+  count = var.create_data_volume ? 1 : 0
+
   availability_zone = var.availability_zone
   size              = var.data_volume_size
   type              = "gp3"
@@ -165,8 +179,10 @@ resource "aws_ebs_volume" "data" {
 }
 
 resource "aws_volume_attachment" "data" {
+  count = var.create_data_volume ? 1 : 0
+
   device_name                    = "/dev/sdf"
-  volume_id                      = aws_ebs_volume.data.id
+  volume_id                      = aws_ebs_volume.data[0].id
   instance_id                    = aws_instance.app.id
   stop_instance_before_detaching = true
 

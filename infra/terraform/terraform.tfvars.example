@@ -1,18 +1,27 @@
 # Praxis924 — copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored.
 # Copyright (c) 2026 Jayant Singh. All Rights Reserved.
 
-region            = "ap-south-1"
-availability_zone = "ap-south-1a"
+# Matches the live production box's region/AZ (docs/ops/ec2-server-inventory.md).
+region            = "eu-north-1"
+availability_zone = "eu-north-1b"
 
 # t3.small (x86) + amd64, OR t4g.small (ARM) + arm64. Keep the pair consistent.
 instance_type = "t3.small"
 architecture  = "amd64"
 
+# Ubuntu LTS for the AMI lookup. The codename ("resolute") is derived from this,
+# so there is no second value to keep in sync. 26.04 is what prod runs.
+ubuntu_lts = "26.04"
+
 key_name   = "praxis924-key"     # an existing EC2 key pair in the target account
 admin_cidr = "203.0.113.5/32"    # YOUR ip/32 for SSH — never 0.0.0.0/0
 
-root_volume_size = 30
-data_volume_size = 20
+root_volume_size = 50
+
+# true = dedicated Postgres EBS (better than prod, which has none — inventory §4).
+# false = single root disk, mirroring the live box today.
+create_data_volume = true
+data_volume_size   = 20
 
 # Must be globally unique across all of AWS S3.
 backup_bucket_name    = "praxis924-backups-CHANGEME"

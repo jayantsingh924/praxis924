@@ -216,16 +216,78 @@ def resolve_history(db: Session, session, messages: list) -> list:
     return out
 
 
+def resolve_current_lesson_id(db: Session, user):
+    """The lesson the learner is actually on — their most recently touched
+    LessonProgress row. Used only when a turn carries NO explicit scope, so an
+    explicit `lesson_id` from the client always wins.
+
+    Never raises: failing to infer a scope must fall back to an ungrounded reply,
+    not break the turn."""
+    try:
+        row = (
+            db.query(LessonProgress)
+            .filter(LessonProgress.user_id == user.id)
+            .order_by(LessonProgress.updated_at.desc())
+            .first()
+        )
+    except Exception:  # pragma: no cover - defensive; grounding is not worth a 500
+        logger.warning("current-lesson inference failed; answering ungrounded")
+        return None
+    return row.lesson_id if row else None
+
+
+def _scope_of(session, override: dict = None) -> dict:
+    """The curriculum scope for a turn — an explicit per-message override wins
+    over the session's own stored scope."""
+    return override or {
+        "lesson_id": session.lesson_id,
+        "framework_id": session.framework_id,
+        "technology_id": session.technology_id,
+    }
+
+
+def build_curriculum_references(db: Session, session, override: dict = None) -> list:
+    """Structured, navigable references for whatever grounded this turn:
+    [{id, title, kind, url}]. Derived deterministically from the scope we ALREADY
+    resolved — the model is never asked to cite, because LLM-authored citations
+    hallucinate and the grounding prompt explicitly tells Lucy not to mention the
+    context at all.
+
+    URLs match the real learner routes; note technologies are addressed by SLUG,
+    not id (/learn/technologies/{slug}).
+    """
+    scope = _scope_of(session, override)
+    refs = []
+    if scope.get("lesson_id"):
+        lesson = db.query(ContentItem).filter(ContentItem.id == scope["lesson_id"]).first()
+        if lesson:
+            refs.append({
+                "id": str(lesson.id), "title": lesson.title, "kind": "lesson",
+                "url": f"/learn/lessons/{lesson.id}",
+            })
+    elif scope.get("framework_id"):
+        fw = db.query(Framework).filter(Framework.id == scope["framework_id"]).first()
+        if fw:
+            refs.append({
+                "id": str(fw.id), "title": fw.name, "kind": "framework",
+                "url": f"/learn/frameworks/{fw.id}",
+            })
+    elif scope.get("technology_id"):
+        tech = db.query(Technology).filter(Technology.id == scope["technology_id"]).first()
+        if tech:
+            refs.append({
+                "id": str(tech.id), "title": tech.name, "kind": "technology",
+                "url": f"/learn/technologies/{tech.slug}",
+            })
+    return refs
+
+
 def build_grounding_context(db: Session, session, override: dict = None) -> tuple:
     """Resolve the session's (or an explicit override's) curriculum scope into
     (context_text, grounding_source_label) — most specific wins: lesson > framework
     > technology. Returns (None, None) if no scope is set or the referenced row
     no longer exists (deleted after the session/message was scoped to it)."""
-    scope = override or {
-        "lesson_id": session.lesson_id,
-        "framework_id": session.framework_id,
-        "technology_id": session.technology_id,
-    }
+    scope = _scope_of(session, override)
     lesson_id = scope.get("lesson_id")
     framework_id = scope.get("framework_id")
     technology_id = scope.get("technology_id")
@@ -287,19 +349,35 @@ def build_error_correction_context(db: Session, *, exercise_attempt_id: UUID, ca
 
 
 def _resolve_grounding(db: Session, *, session, user, grounding_override: dict, exercise_attempt_id) -> tuple:
-    """Returns (instruction_or_None, grounding_label_or_None, resolved_exercise_attempt_id_or_None).
+    """Returns (instruction_or_None, grounding_label_or_None,
+    resolved_exercise_attempt_id_or_None, curriculum_references).
+
     An explicit, owned exercise_attempt_id takes precedence over curriculum
     grounding; an unowned/nonexistent one is silently ignored — falls through
-    to ordinary curriculum grounding, per specs/lucy-error-correction/spec.md."""
+    to ordinary curriculum grounding, per specs/lucy-error-correction/spec.md.
+
+    When nothing is scoped at all, the learner's CURRENT lesson is inferred from
+    their progress: Lucy should know what they're working on without the client
+    having to say so. Anything explicit still wins over the inference.
+    """
     if exercise_attempt_id:
         result = build_error_correction_context(db, exercise_attempt_id=exercise_attempt_id, caller_user_id=user.id)
         if result:
             text, label, is_correct = result
-            return build_error_correction_instruction(text, is_correct), label, exercise_attempt_id
+            # No curriculum reference here: the turn is anchored to an attempt,
+            # not to a lesson the learner should be sent off to read.
+            return build_error_correction_instruction(text, is_correct), label, exercise_attempt_id, []
 
-    grounding_text, grounding_label = build_grounding_context(db, session, override=grounding_override)
+    scope = _scope_of(session, grounding_override)
+    if not any(scope.values()):
+        inferred = resolve_current_lesson_id(db, user)
+        if inferred:
+            scope = {"lesson_id": inferred, "framework_id": None, "technology_id": None}
+
+    grounding_text, grounding_label = build_grounding_context(db, session, override=scope)
+    references = build_curriculum_references(db, session, override=scope) if grounding_text else []
     instruction = build_grounding_instruction(grounding_text) if grounding_text else None
-    return instruction, grounding_label, None
+    return instruction, grounding_label, None, references
 
 
 def _build_system_prompt(session, style: str, grounding_instruction: str) -> str:
@@ -417,7 +495,7 @@ def send_message(
         user.experience_level, user.topper_socratic_opt_in, content, session.style_hint,
         learning_phase_style=resolve_learning_phase_style(db, user),
     )
-    grounding_instruction, grounding_label, resolved_attempt_id = _resolve_grounding(
+    grounding_instruction, grounding_label, resolved_attempt_id, references = _resolve_grounding(
         db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
     )
     system_prompt = _build_system_prompt(session, style, grounding_instruction)
@@ -440,6 +518,7 @@ def send_message(
     ai_msg = chat_repository.add_message(
         db, session_id=session.id, sender="ai", content=ai_content,
         style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
+        references=references,
     )
     chat_audit_log_repository.create(
         db, user_id=user.id, session_id=session.id, type="lucy_turn",
@@ -453,7 +532,8 @@ def build_stream_messages(
 ) -> tuple:
     """Persist the user turn (committed immediately, matching existing streaming
     semantics) and build the OpenAI-style messages list for `stream_chat`.
-    Returns (user_msg, messages, style, grounding_label, resolved_exercise_attempt_id)."""
+    Returns (user_msg, messages, style, grounding_label, resolved_exercise_attempt_id,
+    curriculum_references)."""
     user_msg = chat_repository.add_message(db, session_id=session.id, sender="user", content=content)
 
     history = resolve_history(
@@ -463,13 +543,13 @@ def build_stream_messages(
         user.experience_level, user.topper_socratic_opt_in, content, session.style_hint,
         learning_phase_style=resolve_learning_phase_style(db, user),
     )
-    grounding_instruction, grounding_label, resolved_attempt_id = _resolve_grounding(
+    grounding_instruction, grounding_label, resolved_attempt_id, references = _resolve_grounding(
         db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
     )
     system_prompt = _build_system_prompt(session, style, grounding_instruction)
 
     messages = llm_service.build_chat_messages(system_prompt, history, content)
-    return user_msg, messages, style, grounding_label, resolved_attempt_id
+    return user_msg, messages, style, grounding_label, resolved_attempt_id, references
 
 
 def stream_reply_tokens(messages: list):
@@ -480,7 +560,7 @@ def stream_reply_tokens(messages: list):
 
 def persist_stream_reply(
     db: Session, *, session, user_message: str, accumulated: str, style_used: str = None,
-    grounding_source: str = None, exercise_attempt_id=None,
+    grounding_source: str = None, exercise_attempt_id=None, references: list = None,
 ) -> None:
     """Persist the (possibly partial) AI reply once a stream ends — normal
     completion, client disconnect, or a mid-stream provider error all land here.
@@ -501,6 +581,7 @@ def persist_stream_reply(
         chat_repository.add_message(
             db, session_id=session_id, sender="ai", content=content,
             style_used=style_used, grounding_source=grounding_source, exercise_attempt_id=exercise_attempt_id,
+            references=references,
         )
         chat_audit_log_repository.create(
             db, user_id=user_id, session_id=session_id, type="lucy_turn",

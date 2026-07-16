@@ -1,8 +1,8 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from app.core.security import get_password_hash
 from app.models.challenge import ChallengeAttempt, LessonChallenge
-from app.models.content import ContentItem, Framework, Technology
+from app.models.content import ContentItem, ContentStatus, Framework, Technology
 from app.models.progress import LessonProgress
 from app.models.user import ExperienceLevel, User
 
@@ -136,6 +136,87 @@ def test_feed_empty_when_following_no_one(client, db_session):
     resp = client.get("/api/v1/social/feed", headers=headers)
     assert resp.status_code == 200
     assert resp.json() == []
+
+
+def _make_published_lessons(db_session, count: int, *, suffix: str) -> list[ContentItem]:
+    """Leaderboard percentages divide by the count of *published* lessons, so a
+    draft fixture would leave lessons_total at 0 and every score at 0%."""
+    tech = Technology(name="Python", slug=f"python-{suffix}")
+    db_session.add(tech)
+    db_session.commit()
+    framework = Framework(technology_id=tech.id, name="Basics", slug=f"basics-{suffix}")
+    db_session.add(framework)
+    db_session.commit()
+    lessons = [
+        ContentItem(
+            framework_id=framework.id, title=f"Lesson {i}", slug=f"lesson-{i}-{suffix}",
+            status=ContentStatus.published,
+        )
+        for i in range(count)
+    ]
+    db_session.add_all(lessons)
+    db_session.commit()
+    return lessons
+
+
+def test_leaderboard_ranks_self_and_followed_peers(client, db_session):
+    viewer = _make_user(db_session, email="viewer-board@domain.com", full_name="Viewer")
+    peer = _make_user(db_session, email="peer-board@domain.com", full_name="Peer")
+    stranger = _make_user(db_session, email="stranger-board@domain.com", full_name="Stranger")
+    lessons = _make_published_lessons(db_session, 4, suffix="board")
+
+    now = datetime.now(timezone.utc)
+    # Peer out-completes the viewer, so it must outrank them regardless of order.
+    for lesson in lessons[:3]:
+        db_session.add(LessonProgress(user_id=peer.id, lesson_id=lesson.id, completed=True, completed_at=now))
+    db_session.add(LessonProgress(user_id=viewer.id, lesson_id=lessons[0].id, completed=True, completed_at=now))
+    # The stranger has the best score but isn't followed — must not appear.
+    for lesson in lessons:
+        db_session.add(LessonProgress(user_id=stranger.id, lesson_id=lesson.id, completed=True, completed_at=now))
+    db_session.commit()
+
+    headers = _login_headers(client, "viewer-board@domain.com")
+    client.post(f"/api/v1/social/{peer.id}/follow", headers=headers)
+
+    resp = client.get("/api/v1/social/leaderboard", headers=headers)
+    assert resp.status_code == 200
+    entries = resp.json()
+
+    assert [e["user"]["full_name"] for e in entries] == ["Peer", "Viewer"]
+    # streak_days is deliberately not asserted: this suite runs on SQLite, where
+    # func.date() yields a string rather than a date, so the set-membership check
+    # in ProgressRepository._streak never matches and every streak reads 0. The
+    # same applies to summary(). Streak behaviour is only meaningful on Postgres.
+    assert entries[0]["progress"]["lessons_completed"] == 3
+    assert entries[0]["progress"]["lessons_total"] == 4
+    assert entries[0]["progress"]["completion_pct"] == 75
+    assert entries[0]["is_self"] is False
+    assert entries[0]["user"]["is_following"] is True
+    assert entries[1]["is_self"] is True
+    assert entries[1]["progress"]["completion_pct"] == 25
+
+
+def test_leaderboard_returns_only_self_when_following_no_one(client, db_session):
+    viewer = _make_user(db_session, email="solo-board@domain.com", full_name="Solo")
+    _make_published_lessons(db_session, 2, suffix="solo-board")
+
+    headers = _login_headers(client, "solo-board@domain.com")
+    resp = client.get("/api/v1/social/leaderboard", headers=headers)
+    assert resp.status_code == 200
+    entries = resp.json()
+    assert len(entries) == 1
+    assert entries[0]["is_self"] is True
+    assert entries[0]["user"]["id"] == str(viewer.id)
+
+
+def test_leaderboard_route_is_not_shadowed_by_user_id_route(client, db_session):
+    """`/{user_id}` has no :uuid converter, so a registration-order regression
+    would make this 422 trying to parse "leaderboard" as a UUID."""
+    _make_user(db_session, email="shadow-board@domain.com", full_name="Shadow")
+    headers = _login_headers(client, "shadow-board@domain.com")
+    resp = client.get("/api/v1/social/leaderboard", headers=headers)
+    assert resp.status_code == 200
+    assert isinstance(resp.json(), list)
 
 
 def test_feed_includes_passed_challenges(client, db_session):

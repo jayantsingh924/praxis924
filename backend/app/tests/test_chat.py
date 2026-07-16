@@ -156,18 +156,19 @@ def test_stream_message_persists_partial_reply_on_mid_stream_error(client, db_se
 
     monkeypatch.setattr(llm_service, "stream_chat", _flaky_stream)
 
-    # A mid-stream provider error propagates out of the ASGI stack after headers
-    # are already sent (same as an aborted connection) — the persistence in the
-    # generator's `finally` still runs first, which is what this test verifies.
-    with pytest.raises(Exception):
-        with client.stream(
-            "POST",
-            f"/api/v1/chat/sessions/{session_id}/message/stream",
-            json={"content": "stream this"},
-            headers=headers,
-        ) as resp:
-            for _ in resp.iter_lines():
-                pass
+    # Contract change with the AG-UI cutover: a mid-stream provider error used to
+    # propagate out of the ASGI stack (the connection simply broke, like an abort).
+    # It is now caught and delivered as a typed RUN_ERROR event, so the client can
+    # tell a provider failure from a quota refusal instead of guessing. What this
+    # test has always really asserted — that the `finally` persists the partial
+    # reply — is unchanged.
+    resp = client.post(
+        f"/api/v1/chat/sessions/{session_id}/message/stream",
+        json={"content": "stream this"},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert '"type":"RUN_ERROR"' in resp.text
 
     ai_msg = (
         db_session.query(ChatMessage)
@@ -188,15 +189,15 @@ def test_stream_message_persists_sentinel_when_no_tokens_yielded(client, db_sess
 
     monkeypatch.setattr(llm_service, "stream_chat", _empty_stream)
 
-    with pytest.raises(Exception):
-        with client.stream(
-            "POST",
-            f"/api/v1/chat/sessions/{session_id}/message/stream",
-            json={"content": "stream this"},
-            headers=headers,
-        ) as resp:
-            for _ in resp.iter_lines():
-                pass
+    # As above: the failure is now a typed RUN_ERROR event rather than a broken
+    # connection. The sentinel-persistence assertion is what this test is for.
+    resp = client.post(
+        f"/api/v1/chat/sessions/{session_id}/message/stream",
+        json={"content": "stream this"},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    assert '"type":"RUN_ERROR"' in resp.text
 
     ai_msg = (
         db_session.query(ChatMessage)

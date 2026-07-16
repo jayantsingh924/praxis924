@@ -48,12 +48,13 @@ class ChatRepository:
     def add_message(
         self, db: Session, *, session_id: UUID, sender: str, content: str, commit: bool = True,
         style_used: Optional[str] = None, grounding_source: Optional[str] = None,
-        exercise_attempt_id: Optional[UUID] = None,
+        exercise_attempt_id: Optional[UUID] = None, references: Optional[list] = None,
     ) -> ChatMessage:
         message = ChatMessage(
             session_id=session_id, sender=sender, content=content,
             style_used=style_used, grounding_source=grounding_source,
             exercise_attempt_id=exercise_attempt_id,
+            references=references or None,   # keep NULL rather than [] for "no citations"
         )
         db.add(message)
         if commit:

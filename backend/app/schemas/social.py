@@ -56,6 +56,24 @@ class UserProgressOut(BaseModel):
     courses: List[FrameworkProgressOut]
 
 
+class LeaderboardProgressOut(BaseModel):
+    """The leaderboard's slice of a progress summary — completion + streak only.
+    Narrower than ProgressSummaryOut on purpose; see
+    progress_repository.leaderboard_summaries."""
+    lessons_completed: int
+    lessons_total: int
+    completion_pct: int
+    streak_days: int
+
+
+class LeaderboardEntryOut(BaseModel):
+    """One ranked row. `is_self` marks the caller's own row so the client can
+    highlight it without string-matching a name."""
+    user: PublicUserOut
+    is_self: bool = False
+    progress: LeaderboardProgressOut
+
+
 class FeedItemOut(BaseModel):
     """One entry in the followed-users activity feed. `kind` distinguishes
     `lesson_completed` from `challenge_passed` — both share the same shape."""
