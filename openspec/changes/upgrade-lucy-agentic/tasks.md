@@ -65,16 +65,18 @@ before any graph work. Each phase is independently shippable and revertible.
 
 ## 2. AG-UI cutover (roadmap step 3) — atomic backend + frontend
 
-- [ ] 2.1 Create `app/services/llm_runnable.py`: a LangChain `Runnable` (plus a
+- [x] 2.1 Create `app/services/llm_runnable.py`: a LangChain `Runnable` (plus a
       `BaseChatModel`-compatible shim if LangGraph requires one) delegating to
       `llm_service._chat()` / `stream_chat()`, preserving per-call failover, the Redis cache, the
       Groq `User-Agent` header, TPD handling, and the no-key placeholder path
-- [ ] 2.2 Add the AST-based import-guard test (modelled on `test_taxonomy.py`'s isolation check):
+- [x] 2.2 Add the AST-based import-guard test (modelled on `test_taxonomy.py`'s isolation check):
       fails if any module outside `llm_service.py` imports `ChatGroq` /
       `ChatGoogleGenerativeAI` / `HuggingFaceEndpoint`
-- [ ] 2.3 Add a failover test through the adapter: force the primary provider to fail and assert a
+- [x] 2.3 Add a failover test through the adapter: force the primary provider to fail and assert a
       reply still arrives via the next provider (this is the regression that killed `tutor_chain` —
       it must be caught by test, not by review)
+      — DONE, and the guard was proven by deliberately breaking it: adding a module that
+      imports ChatGroq turns 2.2 red, removing it turns it green again (task 6.2, done early).
 - [ ] 2.4 Add the AG-UI dependency and re-emit the streaming endpoint as typed AG-UI events:
       message lifecycle (start / content delta / end), structured references, typed errors,
       terminal completion. Retire the `{"t": token}` shape — no dual-emit window
