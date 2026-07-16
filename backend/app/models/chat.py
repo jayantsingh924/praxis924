@@ -17,6 +17,15 @@ class ChatSession(Base):
     # heuristics, but stress-detected `motivator` still takes priority). Rarely
     # set today; reserved for a future explicit style picker.
     style_hint = Column(String(30), nullable=True)
+    # Bounded-history state. Lucy replays the transcript every turn, so an
+    # unbounded session eventually blows the provider's tokens-per-minute limit.
+    # Turns older than `history_summary_upto` are represented by `history_summary`
+    # instead of verbatim. The summary is written ONCE per overflow and then
+    # reused verbatim — regenerating it per turn would change the prompt every
+    # turn and make every llm_service cache lookup (sha256 of the messages) miss.
+    history_summary = Column(Text, nullable=True)
+    history_summary_upto = Column(DateTime(timezone=True), nullable=True)
+
     # Optional curriculum scope — when set, Lucy grounds replies in this
     # technology/framework/lesson's content. SET NULL (not CASCADE): deleting a
     # technology/framework/lesson shouldn't delete a learner's chat history.

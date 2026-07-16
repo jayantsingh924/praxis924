@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     # record — a Redis blip must not take Lucy down to enforce a soft quota.
     # 0 disables the limit entirely.
     LUCY_DAILY_TURN_LIMIT: int = 50
+
+    # Token budget for the verbatim slice of a Lucy transcript replayed each turn.
+    # Budgeted in TOKENS, not messages: a message-count cap is blown by a single
+    # long code paste. Turns beyond the budget collapse into a stored summary.
+    # 0 disables truncation (replays everything — the old, unbounded behaviour).
+    LUCY_HISTORY_TOKEN_BUDGET: int = 1500
     
     # CORS Origins
     BACKEND_CORS_ORIGINS: List[str] = [

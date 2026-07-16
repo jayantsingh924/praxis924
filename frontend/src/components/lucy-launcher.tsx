@@ -1,0 +1,40 @@
+/*
+ * Praxis924 — global floating "Ask Lucy" launcher.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ *
+ * Mounted once in the dashboard layout so Lucy is reachable from every page —
+ * previously this button existed only on /roadmap.
+ *
+ * NOT to be confused with components/chat-dock.tsx, which is the DIRECT MESSAGING
+ * dock. This one just routes to Lucy's own page.
+ *
+ * Offsets: the layout renders a `fixed bottom-0 h-16` mobile nav on `md:hidden`,
+ * so a bottom-6 button would sit on top of it. `bottom-24` clears it on phones;
+ * desktop has no bar and uses `md:bottom-10`.
+ */
+"use client"
+
+import { usePathname, useRouter } from "next/navigation"
+import { MessageSquare } from "lucide-react"
+
+export function LucyLauncher() {
+  const router = useRouter()
+  const pathname = usePathname()
+
+  // Pointless (and visually in the way) on Lucy's own page.
+  if (pathname?.startsWith("/chat")) return null
+
+  return (
+    <button
+      onClick={() => router.push("/chat")}
+      aria-label="Ask Lucy"
+      title="Ask Lucy"
+      className="fixed bottom-24 right-6 md:bottom-10 md:right-10 w-14 h-14 md:w-16 md:h-16 bg-primary rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.4)] flex items-center justify-center text-[#04261b] z-50 hover:scale-110 active:scale-90 transition-transform group border border-primary/20"
+    >
+      <MessageSquare className="w-6 h-6 fill-current" />
+      <span className="absolute right-20 bg-[#18221d] px-4 py-2 rounded-lg text-sm border border-[#3a4a40]/30 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none text-white hidden md:block">
+        Ask Lucy
+      </span>
+    </button>
+  )
+}

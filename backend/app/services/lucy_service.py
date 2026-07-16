@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.models.chat import ChatMessage
 from app.models.content import Technology, Framework, ContentItem, ContentStatus, Exercise
 from app.models.progress import ExerciseAttempt, LessonProgress
+from app.core.config import settings
 from app.repositories.chat_repository import chat_repository
 from app.repositories.chat_audit_log_repository import chat_audit_log_repository
 from app.services.llm_service import llm_service
@@ -134,6 +135,85 @@ def resolve_learning_phase_style(db: Session, user) -> str | None:
 
 def _history_as_dicts(messages) -> list:
     return [{"sender": m.sender, "content": m.content} for m in messages]
+
+
+# ---------------------------- bounded history ----------------------------
+# Rough, provider-agnostic estimate. Deliberately NOT tiktoken: that's an
+# OpenAI tokenizer and this codebase talks to Groq/Gemini/HF, so it would be an
+# extra dependency giving false precision for models it doesn't cover. The budget
+# is a safety margin against TPM limits, not an exact accounting.
+_CHARS_PER_TOKEN = 4
+
+
+def estimate_tokens(text: str) -> int:
+    return (len(text or "") // _CHARS_PER_TOKEN) + 1
+
+
+def _split_by_budget(messages: list, budget_tokens: int) -> tuple:
+    """Walk NEWEST -> oldest keeping turns until the budget is spent.
+    Returns (overflow_oldest_first, kept_oldest_first). The newest turn is always
+    kept even if it alone exceeds the budget — dropping the thing the learner
+    just referred to is worse than briefly exceeding the margin."""
+    kept, used = [], 0
+    for m in reversed(messages):
+        cost = estimate_tokens(m.content)
+        if kept and used + cost > budget_tokens:
+            idx = len(messages) - len(kept)
+            return messages[:idx], messages[idx:]
+        kept.append(m)
+        used += cost
+    return [], messages
+
+
+def resolve_history(db: Session, session, messages: list) -> list:
+    """Return the history to replay: a stored summary of old turns (if any) plus
+    the verbatim turns that fit the token budget. Summarises on overflow and
+    PERSISTS the result, so the summary — and therefore the prompt, and therefore
+    the llm_service cache key — is stable until the next overflow.
+
+    Never raises: if summarising fails we fall back to replaying verbatim. Losing
+    the budget is recoverable; losing the learner's context is not.
+    """
+    budget = settings.LUCY_HISTORY_TOKEN_BUDGET
+    if budget <= 0:
+        return _history_as_dicts(messages)
+
+    # Turns already covered by the stored summary never come back verbatim.
+    cutoff = session.history_summary_upto
+    fresh = [m for m in messages if not cutoff or m.created_at > cutoff] if cutoff else list(messages)
+
+    overflow, kept = _split_by_budget(fresh, budget)
+    if overflow:
+        transcript = "\n".join(f"{m.sender}: {m.content}" for m in overflow)
+        summary = llm_service.summarize_conversation(
+            transcript=transcript, previous_summary=session.history_summary or "",
+        )
+        if summary:
+            try:
+                session.history_summary = summary
+                session.history_summary_upto = overflow[-1].created_at
+                db.add(session)
+                db.commit()
+            except Exception:  # pragma: no cover - defensive
+                db.rollback()
+                logger.warning("Could not persist history summary — replaying verbatim this turn.")
+                return _history_as_dicts(messages)
+        else:
+            # No provider / failed call: keep the full transcript rather than
+            # silently amnesing the learner's earlier turns.
+            logger.warning("History summarisation unavailable — replaying verbatim.")
+            return _history_as_dicts(messages)
+    else:
+        kept = fresh
+
+    out = []
+    if session.history_summary:
+        out.append({
+            "sender": "ai",
+            "content": f"[Summary of earlier turns in this conversation]\n{session.history_summary}",
+        })
+    out.extend(_history_as_dicts(kept))
+    return out
 
 
 def build_grounding_context(db: Session, session, override: dict = None) -> tuple:
@@ -329,8 +409,8 @@ def send_message(
         db, session_id=session.id, sender="user", content=content, commit=False
     )
 
-    history = _history_as_dicts(
-        chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
+    history = resolve_history(
+        db, session, chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
     )
 
     style = select_style(
@@ -376,8 +456,8 @@ def build_stream_messages(
     Returns (user_msg, messages, style, grounding_label, resolved_exercise_attempt_id)."""
     user_msg = chat_repository.add_message(db, session_id=session.id, sender="user", content=content)
 
-    history = _history_as_dicts(
-        chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
+    history = resolve_history(
+        db, session, chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
     )
     style = select_style(
         user.experience_level, user.topper_socratic_opt_in, content, session.style_hint,
