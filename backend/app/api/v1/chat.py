@@ -204,6 +204,7 @@ def stream_chat_message(
             lucy_service.persist_stream_reply(
                 db, session=session, user_message=message_in.content, accumulated="".join(acc),
                 style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
+                references=references,
             )
             # Counted here, not at request entry: the user turn is committed and a
             # reply (possibly partial) is persisted by this point, so the learner

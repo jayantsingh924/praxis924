@@ -10,13 +10,20 @@ import { Plus, Send, MessageSquare, Sparkles, GraduationCap, Trash2, Check, Copy
 import { useAuthStore } from "../../../store/use-auth-store"
 import { chatService } from "../../../services/chat-service"
 import { contentService } from "../../../services/content-service"
-import { streamPost } from "../../../services/stream"
+import {
+  streamAgui, LUCY_DAILY_LIMIT_CODE, CurriculumReference,
+} from "../../../services/agui-stream"
 import { Markdown } from "../../../components/markdown"
 import { GuestWall } from "../../../components/guest-wall"
 
 interface ChatMessage {
   id: string; sender: string; content: string; created_at: string
   style_used?: string | null; grounding_source?: string | null
+  // Backend-derived citations for this turn (AG-UI CUSTOM "curriculum_references").
+  references?: CurriculumReference[]
+  // A coded refusal/failure rendered in place of a reply — styled as a notice,
+  // not as something Lucy "said".
+  isNotice?: boolean
 }
 interface ChatSession {
   id: string; role: string; created_at: string; messages: ChatMessage[]
@@ -250,20 +257,40 @@ function ChatPageContent() {
     streamAbortRef.current = ctrl
     const exerciseAttemptId = pendingExerciseAttemptId
     if (exerciseAttemptId) setPendingExerciseAttemptId(null)  // one-shot — only attaches to this message
+    let refused = false
     try {
-      await streamPost(
+      await streamAgui(
         `/chat/sessions/${sid}/message/stream`,
         { content: text, ...(exerciseAttemptId ? { exercise_attempt_id: exerciseAttemptId } : {}) },
-        appendToAi, ctrl.signal,
+        {
+          onDelta: appendToAi,
+          // Backend-derived, never model-authored — safe to render as links.
+          onReferences: (refs) =>
+            setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, references: refs } : m))),
+          onError: (err) => {
+            refused = true
+            // A coded refusal is NOT a crash. Before AG-UI the status was
+            // discarded and a quota exhaustion — the most common failure here —
+            // read exactly like a bug.
+            const msg =
+              err.code === LUCY_DAILY_LIMIT_CODE
+                ? `You've reached your daily Lucy limit${err.limit ? ` of ${err.limit} messages` : ""}. It resets tomorrow — your conversations are all still here.`
+                : "Lucy couldn't finish that reply — the AI service is having trouble. Please try again."
+            setMessages((prev) =>
+              prev.map((m) => (m.id === aiId ? { ...m, content: msg, isNotice: true } : m)),
+            )
+          },
+        },
+        ctrl.signal,
       )
       // Re-sync with the DB-persisted truth — swaps the temp ids/content for
-      // real ones and picks up style_used/grounding_source (not available from
-      // the token stream itself; see design decision #8). Skip if the learner
+      // real ones and picks up style_used/grounding_source. Skipped after a
+      // refusal (nothing was persisted for a pre-run 429) and when the learner
       // has since switched to a different conversation.
-      if (activeIdRef.current === sid) await loadSession(sid)
+      if (!refused && activeIdRef.current === sid) await loadSession(sid)
     } catch (err: any) {
       if (err?.name !== "AbortError") {
-        setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: "Sorry — I couldn't respond right now. Please try again." } : m)))
+        setMessages((prev) => prev.map((m) => (m.id === aiId ? { ...m, content: "Sorry — I couldn't respond right now. Please try again.", isNotice: true } : m)))
       }
     } finally {
       setAiLoading(false)
@@ -510,10 +537,14 @@ function ChatPageContent() {
                       </span>
                     )}
                     <div className={`relative max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
-                      m.sender === "user" ? "bg-primary text-[#04261b] font-medium" : "bg-[#18221d] border border-[#3a4a40]/15 text-on-surface"
+                      m.sender === "user"
+                        ? "bg-primary text-[#04261b] font-medium"
+                        : m.isNotice
+                          ? "bg-amber-500/10 border border-amber-500/25 text-amber-100"
+                          : "bg-[#18221d] border border-[#3a4a40]/15 text-on-surface"
                     }`}>
-                      {m.sender === "ai" ? <Markdown>{m.content}</Markdown> : m.content}
-                      {m.sender === "ai" && m.content && (
+                      {m.sender === "ai" && !m.isNotice ? <Markdown>{m.content}</Markdown> : m.content}
+                      {m.sender === "ai" && m.content && !m.isNotice && (
                         <button
                           onClick={() => copyMsg(m.id, m.content)}
                           title="Copy"
@@ -523,6 +554,24 @@ function ChatPageContent() {
                         </button>
                       )}
                     </div>
+                    {/* Clickable curriculum citations. These come from the backend's
+                        already-resolved grounding scope, never from the model, so the
+                        links always point at something real. */}
+                    {m.sender === "ai" && !!m.references?.length && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5 max-w-[80%]">
+                        {m.references.map((r) => (
+                          <button
+                            key={r.id}
+                            onClick={() => router.push(r.url)}
+                            title={`Open ${r.title}`}
+                            className="inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md bg-primary/10 border border-primary/25 text-primary hover:bg-primary/20 transition-colors"
+                          >
+                            <BookOpen className="w-3 h-3 shrink-0" />
+                            <span className="truncate max-w-[180px]">{r.title}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))
               )}

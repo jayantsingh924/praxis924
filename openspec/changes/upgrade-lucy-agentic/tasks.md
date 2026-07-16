@@ -91,14 +91,27 @@ before any graph work. Each phase is independently shippable and revertible.
       provided", and LLM-authored citations hallucinate)
 - [x] 2.6 Infer the learner's current lesson from `LessonProgress` when a session carries no
       explicit scope (today Lucy is grounded only if the client passes `lesson_id`)
-- [ ] 2.7 Replace `frontend/src/services/stream.ts` with an AG-UI client — it currently discards
+- [x] 2.7 Replace `frontend/src/services/stream.ts` with an AG-UI client — it currently discards
       `res.status`, which is why a 429 renders as "Sorry — I couldn't respond right now"
-- [ ] 2.8 Render typed events in `chat/page.tsx`: streamed text, clickable curriculum references,
+      — DEVIATION: `stream.ts` is NOT deleted. It has a second consumer, `components/markdown.tsx`
+      (explain-code), which the backend still serves in the old `{"t": token}` shape via
+      content.py's `_sse`. Lucy moves to the new `services/agui-stream.ts`; stream.ts stays for
+      explain-code until that path is migrated too.
+      Also: the client parses the AG-UI wire itself rather than depending on `@ag-ui/client` —
+      the event NAMES are the contract worth adopting; a 0.0.x package is not.
+- [x] 2.8 Render typed events in `chat/page.tsx`: streamed text, clickable curriculum references,
       and a distinct daily-limit state separate from provider failure
-- [ ] 2.9 Preserve partial-reply persistence and audit logging across disconnect / mid-stream error
+- [x] 2.9 Preserve partial-reply persistence and audit logging across disconnect / mid-stream error
       on the new transport (`persist_stream_reply` semantics must survive the cutover)
-- [ ] 2.10 Drive a real streamed turn in a browser: text streams, a reference is clickable, and an
+- [x] 2.10 Drive a real streamed turn in a browser: text streams, a reference is clickable, and an
       induced 429 renders as a limit state — `next build` passing proves nothing about this
+      — ALL THREE VERIFIED in headless Chromium: reply streamed (881 chars); the citation chip
+      rendered and clicking it navigated to /learn/lessons/<id>; an induced 429 rendered the
+      daily-limit message, NOT the generic "couldn't respond" text. Zero page errors.
+      This step caught a real bug unit tests could not: citations were stream-only, so the
+      post-turn loadSession() replaced them with DB rows carrying none — they vanished
+      milliseconds after appearing and never survived a refresh. Fixed by persisting them
+      (migration c8e5f2b3a7d1), exactly as style_used already was.
 
 ## 3. LangGraph runtime (roadmap step 3's "future tool calls")
 

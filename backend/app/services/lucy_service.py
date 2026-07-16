@@ -518,6 +518,7 @@ def send_message(
     ai_msg = chat_repository.add_message(
         db, session_id=session.id, sender="ai", content=ai_content,
         style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
+        references=references,
     )
     chat_audit_log_repository.create(
         db, user_id=user.id, session_id=session.id, type="lucy_turn",
@@ -559,7 +560,7 @@ def stream_reply_tokens(messages: list):
 
 def persist_stream_reply(
     db: Session, *, session, user_message: str, accumulated: str, style_used: str = None,
-    grounding_source: str = None, exercise_attempt_id=None,
+    grounding_source: str = None, exercise_attempt_id=None, references: list = None,
 ) -> None:
     """Persist the (possibly partial) AI reply once a stream ends — normal
     completion, client disconnect, or a mid-stream provider error all land here.
@@ -580,6 +581,7 @@ def persist_stream_reply(
         chat_repository.add_message(
             db, session_id=session_id, sender="ai", content=content,
             style_used=style_used, grounding_source=grounding_source, exercise_attempt_id=exercise_attempt_id,
+            references=references,
         )
         chat_audit_log_repository.create(
             db, user_id=user_id, session_id=session_id, type="lucy_turn",

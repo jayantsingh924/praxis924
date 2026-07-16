@@ -207,6 +207,49 @@ def test_lesson_scoped_turn_emits_a_navigable_reference(client, db_session, monk
     assert ref["kind"] == "lesson"
 
 
+def test_references_are_persisted_so_they_survive_the_session_reload(client, db_session, monkeypatch):
+    """Caught in a browser, not by a unit test: the client reloads the session
+    from the DB right after each turn, so citations that lived only on the event
+    stream vanished milliseconds after they appeared — and never survived a page
+    refresh. The style badge survived only because style_used is persisted."""
+    h = _register(client, "agui13@x.com")
+    _, _, lesson = _make_lesson(db_session, slug="persistref")
+    lesson_id = str(lesson.id)
+    sid = client.post(
+        "/api/v1/chat/sessions",
+        json={"role": "Python Developer", "lesson_id": lesson_id}, headers=h,
+    ).json()["id"]
+    monkeypatch.setattr(lucy_service, "stream_reply_tokens", lambda m: iter(["x"]))
+    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
+    client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
+
+    from app.models.chat import ChatMessage
+    ai = (
+        db_session.query(ChatMessage)
+        .filter(ChatMessage.session_id == UUID(sid), ChatMessage.sender == "ai")
+        .first()
+    )
+    assert ai is not None
+    assert ai.references, "citations must be persisted, not stream-only"
+    assert ai.references[0]["url"] == f"/learn/lessons/{lesson_id}"
+
+
+def test_ungrounded_reply_persists_null_references_not_empty_list(client, db_session, monkeypatch):
+    h = _register(client, "agui14@x.com")
+    sid = client.post("/api/v1/chat/sessions", json={"role": "Python Developer"}, headers=h).json()["id"]
+    monkeypatch.setattr(lucy_service, "stream_reply_tokens", lambda m: iter(["x"]))
+    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
+    client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
+
+    from app.models.chat import ChatMessage
+    ai = (
+        db_session.query(ChatMessage)
+        .filter(ChatMessage.session_id == UUID(sid), ChatMessage.sender == "ai")
+        .first()
+    )
+    assert ai.references is None
+
+
 def test_ungrounded_turn_emits_no_references(client, db_session, monkeypatch):
     h = _register(client, "agui8@x.com")
     sid = client.post("/api/v1/chat/sessions", json={"role": "Python Developer"}, headers=h).json()["id"]
