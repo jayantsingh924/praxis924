@@ -21,7 +21,7 @@ from app.services import achievement_service, notification_service
 from app.services.email_service import send_new_follower_email
 from app.schemas.social import (
     PublicUserOut, FollowCounts, UserProgressOut, FrameworkProgressOut, FeedItemOut,
-    PeopleListResponse,
+    PeopleListResponse, LeaderboardEntryOut, LeaderboardProgressOut,
 )
 from app.schemas.achievement import AchievementOut
 
@@ -119,6 +119,38 @@ def get_feed(db: Session = Depends(get_db), current_user: User = Depends(get_cur
     ]
     items.sort(key=lambda i: i.at, reverse=True)
     return items[:_FEED_LIMIT]
+
+
+@router.get("/leaderboard", response_model=list[LeaderboardEntryOut])
+def get_leaderboard(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """The caller plus everyone they follow, ranked by completion.
+
+    Replaces the dashboard's old N+1 — it used to call `/{user_id}/progress` once
+    per followed user, so following 30 people meant 30 requests. This resolves the
+    whole board in a fixed number of queries (see
+    progress_repository.leaderboard_summaries).
+
+    Registered before `/{user_id}` for the same reason as `/feed`: that route has
+    no `:uuid` converter, so it would shadow this literal segment and 422 trying
+    to parse "leaderboard" as a UUID.
+    """
+    following = follow_repository.list_following(db, current_user.id)
+    people = [current_user, *following]
+    stats = progress_repository.leaderboard_summaries(db, [u.id for u in people])
+
+    entries = [
+        LeaderboardEntryOut(
+            user=_public_user(u, is_following=u.id != current_user.id),
+            is_self=u.id == current_user.id,
+            progress=LeaderboardProgressOut(**stats[u.id]),
+        )
+        for u in people
+        if u.id in stats
+    ]
+    # Completion first, lessons as the tiebreak — two people at 40% aren't equal
+    # if one has done twice the lessons.
+    entries.sort(key=lambda e: (e.progress.completion_pct, e.progress.lessons_completed), reverse=True)
+    return entries
 
 
 @router.get("/{user_id}", response_model=PublicUserOut)
