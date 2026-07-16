@@ -24,6 +24,18 @@ class Settings(BaseSettings):
     DBOS_SYSTEM_DATABASE_URL: str = "postgresql://postgres:postgrespassword123@db:5432/praxis924_dbos_sys"
     DBOS_CONDUCTOR_KEY: str = ""        # optional: connect to the DBOS Conductor dashboard
     GENERATION_CONCURRENCY: int = 1     # lessons generated in parallel (1 = respect LLM rate limits)
+
+    # Lucy per-learner daily turn limit. Counted in Redis and FAIL-OPEN: if Redis
+    # is down the turn is allowed, because the counter is a cache, not a system of
+    # record — a Redis blip must not take Lucy down to enforce a soft quota.
+    # 0 disables the limit entirely.
+    LUCY_DAILY_TURN_LIMIT: int = 50
+
+    # Token budget for the verbatim slice of a Lucy transcript replayed each turn.
+    # Budgeted in TOKENS, not messages: a message-count cap is blown by a single
+    # long code paste. Turns beyond the budget collapse into a stored summary.
+    # 0 disables truncation (replays everything — the old, unbounded behaviour).
+    LUCY_HISTORY_TOKEN_BUDGET: int = 1500
     
     # CORS Origins
     BACKEND_CORS_ORIGINS: List[str] = [

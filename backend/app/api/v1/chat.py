@@ -8,7 +8,7 @@ from app.api.deps import get_current_user
 from app.models.user import User
 from app.schemas.chat import ChatSessionCreate, ChatSessionOut, ChatMessageCreate, ChatMessageOut
 from app.repositories.chat_repository import chat_repository
-from app.services import lucy_service
+from app.services import lucy_service, lucy_usage
 
 router = APIRouter()
 
@@ -18,6 +18,22 @@ def _get_owned_session_or_404(db: Session, session_id: UUID, current_user: User)
     if not session:
         raise HTTPException(status_code=404, detail="Chat session not found")
     return session
+
+
+def _enforce_daily_limit(current_user: User) -> None:
+    """Refuse a turn the learner has no quota for — BEFORE any LLM call, so a
+    refusal costs nothing. Carries a machine-readable code: the client must be
+    able to tell a quota refusal from a provider failure or a crash. Fail-open:
+    `is_exhausted` returns False whenever the counter is unavailable."""
+    if lucy_usage.is_exhausted(current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "code": lucy_usage.LIMIT_ERROR_CODE,
+                "message": "You've reached your daily Lucy limit. It resets tomorrow.",
+                "limit": lucy_usage.limit_for(),
+            },
+        )
 
 
 def _grounding_override(message_in: ChatMessageCreate) -> dict | None:
@@ -40,7 +56,7 @@ def start_chat_session(
     return chat_repository.create_session(
         db, user_id=current_user.id, role=session_in.role,
         technology_id=session_in.technology_id, framework_id=session_in.framework_id,
-        lesson_id=session_in.lesson_id,
+        lesson_id=session_in.lesson_id, style_hint=session_in.style_hint,
     )
 
 
@@ -84,14 +100,18 @@ def send_chat_message(
 ):
     """Sends a new prompt and returns the AI's contextual response."""
     session = _get_owned_session_or_404(db, session_id, current_user)
+    _enforce_daily_limit(current_user)
     try:
-        return lucy_service.send_message(
+        reply = lucy_service.send_message(
             db, session=session, user=current_user, content=message_in.content,
             grounding_override=_grounding_override(message_in),
             exercise_attempt_id=message_in.exercise_attempt_id,
         )
     except Exception:
+        # A failed turn must not burn quota — count only a turn that produced a reply.
         raise HTTPException(status_code=503, detail="The AI service is unavailable right now. Please try again.")
+    lucy_usage.record_turn(current_user.id)
+    return reply
 
 
 @router.post("/sessions/{session_id}/message/stream")
@@ -103,6 +123,9 @@ def stream_chat_message(
 ):
     """Streaming (SSE) variant: emits the AI reply token-by-token, then persists it."""
     session = _get_owned_session_or_404(db, session_id, current_user)
+    # Enforced BEFORE build_stream_messages, which commits the user turn — a
+    # refused turn must leave no trace in the transcript.
+    _enforce_daily_limit(current_user)
     _, messages, style, grounding_label, resolved_attempt_id = lucy_service.build_stream_messages(
         db, session=session, user=current_user, content=message_in.content,
         grounding_override=_grounding_override(message_in),
@@ -129,6 +152,10 @@ def stream_chat_message(
                 db, session=session, user_message=message_in.content, accumulated="".join(acc),
                 style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
             )
+            # Counted here, not at request entry: the user turn is committed and a
+            # reply (possibly partial) is persisted by this point, so the learner
+            # got something for their quota. Never raises.
+            lucy_usage.record_turn(current_user.id)
 
     return StreamingResponse(gen(), media_type="text/event-stream")
 

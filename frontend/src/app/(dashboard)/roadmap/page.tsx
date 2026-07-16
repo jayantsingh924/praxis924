@@ -8,7 +8,9 @@ import { authService } from "../../../services/auth-service"
 import { contentService } from "../../../services/content-service"
 import { Technology } from "../../../services/admin-service"
 import {
-  CheckCircle2, Lock, Play, ChevronDown, Circle, MessageSquare, Loader2,
+  // Loader2: the `mounted` hydration gate (PR #8). MessageSquare is gone with the
+  // page-local "Ask Lucy" button — it lives in the app-wide launcher now.
+  CheckCircle2, Lock, Play, ChevronDown, Circle, Loader2,
   Clock, CalendarClock, ArrowRight, X, Target, Wrench, Repeat, Award, Swords, Map, RefreshCw,
 } from "lucide-react"
 import { GuestWall } from "../../../components/guest-wall"
@@ -421,17 +423,9 @@ export default function RoadmapPage() {
         </div>
       )}
 
-      {/* Floating AI Chat — pushed above the mobile bottom-nav bar (h-16) on
-          small screens; desktop keeps the original bottom-10 offset. */}
-      <button
-        className="fixed bottom-24 right-6 md:bottom-10 md:right-10 w-14 h-14 md:w-16 md:h-16 bg-primary rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.4)] flex items-center justify-center text-[#04261b] z-50 hover:scale-110 active:scale-90 transition-transform group border border-primary/20"
-        onClick={() => router.push("/chat")}
-      >
-        <MessageSquare className="w-6 h-6 fill-current" />
-        <span className="absolute right-20 bg-[#18221d] px-4 py-2 rounded-lg text-sm border border-[#3a4a40]/30 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none text-white">
-          Ask Lucy
-        </span>
-      </button>
+      {/* The floating "Ask Lucy" button used to live here — it is now mounted
+          app-wide in the dashboard layout (components/lucy-launcher.tsx), so
+          keeping a copy here would render two overlapping buttons. */}
     </div>
   )
 }

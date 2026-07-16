@@ -544,6 +544,34 @@ class LLMService:
         return self._chat(messages) or "The AI service is unavailable right now. Please try again."
 
     # =========================== Streaming ============================
+    def summarize_conversation(self, *, transcript: str, previous_summary: str = "") -> str | None:
+        """Condense old chat turns into a short factual summary so they can drop
+        out of the verbatim replay window. Called ONCE per overflow — never per
+        turn — and its output is persisted and reused, so the prompt (and hence
+        the response-cache key) stays stable between overflows.
+
+        Returns None when no provider is configured or the call fails; the caller
+        then keeps replaying verbatim rather than silently losing context.
+        """
+        if not self.available:
+            return None
+        system = (
+            "You compress tutoring conversations. Produce a terse, factual summary of what the "
+            "learner asked and what was explained, preserving concrete facts (topics, code, "
+            "decisions, unresolved questions). No preamble, no commentary, no markdown headings."
+        )
+        prior = f"Summary of even earlier turns:\n{previous_summary}\n\n" if previous_summary else ""
+        user = (
+            f"{prior}Conversation turns to compress:\n{transcript}\n\n"
+            "Return only the summary text, under 150 words."
+        )
+        out = self._chat(
+            [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            temperature=0.1, max_tokens=400,
+        )
+        text = (out or "").strip()
+        return text or None
+
     def build_chat_messages(self, system_prompt: str, history_messages: list, user_message: str) -> list:
         """Build an OpenAI-style messages list from a system prompt + {sender,content} history."""
         messages = [{"role": "system", "content": system_prompt}]

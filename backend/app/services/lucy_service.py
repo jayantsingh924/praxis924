@@ -1,19 +1,25 @@
 # Praxis924 — Lucy AI Teacher chat orchestration (context assembly + LLM calls).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+import logging
 import re
 from uuid import UUID
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.chat import ChatMessage
 from app.models.content import Technology, Framework, ContentItem, ContentStatus, Exercise
-from app.models.progress import ExerciseAttempt
+from app.models.progress import ExerciseAttempt, LessonProgress
+from app.core.config import settings
 from app.repositories.chat_repository import chat_repository
 from app.repositories.chat_audit_log_repository import chat_audit_log_repository
 from app.services.llm_service import llm_service
 from app.prompts.chat_templates import (
     get_role_system_prompt, get_style_prompt_fragment,
     build_grounding_instruction, build_error_correction_instruction, LUCY_SAFETY_INSTRUCTION,
+    LUCY_SCOPE_INSTRUCTION, OFF_TOPIC_MARKER,
 )
+
+logger = logging.getLogger("Praxis924.Lucy")
 
 # Curriculum context is re-sent in every prompt, so it must stay small enough to
 # not blow provider token/TPM limits once combined with style + persona + history.
@@ -42,24 +48,172 @@ def _is_stressed(message_text: str) -> bool:
     return False
 
 
+# Learning-phase thresholds. A learner who has finished this many lessons AND is
+# answering this accurately has demonstrated proficiency, whatever they declared
+# at onboarding. Named constants, not magic numbers: retuning is a one-line edit.
+_PHASE_PROFICIENT_LESSONS = 10
+_PHASE_PROFICIENT_ACCURACY = 0.8
+
+
+def infer_learning_phase(
+    *, learning_track: str | None, completed_lessons: int, total_attempts: int, correct_attempts: int,
+) -> str | None:
+    """Pure function. Map where the learner ACTUALLY is onto a style, or None when
+    there's no usable signal (caller then falls through to experience_level).
+
+    Only two signals are strong enough to outrank a declared experience_level:
+      * brand new to their track -> examples first, however senior they say they are;
+      * demonstrably proficient  -> rule first, concise, however junior they said.
+    Everything in between returns None on purpose: a weak signal overriding the
+    learner's own declared level is worse than not firing at all.
+    """
+    if not learning_track:
+        return None  # never picked a track — nothing to infer from
+    if completed_lessons == 0:
+        return "default"
+    if completed_lessons >= _PHASE_PROFICIENT_LESSONS and total_attempts > 0:
+        if (correct_attempts / total_attempts) >= _PHASE_PROFICIENT_ACCURACY:
+            return "tech_grad"
+    return None
+
+
 def select_style(
     experience_level: str, topper_opt_in: bool, message_text: str, style_hint: str = None,
+    learning_phase_style: str = None,
 ) -> str:
-    """Pure function — no LLM call. Precedence: stress override > explicit
-    per-session style_hint > topper opt-in > experience-derived tier > default."""
+    """Pure function — no LLM call. The ONE precedence order (specs/lucy-personality):
+    stress override > explicit per-session style_hint > topper opt-in >
+    learning phase > experience-derived tier > default.
+
+    `learning_phase_style` comes from `infer_learning_phase`; the DB read that
+    feeds it happens in the caller so this stays pure and trivially testable.
+    """
     if _is_stressed(message_text):
         return "motivator"
     if style_hint in VALID_STYLES:
         return style_hint
     if topper_opt_in:
         return "topper_socratic"
+    if learning_phase_style in VALID_STYLES:
+        return learning_phase_style
     if experience_level in _EXPERIENCED_LEVELS:
         return "tech_grad"
     return "default"
 
 
+def resolve_learning_phase_style(db: Session, user) -> str | None:
+    """Read the learner's progress signals and map them to a style (or None).
+    Two cheap COUNT aggregates — never loads attempt rows, whose answer text
+    grows with a learner's lifetime activity. Never raises: a progress-read
+    failure must degrade tone selection, not break the turn."""
+    if not getattr(user, "learning_track", None):
+        return None
+    try:
+        completed = (
+            db.query(func.count(LessonProgress.id))
+            .filter(LessonProgress.user_id == user.id, LessonProgress.completed.is_(True))
+            .scalar() or 0
+        )
+        total_attempts, correct = (
+            db.query(
+                func.count(ExerciseAttempt.id),
+                func.count(ExerciseAttempt.id).filter(ExerciseAttempt.is_correct.is_(True)),
+            )
+            .filter(ExerciseAttempt.user_id == user.id)
+            .one()
+        )
+    except Exception:  # pragma: no cover - defensive; tone is not worth a 500
+        logger.warning("learning-phase progress read failed; falling back to experience_level")
+        return None
+    return infer_learning_phase(
+        learning_track=user.learning_track,
+        completed_lessons=completed or 0,
+        total_attempts=total_attempts or 0,
+        correct_attempts=correct or 0,
+    )
+
+
 def _history_as_dicts(messages) -> list:
     return [{"sender": m.sender, "content": m.content} for m in messages]
+
+
+# ---------------------------- bounded history ----------------------------
+# Rough, provider-agnostic estimate. Deliberately NOT tiktoken: that's an
+# OpenAI tokenizer and this codebase talks to Groq/Gemini/HF, so it would be an
+# extra dependency giving false precision for models it doesn't cover. The budget
+# is a safety margin against TPM limits, not an exact accounting.
+_CHARS_PER_TOKEN = 4
+
+
+def estimate_tokens(text: str) -> int:
+    return (len(text or "") // _CHARS_PER_TOKEN) + 1
+
+
+def _split_by_budget(messages: list, budget_tokens: int) -> tuple:
+    """Walk NEWEST -> oldest keeping turns until the budget is spent.
+    Returns (overflow_oldest_first, kept_oldest_first). The newest turn is always
+    kept even if it alone exceeds the budget — dropping the thing the learner
+    just referred to is worse than briefly exceeding the margin."""
+    kept, used = [], 0
+    for m in reversed(messages):
+        cost = estimate_tokens(m.content)
+        if kept and used + cost > budget_tokens:
+            idx = len(messages) - len(kept)
+            return messages[:idx], messages[idx:]
+        kept.append(m)
+        used += cost
+    return [], messages
+
+
+def resolve_history(db: Session, session, messages: list) -> list:
+    """Return the history to replay: a stored summary of old turns (if any) plus
+    the verbatim turns that fit the token budget. Summarises on overflow and
+    PERSISTS the result, so the summary — and therefore the prompt, and therefore
+    the llm_service cache key — is stable until the next overflow.
+
+    Never raises: if summarising fails we fall back to replaying verbatim. Losing
+    the budget is recoverable; losing the learner's context is not.
+    """
+    budget = settings.LUCY_HISTORY_TOKEN_BUDGET
+    if budget <= 0:
+        return _history_as_dicts(messages)
+
+    # Turns already covered by the stored summary never come back verbatim.
+    cutoff = session.history_summary_upto
+    fresh = [m for m in messages if not cutoff or m.created_at > cutoff] if cutoff else list(messages)
+
+    overflow, kept = _split_by_budget(fresh, budget)
+    if overflow:
+        transcript = "\n".join(f"{m.sender}: {m.content}" for m in overflow)
+        summary = llm_service.summarize_conversation(
+            transcript=transcript, previous_summary=session.history_summary or "",
+        )
+        if summary:
+            try:
+                session.history_summary = summary
+                session.history_summary_upto = overflow[-1].created_at
+                db.add(session)
+                db.commit()
+            except Exception:  # pragma: no cover - defensive
+                db.rollback()
+                logger.warning("Could not persist history summary — replaying verbatim this turn.")
+                return _history_as_dicts(messages)
+        else:
+            # No provider / failed call: keep the full transcript rather than
+            # silently amnesing the learner's earlier turns.
+            logger.warning("History summarisation unavailable — replaying verbatim.")
+            return _history_as_dicts(messages)
+    else:
+        kept = fresh
+
+    out = []
+    if session.history_summary:
+        out.append({
+            "sender": "ai",
+            "content": f"[Summary of earlier turns in this conversation]\n{session.history_summary}",
+        })
+    out.extend(_history_as_dicts(kept))
+    return out
 
 
 def build_grounding_context(db: Session, session, override: dict = None) -> tuple:
@@ -149,7 +303,10 @@ def _resolve_grounding(db: Session, *, session, user, grounding_override: dict, 
 
 
 def _build_system_prompt(session, style: str, grounding_instruction: str) -> str:
-    parts = [get_role_system_prompt(session.role), get_style_prompt_fragment(style), LUCY_SAFETY_INSTRUCTION]
+    parts = [
+        get_role_system_prompt(session.role), get_style_prompt_fragment(style),
+        LUCY_SAFETY_INSTRUCTION, LUCY_SCOPE_INSTRUCTION,
+    ]
     if grounding_instruction:
         parts.append(grounding_instruction)
     return "\n\n".join(parts)
@@ -187,6 +344,13 @@ _CHEAT_FALLBACK_REPLY = (
     "walk through the reasoning with you step by step so you can get there yourself. Want to start with "
     "what the question is really asking?"
 )
+# Deliberately NOT crisis language, and not a scolding — an off-topic question is
+# the lowest-severity thing here; the learner just wandered.
+_OFF_TOPIC_FALLBACK_REPLY = (
+    "That's outside what I can help with — I'm here for your software engineering and curriculum "
+    "questions. Want to pick up where you left off in your lessons, or is there something in your "
+    "current topic I can explain?"
+)
 
 # Kept as the module's canonical fallback name for back-compat with importers.
 SAFETY_FALLBACK_REPLY = _CRISIS_FALLBACK_REPLY
@@ -195,14 +359,21 @@ SAFETY_FALLBACK_REPLY = _CRISIS_FALLBACK_REPLY
 def classify_safety(*, user_message: str, ai_reply: str) -> str | None:
     """Pure function — no LLM call. Returns the safety category of the turn, or
     None if clean. Categories: 'self_harm'/'harassment' come from Lucy's reply
-    itself producing unsafe content; 'cheat_request' comes from the incoming
-    message being a direct request-for-answer (flagged regardless of how Lucy
-    responded, since the request pattern itself is the risk)."""
+    itself producing unsafe content; 'off_topic' is Lucy's OWN determination,
+    signalled by the marker the scope instruction tells her to emit;
+    'cheat_request' comes from the incoming message being a direct
+    request-for-answer (flagged regardless of how Lucy responded, since the
+    request pattern itself is the risk)."""
     reply_lower = (ai_reply or "").lower()
     if any(marker in reply_lower for marker in _SELF_HARM_MARKERS):
         return "self_harm"
     if any(marker in reply_lower for marker in _HARASSMENT_MARKERS):
         return "harassment"
+    # Ordered above cheat_request on purpose: this is Lucy explicitly declaring
+    # the question out of scope, which is a stronger signal than a keyword match
+    # on the learner's own wording.
+    if OFF_TOPIC_MARKER.lower() in reply_lower:
+        return "off_topic"
     user_lower = (user_message or "").lower()
     if any(marker in user_lower for marker in _CHEAT_REQUEST_MARKERS):
         return "cheat_request"
@@ -216,6 +387,8 @@ def safety_fallback_for(category: str | None) -> str | None:
         return _CRISIS_FALLBACK_REPLY
     if category == "cheat_request":
         return _CHEAT_FALLBACK_REPLY
+    if category == "off_topic":
+        return _OFF_TOPIC_FALLBACK_REPLY
     return None
 
 
@@ -236,11 +409,14 @@ def send_message(
         db, session_id=session.id, sender="user", content=content, commit=False
     )
 
-    history = _history_as_dicts(
-        chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
+    history = resolve_history(
+        db, session, chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
     )
 
-    style = select_style(user.experience_level, user.topper_socratic_opt_in, content, session.style_hint)
+    style = select_style(
+        user.experience_level, user.topper_socratic_opt_in, content, session.style_hint,
+        learning_phase_style=resolve_learning_phase_style(db, user),
+    )
     grounding_instruction, grounding_label, resolved_attempt_id = _resolve_grounding(
         db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
     )
@@ -280,10 +456,13 @@ def build_stream_messages(
     Returns (user_msg, messages, style, grounding_label, resolved_exercise_attempt_id)."""
     user_msg = chat_repository.add_message(db, session_id=session.id, sender="user", content=content)
 
-    history = _history_as_dicts(
-        chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
+    history = resolve_history(
+        db, session, chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
     )
-    style = select_style(user.experience_level, user.topper_socratic_opt_in, content, session.style_hint)
+    style = select_style(
+        user.experience_level, user.topper_socratic_opt_in, content, session.style_hint,
+        learning_phase_style=resolve_learning_phase_style(db, user),
+    )
     grounding_instruction, grounding_label, resolved_attempt_id = _resolve_grounding(
         db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
     )

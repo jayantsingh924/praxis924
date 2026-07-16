@@ -29,6 +29,7 @@ import { MessageToaster } from "../../components/message-toaster"
 import { MessagesNavBadge } from "../../components/messages-nav-badge"
 import { ProfileSidePanel } from "../../components/profile-side-panel"
 import { ChatDock } from "../../components/chat-dock"
+import { LucyLauncher } from "../../components/lucy-launcher"
 
 // How often to ping the backend while a tab is visible. Kept short enough that
 // "last active" / time-spent tracking stays reasonably accurate.
@@ -382,7 +383,10 @@ export default function DashboardLayout({
       <MessagingLiveProvider />
       <MessageToaster />
       <ProfileSidePanel />
+      {/* Direct-messaging dock (NOT Lucy) — owns the app-wide messaging socket. */}
       <ChatDock />
+      {/* Lucy, reachable from every page. Hides itself on /chat. */}
+      <LucyLauncher />
     </div>
   )
 }

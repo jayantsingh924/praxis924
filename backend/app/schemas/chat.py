@@ -10,6 +10,12 @@ class ChatSessionCreate(BaseModel):
     technology_id: Optional[UUID] = None
     framework_id: Optional[UUID] = None
     lesson_id: Optional[UUID] = None
+    # Explicit per-session style override. Validated here rather than silently
+    # persisted-then-ignored: style_hint sits at second-highest precedence in
+    # select_style, so an unknown value would look accepted and change nothing.
+    style_hint: Optional[str] = Field(
+        default=None, pattern="^(tech_grad|default|topper_socratic|motivator)$",
+    )
 
 class ChatMessageCreate(BaseModel):
     content: str = Field(..., min_length=1)
