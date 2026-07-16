@@ -33,6 +33,16 @@ export default function ProgressPage() {
   const [achievements, setAchievements] = useState<Achievement[]>([])
   const [loading, setLoading] = useState(true)
 
+  // useAuthStore reads localStorage synchronously at store-creation time, so the
+  // server (no window/localStorage) renders the GuestWall branch below, while the
+  // client's very first paint already knows the real token and renders the real
+  // page — a hydration mismatch (React #418). `mounted` is false on BOTH the
+  // server render and the client's first hydration pass, so both sides emit the
+  // same spinner; the real UI arrives a moment later as an ordinary
+  // post-hydration update. Same pattern and same reason as (dashboard)/layout.tsx.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
+
   useEffect(() => {
     if (!token) {            // guest — GuestWall renders below, no fetch
       setLoading(false)
@@ -46,6 +56,12 @@ export default function ProgressPage() {
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [token])
+
+  // Must precede the token branch: this is the render the server and the client's
+  // first pass agree on.
+  if (!mounted) {
+    return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+  }
 
   if (!token) {
     return (
