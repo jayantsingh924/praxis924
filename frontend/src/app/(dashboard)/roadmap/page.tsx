@@ -8,7 +8,9 @@ import { authService } from "../../../services/auth-service"
 import { contentService } from "../../../services/content-service"
 import { Technology } from "../../../services/admin-service"
 import {
-  CheckCircle2, Lock, Play, ChevronDown, Circle,
+  // Loader2: the `mounted` hydration gate (PR #8). MessageSquare is gone with the
+  // page-local "Ask Lucy" button — it lives in the app-wide launcher now.
+  CheckCircle2, Lock, Play, ChevronDown, Circle, Loader2,
   Clock, CalendarClock, ArrowRight, X, Target, Wrench, Repeat, Award, Swords, Map, RefreshCw,
 } from "lucide-react"
 import { GuestWall } from "../../../components/guest-wall"
@@ -36,6 +38,16 @@ export default function RoadmapPage() {
   const [weeks, setWeeks] = useState<Week[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // useAuthStore reads localStorage synchronously at store-creation time, so the
+  // server (no window/localStorage) renders the GuestWall branch below, while the
+  // client's very first paint already knows the real token and renders the real
+  // page — a hydration mismatch (React #418). `mounted` is false on BOTH the
+  // server render and the client's first hydration pass, so both sides emit the
+  // same spinner; the real UI arrives a moment later as an ordinary
+  // post-hydration update. Same pattern and same reason as (dashboard)/layout.tsx.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
 
   // Customize-path modal
   const [showModal, setShowModal] = useState(false)
@@ -144,6 +156,12 @@ export default function RoadmapPage() {
   const targetDate = user?.target_timeline_weeks
     ? new Date(Date.now() + user.target_timeline_weeks * 7 * 86400000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
     : null
+
+  // Must precede the token branch: this is the render the server and the client's
+  // first pass agree on.
+  if (!mounted) {
+    return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+  }
 
   if (!token) {
     return (
