@@ -1,12 +1,14 @@
 # Praxis924 — Lucy AI Teacher chat orchestration (context assembly + LLM calls).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+import logging
 import re
 from uuid import UUID
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.chat import ChatMessage
 from app.models.content import Technology, Framework, ContentItem, ContentStatus, Exercise
-from app.models.progress import ExerciseAttempt
+from app.models.progress import ExerciseAttempt, LessonProgress
 from app.repositories.chat_repository import chat_repository
 from app.repositories.chat_audit_log_repository import chat_audit_log_repository
 from app.services.llm_service import llm_service
@@ -14,6 +16,8 @@ from app.prompts.chat_templates import (
     get_role_system_prompt, get_style_prompt_fragment,
     build_grounding_instruction, build_error_correction_instruction, LUCY_SAFETY_INSTRUCTION,
 )
+
+logger = logging.getLogger("Praxis924.Lucy")
 
 # Curriculum context is re-sent in every prompt, so it must stay small enough to
 # not blow provider token/TPM limits once combined with style + persona + history.
@@ -42,20 +46,89 @@ def _is_stressed(message_text: str) -> bool:
     return False
 
 
+# Learning-phase thresholds. A learner who has finished this many lessons AND is
+# answering this accurately has demonstrated proficiency, whatever they declared
+# at onboarding. Named constants, not magic numbers: retuning is a one-line edit.
+_PHASE_PROFICIENT_LESSONS = 10
+_PHASE_PROFICIENT_ACCURACY = 0.8
+
+
+def infer_learning_phase(
+    *, learning_track: str | None, completed_lessons: int, total_attempts: int, correct_attempts: int,
+) -> str | None:
+    """Pure function. Map where the learner ACTUALLY is onto a style, or None when
+    there's no usable signal (caller then falls through to experience_level).
+
+    Only two signals are strong enough to outrank a declared experience_level:
+      * brand new to their track -> examples first, however senior they say they are;
+      * demonstrably proficient  -> rule first, concise, however junior they said.
+    Everything in between returns None on purpose: a weak signal overriding the
+    learner's own declared level is worse than not firing at all.
+    """
+    if not learning_track:
+        return None  # never picked a track — nothing to infer from
+    if completed_lessons == 0:
+        return "default"
+    if completed_lessons >= _PHASE_PROFICIENT_LESSONS and total_attempts > 0:
+        if (correct_attempts / total_attempts) >= _PHASE_PROFICIENT_ACCURACY:
+            return "tech_grad"
+    return None
+
+
 def select_style(
     experience_level: str, topper_opt_in: bool, message_text: str, style_hint: str = None,
+    learning_phase_style: str = None,
 ) -> str:
-    """Pure function — no LLM call. Precedence: stress override > explicit
-    per-session style_hint > topper opt-in > experience-derived tier > default."""
+    """Pure function — no LLM call. The ONE precedence order (specs/lucy-personality):
+    stress override > explicit per-session style_hint > topper opt-in >
+    learning phase > experience-derived tier > default.
+
+    `learning_phase_style` comes from `infer_learning_phase`; the DB read that
+    feeds it happens in the caller so this stays pure and trivially testable.
+    """
     if _is_stressed(message_text):
         return "motivator"
     if style_hint in VALID_STYLES:
         return style_hint
     if topper_opt_in:
         return "topper_socratic"
+    if learning_phase_style in VALID_STYLES:
+        return learning_phase_style
     if experience_level in _EXPERIENCED_LEVELS:
         return "tech_grad"
     return "default"
+
+
+def resolve_learning_phase_style(db: Session, user) -> str | None:
+    """Read the learner's progress signals and map them to a style (or None).
+    Two cheap COUNT aggregates — never loads attempt rows, whose answer text
+    grows with a learner's lifetime activity. Never raises: a progress-read
+    failure must degrade tone selection, not break the turn."""
+    if not getattr(user, "learning_track", None):
+        return None
+    try:
+        completed = (
+            db.query(func.count(LessonProgress.id))
+            .filter(LessonProgress.user_id == user.id, LessonProgress.completed.is_(True))
+            .scalar() or 0
+        )
+        total_attempts, correct = (
+            db.query(
+                func.count(ExerciseAttempt.id),
+                func.count(ExerciseAttempt.id).filter(ExerciseAttempt.is_correct.is_(True)),
+            )
+            .filter(ExerciseAttempt.user_id == user.id)
+            .one()
+        )
+    except Exception:  # pragma: no cover - defensive; tone is not worth a 500
+        logger.warning("learning-phase progress read failed; falling back to experience_level")
+        return None
+    return infer_learning_phase(
+        learning_track=user.learning_track,
+        completed_lessons=completed or 0,
+        total_attempts=total_attempts or 0,
+        correct_attempts=correct or 0,
+    )
 
 
 def _history_as_dicts(messages) -> list:
@@ -240,7 +313,10 @@ def send_message(
         chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
     )
 
-    style = select_style(user.experience_level, user.topper_socratic_opt_in, content, session.style_hint)
+    style = select_style(
+        user.experience_level, user.topper_socratic_opt_in, content, session.style_hint,
+        learning_phase_style=resolve_learning_phase_style(db, user),
+    )
     grounding_instruction, grounding_label, resolved_attempt_id = _resolve_grounding(
         db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
     )
@@ -283,7 +359,10 @@ def build_stream_messages(
     history = _history_as_dicts(
         chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
     )
-    style = select_style(user.experience_level, user.topper_socratic_opt_in, content, session.style_hint)
+    style = select_style(
+        user.experience_level, user.topper_socratic_opt_in, content, session.style_hint,
+        learning_phase_style=resolve_learning_phase_style(db, user),
+    )
     grounding_instruction, grounding_label, resolved_attempt_id = _resolve_grounding(
         db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
     )

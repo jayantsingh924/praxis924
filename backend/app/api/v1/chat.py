@@ -40,7 +40,7 @@ def start_chat_session(
     return chat_repository.create_session(
         db, user_id=current_user.id, role=session_in.role,
         technology_id=session_in.technology_id, framework_id=session_in.framework_id,
-        lesson_id=session_in.lesson_id,
+        lesson_id=session_in.lesson_id, style_hint=session_in.style_hint,
     )
 
 

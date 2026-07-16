@@ -11,11 +11,12 @@ class ChatRepository:
     def create_session(
         self, db: Session, *, user_id: UUID, role: str,
         technology_id: Optional[UUID] = None, framework_id: Optional[UUID] = None,
-        lesson_id: Optional[UUID] = None,
+        lesson_id: Optional[UUID] = None, style_hint: Optional[str] = None,
     ) -> ChatSession:
         session = ChatSession(
             user_id=user_id, role=role,
             technology_id=technology_id, framework_id=framework_id, lesson_id=lesson_id,
+            style_hint=style_hint,
         )
         db.add(session)
         db.commit()
