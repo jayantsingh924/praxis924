@@ -6,8 +6,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Plus, ChevronRight, Boxes, Download, Upload, Inbox, Sparkles, Edit, Trash2, X } from "lucide-react"
-import { adminService, extractError, Technology, PoolScan } from "../../services/admin-service"
+import { Plus, ChevronRight, Boxes, Download, Upload, Inbox, Sparkles, Edit, Trash2, X, GitBranch } from "lucide-react"
+import { adminService, extractError, Technology, PoolScan, TaxonomyClassifyResult } from "../../services/admin-service"
 
 export default function AdminTechnologiesPage() {
   const router = useRouter()
@@ -18,6 +18,10 @@ export default function AdminTechnologiesPage() {
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [saving, setSaving] = useState(false)
+  // Advisory taxonomy check: when the typed name looks like a Framework, hold the
+  // create and offer to nest it under the suggested Technology instead.
+  const [suggestion, setSuggestion] = useState<TaxonomyClassifyResult | null>(null)
+  const [nesting, setNesting] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [importing, setImporting] = useState(false)
   const [scan, setScan] = useState<PoolScan | null>(null)
@@ -106,10 +110,10 @@ export default function AdminTechnologiesPage() {
     refreshScan()
   }, [])
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!name.trim()) return
+  /** The actual create-Technology call (also the "dismiss the suggestion" path). */
+  const createTechnologyNow = async () => {
     setSaving(true)
+    setSuggestion(null)
     try {
       await adminService.createTechnology({ name: name.trim(), description: description.trim() || undefined })
       setName("")
@@ -119,6 +123,53 @@ export default function AdminTechnologiesPage() {
       setError(extractError(err, "Failed to create technology"))
     } finally {
       setSaving(false)
+    }
+  }
+
+  /** Classify first (advisory): if the name looks like a Framework under an existing
+   * Technology, surface a confirmation step instead of creating straight away. The
+   * check never blocks — a classifier error falls through to the normal create. */
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!name.trim()) return
+    setError(null)
+    setSaving(true)
+    try {
+      const result = await adminService.classifyTechnology({
+        name: name.trim(),
+        description: description.trim() || undefined,
+      })
+      if (result.suggest_framework && result.parent_technology_id) {
+        setSuggestion(result)
+        setSaving(false)
+        return
+      }
+    } catch {
+      // Classifier unavailable — proceed with the plain create rather than block.
+    }
+    setSaving(false)
+    await createTechnologyNow()
+  }
+
+  /** Accept the suggestion: create it as a Framework under the suggested Technology
+   * (the existing create-Framework flow), then open that Technology. */
+  const handleAcceptSuggestion = async () => {
+    if (!suggestion?.parent_technology_id) return
+    setNesting(true)
+    try {
+      await adminService.createFramework(suggestion.parent_technology_id, {
+        name: name.trim(),
+        description: description.trim() || undefined,
+      })
+      const techId = suggestion.parent_technology_id
+      setName("")
+      setDescription("")
+      setSuggestion(null)
+      router.push(`/admin/technologies/${techId}`)
+    } catch (err) {
+      setError(extractError(err, "Failed to create the framework"))
+    } finally {
+      setNesting(false)
     }
   }
 
@@ -254,9 +305,53 @@ export default function AdminTechnologiesPage() {
           disabled={saving || !name.trim()}
           className="h-11 px-5 inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60"
         >
-          <Plus className="w-4 h-4" /> Add
+          <Plus className="w-4 h-4" /> {saving ? "Checking…" : "Add"}
         </button>
       </form>
+
+      {/* Advisory taxonomy suggestion — never blocks; the admin decides. */}
+      {suggestion && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
+          <div className="flex items-start gap-2">
+            <GitBranch className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
+            <div className="min-w-0 text-sm">
+              <p className="text-amber-200 font-medium">
+                <strong>{name.trim()}</strong> looks like a {suggestion.kind} under{" "}
+                <strong>{suggestion.parent_name}</strong> — not a top-level Technology.
+              </p>
+              {suggestion.reason && <p className="text-on-surface-variant mt-1">{suggestion.reason}</p>}
+              <p className="text-on-surface-variant/60 text-xs mt-1">
+                {suggestion.source === "table" ? "Matched the curated taxonomy" : "AI suggestion"}
+                {suggestion.source === "llm" && ` · ${Math.round(suggestion.confidence * 100)}% confidence`}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={handleAcceptSuggestion}
+              disabled={nesting}
+              className="h-9 px-4 inline-flex items-center gap-1.5 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-60"
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              {nesting ? "Adding…" : `Add under ${suggestion.parent_name}`}
+            </button>
+            <button
+              onClick={createTechnologyNow}
+              disabled={nesting || saving}
+              className="h-9 px-4 inline-flex items-center gap-1.5 rounded-lg border border-[#3a4a40]/40 text-on-surface-variant text-sm font-bold hover:text-on-surface transition-all disabled:opacity-60"
+            >
+              Create as Technology anyway
+            </button>
+            <button
+              onClick={() => setSuggestion(null)}
+              disabled={nesting}
+              className="h-9 px-3 inline-flex items-center rounded-lg text-on-surface-variant hover:text-on-surface text-sm transition-colors disabled:opacity-60"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>

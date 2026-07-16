@@ -142,6 +142,68 @@ export interface GenerationRun {
   finished_at?: string | null
 }
 
+// ---------------- Independent lesson-quality review ----------------
+export interface ValidatorFinding {
+  validator: string
+  severity: "error" | "warning"
+  area: string          // stable area code, e.g. "duplicate" | "exercise" | "structure" | "gap"
+  note: string
+}
+
+export interface AiReviewFinding {
+  severity: "high" | "medium" | "low"
+  area: "accuracy" | "pedagogy" | "completeness" | "beginner_friendly"
+  note: string
+  confidence: number    // 0-1
+}
+
+export interface AiReviewSuggestion {
+  issue: string
+  recommendation: string
+  priority: "high" | "medium" | "low"
+}
+
+export interface AiReview {
+  scores: { accuracy: number; pedagogy: number; completeness: number; beginner_friendly: number }
+  findings: AiReviewFinding[]
+  suggestions: AiReviewSuggestion[]
+}
+
+export type ReviewRunStatus = "open" | "acknowledged" | "dismissed"
+
+export interface LessonReviewRun {
+  id: string
+  lesson_id: string
+  generation_run_id?: string | null
+  overall_score?: number | null
+  accuracy_score?: number | null
+  pedagogy_score?: number | null
+  completeness_score?: number | null
+  beginner_score?: number | null
+  finding_count: number
+  error_count: number
+  gap_count: number
+  prompt_version: string
+  review_model?: string | null
+  review_provider?: string | null
+  validator_results: ValidatorFinding[]
+  ai_review: AiReview | null
+  review_duration_ms?: number | null
+  status: ReviewRunStatus
+  created_at?: string | null
+}
+
+// ---------------- Taxonomy classification (advisory create-Technology check) ----------------
+export interface TaxonomyClassifyResult {
+  kind: "technology" | "framework" | "library"
+  parent_name?: string | null
+  parent_technology_id?: string | null   // existing Technology to nest under, when matched
+  confidence: number
+  reason?: string | null
+  source: "table" | "llm" | "none"
+  suggest_framework: boolean
+}
+
 export type DataSourceStatus = "pending" | "indexing" | "ready" | "failed"
 
 export interface DataSource {
@@ -238,6 +300,9 @@ export const adminService = {
     apiClient.get(`/admin/technologies/${id}`).then((r) => r.data),
   createTechnology: (payload: Partial<Technology>): Promise<Technology> =>
     apiClient.post("/admin/technologies", payload).then((r) => r.data),
+  // Dry-run taxonomy check the create form runs BEFORE submitting — creates nothing.
+  classifyTechnology: (payload: { name: string; description?: string }): Promise<TaxonomyClassifyResult> =>
+    apiClient.post("/admin/technologies/classify", payload).then((r) => r.data),
   updateTechnology: (id: string, payload: Partial<Technology>): Promise<Technology> =>
     apiClient.patch(`/admin/technologies/${id}`, payload).then((r) => r.data),
   deleteTechnology: (id: string): Promise<void> =>
@@ -321,6 +386,17 @@ export const adminService = {
     apiClient.post(`/admin/content/${id}/fill-gaps`).then((r) => r.data),
   listRuns: (id: string): Promise<GenerationRun[]> =>
     apiClient.get(`/admin/content/${id}/runs`).then((r) => r.data),
+
+  // ---------------- Independent lesson-quality review ----------------
+  listReviewRuns: (id: string): Promise<LessonReviewRun[]> =>
+    apiClient.get(`/admin/content/${id}/review-runs`).then((r) => r.data),
+  // Runs one AI review synchronously (a few seconds); returns the new run.
+  triggerReview: (id: string): Promise<LessonReviewRun> =>
+    apiClient.post(`/admin/content/${id}/review-runs`, {}, { timeout: 120000 }).then((r) => r.data),
+  updateReviewRunStatus: (id: string, runId: string, status: ReviewRunStatus): Promise<LessonReviewRun> =>
+    apiClient
+      .patch(`/admin/content/${id}/review-runs/${runId}`, { status })
+      .then((r) => r.data),
   createContent: (
     fwId: string,
     payload: {

@@ -1038,6 +1038,51 @@ class LLMService:
             })
         return {"scores": scores, "findings": findings, "suggestions": suggestions}
 
+    def classify_technology(self, *, name: str, description: str = "", existing_names: list[str] | None = None) -> dict | None:
+        """Advisory taxonomy classification — is `name` a top-level Technology, or
+        should it nest under an existing one as a Framework/Library? ONE structured
+        call, only invoked on a taxonomy-table miss. Returns {"kind":
+        "technology"|"framework"|"library", "parent_name": str|None, "confidence":
+        0-1, "reason": str}. Without any provider returns None so the caller advises
+        nothing (never blocks creation)."""
+        if not self.available:
+            return None
+        existing = ", ".join(sorted(existing_names or [])) or "(none yet)"
+        system = (
+            "You classify software technologies for a learning-platform catalog. "
+            "A 'technology' is a language/platform/runtime (e.g. Python, JavaScript). "
+            "A 'framework' or 'library' builds ON TOP of a technology (e.g. FastAPI on "
+            "Python, React on JavaScript) and should nest under it, not stand alone. "
+            "Respond as STRICT JSON only — no markdown, no commentary."
+        )
+        user = (
+            f"Name to classify: {name}\nDescription: {description or '-'}\n"
+            f"Existing top-level technologies in the catalog: {existing}\n\n"
+            "Return a JSON object with exactly these keys:\n"
+            '- "kind": "technology" | "framework" | "library"\n'
+            '- "parent_name": the technology it belongs under (string), or null if it '
+            "is itself a top-level technology. Prefer an existing catalog name when one fits.\n"
+            '- "confidence": number 0-1\n'
+            '- "reason": one short sentence justifying the classification'
+        )
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        parsed = self._safe_json_dict(self._chat(messages, temperature=0.1, max_tokens=512))
+        kind = str(parsed.get("kind", "")).strip().lower()
+        if kind not in {"technology", "framework", "library"}:
+            return None  # unusable output — advise nothing
+        raw_parent = parsed.get("parent_name")
+        parent_name = str(raw_parent).strip() if raw_parent else None
+        try:
+            confidence = max(0.0, min(1.0, float(parsed.get("confidence"))))
+        except (TypeError, ValueError):
+            confidence = 0.5
+        return {
+            "kind": kind,
+            "parent_name": parent_name or None,
+            "confidence": confidence,
+            "reason": str(parsed.get("reason", "")).strip() or None,
+        }
+
     def generate_syllabus(self, *, subject: str, technology: str, framework: str, notes: str = "") -> list | None:
         """Design an ordered, basics-to-advanced course outline. Returns a list of
         {title, topic, level} dicts. When NO provider is configured at all, returns a

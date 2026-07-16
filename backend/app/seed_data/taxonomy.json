@@ -1,0 +1,40 @@
+{
+  "_comment": "Curated Technology/Framework/Library taxonomy seed for taxonomy_service.classify's zero-LLM lookup layer. `parent` references another entry's `name` (null for top-level technologies). Two-pass loader inserts technologies first, then resolves children's parent_id by name. Idempotent on `name`. Aliases are matched case-insensitively.",
+  "entries": [
+    { "name": "Python", "kind": "technology", "parent": null, "aliases": ["py", "python3", "cpython"] },
+    { "name": "FastAPI", "kind": "framework", "parent": "Python", "aliases": ["fast api", "fast-api"] },
+    { "name": "Flask", "kind": "framework", "parent": "Python", "aliases": [] },
+    { "name": "Django", "kind": "framework", "parent": "Python", "aliases": ["django rest framework", "drf"] },
+    { "name": "Typer", "kind": "framework", "parent": "Python", "aliases": [] },
+    { "name": "Click", "kind": "framework", "parent": "Python", "aliases": [] },
+    { "name": "SQLAlchemy", "kind": "library", "parent": "Python", "aliases": ["sql alchemy"] },
+    { "name": "Pydantic", "kind": "library", "parent": "Python", "aliases": [] },
+    { "name": "NumPy", "kind": "library", "parent": "Python", "aliases": ["numpy", "np"] },
+    { "name": "Pandas", "kind": "library", "parent": "Python", "aliases": [] },
+
+    { "name": "JavaScript", "kind": "technology", "parent": null, "aliases": ["js", "ecmascript", "es6", "vanilla js"] },
+    { "name": "TypeScript", "kind": "technology", "parent": null, "aliases": ["ts"] },
+    { "name": "React", "kind": "framework", "parent": "JavaScript", "aliases": ["react.js", "reactjs"] },
+    { "name": "Vue", "kind": "framework", "parent": "JavaScript", "aliases": ["vue.js", "vuejs"] },
+    { "name": "Angular", "kind": "framework", "parent": "TypeScript", "aliases": ["angular.js", "angularjs"] },
+    { "name": "Next.js", "kind": "framework", "parent": "React", "aliases": ["nextjs", "next js", "next"] },
+    { "name": "Node.js", "kind": "framework", "parent": "JavaScript", "aliases": ["nodejs", "node js", "node"] },
+    { "name": "Express", "kind": "framework", "parent": "Node.js", "aliases": ["express.js", "expressjs"] },
+    { "name": "Svelte", "kind": "framework", "parent": "JavaScript", "aliases": ["sveltejs", "sveltekit"] },
+
+    { "name": "Java", "kind": "technology", "parent": null, "aliases": ["jdk", "jvm"] },
+    { "name": "Spring", "kind": "framework", "parent": "Java", "aliases": ["spring framework"] },
+    { "name": "Spring Boot", "kind": "framework", "parent": "Java", "aliases": ["springboot", "spring-boot"] },
+
+    { "name": "Go", "kind": "technology", "parent": null, "aliases": ["golang"] },
+    { "name": "Rust", "kind": "technology", "parent": null, "aliases": ["rustlang"] },
+    { "name": "C#", "kind": "technology", "parent": null, "aliases": ["csharp", "c sharp", "dotnet", ".net"] },
+    { "name": "ASP.NET", "kind": "framework", "parent": "C#", "aliases": ["asp.net core", "aspnet", "asp net"] },
+
+    { "name": "Ruby", "kind": "technology", "parent": null, "aliases": [] },
+    { "name": "Ruby on Rails", "kind": "framework", "parent": "Ruby", "aliases": ["rails", "ror"] },
+
+    { "name": "PHP", "kind": "technology", "parent": null, "aliases": [] },
+    { "name": "Laravel", "kind": "framework", "parent": "PHP", "aliases": [] }
+  ]
+}
