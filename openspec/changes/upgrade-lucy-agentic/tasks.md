@@ -1,0 +1,148 @@
+Phases follow design.md's Migration Plan and are ordered so every LangGraph-independent win ships
+before any graph work. Each phase is independently shippable and revertible.
+
+## 0. Clear the ground (no behavior change)
+
+- [ ] 0.1 Delete the dead LangChain tutor backend: `app/services/tutor_chain.py`,
+      `app/core/lc_setup.py`, and the tutor endpoints in the learner content API (verify with a
+      repo-wide grep that nothing imports them first)
+- [ ] 0.2 Delete the dead frontend drawer `frontend/src/components/lesson-tutor.tsx` (unimported;
+      note it defines its own floating button and is a trap for anyone grepping for a launcher)
+- [ ] 0.3 Drop the now-unused LangChain provider packages from `backend/pyproject.toml`
+      (`langchain-groq`, `langchain-google-genai`, `langchain-huggingface`) — keep `langchain-core`
+      only if the Runnable adapter in 2.1 needs it; rebuild the backend image to confirm
+- [ ] 0.4 Fix the docs that disagree with reality: `CLAUDE.md` (says the tutor was removed) and
+      `PROJECT_STATUS.md:147,173` (says it is "Active") — both must state Lucy owns lesson-anchored
+      tutoring
+- [ ] 0.5 Confirm the full backend suite is green after the deletions (`uv run pytest -q`)
+
+## 1. LangGraph-independent wins (roadmap steps 3, 4, 6)
+
+- [ ] 1.1 Add a token-budgeted history window to `lucy_service`: cap the replayed transcript by
+      token budget, not message count (a single long code paste blows a count-based cap at n=2)
+- [ ] 1.2 Add a stable running summary for overflowed turns, persisted on `ChatSession` —
+      summarise ONLY on window overflow and reuse the stored text, so `sha256(messages)` cache
+      lookups still hit; add a test asserting an unchanged prefix yields byte-identical messages
+- [ ] 1.3 Add a per-learner daily usage counter in Redis with a configurable limit, enforced at the
+      chat routes before any LLM call; **fail open** if Redis is unreachable
+- [ ] 1.4 Return a real 429 on limit exhaustion, carrying a machine-readable code
+- [ ] 1.5 Add an off-topic scope instruction to Lucy's system prompt plus a lightweight post-hoc
+      check consistent with the existing guardrail's posture (explicitly NOT a second LLM call)
+- [ ] 1.6 Make tone learning-phase aware: feed `user.learning_track` and a progress signal into
+      `select_style` (today `learning_track` is never read by Lucy)
+- [ ] 1.7 Give `style_hint` a real API path (`ChatSessionCreate` + `chat_repository.create_session`,
+      validated against the four styles) — today it is second-highest precedence in `select_style`
+      and no code can set it. `select_style` MUST end with exactly ONE documented precedence chain:
+      **stress → style_hint → topper opt-in → learning phase → experience_level → default**
+- [ ] 1.8 Mount a global floating Lucy launcher in the dashboard layout (today it exists only on
+      `/roadmap`); offset it `bottom-24 md:bottom-6` to clear the `md:hidden fixed bottom-0 h-16`
+      mobile nav — do NOT reuse `chat-dock.tsx`, which is direct-messaging only
+- [ ] 1.9 Backend tests: history stays within budget over a long session; limit refusal makes no LLM
+      call; limit is per-learner; Redis down ⇒ request allowed; off-topic refusal; style precedence
+- [ ] 1.10 Verify at 375px that the floating launcher clears the mobile nav and overlaps nothing
+
+## 2. AG-UI cutover (roadmap step 3) — atomic backend + frontend
+
+- [ ] 2.1 Create `app/services/llm_runnable.py`: a LangChain `Runnable` (plus a
+      `BaseChatModel`-compatible shim if LangGraph requires one) delegating to
+      `llm_service._chat()` / `stream_chat()`, preserving per-call failover, the Redis cache, the
+      Groq `User-Agent` header, TPD handling, and the no-key placeholder path
+- [ ] 2.2 Add the AST-based import-guard test (modelled on `test_taxonomy.py`'s isolation check):
+      fails if any module outside `llm_service.py` imports `ChatGroq` /
+      `ChatGoogleGenerativeAI` / `HuggingFaceEndpoint`
+- [ ] 2.3 Add a failover test through the adapter: force the primary provider to fail and assert a
+      reply still arrives via the next provider (this is the regression that killed `tutor_chain` —
+      it must be caught by test, not by review)
+- [ ] 2.4 Add the AG-UI dependency and re-emit the streaming endpoint as typed AG-UI events:
+      message lifecycle (start / content delta / end), structured references, typed errors,
+      terminal completion. Retire the `{"t": token}` shape — no dual-emit window
+- [ ] 2.5 Emit structured curriculum references from the grounding step (id + title + deep link).
+      `grounding_source` is already a resolved label that reaches typed client state and is then
+      dropped — do not ask the LLM to cite (the prompt says "Don't mention that this context was
+      provided", and LLM-authored citations hallucinate)
+- [ ] 2.6 Infer the learner's current lesson from `LessonProgress` when a session carries no
+      explicit scope (today Lucy is grounded only if the client passes `lesson_id`)
+- [ ] 2.7 Replace `frontend/src/services/stream.ts` with an AG-UI client — it currently discards
+      `res.status`, which is why a 429 renders as "Sorry — I couldn't respond right now"
+- [ ] 2.8 Render typed events in `chat/page.tsx`: streamed text, clickable curriculum references,
+      and a distinct daily-limit state separate from provider failure
+- [ ] 2.9 Preserve partial-reply persistence and audit logging across disconnect / mid-stream error
+      on the new transport (`persist_stream_reply` semantics must survive the cutover)
+- [ ] 2.10 Drive a real streamed turn in a browser: text streams, a reference is clickable, and an
+      induced 429 renders as a limit state — `next build` passing proves nothing about this
+
+## 3. LangGraph runtime (roadmap step 3's "future tool calls")
+
+- [ ] 3.1 Add the `langgraph` dependency
+- [ ] 3.2 Create `app/services/lucy_graph.py`: the turn as a graph over the 2.1 adapter, preserving
+      the existing contract (persist user turn → style → grounding → reply → safety guardrail →
+      persist assistant turn + audit entry)
+- [ ] 3.3 Refactor `lucy_service.send_message` / the streaming path to invoke the graph; keep
+      `lucy_service` as the single entry point every caller uses
+- [ ] 3.4 Run the graph request-scoped with in-memory state — NO checkpointer. A checkpointer would
+      add a fourth store of learner conversation content outside `export_lucy_data` /
+      `delete_lucy_data`, i.e. a GDPR regression (design.md Decision 3)
+- [ ] 3.5 Implement `app/services/lucy_tools.py` with the four tools fixed in design.md Decision
+      10b — curriculum lookup, error-history query, practice-exercise fetch, progress lookup — all
+      read-only and learner-scoped; no tool may mutate curriculum or progress, and a practice
+      exercise is SELECTED from existing curriculum, never authored
+- [ ] 3.6 Bind the tools to the graph and wire the progress lookup into current-module inference
+- [ ] 3.7 Enforce a hard per-turn LLM call budget (config, small default): on exhaustion stop
+      looping, return the best reply so far, and record budget exhaustion in the audit log
+- [ ] 3.8 Backend tests: simple turn takes no tool; guardrail + audit still run on every graph turn;
+      a learner-scoped tool cannot read another learner's data; the call budget holds
+- [ ] 3.9 Confirm GDPR export/delete still covers everything Lucy holds after the graph lands
+
+## 4. Full 7-step error-correction protocol (roadmap step 5)
+
+- [ ] 4.1 Add a learner error-history query (ownership-scoped, like the single-attempt lookup) —
+      today the query is `filter(ExerciseAttempt.id == exercise_attempt_id)`, a SINGLE attempt, so
+      "connect to past errors" is architecturally impossible
+- [ ] 4.2 Add a practice-exercise retrieval/offer step (no exercise retrieval exists in the Lucy
+      path today)
+- [ ] 4.3 Extend `build_error_correction_instruction` to prompt all 7 steps — acknowledge, name the
+      error, explain, correct, anchor, connect to past errors, offer a practice exercise (only
+      name/explain/correct are prompted today)
+- [ ] 4.4 Wire the error-history and practice-exercise steps into the graph as branches
+- [ ] 4.5 Keep every new learner-data read inside the untrusted-data fence — the learner's own
+      submitted answer already reaches the system prompt and is fenced; past answers are the same
+      class of input
+- [ ] 4.6 Backend tests: all 7 steps prompted; error history is ownership-scoped; another learner's
+      attempts never appear; a correct-answer turn is not framed as a correction
+
+## 5. MCP exposure and evaluation (roadmap step 2's deferred items)
+
+- [ ] 5.1 Add an MCP service-token setting to `core/config.py` (per design.md Decision 10a: a
+      service token acting for a NAMED learner, not a per-learner JWT — an external agentic system
+      holds no learner's JWT). Secret lives in `.env` only, never committed
+- [ ] 5.2 Add the MCP dependency and create `app/services/lucy_mcp.py` exposing Lucy as a
+      discoverable skill whose declared inputs include the learner being acted for
+- [ ] 5.3 Route MCP through the same `lucy_service` entry point as REST so ownership, safety, usage
+      limits, and audit logging apply identically — the MCP path must not reach the graph directly
+- [ ] 5.4 Record MCP-originated turns distinguishably in the audit log (the service token can act
+      for any learner, so its use must be traceable)
+- [ ] 5.5 Backend tests: invocation without a valid service token refused; invocation naming no
+      learner refused; safety substitution applies; audit entry written and marked MCP-originated;
+      daily limit enforced; a caller acting for learner A cannot reach learner B's data
+- [ ] 5.6 Add `deepeval` as a dev dependency
+- [ ] 5.7 Create a version-controlled scenario set with declared thresholds: ungrounded question,
+      lesson-grounded question, error-correction turn, tool-heavy turn
+- [ ] 5.8 Implement faithfulness-to-grounding, answer-relevancy, and style-adherence metrics
+- [ ] 5.9 Assert the tool-heavy scenario respects the per-turn call budget
+- [ ] 5.10 Keep evaluation OFF the PR gate — it needs real LLM calls and burns quota, and CI holds
+      no provider credentials. Wire it as an on-demand/scheduled job and confirm the ordinary suite
+      still passes with no provider credentials configured
+
+## 6. Verification
+
+- [ ] 6.1 `cd backend && uv run pytest -q` — all new and existing tests green (baseline before this
+      change: 149 passed, 4 skipped)
+- [ ] 6.2 Confirm the import guard actually fails when a native LangChain provider class is
+      introduced (deliberately break it once, watch CI go red, revert)
+- [ ] 6.3 `docker compose up -d --build backend frontend`, then drive Lucy in a browser: a grounded
+      turn streams, references are clickable, an induced 429 shows a limit state, and the floating
+      launcher works at 375px
+- [ ] 6.4 Verify GDPR export/delete still returns and removes everything Lucy holds
+- [ ] 6.5 Run the DeepEval suite once manually against real providers and record the baseline scores
+- [ ] 6.6 Update `CLAUDE.md`: Lucy's transport is AG-UI (not raw SSE), the Runnable adapter is the
+      only sanctioned LLM path for graph code, and the tutor is gone
