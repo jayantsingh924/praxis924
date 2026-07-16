@@ -12,10 +12,13 @@ from app.api.deps import require_admin
 from app.models.user import User
 from app.models.content import (
     ContentStatus, GenerationStatus, DataSource, DataSourceStatus,
-    ContentItem, GenerationRun,
+    ContentItem, GenerationRun, LessonReviewRun,
 )
 from app.repositories.content_repository import content_repository
 from app.repositories.challenge_repository import challenge_repository
+from app.repositories.review_repository import review_repository
+from app.services.lesson_review import compute_review, ReviewUnavailableError
+from app.services import taxonomy_service
 from app.services.content_ingestion import ingest_source
 from app.services.llm_service import llm_service
 from app.services import challenge_service
@@ -42,6 +45,8 @@ from app.schemas.content import (
     ChallengeSummaryOut, ChallengeOut,
     FrameworkMetadataRequest, FrameworkMetadataDraft, CurriculumRequest, CurriculumDraftResponse,
     CurriculumGapsRequest, CurriculumGapsResponse,
+    LessonReviewRunOut, ReviewRunStatusUpdate,
+    TaxonomyClassifyRequest, TaxonomyClassifyResponse,
 )
 from app.repositories.engagement_repository import engagement_repository
 from app.repositories.discussion_repository import discussion_repository
@@ -204,6 +209,43 @@ def create_technology(
 @router.get("/technologies", response_model=list[TechnologyOut])
 def list_technologies(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     return content_repository.list_technologies(db)
+
+
+@router.post("/technologies/classify", response_model=TaxonomyClassifyResponse)
+def classify_technology(
+    payload: TaxonomyClassifyRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Dry-run: advise whether a proposed Technology name should instead nest as a
+    Framework under an existing Technology. Creates NOTHING — the create form
+    calls this before submitting so it can offer a 'nest under X' step. When the
+    resolved parent matches an existing catalog Technology, its id is returned so
+    the UI can redirect straight into the create-Framework flow."""
+    existing = [t.name for t in content_repository.list_technologies(db)]
+    result = taxonomy_service.classify(
+        db, name=payload.name, description=payload.description or "", existing_names=existing,
+    )
+    # Resolve the advisory parent name to a real catalog Technology (isolation:
+    # taxonomy_service never touches the Technology table — the mapping lives here).
+    parent_tech_id = None
+    if result.parent_name:
+        match = next(
+            (t for t in content_repository.list_technologies(db)
+             if t.name.strip().lower() == result.parent_name.strip().lower()),
+            None,
+        )
+        parent_tech_id = match.id if match else None
+    suggest_framework = result.kind in {"framework", "library"} and result.parent_name is not None
+    return TaxonomyClassifyResponse(
+        kind=result.kind,
+        parent_name=result.parent_name,
+        parent_technology_id=parent_tech_id,
+        confidence=result.confidence,
+        reason=result.reason,
+        source=result.source,
+        suggest_framework=suggest_framework,
+    )
 
 
 @router.get("/technologies/{tech_id}", response_model=TechnologyOut)
@@ -787,6 +829,66 @@ def list_generation_runs(
         .order_by(GenerationRun.queued_at.desc())
         .all()
     )
+
+
+# --------------------------- Lesson review runs --------------------------
+@router.get("/content/{content_id}/review-runs", response_model=list[LessonReviewRunOut])
+def list_review_runs(
+    content_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """A lesson's independent quality-review history (newest first). Empty when a
+    lesson has never been reviewed (e.g. bulk generate-all, which skips review)."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    return review_repository.list_for_lesson(db, content_id)
+
+
+@router.patch(
+    "/content/{content_id}/review-runs/{run_id}",
+    response_model=LessonReviewRunOut,
+)
+def update_review_run_status(
+    content_id: UUID,
+    run_id: UUID,
+    payload: ReviewRunStatusUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Triage a review run: open → acknowledged/dismissed. Advisory only —
+    never touches the lesson's content or publish state."""
+    run = review_repository.get(db, run_id)
+    if not run or run.lesson_id != content_id:
+        raise ResourceNotFoundError("Review run not found")
+    return review_repository.update_status(db, run, payload.status)
+
+
+@router.post(
+    "/content/{content_id}/review-runs",
+    response_model=LessonReviewRunOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def trigger_review_run(
+    content_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Manually run an independent review NOW and persist it (a new history row,
+    `generation_run_id` NULL). Used for lessons that skipped review at generation
+    time, or to re-review after manual edits. Runs synchronously — one LLM call."""
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    try:
+        result = compute_review(item)
+    except ReviewUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"AI review unavailable: {exc}",
+        )
+    return review_repository.save(db, lesson_id=content_id, generation_run_id=None, result=result)
 
 
 @router.post("/content/{content_id}/publish", response_model=ContentOut)

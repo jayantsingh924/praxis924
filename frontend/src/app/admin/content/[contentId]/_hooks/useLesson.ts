@@ -11,13 +11,16 @@ import {
   ExerciseInput,
   LessonDetail,
   GenerationRun,
+  LessonReviewRun,
+  ReviewRunStatus,
 } from "../../../../../services/admin-service"
 
-export type LessonBusy = null | "generate" | "fill" | "publish" | "delete" | "revise"
+export type LessonBusy = null | "generate" | "fill" | "publish" | "delete" | "revise" | "review"
 
 export function useLesson(contentId: string) {
   const [lesson, setLesson] = useState<LessonDetail | null>(null)
   const [runs, setRuns] = useState<GenerationRun[]>([])
+  const [reviewRuns, setReviewRuns] = useState<LessonReviewRun[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<LessonBusy>(null)
@@ -25,12 +28,14 @@ export function useLesson(contentId: string) {
 
   const load = useCallback(async () => {
     try {
-      const [data, runHistory] = await Promise.all([
+      const [data, runHistory, reviewHistory] = await Promise.all([
         adminService.getContentFull(contentId),
         adminService.listRuns(contentId).catch(() => [] as GenerationRun[]),
+        adminService.listReviewRuns(contentId).catch(() => [] as LessonReviewRun[]),
       ])
       setLesson(data)
       setRuns(runHistory)
+      setReviewRuns(reviewHistory)
       setError(null)
       return data
     } catch (err) {
@@ -223,6 +228,34 @@ export function useLesson(contentId: string) {
     }
   }, [])
 
+  /** Manually run an independent quality review now (synchronous, ~seconds).
+   * Prepends the new run to the review history on success. */
+  const runReview = useCallback(async (): Promise<string | null> => {
+    setBusy("review")
+    setError(null)
+    try {
+      const run = await adminService.triggerReview(contentId)
+      setReviewRuns((prev) => [run, ...prev])
+      return "Quality review complete."
+    } catch (err) {
+      setError(extractError(err, "Could not run the quality review"))
+      return null
+    } finally {
+      setBusy(null)
+    }
+  }, [contentId])
+
+  /** Triage a review run (open → acknowledged/dismissed). */
+  const setReviewRunStatus = useCallback(async (runId: string, status: ReviewRunStatus) => {
+    setReviewRuns((prev) => prev.map((r) => (r.id === runId ? { ...r, status } : r)))
+    try {
+      await adminService.updateReviewRunStatus(contentId, runId, status)
+    } catch (err) {
+      setError(extractError(err, "Could not update review status"))
+      await load()
+    }
+  }, [contentId, load])
+
   const removeExercise = useCallback(async (exerciseId: string) => {
     setError(null)
     try {
@@ -256,6 +289,7 @@ export function useLesson(contentId: string) {
   return {
     lesson,
     runs,
+    reviewRuns,
     loading,
     error,
     busy,
@@ -269,6 +303,8 @@ export function useLesson(contentId: string) {
     saveSection,
     reviseSection,
     reviseLesson,
+    runReview,
+    setReviewRunStatus,
     addExercise,
     saveExercise,
     reviseExercise,

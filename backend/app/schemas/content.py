@@ -527,3 +527,58 @@ class GenerationRunOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# --------------------------- Lesson review runs --------------------------
+class LessonReviewRunOut(BaseModel):
+    """One independent quality review of a lesson (validators + AI review),
+    exposed to the admin Lesson Quality panel. `validator_results` and
+    `ai_review` carry the full raw payloads the panel renders (findings,
+    suggestions); the score columns are the queryable summary."""
+    id: UUID
+    lesson_id: UUID
+    generation_run_id: Optional[UUID] = None
+    overall_score: Optional[float] = None
+    accuracy_score: Optional[float] = None
+    pedagogy_score: Optional[float] = None
+    completeness_score: Optional[float] = None
+    beginner_score: Optional[float] = None
+    finding_count: int = 0
+    error_count: int = 0
+    gap_count: int = 0
+    prompt_version: str = "v1"
+    review_model: Optional[str] = None
+    review_provider: Optional[str] = None
+    validator_results: Any = None
+    ai_review: Any = None
+    review_duration_ms: Optional[int] = None
+    status: str = "open"
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class ReviewRunStatusUpdate(BaseModel):
+    """Admin triage of a whole review run."""
+    status: str = Field(..., pattern="^(open|acknowledged|dismissed)$")
+
+
+# ------------------------- Taxonomy classification -----------------------
+class TaxonomyClassifyRequest(BaseModel):
+    """Dry-run classification the create-Technology form calls before submitting."""
+    name: str = Field(..., min_length=1, max_length=120)
+    description: Optional[str] = None
+
+
+class TaxonomyClassifyResponse(BaseModel):
+    """Advisory only — never blocks creation. `suggest_framework` is true when the
+    name looks like it should nest under `parent_name` as a Framework instead of
+    being a top-level Technology."""
+    kind: str                                  # "technology" | "framework" | "library"
+    parent_name: Optional[str] = None          # resolved existing parent, when known
+    parent_technology_id: Optional[UUID] = None  # existing Technology to nest under, when matched
+    confidence: float = 0.0
+    reason: Optional[str] = None
+    source: str = "none"                       # "table" | "llm" | "none"
+    suggest_framework: bool = False

@@ -67,6 +67,13 @@ async def lifespan(app: FastAPI):
     except Exception as exc:  # pragma: no cover - never block startup on seeding
         db.rollback()  # leave the shared session usable for the next startup step
         logger.warning("Admin seeding skipped: %s", exc)
+    # Seed the curated Technology/Framework taxonomy (idempotent, two-pass).
+    try:
+        from app.services.taxonomy_service import seed_taxonomy
+        seed_taxonomy(db)
+    except Exception as exc:  # pragma: no cover - never block startup on seeding
+        db.rollback()
+        logger.warning("Taxonomy seeding skipped: %s", exc)
     # Optional: auto-seed lessons from a content-pool directory (idempotent).
     if settings.SEED_POOL_DIR and os.path.isdir(settings.SEED_POOL_DIR):
         try:

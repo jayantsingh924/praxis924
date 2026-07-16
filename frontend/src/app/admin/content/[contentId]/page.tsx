@@ -17,12 +17,14 @@ import { ChallengesSection } from "./_components/ChallengesSection"
 import { CitationsPanel } from "./_components/CitationsPanel"
 import { IssueReportsPanel } from "./_components/IssueReportsPanel"
 import { RunHistory } from "./_components/RunHistory"
+import { LessonQualityPanel } from "./_components/LessonQualityPanel"
 
 const sectionAnchor = (id: string) => `section-${id}`
 const EXERCISES_ANCHOR = "exercises"
 const CHALLENGES_ANCHOR = "challenges"
 const CITATIONS_ANCHOR = "citations"
 const ISSUE_REPORTS_ANCHOR = "issue-reports"
+const QUALITY_ANCHOR = "quality"
 
 export default function AdminLessonDetailPage() {
   const router = useRouter()
@@ -30,7 +32,7 @@ export default function AdminLessonDetailPage() {
   const contentId = params.contentId as string
 
   const lessonState = useLesson(contentId)
-  const { lesson, runs, loading, error, busy } = lessonState
+  const { lesson, runs, reviewRuns, loading, error, busy } = lessonState
   const [showSource, setShowSource] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [reviseAllOpen, setReviseAllOpen] = useState(false)
@@ -62,6 +64,7 @@ export default function AdminLessonDetailPage() {
     }))
     if (lesson.exercises.length > 0) entries.push({ id: EXERCISES_ANCHOR, label: `Exercises (${lesson.exercises.length})` })
     if (lesson.sections.length > 0) entries.push({ id: CHALLENGES_ANCHOR, label: "Coding Challenges" })
+    if (lesson.sections.length > 0) entries.push({ id: QUALITY_ANCHOR, label: "Lesson Quality" })
     if (lesson.citations.length > 0) entries.push({ id: CITATIONS_ANCHOR, label: `Sources (${lesson.citations.length})` })
     return entries
   }, [lesson])
@@ -234,6 +237,17 @@ export default function AdminLessonDetailPage() {
           {/* Coding challenges (persist-once; admin can regenerate the list or one question) */}
           {lesson.sections.length > 0 && (
             <ChallengesSection anchorId={CHALLENGES_ANCHOR} contentId={lesson.id} />
+          )}
+
+          {/* Independent quality review (validators + AI review) — advisory, never gates publish */}
+          {lesson.sections.length > 0 && (
+            <LessonQualityPanel
+              anchorId={QUALITY_ANCHOR}
+              reviewRuns={reviewRuns}
+              busy={busy === "review"}
+              onRunReview={lessonState.runReview}
+              onSetStatus={lessonState.setReviewRunStatus}
+            />
           )}
 
           {/* Source citations (RAG grounding provenance) */}
