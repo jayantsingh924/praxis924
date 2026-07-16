@@ -28,28 +28,6 @@ from app.schemas.content import (
 
 router = APIRouter()
 
-# The grounded context is re-sent on every tutor turn, so cap it to protect
-# tokens-per-minute limits (mirrors MAX_SOURCE_CHARS used during generation).
-_TUTOR_MAX_CONTEXT_CHARS = 3000
-
-
-def _lesson_context(item) -> str:
-    """Concatenate a published lesson's section content (capped) for grounding."""
-    parts = [s.content.strip() for s in sorted(item.sections, key=lambda s: s.order_index) if s.content]
-    return "\n\n".join(parts)[:_TUTOR_MAX_CONTEXT_CHARS]
-
-
-def _tutor_system_prompt(item) -> str:
-    context = _lesson_context(item)
-    return (
-        f'You are an AI tutor helping a learner understand the lesson "{item.title}"'
-        f'{f" ({item.topic})" if item.topic else ""}. '
-        "Answer using the lesson material below. If the question is outside its scope, say so "
-        "briefly and guide the learner back to the lesson. Be concise and clear, and use Markdown "
-        "with fenced code blocks where helpful.\n\n"
-        f"--- LESSON MATERIAL ---\n{context or '(no lesson content available)'}\n--- END ---"
-    )
-
 
 def _sse(gen):
     """Wrap a text-chunk generator as Server-Sent Events."""
