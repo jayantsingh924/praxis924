@@ -34,7 +34,7 @@ export default function PrivacyPage() {
         <LegalSection heading="The short version">
           <ul>
             <li>We collect what the product needs to work: your account, your progress, and the things you write.</li>
-            <li>We <strong>do not</strong> sell your data, run ads, or use advertising trackers.</li>
+            <li>We <strong>do not</strong> sell your data, run ads, or use advertising trackers. Our analytics is cookieless and anonymous — that&apos;s why there&apos;s no cookie banner.</li>
             <li>Anything you type into the AI tutor, mock interviews, or code grading is <strong>sent to third-party AI providers</strong> to produce a response.</li>
             <li>Code you submit for execution runs on a <strong>third-party code-execution service</strong>, not on our servers.</li>
             <li>You can ask us to delete your account and data at any time, and we will.</li>
@@ -59,9 +59,27 @@ export default function PrivacyPage() {
           <p><strong>Push notification subscriptions</strong>, only if you explicitly enable browser notifications.</p>
         </LegalSection>
 
+        <LegalSection heading="Analytics">
+          <p>
+            We use <strong>Plausible Analytics</strong> to see which pages get visited and roughly where
+            traffic comes from. We picked it specifically because of what it <em>doesn&apos;t</em> do:
+          </p>
+          <ul>
+            <li>It sets <strong>no cookies</strong> and uses no browser storage. That&apos;s why this site has no cookie banner — there&apos;s nothing to consent to.</li>
+            <li>It collects <strong>no personal data</strong> and doesn&apos;t build a profile of you.</li>
+            <li>It <strong>can&apos;t follow you</strong> across other websites — there is no persistent identifier.</li>
+            <li>Your full IP address is never stored; it&apos;s used transiently and discarded.</li>
+          </ul>
+          <p>
+            What it records is aggregate and anonymous: page URL, referrer, and coarse
+            country/browser/device type. We can see &quot;40 people read the Python lesson today&quot;. We
+            cannot see that <em>you</em> did.
+          </p>
+        </LegalSection>
+
         <LegalSection heading="What we deliberately don't collect">
           <ul>
-            <li><strong>No analytics or advertising trackers.</strong> There is no Google Analytics, no pixel, no ad network on this site today. If that ever changes, this page changes first.</li>
+            <li><strong>No advertising trackers.</strong> No ad network, no pixel, no retargeting, no data brokers — and no Google Analytics (see above for what we use instead, and why).</li>
             <li><strong>No payment information.</strong> There is no billing system, so there is nothing to collect.</li>
             <li><strong>No tracking cookies.</strong> Your login token is kept in your browser&apos;s <code>localStorage</code>, not in a tracking cookie, and it is only sent to our own API.</li>
           </ul>
@@ -94,6 +112,7 @@ export default function PrivacyPage() {
           <ul>
             <li><strong>Amazon Web Services</strong> — hosts the servers and database this application runs on.</li>
             <li><strong>Our email provider</strong> — delivers transactional email (verification links, password resets, replies to your contact message). Only your email address and the message content are shared.</li>
+            <li><strong>Plausible Analytics</strong> — receives anonymous, aggregate page-view data. No cookies, no personal data, no cross-site tracking (see the analytics section above).</li>
           </ul>
           <p>We do not share your data with anyone else, and we do not sell it. Ever — this isn&apos;t a business model we&apos;re holding open.</p>
         </LegalSection>

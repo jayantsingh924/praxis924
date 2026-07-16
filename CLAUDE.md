@@ -260,9 +260,13 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
   Every SEO surface (`metadataBase`, canonicals, OG image URLs, `robots.ts`, `sitemap.ts`, JSON-LD)
   reads it via `frontend/src/lib/site.ts`. `NEXT_PUBLIC_*` is inlined at **build** time, so setting it
   only at runtime leaves the bundle on the `http://localhost:3000` default — and `robots.ts` treats any
-  non-https/localhost origin as non-production and emits `Disallow: /`, i.e. **a prod deploy that forgets
-  the build ARG silently de-indexes the whole site**. It's wired through `docker-compose.yml` → frontend
-  `Dockerfile` ARG chain; a different build path must pass it explicitly.
+  non-https/localhost origin as non-production and emits `Disallow: /`, i.e. **an image built without it
+  silently de-indexes the whole site**. Crucially, **prod does NOT build on the box** — CD only `pull`s
+  from GHCR, so the value that matters is the `build-args` on ci.yml's *Build and Push Frontend Image*
+  step, fed by the **`NEXT_PUBLIC_SITE_URL` repo variable** (Settings → Secrets and variables → Actions →
+  Variables). Putting it in the server's `.env` does nothing. CI hard-fails if it's unset or non-https,
+  and CD warns if the deployed image still serves `Disallow: /`. The `docker-compose.yml` → `Dockerfile`
+  ARG chain only covers local/self-built images.
 - **`sitemap.ts` must stay `force-dynamic`.** It fetches the catalogue from the API, which is NOT
   reachable from the Docker build network — prerendering it bakes in the empty fallback (static routes,
   zero lessons) and serves that until the first ISR revalidation. Don't "optimise" it back to static.

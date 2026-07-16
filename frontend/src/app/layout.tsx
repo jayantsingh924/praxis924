@@ -8,6 +8,7 @@ import type { Metadata, Viewport } from "next"
 import { PwaRegister } from "../components/pwa-register"
 import { PwaUpdateBanner } from "../components/pwa-update-banner"
 import { OfflineQueueSync } from "../components/offline-queue-sync"
+import { Analytics } from "../components/analytics"
 import { SITE_URL, SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION, CONTACT_EMAIL } from "../lib/site"
 
 export const metadata: Metadata = {
@@ -97,6 +98,7 @@ export default function RootLayout({
         <PwaRegister />
         <PwaUpdateBanner />
         <OfflineQueueSync />
+        <Analytics />
       </body>
     </html>
   )

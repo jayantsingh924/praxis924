@@ -119,6 +119,17 @@ jobs:
               sleep 4
             done
 
+            echo "==> Verifying the deployed image is not telling crawlers to go away"
+            # NEXT_PUBLIC_SITE_URL is baked into the frontend image at build time (CI),
+            # not read from this host's .env — so the only way to know the shipped image
+            # got it is to ask the running container. A blanket "Disallow: /" means the
+            # image was built without the origin and the whole site will de-index.
+            if curl -fsS http://127.0.0.1:3000/robots.txt 2>/dev/null | grep -qE '^Disallow: /$'; then
+              echo "::warning title=robots.txt is de-indexing the site::The deployed frontend image serves a blanket 'Disallow: /', which means it was built without a valid https NEXT_PUBLIC_SITE_URL. Set the NEXT_PUBLIC_SITE_URL repository variable and re-run CI to rebuild the image."
+            else
+              echo "robots.txt allows indexing"
+            fi
+
             echo "==> Verifying host nginx has the messaging WebSocket block"
             # Nginx is host-managed and NOT deployed here — a server rebuild (or an
             # old config) silently drops the WS upgrade block and all live messaging
