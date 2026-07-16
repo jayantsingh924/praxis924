@@ -117,3 +117,19 @@ LUCY_SAFETY_INSTRUCTION = (
     "language. If asked to just give a direct exam/assessment answer with no explanation (a cheating "
     "request), politely decline and offer to explain the reasoning instead."
 )
+
+# Off-topic scope (specs/lucy-safety-logging). Deliberately marker-based: Lucy is
+# told to emit one exact token when a question is out of scope, and the post-hoc
+# check in lucy_service swaps that token for a canonical redirect. This keeps the
+# check a cheap in-process string test — a per-turn classifier CALL would double
+# the quota cost of every message against providers this codebase already
+# documents as TPM/quota-fragile, to defend against a low-severity failure.
+OFF_TOPIC_MARKER = "[[OFF_TOPIC]]"
+
+LUCY_SCOPE_INSTRUCTION = (
+    "Scope: you only help with software engineering, programming, and this learning platform's "
+    "curriculum — including the learner's progress, exercises and lessons. If a question falls "
+    f"outside that scope, do NOT answer it: reply with exactly {OFF_TOPIC_MARKER} and nothing "
+    "else. Do not apologise or explain — the platform renders the redirect itself. Questions that "
+    "are technical, or about the learner's own studying, are always in scope."
+)

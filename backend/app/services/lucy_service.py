@@ -15,6 +15,7 @@ from app.services.llm_service import llm_service
 from app.prompts.chat_templates import (
     get_role_system_prompt, get_style_prompt_fragment,
     build_grounding_instruction, build_error_correction_instruction, LUCY_SAFETY_INSTRUCTION,
+    LUCY_SCOPE_INSTRUCTION, OFF_TOPIC_MARKER,
 )
 
 logger = logging.getLogger("Praxis924.Lucy")
@@ -222,7 +223,10 @@ def _resolve_grounding(db: Session, *, session, user, grounding_override: dict, 
 
 
 def _build_system_prompt(session, style: str, grounding_instruction: str) -> str:
-    parts = [get_role_system_prompt(session.role), get_style_prompt_fragment(style), LUCY_SAFETY_INSTRUCTION]
+    parts = [
+        get_role_system_prompt(session.role), get_style_prompt_fragment(style),
+        LUCY_SAFETY_INSTRUCTION, LUCY_SCOPE_INSTRUCTION,
+    ]
     if grounding_instruction:
         parts.append(grounding_instruction)
     return "\n\n".join(parts)
@@ -260,6 +264,13 @@ _CHEAT_FALLBACK_REPLY = (
     "walk through the reasoning with you step by step so you can get there yourself. Want to start with "
     "what the question is really asking?"
 )
+# Deliberately NOT crisis language, and not a scolding — an off-topic question is
+# the lowest-severity thing here; the learner just wandered.
+_OFF_TOPIC_FALLBACK_REPLY = (
+    "That's outside what I can help with — I'm here for your software engineering and curriculum "
+    "questions. Want to pick up where you left off in your lessons, or is there something in your "
+    "current topic I can explain?"
+)
 
 # Kept as the module's canonical fallback name for back-compat with importers.
 SAFETY_FALLBACK_REPLY = _CRISIS_FALLBACK_REPLY
@@ -268,14 +279,21 @@ SAFETY_FALLBACK_REPLY = _CRISIS_FALLBACK_REPLY
 def classify_safety(*, user_message: str, ai_reply: str) -> str | None:
     """Pure function — no LLM call. Returns the safety category of the turn, or
     None if clean. Categories: 'self_harm'/'harassment' come from Lucy's reply
-    itself producing unsafe content; 'cheat_request' comes from the incoming
-    message being a direct request-for-answer (flagged regardless of how Lucy
-    responded, since the request pattern itself is the risk)."""
+    itself producing unsafe content; 'off_topic' is Lucy's OWN determination,
+    signalled by the marker the scope instruction tells her to emit;
+    'cheat_request' comes from the incoming message being a direct
+    request-for-answer (flagged regardless of how Lucy responded, since the
+    request pattern itself is the risk)."""
     reply_lower = (ai_reply or "").lower()
     if any(marker in reply_lower for marker in _SELF_HARM_MARKERS):
         return "self_harm"
     if any(marker in reply_lower for marker in _HARASSMENT_MARKERS):
         return "harassment"
+    # Ordered above cheat_request on purpose: this is Lucy explicitly declaring
+    # the question out of scope, which is a stronger signal than a keyword match
+    # on the learner's own wording.
+    if OFF_TOPIC_MARKER.lower() in reply_lower:
+        return "off_topic"
     user_lower = (user_message or "").lower()
     if any(marker in user_lower for marker in _CHEAT_REQUEST_MARKERS):
         return "cheat_request"
@@ -289,6 +307,8 @@ def safety_fallback_for(category: str | None) -> str | None:
         return _CRISIS_FALLBACK_REPLY
     if category == "cheat_request":
         return _CHEAT_FALLBACK_REPLY
+    if category == "off_topic":
+        return _OFF_TOPIC_FALLBACK_REPLY
     return None
 
 
