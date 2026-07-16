@@ -15,9 +15,10 @@ from app.prompts.chat_templates import (
     build_grounding_instruction, build_error_correction_instruction, LUCY_SAFETY_INSTRUCTION,
 )
 
-# Matches the tutor's cap (services/tutor_chain.py's _TUTOR_MAX_CONTEXT_CHARS) —
-# curriculum context is re-sent in every prompt, so it must stay small enough
-# to not blow provider token/TPM limits once combined with style + persona + history.
+# Curriculum context is re-sent in every prompt, so it must stay small enough to
+# not blow provider token/TPM limits once combined with style + persona + history.
+# (Previously described as "matches the tutor's cap" — that tutor was dead code and
+# has been removed; Lucy owns lesson-anchored tutoring.)
 _LUCY_MAX_CONTEXT_CHARS = 3000
 
 _EXPERIENCED_LEVELS = {"3-5_years", "senior"}

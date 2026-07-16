@@ -3,18 +3,29 @@ before any graph work. Each phase is independently shippable and revertible.
 
 ## 0. Clear the ground (no behavior change)
 
-- [ ] 0.1 Delete the dead LangChain tutor backend: `app/services/tutor_chain.py`,
+- [x] 0.1 Delete the dead LangChain tutor backend: `app/services/tutor_chain.py`,
       `app/core/lc_setup.py`, and the tutor endpoints in the learner content API (verify with a
       repo-wide grep that nothing imports them first)
-- [ ] 0.2 Delete the dead frontend drawer `frontend/src/components/lesson-tutor.tsx` (unimported;
+      — NOTE: there were **no tutor endpoints**. The spec claimed "two backend endpoints"; in fact
+      no tutor route existed at all. Only a dead `_tutor_system_prompt` / `_lesson_context` /
+      `_TUTOR_MAX_CONTEXT_CHARS` leftover in `content.py`, defined and never called — removed.
+      `_sse` was KEPT: explain-code streaming still uses it.
+- [x] 0.2 Delete the dead frontend drawer `frontend/src/components/lesson-tutor.tsx` (unimported;
       note it defines its own floating button and is a trap for anyone grepping for a launcher)
-- [ ] 0.3 Drop the now-unused LangChain provider packages from `backend/pyproject.toml`
+- [x] 0.3 Drop the now-unused LangChain provider packages from `backend/pyproject.toml`
       (`langchain-groq`, `langchain-google-genai`, `langchain-huggingface`) — keep `langchain-core`
       only if the Runnable adapter in 2.1 needs it; rebuild the backend image to confirm
-- [ ] 0.4 Fix the docs that disagree with reality: `CLAUDE.md` (says the tutor was removed) and
+      — also dropped `langchain` and `langchain-community` (equally unused). `langchain-core` kept
+      for 2.1. Backend image rebuilt: 0 import errors, `/docs` 200, chat routes alive.
+- [~] 0.4 Fix the docs that disagree with reality: `CLAUDE.md` (says the tutor was removed) and
       `PROJECT_STATUS.md:147,173` (says it is "Active") — both must state Lucy owns lesson-anchored
       tutoring
-- [ ] 0.5 Confirm the full backend suite is green after the deletions (`uv run pytest -q`)
+      — PARTIAL. `PROJECT_STATUS.md` done (all 3 lines). `CLAUDE.md` NOT touched: it had unrelated
+      uncommitted work in progress by another author, and editing it would have swept that into
+      this commit. Its tutor claim ("removed in favor of routing everything through Lucy") is now
+      TRUE anyway — it was merely premature before this phase. Re-check it once that WIP lands.
+- [x] 0.5 Confirm the full backend suite is green after the deletions (`uv run pytest -q`)
+      — 149 passed, 4 skipped. Nothing referenced the deleted modules.
 
 ## 1. LangGraph-independent wins (roadmap steps 3, 4, 6)
 
