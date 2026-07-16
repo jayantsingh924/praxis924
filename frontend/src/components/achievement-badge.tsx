@@ -27,21 +27,39 @@ export interface AchievementLike {
   unlocked_at?: string | null
 }
 
-export function AchievementGrid({ achievements }: { achievements: AchievementLike[] }) {
+/**
+ * `width` describes the container this grid sits in, because Tailwind 3 has no
+ * container queries here — `lg:` keys off the viewport, not the parent, so a
+ * grid that widens on big screens would still be crammed inside a narrow rail.
+ * Callers therefore declare their own context:
+ *   "narrow" — a sidebar/rail column (the /progress achievements rail)
+ *   "wide"   — a full-bleed card or panel
+ */
+export function AchievementGrid({
+  achievements,
+  width = "narrow",
+}: {
+  achievements: AchievementLike[]
+  width?: "narrow" | "wide"
+}) {
   const unlockedCount = achievements.filter((a) => a.unlocked).length
+  const cols = width === "wide" ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" : "grid-cols-2"
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-sm font-bold text-on-surface">Achievements</h2>
         <span className="text-xs font-bold text-on-surface-variant">{unlockedCount}/{achievements.length}</span>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className={`grid ${cols} gap-3`}>
         {achievements.map((a, i) => {
           const Icon = ACHIEVEMENT_ICONS[a.icon] || Star
           return (
             <div
               key={a.key}
-              style={{ animationDelay: `${i * 50}ms` }}
+              // Stagger is capped: uncapped, a full catalog trails ~50ms per badge
+              // on top of the 0.5s rise, so the last tile lands about a second
+              // late — and it replays every time this remounts in a tab panel.
+              style={{ animationDelay: `${Math.min(i, 5) * 40}ms` }}
               className={`animate-rise relative rounded-xl border p-4 text-center transition-all ${
                 a.unlocked ? "border-primary/30 bg-primary/5 lift" : "border-[#3a4a40]/20 bg-[#0f1714]/40 opacity-60"
               }`}

@@ -145,6 +145,63 @@ class ProgressRepository:
             "streak_days": self._streak(days),
         }
 
+    def leaderboard_summaries(self, db: Session, user_ids: list[UUID]) -> dict[UUID, dict]:
+        """Completion + streak for many users at once, in a fixed 4 queries no
+        matter how many ids are passed — the batched shape the leaderboard needs.
+
+        Deliberately narrower than `summary()`: no accuracy/attempt counts, since
+        the leaderboard never renders them and each would add a full scan per
+        call. Calling `summary()` in a loop instead is the N+1 this exists to kill.
+        """
+        if not user_ids:
+            return {}
+
+        total = (
+            db.query(func.count(ContentItem.id))
+            .filter(ContentItem.status == ContentStatus.published)
+            .scalar() or 0
+        )
+        completed_by_user = dict(
+            db.query(LessonProgress.user_id, func.count(LessonProgress.id))
+            .filter(LessonProgress.user_id.in_(user_ids), LessonProgress.completed.is_(True))
+            .group_by(LessonProgress.user_id)
+            .all()
+        )
+
+        # Activity days per user — same definition as summary(): any day with a
+        # completion or an attempt. Distinct in SQL so a heavy user's history
+        # doesn't come back row-by-row.
+        completion_days = (
+            db.query(LessonProgress.user_id, func.date(LessonProgress.completed_at))
+            .filter(
+                LessonProgress.user_id.in_(user_ids),
+                LessonProgress.completed.is_(True),
+                LessonProgress.completed_at.isnot(None),
+            )
+            .distinct()
+            .all()
+        )
+        attempt_days = (
+            db.query(ExerciseAttempt.user_id, func.date(ExerciseAttempt.created_at))
+            .filter(ExerciseAttempt.user_id.in_(user_ids), ExerciseAttempt.created_at.isnot(None))
+            .distinct()
+            .all()
+        )
+        days_by_user: dict[UUID, set] = {uid: set() for uid in user_ids}
+        for uid, day in [*completion_days, *attempt_days]:
+            if day and uid in days_by_user:
+                days_by_user[uid].add(day)
+
+        return {
+            uid: {
+                "lessons_completed": completed_by_user.get(uid, 0),
+                "lessons_total": total,
+                "completion_pct": round(100 * completed_by_user.get(uid, 0) / total) if total else 0,
+                "streak_days": self._streak(days_by_user[uid]),
+            }
+            for uid in user_ids
+        }
+
     def framework_progress(self, db: Session, user_id: UUID) -> list[dict]:
         """Per-framework (course) completion breakdown for a user, across published
         lessons only — one row per framework that has at least one published lesson."""

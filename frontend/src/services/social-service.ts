@@ -53,6 +53,17 @@ export interface Achievement {
   unlocked_at?: string | null
 }
 
+export interface LeaderboardEntry {
+  user: PublicUser
+  is_self: boolean
+  progress: {
+    lessons_completed: number
+    lessons_total: number
+    completion_pct: number
+    streak_days: number
+  }
+}
+
 export interface FeedItem {
   kind: "lesson_completed" | "challenge_passed"
   user: PublicUser
@@ -95,6 +106,10 @@ export const socialService = {
     apiClient.get(`/social/${userId}/progress`).then((r) => r.data),
   getAchievements: (userId: string): Promise<Achievement[]> =>
     apiClient.get(`/social/${userId}/achievements`).then((r) => r.data),
+  // Caller + everyone they follow, pre-ranked server-side. One request — don't
+  // rebuild this from listFollowing + getProgress per user (that was the N+1).
+  leaderboard: (): Promise<LeaderboardEntry[]> =>
+    apiClient.get("/social/leaderboard").then((r) => r.data),
   feed: (): Promise<FeedItem[]> =>
     apiClient.get("/social/feed").then((r) => r.data),
 }
