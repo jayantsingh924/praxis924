@@ -50,6 +50,18 @@ export function SectionCard({
   const [reviseOpen, setReviseOpen] = useState(false)
   const [instruction, setInstruction] = useState("")
 
+  // Exact AI review score + rounds are demoted behind this disclosure; the header
+  // shows only a colored dot as a triage cue (green strong / amber ok / red weak).
+  const [aiDetailsOpen, setAiDetailsOpen] = useState(false)
+  const scoreDotCls =
+    section.score == null
+      ? ""
+      : section.score >= 7.5
+        ? "bg-emerald-400"
+        : section.score >= 6
+          ? "bg-amber-400"
+          : "bg-red-400"
+
   const startEdit = () => {
     setDraft(section.content || "")
     setEditing(true)
@@ -96,9 +108,14 @@ export function SectionCard({
         </button>
         <div className="flex items-center gap-3">
           {section.score != null && (
-            <span className="text-[10px] text-on-surface-variant">
-              AI score {section.score}/10{section.rounds > 0 ? ` · ${section.rounds} round(s)` : ""}
-            </span>
+            <button
+              onClick={() => { setAiDetailsOpen((o) => !o); setCollapsed(false) }}
+              title="AI review — click for details"
+              className="flex items-center"
+              aria-label={`AI review score ${section.score} of 10`}
+            >
+              <span className={`w-2.5 h-2.5 rounded-full ${scoreDotCls}`} />
+            </button>
           )}
           {!editing && onRevise && hasContent && (
             <button
@@ -116,6 +133,14 @@ export function SectionCard({
           )}
         </div>
       </header>
+
+      {!collapsed && aiDetailsOpen && section.score != null && (
+        <div className="px-4 py-2 border-b border-[#3a4a40]/20 bg-[#141c17] text-[11px] text-on-surface-variant">
+          <span className="uppercase tracking-wider text-[10px] mr-2">AI Details</span>
+          AI review score {section.score}/10
+          {section.rounds > 0 ? ` · improved over ${section.rounds} round(s)` : " · no improvement rounds needed"}
+        </div>
+      )}
 
       {!collapsed && reviseOpen && !editing && (
         <div className="px-4 py-3 border-b border-[#3a4a40]/20 bg-[#141c17] space-y-2">

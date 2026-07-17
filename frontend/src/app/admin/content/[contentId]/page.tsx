@@ -4,13 +4,12 @@
  */
 "use client"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { useParams, useRouter } from "next/navigation"
-import { Loader2, AlertTriangle, RefreshCw, FileCode2, Wand2, X } from "lucide-react"
-import { SECTION_LABELS } from "../../../../services/admin-service"
+import { Loader2, AlertTriangle, RefreshCw, FileCode2, Wand2, X, ChevronDown } from "lucide-react"
 import { useLesson } from "./_hooks/useLesson"
 import { LessonHeader } from "./_components/LessonHeader"
-import { LessonToc, TocEntry } from "./_components/LessonToc"
+import { LessonProgress } from "./_components/LessonProgress"
 import { SectionCard } from "./_components/SectionCard"
 import { ExercisesSection } from "./_components/ExercisesSection"
 import { ChallengesSection } from "./_components/ChallengesSection"
@@ -34,6 +33,8 @@ export default function AdminLessonDetailPage() {
   const lessonState = useLesson(contentId)
   const { lesson, runs, reviewRuns, loading, error, busy } = lessonState
   const [showSource, setShowSource] = useState(false)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [additionalOpen, setAdditionalOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [reviseAllOpen, setReviseAllOpen] = useState(false)
   const [reviseAllInstruction, setReviseAllInstruction] = useState("")
@@ -55,19 +56,6 @@ export default function AdminLessonDetailPage() {
       setReviseAllOpen(false)
     }
   }
-
-  const tocEntries = useMemo<TocEntry[]>(() => {
-    if (!lesson) return []
-    const entries: TocEntry[] = lesson.sections.map((s) => ({
-      id: sectionAnchor(s.id),
-      label: SECTION_LABELS[s.section_type] || s.section_type,
-    }))
-    if (lesson.exercises.length > 0) entries.push({ id: EXERCISES_ANCHOR, label: `Exercises (${lesson.exercises.length})` })
-    if (lesson.sections.length > 0) entries.push({ id: CHALLENGES_ANCHOR, label: "Coding Challenges" })
-    if (lesson.sections.length > 0) entries.push({ id: QUALITY_ANCHOR, label: "Lesson Quality" })
-    if (lesson.citations.length > 0) entries.push({ id: CITATIONS_ANCHOR, label: `Sources (${lesson.citations.length})` })
-    return entries
-  }, [lesson])
 
   if (loading) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
   if (!lesson) return <p className="text-red-400 text-sm">{error || "Lesson not found"}</p>
@@ -127,19 +115,6 @@ export default function AdminLessonDetailPage() {
               <span>{notice}</span>
               <button onClick={() => setNotice(null)} className="shrink-0 text-emerald-300/70 hover:text-emerald-200">✕</button>
             </div>
-          )}
-
-          {/* Raw source + run history toggles */}
-          <div className="flex items-center gap-4 flex-wrap">
-            <button onClick={() => setShowSource((s) => !s)} className="inline-flex items-center gap-2 text-xs text-on-surface-variant hover:text-on-surface">
-              <FileCode2 className="w-4 h-4" /> {showSource ? "Hide" : "Show"} raw source (YAML)
-            </button>
-            <RunHistory runs={runs} />
-          </div>
-          {showSource && (
-            <pre className="p-4 bg-[#18221d] border border-[#3a4a40]/20 rounded-xl text-xs font-mono text-on-surface-variant whitespace-pre-wrap overflow-auto max-h-72">
-              {lesson.raw_content || "—"}
-            </pre>
           )}
 
           {/* Sections */}
@@ -234,9 +209,19 @@ export default function AdminLessonDetailPage() {
             />
           )}
 
-          {/* Coding challenges (persist-once; admin can regenerate the list or one question) */}
+          {/* Additional Learning — coding challenges, collapsed by default (authors
+              rarely edit them; the section lazy-loads only when expanded). */}
           {lesson.sections.length > 0 && (
-            <ChallengesSection anchorId={CHALLENGES_ANCHOR} contentId={lesson.id} />
+            <section className="space-y-4">
+              <button
+                onClick={() => setAdditionalOpen((o) => !o)}
+                className="flex items-center gap-2 text-lg font-bold text-on-surface hover:text-primary transition-colors"
+              >
+                <ChevronDown className={`w-4 h-4 transition-transform ${additionalOpen ? "" : "-rotate-90"}`} />
+                Additional Learning
+              </button>
+              {additionalOpen && <ChallengesSection anchorId={CHALLENGES_ANCHOR} contentId={lesson.id} />}
+            </section>
           )}
 
           {/* Independent quality review (validators + AI review) — advisory, never gates publish */}
@@ -255,9 +240,36 @@ export default function AdminLessonDetailPage() {
 
           {/* Learner-flagged content issues awaiting review */}
           <IssueReportsPanel anchorId={ISSUE_REPORTS_ANCHOR} contentId={lesson.id} />
+
+          {/* Advanced / Details — debugging surfaces (raw YAML + generation run
+              history), collapsed by default so the default view stays authoring-first. */}
+          <section className="space-y-3">
+            <button
+              onClick={() => setAdvancedOpen((o) => !o)}
+              className="flex items-center gap-2 text-sm font-bold text-on-surface-variant hover:text-on-surface transition-colors"
+            >
+              <ChevronDown className={`w-4 h-4 transition-transform ${advancedOpen ? "" : "-rotate-90"}`} />
+              Advanced / Details
+            </button>
+            {advancedOpen && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-4 flex-wrap">
+                  <button onClick={() => setShowSource((s) => !s)} className="inline-flex items-center gap-2 text-xs text-on-surface-variant hover:text-on-surface">
+                    <FileCode2 className="w-4 h-4" /> {showSource ? "Hide" : "Show"} raw source (YAML)
+                  </button>
+                  <RunHistory runs={runs} />
+                </div>
+                {showSource && (
+                  <pre className="p-4 bg-[#18221d] border border-[#3a4a40]/20 rounded-xl text-xs font-mono text-on-surface-variant whitespace-pre-wrap overflow-auto max-h-72">
+                    {lesson.raw_content || "—"}
+                  </pre>
+                )}
+              </div>
+            )}
+          </section>
         </div>
 
-        <LessonToc entries={tocEntries} />
+        <LessonProgress lesson={lesson} reviewRuns={reviewRuns} />
       </div>
     </div>
   )

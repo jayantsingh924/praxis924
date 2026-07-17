@@ -51,6 +51,20 @@ export function LessonHeader({
     setEditing(true)
   }
 
+  // Regenerate is destructive: it deletes every section + exercise and bumps the
+  // version. Only the "generated" state has content to lose, so confirm there; the
+  // first-time generate (pending) and the failed-state retry are not guarded.
+  const handleGenerate = () => {
+    if (
+      generated &&
+      !confirm(
+        "Regenerate this lesson? This replaces ALL sections and exercises with newly generated content and cannot be undone.",
+      )
+    )
+      return
+    onGenerate()
+  }
+
   const save = async () => {
     if (!title.trim()) return
     setSaving(true)
@@ -108,8 +122,9 @@ export function LessonHeader({
             the title — without this the cluster itself still overflows. */}
         <div className="flex items-center gap-2 flex-wrap">
           <button
-            onClick={onGenerate}
+            onClick={handleGenerate}
             disabled={busy !== null || generating}
+            title={generated ? "Regenerate — replaces all sections and exercises" : undefined}
             className="inline-flex items-center gap-2 px-4 h-10 rounded-lg bg-primary-container text-on-primary-container font-bold hover:bg-primary transition-all disabled:opacity-60"
           >
             {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : generated || failed ? <RefreshCw className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
@@ -118,11 +133,11 @@ export function LessonHeader({
           <button
             onClick={onFillGaps}
             disabled={busy !== null || generating}
-            title="Regenerate ONLY missing/empty sections & exercises — keeps existing content, saves tokens"
+            title="Only generates missing content. Existing work won't change."
             className="inline-flex items-center gap-2 px-4 h-10 rounded-lg border border-primary/30 text-on-surface hover:bg-[#1d2a23] transition-all disabled:opacity-60"
           >
             {busy === "fill" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
-            {busy === "fill" ? "Filling…" : "Fill gaps"}
+            {busy === "fill" ? "Improving…" : "Improve Missing Parts"}
           </button>
           <button
             onClick={onPublish}
