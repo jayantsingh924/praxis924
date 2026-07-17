@@ -274,6 +274,38 @@ def revise_section_content(db: Session, section_id: UUID, instruction: str) -> L
     return section
 
 
+def preview_section_revision(db: Session, section_id: UUID, instruction: str) -> dict:
+    """Compute an AI revision for one section WITHOUT persisting it — returns
+    {"current": ..., "proposed": ...} so the admin can review the diff and decide.
+    The DB is never written here; Accept persists the approved text via the normal
+    section-update path. Shares the exact revise logic of `revise_section_content`,
+    minus the write. Raises LLMUnavailableError when no provider is available."""
+    section = content_repository.get_section(db, section_id)
+    if not section:
+        raise ResourceNotFoundError("Section not found")
+    if not (section.content or "").strip():
+        raise ValidationError("Section has no content yet — generate the lesson first")
+
+    lesson = db.query(ContentItem).filter(ContentItem.id == section.lesson_id).first()
+    if not lesson:
+        raise ResourceNotFoundError("Lesson not found")
+
+    label = next(
+        (lbl for stype, lbl, _instr in SECTION_PLAN if stype == section.section_type),
+        section.section_type.value,
+    )
+    source = _build_source(db, lesson)
+    revised = llm_service.revise_section(
+        section_label=label, content=section.content, instruction=instruction,
+        title=lesson.title, topic=lesson.topic or "", source=source,
+    )
+    if revised is None:
+        raise LLMUnavailableError(
+            "The AI provider is unavailable (or no provider is configured) — no revision was produced."
+        )
+    return {"current": section.content, "proposed": revised}
+
+
 _EX_LABELS = {
     ExerciseType.mcq: "multiple-choice",
     ExerciseType.fill_blank: "fill-in-the-blank",

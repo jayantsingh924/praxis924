@@ -443,6 +443,12 @@ export const adminService = {
     apiClient
       .post(`/admin/content/sections/${sectionId}/revise`, { instruction }, { timeout: 180000 })
       .then((r) => r.data),
+  // Non-persisting: returns { current, proposed } for a diff preview; the section
+  // is NOT changed until the client persists the approved text via updateSection.
+  previewSectionRevision: (sectionId: string, instruction: string): Promise<{ current: string; proposed: string }> =>
+    apiClient
+      .post(`/admin/content/sections/${sectionId}/revise/preview`, { instruction }, { timeout: 180000 })
+      .then((r) => r.data),
   // Runs as a durable DBOS workflow — returns immediately (generation_status "generating");
   // poll listRuns/getContentFull for the outcome (result_summary on the latest run).
   reviseLesson: (contentId: string, instruction: string): Promise<ContentItem> =>
