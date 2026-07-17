@@ -115,25 +115,34 @@ before any graph work. Each phase is independently shippable and revertible.
 
 ## 3. LangGraph runtime (roadmap step 3's "future tool calls")
 
-- [ ] 3.1 Add the `langgraph` dependency
-- [ ] 3.2 Create `app/services/lucy_graph.py`: the turn as a graph over the 2.1 adapter, preserving
+- [x] 3.1 Add the `langgraph` dependency
+      — langgraph 1.2.9 (1.x stable, unlike ag-ui's 0.0.x). Pulls in no provider package.
+      FORK FOUND, NOT ANTICIPATED BY THE DESIGN: llm_service has NO tool-calling plumbing, and
+      its four providers do not share one (Groq/NVIDIA OpenAI-shaped, Gemini its own, HF varies).
+      Native tools would let a turn start on a tool-capable provider and fail over to one that
+      isn't — breaking the failover the adapter exists to protect. Resolved (user-approved) with
+      a marker+JSON tool loop that works identically on all four, matching the house pattern
+      (review_lesson / classify_technology / generate_syllabus all prompt strict JSON).
+      One call, not two: Lucy answers OR asks for a tool — a separate 'decide' call would have
+      doubled the quota cost of every message.
+- [x] 3.2 Create `app/services/lucy_graph.py`: the turn as a graph over the 2.1 adapter, preserving
       the existing contract (persist user turn → style → grounding → reply → safety guardrail →
       persist assistant turn + audit entry)
-- [ ] 3.3 Refactor `lucy_service.send_message` / the streaming path to invoke the graph; keep
+- [x] 3.3 Refactor `lucy_service.send_message` / the streaming path to invoke the graph; keep
       `lucy_service` as the single entry point every caller uses
-- [ ] 3.4 Run the graph request-scoped with in-memory state — NO checkpointer. A checkpointer would
+- [x] 3.4 Run the graph request-scoped with in-memory state — NO checkpointer. A checkpointer would
       add a fourth store of learner conversation content outside `export_lucy_data` /
       `delete_lucy_data`, i.e. a GDPR regression (design.md Decision 3)
-- [ ] 3.5 Implement `app/services/lucy_tools.py` with the four tools fixed in design.md Decision
+- [x] 3.5 Implement `app/services/lucy_tools.py` with the four tools fixed in design.md Decision
       10b — curriculum lookup, error-history query, practice-exercise fetch, progress lookup — all
       read-only and learner-scoped; no tool may mutate curriculum or progress, and a practice
       exercise is SELECTED from existing curriculum, never authored
-- [ ] 3.6 Bind the tools to the graph and wire the progress lookup into current-module inference
-- [ ] 3.7 Enforce a hard per-turn LLM call budget (config, small default): on exhaustion stop
+- [x] 3.6 Bind the tools to the graph and wire the progress lookup into current-module inference
+- [x] 3.7 Enforce a hard per-turn LLM call budget (config, small default): on exhaustion stop
       looping, return the best reply so far, and record budget exhaustion in the audit log
-- [ ] 3.8 Backend tests: simple turn takes no tool; guardrail + audit still run on every graph turn;
+- [x] 3.8 Backend tests: simple turn takes no tool; guardrail + audit still run on every graph turn;
       a learner-scoped tool cannot read another learner's data; the call budget holds
-- [ ] 3.9 Confirm GDPR export/delete still covers everything Lucy holds after the graph lands
+- [x] 3.9 Confirm GDPR export/delete still covers everything Lucy holds after the graph lands
 
 ## 4. Full 7-step error-correction protocol (roadmap step 5)
 

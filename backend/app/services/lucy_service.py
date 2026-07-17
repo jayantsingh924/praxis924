@@ -18,6 +18,8 @@ from app.prompts.chat_templates import (
     build_grounding_instruction, build_error_correction_instruction, LUCY_SAFETY_INSTRUCTION,
     LUCY_SCOPE_INSTRUCTION, OFF_TOPIC_MARKER,
 )
+from app.services.lucy_graph import append_tool_instruction, run_turn, stream_turn
+from app.services.lucy_tools import build_tools
 
 logger = logging.getLogger("Praxis924.Lucy")
 
@@ -501,11 +503,14 @@ def send_message(
     system_prompt = _build_system_prompt(session, style, grounding_instruction)
 
     try:
-        ai_content = llm_service.chat_response(
-            system_prompt=system_prompt,
-            user_message=content,
-            history_messages=history,
+        # Through the graph: one LLM call for the common no-tool answer, plus a
+        # cycle if Lucy asks for a tool. The turn's contract is unchanged —
+        # safety, audit and persistence below are exactly as before.
+        tools = build_tools(db, user)
+        messages = append_tool_instruction(
+            llm_service.build_chat_messages(system_prompt, history, content), tools,
         )
+        ai_content, tools_used = run_turn(tools, messages)
     except Exception:
         db.rollback()
         raise
@@ -531,9 +536,14 @@ def build_stream_messages(
     db: Session, *, session, user, content: str, grounding_override: dict = None, exercise_attempt_id=None,
 ) -> tuple:
     """Persist the user turn (committed immediately, matching existing streaming
-    semantics) and build the OpenAI-style messages list for `stream_chat`.
+    semantics) and build the messages list for the graph.
     Returns (user_msg, messages, style, grounding_label, resolved_exercise_attempt_id,
-    curriculum_references)."""
+    curriculum_references, tools).
+
+    `messages` already carry the tool affordance; `tools` goes straight to
+    `stream_reply_tokens`. Tools are built per turn because each is bound to THIS
+    learner and THIS session — they are not shareable and must not be cached
+    across requests (see lucy_tools)."""
     user_msg = chat_repository.add_message(db, session_id=session.id, sender="user", content=content)
 
     history = resolve_history(
@@ -548,14 +558,25 @@ def build_stream_messages(
     )
     system_prompt = _build_system_prompt(session, style, grounding_instruction)
 
-    messages = llm_service.build_chat_messages(system_prompt, history, content)
-    return user_msg, messages, style, grounding_label, resolved_attempt_id, references
+    tools = build_tools(db, user)
+    messages = append_tool_instruction(
+        llm_service.build_chat_messages(system_prompt, history, content), tools,
+    )
+    return user_msg, messages, style, grounding_label, resolved_attempt_id, references, tools
 
 
-def stream_reply_tokens(messages: list):
-    """Yield assistant text chunks for the active provider (thin passthrough,
-    kept here so callers only depend on `lucy_service`, not `llm_service` directly)."""
-    yield from llm_service.stream_chat(messages)
+def stream_reply_tokens(messages: list, tools: list = None):
+    """Yield assistant reply chunks for a streaming turn.
+
+    Runs through the graph so a streamed turn can use tools like a blocking one.
+    `tools` comes from build_stream_messages; without it this degrades to a plain
+    single-call stream (no tool affordance was added to the prompt either, so the
+    two stay consistent). Callers depend only on `lucy_service`, never on
+    `llm_service` or the graph directly."""
+    if not tools:
+        yield from llm_service.stream_chat(messages)
+        return
+    yield from stream_turn(tools, messages)
 
 
 def persist_stream_reply(
