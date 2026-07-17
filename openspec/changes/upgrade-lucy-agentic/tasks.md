@@ -146,19 +146,19 @@ before any graph work. Each phase is independently shippable and revertible.
 
 ## 4. Full 7-step error-correction protocol (roadmap step 5)
 
-- [ ] 4.1 Add a learner error-history query (ownership-scoped, like the single-attempt lookup) —
+- [x] 4.1 (landed in phase 3 as the `recent_mistakes` tool) Add a learner error-history query (ownership-scoped, like the single-attempt lookup) —
       today the query is `filter(ExerciseAttempt.id == exercise_attempt_id)`, a SINGLE attempt, so
       "connect to past errors" is architecturally impossible
-- [ ] 4.2 Add a practice-exercise retrieval/offer step (no exercise retrieval exists in the Lucy
+- [x] 4.2 (landed in phase 3 as the `find_practice_exercise` tool) Add a practice-exercise retrieval/offer step (no exercise retrieval exists in the Lucy
       path today)
-- [ ] 4.3 Extend `build_error_correction_instruction` to prompt all 7 steps — acknowledge, name the
+- [x] 4.3 Extend `build_error_correction_instruction` to prompt all 7 steps — acknowledge, name the
       error, explain, correct, anchor, connect to past errors, offer a practice exercise (only
       name/explain/correct are prompted today)
-- [ ] 4.4 Wire the error-history and practice-exercise steps into the graph as branches
-- [ ] 4.5 Keep every new learner-data read inside the untrusted-data fence — the learner's own
+- [x] 4.4 Wire the error-history and practice-exercise steps into the graph as branches
+- [x] 4.5 Keep every new learner-data read inside the untrusted-data fence — the learner's own
       submitted answer already reaches the system prompt and is fenced; past answers are the same
       class of input
-- [ ] 4.6 Backend tests: all 7 steps prompted; error history is ownership-scoped; another learner's
+- [x] 4.6 Backend tests: all 7 steps prompted; error history is ownership-scoped; another learner's
       attempts never appear; a correct-answer turn is not framed as a correction
 
 ## 5. MCP exposure and evaluation (roadmap step 2's deferred items)

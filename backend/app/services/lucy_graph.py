@@ -27,7 +27,7 @@ from langgraph.graph import END, START, StateGraph
 from typing_extensions import Annotated, TypedDict
 
 from app.core.config import settings
-from app.prompts.chat_templates import TOOL_MARKER, build_tool_instruction
+from app.prompts.chat_templates import TOOL_MARKER, build_tool_instruction, fence_untrusted
 from app.services.llm_runnable import LLMServiceRunnable, LLMUnavailable
 
 logger = logging.getLogger("Praxis924.LucyGraph")
@@ -67,15 +67,22 @@ def _budget() -> int:
 
 def _run_tool(tools, name: str, args: dict) -> str:
     """Execute one tool by name. Never raises: a broken tool must degrade the
-    answer, not fail the turn."""
+    answer, not fail the turn.
+
+    The result is FENCED before it goes back into the conversation. `recent_mistakes`
+    replays the learner's own past answers — attacker-controlled text, exactly the
+    class the system-prompt fencing already guards. A tool result is the same
+    input wearing a different hat.
+    """
     tool = next((t for t in tools if t.name == name), None)
     if tool is None:
         return f"(no such tool: {name})"
     try:
-        return json.dumps(tool.invoke(args), default=str)[:2000]
+        raw = json.dumps(tool.invoke(args), default=str)[:2000]
     except Exception as exc:
         logger.warning("Lucy tool %s failed: %s", name, exc)
         return f"(tool {name} failed)"
+    return fence_untrusted(raw)
 
 
 class TurnState(TypedDict, total=False):
