@@ -25,8 +25,8 @@ Current implementation status:
 | Core learner app | Partially complete to complete | Lesson browsing, lesson view, progress, review queue, achievements, roadmap, chat, practice, saved lessons, notes, discussions, PWA hooks exist. |
 | Admin console | Partially complete to complete | Content library, users, analytics, discussions, contributions, blog, trash, generation workflows, RAG data sources, lesson editing exist. |
 | AI lesson generation | In progress / functional | DBOS durable workflow, LLM abstraction, RAG grounding, scoring/improvement, glossary, MCQ generation, fill-gaps, revise workflows exist. |
-| Lucy AI teacher | Functional with safeguards | Custom prompt/style/grounding/error-correction/safety/audit/data export/delete flow exists. |
-| Lesson tutor | Functional but separate stack | LangChain LCEL chain streams lesson-grounded tutor answers; less integrated with Lucy auditing. |
+| Lucy AI teacher | Functional with safeguards | AG-UI event stream + LangGraph turn runtime + 4 read-only tools + 7-step error correction. Prompt/style/grounding/safety/audit/data-export-delete all present. Answer quality is unmeasured (eval deferred). See ADR 0009 and `openspec/changes/upgrade-lucy-agentic`. |
+| Lesson tutor | Removed | Was dead code (imported by nothing, no route existed) long before deletion, while this table called it functional. Lucy owns lesson-anchored tutoring via a `lesson_id`-scoped session. |
 | Database | Functional but hybrid | SQLAlchemy models plus Alembic migrations, but startup still uses `Base.metadata.create_all`. |
 | Deployment | Partially production-ready | Docker Compose, non-root images, Nginx config, Terraform skeleton, backup scripts exist. Needs real ops hardening. |
 | Testing | Moderate | Backend tests cover auth, Lucy, progress, messaging, content deletion, generation integration, social notifications, engagement, users. Frontend tests are not evident. |
@@ -46,7 +46,7 @@ Experimental or not fully hardened:
 
 - AI output quality and automated review beyond section score loops.
 - Multi-provider LLM failover behavior under real quota pressure.
-- LangChain tutor path vs custom Lucy path consistency.
+- ~~LangChain tutor path vs custom Lucy path consistency.~~ Resolved: the tutor is deleted, and native LangChain provider classes are now banned outside `llm_service.py` with a CI-enforced AST guard (ADR 0009).
 - PWA offline write queue and push notifications, which exist but need field validation on real devices.
 - Direct messaging and push features are newly added in the worktree and should be tested under multi-user conditions.
 - Content versioning is numeric only; full editorial/version history is not implemented.
@@ -110,7 +110,7 @@ FastAPI backend under /api/v1
 | Backend API | `backend/app/api/v1`, FastAPI | Authenticated REST/SSE/WebSocket API grouped by product module. |
 | Backend domain services | `backend/app/services` | AI orchestration, generation, data-source indexing, messaging, push, code execution, achievements, progress workflows. |
 | Persistence | `backend/app/models`, `backend/app/repositories`, Postgres | Relational data, vector embeddings, progress, content, messaging, audit logs. |
-| AI layer | `llm_service.py`, `lucy_service.py`, `tutor_chain.py`, `prompts/*` | Lesson generation, curriculum generation, Lucy chat, grading, interviews, roadmaps, metadata extraction. |
+| AI layer | `llm_service.py`, `llm_runnable.py`, `lucy_service.py`, `lucy_graph.py`, `lucy_tools.py`, `prompts/*` | Lesson generation, curriculum generation, Lucy chat (LangGraph turn + 4 tools), grading, interviews, roadmaps, metadata extraction. |
 | Durable workflow | DBOS in `generation_workflow.py` and `streak_reminder_workflow.py` | Crash-resumable generation and scheduled push reminders. |
 | Redis | `settings.REDIS_URL` | LLM response cache and real-time messaging pub/sub. |
 | Deployment | Docker Compose, Nginx docs, Terraform skeleton | Local/prod topology, reverse proxy, EC2/EBS/S3 plan. |
@@ -193,8 +193,8 @@ Docker Compose:
 | DBOS | Durable workflows | Crash-resumable generation steps and scheduled jobs. | `generation_workflow.py`, `streak_reminder_workflow.py` | Celery/RQ/Temporal/Arq. |
 | Pydantic Settings | Config | Environment-driven settings with production safety validation. | `backend/app/core/config.py` | Dynaconf, environs. |
 | python-jose + bcrypt | Auth | JWT creation/validation and password hashing. | `core/security.py`, `api/deps.py` | Authlib, PyJWT, Argon2. |
-| LangChain | Lesson tutor path | LCEL chain for streaming lesson-grounded tutor. | `tutor_chain.py`, `lc_setup.py` | Use existing custom `llm_service` for all AI. |
-| Groq/NVIDIA/Gemini/HF | LLM providers | Text generation, grading, curriculum, chat. | `llm_service.py`, `lc_setup.py` | OpenAI, Anthropic, self-hosted models. |
+| LangChain / LangGraph | Lucy's turn runtime | Graph for the tool cycle (call -> observe -> decide). Reaches the LLM ONLY via `llm_runnable.py`; native provider classes are banned and CI enforces it (ADR 0009). | `llm_runnable.py`, `lucy_graph.py`, `lucy_tools.py` | Hand-rolled tool loop — revisit if the tools/7-step protocol are ever descoped. |
+| Groq/NVIDIA/Gemini/HF | LLM providers | Text generation, grading, curriculum, chat. Reached ONLY through `LLMService._chat` (per-call failover + cooldowns + Redis cache). | `llm_service.py` | OpenAI, Anthropic, self-hosted models. |
 | Hugging Face embeddings | RAG embeddings | Feature extraction for `ContentChunk.embedding`. | `embeddings.py` | OpenAI embeddings, local sentence-transformers. |
 | Wandbox/Piston | Code execution | Remote sandbox for Python execution. | `code_runner.py` | Judge0, custom sandbox, Docker firecracker. |
 | PyWebPush | Push notifications | Web Push delivery. | `push_service.py`, `push.py` | Firebase Cloud Messaging. |
@@ -216,7 +216,7 @@ Docker Compose:
 | --- | --- | --- | --- |
 | `/backend` | FastAPI application, migrations, Docker image. | `pyproject.toml`, `app/main.py`, `Dockerfile`, `migrations/` | Serves `/api/v1`, talks to Postgres/Redis/LLMs. |
 | `/backend/app/api/v1` | HTTP/WebSocket route modules. | `admin.py`, `content.py`, `chat.py`, `auth.py`, `messaging.py` | Depends on schemas, repositories, services, auth deps. |
-| `/backend/app/core` | Cross-cutting backend plumbing. | `config.py`, `database.py`, `security.py`, `exceptions.py`, `lc_setup.py` | Used by every API/service/model layer. |
+| `/backend/app/core` | Cross-cutting backend plumbing. | `config.py`, `database.py`, `security.py`, `exceptions.py` | Used by every API/service/model layer. |
 | `/backend/app/models` | SQLAlchemy model definitions. | `content.py`, `user.py`, `progress.py`, `messaging.py`, `engagement.py` | Mapped to Postgres tables and migrations. |
 | `/backend/app/repositories` | Database access abstractions. | `content_repository.py`, `user_repository.py`, `progress_repository.py` | Called by API/service modules. |
 | `/backend/app/schemas` | Pydantic request/response schemas. | `content.py`, `chat.py`, `user.py`, `messaging.py` | API serialization boundary. |
@@ -348,16 +348,18 @@ The workflow writes `GenerationRun` rows and mirrors state on `ContentItem.gener
 - Persists messages and audit logs.
 - Supports self-service export and deletion of Lucy data.
 
-### Lesson Tutor
+### Lesson Tutor — REMOVED
 
-`tutor_chain.py` is separate from Lucy:
+There is no separate lesson tutor. `tutor_chain.py`, `core/lc_setup.py` and
+`components/lesson-tutor.tsx` were deleted; they were imported by nothing and **no tutor route ever
+existed**, while this section, `specs/tutor` and `CLAUDE.md` all described it differently. Lucy owns
+lesson-anchored tutoring: open `/chat?lesson_id=...` and `lucy_service.build_grounding_context` folds
+that lesson's sections into her system prompt — with the safety, audit, cache and failover behaviour
+the separate path never had.
 
-- Builds a LangChain LCEL chain from system prompt, history, and user query.
-- Grounds the tutor in the lesson's generated sections.
-- Streams SSE chunks as `data: {"t": "..."}` and ends with `[DONE]`.
-- Uses `core/lc_setup.py` provider singleton.
-
-This path is simpler but has less product-specific safety/audit behavior than Lucy.
+Its provider singleton bound ONE provider at build time and silently lost `LLMService`'s per-call
+failover. That anti-pattern is now banned outright and CI enforces it — see
+[ADR 0009](docs/decisions/0009-langgraph-over-a-runnable-never-native-providers.md).
 
 ### Background Jobs
 

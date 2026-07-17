@@ -28,7 +28,6 @@ Praxis924/
 |   |   |   |-- exceptions.py
 |   |   |   |-- seed.py            # auto-seed admin/demo + optional content pool
 |   |   |   |-- dbos_instance.py   # DBOS durable-workflow runtime
-|   |   |   |-- lc_setup.py        # LangChain provider/model setup
 |   |   |   `-- utils.py
 |   |   |-- models/
 |   |   |   |-- user.py
@@ -51,7 +50,10 @@ Praxis924/
 |   |   |   |-- content_ingestion.py    # JSON -> YAML ingest
 |   |   |   |-- pool_service.py         # content-pool export/import/scan
 |   |   |   |-- devpedia_service.py     # DevPedia-format pool interop
-|   |   |   `-- tutor_chain.py          # LangChain LCEL tutor chain (call_tutor, stream_tutor_sse)
+|   |   |   |-- llm_runnable.py           # THE only LangChain->LLM path: Runnable over LLMService (ADR 0009)
+|   |   |   |-- lucy_graph.py             # Lucy's LangGraph turn: tool cycle + per-turn call budget
+|   |   |   |-- lucy_tools.py             # Lucy's 4 read-only, learner-scoped tools
+|   |   |   `-- lucy_usage.py             # per-learner daily limits (Redis, fail-open)
 |   |   |-- prompts/
 |   |   |   `-- chat_templates.py
 |   |   |-- scripts/               # export_pool, import_pool, validate_pool, ingest_python_topics
@@ -96,7 +98,7 @@ Praxis924/
 |   |   |   |-- layout.tsx
 |   |   |   `-- page.tsx
 |   |   |-- services/                       # api-client, auth, admin, content, progress, roadmap, chat, contribution, stream (SSE)
-|   |   |-- components/                     # markdown, lesson-tutor, lesson-chapters, badges, guest-wall, instagram-share
+|   |   |-- components/                     # markdown, lucy-launcher, lesson-chapters, badges, guest-wall, instagram-share
 |   |   `-- store/                          # use-auth-store, use-ui-store (Zustand)
 |   |-- Dockerfile
 |   |-- package.json
