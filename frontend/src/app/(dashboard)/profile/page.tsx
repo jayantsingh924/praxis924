@@ -31,9 +31,8 @@ const EXPERIENCE_LABELS: Record<string, string> = {
 export default function ProfilePage() {
   const router = useRouter()
   const token = useAuthStore((s) => s.token)
-  const refreshToken = useAuthStore((s) => s.refreshToken)
   const user = useAuthStore((s) => s.user)
-  const setAuth = useAuthStore((s) => s.setAuth)
+  const setUser = useAuthStore((s) => s.setUser)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [fullName, setFullName] = useState(user?.full_name || "")
@@ -100,9 +99,10 @@ export default function ProfilePage() {
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => { setHydrated(true) }, [])
 
-  const apply = (updated: any) => {
-    if (token && refreshToken) setAuth(token, refreshToken, updated)
-  }
+  // Callers run after an await; `epoch` is theirs from before it, so a logout
+  // mid-save drops the write. A token rotated by the refresh interceptor in the
+  // meantime is irrelevant here — setUser touches the profile only.
+  const apply = (updated: any, epoch: number) => setUser(updated, epoch)
 
   // Auth comes from localStorage synchronously — without the mounted gate the
   // server renders GuestWall while a logged-in client's first paint renders the
@@ -131,13 +131,14 @@ export default function ProfilePage() {
     setSaving(true)
     setError(null)
     setSaved(false)
+    const epoch = useAuthStore.getState().authEpoch
     try {
       const updated = await authService.updateProfile({
         full_name: fullName.trim() || user?.full_name,
         phone: phone.trim() || undefined,
         email: emailDirty ? email.trim() : undefined,
       })
-      apply(updated)
+      apply(updated, epoch)
       setSaved(true)
       // The backend already sent a fresh verification link to the new address —
       // reflect that immediately instead of making them click "Send" again.
@@ -157,9 +158,10 @@ export default function ProfilePage() {
     if (!file) return
     setAvatarError(null)
     setUploadingAvatar(true)
+    const epoch = useAuthStore.getState().authEpoch
     try {
       const updated = await authService.uploadAvatar(file)
-      apply(updated)
+      apply(updated, epoch)
     } catch (err: any) {
       const detail = err.response?.data?.error?.message ?? err.response?.data?.detail
       setAvatarError(typeof detail === "string" ? detail : "Failed to upload photo.")

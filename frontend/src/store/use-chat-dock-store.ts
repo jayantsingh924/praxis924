@@ -55,6 +55,15 @@ interface ChatDockState {
   profileUserId: string | null
   openProfile: (userId: string) => void
   closeProfile: () => void
+
+  /**
+   * Drops every piece of per-user state. Called by the auth store's clearAuth:
+   * both logout paths are SPA navigations, so this module's state survives them
+   * — without this, the next user to sign in on the same browser sees the
+   * previous one's open conversation header and any undismissed toasts.
+   * `socket` is left alone: the provider owns it and tears it down on token loss.
+   */
+  reset: () => void
 }
 
 export const useChatDockStore = create<ChatDockState>((set) => ({
@@ -78,4 +87,13 @@ export const useChatDockStore = create<ChatDockState>((set) => ({
   profileUserId: null,
   openProfile: (userId) => set({ profileUserId: userId }),
   closeProfile: () => set({ profileUserId: null }),
+
+  reset: () =>
+    set({
+      activeConversation: null,
+      viewingConversationId: null,
+      toasts: [],
+      profileUserId: null,
+      unreadSignal: 0,
+    }),
 }))

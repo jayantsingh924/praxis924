@@ -20,8 +20,7 @@ function humanize(slug: string): string {
 export function TrackReselectModal() {
   const user = useAuthStore((s) => s.user)
   const token = useAuthStore((s) => s.token)
-  const setAuth = useAuthStore((s) => s.setAuth)
-  const refreshToken = useAuthStore((s) => s.refreshToken)
+  const setUser = useAuthStore((s) => s.setUser)
 
   const [technologies, setTechnologies] = useState<Technology[] | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
@@ -41,9 +40,10 @@ export function TrackReselectModal() {
     if (!token || saving) return
     setSaving(slug)
     setError(null)
+    const epoch = useAuthStore.getState().authEpoch
     try {
       const updated = await authService.updateProfile({ learning_track: slug })
-      setAuth(token, refreshToken || "", updated)
+      setUser(updated, epoch)
       // Rebuild the roadmap now, from the new track's real lessons — otherwise
       // the learner would keep seeing whatever was cached for the old/deleted
       // track until they separately found the Roadmap page's Regenerate button.

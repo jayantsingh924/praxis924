@@ -30,9 +30,8 @@ const fmtMins = (m: number) => (m >= 60 ? `~${Math.round(m / 60)}h` : `~${m}m`)
 export default function RoadmapPage() {
   const router = useRouter()
   const token = useAuthStore((s) => s.token)
-  const refreshToken = useAuthStore((s) => s.refreshToken)
   const user = useAuthStore((s) => s.user)
-  const setAuth = useAuthStore((s) => s.setAuth)
+  const setUser = useAuthStore((s) => s.setUser)
 
   const [openWeeks, setOpenWeeks] = useState<Record<string, boolean>>({})
   const [weeks, setWeeks] = useState<Week[]>([])
@@ -111,13 +110,14 @@ export default function RoadmapPage() {
   const confirmCustomize = async () => {
     setSaving(true)
     setError(null)
+    const epoch = useAuthStore.getState().authEpoch
     try {
       const updated = await authService.updateProfile({
         goal: mGoal,
         learning_track: mTrack,
         target_timeline_weeks: mWeeks,
       })
-      if (token && refreshToken) setAuth(token, refreshToken, updated)
+      setUser(updated, epoch)
       applyWeeks(await roadmapService.generate())
       setShowModal(false)
     } catch {

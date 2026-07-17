@@ -15,8 +15,7 @@ function VerifyEmailInner() {
   const params = useSearchParams()
   const token = params.get("token")
   const authToken = useAuthStore((s) => s.token)
-  const refreshToken = useAuthStore((s) => s.refreshToken)
-  const setAuth = useAuthStore((s) => s.setAuth)
+  const setUser = useAuthStore((s) => s.setUser)
 
   const [status, setStatus] = useState<"pending" | "success" | "error">("pending")
   const [message, setMessage] = useState("")
@@ -32,9 +31,10 @@ function VerifyEmailInner() {
       setMessage("Please sign in first, then open this link again.")
       return
     }
+    const epoch = useAuthStore.getState().authEpoch
     authService.confirmEmailVerification(token)
       .then((updated) => {
-        if (authToken && refreshToken) setAuth(authToken, refreshToken, updated)
+        setUser(updated, epoch)
         setStatus("success")
       })
       .catch((err) => {
