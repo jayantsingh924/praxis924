@@ -8,6 +8,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Plus, Send, MessageSquare, Sparkles, GraduationCap, Trash2, Check, Copy, BookOpen, Menu, X, Download, ShieldAlert } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
+import { useUIStore } from "../../../store/use-ui-store"
 import { chatService } from "../../../services/chat-service"
 import { contentService } from "../../../services/content-service"
 import {
@@ -96,6 +97,7 @@ function ChatPageContent() {
   const searchParams = useSearchParams()
   const token = useAuthStore((s) => s.token)
   const user = useAuthStore((s) => s.user)
+  const setMobileImmersive = useUIStore((s) => s.setMobileImmersive)
 
   // Auth is read from localStorage synchronously, so branching the render on
   // `token` without this gate hydration-mismatches (server = guest, client's
@@ -183,6 +185,27 @@ function ChatPageContent() {
   useEffect(() => {
     if (activeId) inputRef.current?.focus()
   }, [activeId])
+
+  // An open conversation owns the phone screen — same rule as /messages: the
+  // bottom nav hides so it can't sit under the composer, and the mobile top bar
+  // (Conversations / New chat) is the way back out.
+  useEffect(() => {
+    setMobileImmersive(!!activeId)
+    return () => setMobileImmersive(false)
+  }, [activeId, setMobileImmersive])
+
+  // Auto-grow the composer. `rows={1}` is only a starting height — a textarea
+  // does NOT grow on its own, so without this the box stayed one line tall and
+  // everything past the first line scrolled inside it, dragging the caret out of
+  // view as you typed. Height is re-measured from scrollHeight on every change
+  // (reset to "auto" first, or it can only ever ratchet upwards); max-h-32 caps
+  // it and the overflow flips to scrolling past that point.
+  useEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = "auto"
+    el.style.height = `${el.scrollHeight}px`
+  }, [input])
 
   useEffect(() => { activeIdRef.current = activeId }, [activeId])
 
@@ -433,11 +456,11 @@ function ChatPageContent() {
   return (
     // Height budget (same math as /messages): mobile = 100dvh − h-14 header
     // (3.5rem) − h-16 bottom nav (4rem) − 0.5rem slack = −8rem; desktop has no
-    // bottom nav → −3.5rem. dvh (not vh) so the box shrinks when the mobile
-    // keyboard opens instead of pushing the composer off-screen; the old
-    // `100vh-80px` ignored the header and buried ~40px of the composer under
-    // the fixed bottom nav.
-    <div className="flex h-[calc(100dvh-8rem)] md:h-[calc(100dvh-3.5rem)] -mx-4 -my-4 md:-mx-6 md:-my-6 bg-[#0f1714] overflow-hidden">
+    // bottom nav → −3.5rem. An open conversation hides the bottom nav
+    // (mobileImmersive), so it gets the desktop budget on mobile too. dvh, not
+    // vh: vh is the toolbars-retracted height on iOS Safari, which buries the
+    // composer under the toolbar.
+    <div className={`flex ${activeId ? "h-[calc(100dvh-3.5rem)]" : "h-[calc(100dvh-8rem)]"} md:h-[calc(100dvh-3.5rem)] -mx-4 -my-4 md:-mx-6 md:-my-6 bg-[#0f1714] overflow-hidden`}>
       {/* Sessions sidebar (desktop) */}
       <section className="hidden md:flex w-72 border-r border-[#3a4a40]/10 flex-col bg-[#0a100d] shrink-0">
         {renderSessionList(false)}
@@ -466,7 +489,7 @@ function ChatPageContent() {
       {/* Conversation */}
       <section className="flex-1 flex flex-col min-w-0">
         {/* Mobile top bar: open sessions drawer */}
-        <div className="md:hidden flex items-center justify-between px-3 py-2.5 border-b border-[#3a4a40]/10 bg-[#0a100d]">
+        <div className="md:hidden shrink-0 flex items-center justify-between px-3 py-2.5 border-b border-[#3a4a40]/10 bg-[#0a100d]">
           <button
             onClick={() => setMobileSessionsOpen(true)}
             className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
@@ -483,7 +506,10 @@ function ChatPageContent() {
           </button>
         </div>
         {!activeId ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-8">
+          // overflow-y-auto, not just flex-1: the outer container is
+          // overflow-hidden, so on a short phone the last starter was clipped
+          // with no way to scroll to it.
+          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center text-center p-8">
             <Sparkles className="w-10 h-10 text-primary mb-3" />
             <h3 className="font-bold text-on-surface text-lg">Lucy AI Teacher</h3>
             <p className="text-sm mt-1 max-w-md text-on-surface-variant">
@@ -603,7 +629,7 @@ function ChatPageContent() {
                 </button>
               </div>
             )}
-            <form onSubmit={onSubmit} className="p-4 border-t border-[#3a4a40]/10 bg-[#0a100d] flex gap-2 items-end">
+            <form onSubmit={onSubmit} className="shrink-0 p-4 border-t border-[#3a4a40]/10 bg-[#0a100d] flex gap-2 items-end">
               <textarea
                 ref={inputRef}
                 value={input}
@@ -611,7 +637,7 @@ function ChatPageContent() {
                 onKeyDown={onKeyDown}
                 rows={1}
                 placeholder="Ask Lucy…  (Enter to send, Shift+Enter for newline)"
-                className="flex-1 resize-none max-h-32 rounded-lg border border-[#3a4a40]/30 bg-[#0f1714] px-4 py-3 text-sm text-on-surface placeholder-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="flex-1 resize-none overflow-y-auto max-h-32 rounded-lg border border-[#3a4a40]/30 bg-[#0f1714] px-4 py-3 text-sm text-on-surface placeholder-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
               <button
                 type="submit"

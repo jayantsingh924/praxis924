@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
+import { activityService } from "../../services/activity-service"
 import { BrandLogo } from "../../components/brand-logo"
 import { NotificationBell } from "../../components/notification-bell"
 import { MessagingLiveProvider } from "../../components/messaging-live-provider"
@@ -52,7 +53,7 @@ function pageTitle(pathname: string | null): string {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
-  const { token, user, refreshToken, setAuth, clearAuth } = useAuthStore()
+  const { token, user, sessionId, setUser, clearAuth } = useAuthStore()
   const [status, setStatus] = useState<"checking" | "ok" | "denied">("checking")
   const [moreOpen, setMoreOpen] = useState(false)
 
@@ -67,10 +68,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       }
       let role = user?.role
       if (!role) {
+        const epoch = useAuthStore.getState().authEpoch
         try {
           const profile = await authService.getProfile()
           if (active && profile) {
-            setAuth(token, refreshToken || "", profile)
+            setUser(profile, epoch)
             role = profile.role
           }
         } catch {
@@ -89,6 +91,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [])
 
   const handleLogout = () => {
+    // Same teardown order as the learner layout: token passed explicitly because
+    // clearAuth() nulls it before axios's interceptor runs.
+    if (sessionId) activityService.endSession(sessionId, token)
     clearAuth()
     router.replace("/login")
   }

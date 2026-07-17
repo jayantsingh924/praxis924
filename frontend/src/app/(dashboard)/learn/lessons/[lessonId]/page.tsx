@@ -138,6 +138,17 @@ export default function LessonViewerPage() {
   const params = useParams()
   const lessonId = params.lessonId as string
   const token = useAuthStore((s) => s.token)
+
+  // Auth comes out of localStorage synchronously, so the server renders this
+  // toolbar as a guest while the client's very first paint already has the
+  // engagement bar / Ask Lucy / Notes — a hydration mismatch (React #418) that
+  // makes React throw away and re-render the subtree. Gating every token branch
+  // behind `mounted` keeps the first paint identical on both sides; the real
+  // controls appear a tick later as an ordinary update. Same pattern as the
+  // dashboard layout.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
+  const isAuthed = mounted && !!token
   const [lesson, setLesson] = useState<LearnerLesson | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -326,25 +337,35 @@ export default function LessonViewerPage() {
               app header at all → top-0 everywhere. */}
           <div className={`sticky ${focusMode ? "top-0" : "top-14 lg:top-0"} z-20 -mt-1 pt-1 bg-[#0f1714]/85 backdrop-blur-md`}>
             <ReadingProgressBar containerRef={readRef} articleRef={articleRef} />
-            {/* flex-nowrap + overflow-x-auto: on narrow phones the two control
-                groups don't fit one row — scroll horizontally instead of
-                clipping or wrapping mid-toolbar. */}
-            <div className="flex items-center justify-between gap-2 py-3 overflow-x-auto flex-nowrap">
+            {/* The two groups both used to be shrink-0 inside an overflow-x-auto
+                row: at 412px they intrinsically needed ~391px against ~348px of
+                space, so the right-hand icons (share, fullscreen) were simply
+                scrolled off the edge of a strip with no visible scrollbar —
+                unreachable, which reads as "the icons don't work". Now the row
+                wraps instead of scrolling, the labels that cost the most width
+                drop away on phones, and the tap targets meet 44px. */}
+            <div className="flex items-center justify-between gap-2 py-3 flex-wrap">
               <div className="flex items-center gap-1.5 shrink-0">
-                <button onClick={() => router.back()} className="inline-flex items-center gap-1 text-sm text-on-surface-variant hover:text-on-surface transition-colors shrink-0">
-                  <ArrowLeft className="w-4 h-4" /> Back
+                <button
+                  onClick={() => router.back()}
+                  aria-label="Back"
+                  className="inline-flex items-center justify-center gap-1 min-h-11 px-2 -ml-2 text-sm text-on-surface-variant hover:text-on-surface transition-colors shrink-0"
+                >
+                  <ArrowLeft className="w-4 h-4" /> <span className="hidden sm:inline">Back</span>
                 </button>
                 {/* Chapters: drawer on mobile, rail toggle on desktop */}
                 <button
                   onClick={() => setMobileChapters(true)}
                   title="Chapters"
-                  className="lg:hidden inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
+                  aria-label="Chapters"
+                  className="lg:hidden inline-flex items-center justify-center gap-1.5 text-xs min-w-11 min-h-11 px-2.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
                 >
-                  <BookText className="w-4 h-4" /> Chapters
+                  <BookText className="w-4 h-4" /> <span className="hidden sm:inline">Chapters</span>
                 </button>
                 <button
                   onClick={() => setShowChapters((v) => !v)}
                   title={showChapters ? "Hide chapters" : "Show chapters"}
+                  aria-label={showChapters ? "Hide chapters" : "Show chapters"}
                   className="hidden lg:inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
                 >
                   {showChapters ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
@@ -352,8 +373,8 @@ export default function LessonViewerPage() {
                 </button>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                {!focusMode && token && <LessonEngagementBar lessonId={lessonId} />}
-                {!focusMode && token && (
+                {!focusMode && isAuthed && <LessonEngagementBar lessonId={lessonId} />}
+                {!focusMode && isAuthed && (
                   <a
                     href={`/chat?lesson_id=${lessonId}`}
                     title="Ask Lucy about this lesson"
@@ -362,18 +383,20 @@ export default function LessonViewerPage() {
                     <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">Ask Lucy</span>
                   </a>
                 )}
-                {!focusMode && token && <LessonNotes lessonId={lessonId} />}
+                {!focusMode && isAuthed && <LessonNotes lessonId={lessonId} />}
                 <button
                   onClick={() => setSharing(true)}
                   title="Share as an Instagram carousel"
-                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
+                  aria-label="Share as an Instagram carousel"
+                  className="inline-flex items-center justify-center w-11 h-11 md:w-8 md:h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
                 >
                   <Share2 className="w-4 h-4" />
                 </button>
                 <button
                   onClick={focusMode ? exitFocus : enterFocus}
                   title={focusMode ? "Exit fullscreen" : "Fullscreen reading"}
-                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
+                  aria-label={focusMode ? "Exit fullscreen" : "Fullscreen reading"}
+                  className="inline-flex items-center justify-center w-11 h-11 md:w-8 md:h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
                 >
                   {focusMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
                 </button>
@@ -404,7 +427,7 @@ export default function LessonViewerPage() {
                       <span className="h-5 w-1 rounded-full bg-gradient-to-b from-[#10e0a0] to-[#10c98c]" />
                       {SECTION_LABELS[s.section_type] || s.section_type}
                     </h2>
-                    {!focusMode && token && (
+                    {!focusMode && isAuthed && (
                       <button
                         onClick={() => setSuggestSectionId(s.id)}
                         title="Suggest an edit to this section"
@@ -429,7 +452,15 @@ export default function LessonViewerPage() {
               ))}
             </div>
 
-            {/* Previous/Next chapter nav — same order as the chapters rail (basics→advanced, order_index) */}
+            {/* Practice — opens the focused full-screen workspace (quiz + Monaco + AI grader) */}
+            {!focusMode && (
+              <PracticeCallout lessonId={lessonId} exerciseCount={exerciseCount} loggedIn={isAuthed} />
+            )}
+
+            {/* Previous/Next chapter nav — same order as the chapters rail (basics→advanced,
+                order_index). Deliberately BELOW the practice callout: moving on to the next
+                chapter is the step after practising this one, so the callout shouldn't sit
+                past the control that takes you away from the lesson. */}
             {!focusMode && (prevChapter || nextChapter) && (
               <div className="flex items-stretch gap-3 border-t border-[#3a4a40]/20 pt-6">
                 {prevChapter ? (
@@ -455,11 +486,6 @@ export default function LessonViewerPage() {
               </div>
             )}
 
-            {/* Practice — opens the focused full-screen workspace (quiz + Monaco + AI grader) */}
-            {!focusMode && (
-              <PracticeCallout lessonId={lessonId} exerciseCount={exerciseCount} loggedIn={!!token} />
-            )}
-
             {/* Sources — RAG citations, shown as a closing reference section */}
             {!focusMode && citationCount > 0 && (
               <section className="bg-[#18221d] border border-[#3a4a40]/20 rounded-2xl p-6">
@@ -478,7 +504,7 @@ export default function LessonViewerPage() {
 
             {/* Discussion — reading is open to anyone viewing the published lesson;
                 posting/replying/reporting require login. */}
-            {!focusMode && <LessonDiscussion lessonId={lessonId} canPost={!!token} />}
+            {!focusMode && <LessonDiscussion lessonId={lessonId} canPost={isAuthed} />}
           </div>
         </div>
       </div>

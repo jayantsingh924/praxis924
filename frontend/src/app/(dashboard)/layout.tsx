@@ -26,7 +26,7 @@ import { BrandLogo } from "../../components/brand-logo"
 import { TrackReselectModal } from "../../components/track-reselect-modal"
 import { MessagingLiveProvider } from "../../components/messaging-live-provider"
 import { MessageToaster } from "../../components/message-toaster"
-import { MessagesNavBadge } from "../../components/messages-nav-badge"
+import { MessagesNavBadge, useUnreadCount } from "../../components/messages-nav-badge"
 import { ProfileSidePanel } from "../../components/profile-side-panel"
 import { ChatDock } from "../../components/chat-dock"
 import { LucyLauncher } from "../../components/lucy-launcher"
@@ -45,9 +45,12 @@ const SIDEBAR_ITEMS = [
   { label: "Roadmap", href: "/roadmap", icon: Map },
 ]
 
+// Messages sits dead centre — it's the most-tapped slot and the easiest to reach
+// with a thumb. The header's Messages icon is desktop-only for the same reason.
 const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: LayoutDashboard },
   { label: "Lucy", href: "/chat", icon: Sparkles },
+  { label: "Messages", href: "/messages", icon: MessageCircle },
   { label: "Search", href: "/search", icon: Search },
   { label: "Roadmap", href: "/roadmap", icon: Map },
 ]
@@ -81,15 +84,16 @@ export default function DashboardLayout({
   const router = useRouter()
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
-  const refreshTokenValue = useAuthStore((state) => state.refreshToken)
   const sessionId = useAuthStore((state) => state.sessionId)
   const clearAuth = useAuthStore((state) => state.clearAuth)
-  const setAuth = useAuthStore((state) => state.setAuth)
+  const setUser = useAuthStore((state) => state.setUser)
   const role = user?.role
 
   const collapsed = useUIStore((state) => state.sidebarCollapsed)
   const toggleSidebar = useUIStore((state) => state.toggleSidebar)
   const focusMode = useUIStore((state) => state.focusMode)
+  const mobileImmersive = useUIStore((state) => state.mobileImmersive)
+  const unreadCount = useUnreadCount()
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const accountMenuRef = useRef<HTMLDivElement>(null)
 
@@ -148,14 +152,17 @@ export default function DashboardLayout({
   // cheap — this is a single GET, not a poll.
   useEffect(() => {
     if (!token) return
+    const epoch = useAuthStore.getState().authEpoch
     authService.getProfile().then((profile) => {
-      if (profile) setAuth(token, refreshTokenValue || "", profile)
+      if (profile) setUser(profile, epoch)
     }).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
   const handleLogout = () => {
-    if (sessionId) activityService.endSession(sessionId)
+    // Pass the token explicitly — clearAuth() below wipes it before axios's
+    // request interceptor would get a chance to read it. See activity-service.
+    if (sessionId) activityService.endSession(sessionId, token)
     clearAuth()
     router.push("/login")
   }
@@ -242,29 +249,43 @@ export default function DashboardLayout({
       </aside>
 
       {/* Bottom Navigation for Mobile. Account-scoped pages (Profile, Progress,
-          People, Admin, Sign out) live in the header avatar menu, present on
-          mobile too — so the bar stays at 4 core slots with no "More" sheet. */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#18221d]/80 backdrop-blur-xl border-t border-[#3a4a40]/10 flex items-center justify-around px-4 z-50">
-        {MOBILE_NAV_ITEMS.map((item) => {
-          const isActive = pathname === item.href
-          const Icon = item.icon
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center gap-0.5 ${
-                isActive ? "text-[#10e0a0]" : "text-on-surface-variant"
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span className={`text-[10px] ${isActive ? "font-bold" : ""}`}>{item.label}</span>
-            </Link>
-          )
-        })}
-      </nav>
+          Admin, Sign out) live in the header avatar menu, present on mobile too —
+          so the bar stays at 5 core slots with no "More" sheet. Hidden while a
+          conversation is open (mobileImmersive): a nav bar pinned across the
+          bottom of a chat competes with the composer and eats mis-taps. */}
+      {!mobileImmersive && (
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#18221d]/80 backdrop-blur-xl border-t border-[#3a4a40]/10 flex items-center justify-around px-2 z-50">
+          {MOBILE_NAV_ITEMS.map((item) => {
+            const isActive = pathname === item.href
+            const Icon = item.icon
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex flex-col items-center gap-0.5 min-w-0 flex-1 ${
+                  isActive ? "text-[#10e0a0]" : "text-on-surface-variant"
+                }`}
+              >
+                <span className="relative">
+                  <Icon className="w-5 h-5" />
+                  {item.href === "/messages" && unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1.5 min-w-[15px] h-[15px] px-1 rounded-full bg-primary text-on-primary text-[9px] font-bold flex items-center justify-center">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
+                </span>
+                <span className={`text-[10px] truncate max-w-full ${isActive ? "font-bold" : ""}`}>
+                  {item.label}
+                </span>
+              </Link>
+            )
+          })}
+        </nav>
+      )}
 
-      {/* Main Content Area */}
-      <div className={`min-h-screen flex flex-col pb-20 md:pb-0 transition-[margin] duration-200 ${collapsed ? "md:ml-20" : "md:ml-72"}`}>
+      {/* Main Content Area. The pb-20 reserves room for the fixed bottom nav —
+          drop it when that nav is hidden, or the chat pane ends 5rem short. */}
+      <div className={`min-h-screen flex flex-col ${mobileImmersive ? "pb-0" : "pb-20"} md:pb-0 transition-[margin] duration-200 ${collapsed ? "md:ml-20" : "md:ml-72"}`}>
         <header className="w-full sticky top-0 bg-[#0f1714]/60 backdrop-blur-xl border-b border-[#3a4a40]/10 flex items-center justify-between px-gutter h-14 z-40">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
@@ -291,7 +312,12 @@ export default function DashboardLayout({
           <div className="flex items-center gap-3 shrink-0">
             {mounted && (user ? (
               <>
-                <MessagesNavBadge />
+                {/* Desktop only: on a phone the bottom nav's Messages slot carries
+                    the same live count, so a second copy up here is redundant.
+                    (Live toasts are unaffected — they're their own surface.) */}
+                <div className="hidden md:block">
+                  <MessagesNavBadge />
+                </div>
                 <NotificationBell />
                 <div className="relative" ref={accountMenuRef}>
                   <button

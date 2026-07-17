@@ -6,15 +6,39 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle2, XCircle, Eye, Sparkles } from "lucide-react"
+import { CheckCircle2, XCircle, Eye, Sparkles, PenLine } from "lucide-react"
 import { Exercise } from "../services/admin-service"
 import { progressService } from "../services/progress-service"
 import { enqueueAttempt } from "../services/offline-queue"
+import { Modal } from "./ui/modal"
 
 const EX_LABELS: Record<string, string> = {
   mcq: "Multiple Choice",
   fill_blank: "Fill in the Blank",
   calculation: "Calculation",
+}
+
+/** The graded outcome of a typed answer — identical in the card and in the
+ * practice modal, so it lives in one place. */
+function AnswerFeedback({
+  ex, typed, isCorrect,
+}: {
+  ex: Exercise
+  typed: string
+  isCorrect: (val: string) => boolean
+}) {
+  const attempted = typed.trim().length > 0
+  return (
+    <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2">
+      {attempted && (
+        <p className={isCorrect(typed) ? "text-emerald-300 font-medium" : "text-red-300 font-medium"}>
+          {isCorrect(typed) ? "Correct!" : `Not quite — you answered "${typed.trim()}".`}
+        </p>
+      )}
+      {ex.answer && <p className="text-emerald-300 mt-1">Answer: {ex.answer}</p>}
+      {ex.solution && <p className="mt-1">💡 {ex.solution}</p>}
+    </div>
+  )
 }
 
 /** Fisher-Yates — options are stored in a fixed DB order, so without this the correct
@@ -34,17 +58,26 @@ export function ExerciseItem({
   index,
   lessonId,
   onAnswered,
+  variant = "inline",
 }: {
   ex: Exercise
   index: number
   lessonId: string
   /** Fired once, when the learner gives a definitive answer (MCQ pick / fill-blank check). */
   onAnswered?: (exerciseId: string) => void
+  /**
+   * "inline"  — the typed-answer box sits in the card (lesson viewer).
+   * "modal"   — the card shows a button that opens a focused answering modal
+   *             (the practice workspace). Only affects fill_blank/calculation;
+   *             MCQ options are already full-width buttons and read fine as-is.
+   */
+  variant?: "inline" | "modal"
 }) {
   const [picked, setPicked] = useState<string | null>(null)
   const [revealed, setRevealed] = useState(false)
   const [typed, setTyped] = useState("")
   const [recorded, setRecorded] = useState(false)
+  const [answerOpen, setAnswerOpen] = useState(false)
   // Set once the attempt is recorded and wrong — powers the "Ask Lucy about
   // this" entry point (error-correction grounding is per-message, keyed off
   // this specific attempt id).
@@ -68,6 +101,16 @@ export function ExerciseItem({
       return Math.abs(na - nb) <= tol
     }
     return false
+  }
+
+  const isTyped = ex.exercise_type === "fill_blank" || ex.exercise_type === "calculation"
+  const canSubmit = !revealed && typed.trim().length > 0
+
+  /** Commit the typed answer: grade it, record the attempt, reveal the outcome. */
+  const submitAnswer = () => {
+    if (!canSubmit) return
+    setRevealed(true)
+    recordOnce(isCorrect(typed), typed)
   }
 
   // Record the first definitive answer for this exercise (MCQ pick / fill-blank check).
@@ -135,21 +178,24 @@ export function ExerciseItem({
       {/* Fill in the blank & Calculation — the learner types an answer, checks it,
           and can reveal the worked solution. (Calculation used to only "Show solution"
           with no way to actually attempt it — that made it not a real exercise.) */}
-      {(ex.exercise_type === "fill_blank" || ex.exercise_type === "calculation") && (
+      {isTyped && variant === "inline" && (
         <div className="mt-3 space-y-2">
           <div className="flex gap-2">
             <input
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !revealed && typed.trim()) { setRevealed(true); recordOnce(isCorrect(typed), typed) } }}
+              onKeyDown={(e) => { if (e.key === "Enter" && canSubmit) submitAnswer() }}
               disabled={revealed}
-              placeholder={ex.exercise_type === "calculation" ? "Your answer (e.g. a number or expression)" : "Your answer"}
+              placeholder={ex.exercise_type === "calculation" ? "Your answer (e.g. a number)" : "Your answer"}
               className="flex-1 min-w-0 h-10 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60"
             />
+            {/* disabled until something is typed: this used to fire on an empty
+                box and just reveal the answer, which made "Check" and "Show
+                answer" the same button wearing two labels. */}
             <button
-              onClick={() => { setRevealed(true); if (typed.trim()) recordOnce(isCorrect(typed), typed) }}
-              disabled={revealed}
-              className="shrink-0 px-3 h-10 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-60"
+              onClick={submitAnswer}
+              disabled={!canSubmit}
+              className="shrink-0 px-3 h-10 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all disabled:opacity-40"
             >
               Check
             </button>
@@ -162,17 +208,79 @@ export function ExerciseItem({
               <Eye className="w-3.5 h-3.5" /> Show {ex.exercise_type === "calculation" ? "solution" : "answer"}
             </button>
           ) : (
-            <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2">
-              {typed.trim() && (
-                <p className={isCorrect(typed) ? "text-emerald-300 font-medium" : "text-red-300 font-medium"}>
-                  {isCorrect(typed) ? "Correct!" : "Not quite — compare with the answer below."}
-                </p>
-              )}
-              {ex.answer && <p className="text-emerald-300 mt-1">Answer: {ex.answer}</p>}
-              {ex.solution && <p className="mt-1">💡 {ex.solution}</p>}
-            </div>
+            <AnswerFeedback ex={ex} typed={typed} isCorrect={isCorrect} />
           )}
         </div>
+      )}
+
+      {/* Practice workspace: the same question, answered in a focused modal —
+          a ~250px input wedged next to a Check button is a poor place to work
+          out a calculation on a phone. The card keeps the outcome so the list
+          still reads as a progress checklist. */}
+      {isTyped && variant === "modal" && (
+        <div className="mt-3">
+          {!revealed ? (
+            <button
+              onClick={() => setAnswerOpen(true)}
+              className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border border-primary/30 bg-primary/10 text-primary text-sm font-bold hover:bg-primary/20 transition-colors"
+            >
+              <PenLine className="w-4 h-4" /> Answer this
+            </button>
+          ) : (
+            <AnswerFeedback ex={ex} typed={typed} isCorrect={isCorrect} />
+          )}
+        </div>
+      )}
+
+      {isTyped && variant === "modal" && answerOpen && (
+        <Modal
+          onClose={() => setAnswerOpen(false)}
+          title={EX_LABELS[ex.exercise_type] || ex.exercise_type}
+          icon={<PenLine className="w-4 h-4 text-primary shrink-0" />}
+          maxWidthClass="max-w-lg"
+          footer={
+            revealed ? (
+              <button
+                onClick={() => setAnswerOpen(false)}
+                className="w-full min-h-11 rounded-xl bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-colors"
+              >
+                Done
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setRevealed(true)}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-11 px-3 rounded-xl text-xs text-on-surface-variant hover:text-primary transition-colors shrink-0"
+                >
+                  <Eye className="w-3.5 h-3.5" /> Reveal
+                </button>
+                <button
+                  onClick={submitAnswer}
+                  disabled={!canSubmit}
+                  className="flex-1 min-h-11 rounded-xl bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-colors disabled:opacity-40"
+                >
+                  Check answer
+                </button>
+              </div>
+            )
+          }
+        >
+          <p className="text-on-surface font-medium">{ex.question}</p>
+          {!revealed ? (
+            <input
+              autoFocus
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && canSubmit) submitAnswer() }}
+              placeholder={ex.exercise_type === "calculation" ? "e.g. 0.97" : "Type your answer"}
+              className="mt-4 w-full h-12 bg-[#0f1714] border border-[#3a4a40]/30 rounded-xl px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
+          ) : (
+            <div className="mt-4">
+              <AnswerFeedback ex={ex} typed={typed} isCorrect={isCorrect} />
+            </div>
+          )}
+        </Modal>
       )}
 
       {/* MCQ explanation reveal (the correct option is already highlighted above) */}

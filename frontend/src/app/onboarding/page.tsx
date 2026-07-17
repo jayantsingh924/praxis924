@@ -45,8 +45,7 @@ const TIMELINES = [
 export default function OnboardingPage() {
   const router = useRouter()
   const token = useAuthStore((s) => s.token)
-  const refreshToken = useAuthStore((s) => s.refreshToken)
-  const setAuth = useAuthStore((s) => s.setAuth)
+  const setUser = useAuthStore((s) => s.setUser)
   const user = useAuthStore((s) => s.user)
 
   const [step, setStep] = useState(1)
@@ -102,6 +101,7 @@ export default function OnboardingPage() {
   const finish = async () => {
     setLoading(true)
     setError(null)
+    const epoch = useAuthStore.getState().authEpoch
     try {
       const updated = await authService.updateProfile({
         full_name: fullName || user?.full_name || "Learner",
@@ -114,7 +114,7 @@ export default function OnboardingPage() {
         target_timeline_weeks: timelineWeeks,
         onboarding_completed: true,
       })
-      if (token && refreshToken) setAuth(token, refreshToken, updated)
+      setUser(updated, epoch)
       // Build the personalised roadmap from these answers (best-effort).
       await roadmapService.generate().catch(() => {})
       setIsCompleted(true)

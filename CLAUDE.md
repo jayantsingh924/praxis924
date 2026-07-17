@@ -175,16 +175,47 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 - **Fill gaps** (`POST /admin/content/{id}/fill-gaps`, `content_generation.fill_lesson_gaps`):
   token-frugal regenerate — generates ONLY missing/empty sections + missing exercise kinds; 0 LLM
   calls when complete; filters out fallback placeholders so an outage never persists junk.
-- **Chat streaming** (SSE → `services/stream.ts`): the **AI Teacher chat ("Lucy")**
-  (`POST /chat/sessions/{id}/message[/stream]`) uses `llm_service.stream_chat`, which *does* fail over
-  across providers. A `ChatSession` can carry an optional `lesson_id` (set when opened via
-  `/chat?lesson_id=...` from the lesson viewer's "Ask Lucy" link); `lucy_service.build_grounding_context`
-  then folds that lesson's section content into the system prompt (capped at `_LUCY_MAX_CONTEXT_CHARS`,
-  ~3000), so Lucy answers with the lesson's own material in view instead of generically. There used to be
-  a second, separate lesson-anchored tutor drawer (`components/lesson-tutor.tsx`,
-  `services/tutor_chain.py`, `core/lc_setup.py`, its own non-failover LangChain provider) — it was
-  removed in favor of routing everything through Lucy, since it duplicated the same "ground in this
-  lesson" capability Lucy now provides natively.
+- **Lucy, the AI Teacher chat** (`api/v1/chat.py`, `services/lucy_service.py` — the single entry
+  point every caller uses). One turn = persist user msg → `select_style` → resolve grounding →
+  run the **LangGraph** turn → safety guardrail → persist AI msg + audit row. See
+  `openspec/changes/archive/*upgrade-lucy-agentic` for the full design and its rationale.
+  - **Transport is AG-UI, NOT raw SSE** (`ag-ui-protocol`; client `frontend/src/services/agui-stream.ts`).
+    Typed events: `RUN_STARTED`, `TEXT_MESSAGE_START/CONTENT/END`, `CUSTOM`, `RUN_FINISHED`,
+    `RUN_ERROR`. The old `data: {"t": token}` + `[DONE]` shape is **retired** — don't reintroduce it.
+    `services/stream.ts` still exists but is ONLY for explain-code (`markdown.tsx`), which the backend
+    still serves in the old shape via `content.py`'s `_sse`.
+  - **Errors are coded, and the client branches on the code.** A daily-limit refusal is an HTTP **429**
+    with `{"code": "lucy_daily_limit_exceeded"}` (refused *before* the run starts, so there is no
+    stream to put an event on); a mid-run provider death is a `RUN_ERROR` with
+    `lucy_provider_unavailable`. Keep them distinct: before this, `stream.ts` discarded `res.status` and
+    quota exhaustion — the most common failure here — rendered identically to a crash.
+  - **Grounding**: `ChatSession.lesson_id` (set via `/chat?lesson_id=...`) folds that lesson's sections
+    into the system prompt, capped at `_LUCY_MAX_CONTEXT_CHARS` (~3000). With **no** explicit scope,
+    the learner's current lesson is inferred from `LessonProgress`. Anything explicit always wins.
+  - **Citations are backend-derived and PERSISTED** (`ChatMessage.references`, JSONB). The model is
+    never asked to cite — LLM-authored citations hallucinate, and the grounding prompt tells Lucy not
+    to mention the context at all. They must be persisted: the client reloads the session from the DB
+    after every turn, so stream-only citations vanish the instant the reply lands.
+    NB technologies are addressed by **slug** (`/learn/technologies/{slug}`), lessons/frameworks by id.
+  - **Bounded history**: the replayed transcript is capped by **token budget, not message count**
+    (`LUCY_HISTORY_TOKEN_BUDGET`) — one long code paste blows a count-based cap. Overflow collapses
+    into `ChatSession.history_summary`, written **once per overflow and reused verbatim**: regenerating
+    it per turn would change the prompt every turn and make every `llm_service` cache lookup miss.
+    A summariser failure falls back to replaying verbatim, never to amnesia.
+  - **Daily limits** (`services/lucy_usage.py`): per-learner, per-UTC-day counter in Redis
+    (`LUCY_DAILY_TURN_LIMIT`), enforced *before* any LLM call. **FAIL-OPEN** — the counter is a cache,
+    not a system of record; Redis down ⇒ the turn is allowed. Failing closed would turn a Redis blip
+    into a total Lucy outage to enforce a soft quota.
+  - **Style** (`select_style`, pure fn, no LLM call). ONE precedence chain:
+    stress → session `style_hint` → topper opt-in → learning phase → `experience_level` → default.
+    Learning phase is inferred from `learning_track` + progress and fires on only two strong signals
+    (brand-new to a track, or demonstrably proficient); anything weaker returns None on purpose.
+  - **Safety** is deliberately lightweight and marker-based, never a second LLM call (that would double
+    the quota cost of every message): `[[OFF_TOPIC]]` → a redirect carrying no crisis language;
+    self-harm/harassment/cheat markers → their own fallbacks. Every turn hits `chat_audit_log`.
+  - **The dead LangChain tutor is gone** (`tutor_chain.py`, `lc_setup.py`, `lesson-tutor.tsx`). It was
+    unreferenced dead code long before it was deleted, while this file and `PROJECT_STATUS.md`
+    disagreed about whether it was live. Lucy owns lesson-anchored tutoring.
 - **Direct messaging** (`services/messaging_service.py`, `api/v1/messaging.py`): real-time 1-on-1
   **and** group DMs between users who **mutually follow** (both directions in `user_follows`).
   History/CRUD is REST; live delivery (new message, typing, read receipt, presence) is over a
@@ -216,7 +247,48 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 - Without any key → deterministic placeholder content (dev fallback).
 - Everything (generation, AI Teacher chat, interview, grading) routes through `LLMService._chat`,
   which fails over across providers — there is no separate non-failover LLM path anymore (the old
-  standalone lesson-tutor LangChain singleton was removed; see the chat-streaming note above).
+  standalone lesson-tutor LangChain singleton was removed; see the Lucy note above).
+- **🚫 Native LangChain provider classes are BANNED outside `llm_service.py`, and CI enforces it.**
+  LangChain/LangGraph code reaches the LLM ONLY through `services/llm_runnable.py`
+  (`LLMServiceRunnable`), which wraps `LLMService`. `test_llm_runnable.py` fails the build (AST check)
+  if any module imports `ChatGroq` / `ChatGoogleGenerativeAI` / `HuggingFaceEndpoint`.
+  **Why:** the deleted `core/lc_setup.py` did `if settings.GROQ_API_KEY: return ChatGroq(...)` — binding
+  ONE provider at build time and silently discarding everything `_chat()` does per *call*: the
+  Groq → NVIDIA → Gemini → HF failover, provider cooldowns, the Redis response cache, Groq's mandatory
+  `User-Agent` (Cloudflare 403s without it), and the no-key placeholder. That regression is why the
+  LangChain tutor became a liability, and nothing tested for it. Don't re-add them; don't "just use
+  `with_fallbacks()`" either — that re-implements the failover chain in a second place and drifts.
+- **The four providers do NOT share a tool-calling API** (Groq/NVIDIA are OpenAI-shaped, Gemini has its
+  own function-calling types, HF varies by model) and `_chat` fails over *between* them. So Lucy's
+  tools are **marker + JSON**, not native tool-calls: the model emits `[[TOOL]]{"tool":…,"args":…}`,
+  which works identically on all four and keeps failover intact. This is also the house pattern —
+  `review_lesson`, `classify_technology` and `generate_syllabus` all prompt strict JSON and parse with
+  `_safe_json_dict`.
+
+## Lucy's LangGraph runtime (`services/lucy_graph.py`, `services/lucy_tools.py`)
+- The graph exists for exactly ONE reason: **call a tool → observe → decide again**. Everything else
+  Lucy does is a straight line and gains nothing from a graph. If tools and the 7-step protocol ever
+  get descoped, delete the graph rather than defend it.
+- **One LLM call, not two.** Lucy either answers OR emits the tool marker — there is no separate
+  "decide which tool" call, because that would double the quota cost of *every* message. A no-tool
+  answer costs 1 call; a one-tool answer costs 2. `LUCY_MAX_LLM_CALLS_PER_TURN` is a **hard stop**:
+  one tool-happy turn can otherwise burn a free tier's minute quota and take chat down for everyone.
+- **Streaming vs tools:** a tool request arrives as *text*. The marker is always at the START, so
+  `stream_turn` buffers only the marker's length before deciding — real streaming survives the common
+  no-tool case, and **the marker must never reach the learner** (there are tests for exactly this,
+  including the budget-exhausted path, which leaked it once).
+- **NO checkpointer, deliberately.** It would add a fourth store of learner conversation content
+  outside `export_lucy_data` / `delete_lucy_data` — a GDPR regression dressed up as a feature. The
+  graph is request-scoped; conversation state lives in Postgres and is read at turn start.
+- **Tools (4, all read-only):** `search_curriculum`, `recent_mistakes`, `find_practice_exercise`,
+  `current_progress`. The learner is bound into a **closure, never a tool argument** — the model picks
+  tool args, so a `user_id` param would turn prompt injection into cross-learner data access. Tool
+  *results* are fenced too (`fence_untrusted`): `recent_mistakes` replays the learner's own past
+  answers, which is the same attacker-controlled input the system-prompt fence exists for.
+- **7-step error correction** (`build_error_correction_instruction`): acknowledge → name → explain →
+  correct → anchor → connect to past errors → offer practice. Steps 1-5 always apply; 6-7 are skipped
+  **silently** when the tools return nothing. A fabricated "pattern" or invented exercise is far worse
+  than a shorter reply.
 
 ## Gotchas / conventions (READ before changing things)
 - **Schema changes — hybrid (create_all + Alembic).** New *tables* are still auto-created by
@@ -236,8 +308,12 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
   migrations against an unstamped production database instead of crashing mid-deploy.
 - **pgvector**: db image is `pgvector/pgvector:pg16`; the `vector` extension is created in
   `main.py` lifespan before `create_all`. The embedding column dim is fixed at `settings.EMBED_DIM`.
-- **Real-time transports — two, don't confuse them.** *SSE* (`services/stream.ts`) is one-way, used
-  for Lucy chat streaming. *WebSocket* (`/api/v1/ws/messaging`) is the two-way channel for direct
+- **Real-time transports — THREE now, don't confuse them.** (1) *AG-UI over SSE*
+  (`services/agui-stream.ts`) — one-way, typed events, used for **Lucy**. (2) *Plain ad-hoc SSE*
+  (`services/stream.ts`, `{"t": token}`) — one-way, untyped, now used **only** for explain-code in
+  `markdown.tsx`; it is NOT Lucy's transport any more, and a 429 through it is indistinguishable from a
+  crash (it discards `res.status`) — migrate it when its backend moves off `content.py`'s `_sse`.
+  (3) *WebSocket* (`/api/v1/ws/messaging`) is the two-way channel for direct
   messaging, with a **Redis pub/sub backplane** (`messaging_events.py` sync-publish + `ws_manager.py`
   async-subscribe) so events fan out across workers. **Prod nginx needs a WS `location` block**
   (`Upgrade`/`Connection` headers) — it's committed in `docs/ops/nginx/praxis924.conf`; a host rebuild

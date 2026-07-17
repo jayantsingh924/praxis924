@@ -36,7 +36,8 @@ apiClient.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true
       const refreshToken = useAuthStore.getState().refreshToken
-      
+      const epoch = useAuthStore.getState().authEpoch
+
       if (refreshToken) {
         try {
           // Attempt refresh
@@ -45,11 +46,19 @@ apiClient.interceptors.response.use(
           })
           const newToken = res.data.access_token
 
+          // The user may have logged out while the refresh was in flight —
+          // `epoch` makes setAuth drop the write instead of signing them back
+          // in, and the retry below must not go out with the revived token.
+          if (useAuthStore.getState().authEpoch !== epoch) {
+            return Promise.reject(error)
+          }
+
           // Save and retry
           useAuthStore.getState().setAuth(
             newToken,
             res.data.refresh_token || refreshToken,
-            useAuthStore.getState().user
+            useAuthStore.getState().user,
+            epoch
           )
 
           originalRequest.headers.Authorization = `Bearer ${newToken}`

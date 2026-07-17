@@ -7,6 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Lucy became an agent.** `openspec/changes/upgrade-lucy-agentic`, phases 0-4. An audit against the
+  intended 8-step roadmap found roughly half unbuilt — and the missing half was the half that made
+  Lucy an agent rather than a prompt wrapper. Shipped in dependency order so every LangGraph-independent
+  win landed first:
+  - **AG-UI event stream.** Lucy's transport carried ONE untyped field (`data: {"t": token}`) plus an
+    ad-hoc trailing object — no event taxonomy, no message lifecycle, no tool-call channel, so nothing
+    interactive had anything to attach to. Now typed: `RUN_STARTED`, `TEXT_MESSAGE_START/CONTENT/END`,
+    `CUSTOM`, `RUN_FINISHED`, `RUN_ERROR`. **BREAKING** for the stream's one consumer, which shipped in
+    the same deploy. `services/stream.ts` remains only for explain-code.
+  - **LangGraph turn runtime + four read-only tools** (`search_curriculum`, `recent_mistakes`,
+    `find_practice_exercise`, `current_progress`), with a hard per-turn LLM call budget.
+  - **The 7-step error-correction protocol** (3/7 → 7/7). Steps 6 and 7 were not merely unprompted
+    before — they were impossible: the only lookup was a single attempt by id.
+  - **Clickable curriculum citations**, backend-derived and persisted (`ChatMessage.references`).
+  - **Per-learner daily limits** (fail-open), **off-topic refusal**, **learning-phase tone**, a real
+    API path for the previously-unreachable `style_hint`, and a **global floating Lucy launcher**.
+  - Deferred by decision: **MCP exposure and DeepEval** (phase 5). Lucy's answer *quality* therefore
+    remains unmeasured — a known, accepted gap.
+
+### Fixed
+- **Lucy's system prompt could be hijacked by a learner.** Both paths that build it interpolated
+  untrusted text — the learner's own submitted exercise answer, and LLM-generated curriculum text —
+  behind a literal `---` delimiter the learner could simply close and then issue their own
+  instructions into. Replaced with a marker that is stripped from the content itself plus an
+  instruction-hierarchy preamble. Deliberately deterministic: `llm_service` keys its response cache on
+  `sha256(messages)`, so a per-call nonce would have made every cache lookup miss.
+- **Unbounded chat history was a latent 429.** Lucy re-sent the entire transcript every turn against
+  providers this codebase documents as TPM-fragile. Now capped by **token budget, not message count**
+  (one long code paste blows a count-based cap), with overflow collapsed into a summary written once
+  and reused verbatim.
+- **Quota exhaustion was indistinguishable from a crash.** `stream.ts` discarded `res.status`, so a
+  429 — this project's most common failure — rendered as the same "couldn't respond" text as a bug.
+  Errors now carry machine-readable codes and the client branches on them.
+- **`/roadmap` and `/progress` hydration mismatch (React #418).** Both branched on `useAuthStore`'s
+  `token` with no `mounted` gate, so the server rendered the GuestWall while the client's first paint
+  rendered the real page. The trap was already documented in `CLAUDE.md`; these two pages just never
+  got the fix.
+- **The LangChain lesson tutor was dead code pretending to be alive.** `tutor_chain.py`,
+  `lc_setup.py` and `lesson-tutor.tsx` were imported by nothing, no tutor route existed at all, and
+  yet `specs/tutor` described two live endpoints while `CLAUDE.md` and `PROJECT_STATUS.md`
+  contradicted each other about it. Deleted, along with five unused LangChain provider packages.
+
+### Changed
+- **Native LangChain provider classes are now banned outside `llm_service.py`, enforced by an
+  AST check in CI.** `lc_setup._build_llm()` bound one provider at build time and silently discarded
+  everything `_chat()` does per call — the Groq → NVIDIA → Gemini → HF failover, cooldowns, the
+  response cache, Groq's mandatory `User-Agent`, and the no-key placeholder. That regression is why
+  the LangChain tutor became a liability, and nothing tested for it. Graph code now reaches the LLM
+  only through `services/llm_runnable.py`.
+
 ### Fixed
 - **Documentation described infrastructure that does not exist.** A live audit (2026-07-15,
   `docs/ops/ec2-server-inventory.md`) and a follow-up (2026-07-16) disproved claims repeated

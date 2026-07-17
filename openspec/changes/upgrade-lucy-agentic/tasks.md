@@ -17,13 +17,13 @@ before any graph work. Each phase is independently shippable and revertible.
       only if the Runnable adapter in 2.1 needs it; rebuild the backend image to confirm
       — also dropped `langchain` and `langchain-community` (equally unused). `langchain-core` kept
       for 2.1. Backend image rebuilt: 0 import errors, `/docs` 200, chat routes alive.
-- [~] 0.4 Fix the docs that disagree with reality: `CLAUDE.md` (says the tutor was removed) and
+- [x] 0.4 Fix the docs that disagree with reality: `CLAUDE.md` (says the tutor was removed) and
       `PROJECT_STATUS.md:147,173` (says it is "Active") — both must state Lucy owns lesson-anchored
       tutoring
-      — PARTIAL. `PROJECT_STATUS.md` done (all 3 lines). `CLAUDE.md` NOT touched: it had unrelated
-      uncommitted work in progress by another author, and editing it would have swept that into
-      this commit. Its tutor claim ("removed in favor of routing everything through Lucy") is now
-      TRUE anyway — it was merely premature before this phase. Re-check it once that WIP lands.
+      — `PROJECT_STATUS.md` done in phase 0 (all 3 lines). `CLAUDE.md` was deferred then (it held
+      another author's uncommitted work, and editing it would have swept that into the commit) and is
+      now done in the phase 6.6 documentation sweep. Its tutor claim was FALSE when written — the code
+      was alive but unwired — and phase 0 made it true.
 - [x] 0.5 Confirm the full backend suite is green after the deletions (`uv run pytest -q`)
       — 149 passed, 4 skipped. Nothing referenced the deleted modules.
 
@@ -163,6 +163,32 @@ before any graph work. Each phase is independently shippable and revertible.
 
 ## 5. MCP exposure and evaluation (roadmap step 2's deferred items)
 
+> **⏸ DEFERRED — not built, by decision (2026-07-17).** Phases 0-4 are shipped and live; this phase
+> is held until there is a real need for it. Nothing below is started, and nothing else depends on it.
+>
+> **Why it was safe to stop here.** Phase 5 is the only part of the roadmap with no learner-facing
+> surface: MCP serves *external agentic systems* (none exist yet), and DeepEval is a nightly/on-demand
+> job, not a UI. Everything a learner actually experiences — bounded history, daily limits, off-topic
+> refusal, learning-phase tone, citations, the AG-UI stream, the graph, the 7-step protocol — is done
+> and in production.
+>
+> **What picking it up again requires.** The decisions are already made and recorded, so this is
+> implementation, not design:
+> * MCP auth is settled (design.md **Decision 10a**): a **service token** acting for a NAMED learner,
+>   not a per-learner JWT — an external system holds no learner's JWT. The token can act for any
+>   learner, so it is config-only and MCP turns must be marked in the audit log.
+> * MCP must route through `lucy_service`, never the graph directly (**Decision 10**), so ownership,
+>   safety, daily limits and audit apply identically. The spec is written:
+>   `specs/lucy-mcp-server/spec.md`.
+> * DeepEval is settled as **nightly/on-demand, never the PR gate** — CI holds no provider credentials
+>   and metric eval burns real quota. Spec: `specs/lucy-evaluation/spec.md`.
+> * One caveat worth re-checking first: Lucy's tools are **marker+JSON, not native tool-calls** (see
+>   task 3.1's note). A DeepEval "tool-heavy scenario" must exercise that loop, not a native one.
+>
+> **Cost of the delay:** Lucy's answer *quality* stays unmeasured. Every current test asserts plumbing
+> (persistence, ownership, event shape, budgets) with a stubbed LLM; nothing scores faithfulness to
+> grounding, answer relevancy, or style adherence. That is a known, accepted gap — not an oversight.
+
 - [ ] 5.1 Add an MCP service-token setting to `core/config.py` (per design.md Decision 10a: a
       service token acting for a NAMED learner, not a per-learner JWT — an external agentic system
       holds no learner's JWT). Secret lives in `.env` only, never committed
@@ -186,14 +212,35 @@ before any graph work. Each phase is independently shippable and revertible.
 
 ## 6. Verification
 
-- [ ] 6.1 `cd backend && uv run pytest -q` — all new and existing tests green (baseline before this
+- [x] 6.1 `cd backend && uv run pytest -q` — all new and existing tests green (baseline before this
       change: 149 passed, 4 skipped)
-- [ ] 6.2 Confirm the import guard actually fails when a native LangChain provider class is
+      — **256 passed, 4 skipped** (+107). NB the `pytest` entry point can be blocked by Windows
+      Application Control on this machine; `uv run python -m pytest` works. Native runs need
+      `PYTHONPATH=.`.
+- [x] 6.2 Confirm the import guard actually fails when a native LangChain provider class is
       introduced (deliberately break it once, watch CI go red, revert)
-- [ ] 6.3 `docker compose up -d --build backend frontend`, then drive Lucy in a browser: a grounded
+      — DONE (during phase 2): a probe module importing ChatGroq turned it red, removing the probe
+      turned it green. A guard nobody has watched fail is not a guard.
+- [x] 6.3 `docker compose up -d --build backend frontend`, then drive Lucy in a browser: a grounded
       turn streams, references are clickable, an induced 429 shows a limit state, and the floating
       launcher works at 375px
-- [ ] 6.4 Verify GDPR export/delete still returns and removes everything Lucy holds
-- [ ] 6.5 Run the DeepEval suite once manually against real providers and record the baseline scores
-- [ ] 6.6 Update `CLAUDE.md`: Lucy's transport is AG-UI (not raw SSE), the Runnable adapter is the
+      — ALL DONE in headless Chromium across phases 1-2: reply streamed (881 chars); the citation
+      chip rendered and navigated to /learn/lessons/<id>; an induced 429 rendered the daily-limit
+      message, NOT the generic crash text; the launcher renders on every dashboard page at 375x812,
+      clears the h-16 mobile nav, and hides itself on /chat. Zero page errors.
+      NOT re-driven after phases 3-4: neither changes any UI or the AG-UI contract. Phase 4's
+      behaviour change was verified against a REAL provider (groq) instead — the reply structure
+      visibly moves to acknowledge -> name (quoting the learner) -> explain -> correct.
+- [x] 6.4 Verify GDPR export/delete still returns and removes everything Lucy holds
+      — the graph adds NO new store (Decision 3: no checkpointer), so the three tables
+      export_lucy_data/delete_lucy_data enumerate are still every store holding conversation
+      content. `test_lucy_data_rights.py` green (4 tests) after the graph landed.
+- [~] 6.5 Run the DeepEval suite once manually against real providers and record the baseline scores
+      — N/A while phase 5 is deferred: there is no suite to run. Re-opens with phase 5.
+- [x] 6.6 Update `CLAUDE.md`: Lucy's transport is AG-UI (not raw SSE), the Runnable adapter is the
       only sanctioned LLM path for graph code, and the tutor is gone
+      — done, and wider: CLAUDE.md knew NOTHING of phases 1-4 (zero mentions of AG-UI, LangGraph,
+      llm_runnable, limits, history truncation, off-topic, tools). Rewrote the Lucy section, added
+      a LangGraph-runtime section, documented the provider-class ban + why native tool-calling was
+      rejected, and corrected the 'two transports' gotcha (there are three now, and stream.ts is no
+      longer Lucy's).
