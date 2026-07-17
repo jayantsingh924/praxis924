@@ -2,6 +2,7 @@ import json
 import uuid
 import pytest
 from app.models.chat import ChatSession, ChatMessage
+from app.services import lucy_service
 from app.services.llm_service import llm_service
 
 
@@ -134,7 +135,10 @@ def test_send_message_rolls_back_on_llm_failure(client, db_session, monkeypatch)
     def _boom(*args, **kwargs):
         raise RuntimeError("provider down")
 
-    monkeypatch.setattr(llm_service, "chat_response", _boom)
+    # The turn goes through the graph now (phase 3), not llm_service.chat_response.
+    # The behaviour under test is unchanged: a failed LLM call must roll the whole
+    # turn back, leaving no orphaned user message for a retry to duplicate.
+    monkeypatch.setattr(lucy_service, "run_turn", _boom)
 
     resp = client.post(
         f"/api/v1/chat/sessions/{session_id}/message",

@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     # long code paste. Turns beyond the budget collapse into a stored summary.
     # 0 disables truncation (replays everything — the old, unbounded behaviour).
     LUCY_HISTORY_TOKEN_BUDGET: int = 1500
+
+    # Hard cap on LLM calls per Lucy turn (the tool loop's stop). A tool-happy
+    # turn without this can burn a free tier's whole minute quota and take chat
+    # down for EVERY learner, not just the one who asked. Small by design: a
+    # no-tool answer costs 1, a one-tool answer costs 2.
+    LUCY_MAX_LLM_CALLS_PER_TURN: int = 4
     
     # CORS Origins
     BACKEND_CORS_ORIGINS: List[str] = [

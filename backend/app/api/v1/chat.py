@@ -158,7 +158,9 @@ def stream_chat_message(
     # Enforced BEFORE build_stream_messages, which commits the user turn — a
     # refused turn must leave no trace in the transcript.
     _enforce_daily_limit(current_user)
-    _, messages, style, grounding_label, resolved_attempt_id, references = lucy_service.build_stream_messages(
+    (
+        _, messages, style, grounding_label, resolved_attempt_id, references, tools,
+    ) = lucy_service.build_stream_messages(
         db, session=session, user=current_user, content=message_in.content,
         grounding_override=_grounding_override(message_in),
         exercise_attempt_id=message_in.exercise_attempt_id,
@@ -180,7 +182,7 @@ def stream_chat_message(
         try:
             yield _encode(RunStartedEvent(thread_id=str(session_id), run_id=run_id))
             yield _encode(TextMessageStartEvent(message_id=message_id, role="assistant"))
-            for tok in lucy_service.stream_reply_tokens(messages):
+            for tok in lucy_service.stream_reply_tokens(messages, tools):
                 acc.append(tok)
                 yield _encode(TextMessageContentEvent(message_id=message_id, delta=tok))
             yield _encode(TextMessageEndEvent(message_id=message_id))

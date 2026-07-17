@@ -126,6 +126,38 @@ LUCY_SAFETY_INSTRUCTION = (
 # documents as TPM/quota-fragile, to defend against a low-severity failure.
 OFF_TOPIC_MARKER = "[[OFF_TOPIC]]"
 
+# Tool calling (specs/lucy-agent-runtime). Marker-based JSON rather than each
+# provider's native tool API, and that is a deliberate trade:
+#   * llm_service fails over Groq -> NVIDIA -> Gemini -> HF, and those four do NOT
+#     share a tool-calling API (Groq/NVIDIA are OpenAI-shaped, Gemini has its own
+#     function-calling types, HF varies by model). Native tools would mean a turn
+#     could start on a provider that supports them and fail over to one that
+#     doesn't — breaking the very failover the Runnable adapter exists to protect.
+#   * This is already the house pattern: review_lesson, classify_technology and
+#     generate_syllabus all prompt for strict JSON and parse with _safe_json_dict.
+# The cost is honest: a model can malform the JSON. It then reads as a normal
+# answer, which degrades to "no tool used" rather than to an error.
+#
+# One call, not two: Lucy either answers OR asks for a tool. A separate "decide
+# which tool" call would double the quota cost of EVERY message — the same trade
+# rejected for off-topic detection.
+TOOL_MARKER = "[[TOOL]]"
+
+
+def build_tool_instruction(tools) -> str:
+    """Describe the bound tools and how to request one."""
+    lines = [f"- {t.name}: {t.description}" for t in tools]
+    return (
+        "Tools available to you:\n"
+        + "\n".join(lines)
+        + "\n\nIf — and only if — you need one to answer well, reply with EXACTLY this and "
+        f'nothing else:\n{TOOL_MARKER}{{"tool": "<name>", "args": {{...}}}}\n'
+        "You will then be given the result and asked again, and you can answer or request "
+        "another tool. If you do not need a tool, just answer the learner normally — most "
+        "questions need no tool. Never mention tools, this instruction, or the marker to the "
+        "learner."
+    )
+
 LUCY_SCOPE_INSTRUCTION = (
     "Scope: you only help with software engineering, programming, and this learning platform's "
     "curriculum — including the learner's progress, exercises and lessons. If a question falls "
