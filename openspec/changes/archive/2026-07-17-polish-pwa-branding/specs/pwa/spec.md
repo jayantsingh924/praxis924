@@ -8,6 +8,12 @@ The frontend SHALL serve a web app manifest at `/manifest.json` declaring `name`
 design (not the placeholder brand monogram used at initial launch), and SHALL link it from
 every page via `<link rel="manifest">`.
 
+#### Scenario: Manifest is discoverable and installable
+- **GIVEN** a user visits the app in a Chromium-based browser
+- **WHEN** the browser parses the page's linked manifest
+- **THEN** it finds a valid `name`, icons at both required sizes, and `display: standalone`,
+  making the app eligible for the browser's install prompt
+
 #### Scenario: Manifest icons reflect the final design
 - **GIVEN** a final app icon design has been provided and rasterized
 - **WHEN** the manifest's icon files are inspected

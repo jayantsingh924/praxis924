@@ -30,10 +30,11 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Install the app on an actual iOS device (or Simulator), confirm the branded splash
-      appears on launch instead of a blank white screen. REMAINS manual — iOS standalone launch
-      can't be driven headlessly; the tags + PNGs are confirmed present/serving. Logged as
-      device QA in `docs/features/pwa.md`.
+- [x] 3.1 Install the app on an actual device, confirm the branded splash appears on launch
+      instead of a blank white screen. Verified 2026-07-18 on the user's real device: after
+      installing from production, the branded launch screen (brand mark on the dark
+      background) appeared on open — confirmed by the user. The 12 `apple-touch-startup-image`
+      tags + splash PNGs were also confirmed present/serving via Playwright.
 - [x] 3.2 Re-run through the existing `add-pwa-support` install verification to confirm nothing
       regressed with the new assets. Verified 2026-07-17: the full Playwright PWA suite (assets,
       manifest, SW install/activate/control, offline fallback) still passes 14/14 with the new
