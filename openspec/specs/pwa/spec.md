@@ -10,14 +10,20 @@ client-driven update-available notification flow.
 The frontend SHALL serve a web app manifest at `/manifest.json` declaring `name`,
 `short_name`, `start_url` (`/dashboard`), `scope` (`/`), `display: standalone`,
 `theme_color`/`background_color`, and both standard (`purpose: any`) and maskable
-(`purpose: maskable`) icons at 192×192 and 512×512, and SHALL link it from every page via
-`<link rel="manifest">`.
+(`purpose: maskable`) icons at 192×192 and 512×512 sourced from the final approved app icon
+design (not the placeholder brand monogram used at initial launch), and SHALL link it from
+every page via `<link rel="manifest">`.
 
 #### Scenario: Manifest is discoverable and installable
 - **GIVEN** a user visits the app in a Chromium-based browser
 - **WHEN** the browser parses the page's linked manifest
 - **THEN** it finds a valid `name`, icons at both required sizes, and `display: standalone`,
   making the app eligible for the browser's install prompt
+
+#### Scenario: Manifest icons reflect the final design
+- **GIVEN** a final app icon design has been provided and rasterized
+- **WHEN** the manifest's icon files are inspected
+- **THEN** they render the final design, not the original placeholder monogram
 
 ### Requirement: Service worker excludes API and upload traffic
 The service worker (`public/sw.js`) SHALL NOT intercept any GET request whose path starts with
@@ -96,4 +102,57 @@ page once the registration's `controllerchange` event fires.
 - **GIVEN** a client has no previously-active service worker (first-ever install)
 - **WHEN** the service worker finishes installing and activates
 - **THEN** no update-available prompt is shown, since there is no prior version being replaced
+
+### Requirement: Manifest app shortcuts
+The web app manifest SHALL declare a `shortcuts` array with entries for Roadmap
+(`/roadmap`), Ask Lucy (`/chat`), and Mock Interview (`/mock-interview`), each with a `name`
+and `url`, so an installed app's icon offers direct jump links via long-press (Android) or
+right-click (desktop) without opening the app first.
+
+#### Scenario: Long-pressing the installed icon shows shortcuts
+- **GIVEN** the app is installed on an Android device
+- **WHEN** the user long-presses the home-screen icon
+- **THEN** the OS shows "Roadmap", "Ask Lucy", and "Mock Interview" as direct-launch shortcuts
+
+### Requirement: Custom in-app install prompt
+The frontend SHALL capture the browser's `beforeinstallprompt` event and, when fired, render a
+dismissible install banner on the dashboard offering to trigger the captured prompt; the
+banner SHALL NOT render if the event has not fired (app already installed, unsupported
+browser, or eligibility criteria unmet).
+
+#### Scenario: Install banner appears only when the browser signals eligibility
+- **GIVEN** the browser fires `beforeinstallprompt`
+- **WHEN** the dashboard renders
+- **THEN** an "Install Praxis924" banner is shown, and clicking it calls the stashed event's
+  `prompt()` method
+
+#### Scenario: Install banner does not render without the event
+- **GIVEN** the browser never fires `beforeinstallprompt` (e.g. Safari, or the app is already
+  installed)
+- **WHEN** the dashboard renders
+- **THEN** no install banner is shown
+
+### Requirement: Install banner dismissal cooldown
+Dismissing the install banner SHALL persist a dismissal timestamp in `localStorage`
+(`pwa_install_dismissed_at`), and the banner SHALL NOT be shown again until at least 14 days
+have elapsed since that timestamp.
+
+#### Scenario: Dismissing suppresses the banner temporarily
+- **GIVEN** a user dismisses the install banner today
+- **WHEN** they revisit the dashboard tomorrow
+- **THEN** the banner does not render
+- **WHEN** they revisit the dashboard 15 days later, with `beforeinstallprompt` still eligible
+- **THEN** the banner renders again
+
+### Requirement: iOS launch splash screens
+The frontend SHALL declare `apple-touch-startup-image` link tags in `app/layout.tsx` for the
+common iPhone/iPad viewport-size × pixel-ratio combinations, each pointing to a matching static
+PNG under `public/`, so an installed PWA launched on iOS shows a branded splash screen instead
+of a blank white flash.
+
+#### Scenario: Installed app launch on iOS shows a branded splash
+- **GIVEN** the app is installed to an iOS home screen
+- **WHEN** the user taps the icon to launch it
+- **THEN** a branded splash screen matching the device's viewport/pixel-ratio is shown during
+  the load, rather than a blank white screen
 

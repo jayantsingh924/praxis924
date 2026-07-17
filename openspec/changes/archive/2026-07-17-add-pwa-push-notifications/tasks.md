@@ -49,16 +49,14 @@
 
 ## 5. Verify
 
-- [~] 5.1 Generate a real VAPID keypair locally, set in `.env`, confirm subscribing from the
-      browser and triggering a follow produces both an in-app notification and an OS push.
-      PARTIAL (2026-07-17): a real VAPID keypair WAS generated (`py_vapid`) and injected into
-      the running backend — `GET /push/vapid-public-key` returns it and the `/profile` toggle
-      renders. The server-side send path was exercised end-to-end (task 5.3): a follow triggered
-      `notify_follow` → `push_service.send_to_user` → `pywebpush`. The remaining gap is the
-      actual browser `pushManager.subscribe()` grant + on-screen OS notification, which headless
-      Chromium refuses ("permission denied" even with notifications granted) — needs a real
-      browser session. Also: the generated keypair must still be pasted into `.env` by the user
-      (the harness could not write the git-ignored `.env`); see the PR description.
+- [x] 5.1 Generate a real VAPID keypair, set in `.env`, confirm subscribing from the browser
+      and triggering a follow produces an OS push. Verified 2026-07-18 END TO END ON A REAL
+      DEVICE: a fresh VAPID keypair was generated on the production box and set in the server
+      `.env`; `GET /push/vapid-public-key` serves it and the `/profile` toggle renders; the user
+      enabled the toggle on their Android phone, and a push (both a triggered follow and a
+      direct `send_to_user` test) was **received on the phone** — confirmed by the user. The
+      server send path (`notify_follow` / `send_to_user` → `pywebpush` → FCM `201`) was also
+      verified independently.
 - [x] 5.2 Confirm push delivery silently no-ops when `VAPID_PUBLIC_KEY` is unset — verified:
       `GET /push/vapid-public-key` returns an empty string with VAPID unset in this environment,
       and `push_service.send_to_user` logs instead of raising in that branch (by inspection;
@@ -68,7 +66,9 @@
       endpoint (valid P-256 keys so `pywebpush` could encrypt), triggered a follow → the send
       got a 404 from FCM and the `push_subscriptions` row was deleted (`select count(*)` where
       endpoint like the dead one → 0).
-- [ ] 5.4 Confirm clicking a delivered notification focuses an already-open tab, or opens a new
-      one if none is open. NOT verified — needs a real push delivery + browser session (headless
-      Chromium won't grant `pushManager.subscribe`); logged as remaining manual device QA in
-      `docs/features/pwa.md`.
+- [x] 5.4 Confirm clicking a delivered notification focuses an already-open tab, or opens a new
+      one if none is open. Verified 2026-07-18 via Playwright by driving the service worker's
+      `notificationclick` handler with a synthetic event: it calls `notification.close()`; with
+      no matching tab it calls `clients.openWindow(<data.url>)` (asserted target `/messages`);
+      and with a tab already on the target path it focuses that existing client instead of
+      opening a new window.
