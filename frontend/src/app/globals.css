@@ -13,8 +13,8 @@
     background-color: #0f1714;
     color: #eaf2ed;
     font-family: 'Geist', sans-serif;
-    background-image: 
-        radial-gradient(circle at 2px 2px, rgba(144, 143, 160, 0.04) 1px, transparent 0);
+    background-image:
+        radial-gradient(circle at 2px 2px, rgba(16, 224, 160, 0.035) 1px, transparent 0);
     background-size: 40px 40px;
     overflow-x: hidden;
   }
@@ -42,9 +42,9 @@
 
 /* Premium Mouse Spotlight Card Styling */
 .glass-card {
-  background: rgba(21, 27, 45, 0.45);
+  background: rgba(24, 34, 29, 0.5);
   backdrop-filter: blur(16px);
-  border: 1px solid rgba(144, 143, 160, 0.12);
+  border: 1px solid rgba(16, 224, 160, 0.1);
   transition: border-color 0.4s ease, box-shadow 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   overflow: hidden;
@@ -75,7 +75,7 @@
 
 .ai-feedback-block {
   border-left: 3px solid #10c98c;
-  background: linear-gradient(to right, rgba(128, 131, 255, 0.08), transparent);
+  background: linear-gradient(to right, rgba(16, 224, 160, 0.08), transparent);
 }
 
 /* Infinite Status Ticker */
@@ -152,9 +152,46 @@
 .lift { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease; }
 .lift:hover { transform: translateY(-3px); box-shadow: 0 10px 30px -12px rgba(7, 13, 31, 0.6); }
 
+/* ── Landing hero ambiance ────────────────────────────────────────── */
+
+/* Drifting aurora glow blobs — soft, off-brand-safe emerald/teal movement */
+@keyframes aurora-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1);    opacity: 0.7; }
+  33%      { transform: translate3d(4%, -3%, 0) scale(1.15); opacity: 1; }
+  66%      { transform: translate3d(-3%, 4%, 0) scale(0.95); opacity: 0.55; }
+}
+.animate-aurora      { animation: aurora-drift 16s ease-in-out infinite; }
+.animate-aurora-slow { animation: aurora-drift 22s ease-in-out infinite reverse; }
+
+/* Gentle vertical float — floating chips / live badges */
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8px); }
+}
+.animate-float { animation: float-y 5s ease-in-out infinite; }
+
+/* Masked animated grid backdrop for the hero */
+.hero-grid {
+  background-image:
+    linear-gradient(to right,  rgba(16, 224, 160, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 224, 160, 0.055) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 75%);
+          mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 75%);
+}
+
+/* Reusable emerald→teal gradient text */
+.text-gradient {
+  background-image: linear-gradient(110deg, #10e0a0, #5eead4 45%, #10e0a0);
+  -webkit-background-clip: text;
+          background-clip: text;
+  color: transparent;
+}
+
 /* Respect users who prefer reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise, .animate-fade, .animate-glow, .animate-slide-in-left, .animate-slide-in-up { animation: none !important; }
+  .animate-rise, .animate-fade, .animate-glow, .animate-slide-in-left, .animate-slide-in-up,
+  .animate-aurora, .animate-aurora-slow, .animate-float { animation: none !important; }
   .lift:hover { transform: none; }
   * { scroll-behavior: auto !important; }
 }

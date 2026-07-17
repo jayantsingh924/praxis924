@@ -18,18 +18,21 @@ export function BlogPreview() {
   const latest = BLOG_POSTS.slice(0, 6)
 
   return (
-    <section id="blog" className="py-24 bg-surface-container-low/20 fade-in-up">
-      <div className="max-w-[1280px] mx-auto px-6">
-        <div className="text-center mb-16">
-          <p className="font-['JetBrains_Mono'] text-[10px] uppercase tracking-[0.3em] text-primary mb-4">
+    <section id="blog" className="py-16 sm:py-24 bg-surface-container-low/20 fade-in-up">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+        <div className="text-center mb-12 sm:mb-16">
+          <p className="inline-flex items-center gap-3 font-['JetBrains_Mono'] text-[10px] uppercase tracking-[0.3em] text-primary mb-4">
+            <span className="h-px w-5 sm:w-8 bg-gradient-to-r from-transparent to-primary/70" />
             Built in the Open
+            <span className="h-px w-5 sm:w-8 bg-gradient-to-l from-transparent to-primary/70" />
           </p>
-          <h2 className="font-['Geist'] text-4xl font-bold text-on-surface mb-4 tracking-tight">
-            The build journal.
+          <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">
+            No vanity metrics. Just a public build log.
           </h2>
-          <p className="text-on-surface-variant max-w-2xl mx-auto">
-            Every feature and architecture decision, written up as it was built — from day one to
-            now. Read the story of a piece, then share it as a ready-made Instagram post.
+          <p className="text-on-surface-variant max-w-2xl mx-auto text-sm sm:text-base">
+            We don&apos;t have big user numbers to wave around — so here&apos;s the honest proof the
+            loop is real and moving: every feature and architecture decision, written up as it was
+            built. Read the story of a piece, then share it as a ready-made Instagram post.
           </p>
         </div>
 
