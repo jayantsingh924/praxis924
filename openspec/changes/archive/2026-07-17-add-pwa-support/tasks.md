@@ -28,9 +28,10 @@ verification/commit steps, not net-new build work — see `design.md` Non-Goals.
 - [x] 2.5 Confirm the service worker registers and reaches "activated and running" — confirmed
       by the user's own DevTools screenshot; end-to-end install (standalone window launch) was
       also confirmed by the user locally
-- [ ] 2.6 Exercise the offline-fallback path in a real browser (DevTools → Network → Offline →
-      navigate) — not yet confirmed by the user in this session; recommended before considering
-      this fully verified
+- [x] 2.6 Exercise the offline-fallback path in a real browser (DevTools → Network → Offline →
+      navigate) — verified 2026-07-17 via headless Chromium (Playwright): with the SW active,
+      `context.setOffline(true)` + navigate to `/roadmap` rendered the branded `offline.html`
+      ("You're offline"), and going back online restored the real page.
 
 ## 3. Dependency hygiene
 
@@ -47,8 +48,8 @@ verification/commit steps, not net-new build work — see `design.md` Non-Goals.
 
 ## 5. Commit and sync specs
 
-- [ ] 5.1 Commit the reviewed working-tree changes (manifest, service worker, offline page,
-      icons, `pwa-register.tsx`, `layout.tsx` metadata) — per this repo's convention, this
-      happens on the machine holding the GitHub checkout, not this local dev directory.
-- [ ] 5.2 Run `/opsx:sync` (or `/opsx:archive`) to merge `specs/pwa/spec.md` into
+- [x] 5.1 Commit the reviewed working-tree changes (manifest, service worker, offline page,
+      icons, `pwa-register.tsx`, `layout.tsx` metadata) — committed on the git checkout on the
+      `feat/pwa-branding-and-verification` branch, 2026-07-17.
+- [x] 5.2 Run `/opsx:sync` (or `/opsx:archive`) to merge `specs/pwa/spec.md` into
       `openspec/specs/` and file this change into `openspec/changes/archive/`.

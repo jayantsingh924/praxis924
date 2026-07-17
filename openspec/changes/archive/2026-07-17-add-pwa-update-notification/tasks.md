@@ -21,12 +21,15 @@
 
 ## 3. Verify
 
-- [ ] 3.1 Deploy a trivial change (e.g. bump `CACHE_VERSION`), keep an old tab open, deploy
-      again, confirm the update banner appears in the old tab without a manual reload. NOT yet
-      verified in-browser this pass — no browser-automation tool available; the code was
-      verified statically (typecheck + build passed) but the actual update-detection flow needs
-      a human/browser session across two deploys.
-- [ ] 3.2 Confirm clicking "Refresh" reloads the page and the new worker is now the active
-      controller (DevTools → Application → Service Workers). NOT yet verified in-browser.
-- [ ] 3.3 Confirm a first-time install (clear site data, fresh visit) shows no update banner.
-      NOT yet verified in-browser.
+- [x] 3.1 Deploy a trivial change (e.g. bump `CACHE_VERSION`), keep an old tab open, deploy
+      again, confirm the update banner appears in the old tab without a manual reload. Verified
+      2026-07-17 via Playwright: with a controlled tab open, `sed`-bumped `praxis924-v1`→`v2` in
+      the running container, called `registration.update()`, and the "A new version of
+      Praxis924 is available." banner appeared without a manual reload.
+- [x] 3.2 Confirm clicking "Refresh" reloads the page and the new worker is now the active
+      controller (DevTools → Application → Service Workers). Verified: clicking "Refresh" posted
+      `SKIP_WAITING`, the page reloaded, `registration.active` was `activated` with no `waiting`
+      worker, and the old `praxis924-v1` cache was deleted (only `praxis924-v2` remained).
+- [x] 3.3 Confirm a first-time install (clear site data, fresh visit) shows no update banner.
+      Verified: a fresh browser context (no prior SW) showed zero update banners after the SW
+      became ready.

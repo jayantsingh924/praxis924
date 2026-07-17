@@ -22,6 +22,12 @@ control immediately once activation does occur.
 - **THEN** the waiting worker calls `skipWaiting()`, activates, deletes non-current-version
   caches, and takes control of open clients via `clients.claim()`
 
+#### Scenario: Bumping the cache version clears stale caches
+- **GIVEN** a previous service worker version left a cache under an old `CACHE_VERSION` name
+- **WHEN** a new service worker version activates with a different `CACHE_VERSION`
+- **THEN** the old cache is deleted during the `activate` event, leaving only the current
+  version's cache
+
 ## ADDED Requirements
 
 ### Requirement: Update-available notification
