@@ -630,13 +630,19 @@ function ChatPageContent() {
               </div>
             )}
             <form onSubmit={onSubmit} className="shrink-0 p-4 border-t border-[#3a4a40]/10 bg-[#0a100d] flex gap-2 items-end">
+              {/* Short placeholder on purpose: the box auto-grows from typed
+                  content, not from the placeholder, so a 1-line box with a
+                  2-line placeholder clipped the second line (and a browser
+                  extension's injected icons ate the rest of the row). The
+                  Enter/Shift+Enter hint moved to a caption below, desktop-only —
+                  it's meaningless on a touch keyboard anyway. */}
               <textarea
                 ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={onKeyDown}
                 rows={1}
-                placeholder="Ask Lucy…  (Enter to send, Shift+Enter for newline)"
+                placeholder="Ask Lucy…"
                 className="flex-1 resize-none overflow-y-auto max-h-32 rounded-lg border border-[#3a4a40]/30 bg-[#0f1714] px-4 py-3 text-sm text-on-surface placeholder-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
               <button
@@ -647,6 +653,11 @@ function ChatPageContent() {
                 <Send className="w-4 h-4" />
               </button>
             </form>
+            {/* Desktop-only: the send/newline hint that used to crowd the
+                placeholder. Hidden on phones, where it's meaningless anyway. */}
+            <p className="hidden md:block px-4 pb-1.5 -mt-1 text-[10px] text-on-surface-variant/50">
+              Enter to send · Shift+Enter for a new line
+            </p>
           </>
         )}
       </section>
