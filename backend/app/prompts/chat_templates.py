@@ -84,8 +84,16 @@ def sanitize_untrusted(context: str) -> str:
     return _UNTRUSTED_MARKER_RE.sub("", context or "")
 
 
-def _fence(context: str) -> str:
+def fence_untrusted(context: str) -> str:
+    """Wrap untrusted content in the data fence with its instruction-hierarchy
+    preamble. Public because tool RESULTS need it too: `recent_mistakes` replays
+    the learner's own past answers back into the conversation, which is the same
+    attacker-controlled input as the submitted answer this fence was built for."""
     return f"{_UNTRUSTED_PREAMBLE}\n\n{_UNTRUSTED_BEGIN}\n{sanitize_untrusted(context)}\n{_UNTRUSTED_END}"
+
+
+# Back-compat alias for the existing call sites in this module.
+_fence = fence_untrusted
 
 
 def build_grounding_instruction(context: str) -> str:
@@ -104,8 +112,23 @@ def build_error_correction_instruction(context: str, is_correct: bool) -> str:
             f"{_fence(context)}"
         )
     return (
-        "The learner got the following exercise wrong. Identify exactly what they got wrong and "
-        "explain how to fix it, grounded in the correct answer and solution below — don't just say 'wrong'.\n\n"
+        "The learner got the following exercise WRONG. Walk them through it in these seven steps, "
+        "in this order, as flowing prose — never as a numbered list, never naming the steps:\n"
+        "1. ACKNOWLEDGE — open by recognising the attempt without praising a wrong answer and "
+        "without pity. One short clause; do not dwell.\n"
+        "2. NAME the error — say precisely what went wrong, quoting their own answer.\n"
+        "3. EXPLAIN why it's wrong — the underlying misunderstanding, not just the symptom.\n"
+        "4. CORRECT — give the right answer, grounded strictly in the correct answer and solution "
+        "in the data block below.\n"
+        "5. ANCHOR — tie it to the rule or principle they can reuse next time, so it generalises "
+        "beyond this one question.\n"
+        "6. CONNECT to their past errors — call the `recent_mistakes` tool. If it returns a "
+        "genuinely related mistake, name the pattern across them. If it returns nothing related, "
+        "SKIP this step silently — never invent a pattern, and never say 'you have no past errors'.\n"
+        "7. OFFER PRACTICE — call `find_practice_exercise` and offer what it returns. If it returns "
+        "nothing, skip this step silently. NEVER invent an exercise of your own.\n\n"
+        "Steps 1-5 always apply. Steps 6 and 7 are omitted when the tools give you nothing real to "
+        "use — an omitted step is correct; a fabricated one is not.\n\n"
         f"{_fence(context)}"
     )
 
