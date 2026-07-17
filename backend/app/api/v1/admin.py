@@ -24,7 +24,7 @@ from app.services.llm_service import llm_service
 from app.services import challenge_service
 from app.services.content_generation import (
     create_syllabus, LLMUnavailableError,
-    revise_section_content, revise_exercise_content,
+    revise_section_content, preview_section_revision, revise_exercise_content,
     propose_syllabus_restructure, apply_syllabus_restructure,
 )
 from app.services.generation_workflow import (
@@ -40,7 +40,7 @@ from app.schemas.content import (
     ContentCreate, ContentUpdate, ContentOut, ContentSummaryOut, LessonDetailOut,
     SyllabusRequest, DataSourceOut, GenerationRunOut, ReorderRequest, ArrangeResponse,
     SectionUpdate, LessonSectionOut, ExerciseCreate, ExerciseUpdate, ExerciseOut,
-    ExerciseReorderRequest, ReviseRequest,
+    ExerciseReorderRequest, ReviseRequest, SectionRevisionPreviewOut,
     RestructureRequest, RestructureProposal, RestructureApplyRequest, RestructureResult,
     ChallengeSummaryOut, ChallengeOut,
     FrameworkMetadataRequest, FrameworkMetadataDraft, CurriculumRequest, CurriculumDraftResponse,
@@ -1036,6 +1036,24 @@ def revise_section(
         return revise_section_content(db, section_id, payload.instruction.strip())
     except LLMUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.post("/content/sections/{section_id}/revise/preview", response_model=SectionRevisionPreviewOut)
+def preview_section_revision_endpoint(
+    section_id: UUID,
+    payload: ReviseRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Compute an AI revision for one section WITHOUT persisting it — returns the
+    current + proposed content so the admin can review the diff and Accept/Discard.
+    Non-destructive: the section is never written by this call (Accept persists via
+    PATCH /content/sections/{id}). 503 if the provider is down."""
+    try:
+        result = preview_section_revision(db, section_id, payload.instruction.strip())
+    except LLMUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return SectionRevisionPreviewOut(current=result["current"], proposed=result["proposed"])
 
 
 @router.post("/content/{content_id}/revise", response_model=ContentOut, status_code=status.HTTP_202_ACCEPTED)

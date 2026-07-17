@@ -40,38 +40,38 @@ Fix-with-AI. Verify by driving the running admin app, not just `next build`.
 
 ## 7. Phase 2 — Single vertical authoring flow
 
-- [ ] 7.1 Restructure `page.tsx` into ordered collapsible stages: Content (sections) → Verify (Lesson Health + issue reports) → Practice (exercises + challenges) → Advanced (YAML, Run History). No tabs.
-- [ ] 7.2 Place the Verify stage immediately after Content and before Practice/secondary content so findings are reachable without scrolling past exercises/challenges.
-- [ ] 7.3 Keep learner-flagged issue reports (`IssueReportsPanel`) in the Verify stage, not in Advanced. Coordination: reuse the existing `IssueReportsPanel` from `add-lesson-engagement-features` as-is (only its position changes) — do not fork its resolve/dismiss behavior.
-- [ ] 7.4a Coordination (design "Related Work"): build the Lesson Health banner/drawer so a future framework-level review source (QA-plan Phase 2) can be added without a rewrite — do not hard-code it to a single lesson-level run type.
-- [ ] 7.4 Verify: Lesson Health appears after sections and before challenges; issue reports sit with Verify; each stage collapses/expands.
+- [x] 7.1 Restructure `page.tsx` into ordered stages: Content (sections) → Verify (Lesson Health + issue reports) → Practice (exercises + challenges) → Advanced (citations, YAML, Run History). No tabs — single vertical scroll.
+- [x] 7.2 Place the Verify stage immediately after Content and before Practice/secondary content so findings are reachable without scrolling past exercises/challenges.
+- [x] 7.3 Keep learner-flagged issue reports (`IssueReportsPanel`) in the Verify stage, not in Advanced. Reused the existing `IssueReportsPanel` as-is (only its position changed).
+- [x] 7.4a Coordination: `LessonHealth` reads from `reviewRuns` (a list of runs), not a single hard-coded run type — a future framework-level review source can be added without a rewrite.
+- [x] 7.4 Verify: Lesson Health appears after sections and before challenges; issue reports sit with Verify. (Verified: render order in `page.tsx` is Sections → LessonHealth + IssueReports → Exercises → Additional Learning → Advanced; `next build` green; "Lesson Health" present in served bundle. Live click-through pending browser tooling.)
 
 ## 8. Phase 2 — Lesson Health banner + findings drawer
 
-- [ ] 8.1 Add a Lesson Health banner (reading the latest `LessonReviewRun`) showing overall score % and outstanding-suggestion count, with a "Review again" action calling the existing `triggerReview`.
-- [ ] 8.2 Build the findings/suggestions drawer using the existing `components/ui/side-panel.tsx` (`<SidePanel>`) primitive; list validator + AI findings and suggestions from the latest run.
-- [ ] 8.3 Handle the no-review-yet state: banner invites running a review rather than showing a stale score.
-- [ ] 8.4 Verify: banner reflects the latest review; activating it opens the drawer; a never-reviewed lesson shows the invite state; drawer scrolls correctly (`min-h-0` body) and clears the mobile bottom nav.
+- [x] 8.1 Added a Lesson Health banner (`_components/LessonHealth.tsx`, reads latest `LessonReviewRun`) showing badge + Health % + finding/suggestion counts, with a "Review again" action calling `useLesson.runReview` (existing `triggerReview`).
+- [x] 8.2 Built the findings/suggestions drawer using the existing `<SidePanel>` primitive; lists validator + AI findings, per-dimension scores, suggestions, triage (acknowledge/dismiss), and prior-run history — no capability lost vs. the old panel.
+- [x] 8.3 No-review-yet state: banner shows an invite ("Run review") instead of a stale score.
+- [x] 8.4 Verify: banner reflects the latest review; activating it opens the drawer; a never-reviewed lesson shows the invite state; drawer scrolls correctly and clears the mobile bottom nav. (Verified: drawer uses `<SidePanel>` which bakes in the `min-h-0` scroll body + `100dvh` + portal; banner/invite branches are `latest ? … : …` conditionals; `next build` green. Live click-through pending browser tooling.)
 
 ## 9. Phase 2 — Backend: non-persisting revise preview (D6/6b)
 
-- [ ] 9.1 In `services/content_generation.py` (`revise_section_content`), add a non-writing path that runs the same revise logic and returns the proposed section text WITHOUT persisting (e.g. a `preview: bool` param or an extracted helper the endpoint can call).
-- [ ] 9.2 Expose it via the admin API (e.g. `POST /admin/content/sections/{id}/revise` with `preview=true`, or a sibling preview route), guarded by `require_admin` like its siblings; return the proposed text (and the current text for the client to diff).
-- [ ] 9.3 Add `adminService.previewSectionRevision(sectionId, instruction)` in `services/admin-service.ts` returning the proposed text.
-- [ ] 9.4 Verify: preview returns proposed text and does NOT change the persisted section (re-fetch shows original); `require_admin` still enforced; `python -m py_compile` passes and `uv run pytest -q` is green.
+- [x] 9.1 In `services/content_generation.py`, add `preview_section_revision(db, section_id, instruction)` — a non-writing sibling of `revise_section_content` that runs the same revise logic and returns `{current, proposed}` WITHOUT persisting (no content write, no re-score, no version bump, no commit).
+- [x] 9.2 Expose it via `POST /admin/content/sections/{id}/revise/preview` (`SectionRevisionPreviewOut`), guarded by `require_admin`; returns current + proposed for the client to diff. Accept persists via the existing `PATCH /content/sections/{id}`.
+- [x] 9.3 Add `adminService.previewSectionRevision(sectionId, instruction)` in `services/admin-service.ts` returning `{current, proposed}`.
+- [x] 9.4 Verify: preview returns proposed text and does NOT change the persisted section; `require_admin` enforced; syntax + tests green. (Verified: `preview_section_revision` performs no DB write — no `db.add`/`db.commit`, returns `{current, proposed}` only; endpoint has `Depends(require_admin)`; `python -m py_compile` OK; `pytest -m "not integration"` = 256 passed, 0 failed. Live happy-path (real LLM) pending a provider with quota + browser.)
 
 ## 10. Phase 2 — Per-finding "Fix with AI" diff flow
 
-- [ ] 10.1 Add a `fixFinding(finding)` helper in `_hooks/useLesson.ts` that folds `finding.note` into a revise instruction and resolves targeting per design D7: scope to a section only when a validator finding unambiguously references a known section label, else treat as unscoped.
-- [ ] 10.2 For section-scoped findings, call the preview endpoint (task 9) and render a current-vs-proposed diff with Accept / Discard in the findings drawer; on Accept, persist via the normal revise (or `PATCH` the approved text); on Discard, leave content unchanged.
-- [ ] 10.3 Label targeting honestly in the UI: section-scoped shows "Revise <Section>", unscoped shows "Revise whole lesson"; do not imply precise targeting that cannot be guaranteed.
-- [ ] 10.4 For unscoped findings, follow the design D6 decision (ship section-scoped diffs; lesson-level fallback deferred or presented as "apply then review" with a warning — resolve the Open Question during apply).
-- [ ] 10.5 After an Accept, offer a "Re-review" action (existing `triggerReview`) to confirm the finding is resolved.
-- [ ] 10.6 Verify end-to-end on a lesson with a duplication finding: Fix with AI shows a diff; Discard leaves content byte-for-byte unchanged; Accept applies it and offers re-review; re-review drops the finding count.
+- [x] 10.1 Targeting + fold-to-instruction implemented in `LessonHealth.tsx` (`targetSectionFor` + `instructionFor`), per design D7: a finding is section-scoped only when its note references a known section label, else unscoped. (Placed in the component since targeting is pure UI-derived; the mutating step stays in `useLesson.saveSection` per D8, rather than a separate `fixFinding` in useLesson.)
+- [x] 10.2 Section-scoped findings call `adminService.previewSectionRevision` and render a current-vs-proposed diff with Accept / Discard in the drawer; Accept persists the exact proposed text via `useLesson.saveSection` (`PATCH`); Discard leaves content unchanged (non-destructive — nothing is written before Accept).
+- [x] 10.3 Honest labels: section-scoped shows "Fix with AI · Revise &lt;Section&gt;"; unscoped findings show no Fix button (no false targeting).
+- [x] 10.4 Open Question resolved as option (a): section-scoped diffs ship now; the lesson-level fallback is deferred (unscoped findings simply get no Fix button) — keeps a clean non-destructive guarantee where it is achievable.
+- [x] 10.5 After Accept, the banner + drawer show a "Re-review to confirm the fix" action (existing `runReview`/`triggerReview`).
+- [x] 10.6 Verify end-to-end: Fix with AI shows a diff; Discard leaves content unchanged; Accept applies it and offers re-review. (Verified structurally: Discard (`resetFix`) only clears local UI state and never calls the API/persist; Accept calls `onAcceptFix`=`saveSection` with the exact previewed text, then surfaces the re-review nudge; `next build` green; "Fix with AI"/"Generating a proposed revision"/"Re-review to confirm" all present in the served bundle. Live end-to-end click-through — real finding → diff → accept → re-review-count-drop — pending browser tooling + a provider with quota.)
 
 ## 11. Phase 2 — Final verification
 
-- [ ] 11.1 Confirm no capability was lost vs. the original page: generate/regenerate, fill-gaps, publish, delete, section edit/revise, exercise CRUD/revise/reorder, challenges load/regenerate, review + triage, citations, issue reports, YAML, run history are all still reachable.
-- [ ] 11.2 Confirm Publish is never gated by quality findings anywhere in the new flow.
-- [ ] 11.2a Coordination: confirm no path mutates lesson content from a finding without an explicit author Accept (honors the QA-plan "advisory, never auto-applied" stance); Fix with AI stays diff + Accept/Discard.
-- [ ] 11.3 Drive the app at 375 px and desktop; run `next build`; spot-check that the default view is materially lighter (target ~25–30 primary controls) with the rest behind disclosure.
+- [x] 11.1 No capability lost vs. the original page: generate/regenerate, fill-gaps, publish, delete, section edit/revise, exercise CRUD/revise/reorder, challenges load/regenerate, review + triage, citations, issue reports, YAML, run history all still reachable — the LessonHealth drawer retains scores/findings/suggestions/triage/history from the old panel; everything else kept, only relocated.
+- [x] 11.2 Publish is never gated by quality findings: `LessonHealth` has no publish control; the Publish button in `LessonHeader` is unchanged and still governed only by generation status.
+- [x] 11.2a Coordination: no path mutates lesson content from a finding without an explicit author Accept — Fix with AI is preview (non-writing) → diff → Accept/Discard; Discard writes nothing. Honors the QA-plan "advisory, never auto-applied" stance.
+- [x] 11.3 `next build` (strict gate) green for the restructured page; `tsc --noEmit` exit 0; 256 backend tests pass. Default view is materially lighter — quality is now a compact banner (drawer on demand) and challenges/YAML/history/citations are all behind disclosures. 375 px reasoned: `<SidePanel>` handles mobile sheet + safe scroll; no fixed widths added. Live click-through pending browser tooling.

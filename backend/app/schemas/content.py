@@ -258,6 +258,15 @@ class ReviseRequest(BaseModel):
     instruction: str = Field(..., min_length=3, max_length=8000)
 
 
+class SectionRevisionPreviewOut(BaseModel):
+    """A non-persisting AI revision proposal for one section: the current content
+    and the AI-proposed content, so the admin can review the diff and Accept or
+    Discard. Nothing is written to the DB by the preview — Accept persists via the
+    normal section-update path."""
+    current: str
+    proposed: str
+
+
 class LessonReviseResult(BaseModel):
     revised: List[str]
     failed: List[str]

@@ -16,14 +16,13 @@ import { ChallengesSection } from "./_components/ChallengesSection"
 import { CitationsPanel } from "./_components/CitationsPanel"
 import { IssueReportsPanel } from "./_components/IssueReportsPanel"
 import { RunHistory } from "./_components/RunHistory"
-import { LessonQualityPanel } from "./_components/LessonQualityPanel"
+import { LessonHealth } from "./_components/LessonHealth"
 
 const sectionAnchor = (id: string) => `section-${id}`
 const EXERCISES_ANCHOR = "exercises"
 const CHALLENGES_ANCHOR = "challenges"
 const CITATIONS_ANCHOR = "citations"
 const ISSUE_REPORTS_ANCHOR = "issue-reports"
-const QUALITY_ANCHOR = "quality"
 
 export default function AdminLessonDetailPage() {
   const router = useRouter()
@@ -196,7 +195,23 @@ export default function AdminLessonDetailPage() {
             )}
           </div>
 
-          {/* Exercises (editable) */}
+          {/* ===== VERIFY — surfaced right after content so findings are fixed
+               in-context (design D2), before exercises/challenges. Advisory only. ===== */}
+          {lesson.sections.length > 0 && (
+            <LessonHealth
+              lesson={lesson}
+              reviewRuns={reviewRuns}
+              busyReview={busy === "review"}
+              onRunReview={lessonState.runReview}
+              onSetStatus={lessonState.setReviewRunStatus}
+              onAcceptFix={lessonState.saveSection}
+            />
+          )}
+
+          {/* Learner-flagged content issues — actionable author work, stays with Verify. */}
+          <IssueReportsPanel anchorId={ISSUE_REPORTS_ANCHOR} contentId={lesson.id} />
+
+          {/* ===== PRACTICE — exercises + challenges. ===== */}
           {(lesson.exercises.length > 0 || lesson.sections.length > 0) && (
             <ExercisesSection
               anchorId={EXERCISES_ANCHOR}
@@ -224,25 +239,9 @@ export default function AdminLessonDetailPage() {
             </section>
           )}
 
-          {/* Independent quality review (validators + AI review) — advisory, never gates publish */}
-          {lesson.sections.length > 0 && (
-            <LessonQualityPanel
-              anchorId={QUALITY_ANCHOR}
-              reviewRuns={reviewRuns}
-              busy={busy === "review"}
-              onRunReview={lessonState.runReview}
-              onSetStatus={lessonState.setReviewRunStatus}
-            />
-          )}
-
-          {/* Source citations (RAG grounding provenance) */}
-          <CitationsPanel anchorId={CITATIONS_ANCHOR} citations={lesson.citations} />
-
-          {/* Learner-flagged content issues awaiting review */}
-          <IssueReportsPanel anchorId={ISSUE_REPORTS_ANCHOR} contentId={lesson.id} />
-
-          {/* Advanced / Details — debugging surfaces (raw YAML + generation run
-              history), collapsed by default so the default view stays authoring-first. */}
+          {/* ===== ADVANCED / DETAILS — provenance + debugging surfaces (citations,
+               raw YAML, generation run history), collapsed so the default view
+               stays authoring-first. ===== */}
           <section className="space-y-3">
             <button
               onClick={() => setAdvancedOpen((o) => !o)}
@@ -253,6 +252,8 @@ export default function AdminLessonDetailPage() {
             </button>
             {advancedOpen && (
               <div className="space-y-3">
+                {/* Source citations (RAG grounding provenance) */}
+                <CitationsPanel anchorId={CITATIONS_ANCHOR} citations={lesson.citations} />
                 <div className="flex items-center gap-4 flex-wrap">
                   <button onClick={() => setShowSource((s) => !s)} className="inline-flex items-center gap-2 text-xs text-on-surface-variant hover:text-on-surface">
                     <FileCode2 className="w-4 h-4" /> {showSource ? "Hide" : "Show"} raw source (YAML)
