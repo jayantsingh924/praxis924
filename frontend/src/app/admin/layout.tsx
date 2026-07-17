@@ -27,7 +27,7 @@ const NAV_ITEMS = [
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/discussions", label: "Discussions", icon: MessageCircle },
-  { href: "/admin/blog", label: "Blog", icon: Newspaper },
+  { href: "/blog", label: "Blog", icon: Newspaper },
   { href: "/admin/trash", label: "Trash", icon: Trash2 },
 ]
 
