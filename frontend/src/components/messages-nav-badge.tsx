@@ -17,7 +17,12 @@ import { useChatDockStore } from "../store/use-chat-dock-store"
 
 const POLL_INTERVAL_MS = 30_000
 
-export function MessagesNavBadge() {
+/**
+ * Total unread across conversations, live. Shared by the header badge and the
+ * mobile bottom-nav Messages slot so the two can't drift or double-poll their
+ * own way to different numbers.
+ */
+export function useUnreadCount() {
   const [unread, setUnread] = useState(0)
   const unreadSignal = useChatDockStore((s) => s.unreadSignal)
   const viewingId = useChatDockStore((s) => s.viewingConversationId)
@@ -39,6 +44,12 @@ export function MessagesNavBadge() {
   // Live: an incoming message (unreadSignal) or opening/switching a chat (viewingId,
   // which just marked one read) both change the unread total.
   useEffect(() => { load() }, [unreadSignal, viewingId, load])
+
+  return unread
+}
+
+export function MessagesNavBadge() {
+  const unread = useUnreadCount()
 
   return (
     <Link

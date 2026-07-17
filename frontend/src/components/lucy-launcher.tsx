@@ -17,12 +17,24 @@
 import { usePathname, useRouter } from "next/navigation"
 import { MessageSquare } from "lucide-react"
 
+import { useChatDockStore } from "../store/use-chat-dock-store"
+
 export function LucyLauncher() {
   const router = useRouter()
   const pathname = usePathname()
+  const dockConversation = useChatDockStore((s) => s.activeConversation)
 
-  // Pointless (and visually in the way) on Lucy's own page.
-  if (pathname?.startsWith("/chat")) return null
+  // Never float this over another chat's composer — its bottom-right corner is
+  // exactly where every send button lives. That's Lucy's own page, /messages
+  // (the inline thread), and any page where <ChatDock/> has a conversation open.
+  // The dock case was a live bug: both elements independently parked at
+  // `bottom-24 right-*` (each correctly clearing the mobile nav) at the same
+  // z-50, and this button renders later — so it won the hit-test and sat on top
+  // of the dock's send button and its minimized pill's close button, meaning
+  // "Send" on a DM navigated to Lucy instead. Lucy stays one tap away in the
+  // bottom nav / sidebar.
+  if (pathname?.startsWith("/chat") || pathname === "/messages") return null
+  if (dockConversation) return null
 
   return (
     <button

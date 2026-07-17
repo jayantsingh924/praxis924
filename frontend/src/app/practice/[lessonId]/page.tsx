@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import {
   ArrowLeft, Play, Loader2, RotateCcw, CheckCircle2, XCircle, Sparkles,
-  Dumbbell, Database, Bot, Terminal, FileText, BookOpen,
+  Dumbbell, Database, Bot, Terminal, FileText, BookOpen, BookMarked,
   Lightbulb, ChevronDown, ChevronRight, History,
 } from "lucide-react"
 import {
@@ -18,11 +18,12 @@ import {
   ChallengeAttempt, GradeResult, GradeScores, RunResult,
 } from "../../../services/content-service"
 import { progressService } from "../../../services/progress-service"
-import { Citation, extractError } from "../../../services/admin-service"
+import { Citation, ContentSummary, extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
+import { sortChapters } from "../../../components/lesson-chapters"
 
 type Tab = "quiz" | "challenge" | "about"
 type BottomTab = "output" | "result" | "attempts"
@@ -42,6 +43,7 @@ export default function PracticePage() {
   const [lesson, setLesson] = useState<LearnerLesson | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [siblingChapters, setSiblingChapters] = useState<ContentSummary[]>([])
 
   // Challenge flow: question list first (lazy, on first tab open) → pick one → split editor.
   // Questions and problems are persisted server-side; the client cache only avoids
@@ -109,6 +111,19 @@ export default function PracticePage() {
     }).catch(() => {})
     return () => { active = false }
   }, [lessonId])
+
+  // Sibling chapters, for the "what's next" card under the last question. Same
+  // fetch + ordering the lesson viewer uses, so the two agree on what "next"
+  // means. Best-effort: the quiz itself doesn't depend on it.
+  useEffect(() => {
+    if (!lesson?.framework_id) return
+    let active = true
+    contentService
+      .listLessons(lesson.framework_id)
+      .then((d) => active && setSiblingChapters(sortChapters(d)))
+      .catch(() => {})
+    return () => { active = false }
+  }, [lesson?.framework_id])
 
   // Load the persisted question list the first time the tab is opened. Server generates
   // it once per lesson; afterwards this is a plain DB read.
@@ -304,6 +319,16 @@ export default function PracticePage() {
 
   const exerciseCount = lesson.exercises.length
   const citationCount = lesson.citations.length
+  const glossaryCount = lesson.glossary?.length ?? 0
+
+  // -1 until siblingChapters loads, which leaves both neighbours null — the
+  // what's-next block simply isn't rendered rather than flashing a wrong one.
+  const chapterIndex = siblingChapters.findIndex((c) => c.id === lessonId)
+  const prevChapter = chapterIndex > 0 ? siblingChapters[chapterIndex - 1] : null
+  const nextChapter =
+    chapterIndex >= 0 && chapterIndex < siblingChapters.length - 1
+      ? siblingChapters[chapterIndex + 1]
+      : null
   const canGrade = !!challenge && !!code.trim() && busy === null
 
   return (
@@ -354,16 +379,19 @@ export default function PracticePage() {
         </div>
       </header>
 
-      {/* Tab bar */}
-      <div className="h-11 shrink-0 flex items-center gap-1 px-3 border-b border-[#3a4a40]/30">
+      {/* Tab bar. overflow-x-auto + shrink-0: three labels carrying counts add up
+          to ~397px of intrinsic width against a 412px phone, so without this the
+          row squashes rather than scrolls. The "optional" chip on Challenge was
+          the cheapest width to give back. */}
+      <div className="h-11 shrink-0 flex items-center gap-1 px-3 border-b border-[#3a4a40]/30 overflow-x-auto flex-nowrap">
         <TopTab active={tab === "quiz"} onClick={() => setTab("quiz")} icon={<Dumbbell className="w-4 h-4" />}>
           {exerciseCount > 0 ? `Quiz · ${exerciseCount}` : "Quiz"}
         </TopTab>
         <TopTab active={tab === "challenge"} onClick={() => setTab("challenge")} icon={<Terminal className="w-4 h-4" />} muted>
-          Challenge <span className="text-[10px] uppercase tracking-wider opacity-60">optional</span>
+          Challenge <span className="hidden sm:inline text-[10px] uppercase tracking-wider opacity-60">optional</span>
         </TopTab>
-        <TopTab active={tab === "about"} onClick={() => setTab("about")} icon={citationCount > 0 ? <Database className="w-4 h-4" /> : <Bot className="w-4 h-4" />}>
-          {citationCount > 0 ? `Sources · ${citationCount}` : "About"}
+        <TopTab active={tab === "about"} onClick={() => setTab("about")} icon={<BookMarked className="w-4 h-4" />}>
+          {glossaryCount > 0 ? `Terms · ${glossaryCount}` : "Terms"}
         </TopTab>
       </div>
 
@@ -397,8 +425,46 @@ export default function PracticePage() {
                   </div>
                   <div className="space-y-4">
                     {lesson.exercises.map((ex, i) => (
-                      <ExerciseItem key={ex.id} ex={ex} index={i + 1} lessonId={lessonId} onAnswered={handleAnswered} />
+                      <ExerciseItem key={ex.id} ex={ex} index={i + 1} lessonId={lessonId} onAnswered={handleAnswered} variant="modal" />
                     ))}
+                  </div>
+
+                  {/* Where to go after the last question. Previously the list just
+                      stopped — no way onward, and this workspace has no app nav of
+                      its own, so the only exit was an unlabelled arrow in the
+                      header. */}
+                  <div className="mt-8 border-t border-[#3a4a40]/20 pt-6 space-y-3">
+                    <button
+                      onClick={() => router.push(`/learn/lessons/${lessonId}`)}
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border border-[#3a4a40]/30 text-sm font-semibold text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-colors"
+                    >
+                      <ArrowLeft className="w-4 h-4" /> Back to the lesson
+                    </button>
+
+                    {(prevChapter || nextChapter) && (
+                      <div className="flex items-stretch gap-3">
+                        {prevChapter ? (
+                          <button
+                            onClick={() => router.push(`/learn/lessons/${prevChapter.id}`)}
+                            className="flex-1 min-w-0 text-left px-4 py-3 rounded-xl border border-[#3a4a40]/30 hover:bg-[#1d2a23] transition-colors"
+                          >
+                            <p className="text-[10px] uppercase tracking-wider text-on-surface-variant/70">← Previous</p>
+                            <p className="text-sm font-semibold text-on-surface truncate mt-0.5">{prevChapter.title}</p>
+                          </button>
+                        ) : (
+                          <div className="flex-1" />
+                        )}
+                        {nextChapter && (
+                          <button
+                            onClick={() => router.push(`/learn/lessons/${nextChapter.id}`)}
+                            className="flex-1 min-w-0 text-right px-4 py-3 rounded-xl border border-[#3a4a40]/30 hover:bg-[#1d2a23] transition-colors"
+                          >
+                            <p className="text-[10px] uppercase tracking-wider text-on-surface-variant/70">Next →</p>
+                            <p className="text-sm font-semibold text-on-surface truncate mt-0.5">{nextChapter.title}</p>
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </>
               ) : (
@@ -671,20 +737,47 @@ export default function PracticePage() {
           </div>
         )}
 
-        {/* ABOUT — sources / provenance */}
+        {/* TERMS — the lesson's glossary, with provenance underneath.
+            This tab used to be "About": a citation list the lesson viewer already
+            shows, degrading to a static "AI-generated" card for any lesson with
+            no dataset — i.e. nothing, most of the time. The glossary was being
+            fetched with the lesson and never rendered here, and it's what you
+            actually reach for mid-quiz when a term slips. Sources stay, demoted
+            below, since that's the one thing this tab did do. */}
         {tab === "about" && (
           <div className="h-full overflow-y-auto">
-            <div className="max-w-3xl mx-auto px-6 py-8">
-              {citationCount > 0 ? (
+            <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
+              {glossaryCount > 0 ? (
                 <>
-                  <h2 className="text-xl font-bold text-on-surface mb-1">Sources</h2>
-                  <p className="text-sm text-on-surface-variant mb-6">This lesson was grounded in the following dataset passages.</p>
+                  <h2 className="text-xl font-bold text-on-surface mb-1">Key terms</h2>
+                  <p className="text-sm text-on-surface-variant mb-6">
+                    The vocabulary this lesson introduces — here so you don&apos;t have to leave the quiz to look one up.
+                  </p>
+                  <dl className="space-y-3">
+                    {lesson.glossary.map((g) => (
+                      <div key={g.term} className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-4">
+                        <dt className="font-bold text-on-surface">{g.term}</dt>
+                        <dd className="text-sm text-on-surface-variant mt-1">{g.definition}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>
+              ) : (
+                <EmptyState
+                  icon={<BookMarked className="w-9 h-9" />}
+                  title="No key terms"
+                  hint="This lesson didn't define any glossary terms. Anything unfamiliar? Ask Lucy from the lesson page."
+                />
+              )}
+
+              {citationCount > 0 && (
+                <div className="mt-10">
+                  <h2 className="text-sm font-bold text-on-surface mb-1">Sources</h2>
+                  <p className="text-xs text-on-surface-variant mb-4">This lesson was grounded in the following dataset passages.</p>
                   <ol className="space-y-3">
                     {lesson.citations.map((c, i) => <SourceItem key={c.id} c={c} index={i + 1} />)}
                   </ol>
-                </>
-              ) : (
-                <EmptyState icon={<Bot className="w-9 h-9" />} title="AI-generated" hint="This lesson was written by the AI without an uploaded dataset, so it has no external sources." />
+                </div>
               )}
             </div>
           </div>

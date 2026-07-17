@@ -14,11 +14,21 @@ interface UIState {
   /** Lesson currently open in the viewer, if any — read by the activity
    * heartbeat so time-spent is attributed to the right lesson. Not persisted. */
   activeLessonId: string | null
+  /**
+   * An open conversation owns the whole phone screen: the bottom nav is hidden
+   * so it can't sit in the middle of the chat, and the thread's own header
+   * carries the back affordance instead (Instagram/WhatsApp behaviour). Mobile
+   * only — the nav is `md:hidden` anyway, so this is a no-op on desktop.
+   * Unlike focusMode this keeps the app header; it only drops the bottom bar.
+   * Not persisted.
+   */
+  mobileImmersive: boolean
   toggleSidebar: () => void
   setSidebarCollapsed: (value: boolean) => void
   toggleFocusMode: () => void
   setFocusMode: (value: boolean) => void
   setActiveLessonId: (lessonId: string | null) => void
+  setMobileImmersive: (value: boolean) => void
 }
 
 export const useUIStore = create<UIState>((set, get) => ({
@@ -26,6 +36,7 @@ export const useUIStore = create<UIState>((set, get) => ({
     typeof window !== "undefined" && localStorage.getItem(SIDEBAR_KEY) === "1",
   focusMode: false,
   activeLessonId: null,
+  mobileImmersive: false,
 
   toggleSidebar: () => {
     const next = !get().sidebarCollapsed
@@ -45,4 +56,5 @@ export const useUIStore = create<UIState>((set, get) => ({
   toggleFocusMode: () => set({ focusMode: !get().focusMode }),
   setFocusMode: (value) => set({ focusMode: value }),
   setActiveLessonId: (lessonId) => set({ activeLessonId: lessonId }),
+  setMobileImmersive: (value) => set({ mobileImmersive: value }),
 }))

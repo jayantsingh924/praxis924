@@ -10,11 +10,12 @@
  */
 "use client"
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { MessageCircle, PenSquare, Search, Send, Users } from "lucide-react"
 
 import { useAuthStore } from "../../../store/use-auth-store"
 import { useChatDockStore } from "../../../store/use-chat-dock-store"
+import { useUIStore } from "../../../store/use-ui-store"
 import { ChatAvatar, timeAgo } from "../../../components/chat-avatar"
 import { PersonRow } from "../../../components/person-row"
 import { ConversationThread } from "../../../components/conversation-thread"
@@ -31,14 +32,26 @@ export default function MessagesPage() {
   const closeConversation = useChatDockStore((s) => s.closeConversation)
   const openProfile = useChatDockStore((s) => s.openProfile)
   const unreadSignal = useChatDockStore((s) => s.unreadSignal)
+  const setMobileImmersive = useUIStore((s) => s.setMobileImmersive)
 
   const [tab, setTab] = useState<Tab>("chats")
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [search, setSearch] = useState("")
   const [people, setPeople] = useState<PublicUser[]>([])
   const [peopleLoading, setPeopleLoading] = useState(false)
+  const peopleSeqRef = useRef(0)
 
   useEffect(() => { setMounted(true) }, [])
+
+  // An open thread takes the whole phone screen: the bottom nav hides (the
+  // thread header's back arrow replaces it) and this pane grows into the freed
+  // 4rem. Desktop is unaffected — both panes show side by side and the nav is
+  // md:hidden regardless. Cleared on unmount so navigating away can't strand
+  // the nav in a hidden state.
+  useEffect(() => {
+    setMobileImmersive(!!active)
+    return () => setMobileImmersive(false)
+  }, [active, setMobileImmersive])
   // Deliberately NO cleanup of activeConversation here: navigating away hands the
   // open chat to the floating <ChatDock/>, and arriving with one already open
   // (from a toast / the dock / a profile) shows it inline — Facebook-style continuity.
@@ -60,15 +73,28 @@ export default function MessagesPage() {
   }, [unreadSignal, mounted, me, refresh])
 
   // People tab: browse the roster (no query) or search (>=2 chars), debounced.
+  // The debounce cleanup only cancels a timer that hasn't fired — a request
+  // already in flight still lands, and a slow one for an earlier query would
+  // otherwise overwrite the newer results (and never self-correct until the
+  // next keystroke). `seq` drops every response but the latest, same as
+  // /people's list does.
   useEffect(() => {
     if (tab !== "people" || !me) return
     const q = search.trim()
     setPeopleLoading(true)
     const t = setTimeout(() => {
+      const seq = ++peopleSeqRef.current
       socialService.search({ q: q.length >= 2 ? q : undefined, limit: 30 })
-        .then((res) => setPeople(res.items.filter((u) => u.id !== me)))
-        .catch(() => setPeople([]))
-        .finally(() => setPeopleLoading(false))
+        .then((res) => {
+          if (seq !== peopleSeqRef.current) return
+          setPeople(res.items.filter((u) => u.id !== me))
+        })
+        .catch(() => {
+          if (seq === peopleSeqRef.current) setPeople([])
+        })
+        .finally(() => {
+          if (seq === peopleSeqRef.current) setPeopleLoading(false)
+        })
     }, 300)
     return () => clearTimeout(t)
   }, [tab, search, me])
@@ -105,7 +131,12 @@ export default function MessagesPage() {
   return (
     // Full-bleed under the header, like WhatsApp-Web / the design mockup: the
     // negative margins cancel <main>'s p-4/p-6 so the two panes touch the edges.
-    <div className="h-[calc(100dvh-8rem)] md:h-[calc(100vh-3.5rem)] -m-4 md:-m-6">
+    // Mobile height budget: header 3.5rem + bottom nav 4rem (+ slack) = 8rem —
+    // but an open thread hides that nav (mobileImmersive), so it reclaims the
+    // 4rem and only the header is subtracted. dvh, never vh: on iOS Safari vh
+    // is the toolbars-retracted height, which would push the composer under the
+    // toolbar (md: starts at 768px = iPad portrait, a real touch device).
+    <div className={`${active ? "h-[calc(100dvh-3.5rem)]" : "h-[calc(100dvh-8rem)]"} md:h-[calc(100dvh-3.5rem)] -m-4 md:-m-6`}>
       <div className="h-full flex bg-[#0f1714] overflow-hidden">
         {/* ── Left pane: conversation list + Chats|People ───────────────────── */}
         <div className={`${active ? "hidden md:flex" : "flex"} w-full md:w-80 lg:w-96 shrink-0 flex-col border-r border-[#3a4a40]/20 min-h-0`}>
