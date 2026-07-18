@@ -2,11 +2,9 @@
 
 ## Purpose
 Praxis924 turns an admin-authored syllabus into fully written lessons using LLM providers. This capability covers AI syllabus design (an ordered basics→advanced outline that becomes lesson drafts), the durable per-lesson generation pipeline (4 reviewed sections + exercises, tracked as a DBOS workflow and a `GenerationRun`), and the token-frugal fill-gaps regeneration. The spec describes the current, as-built behavior of `services/content_generation.py`, `services/generation_workflow.py`, and the related admin endpoints.
-
 ## Requirements
-
 ### Requirement: Syllabus generation into ordered lesson drafts
-The system SHALL, on `POST /admin/frameworks/{fw_id}/syllabus`, call `create_syllabus` which asks the LLM (`llm_service.generate_syllabus`) for an ordered basics→advanced outline and persist each entry as a `ContentItem` lesson draft under the framework. Each created lesson SHALL be given `order_index` reflecting outline position, `status = draft`, and `generation_status = pending`, with an invalid or missing `level` defaulting to `basic` and a missing `topic` defaulting to the subject. No lesson content is generated at this stage; at most `MAX_SYLLABUS_LESSONS` (30) lessons are created.
+The system SHALL, on `POST /admin/frameworks/{fw_id}/syllabus`, call `create_syllabus` which asks the LLM (`llm_service.generate_syllabus`) for an ordered basics→advanced outline and persist each entry as a `ContentItem` lesson draft under the framework. Each created lesson SHALL be given `order_index` reflecting outline position, `status = draft`, and `generation_status = pending`, with an invalid or missing `level` defaulting to `basic` and a missing `topic` defaulting to the subject. No lesson content is generated at this stage; at most `MAX_SYLLABUS_LESSONS` (30) lessons are created. The LLM prompt SHALL frame the request with a curriculum-designer persona (e.g. "You are a Senior Computer Science Professor...") rather than a bare instruction, and MAY request per-lesson `objectives`/`prerequisites` fields in the outline when the LLM supports it; these additional fields, if returned, are not currently persisted onto `ContentItem` (no schema change) and are used only to enrich the generation prompt context — this is a prompt-quality change, not a new stored field.
 
 #### Scenario: Admin generates a syllabus
 - **GIVEN** an existing framework and a non-empty subject
@@ -17,6 +15,11 @@ The system SHALL, on `POST /admin/frameworks/{fw_id}/syllabus`, call `create_syl
 - **GIVEN** a request whose subject and framework name are both empty
 - **WHEN** the endpoint runs
 - **THEN** it raises `ValidationError` ("A subject is required to generate a syllabus") and creates no lessons
+
+#### Scenario: Outline generation uses a persona-framed prompt
+- **GIVEN** an admin requests syllabus generation for a subject
+- **WHEN** `llm_service.generate_syllabus` builds its system prompt
+- **THEN** the prompt establishes a curriculum-designer persona before the JSON-output instructions, and the deterministic no-provider fallback outline is unchanged in shape (a fixed 4-lesson generic outline)
 
 ### Requirement: Four-section generation with per-section review loop
 The system SHALL generate exactly the four `LessonSection` types in `SECTION_PLAN` — `main_explanation`, `practical_explanation`, `key_principles`, `summary` — and for each section run an AI review/improve loop: score the content via `llm_service.score_section`, and while the score is below `SCORE_THRESHOLD` (7) and fewer than `MAX_IMPROVE_ROUNDS` (2) improvement rounds have been used, call `llm_service.improve_section` and re-score. The final score and the number of rounds used SHALL be persisted on the `LessonSection` (`score`, `rounds`).
@@ -127,3 +130,4 @@ logged internally by the workflow and SHALL NOT cause `generate_lesson_workflow`
 - **WHEN** `generate_lesson_workflow` catches it
 - **THEN** the workflow still completes with the lesson's own `GenerationRun.status` set to
   `generated`, and only `review_status` reflects the review failure
+

@@ -3,9 +3,7 @@
 ## Purpose
 
 After a lesson has finished generating, Praxis924 independently assesses its quality in two layers: zero-token deterministic validators (`lesson_validators.VALIDATORS`) that check structure, duplication, exercise-answer validity, and reading-time bounds, followed by a single structured AI review (`llm_service.review_lesson`) that scores accuracy, pedagogy, completeness, and beginner-friendliness. This capability is deliberately independent of the per-section self-review loop that runs *during* generation. Every review is persisted as a new `LessonReviewRun` row so quality history accumulates across regenerations, is queryable by score, and is surfaced to admins in a Lesson Quality panel.
-
 ## Requirements
-
 ### Requirement: Deterministic lesson validators run before any review LLM call
 The system SHALL run a pluggable list of zero-token deterministic validators
 (`lesson_validators.VALIDATORS`) against a lesson's persisted `LessonSection` and `Exercise` rows
@@ -127,19 +125,34 @@ failed review).
 - **THEN** `require_admin` raises `AuthorizationError` and the request is denied
 
 ### Requirement: Admin Lesson Quality panel
-The system SHALL render, in the admin content-detail view, a Lesson Quality panel showing the
-latest `LessonReviewRun`'s scores, a quality badge derived from `overall_score`
-(9-10 Excellent, 8-9 Good, 7-8 Acceptable, 6-7 Needs Review, <6 Major Issues), findings (visually
-de-emphasized when `confidence` is low) and suggestions (each dismissible), and a collapsed list
-of prior runs for the same lesson.
+
+The system SHALL surface the latest `LessonReviewRun` to the admin in the
+content-detail view. The *form and placement* of this surface (a Lesson Health
+banner that opens an on-demand findings drawer, positioned high in the authoring
+flow) are defined by the `lesson-authoring-workspace` capability. Regardless of
+form, the admin quality surface SHALL convey: the latest run's per-dimension scores
+and `overall_score`; a quality badge derived from `overall_score`
+(9-10 Excellent, 8-9 Good, 7-8 Acceptable, 6-7 Needs Review, <6 Major Issues);
+each finding, with low-`confidence` findings visually distinguishable (de-emphasized)
+from higher-confidence ones; the run's suggestions; and access to the prior runs for
+the same lesson. This surface SHALL remain advisory and SHALL NOT gate publishing.
 
 #### Scenario: Quality badge reflects the latest score
+
 - **GIVEN** a lesson's latest `LessonReviewRun` has `overall_score` of 8.4
 - **WHEN** the admin opens that lesson's detail page
-- **THEN** the Lesson Quality panel shows the "Good" badge
+- **THEN** the admin quality surface shows the "Good" badge
 
 #### Scenario: Low-confidence findings are visually de-emphasized
+
 - **GIVEN** a review run with a finding whose `confidence` is 0.3
-- **WHEN** the panel renders that finding
-- **THEN** it is displayed with a de-emphasized (dimmed) style relative to higher-confidence
-  findings
+- **WHEN** the admin quality surface renders that finding
+- **THEN** it is displayed with a de-emphasized (dimmed) style relative to
+  higher-confidence findings
+
+#### Scenario: Prior runs remain accessible
+
+- **GIVEN** a lesson with more than one persisted `LessonReviewRun`
+- **WHEN** the admin views the current review surface
+- **THEN** the prior runs for that lesson are accessible from it
+
