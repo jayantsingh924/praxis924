@@ -88,6 +88,20 @@ Already **done & verified** this cycle (see the change's `tasks.md` for detail):
 | 5f | **Self-serve account deletion + data export.** | **Medium** | `/privacy` currently documents both as *manual requests* because no endpoint exists. If the manual path gets slow, this becomes a compliance problem, not a nicety. |
 | 5g | **Admin UI for contact messages.** | **Low** | `GET/PATCH /contact/admin/messages` exist; triage is Swagger-only today. Admins are emailed each message, so this is convenience. |
 
+### 5b. Streak reminders have never been sent (silently dead scheduled job)
+**Status:** Fixed on the `fix-streak-reminder-scheduler` branch; **not deployed**.
+**Found:** 2026-07-18, reading backend logs during the Stage 2 observation window — not by any alert.
+
+`send_streak_reminders_scheduled` was decorated `@DBOS.scheduled` but not `@DBOS.workflow()`. The scheduler builds each run's workflow id from `get_dbos_func_name()` on the decorated function, so every 18:00 UTC firing raised `DBOSWorkflowFunctionNotFoundError` and the job never ran.
+
+**Why it hid for so long:** the scheduler thread catches the exception and logs it at **WARNING**. Nothing 500s, nothing alerts, the feature is simply absent. DBOS conductor connection spam (an unrelated, separate issue — roughly one ERROR line per second) buries it further.
+
+**Real impact is small but not zero:** VAPID keys are configured and production holds **2 push subscriptions**, so two learners would have received reminders and never did. That is the argument for shipping it soon and *not* the argument for breaking Batch A's config-only contract — see the sequencing note below.
+
+An AST guard (`test_scheduled_jobs_are_workflows.py`) now fails the build if any `@DBOS.scheduled` function is not also a workflow, plus a companion test asserting the discovery still matches something so it cannot pass vacuously.
+
+**Adjacent, not fixed:** the DBOS conductor spam itself. `DBOS_CONDUCTOR_KEY` is unset/invalid (`application practice_ai not found`), producing a continuous ERROR-level reconnect loop that makes real errors hard to see — as this bug demonstrates. Worth either configuring or disabling.
+
 ### 6. Stage 2.1 — post-observation maintenance (before Stage 3)
 
 **Origin:** the 2026-07-18 Stage 2 production deploy + smoke test (`openspec/changes/preserve-exercise-attempts-on-regeneration`, [ADR 0010](decisions/0010-exercise-identity-slot-key-vs-uuid.md)). Deliberately **not** shipped inside the Stage 2 observation window — none of these is urgent enough to justify another deploy while the identity change is being watched.
@@ -104,6 +118,8 @@ Already **done & verified** this cycle (see the change's `tasks.md` for detail):
 1. **Batch A** — push the held docs commits together with the `config.py` / `docker-compose.yml` default fixes, **and** edit `GROQ_MODEL` in the server `.env` + recreate the backend. Note the `.env` edit is the part that actually fixes prod (see 6a); the push alone would change nothing. Then regenerate one representative lesson, measure end-to-end latency against the ~12-minute baseline, and confirm from the logs whether Groq now answers or still fails over.
 2. **Batch B** — `allocate_presentation_order()` (6b) with its regression tests and a mixed-legacy-lesson smoke test. Kept separate because it is a functional change and deserves its own verification.
 3. **Retrospective** (6d) — written after, not bundled with either deploy; it needs the window's observations to be worth writing.
+
+   **Where the scheduler fix (item 5b) goes:** deliberately NOT folded into Batch A. Batch A's whole value is being config-and-docs only, so that if production misbehaves afterwards the cause is unambiguous; quietly adding a code change because "we're deploying anyway" destroys exactly that. It is a one-line fix with its own build-failing guard and a blast radius of two subscribed learners, so it can ride its own small deploy whenever convenient. If it is ever bundled, say so explicitly — "Batch A now also includes a scheduler fix" — rather than letting the batch's meaning drift silently.
 4. **Stage 3** — immutable exercise revisions. **Implemented and living on the `stage-3-exercise-revisions` branch, not on `main`.** CD is gated on the branch, not on what changed (see `CLAUDE.md`), so leaving Stage 3 on `main` would have shipped it — with its two migrations — inside the "zero code risk" Batch A deploy, destroying the attribution that motivated splitting the batches at all.
 
    **That branch also carries `277ef26`, an unrelated fix** that registers `contact` and `push_subscription` in `app/models/__init__.py`. It rides along only because it was found while testing the Stage 3 migration; it is not Stage 3 work, and it must not be dropped when the branch is merged. Until it lands, `alembic revision --autogenerate` emits `drop_table('contact_messages')` and `drop_table('push_subscriptions')` — harmless while nobody runs autogenerate, which is why it was safe to hold. Cherry-pick it onto `main` for Batch A if that changes.
