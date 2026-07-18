@@ -354,6 +354,47 @@ admins triage. Approving a contribution creates a draft `ContentItem` in the cho
 
 Approve/reject return `409 Conflict` if the contribution was already reviewed.
 
+## Direct Messaging (`/messaging`, auth required)
+
+Real-time 1-on-1 and group DMs between users who **mutually follow** (both directions present in
+`user_follows`). History and management are REST; live delivery is the WebSocket below. See
+`docs/features/direct-messaging.md` for the full design.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/messaging/unread-count` | `{ total_unread }` — single query, powers the header Messages badge |
+| GET | `/messaging/conversations` | Conversations for the caller, each with `last_message` + `unread_count`, plus `total_unread` |
+| POST | `/messaging/conversations/direct` | Body `{ user_id }` → `201` conversation. **Idempotent**: an existing 1-on-1 with that user is returned, not duplicated |
+| POST | `/messaging/conversations/group` | Body `{ title, member_ids }` → `201`. Creator must mutually-follow every member |
+| POST | `/messaging/conversations/{id}/members` | Body `{ user_id }` → `204`. Same mutual-follow gate |
+| GET | `/messaging/conversations/{id}/messages` | Bounded page, oldest→newest. `?before=<ISO ts>&limit=1..100` (default 50); response carries `next_before` for "load older" |
+| POST | `/messaging/conversations/{id}/messages` | Body `{ content }` → `201` message. Persists first, then fans out live |
+| POST | `/messaging/conversations/{id}/read` | `204` — advances the caller's `last_read_at` (this is what zeroes unread and emits the read receipt) |
+
+Every read enforces participant-only access; a non-participant gets `403` (`AuthorizationError`).
+A non-mutual-follow start/add is rejected the same way.
+
+### WebSocket `/api/v1/messaging/ws`
+
+The platform's only two-way channel. Auth is `?token=<JWT>` on connect — an invalid token closes
+with `1008` (policy violation) rather than accepting the socket. Frames are small JSON objects.
+
+- **Inbound** (client → server): `join` / `leave` (a room is a conversation id), `typing`
+  (`{ state: "start" | "stop" }`), `message`, `read`, `ping` (app-level heartbeat; server replies
+  `{"type": "pong"}` so a client can detect a half-open socket and force-reconnect).
+- **Outbound** (server → client): `message`, `typing`, `read`, `presence`, `pong`.
+
+Fan-out goes through a **Redis pub/sub backplane** (`messaging_events.py` publishes synchronously,
+`ws_manager.py` subscribes and pushes to locally-connected sockets), so a recipient served by a
+different worker still receives the event. Redis being down degrades to same-worker delivery and
+logs — it never fails the send, because the message is already persisted by then.
+
+Typing and presence are **ephemeral** — broadcast only, never stored.
+
+> **Prod nginx needs its own `location /api/v1/messaging/ws` block** with the
+> `Upgrade`/`Connection "upgrade"` headers and no trailing slash on `proxy_pass`. It is committed
+> at `docs/ops/nginx/praxis924.conf`; a host rebuild can silently drop it.
+
 ## Error Behavior
 
 FastAPI validation errors use the standard `422` response format. Application errors currently use a `detail` string, for example:

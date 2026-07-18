@@ -51,6 +51,8 @@ the folder whose question it answers:
   [user-stories.md](product/user-stories.md), [roadmap-and-sprints.md](product/roadmap-and-sprints.md),
   [ai-engineering-curriculum.md](product/ai-engineering-curriculum.md)
 - **features/** — [content-pool.md](features/content-pool.md), [pwa.md](features/pwa.md),
+  [direct-messaging.md](features/direct-messaging.md) (real-time DMs — mutual-follow gate, the
+  WebSocket + Redis backplane, unread/read receipts, the floating ChatDock),
   [seo-and-marketing-site.md](features/seo-and-marketing-site.md) (public landing/contact/legal pages,
   metadata, robots/sitemap, structured data, analytics — **read §5 before touching `NEXT_PUBLIC_SITE_URL`**)
 - **plans/** — [aws-ec2-deployment-plan.md](plans/aws-ec2-deployment-plan.md)

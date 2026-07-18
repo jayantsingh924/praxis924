@@ -219,7 +219,7 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 - **Direct messaging** (`services/messaging_service.py`, `api/v1/messaging.py`): real-time 1-on-1
   **and** group DMs between users who **mutually follow** (both directions in `user_follows`).
   History/CRUD is REST; live delivery (new message, typing, read receipt, presence) is over a
-  **WebSocket** (`/api/v1/ws/messaging`, JWT via `?token=`) — the platform's first WS channel. Fan-out
+  **WebSocket** (`/api/v1/messaging/ws`, JWT via `?token=`) — the platform's first WS channel. Fan-out
   uses a **Redis pub/sub backplane** (`messaging_events.py` = sync publish + room presence;
   `ws_manager.py` = async subscriber that pushes to locally-connected sockets), so a recipient on a
   different worker still gets events; a message is always persisted even if live fan-out is down. Unread
@@ -313,7 +313,7 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
   (`services/stream.ts`, `{"t": token}`) — one-way, untyped, now used **only** for explain-code in
   `markdown.tsx`; it is NOT Lucy's transport any more, and a 429 through it is indistinguishable from a
   crash (it discards `res.status`) — migrate it when its backend moves off `content.py`'s `_sse`.
-  (3) *WebSocket* (`/api/v1/ws/messaging`) is the two-way channel for direct
+  (3) *WebSocket* (`/api/v1/messaging/ws`) is the two-way channel for direct
   messaging, with a **Redis pub/sub backplane** (`messaging_events.py` sync-publish + `ws_manager.py`
   async-subscribe) so events fan out across workers. **Prod nginx needs a WS `location` block**
   (`Upgrade`/`Connection` headers) — it's committed in `docs/ops/nginx/praxis924.conf`; a host rebuild
