@@ -107,22 +107,22 @@ existing progress data rather than a separate activity log, capped at a bounded 
   peers have no qualifying activity
 - **THEN** the feed returns an empty list, not an error
 
-### Requirement: People and public profile frontend surfaces
-The frontend SHALL provide a `/people` page with a debounced (350ms, min 2 characters) search
-box against `/social/search` with an inline follow/unfollow toggle per result, and a
-`/people/[userId]` page rendering the target's public profile, follow button (hidden when
-viewing oneself), follower/following counts (opening a reusable follow-list modal, with
-follower removal available only when the caller is viewing their own list), stat tiles, and an
-achievement grid.
+### Requirement: Social frontend surfaces live inside messaging
+The frontend SHALL surface discovery, search, follow/unfollow, and profile viewing through the
+**messaging** surface rather than a standalone People section; the shape of that surface is
+specified by the `direct-messaging` capability ("Messaging is the social hub" and "The standalone
+People section is retired without breaking links"). This capability specifies only the social
+behaviors that surface must preserve, wherever it renders them.
 
-#### Scenario: Searching and following from the People page
-- **GIVEN** a signed-in learner on `/people`
-- **WHEN** they type at least 2 characters into the search box
-- **THEN** after a 350ms debounce the page calls `/social/search` and renders results with a
-  follow/unfollow toggle that calls the corresponding follow endpoint
+#### Scenario: Searching people is debounced and race-guarded
+- **GIVEN** a signed-in learner browsing people
+- **WHEN** they type a query
+- **THEN** the call to `/social/search` is debounced, is sent unfiltered (roster browse) below 2
+  characters and filtered at or above 2, and out-of-order responses for stale queries are
+  discarded so a slow earlier request cannot overwrite newer results
 
 #### Scenario: Removing a follower only on one's own list
-- **GIVEN** a learner viewing their own followers list via the follow-list modal
+- **GIVEN** a learner viewing their own followers list via the reusable follow-list modal
 - **WHEN** they remove one of the listed followers
 - **THEN** `DELETE /social/me/followers/{follower_id}` is called; viewing another user's
   followers list does not offer this removal action
