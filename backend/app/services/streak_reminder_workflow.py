@@ -38,6 +38,15 @@ def send_streak_reminders_workflow() -> int:
 # Once daily at 18:00 UTC — late enough in the day that "no activity yet today"
 # is a meaningful signal, not a false alarm for a learner who just hasn't
 # gotten to their lesson yet this morning.
+#
+# @DBOS.workflow() is REQUIRED here, not decoration. The scheduler builds each
+# run's workflow id from `get_dbos_func_name(func)` on the DECORATED function
+# (dbos/_scheduler_decorator.py), so a function that is only @DBOS.scheduled
+# raises DBOSWorkflowFunctionNotFoundError every time the cron fires. That was
+# the live state until 2026-07-18: the exception surfaced only as a WARNING in
+# the scheduler thread, buried under DBOS conductor noise, so streak reminders
+# had silently never been sent. Decorator order matters — scheduled outermost.
 @DBOS.scheduled("0 18 * * *")
+@DBOS.workflow()
 def send_streak_reminders_scheduled(scheduled_time: datetime, actual_time: Any) -> None:
     send_streak_reminders_workflow()
