@@ -76,8 +76,8 @@ export default function MessagesPage() {
   // The debounce cleanup only cancels a timer that hasn't fired — a request
   // already in flight still lands, and a slow one for an earlier query would
   // otherwise overwrite the newer results (and never self-correct until the
-  // next keystroke). `seq` drops every response but the latest, same as
-  // /people's list does.
+  // next keystroke). `seq` drops every response but the latest — the classic
+  // search-race guard.
   useEffect(() => {
     if (tab !== "people" || !me) return
     const q = search.trim()

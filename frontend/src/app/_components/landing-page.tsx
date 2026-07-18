@@ -173,7 +173,7 @@ const PLATFORM_FEATURES = [
     title: "A small, real community",
     body: "Follow people, message the ones who follow you back, and ask questions in per-lesson discussion threads. It's small today — and we're honest about that. Every new person makes it better.",
     cta: "Meet the people",
-    href: "/people",
+    href: "/messages",
   },
 ]
 

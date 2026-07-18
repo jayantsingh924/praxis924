@@ -5,9 +5,9 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import Link from "next/link"
 import { X, Search, Loader2, UserPlus, UserCheck } from "lucide-react"
 import { PublicUser } from "../services/social-service"
+import { useChatDockStore } from "../store/use-chat-dock-store"
 
 export function FollowListModal({
   title,
@@ -27,6 +27,9 @@ export function FollowListModal({
   emptyLabel: string
 }) {
   const [query, setQuery] = useState("")
+  // People now live inside messaging: clicking a row opens the app-wide profile
+  // side panel (via the chat-dock store) instead of navigating to a /people route.
+  const openProfile = useChatDockStore((s) => s.openProfile)
 
   // Lock background scroll while the modal is open.
   useEffect(() => {
@@ -76,7 +79,7 @@ export function FollowListModal({
           ) : (
             filtered.map((u) => (
               <div key={u.id} className="flex items-center gap-3 p-2 rounded-xl hover:bg-[#0f1714]/60 transition-colors">
-                <Link href={`/people/${u.id}`} onClick={onClose} className="flex items-center gap-3 flex-1 min-w-0">
+                <button onClick={() => { onClose(); openProfile(u.id) }} className="flex items-center gap-3 flex-1 min-w-0 text-left">
                   <div className="w-10 h-10 rounded-full bg-[#115e4a]/20 flex items-center justify-center border border-primary/20 shrink-0 overflow-hidden">
                     {u.avatar_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -89,7 +92,7 @@ export function FollowListModal({
                     <p className="text-sm font-semibold text-on-surface truncate">{u.full_name}</p>
                     {u.target_role && <p className="text-xs text-on-surface-variant truncate">{u.target_role}</p>}
                   </div>
-                </Link>
+                </button>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     onClick={() => onToggleFollow(u)}

@@ -12,6 +12,7 @@ import {
   RotateCcw, Mail, Trophy, NotebookPen, Bookmark,
 } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
+import { useChatDockStore } from "../../../store/use-chat-dock-store"
 import { authService } from "../../../services/auth-service"
 import { GuestWall } from "../../../components/guest-wall"
 import { socialService, FollowCounts, PublicUser } from "../../../services/social-service"
@@ -30,6 +31,8 @@ const EXPERIENCE_LABELS: Record<string, string> = {
 
 export default function ProfilePage() {
   const router = useRouter()
+  // Your public profile (achievements) now lives in the app-wide profile side panel.
+  const openProfile = useChatDockStore((s) => s.openProfile)
   const token = useAuthStore((s) => s.token)
   const user = useAuthStore((s) => s.user)
   const setUser = useAuthStore((s) => s.setUser)
@@ -262,12 +265,12 @@ export default function ProfilePage() {
         <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant/70 px-1">Your content</p>
         <div className="grid grid-cols-3 gap-3">
           {user?.id && (
-            <Link href={`/people/${user.id}`} className="group flex flex-col items-center gap-2 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/40 hover:bg-[#18221d]/80 transition-all">
+            <button onClick={() => openProfile(user.id)} className="group flex flex-col items-center gap-2 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/40 hover:bg-[#18221d]/80 transition-all">
               <span className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
                 <Trophy className="w-5 h-5 text-primary" />
               </span>
               <span className="text-xs font-semibold text-on-surface text-center leading-tight">Achievements</span>
-            </Link>
+            </button>
           )}
           <Link href="/notes" className="group flex flex-col items-center gap-2 p-4 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/40 hover:bg-[#18221d]/80 transition-all">
             <span className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
