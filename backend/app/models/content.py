@@ -368,6 +368,18 @@ class Exercise(Base):
         nullable=False, index=True,
     )
     exercise_type = Column(Enum(ExerciseType), nullable=False)
+    # Business identity of the exercise within its lesson's generation plan
+    # (`<type>.<variant>.<ordinal>`, e.g. "mcq.std.03"). Stable across
+    # regenerations — persistence upserts by (lesson_id, slot_key) instead of
+    # delete+reinsert, so learner attempt history stays attached. NULL means
+    # the exercise was authored outside the plan (admin "Add exercise") and is
+    # never targeted by regeneration. See ADR-0010 (pending) / openspec change
+    # preserve-exercise-attempts-on-regeneration, design D1/D7.
+    slot_key = Column(String(50), nullable=True)
+    # The learning objective this slot was planned against (round-robin over
+    # the lesson's extracted objectives). Computed since the planner existed;
+    # persisted now instead of discarded at persist time.
+    objective = Column(Text, nullable=True)
     question = Column(Text, nullable=False)
     options = Column(Text, nullable=True)    # JSON array string (MCQ choices)
     answer = Column(Text, nullable=True)
