@@ -20,11 +20,11 @@ next person who edits the planner.
 
 ### Commit 1 — Identity contract (tests only, no production code)
 
-- [ ] 2.1 Pin `target_count == 10` with a failure message that names the consequence: "Exercise identity contract changed — slot keys are derived from plan shape. A migration strategy is required before this value moves."
-- [ ] 2.2 Pin the capability list and its ordering, with the same failure message. Ordering matters because slot keys are positional within type.
-- [ ] 2.3 Assert the planner is deterministic: identical `LessonMetadata` in, identical slot layout out, across repeated calls.
-- [ ] 2.4 Assert generated slot keys are unique within a plan.
-- [ ] 2.5 Assert generated slot keys are sequential within each exercise type, with no gaps.
+- [x] 2.1 Pin `target_count == 10` with a failure message that names the consequence: "Exercise identity contract changed — slot keys are derived from plan shape. A migration strategy is required before this value moves."
+- [x] 2.2 Pin the capability list and its ordering, with the same failure message. Ordering matters because slot keys are positional within type.
+- [x] 2.3 Assert the planner is deterministic: identical `LessonMetadata` in, identical slot layout out, across repeated calls.
+- [x] 2.4 Assert generated slot keys are unique within a plan.
+- [x] 2.5 Assert generated slot keys are sequential within each exercise type, with no gaps.
 
 ### Commit 2 — Schema (additive only)
 
