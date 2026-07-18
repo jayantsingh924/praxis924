@@ -88,10 +88,23 @@ Already **done & verified** this cycle (see the change's `tasks.md` for detail):
 | 5f | **Self-serve account deletion + data export.** | **Medium** | `/privacy` currently documents both as *manual requests* because no endpoint exists. If the manual path gets slow, this becomes a compliance problem, not a nicety. |
 | 5g | **Admin UI for contact messages.** | **Low** | `GET/PATCH /contact/admin/messages` exist; triage is Swagger-only today. Admins are emailed each message, so this is convenience. |
 
+### 6. Stage 2.1 — post-observation maintenance (before Stage 3)
+
+**Origin:** the 2026-07-18 Stage 2 production deploy + smoke test (`openspec/changes/preserve-exercise-attempts-on-regeneration`, [ADR 0010](decisions/0010-exercise-identity-slot-key-vs-uuid.md)). Deliberately **not** shipped inside the Stage 2 observation window — none of these is urgent enough to justify another deploy while the identity change is being watched.
+
+| # | Task | Risk | Notes |
+|---|---|---|---|
+| 6a | **`GROQ_MODEL` is a dead model name.** `meta-llama/llama-4-scout-17b-16e-instruct` returns HTTP 404 `model_not_found` on every call; the chain then fails over to NVIDIA, which is slow. Confirmed live in prod 2026-07-18. | **Low** | Config, not architecture — see [SRE playbook Play 9](ops/sre-troubleshooting-playbook.md). Highest ROI item here: one prod lesson regeneration took **~12 minutes**, nearly all of it paying the failed-Groq → slow-NVIDIA cascade on each of ~15 LLM calls. Fix `GROQ_MODEL` in the server `.env` **and** the `config.py` default (both carry the stale name). Pick a currently-listed model from `console.groq.com/docs/models` — do not trust any name written in this repo. |
+| 6b | **`order_index` collides on lessons with legacy exercise kinds.** New slots are inserted with `order_index = slot index` (`_upsert_slot_exercise(..., insert_order=idx)`), which collides with pre-existing `fill_blank`/`calculation` rows that already occupy those positions. Observed on the smoke-test lesson: positions 3–6 each hold two rows. | **Low** | Ordering ambiguity only — no data loss, no attempt loss, no identity error (`order_index` is not unique and is not identity). Fix: base new inserts on `MAX(order_index)+1` for the lesson rather than the slot index. **Both persistence paths have the same bug class** — `_persist_exercises_step` passes the enumerate index, and `_persist_fill_exercises_step` passes `existing_exercise_count`, which is also wrong whenever positions are non-contiguous. Affects the 14 draft lessons that still carry legacy kinds; the v2 content reset removes them anyway, so this is only worth fixing if the reset slips. |
+| 6c | **Tag the release** `v2.0-exercise-identity` at `76f710d`. | **Low** | Gives Stage 3 and any future rollback a named reference point for the architectural boundary. Safe to do during the observation window: CI triggers only on `push: branches: [main]` and PRs, and Deploy is gated on CI's `workflow_run`, so a tag push ships nothing. |
+
+**Design note carried forward from the Stage 2 review:** keep three concepts separate as this evolves — `slot_key` is *identity*, the planner's slot position is *logical plan position*, and `order_index` is *presentation order*. They coincide today for freshly generated lessons, which is exactly what makes 6b easy to reintroduce. Note the backfill (`f6c3d0e2b4a5`) derived slot keys **from** `order_index` for pre-Stage-2 rows, so the two were genuinely coupled at one instant in history — that coupling is now frozen in the backfilled keys and must not be re-created going forward.
+
 ---
 
 ## Done (recent, for reference — prune when archived)
 
+- **Exercise identity (Stages 1–2)** — attempts survive regeneration (`SET NULL`, Stage 1) and regeneration is now a `(lesson_id, slot_key)` upsert that never deletes (Stage 2). Deployed and verified in prod 2026-07-18: a regenerated lesson kept every exercise UUID, inserted only the genuinely new slots, left non-planned legacy rows untouched, and held `exercise_attempts` at 52 with zero orphans. See [ADR 0010](decisions/0010-exercise-identity-slot-key-vs-uuid.md). Stage 3 (immutable revisions) is still open in the change's `tasks.md`; follow-ups are item 6 above.
 - **SEO & marketing site** — contact form (public API + `/contact`), full metadata/OG/Twitter, robots, sitemap, `next/og` OG image, JSON-LD, legal pages, Plausible wiring, and CI guards against the de-index trap (2026-07-16). See [`features/seo-and-marketing-site.md`](features/seo-and-marketing-site.md); follow-ups are item 5 above.
 - **DB: timezone-aware timestamps** — migration `c2d3e4f5a6b7` (2026-07-13).
 - **DB: missing FK indexes** — migration `b1c2d3e4f5a6` (2026-07-13).
