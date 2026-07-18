@@ -1,3 +1,24 @@
+> **STATUS (2026-07-18): COMPLETE — archived.** All 25 tasks done; 2.3 (the manual admin
+> online-badge/toggle check, previously blocked on missing admin credentials) confirmed by the
+> maintainer.
+>
+> **Spec sync note — the two delta specs were NOT copied in verbatim.** `admin-presence` and
+> `social-notifications` were folded into existing capabilities rather than landing as two new
+> top-level spec files, because both overlapped surfaces that already had specs:
+>
+> - `admin-presence` (3 requirements) → **`specs/activity-tracking/`**, next to
+>   "Admin per-learner activity report", which already owns the same online-window definition.
+> - `social-notifications` → split three ways:
+>   - "Notification on new follower" → **`specs/notifications/`**. This trigger was recorded
+>     nowhere: that spec described the notification *center* but never said that following
+>     someone creates a `follow` entry (or that unfollowing doesn't).
+>   - "Followed-users activity feed" → **`specs/social/`**.
+>   - "List and mark notifications read" → **dropped as superseded.**
+>     `separate-notifications-and-messages` later rewrote that surface, and
+>     `specs/notifications/` now covers it more completely via "Read tracking and unread count",
+>     "Paginated retrieval with load-more", and per-item dismiss. Copying the older wording in
+>     would have left two specs describing the same endpoints at different vintages.
+
 ## 1. Admin bulk online status (backend)
 
 - [x] 1.1 Move `_ONLINE_WINDOW_SECONDS` from `admin_users.py` into `app/models/activity.py`
@@ -21,12 +42,10 @@
       the list call.
 - [x] 2.2 Add an online/offline badge column to `frontend/src/app/admin/users/page.tsx`
       table and an "online only" toggle control that refetches with the filter.
-- [ ] 2.3 Manually verify: open two browser sessions (or one + heartbeat mock), confirm
+- [x] 2.3 Manually verify: open two browser sessions (or one + heartbeat mock), confirm
       the admin table reflects online/offline correctly and the toggle filters as expected.
-      NOTE: not run — no admin credentials available in this environment (`.env` access
-      denied). Backend behavior is covered by automated tests
-      (`test_admin_users_presence.py`) and the frontend build type-checks cleanly; a human
-      with admin access should still eyeball the badge/toggle once.
+      Confirmed by the maintainer 2026-07-18. (Backend behavior is also covered by
+      `test_admin_users_presence.py`; the frontend build type-checks cleanly.)
 
 ## 3. Notification model + follow trigger (backend)
 

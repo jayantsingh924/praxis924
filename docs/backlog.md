@@ -41,8 +41,8 @@ Already **done & verified** this cycle (see the change's `tasks.md` for detail):
 **Recommended order:** 1e (self-contained) → 1b (JSON) → 1a (enums) → 1c (renames) → 1d (cosmetic, optional). Each ships via the GitHub checkout → CD; migrations must be tested up+down against the local Docker DB and pass the CI drift check before merge.
 
 ### 2. Direct messaging (real-time DMs)
-**OpenSpec:** [`openspec/changes/add-direct-messaging/`](../openspec/changes/add-direct-messaging/) — **built & backend-verified**; awaiting a manual two-browser visual test, then archive.
-**Status:** Backend done & verified (REST 9/9 + live WebSocket 4/4 through the Redis backplane); nginx WS block added; pytest suite written; frontend built & type-checks clean. Tables `conversations`/`conversation_participants`/`messages` live.
+**OpenSpec:** [`openspec/changes/archive/2026-07-18-add-direct-messaging/`](../openspec/changes/archive/2026-07-18-add-direct-messaging/) — **shipped & archived** (2026-07-18). Spec: [`openspec/specs/direct-messaging/spec.md`](../openspec/specs/direct-messaging/spec.md); feature doc: [`docs/features/direct-messaging.md`](features/direct-messaging.md).
+**Status:** Shipped. Backend verified (REST 9/9 + live WebSocket 4/4 through the Redis backplane); nginx WS block committed; pytest suite in place; frontend builds & type-checks clean. Tables `conversations`/`conversation_participants`/`messages` live. **What remains below is follow-up work, not delivery work.**
 **UI:** `/messages` is the inbox list; threads open in a **floating ChatDock** (`components/chat-dock.tsx`, mounted in the dashboard layout) that persists across navigation and owns the single app-wide WebSocket — Messenger/Instagram-style "chat while you work".
 **Audit follow-ups — DEFERRED (from the 2026-07-14 audit; the High/impactful ones were fixed):**
 - **DM dedup race** (Medium): concurrent "start chat" between the same two users can create two 1-on-1 conversations — no DB-level uniqueness. Fix = a deterministic ordered-pair `dm_key` column + unique index (schema change).
@@ -60,12 +60,12 @@ Already **done & verified** this cycle (see the change's `tasks.md` for detail):
 - hnsw-style scaling review if concurrent WebSocket connections grow large.
 
 ### 3. Fold the People section into Messaging (one social hub)
-**OpenSpec:** [`openspec/changes/fold-people-into-messaging/`](../openspec/changes/fold-people-into-messaging/) — **implemented & build-verified**; awaiting manual visual pass + deleting the old `people/*` files, then archive.
+**OpenSpec:** [`openspec/changes/archive/2026-07-18-fold-people-into-messaging/`](../openspec/changes/archive/2026-07-18-fold-people-into-messaging/) — **shipped & archived** (2026-07-18).
 **What:** retire the standalone People page/nav; make Messaging the single social hub — discover + search people, follow/unfollow, a **lite social profile in a right-side SidePanel** (identity + follow + followers/following with follow-from-there + Message on mutual), and start chats. Extract a shared `PersonRow` (kills the People-page / follow-list-modal / messaging-search triplication). Redirect old `/people*` links → `/messages`. Mostly frontend; backend already has all endpoints (`social-service` incl. `follows_me`).
 **Risk:** Medium · UX/nav churn + nested overlays (followers list over the profile panel) + must not 404 old deep links. Rich profile (progress/achievements) intentionally dropped from the messaging profile.
 
 ### 4. Separate notifications from messages + scale the notification center
-**OpenSpec:** [`openspec/changes/separate-notifications-and-messages/`](../openspec/changes/separate-notifications-and-messages/) — **implemented & backend-verified**; awaiting manual two-browser check + archive. (Deferred: dock scroll-up "load older" — dock already loads a bounded latest page.)
+**OpenSpec:** [`openspec/changes/archive/2026-07-18-separate-notifications-and-messages/`](../openspec/changes/archive/2026-07-18-separate-notifications-and-messages/) — **shipped & archived** (2026-07-18). (Deferred: dock scroll-up "load older" — dock already loads a bounded latest page.)
 **What:** stop putting direct messages in the general notification bell (they duplicate the dock/toast/inbox); make the bell a proper notification center — **latest ~15 + "Load more"** (cursor pagination), **per-item dismiss + clear-all**, **retention purge** of old read notifications, and **type-driven rendering** so new kinds need no schema change. Messages stay their own surface (unread count + toast + dock); wire conversation "load older" and make `aggregate_unread` a single query.
 **Risk:** Low-Medium · mostly additive; one intentional removal (messages out of the bell). No schema change. Retention must only delete **read** rows.
 **Deferred within this:** live push of non-message notifications over WebSocket (bell still polls + `notifSignal` nudge); per-user row cap.

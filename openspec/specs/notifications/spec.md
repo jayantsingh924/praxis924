@@ -16,6 +16,20 @@ The system SHALL provide an in-app notification center for general events (e.g. 
 - **WHEN** the message is delivered
 - **THEN** no entry is created in the recipient's general notification center; the message is reflected only in the messaging surface (conversation/aggregate unread count and, if connected, a live toast)
 
+### Requirement: Notification on new follower
+The system SHALL create a notification for a learner when another learner follows them,
+reusing the existing follow action — no separate trigger or duplicate follow record is
+introduced. Unfollowing SHALL NOT create a notification.
+
+#### Scenario: Learner A follows Learner B
+- **WHEN** Learner A calls the existing follow endpoint for Learner B
+- **THEN** a notification of type `follow` is created for Learner B referencing Learner A
+  as the actor, in addition to the existing follow relationship and achievement sync
+
+#### Scenario: Unfollow does not notify
+- **WHEN** Learner A unfollows Learner B
+- **THEN** no notification is created
+
 ### Requirement: Paginated retrieval with load-more
 The system SHALL return the most recent notifications in pages (a bounded default page size) and SHALL allow fetching older notifications via a cursor, so the notification center scales as the number of notifications grows.
 

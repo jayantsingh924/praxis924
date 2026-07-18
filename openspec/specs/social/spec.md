@@ -91,6 +91,22 @@ missing or inactive target user.
 - **THEN** both endpoints return data for `user_id` regardless of any relationship (follow or
   otherwise) between the caller and `user_id`
 
+### Requirement: Followed-users activity feed
+The system SHALL expose `GET /api/v1/social/feed` returning recent activity (lesson
+completions and passed challenges) belonging to the users the caller follows, derived from
+existing progress data rather than a separate activity log, capped at a bounded page size.
+
+#### Scenario: Learner follows active peers
+- **WHEN** a learner requests their feed and one or more followed users have recent
+  completed lessons or passed challenges
+- **THEN** the feed returns those events ordered most-recent-first, capped to a bounded
+  page size, each identifying the peer and the activity
+
+#### Scenario: Learner follows no one, or followed peers have no activity
+- **WHEN** a learner requests their feed and either follows nobody or their followed
+  peers have no qualifying activity
+- **THEN** the feed returns an empty list, not an error
+
 ### Requirement: People and public profile frontend surfaces
 The frontend SHALL provide a `/people` page with a debounced (350ms, min 2 characters) search
 box against `/social/search` with an inline follow/unfollow toggle per result, and a
