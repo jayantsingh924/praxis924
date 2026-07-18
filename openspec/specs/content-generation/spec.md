@@ -34,13 +34,29 @@ The system SHALL generate exactly the four `LessonSection` types in `SECTION_PLA
 - **WHEN** the review loop runs
 - **THEN** no improvement round is performed and `rounds` is stored as 0
 
-### Requirement: Exercise generation across fixed kinds
-The system SHALL generate exercises per `EXERCISE_PLAN`: 3 `mcq`, 2 `fill_blank`, and 2 `calculation`. For each kind it SHALL call `llm_service.generate_exercises` and persist each returned item as an `Exercise` with its `exercise_type`, `question` (defaulting to "Untitled question" when blank), JSON-encoded `options` (only when a non-empty list), `answer`, `solution`, and a monotonically increasing `order_index`.
+### Requirement: Exercises are generated against a planned set of slots
+The system SHALL plan exercises dynamically rather than from a fixed per-kind quota. `exercise_planner.plan_exercises` SHALL produce **10 slots** (the count passed at both generation call sites), distributed round-robin across the lesson's `exercise_capabilities` and mapped round-robin onto its extracted learning objectives. Capabilities are currently **`mcq` only** — `fill_blank` and `calculation` remain in the enum for exercises created before this rule, and are never planned for new lessons.
 
-#### Scenario: Exercises are persisted for each kind
+Each slot SHALL carry a `slot_key` of the form `<type>.<variant>.<ordinal>` (e.g. `mcq.std.03`), derived from the slot's ordinal within its exercise type. The key SHALL depend only on plan shape, never on LLM output.
+
+For each slot the system SHALL call `llm_service.generate_exercises` and persist the returned item as an `Exercise` with its `exercise_type`, `slot_key`, `objective`, `question` (defaulting to "Untitled question" when blank), JSON-encoded `options` (only when a non-empty list), `answer`, `solution`, and an `order_index`.
+
+Because `slot_key` is derived from plan shape, the slot count and the capability list are a **contract**: changing either re-keys every existing exercise and requires a migration strategy. `test_exercise_identity_contract.py` enforces this.
+
+#### Scenario: Exercises are persisted for each planned slot
 - **GIVEN** section generation has completed for a lesson
 - **WHEN** exercise generation runs
-- **THEN** MCQ, fill-in-the-blank, and calculation exercises are created and linked to the lesson with sequential `order_index` values
+- **THEN** one exercise is created per planned slot, each carrying its `slot_key` and the objective it was planned against
+
+#### Scenario: Regeneration updates slots in place rather than replacing them
+- **GIVEN** a lesson whose exercises were generated previously
+- **WHEN** generation runs again
+- **THEN** each planned slot is upserted by `(lesson_id, slot_key)`, no `DELETE` is issued against `exercises`, and every surviving slot keeps the same `Exercise.id`
+
+#### Scenario: A slot that generates nothing usable keeps its previous exercise
+- **GIVEN** a slot whose generation returns no valid item, or returns a dev/quota placeholder
+- **WHEN** persistence runs
+- **THEN** the slot's existing exercise is left untouched and the lesson's live exercise count is unchanged
 
 ### Requirement: Generation status lifecycle
 The system SHALL track a lesson's `generation_status` through `pending → generating → generated | failed`. On `POST /admin/content/{content_id}/generate`, the system SHALL atomically claim the lesson via a conditional UPDATE (setting `generating` only if it is not already `generating`) so exactly one concurrent caller wins, and SHALL reject the request with `ValidationError` if a generation is already in progress. On successful completion the lesson SHALL become `generated` (and its `version` incremented); on failure it SHALL become `failed`.

@@ -161,12 +161,37 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 `Technology → Framework → ContentItem (a "lesson")`. A lesson has:
 - **LessonSection** ×4: `main_explanation`, `practical_explanation`, `key_principles`, `summary`
   (each carries an AI review `score` + improvement `rounds`).
-- **Exercise** ×N: `mcq`, `fill_blank`, `calculation`.
+- **Exercise** ×10, planned dynamically (`exercise_planner`), **`mcq` only** today — `fill_blank`
+  and `calculation` stay in the enum for pre-existing rows but are never planned for new lessons.
+  Each carries a **`slot_key`** (`<type>.<variant>.<ordinal>`, e.g. `mcq.std.03`) which is its
+  **business identity** — see the exercise-identity note below and
+  [ADR 0010](docs/decisions/0010-exercise-identity-slot-key-vs-uuid.md).
 - **generation_status**: `pending → generating → generated | failed`; **status**: `draft → published`.
 - **DataSource** + **ContentChunk** (per framework): uploaded dataset, chunked + embedded
   (pgvector) for RAG grounding. **GenerationRun** tracks each DBOS generation attempt.
 - **Progress** (per learner): **LessonProgress** (completion + challenge-passed) and
   **ExerciseAttempt** (per submission) drive the Dashboard/Progress stats and timeline checkmarks.
+
+### ⚠️ Exercise identity — regeneration must never destroy learner history
+Regeneration used to `DELETE` a lesson's exercises and re-insert them with fresh UUIDs, and
+`exercise_attempts.exercise_id` was `ON DELETE CASCADE` — so **regenerating a lesson silently wiped
+every learner's attempt history for it**. Two rules now prevent that, and both are load-bearing:
+
+- **`exercise_attempts.exercise_id` is `nullable` + `ON DELETE SET NULL`.** An attempt is a
+  historical record and outlives the content it was answered against. **Any query over
+  `exercise_attempts` must tolerate `exercise_id IS NULL`** — an inner join silently drops orphans
+  and understates accuracy. `/admin/analytics` exposes the orphan count so a jump is visible.
+- **Persistence is an UPSERT on `(lesson_id, slot_key)`, never delete-then-insert.** Exercise rows
+  keep their primary key across regeneration, so attempts stay attached. A slot that generates
+  nothing valid keeps its existing exercise; `slot_key IS NULL` marks an admin-authored exercise
+  that regeneration never touches.
+
+**`Exercise.id` (UUID) is the *relational* identity; `slot_key` is the *business* identity.** New
+code asking "is this the same exercise as before?" keys on `slot_key` — the UUID answers "which
+row", never "which exercise". Because `slot_key` is derived from plan shape, **`target_count` (10)
+and the capability list are a contract, not tuning knobs**: changing either re-keys every existing
+exercise and needs a migration strategy. `test_exercise_identity_contract.py` fails the build if
+they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot-key-vs-uuid.md).
 
 ## Key flows
 - **Syllabus:** `POST /admin/frameworks/{id}/syllabus` → LLM designs an ordered basics→advanced

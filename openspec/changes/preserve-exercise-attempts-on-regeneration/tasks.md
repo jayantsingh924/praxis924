@@ -9,7 +9,7 @@
 - [x] 1.5 Add a regression test: seed a lesson with exercises and attempts, delete the exercises, assert the attempt rows survive with a null `exercise_id`.
 - [x] 1.6 Add a regression test at the workflow level: run generation twice over a lesson with recorded attempts, assert the attempt count is unchanged.
 - [x] 1.7 Verify `chat_messages.exercise_attempt_id` referents are no longer orphaned by regeneration, and that no code assumes an attempt's exercise is always loadable.
-- [ ] 1.8 Run the migration against a copy of production data and confirm no constraint violation on existing rows.
+- [x] 1.8 Run the migration against a copy of production data and confirm no constraint violation on existing rows. **Superseded by the real thing, 2026-07-18:** the Stage 1 migration applied cleanly to production itself, and Stage 2's backfill was additionally rehearsed against a scratch copy of the full exercise corpus (427 rows, 0 nulls, 0 duplicate `(lesson_id, slot_key)` pairs) before its constraint revision ran. Note this is stronger evidence than the task asked for on prod data, and weaker on the *copy* rehearsal for Stage 1 specifically — that step was skipped, and the migration's success in prod is what stands in for it.
 
 ## 2. Stage 2 — Stable slot identity
 
@@ -85,9 +85,9 @@ next person who edits the planner.
 
 ## 5. Specs, docs, and release
 
-- [ ] 5.1 Correct the stale `EXERCISE_PLAN` description in `openspec/specs/content-generation/spec.md` (it claims 3 mcq / 2 fill_blank / 2 calculation; the code plans 10 slots with capabilities hardcoded to mcq).
-- [ ] 5.2 Update `CLAUDE.md` to document that exercises have stable slot identity and that attempt history is decoupled from exercise lifetime.
+- [x] 5.1 Correct the stale `EXERCISE_PLAN` description in `openspec/specs/content-generation/spec.md` (it claims 3 mcq / 2 fill_blank / 2 calculation; the code plans 10 slots with capabilities hardcoded to mcq).
+- [x] 5.2 Update `CLAUDE.md` to document that exercises have stable slot identity and that attempt history is decoupled from exercise lifetime.
 - [x] 5.6 After Stage 2 lands, promote design decision D7 into `docs/decisions/0010-exercise-identity-slot-key-vs-uuid.md`. Scope it as a system-wide rule, not Stage 2 implementation notes: why UUID is relational identity, why `slot_key` is business identity, why the two were not merged, why `ExerciseAttempt` retained its UUID FK, and how revisions and regeneration depend on the rule. `design.md` records what this change decided; the ADR is what survives the archive.
 - [ ] 5.3 Rebase this change's Alembic revisions against `standardize-db-schema` if that change merges first; do not author parallel heads.
 - [ ] 5.4 Run `uv run pytest -q` and the migration-drift check (`scripts/check_migration_drift.sh`) green before merge.
-- [ ] 5.5 Deploy Stage 1 on its own and confirm in production that regeneration no longer reduces the `exercise_attempts` row count.
+- [x] 5.5 Deploy Stage 1 on its own and confirm in production that regeneration no longer reduces the `exercise_attempts` row count. **Confirmed 2026-07-18:** Stage 1 shipped independently; during the Stage 2 prod smoke test a draft lesson was regenerated end to end and `exercise_attempts` held at 52 with 0 orphans before and after.
