@@ -28,6 +28,7 @@ from app.services.content_generation import (
     MAX_SOURCE_CHARS, LLMUnavailableError, _build_source, is_valid_exercise_item,
 )
 from app.services.exercise_planner import exercise_planner
+from app.services.exercise_revisions import get_or_create_revision
 from app.services.lesson_review import compute_review
 from app.repositories.review_repository import review_repository
 from app.models.user import User, UserRole
@@ -251,14 +252,22 @@ def _upsert_slot_exercise(db, lid: UUID, slot: dict, item: dict, title: str, ins
         for key, value in fields.items():
             setattr(existing, key, value)
         db.add(existing)
+        # Flush so the revision is computed from the UPDATED content, not the
+        # stale in-session values. Byte-identical content finds its existing
+        # revision and creates nothing (task 3.7).
+        db.flush()
+        get_or_create_revision(db, existing)
         return "updated"
-    db.add(Exercise(
+    row = Exercise(
         lesson_id=lid,
         exercise_type=ExerciseType(kind),
         slot_key=slot["slot_key"],
         order_index=insert_order,
         **fields,
-    ))
+    )
+    db.add(row)
+    db.flush()  # assigns row.id, which the revision references
+    get_or_create_revision(db, row)
     return "inserted"
 
 

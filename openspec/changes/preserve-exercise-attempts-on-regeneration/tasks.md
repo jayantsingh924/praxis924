@@ -62,7 +62,7 @@ next person who edits the planner.
 
 - [x] 3.1 Add the `exercise_revisions` model: exercise slot reference, question, options, answer, content hash, created timestamp. Rows are immutable.
 - [x] 3.2 Write the Alembic migration for 3.1, with a unique index on the content hash scoped to the slot so identical content dedupes.
-- [ ] 3.3 On exercise persistence, create a revision only when the content hash differs from the slot's current revision. Hash a **canonical serialization of the whole exercise payload**, not a fixed tuple of question/options/answer — otherwise a later field (difficulty, hint, explanation) changes the exercise while leaving the hash identical, and the system silently reuses a stale revision. Canonical form: sorted keys, stable separators, explicit nulls, and a `metadata_version` field inside the hashed payload so the hashing scheme itself can change without colliding with rows written under the old scheme:
+- [x] 3.3 On exercise persistence, create a revision only when the content hash differs from the slot's current revision. Hash a **canonical serialization of the whole exercise payload**, not a fixed tuple of question/options/answer — otherwise a later field (difficulty, hint, explanation) changes the exercise while leaving the hash identical, and the system silently reuses a stale revision. Canonical form: sorted keys, stable separators, explicit nulls, and a `metadata_version` field inside the hashed payload so the hashing scheme itself can change without colliding with rows written under the old scheme:
 
       ```json
       {"answer": "...", "difficulty": "...", "explanation": "...", "hint": "...",
