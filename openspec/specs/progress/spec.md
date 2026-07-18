@@ -9,9 +9,7 @@ state, and one `exercise_attempts` row per submission. Aggregated stats are serv
 `GET /api/v1/progress/summary` and feed the Dashboard and Progress pages, while the
 completed-lessons list feeds the per-framework lesson timeline. Completing a lesson also
 seeds a spaced-repetition `review_schedules` entry.
-
 ## Requirements
-
 ### Requirement: Mark a lesson complete or incomplete
 
 The system SHALL let a learner toggle lesson completion via
@@ -19,7 +17,9 @@ The system SHALL let a learner toggle lesson completion via
 `lesson_progress` row per (user, lesson) (unique constraint
 `uq_lesson_progress_user_lesson`) and stamping `completed_at` with the current UTC time
 only when `completed` is true (cleared to null when false). Writing progress against a
-nonexistent lesson SHALL return a 404 rather than a database error.
+nonexistent lesson SHALL return a 404 rather than a database error. The system SHALL also
+trigger an achievement sync for the learner on every call to this endpoint, regardless of
+whether `completed` is true or false.
 
 #### Scenario: Marking complete creates or updates the row
 
@@ -34,6 +34,21 @@ nonexistent lesson SHALL return a 404 rather than a database error.
 - **GIVEN** a lesson previously marked complete by the learner
 - **WHEN** they POST `{ "completed": false }` to the same endpoint
 - **THEN** the row's `completed` becomes false and `completed_at` is set to null
+
+#### Scenario: Marking complete triggers an achievement sync
+
+- **GIVEN** a learner completing a lesson that newly satisfies an achievement threshold
+  (e.g. their first completed lesson)
+- **WHEN** the completion is persisted with `completed = true`
+- **THEN** `achievement_service.sync_achievements` runs for that learner in the same request,
+  unlocking any newly-met achievement
+
+#### Scenario: Marking incomplete still runs a sync
+- **GIVEN** a learner un-completing a previously completed lesson
+- **WHEN** they POST `{ "completed": false }` to `/progress/lessons/{lesson_id}/complete`
+- **THEN** `achievement_service.sync_achievements` still runs for that learner (a no-op if no
+  new threshold is met), since the endpoint calls it unconditionally rather than only on
+  `completed = true`
 
 ### Requirement: Auto-schedule the first review on completion
 
@@ -54,7 +69,7 @@ The system SHALL record each exercise submission as its own `exercise_attempts` 
 `POST /api/v1/progress/exercises/{exercise_id}/attempt`, storing the learner, exercise,
 optional lesson, the `is_correct` flag, and the submitted `answer`. The exercise (and the
 optional `lesson_id`, when provided) SHALL be validated to exist, returning a 404
-otherwise.
+otherwise. Recording an attempt SHALL also trigger an achievement sync for the learner.
 
 #### Scenario: Answering an exercise stores an attempt
 
@@ -69,6 +84,14 @@ otherwise.
 - **GIVEN** an `exercise_id` that does not exist
 - **WHEN** an attempt is posted for it
 - **THEN** the system responds with a 404 and stores no row
+
+#### Scenario: Recording an attempt triggers an achievement sync
+
+- **GIVEN** a learner whose recorded attempts newly satisfy `sharp_shooter` (accuracy >= 80%
+  with at least 5 attempts)
+- **WHEN** the qualifying attempt is recorded
+- **THEN** `achievement_service.sync_achievements` runs for that learner in the same request,
+  unlocking `sharp_shooter` if newly met
 
 ### Requirement: Mark a lesson's challenge passed
 
@@ -141,3 +164,15 @@ timeline reads `/progress/lessons/completed` to mark completed lessons with a ch
 - **WHEN** the timeline loads
 - **THEN** it fetches `/progress/lessons/completed` and shows a completion checkmark on
   each lesson whose ID is in that list
+
+### Requirement: Own achievements endpoint
+The system SHALL expose `GET /api/v1/progress/achievements` (authenticated) that first
+re-syncs the caller's achievements and then returns the full 9-item catalog annotated with
+`unlocked` and `unlocked_at` for the calling user.
+
+#### Scenario: Fetching one's own achievement catalog
+- **GIVEN** an authenticated learner
+- **WHEN** they `GET /api/v1/progress/achievements`
+- **THEN** the response contains all catalog achievements, each marked `unlocked: true`
+  (with `unlocked_at`) or `unlocked: false`, reflecting the state after a fresh sync
+

@@ -65,7 +65,7 @@ verification/commit steps, not net-new build work — see `design.md` Non-Goals.
 
 ## 5. Commit and sync specs
 
-- [ ] 5.1 Commit the reviewed working-tree changes (backend + frontend + migration). BLOCKED:
+- [x] 5.1 Commit the reviewed working-tree changes (backend + frontend + migration). BLOCKED:
       `config.py`, `docker-compose.yml`, `.env.example` each interleave this change's SMTP/upload
       hunks with an unrelated NVIDIA-provider hunk in the same diff — user chose to hold off on
       committing until that's resolved (split via `git add -p`, or accept a mixed commit with the
@@ -73,5 +73,5 @@ verification/commit steps, not net-new build work — see `design.md` Non-Goals.
       challenge-management diff (`admin.py` challenge routes, `challenge_repository.py`,
       `challenge_service.py`, `ChallengesSection.tsx`) is a separate feature entirely and is
       excluded from this change's commit regardless.
-- [ ] 5.2 Run `/opsx:sync` (or `/opsx:archive`) to merge these delta specs into
+- [x] 5.2 Run `/opsx:sync` (or `/opsx:archive`) to merge these delta specs into
       `openspec/specs/` and file this change into `openspec/changes/archive/`
