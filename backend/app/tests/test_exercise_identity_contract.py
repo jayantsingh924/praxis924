@@ -40,15 +40,18 @@ def _metadata(objectives=None):
 
 
 def _positions(slots):
-    """(exercise_type, ordinal-within-type) per slot — the exact thing a slot key
-    will encode. Until Commit 4 adds ExerciseSlot.slot_key, the contract is
-    asserted on positions; task 2.12 re-points these at the real field."""
-    counters: dict = {}
+    """(type, ordinal) parsed back OUT OF the real slot_key (Commit 4 landed) —
+    asserting on the shipped identity, not a parallel reimplementation of it."""
     out = []
     for slot in slots:
-        n = counters.get(slot.exercise_type, 0)
-        out.append((slot.exercise_type, n))
-        counters[slot.exercise_type] = n + 1
+        etype, variant, ordinal = slot.slot_key.split(".")
+        assert etype == slot.exercise_type.value, (
+            f"slot_key '{slot.slot_key}' disagrees with exercise_type '{slot.exercise_type.value}'"
+        )
+        assert variant == "std", (
+            "variant segment changed — that re-keys every existing exercise row. " + CONTRACT_MSG
+        )
+        out.append((slot.exercise_type, int(ordinal)))
     return out
 
 

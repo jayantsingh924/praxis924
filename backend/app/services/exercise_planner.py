@@ -16,6 +16,14 @@ class ExerciseSlot(BaseModel):
     exercise_type: ExerciseType
     kind_label: str
     objective: str
+    # Business identity of the slot: "<type>.<variant>.<ordinal>", e.g. "mcq.std.03".
+    # Persistence upserts by (lesson_id, slot_key), so this key — not the row UUID —
+    # is what survives regeneration. The variant segment is "std" for everything the
+    # planner emits today; it exists so future kinds (coding.easy.00, project.core.01)
+    # can be added without re-keying existing rows. Difficulty is deliberately NOT
+    # the variant: it comes from LLM-extracted metadata, which can phrase things
+    # differently between runs — an identity key must never depend on LLM output.
+    slot_key: str
 
 class ExercisePlanner:
     def validate_metadata(self, raw_metadata: Dict[str, Any]) -> LessonMetadata:
@@ -64,19 +72,27 @@ class ExercisePlanner:
         # 1. Distribute capabilities evenly across target slots
         # E.g., if target is 5 and capabilities are [mcq, fill_blank], allocate slots
         slots = []
+        ordinal_by_type: Dict[ExerciseType, int] = {}
         for i in range(target_count):
             cap_str = capabilities[i % len(capabilities)]
             exercise_type, label = cap_details[cap_str]
-            
+
             # Map slots to objectives round-robin to ensure equal coverage
             obj = objectives[i % len(objectives)]
-            
+
+            # Positional identity: ordinal within this exercise type. Purely a
+            # function of plan shape (target_count + capability order), never of
+            # LLM output — see the contract tests in test_exercise_identity_contract.py.
+            ordinal = ordinal_by_type.get(exercise_type, 0)
+            ordinal_by_type[exercise_type] = ordinal + 1
+
             slots.append(ExerciseSlot(
                 exercise_type=exercise_type,
                 kind_label=label,
-                objective=obj
+                objective=obj,
+                slot_key=f"{exercise_type.value}.std.{ordinal:02d}",
             ))
-            
+
         return slots
 
 exercise_planner = ExercisePlanner()
