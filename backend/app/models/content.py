@@ -395,6 +395,83 @@ class Exercise(Base):
     )
 
 
+class ExerciseRevision(Base):
+    """An immutable snapshot of an exercise's content at one point in time.
+
+    Stage 3 of preserve-exercise-attempts-on-regeneration. Stage 2 made an
+    exercise's *identity* survive regeneration; this makes its *content* survive
+    it. An attempt references the revision it was answered against, so
+    regenerating a slot never rewrites history — the learner's answer stays
+    attached to the question they actually read.
+
+    **Rows are immutable.** Append-only by convention, exactly like
+    `ChatAuditLog`: no update path exists on the repository, and a test asserts
+    that. Editing a revision would silently rewrite what a learner was shown,
+    which is the failure this table exists to prevent.
+
+    **Why revisions hang off `exercise_id`, not `(lesson_id, slot_key)`:**
+    slot_key is NULL for admin-authored exercises (ADR-0010, decision 7), and
+    those are attempted by learners just like planned ones — keying on the slot
+    would leave them permanently un-snapshotable. Stage 2 made exercise rows
+    stable across regeneration, so the row reference is now durable in a way it
+    was not before. `lesson_id` and `slot_key` are denormalized copies kept so a
+    revision stays addressable ("show me this slot's history") after its
+    exercise row is gone.
+
+    **`exercise_id` is SET NULL, not CASCADE** — same reasoning as Stage 1's
+    `ExerciseAttempt.exercise_id`. A revision that vanished with its exercise
+    would take the attempt's snapshot with it, which is precisely the data loss
+    Stage 1 and 2 were about. The revision outlives the exercise.
+    """
+    __tablename__ = "exercise_revisions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    exercise_id = Column(
+        UUID(as_uuid=True), ForeignKey("exercises.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
+    # Cascades with the lesson: a revision is generated content, so a lesson
+    # deletion (e.g. the one-time v2 baseline reset) takes it along.
+    lesson_id = Column(
+        UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    slot_key = Column(String(50), nullable=True)
+
+    # The snapshot itself — mirrors exercise_content_hash.HASHED_FIELDS, because
+    # what is hashed and what is stored must be the same set. Storing less than
+    # is hashed makes revisions unrenderable; storing more makes two rows with
+    # the same hash differ in content.
+    exercise_type = Column(Enum(ExerciseType), nullable=False)
+    question = Column(Text, nullable=False)
+    options = Column(Text, nullable=True)
+    answer = Column(Text, nullable=True)
+    solution = Column(Text, nullable=True)
+    objective = Column(Text, nullable=True)
+
+    content_hash = Column(String(64), nullable=False, index=True)
+    # Which hashing scheme produced content_hash. Kept alongside the digest (not
+    # only inside it) so a future CONTENT_HASH_VERSION bump can find and re-key
+    # old rows by querying instead of rehashing everything to identify them.
+    hash_version = Column(Integer, nullable=False, default=1)
+
+    created_at = Column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+        server_default=func.now(), nullable=False,
+    )
+
+    exercise = relationship("Exercise")
+
+    __table_args__ = (
+        # Dedup scope: identical content re-persisted for the same exercise reuses
+        # the existing revision instead of minting a churn row (task 3.7).
+        # Scoped to exercise_id rather than (lesson_id, slot_key) for the reason in
+        # the class docstring; once exercise_id goes NULL the row is historical and
+        # Postgres UNIQUE stops applying, which is the intended behaviour.
+        UniqueConstraint("exercise_id", "content_hash", name="uq_revision_exercise_content"),
+    )
+
+
 class DataSource(Base):
     """An uploaded dataset linked to a framework, used to ground lesson generation."""
     __tablename__ = "data_sources"
