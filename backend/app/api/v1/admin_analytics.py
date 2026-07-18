@@ -77,6 +77,17 @@ def analytics_overview(db: Session = Depends(get_db), _: User = Depends(require_
         .filter(ExerciseAttempt.created_at >= week_ago)
         .scalar() or 0
     )
+    # Attempts whose exercise no longer exists. `exercise_id` is SET NULL rather
+    # than CASCADE so regeneration cannot destroy learner history — orphans are
+    # therefore expected and harmless. A SUDDEN JUMP is the signal worth acting
+    # on: it means content is churning far more than authoring activity explains.
+    # There is no metrics backend in this project, so this rides on the analytics
+    # endpoint admins already load rather than introducing one.
+    orphaned_attempts = (
+        db.query(func.count(ExerciseAttempt.id))
+        .filter(ExerciseAttempt.exercise_id.is_(None))
+        .scalar() or 0
+    )
     completions_7d = (
         db.query(func.count(LessonProgress.id))
         .filter(LessonProgress.completed.is_(True), LessonProgress.completed_at >= week_ago)
@@ -137,6 +148,7 @@ def analytics_overview(db: Session = Depends(get_db), _: User = Depends(require_
             "attempts": attempts,
             "accuracy_pct": round(100 * correct / attempts) if attempts else 0,
             "active_learners_7d": active_learners_7d,
+            "orphaned_attempts": orphaned_attempts,
         },
         "signups_by_day": _daily_counts(signup_rows),
         "activity_by_day": _daily_counts(activity_rows),

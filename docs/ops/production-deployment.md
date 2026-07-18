@@ -83,6 +83,57 @@ curl -fsS localhost:8000/health/ready
 Schema changes: new *tables* auto-create on startup; *altering* existing tables
 uses Alembic (`alembic upgrade head`). See [CLAUDE.md](../../CLAUDE.md).
 
+## Deploying a migration that touches learner data
+
+Any migration that alters `exercise_attempts`, `lesson_progress`, `review_schedules`
+or their foreign keys is deploying against the crown jewels. Record the counts before
+and after, because a cascade regression is invisible in logs — the rows just stop
+existing.
+
+**Before**
+
+```sql
+SELECT count(*) AS attempts,
+       count(*) FILTER (WHERE exercise_id IS NULL) AS orphan_attempts
+FROM exercise_attempts;
+```
+
+**Deploy**
+
+```bash
+docker compose up -d --build backend      # the image must carry the new revision
+docker compose exec backend alembic upgrade head
+docker compose exec backend alembic current
+```
+
+**Verify the constraint actually changed** — `alembic current` only proves the
+revision ran, not that the DDL had the intended effect:
+
+```sql
+SELECT rc.delete_rule, c.is_nullable
+FROM information_schema.referential_constraints rc
+JOIN information_schema.columns c
+  ON c.table_name = 'exercise_attempts' AND c.column_name = 'exercise_id'
+WHERE rc.constraint_name = 'exercise_attempts_exercise_id_fkey';
+-- expect after d4a1b8c92e07:  SET NULL | YES
+```
+
+**Smoke test the behaviour**, not just the schema: regenerate one lesson that has
+recorded attempts, then re-run the *Before* query. `attempts` MUST be unchanged.
+`orphan_attempts` rising on that first regeneration is **expected** — that is the fix
+working. What matters afterwards is the rate: a sudden jump later means content is
+churning far more than authoring activity explains. The count is exposed as
+`orphaned_attempts` on the admin analytics endpoint.
+
+**Rollback is not symmetric.** `alembic downgrade` on `d4a1b8c92e07` **deletes**
+orphaned attempts, because restoring `NOT NULL` cannot leave them in place. Those
+rows are exactly the learner history the migration exists to protect. Export first —
+this is mandatory, not advisory:
+
+```sql
+\copy (SELECT * FROM exercise_attempts WHERE exercise_id IS NULL) TO 'orphans.csv' CSV HEADER
+```
+
 ## Known follow-ups (not yet done)
 
 - `npm audit` reports 5 moderate advisories in the frontend dependency tree —

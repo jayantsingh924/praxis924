@@ -34,12 +34,19 @@ class LessonProgress(Base):
 
 
 class ExerciseAttempt(Base):
-    """A single graded exercise attempt by a learner (one row per submission)."""
+    """A single graded exercise attempt by a learner (one row per submission).
+
+    `exercise_id` is nullable and SET NULL on purpose: regeneration replaces a
+    lesson's Exercise rows, and a CASCADE here silently deleted every learner's
+    attempt history for that lesson.  An attempt is a historical record of what
+    the learner did — it must outlive the content it was answered against.  Code
+    reading an attempt MUST therefore treat its exercise as possibly gone.
+    """
     __tablename__ = "exercise_attempts"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    exercise_id = Column(UUID(as_uuid=True), ForeignKey("exercises.id", ondelete="CASCADE"), nullable=False, index=True)
+    exercise_id = Column(UUID(as_uuid=True), ForeignKey("exercises.id", ondelete="SET NULL"), nullable=True, index=True)
     lesson_id = Column(UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"), nullable=True, index=True)
     is_correct = Column(Boolean, nullable=False, default=False)
     answer = Column(Text, nullable=True)
