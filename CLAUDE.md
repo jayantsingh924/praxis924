@@ -115,6 +115,14 @@ Let's Encrypt (`docs/plans/aws-ec2-deployment-plan.md`). Three layers — don't 
   `main`, SSHes to the box, `git reset --hard origin/main`, `docker compose up -d --build`,
   health-checks. Needs repo secrets `DEPLOY_{HOST,USER,SSH_KEY,PATH}` (+ optional `DEPLOY_PORT`).
   Test once via **Actions → Deploy → Run workflow** before trusting auto-deploy.
+  **CD is gated on the BRANCH, not on what changed** — `ci.yml` triggers on any
+  `push: branches: [main]`, and Deploy runs on its `workflow_run`. So a **docs-only commit
+  pushed to `main` redeploys production and recreates the containers**, exactly like a code
+  change. This caught us on 2026-07-18: an ADR push during the Stage 2 observation window
+  restarted prod and reset the window's baseline. If you are deliberately watching a release
+  soak, hold *every* commit — including docs — and push them as a batch afterwards.
+  **Tags are the exception:** `ci.yml` has no `tags:` trigger, so `git push origin <tag>` starts
+  no workflow and ships nothing. Tagging a milestone mid-window is safe.
 - **Host config** (Nginx, TLS) → NOT in containers. Canonical Nginx config is committed at
   `docs/ops/nginx/praxis924.conf`; certbot owns the TLS block on the box.
 - **Nginx `/api` trailing-slash trap:** `proxy_pass http://127.0.0.1:8000;` — **no trailing
