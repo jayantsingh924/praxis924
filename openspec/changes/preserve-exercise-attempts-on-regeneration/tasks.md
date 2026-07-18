@@ -51,12 +51,12 @@ next person who edits the planner.
 
 ### Commit 6 — Regression suite
 
-- [ ] 2.17 Assert regeneration issues no `DELETE` against `exercises` and that exercise primary keys are stable across two runs.
-- [ ] 2.18 Assert a resumed workflow replays its checkpointed plan rather than re-planning.
-- [ ] 2.19 Assert `PATCH /admin/content/{id}/exercises/reorder` leaves `slot_key` unchanged.
-- [ ] 2.20 Invariant: after generation or fill-gaps, a lesson's live exercise count equals its planned slot count exactly — never one short, never one over. Assert across a regeneration and across a partially-failed run.
-- [ ] 2.21 Assert attempts recorded before a regeneration still resolve to the same exercise row afterwards (the payoff Stage 1 could not deliver on its own).
-- [ ] 2.22 Identity-stability test: snapshot the full `{slot_key: Exercise.id}` mapping after a first generation, regenerate, and assert every surviving `slot_key` maps to the **same UUID**. Then re-plan with an extra slot and assert only the new `slot_key` produced a new UUID — every pre-existing pair is untouched. This catches the regression class where a refactor quietly reverts persistence to replace-mode: attempts would survive (Stage 1 holds) but silently detach from their exercise, which no other test in this suite would notice.
+- [x] 2.17 Assert regeneration issues no `DELETE` against `exercises` and that exercise primary keys are stable across two runs.
+- [x] 2.18 Assert a resumed workflow replays its checkpointed plan rather than re-planning.
+- [x] 2.19 Assert `PATCH /admin/content/{id}/exercises/reorder` leaves `slot_key` unchanged.
+- [x] 2.20 Invariant: after generation or fill-gaps, a lesson's live exercise count equals its planned slot count exactly — never one short, never one over. Assert across a regeneration and across a partially-failed run.
+- [x] 2.21 Assert attempts recorded before a regeneration still resolve to the same exercise row afterwards (the payoff Stage 1 could not deliver on its own).
+- [x] 2.22 Identity-stability test: snapshot the full `{slot_key: Exercise.id}` mapping after a first generation, regenerate, and assert every surviving `slot_key` maps to the **same UUID**. Then re-plan with an extra slot and assert only the new `slot_key` produced a new UUID — every pre-existing pair is untouched. This catches the regression class where a refactor quietly reverts persistence to replace-mode: attempts would survive (Stage 1 holds) but silently detach from their exercise, which no other test in this suite would notice.
 
 ## 3. Stage 3 — Readable history
 
