@@ -204,8 +204,9 @@ const GROW_CARDS = [
 const NAV_LINKS: [string, string][] = [
   ["Platform", "#platform"],
   ["Curriculum", "#curriculum"],
-  ["Challenges", "#challenges"],
   ["Pricing", "#pricing"],
+  ["Blog", "/blog"],
+  ["About", "/about"],
   ["Contact", "/contact"],
 ]
 
@@ -275,9 +276,9 @@ export default function LandingPage() {
             <BrandLogo />
           </div>
 
-          <nav className="hidden md:flex gap-8">
+          <nav className="hidden md:flex gap-4 lg:gap-7">
             {NAV_LINKS.map(([label, href]) => (
-              <a key={label} href={href} className="text-on-surface-variant text-sm font-medium hover:text-primary transition-colors">{label}</a>
+              <a key={label} href={href} className="text-on-surface-variant text-sm font-medium hover:text-primary transition-colors whitespace-nowrap">{label}</a>
             ))}
           </nav>
 
@@ -784,6 +785,8 @@ export default function LandingPage() {
                 <a className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="#platform">Platform</a>
                 <a className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="#pricing">Pricing</a>
                 <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/learn">Curriculum</Link>
+                <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/blog">Build journal</Link>
+                <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/about">About</Link>
                 <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/contact">Get in touch</Link>
               </nav>
             </div>
