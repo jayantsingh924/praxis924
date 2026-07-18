@@ -239,7 +239,6 @@ def test_fill_gaps_detects_and_fills_exactly_the_missing_slots(workflow_db, monk
     added = gw._persist_fill_exercises_step(
         str(lesson.id), lesson.title,
         [(s, [_item(f"Fill {s['slot_key']}")]) for s in plan["missing_slots"]],
-        start_order=plan["existing_exercise_count"],
     )
     assert added == 2
     db.expire_all()
