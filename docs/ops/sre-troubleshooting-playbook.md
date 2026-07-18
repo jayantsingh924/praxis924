@@ -332,13 +332,58 @@ into `config.py` can silently die months later. As of 2026-07-18 the `GROQ_MODEL
 state. This is a **maintenance issue, not an architecture issue** — resist the urge to redesign
 the provider chain over it.
 
+### The model name lives in THREE places, and a git push changes none of them
+
+This is the second time-sink after the 404-vs-401 confusion. The chain is:
+
+```
+docker-compose.yml   GROQ_MODEL=${GROQ_MODEL:-meta-llama/llama-4-scout-17b-16e-instruct}
+        ↓ compose interpolates from
+server .env          GROQ_MODEL=...            ← git-ignored, survives `git reset --hard`
+        ↓ becomes a container env var
+config.py            GROQ_MODEL: str = "..."   ← a pydantic FIELD DEFAULT, only used if the env var is absent
+```
+
+An environment variable beats the pydantic field default. So **editing `config.py` and pushing is
+a no-op in production** — CD deploys the new code, the server's `.env` still supplies the old
+value, and nothing changes. Worse, `.env` is git-ignored precisely so CD's `git reset --hard`
+can't touch it, which means the deploy leaves it in place by design.
+
+Fix all three, but understand what each one does: the `.env` edit is what fixes the running
+system; the two committed defaults only stop a *fresh* environment inheriting the dead name.
+
 ### Resolution Steps
 1. Confirm the failure code is `model_not_found` / HTTP 404, not 401 or 429. If it's 429, you're
    in [Play 7](#play-7-llm-generation-is-slow-provider-quota-cascade) instead.
 2. Look up a currently-listed model at `console.groq.com/docs/models` (equivalently
    `ai.google.dev` for Gemini, the HF model page for `HF_MODEL`).
-3. Update `GROQ_MODEL` in `.env`, restart the backend, and confirm a real completion succeeds.
-   Update the `config.py` default too, otherwise a fresh environment inherits the dead name.
+3. **Back up the current `.env` first** (`cp .env .env.bak-$(date +%F)`) — it is the only copy of
+   the production configuration that exists anywhere, and it is not in git.
+4. Update `GROQ_MODEL` in the server `.env`, then `docker compose up -d backend` to recreate the
+   container so it picks up the new value. A plain `restart` does **not** re-read `.env`.
+5. Update the committed defaults in `backend/app/core/config.py` and `docker-compose.yml` so a
+   fresh environment doesn't inherit the dead name.
+
+### Verifying the fix (don't stop at "it stopped erroring")
+
+A silent chain is not proof: the chain is *designed* to survive a dead provider, so Groq can stay
+broken while every feature works and only latency gives it away. Verify positively:
+
+1. **Resolved model** — confirm the container actually took the new value:
+   `docker compose exec backend printenv GROQ_MODEL`. If this still shows the old name, the
+   container wasn't recreated (step 4).
+2. **No more 404s** — drive one real LLM call and check the logs contain no
+   `Groq request rejected (HTTP 404)`.
+3. **Groq is answering, not being skipped** — the decisive check. Absence of errors is not
+   success; look for the *absence* of `LLM failover: nvidia answered after groq produced nothing`.
+   While Groq is dead that line appears on **every** call, so it is the cleanest signal that the
+   primary provider is back in the path rather than being stepped over.
+4. **Latency** — regenerate one representative lesson end to end and compare. Recorded baseline
+   with Groq dead: **~12 minutes** for a single lesson (2026-07-18), nearly all of it spent on the
+   failed-Groq → slow-NVIDIA cascade across ~15 LLM calls. This is the number that makes the fix
+   worth prioritising before any bulk generation run.
+5. **Failover is exceptional again** — over the next few runs, confirm NVIDIA appears only on
+   genuine Groq failures (quota, timeout) rather than being the de-facto default path.
 
 ### The trap this creates in the test suite
 A **partially broken** provider set is worse than having no keys at all, and it makes the backend
