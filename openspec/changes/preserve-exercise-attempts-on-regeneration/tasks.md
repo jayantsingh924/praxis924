@@ -68,7 +68,7 @@ next person who edits the planner.
       {"answer": "...", "difficulty": "...", "explanation": "...", "hint": "...",
        "metadata_version": 1, "options": [...], "question": "..."}
       ```
-- [ ] 3.9 Add a test that adding a new field to the exercise payload changes the hash. It is the guard for 3.3 — a hash that ignores new fields fails silently and only shows up as learners reading the wrong question months later.
+- [x] 3.9 Add a test that adding a new field to the exercise payload changes the hash. It is the guard for 3.3 — a hash that ignores new fields fails silently and only shows up as learners reading the wrong question months later.
 - [ ] 3.4 Add `exercise_revision_id` to `ExerciseAttempt` (nullable, no cascade) and populate it in `api/v1/progress.py` when recording an attempt.
 - [ ] 3.5 Write the Alembic migration for 3.4. Leave pre-existing attempts null — do not fabricate snapshots.
 - [ ] 3.6 Add a test asserting an attempt against a since-rewritten slot still returns the original question text.
