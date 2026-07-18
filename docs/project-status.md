@@ -1,7 +1,7 @@
 # Praxis924 Engineering Status
 
 Last updated: 2026-07-15  
-Companion document: `PROJECT_ARCHITECTURE_AND_STATUS.md`
+Companion document: [`architecture/codebase-report.md`](architecture/codebase-report.md)
 
 This is the weekly operating document for Praxis924. The architecture report explains how the system works; this file answers the execution questions: what is finished, what is tested, what is production-ready, what is blocked, and what should happen next.
 

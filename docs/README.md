@@ -8,12 +8,13 @@ Documentation sits in two places, and the split is deliberate:
 | --- | --- |
 | Run the project / understand it in 5 minutes | [`README.md`](../README.md) (repo root) |
 | Work on the code as an AI agent or new dev — conventions, gotchas, traps | [`CLAUDE.md`](../CLAUDE.md) (repo root) |
-| Understand anything AI/LLM — providers, prompts, RAG, cost | [`AI_SYSTEM.md`](../AI_SYSTEM.md) (repo root) |
-| Know what's built, tested, blocked, and shipping next | [`PROJECT_STATUS.md`](../PROJECT_STATUS.md) (repo root) |
-| Read a deep codebase-grounded architecture report | [`PROJECT_ARCHITECTURE_AND_STATUS.md`](../PROJECT_ARCHITECTURE_AND_STATUS.md) (repo root) |
+| Understand anything AI/LLM — providers, prompts, RAG, cost | [`architecture/ai-system.md`](architecture/ai-system.md) |
+| Know what's built, tested, blocked, and shipping next | [`project-status.md`](project-status.md) |
+| Read a deep codebase-grounded architecture report | [`architecture/codebase-report.md`](architecture/codebase-report.md) |
 | See what changed and when | [`CHANGELOG.md`](../CHANGELOG.md) (repo root) |
 | Know what's left to build | [`backlog.md`](backlog.md) |
 | Propose a *new* change before coding it | `openspec/` — see [openspec-guide.md](openspec-guide.md) |
+| Contribute / report a vulnerability | [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md), [`.github/SECURITY.md`](../.github/SECURITY.md) |
 | Everything else — design, decisions, ops, features | the folders below |
 
 **Rule of thumb:** repo root = the handful of documents you read *about the project as a whole*.
@@ -62,11 +63,15 @@ the folder whose question it answers:
   technical work (refactors, migrations, follow-ups). Start here for "what's left to do."
 - **[openspec-guide.md](openspec-guide.md)** — beginner's guide to the OpenSpec spec-driven workflow
   (specs vs changes, the propose → apply → sync → archive loop, delta-spec syntax, a worked example)
+- **[project-status.md](project-status.md)** — what's built, tested, blocked, and shipping next
 - **architecture/** — [system-architecture.md](architecture/system-architecture.md),
   [architecture-design.md](architecture/architecture-design.md),
   [database-design.md](architecture/database-design.md),
   [api-design.md](architecture/api-design.md),
-  [folder-structure-and-strategy.md](architecture/folder-structure-and-strategy.md)
+  [folder-structure-and-strategy.md](architecture/folder-structure-and-strategy.md),
+  [ai-system.md](architecture/ai-system.md) (canonical AI/LLM reference: providers, prompts,
+  generation pipeline, RAG, embeddings, cost),
+  [codebase-report.md](architecture/codebase-report.md) (long-form codebase-grounded report)
 - **decisions/** — [README.md](decisions/README.md) (ADR index + template)
 - **product/** — [prd-and-vision.md](product/prd-and-vision.md), [srs.md](product/srs.md),
   [user-stories.md](product/user-stories.md), [roadmap-and-sprints.md](product/roadmap-and-sprints.md),

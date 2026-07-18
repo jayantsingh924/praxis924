@@ -93,7 +93,9 @@ frontend/src/
   components/         markdown renderer, badges
   store/             zustand auth store (token + role)
 content_pool/        shareable curriculum (Markdown + quiz YAML) — see docs/features/content-pool.md
-docs/                product/eng docs: architecture/ decisions/ product/ features/ plans/ ops/ — see docs/README.md
+docs/                product/eng docs: architecture/ (incl. ai-system.md, codebase-report.md)
+                     decisions/ product/ features/ plans/ ops/ + project-status.md, backlog.md
+                     — see docs/README.md. Only README/CLAUDE/CHANGELOG stay at repo root.
 .github/workflows/   ci.yml (backend tests + frontend build) + deploy.yml (SSH CD to EC2, CI-gated)
 openspec/            OpenSpec spec-driven workflow (specs/ source-of-truth + changes/) — see below
 ```
@@ -214,7 +216,7 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
     the quota cost of every message): `[[OFF_TOPIC]]` → a redirect carrying no crisis language;
     self-harm/harassment/cheat markers → their own fallbacks. Every turn hits `chat_audit_log`.
   - **The dead LangChain tutor is gone** (`tutor_chain.py`, `lc_setup.py`, `lesson-tutor.tsx`). It was
-    unreferenced dead code long before it was deleted, while this file and `PROJECT_STATUS.md`
+    unreferenced dead code long before it was deleted, while this file and `docs/project-status.md`
     disagreed about whether it was live. Lucy owns lesson-anchored tutoring.
 - **Direct messaging** (`services/messaging_service.py`, `api/v1/messaging.py`): real-time 1-on-1
   **and** group DMs between users who **mutually follow** (both directions in `user_follows`).

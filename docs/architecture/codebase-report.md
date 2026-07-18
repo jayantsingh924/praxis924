@@ -359,7 +359,7 @@ the separate path never had.
 
 Its provider singleton bound ONE provider at build time and silently lost `LLMService`'s per-call
 failover. That anti-pattern is now banned outright and CI enforces it — see
-[ADR 0009](docs/decisions/0009-langgraph-over-a-runnable-never-native-providers.md).
+[ADR 0009](../decisions/0009-langgraph-over-a-runnable-never-native-providers.md).
 
 ### Background Jobs
 
@@ -611,7 +611,7 @@ Important code-authoritative priority in `llm_service.py`:
 Groq -> NVIDIA -> Gemini -> Hugging Face
 ```
 
-This chain is now stated identically in `.env.example`, `README.md`, `CLAUDE.md`, `AI_SYSTEM.md`,
+This chain is now stated identically in `.env.example`, `README.md`, `CLAUDE.md`, `ai-system.md`,
 and ADR-0003 (all corrected 2026-07-18 — several previously omitted NVIDIA, and `.env.example`
 had NVIDIA first). Code remains authoritative if they ever diverge again.
 
@@ -619,7 +619,7 @@ There is no longer a second, LangChain-specific provider chain. `core/lc_setup.p
 one provider at build time and bypassed this failover — was deleted along with the standalone
 lesson tutor; LangChain/LangGraph now reach the LLM only through `services/llm_runnable.py`, and
 a CI test fails the build if any module imports a native provider class. See
-[ADR-0009](docs/decisions/0009-langgraph-over-a-runnable-never-native-providers.md).
+[ADR-0009](../decisions/0009-langgraph-over-a-runnable-never-native-providers.md).
 
 ### Caching, Retry, Fallback
 
@@ -1069,7 +1069,7 @@ Frontend:
 - Elastic IP.
 - Encrypted/versioned/private S3 backup bucket with lifecycle retention.
 
-The file explicitly says the running production box was provisioned manually and this skeleton needs review before applying. It has **never been applied** — no state, manages nothing. As of 2026-07-16 `terraform validate` passes but `plan` has never run (no AWS credentials). Importing the live box is **rejected**, not merely deferred — see [ADR 0008](docs/decisions/0008-terraform-unapplied-skeleton-for-account-migration.md). Note the data EBS above describes the *module*; production has no data volume (Postgres sits on the root disk).
+The file explicitly says the running production box was provisioned manually and this skeleton needs review before applying. It has **never been applied** — no state, manages nothing. As of 2026-07-16 `terraform validate` passes but `plan` has never run (no AWS credentials). Importing the live box is **rejected**, not merely deferred — see [ADR 0008](../decisions/0008-terraform-unapplied-skeleton-for-account-migration.md). Note the data EBS above describes the *module*; production has no data volume (Postgres sits on the root disk).
 
 ### Backups
 

@@ -30,7 +30,7 @@ per **call**:
 
 None of that was visible in a diff, and **nothing tested for it**. The tutor became a liability, was
 quietly unwired, and its files sat in the tree as dead code for months — with `specs/tutor` still
-describing it as live and `CLAUDE.md` and `PROJECT_STATUS.md` contradicting each other about it.
+describing it as live and `CLAUDE.md` and `docs/project-status.md` contradicting each other about it.
 `lc_setup._build_llm()` remained a copy-paste-ready example of the exact anti-pattern.
 
 Bringing LangGraph in next to that corpse, without a guard, would have invited the same regression.

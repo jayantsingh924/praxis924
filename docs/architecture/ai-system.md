@@ -49,7 +49,7 @@ Loop (`generation_workflow.py:296-299`, mirrored in `fill_gaps_workflow:523-526`
 score → while `score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS`: improve, re-score.
 No dedicated `ReviewRun`/`LessonReviewRun` model exists yet — score + rounds live inline on
 `LessonSection`. A persisted per-attempt review-run table is **planned, not built** (tracked in
-`PROJECT_STATUS.md`, next-sprint scope — see §6 Taxonomy for the same sprint).
+`../project-status.md`, next-sprint scope — see §6 Taxonomy for the same sprint).
 
 `LLMUnavailableError` (raised when a step gets no output from any provider) leaves the lesson in
 a re-runnable state instead of persisting partial/placeholder content.
@@ -90,7 +90,7 @@ Wired into both the main generation workflow (`generation_workflow.py:316-338`: 
 
 The full prompt-by-prompt table (function → file → used by → status) and the per-feature cost/
 call-shape table (providers used → calls per action → token shape → caching → cost risk) live in
-`PROJECT_STATUS.md` (§6 "AI Prompt Inventory", §7 "AI Cost / Call Shape Analysis") — they change
+`../project-status.md` (§6 "AI Prompt Inventory", §7 "AI Cost / Call Shape Analysis") — they change
 often enough (new prompts, new features) that duplicating them here would just rot. Two standing
 gaps worth knowing about without opening that file:
 - **Prompt versions are not stored on generation runs** — if a prompt changes, there's no record
@@ -101,7 +101,7 @@ gaps worth knowing about without opening that file:
 ## 6. Taxonomy (planned, not implemented)
 
 There is no taxonomy code anywhere in `backend/app/services/`. It's the **next planned sprint**
-(paired with the review-run work in §2), per `PROJECT_STATUS.md` and the approved-but-unbuilt
+(paired with the review-run work in §2), per `../project-status.md` and the approved-but-unbuilt
 plan doc `docs/plans/ai-content-qa-and-taxonomy-check.md`. Planned shape (subject to change before
 it's actually built): a `taxonomy_entries` table + a "lookup-first" classifier prompt
 (`classify_technology` — check existing taxonomy entries before asking the LLM to invent a new
@@ -122,5 +122,5 @@ don't treat this section as that ADR.
 - `docs/decisions/0004-dbos-durable-generation-workflow.md`
 - `docs/decisions/0006-tutor-bypasses-llmservice.md`
 - `docs/decisions/0007-redis-llm-response-cache.md`
-- `PROJECT_STATUS.md` — prompt inventory, cost analysis, current sprint scope
-- `PROJECT_ARCHITECTURE_AND_STATUS.md` — where AI fits in the overall system
+- [`../project-status.md`](../project-status.md) — prompt inventory, cost analysis, current sprint scope
+- [`codebase-report.md`](codebase-report.md) — where AI fits in the overall system

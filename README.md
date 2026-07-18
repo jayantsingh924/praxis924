@@ -118,4 +118,4 @@ docs/              architecture/ decisions/ product/ features/ plans/ ops/ — s
 - Architecture, API, DB design, ADRs, product docs, and runbooks live in [`docs/`](docs/) —
   see [docs/README.md](docs/README.md) for the index and where new docs should go.
 - Engineering conventions and gotchas for contributors (and Claude Code) are in [CLAUDE.md](CLAUDE.md).
-- Changes are tracked in [CHANGELOG.md](CHANGELOG.md). See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+- Changes are tracked in [CHANGELOG.md](CHANGELOG.md). See [CONTRIBUTING.md](.github/CONTRIBUTING.md) and [SECURITY.md](.github/SECURITY.md).
