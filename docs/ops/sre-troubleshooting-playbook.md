@@ -230,10 +230,13 @@ This playbook provides operational recovery guidelines for the Praxis924 product
    ```bash
    sudo docker logs praxis924_backend_app --since 2h | grep -E 'Praxis924.LLM' | grep -v conductor
    ```
-3. **Check `GROQ_MODEL`** — if it's still `llama-3.3-70b-versatile` (100K TPD), switching to
-   `meta-llama/llama-4-scout-17b-16e-instruct` (500K TPD, 30K TPM, comparable/better quality) is a
-   one-line `.env` change + backend restart that meaningfully raises the ceiling. Check current
-   free-tier limits at `console.groq.com/docs/rate-limits` before assuming these numbers still hold.
+3. **Check `GROQ_MODEL`** — historically the advice here was to switch to
+   `meta-llama/llama-4-scout-17b-16e-instruct` for its higher daily ceiling.
+   **⚠️ As of 2026-07-18 that model returns HTTP 404 `model_not_found`** and is the current
+   `config.py` default, so it is a dead end — see [Play 9](#play-9-llm-calls-fail-with-model_not_found-stale-model-name).
+   Pick a currently-listed model from `console.groq.com/docs/models` and verify free-tier limits
+   at `console.groq.com/docs/rate-limits` rather than trusting any model name written down here;
+   Groq retires models faster than this document gets updated.
 4. **The per-provider cooldown in `llm_service.py`** (`_chat()`'s `_cooldown_until` map) already
    skips a provider for a while after it reports daily-quota exhaustion / repeated timeouts, instead
    of re-paying the full retry cost on every call — if this incident recurs and generation is still
@@ -301,3 +304,62 @@ This playbook provides operational recovery guidelines for the Praxis924 product
 5. **Longer-term fix, not yet done**: get the DBOS Conductor connection working (fix the
    `application practice_ai not found` mismatch) so cross-restart recovery happens automatically
    instead of needing this manual `cancel`+`resume`.
+
+---
+
+## Play 9: LLM Calls Fail with `model_not_found` (Stale Model Name)
+
+### Symptoms
+- Every LLM-backed feature 503s or falls all the way down the provider chain, even though the
+  API keys are correct and unexpired.
+- Backend logs show a **404**, not a 401:
+  ```
+  Groq request rejected (HTTP 404): {"error":{"message":"The model
+  `meta-llama/llama-4-scout-17b-16e-instruct` does not exist or you do not have access to it.",
+  "type":"invalid_request_error","code":"model_not_found"}}
+  ```
+- Followed by the rest of the chain failing for unrelated reasons, ending in
+  `All LLM providers failed (chain tried: groq, nvidia, gemini, hf)`.
+
+### Diagnosis: 404 is not 401 — the key is fine
+This is the distinction that saves the most time. A **401** means the credential is bad. A **404
+`model_not_found`** means the credential authenticated successfully and the *model* is gone or not
+available to this account. Do not go rotate keys.
+
+Providers retire model names on their own schedule; a name that was correct when it was written
+into `config.py` can silently die months later. As of 2026-07-18 the `GROQ_MODEL` default
+(`meta-llama/llama-4-scout-17b-16e-instruct`, `backend/app/core/config.py`) is in exactly this
+state. This is a **maintenance issue, not an architecture issue** — resist the urge to redesign
+the provider chain over it.
+
+### Resolution Steps
+1. Confirm the failure code is `model_not_found` / HTTP 404, not 401 or 429. If it's 429, you're
+   in [Play 7](#play-7-llm-generation-is-slow-provider-quota-cascade) instead.
+2. Look up a currently-listed model at `console.groq.com/docs/models` (equivalently
+   `ai.google.dev` for Gemini, the HF model page for `HF_MODEL`).
+3. Update `GROQ_MODEL` in `.env`, restart the backend, and confirm a real completion succeeds.
+   Update the `config.py` default too, otherwise a fresh environment inherits the dead name.
+
+### The trap this creates in the test suite
+A **partially broken** provider set is worse than having no keys at all, and it makes the backend
+test suite fail locally while CI stays green. Three states:
+
+| LLM config | `_chat` behaviour | Test suite |
+|---|---|---|
+| No keys at all (this is CI — `ci.yml` sets none) | `self.provider is None` → deterministic placeholder path | **passes** |
+| All keys valid | real provider responses | **passes** |
+| Keys present but model dead / quota exhausted | full chain tried, all fail, endpoints 503 | **fails** |
+
+Verified empirically: `test_lucy_safety_logging.py` fails 6 of 11 with the ambient `.env`, and
+passes 11 of 11 when run with the keys cleared:
+
+```bash
+GROQ_API_KEY="" GEMINI_API_KEY="" HF_TOKEN="" NVIDIA_API_KEY="" \
+  PYTHONPATH=. uv run pytest app/tests/test_lucy_safety_logging.py -q
+```
+
+So a red Lucy suite locally does **not** imply a regression — check the provider state first.
+The underlying cause is that these tests inherit ambient LLM configuration instead of pinning it;
+they are non-hermetic rather than "integration tests that need a marker" (marking them and
+excluding them from CI would delete coverage that CI runs fine today). Fixing that properly is
+tracked separately as the `hermetic-llm-test-environment` change.
