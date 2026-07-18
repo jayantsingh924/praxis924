@@ -127,7 +127,7 @@ Response `200`: updated user profile.
 
 ## Chat
 
-Chat endpoints create persistent user-owned sessions and store both user and AI messages. AI responses are generated through the provider-priority `llm_service` (Groq → Gemini → Hugging Face) using role-specific system prompts.
+Chat endpoints create persistent user-owned sessions and store both user and AI messages. AI responses are generated through the provider-priority `llm_service` (Groq → NVIDIA → Gemini → Hugging Face) using role-specific system prompts.
 
 ### Create Chat Session
 
@@ -216,7 +216,7 @@ Response `200`:
 
 ## Roadmap
 
-Roadmaps are stored as JSON text in the current user record. The backend generates them through the provider-priority `llm_service` (Groq → Gemini → Hugging Face) and falls back to built-in templates if generation or parsing fails.
+Roadmaps are stored as JSON text in the current user record. The backend generates them through the provider-priority `llm_service` (Groq → NVIDIA → Gemini → Hugging Face) and falls back to built-in templates if generation or parsing fails.
 
 ### Get Current Roadmap
 

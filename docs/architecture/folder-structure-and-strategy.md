@@ -166,7 +166,7 @@ DATABASE_URL=postgresql+psycopg://postgres:postgrespassword_change_me@db:5432/pr
 REDIS_URL=redis://redis:6379/0
 ENV=development
 SECRET_KEY=generate_a_secure_random_key_here
-# Generation provider, chosen by priority Groq -> Gemini -> HF (embeddings always use HF)
+# Generation provider, chosen by priority Groq -> NVIDIA -> Gemini -> HF (embeddings always use HF)
 GROQ_API_KEY=your_groq_api_key_here
 GEMINI_API_KEY=your_gemini_api_key_here
 HF_TOKEN=your_hugging_face_token_here

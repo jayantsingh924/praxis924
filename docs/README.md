@@ -1,5 +1,26 @@
 # Praxis924 Docs
 
+## Start here — where does anything live?
+
+Documentation sits in two places, and the split is deliberate:
+
+| I want to… | Go to |
+| --- | --- |
+| Run the project / understand it in 5 minutes | [`README.md`](../README.md) (repo root) |
+| Work on the code as an AI agent or new dev — conventions, gotchas, traps | [`CLAUDE.md`](../CLAUDE.md) (repo root) |
+| Understand anything AI/LLM — providers, prompts, RAG, cost | [`AI_SYSTEM.md`](../AI_SYSTEM.md) (repo root) |
+| Know what's built, tested, blocked, and shipping next | [`PROJECT_STATUS.md`](../PROJECT_STATUS.md) (repo root) |
+| Read a deep codebase-grounded architecture report | [`PROJECT_ARCHITECTURE_AND_STATUS.md`](../PROJECT_ARCHITECTURE_AND_STATUS.md) (repo root) |
+| See what changed and when | [`CHANGELOG.md`](../CHANGELOG.md) (repo root) |
+| Know what's left to build | [`backlog.md`](backlog.md) |
+| Propose a *new* change before coding it | `openspec/` — see [openspec-guide.md](openspec-guide.md) |
+| Everything else — design, decisions, ops, features | the folders below |
+
+**Rule of thumb:** repo root = the handful of documents you read *about the project as a whole*.
+`docs/` = everything organized by kind. `openspec/` = work not yet landed.
+
+## The `docs/` folders
+
 Documentation is organized by **kind**, not by when it was written. Before adding a new doc, pick
 the folder whose question it answers:
 
@@ -55,7 +76,8 @@ the folder whose question it answers:
   WebSocket + Redis backplane, unread/read receipts, the floating ChatDock),
   [seo-and-marketing-site.md](features/seo-and-marketing-site.md) (public landing/contact/legal pages,
   metadata, robots/sitemap, structured data, analytics — **read §5 before touching `NEXT_PUBLIC_SITE_URL`**)
-- **plans/** — [aws-ec2-deployment-plan.md](plans/aws-ec2-deployment-plan.md)
+- **plans/** — [aws-ec2-deployment-plan.md](plans/aws-ec2-deployment-plan.md),
+  [ai-content-qa-and-taxonomy-check.md](plans/ai-content-qa-and-taxonomy-check.md)
 - **ops/** — [production-deployment.md](ops/production-deployment.md),
   [sre-troubleshooting-playbook.md](ops/sre-troubleshooting-playbook.md),
   [migration.md](ops/migration.md), [nginx/praxis924.conf](ops/nginx/praxis924.conf),

@@ -10,7 +10,7 @@ implementation baseline for engineering, QA, and design.
 Praxis924 is a web-based, AI-driven learning platform: a **Next.js 15 / React 19 / TypeScript /
 Tailwind / Zustand** frontend, a **FastAPI** backend, **PostgreSQL with `pgvector`**, **Redis**,
 and **DBOS** for durable lesson-generation workflows. Generation uses an LLM provider chosen at
-startup by priority (**Groq → Gemini → Hugging Face**); embeddings always use Hugging Face.
+startup by priority (**Groq → NVIDIA → Gemini → Hugging Face**); embeddings always use Hugging Face.
 
 ---
 

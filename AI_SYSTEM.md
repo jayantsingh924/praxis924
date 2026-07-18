@@ -4,12 +4,9 @@ Canonical reference for everything AI/LLM in this codebase: providers, prompt li
 the generation/review pipeline, RAG, embeddings, cost, and what's planned but not yet built.
 Read this instead of hunting across CLAUDE.md / ADRs / status docs for AI-specific detail.
 
-> **Correction (2026-07):** CLAUDE.md and `docs/decisions/0003-llm-provider-priority-and-failover.md`
-> both describe the provider chain as **Groq → Gemini → HF**. The actual code
-> (`backend/app/services/llm_service.py:98-127`) also includes **NVIDIA**: the real chain is
-> **Groq → NVIDIA → Gemini → HF**. Both `PROJECT_ARCHITECTURE_AND_STATUS.md` and
-> `PROJECT_STATUS.md` already flag this drift; treat this file and the code as authoritative
-> until CLAUDE.md/ADR-0003 are updated to match.
+> The provider chain is **Groq → NVIDIA → Gemini → HF** (`backend/app/services/llm_service.py`).
+> CLAUDE.md and ADR-0003 used to omit NVIDIA; both were corrected on 2026-07-18, so all four
+> now agree with the code. If you find a doc still claiming a three-provider chain, the code wins.
 
 ## 1. Providers & failover
 

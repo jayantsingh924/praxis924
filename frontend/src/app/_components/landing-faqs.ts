@@ -27,7 +27,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: "What happens if the LLM API goes down?",
-    a: "Praxis924 routes through Groq → Gemini → Hugging Face in priority order. If all three are down or quota-exhausted, lesson generation fails gracefully — the lesson stays in 'pending' state and can be retried. Nothing is corrupted.",
+    a: "Praxis924 routes through Groq → NVIDIA → Gemini → Hugging Face in priority order. If all four are down or quota-exhausted, lesson generation fails gracefully — the lesson stays in 'pending' state and can be retried. Nothing is corrupted.",
   },
   {
     q: "Why is it free right now — will that change?",

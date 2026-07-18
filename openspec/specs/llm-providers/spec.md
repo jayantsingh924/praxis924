@@ -1,25 +1,25 @@
 # LLM Providers Specification
 
 ## Purpose
-Praxis924 routes all text-generation (chat, lesson content, exercises, grading, interviews, roadmaps) through a single `LLMService` singleton that selects one provider at startup by a fixed priority (Groq → Gemini → Hugging Face) and fails over down that same chain at runtime when the active provider returns nothing. Embeddings are handled separately by `EmbeddingService`, which always uses Hugging Face regardless of the chat provider. When no provider key is configured the service degrades to deterministic placeholder content so development works without credentials.
+Praxis924 routes all text-generation (chat, lesson content, exercises, grading, interviews, roadmaps) through a single `LLMService` singleton that selects one provider at startup by a fixed priority (Groq → NVIDIA → Gemini → Hugging Face) and fails over down that same chain at runtime when the active provider returns nothing. Embeddings are handled separately by `EmbeddingService`, which always uses Hugging Face regardless of the chat provider. When no provider key is configured the service degrades to deterministic placeholder content so development works without credentials.
 
 ## Requirements
 
 ### Requirement: Startup provider selection by priority
-The system SHALL select exactly one active chat provider at `LLMService` construction time using the fixed priority order Groq → Gemini → Hugging Face, where the first provider whose key is configured wins. `GROQ_API_KEY` SHALL select `groq`; otherwise `GEMINI_API_KEY` SHALL select `gemini`; otherwise `HF_TOKEN` SHALL select `hf`. The chosen provider SHALL use its own model env var (`GROQ_MODEL`, `GEMINI_MODEL`, or `HF_MODEL`) with the documented default when unset.
+The system SHALL select exactly one active chat provider at `LLMService` construction time using the fixed priority order Groq → NVIDIA → Gemini → Hugging Face, where the first provider whose key is configured wins. `GROQ_API_KEY` SHALL select `groq`; otherwise `NVIDIA_API_KEY` SHALL select `nvidia`; otherwise `GEMINI_API_KEY` SHALL select `gemini`; otherwise `HF_TOKEN` SHALL select `hf`. The chosen provider SHALL use its own model env var (`GROQ_MODEL`, `NVIDIA_MODEL`, `GEMINI_MODEL`, or `HF_MODEL`) with the documented default when unset.
 
 #### Scenario: Groq key present wins over the others
-- **GIVEN** `GROQ_API_KEY` is set (and `GEMINI_API_KEY`/`HF_TOKEN` may or may not be set)
+- **GIVEN** `GROQ_API_KEY` is set (and `NVIDIA_API_KEY`/`GEMINI_API_KEY`/`HF_TOKEN` may or may not be set)
 - **WHEN** `LLMService` is initialized
 - **THEN** the active provider SHALL be `groq` using `GROQ_MODEL` (default `llama-3.3-70b-versatile`)
 
-#### Scenario: Falls to Gemini then Hugging Face
-- **GIVEN** `GROQ_API_KEY` is empty but `GEMINI_API_KEY` is set
+#### Scenario: Falls to NVIDIA, then Gemini, then Hugging Face
+- **GIVEN** `GROQ_API_KEY` is empty but `NVIDIA_API_KEY` is set
 - **WHEN** `LLMService` is initialized
-- **THEN** the active provider SHALL be `gemini` using `GEMINI_MODEL` (default `gemini-2.0-flash`); and if only `HF_TOKEN` is set the active provider SHALL be `hf` using `HF_MODEL` (default `Qwen/Qwen2.5-72B-Instruct`)
+- **THEN** the active provider SHALL be `nvidia` using `NVIDIA_MODEL` (default `meta/llama-3.1-8b-instruct`); with neither Groq nor NVIDIA keys, `GEMINI_API_KEY` SHALL select `gemini` using `GEMINI_MODEL` (default `gemini-2.0-flash`); and if only `HF_TOKEN` is set the active provider SHALL be `hf` using `HF_MODEL` (default `Qwen/Qwen2.5-72B-Instruct`)
 
 ### Requirement: All chat routed through _chat
-The system SHALL route every non-streaming chat completion through `LLMService._chat`, which dispatches to the active provider's query function (`_query_groq`, `_query_gemini`, or `_query_huggingface`). Higher-level generation methods (`chat_response`, `optimize_content`, `generate_section`, `score_section`, `generate_exercises`, `generate_syllabus`, `generate_coding_challenge`, `grade_code`, `interview_question`, `interview_evaluate`, `generate_roadmap`, etc.) SHALL obtain model output only via `_chat` (through the `_run_llm` helper) and SHALL NOT call a provider HTTP endpoint directly.
+The system SHALL route every non-streaming chat completion through `LLMService._chat`, which dispatches to the active provider's query function (`_query_groq`, `_query_nvidia`, `_query_gemini`, or `_query_huggingface`). Higher-level generation methods (`chat_response`, `optimize_content`, `generate_section`, `score_section`, `generate_exercises`, `generate_syllabus`, `generate_coding_challenge`, `grade_code`, `interview_question`, `interview_evaluate`, `generate_roadmap`, etc.) SHALL obtain model output only via `_chat` (through the `_run_llm` helper) and SHALL NOT call a provider HTTP endpoint directly.
 
 #### Scenario: Generation method delegates to _chat
 - **GIVEN** an active provider is configured
@@ -27,7 +27,7 @@ The system SHALL route every non-streaming chat completion through `LLMService._
 - **THEN** it SHALL call `_run_llm`, which calls `_chat`, which dispatches to the active provider's query function
 
 ### Requirement: Runtime failover down the priority chain
-When the active provider produces no usable result, the system SHALL fail over to the remaining providers in the fixed order Groq → Gemini → HF (skipping the already-tried active provider) and return the first non-empty result. `_chat` SHALL log a failover warning when a non-primary provider answers, and SHALL return `None` only when every provider in the chain yields nothing. Provider query functions SHALL treat non-retryable client errors (HTTP 400/401/402/403/404) and exhausted retries as "nothing" so the chain advances; `_query_groq` SHALL retry HTTP 429 rate limits honoring `Retry-After`/"try again in Xs" hints but SHALL bail out immediately on daily-quota (TPD / "per day") exhaustion so failover proceeds.
+When the active provider produces no usable result, the system SHALL fail over to the remaining providers in the fixed order Groq → NVIDIA → Gemini → HF (skipping the already-tried active provider, and skipping any provider currently in cooldown unless every provider is cooling down, in which case the full chain is tried anyway rather than giving up) and return the first non-empty result. `_chat` SHALL log a failover warning when a non-primary provider answers, and SHALL return `None` only when every provider in the chain yields nothing. Provider query functions SHALL treat non-retryable client errors (HTTP 400/401/402/403/404) and exhausted retries as "nothing" so the chain advances; `_query_groq` SHALL retry HTTP 429 rate limits honoring `Retry-After`/"try again in Xs" hints but SHALL bail out immediately on daily-quota (TPD / "per day") exhaustion so failover proceeds.
 
 #### Scenario: Groq quota exhausted fails over to next provider
 - **GIVEN** Groq is the active provider and returns a 429 daily-quota exhaustion (or otherwise yields nothing)
@@ -64,7 +64,7 @@ When no provider key is configured (`available` is false because `GROQ_API_KEY`,
 - **THEN** the system SHALL return deterministic placeholder content (a placeholder section / a small generic outline) without making any provider HTTP request
 
 ### Requirement: LangChain access to the LLM goes through a Runnable adapter over LLMService
-The system SHALL expose a LangChain `Runnable` adapter (`services/llm_runnable.py`) — plus a `BaseChatModel`-compatible shim where LangGraph requires one — that delegates to `LLMService._chat()` and `LLMService.stream_chat()`. This adapter SHALL be the **only** sanctioned way for graph/LangChain code to reach the LLM. Everything the platform depends on lives inside `LLMService` and is invisible to LangChain: per-call failover down the Groq → Gemini → HF chain, the Redis response cache keyed on `sha256(messages)`, the browser-like Groq `User-Agent` header required to get past Cloudflare, daily-quota (TPD) bail-out behavior, and the deterministic no-provider placeholder path. Binding a single provider at build time discards all of them — that is precisely the regression that made the previous LangChain tutor a liability and led to its removal.
+The system SHALL expose a LangChain `Runnable` adapter (`services/llm_runnable.py`) — plus a `BaseChatModel`-compatible shim where LangGraph requires one — that delegates to `LLMService._chat()` and `LLMService.stream_chat()`. This adapter SHALL be the **only** sanctioned way for graph/LangChain code to reach the LLM. Everything the platform depends on lives inside `LLMService` and is invisible to LangChain: per-call failover down the Groq → NVIDIA → Gemini → HF chain, the Redis response cache keyed on `sha256(messages)`, the browser-like Groq `User-Agent` header required to get past Cloudflare, daily-quota (TPD) bail-out behavior, and the deterministic no-provider placeholder path. Binding a single provider at build time discards all of them — that is precisely the regression that made the previous LangChain tutor a liability and led to its removal.
 
 #### Scenario: Graph node reaches the LLM through the adapter
 - **GIVEN** graph or LangChain code that needs model output
@@ -74,7 +74,7 @@ The system SHALL expose a LangChain `Runnable` adapter (`services/llm_runnable.p
 #### Scenario: Failover is preserved through the adapter
 - **GIVEN** the active (primary) provider yields nothing for a call made through the adapter
 - **WHEN** the call is executed
-- **THEN** `LLMService` fails over to the next provider in the fixed Groq → Gemini → HF order and the adapter returns that provider's result, exactly as a direct `_chat` call would
+- **THEN** `LLMService` fails over to the next provider in the fixed Groq → NVIDIA → Gemini → HF order and the adapter returns that provider's result, exactly as a direct `_chat` call would
 
 #### Scenario: Response cache and Groq User-Agent still apply through the adapter
 - **GIVEN** a call issued through the adapter whose messages hash to an existing Redis cache entry

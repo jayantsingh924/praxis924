@@ -47,10 +47,10 @@ actually decided and known at that date, not a retroactively updated belief.
 | --- | --- | --- |
 | [0001](0001-postgres-pgvector-for-rag.md) | Use Postgres + pgvector for RAG storage, not a separate vector DB | Accepted |
 | [0002](0002-hybrid-schema-migrations.md) | Hybrid schema evolution: `create_all` for new tables, Alembic for alterations | Accepted |
-| [0003](0003-llm-provider-priority-and-failover.md) | LLM provider priority (Groq → Gemini → HF) with runtime failover in `LLMService` | Accepted |
+| [0003](0003-llm-provider-priority-and-failover.md) | LLM provider priority (Groq → NVIDIA → Gemini → HF) with runtime failover in `LLMService` | Accepted |
 | [0004](0004-dbos-durable-generation-workflow.md) | DBOS for durable per-lesson generation workflows | Accepted (corrected 2026-07-11 — see note) |
 | [0005](0005-content-pool-portable-export.md) | Content pool as a portable Markdown+YAML export/import, decoupled from the live DB | Accepted |
-| [0006](0006-tutor-bypasses-llmservice.md) | Lesson tutor uses its own LangChain provider (no runtime failover), separate from `LLMService` | Accepted |
+| [0006](0006-tutor-bypasses-llmservice.md) | Lesson tutor uses its own LangChain provider (no runtime failover), separate from `LLMService` | **Superseded by [0009](0009-langgraph-over-a-runnable-never-native-providers.md)** |
 | [0007](0007-redis-llm-response-cache.md) | Redis-backed LLM response cache — corrects 0004's wrong "DBOS uses Postgres + Redis" claim (DBOS is Postgres-only) | Accepted |
 | [0008](0008-terraform-unapplied-skeleton-for-account-migration.md) | Terraform is an unapplied skeleton for standing up fresh AWS accounts; it never imports or manages the live box — corrects the repo-wide "there is no IaC" and "the DB lives on a separate data EBS volume" claims | Accepted |
 | [0009](0009-langgraph-over-a-runnable-never-native-providers.md) | LangChain/LangGraph reach the LLM only via a Runnable over `LLMService`; native provider classes are banned and CI enforces it — replaces 0006's non-failover carve-out, and explains why Lucy's tools are marker+JSON rather than native tool-calls | Accepted |

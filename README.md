@@ -4,8 +4,8 @@
 **syllabus** (Technology → Framework → Lessons); the system **AI-generates** each lesson
 (4 sections + a review loop + exercises), optionally **grounded** in an uploaded dataset
 via RAG. Learners read published lessons, practice interactive exercises, get an AI-graded
-coding challenge, ask a lesson-anchored AI tutor, and run mock interviews — all while their
-**progress** is tracked.
+coding challenge, ask **Lucy** (an AI Teacher chat that grounds itself in a lesson when opened
+from one), message each other, and run mock interviews — all while their **progress** is tracked.
 
 It also doubles as an **open content pool**: lessons can be **exported to / imported from**
 a git-friendly folder of Markdown + quiz YAML, so curriculum can be shared, forked, and
@@ -41,7 +41,7 @@ grown across instances (DevPedia-style) — independent of any LLM.
 - **Backend:** FastAPI (Python ≥ 3.14), SQLAlchemy, Pydantic, PostgreSQL + **pgvector**, Redis,
   **DBOS** (durable generation workflows), **Alembic** (migrations). Package manager: **uv**.
 - **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind, Zustand, Axios, react-markdown.
-- **AI:** generation/chat via provider priority **Groq → Gemini → Hugging Face**; embeddings via HF.
+- **AI:** generation/chat via provider priority **Groq → NVIDIA → Gemini → Hugging Face**; embeddings via HF.
 - **Infra:** Docker Compose (db / redis / backend / frontend).
 
 ---
@@ -103,10 +103,10 @@ backend/app/
   migrations/    Alembic env + versions
   tests/         pytest (unit + live-stack integration)
 frontend/src/
-  app/(dashboard)/   learner: dashboard, learn/*, roadmap, chat, progress
+  app/(dashboard)/   learner: dashboard, learn/*, roadmap, chat (Lucy), messages, progress
   app/admin/         admin console: technologies → frameworks → content/[id]
   services/          api-client, *-service.ts (content, progress, roadmap, chat, stream, admin, auth)
-  components/         markdown, lesson-tutor, badges
+  components/         markdown, chat-dock (DMs), badges
 content_pool/      shareable curriculum (Markdown + quiz YAML)
 docs/              architecture/ decisions/ product/ features/ plans/ ops/ — see docs/README.md
 ```

@@ -226,7 +226,7 @@ Docker Compose:
 | `/frontend` | Next.js frontend. | `package.json`, `next.config.js`, `Dockerfile`, `src/app` | Calls backend REST/SSE/WebSocket APIs. |
 | `/frontend/src/app` | App Router pages/layouts. | `(dashboard)/*`, `admin/*`, `login`, `register`, `practice` | Defines learner/admin/public routes. |
 | `/frontend/src/services` | API client layer. | `api-client.ts`, `admin-service.ts`, `content-service.ts`, `chat-service.ts` | Centralizes endpoint usage and frontend DTOs. |
-| `/frontend/src/components` | Shared UI and feature components. | `lesson-tutor.tsx`, `chat-dock.tsx`, `notification-bell.tsx` | Used by layouts/pages. |
+| `/frontend/src/components` | Shared UI and feature components. | `chat-dock.tsx`, `notification-bell.tsx`, `markdown.tsx` | Used by layouts/pages. |
 | `/frontend/src/store` | Zustand stores. | `use-auth-store.ts`, `use-ui-store.ts`, `use-chat-dock-store.ts` | Client auth/session/UI state. |
 | `/frontend/public` | Static PWA assets. | `manifest.json`, `sw.js`, icons, `offline.html` | Used by root layout PWA registration. |
 | `/docs` | Product, architecture, ops, features, decisions. | `docs/ops/production-deployment.md`, `docs/architecture/*` | Prior documentation and runbooks. |
@@ -577,7 +577,6 @@ erDiagram
 | Fill gaps | `generation_workflow.py` | Generates missing/empty parts only. |
 | Lesson revision | `generation_workflow.py`, `content_generation.py` | Revises one section, one exercise, or all non-empty lesson sections. |
 | Lucy AI Teacher | `lucy_service.py`, `chat_templates.py` | Role/style-specific chat with grounding, error correction, safety logging, export/delete. |
-| Lesson tutor | `tutor_chain.py`, `lc_setup.py` | LangChain lesson-grounded streaming tutor. |
 | Coding challenges | `llm_service.py`, `challenge_service.py` | Generates challenge list/full challenge and grades code submissions. |
 | Mock interview | `interview.py`, `llm_service.py` | Asks sequential questions and evaluates final transcript. |
 | Roadmap | `roadmap.py`, `llm_service.py` | Generates goal-aware multi-week roadmap JSON. |
@@ -612,15 +611,15 @@ Important code-authoritative priority in `llm_service.py`:
 Groq -> NVIDIA -> Gemini -> Hugging Face
 ```
 
-Important mismatch: `.env.example` and some config comments say `NVIDIA -> Groq -> Gemini -> Hugging Face`, but the code currently chooses Groq first. The report treats code as authoritative.
+This chain is now stated identically in `.env.example`, `README.md`, `CLAUDE.md`, `AI_SYSTEM.md`,
+and ADR-0003 (all corrected 2026-07-18 — several previously omitted NVIDIA, and `.env.example`
+had NVIDIA first). Code remains authoritative if they ever diverge again.
 
-`lc_setup.py` for LangChain uses:
-
-```text
-Groq -> Gemini -> Hugging Face
-```
-
-It does not include NVIDIA in the LangChain path.
+There is no longer a second, LangChain-specific provider chain. `core/lc_setup.py` — which bound
+one provider at build time and bypassed this failover — was deleted along with the standalone
+lesson tutor; LangChain/LangGraph now reach the LLM only through `services/llm_runnable.py`, and
+a CI test fails the build if any module imports a native provider class. See
+[ADR-0009](docs/decisions/0009-langgraph-over-a-runnable-never-native-providers.md).
 
 ### Caching, Retry, Fallback
 
@@ -759,7 +758,6 @@ Publishing is separate from generation. Admin calls `POST /admin/content/{conten
 | Coding challenges | Completed / experimental | challenge generation, code runner, AI grader | External sandbox and LLM grader dependencies. |
 | Code execution | Completed / external-dependent | Wandbox/Piston | Not local execution. |
 | Lucy AI Teacher | Completed / evolving | chat sessions/messages/stream/export/delete | Has safety and audit logs. |
-| Lesson tutor | Completed / evolving | LangChain SSE | Separate from Lucy audit path. |
 | Mock interview | Completed | `/interview/turn` | LLM-dependent. |
 | Roadmap | Completed | `/roadmap` | Stored as JSON string on user. |
 | Progress tracking | Completed | summary, completed lessons, attempts | Includes streaks and accuracy. |
@@ -801,7 +799,6 @@ Publishing is separate from generation. Admin calls `POST /admin/content/{conten
 | Grade code | Challenge + code | Passed, scores, feedback | AI grader prompt | LLM grading is not deterministic; code runner separately runs code. |
 | Lucy chat | User message, history, role, scope | Tutor response | Lucy prompts/style/grounding/safety | Custom safety is heuristic, not exhaustive. |
 | Error correction | Exercise attempt id | Targeted help | Attempt ownership checked | Only works for owned attempts. |
-| Lesson tutor | Lesson sections + history + query | SSE response | LangChain prompt | Separate safety/audit path. |
 | Mock interview | Subject/level/history | Questions and final score | Interview prompts | LLM-dependent quality. |
 | Roadmap | User role/experience/goal/focus | JSON weeks/tasks | Roadmap prompt | Stored as JSON string. |
 

@@ -13,7 +13,7 @@ community contributions, a portable content pool (export/import), and health pro
 - PostgreSQL + **pgvector** through `psycopg`
 - **DBOS** — durable workflows for the lesson-generation pipeline
 - Redis
-- **Multi-provider AI**: generation via **Groq → Gemini → Hugging Face**
+- **Multi-provider AI**: generation via **Groq → NVIDIA → Gemini → Hugging Face**
   (first configured key wins); **embeddings always via Hugging Face** (for RAG)
 - JWT auth (`python-jose`), password hashing (`passlib` + `bcrypt`)
 - Package manager **uv**; pytest for tests

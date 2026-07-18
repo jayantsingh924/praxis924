@@ -151,7 +151,7 @@ a **ContentItem**. **~96 lessons across 13 modules (0–12)**, ordered basics �
 **Goal:** Make LLM apps fast, cheap, and dependable. **Prereq:** M1 (applied across prior projects).
 1. Failure reality — 429/500/timeouts; **retries with exponential backoff + jitter**.
 2. **Idempotency, timeouts & circuit breakers.**
-3. **Fallback chains & graceful degradation** — provider routing (e.g. Groq → Gemini → HF).
+3. **Fallback chains & graceful degradation** — provider routing (e.g. Groq → NVIDIA → Gemini → HF).
 4. **Caching depth** — prompt, semantic & response caches + invalidation.
 5. **Async, concurrency & batching** — batch inference APIs, latency budgets/SLOs.
 6. **Runtime cost tracking, budgets & kill-switches.**

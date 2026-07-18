@@ -13,7 +13,7 @@ Implemented today:
 - Next.js 15 / React 19 frontend; FastAPI backend; PostgreSQL **+ pgvector**; Redis (Docker Compose).
 - JWT auth; user profile APIs; role-based access (`require_admin`).
 - **Content model** Technology → Framework → ContentItem (4 sections + exercises).
-- **AI generation** via provider priority **Groq → Gemini → Hugging Face** (embeddings via HF),
+- **AI generation** via provider priority **Groq → NVIDIA → Gemini → Hugging Face** (embeddings via HF),
   run as **durable DBOS workflows** (syllabus → per-lesson sections w/ review loop → exercises).
 - **RAG grounding** with pgvector (chunk → embed → cosine retrieval, keyword/first-N fallback) + citations.
 - **Token-frugal "fill gaps"** regeneration; **lesson-anchored AI tutor** + **AI Teacher chat** with **SSE streaming**.

@@ -1,4 +1,4 @@
-# 0003. LLM provider priority (Groq → Gemini → HF) with runtime failover in `LLMService`
+# 0003. LLM provider priority (Groq → NVIDIA → Gemini → HF) with runtime failover in `LLMService`
 
 **Status:** Accepted
 **Date:** 2026-06
@@ -11,7 +11,8 @@ outages for learners.
 
 ## Decision
 One `LLMService` singleton chooses a provider at startup by priority — **Groq** (if
-`GROQ_API_KEY` set) → **Gemini** (`GEMINI_API_KEY`) → **Hugging Face** (`HF_TOKEN`) — and every
+`GROQ_API_KEY` set) → **NVIDIA NIM** (`NVIDIA_API_KEY`) → **Gemini** (`GEMINI_API_KEY`) →
+**Hugging Face** (`HF_TOKEN`) — and every
 call to `_chat()` fails over to the next provider in priority order if the current one errors or
 is quota-exhausted. If no key is configured at all, the service falls back to deterministic
 placeholder content so local dev never hard-fails. Embeddings always use HF regardless of which

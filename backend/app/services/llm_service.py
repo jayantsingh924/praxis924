@@ -1665,7 +1665,7 @@ class LLMService:
         track: str = "",
     ) -> str:
         """Generate a goal-aware learning roadmap as a JSON string (uses the
-        standard provider chain via _chat: Groq -> Gemini -> HF)."""
+        standard provider chain via _chat: Groq -> NVIDIA -> Gemini -> HF)."""
         weeks = max(2, min(int(timeline_weeks or 4), 12))
 
         # Tailor the framing to *why* the learner is here.

@@ -19,7 +19,7 @@ Proprietary software © 2026 Jayant Singh <jayantsingh924@gmail.com>. See [LICEN
   **DBOS** (durable workflows for generation, backed by Postgres — not Redis), Redis (LLM
   response cache, see `docs/decisions/0007-redis-llm-response-cache.md`). Package manager: **uv**.
 - **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind, Zustand, Axios, react-markdown.
-- **AI:** generation via LLM provider (priority **Groq → Gemini → Hugging Face**); embeddings via HF.
+- **AI:** generation via LLM provider (priority **Groq → NVIDIA → Gemini → Hugging Face**); embeddings via HF.
 - **Infra:** Docker Compose (db / redis / backend / frontend).
 
 ## Run it (Docker is the source of truth)
