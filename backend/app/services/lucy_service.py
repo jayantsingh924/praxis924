@@ -18,6 +18,7 @@ from app.prompts.chat_templates import (
     build_grounding_instruction, build_error_correction_instruction, LUCY_SAFETY_INSTRUCTION,
     LUCY_SCOPE_INSTRUCTION, OFF_TOPIC_MARKER,
 )
+from app.services.exercise_revisions import resolve_attempt_content
 from app.services.lucy_graph import append_tool_instruction, run_turn, stream_turn
 from app.services.lucy_tools import build_tools
 
@@ -335,15 +336,27 @@ def build_error_correction_context(db: Session, *, exercise_attempt_id: UUID, ca
     )
     if not attempt:
         return None
-    exercise = db.query(Exercise).filter(Exercise.id == attempt.exercise_id).first()
-    if not exercise:
+
+    # The snapshot the learner answered against, not the exercise's current
+    # content (Stage 3). Correcting someone against a question they never saw is
+    # worse than not correcting them: they cannot recognise their own mistake,
+    # and Lucy sounds confidently wrong.
+    #
+    # This also makes error correction work for an attempt whose exercise has
+    # been hard-deleted — the revision outlives the exercise, where the old
+    # `if not exercise: return None` gave up.
+    snapshot = resolve_attempt_content(db, attempt)
+    if snapshot is None:
+        # Pre-Stage-3 attempt: no snapshot exists and none can be reconstructed.
+        # Fall through to ordinary curriculum grounding rather than correcting
+        # against content that may have been regenerated since.
         return None
 
-    lines = [f"Question: {exercise.question}"]
-    if exercise.options:
-        lines.append(f"Options: {exercise.options}")
-    lines.append(f"Correct answer: {exercise.answer}")
-    lines.append(f"Solution/explanation: {exercise.solution or 'N/A'}")
+    lines = [f"Question: {snapshot['question']}"]
+    if snapshot["options"]:
+        lines.append(f"Options: {snapshot['options']}")
+    lines.append(f"Correct answer: {snapshot['answer']}")
+    lines.append(f"Solution/explanation: {snapshot['solution'] or 'N/A'}")
     lines.append(f"Learner's submitted answer: {attempt.answer or '(no answer recorded)'}")
     text = "\n".join(lines)[:_LUCY_MAX_CONTEXT_CHARS]
     label = f"exercise_attempt:{exercise_attempt_id}"

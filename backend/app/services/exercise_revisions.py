@@ -88,6 +88,39 @@ def get_or_create_revision(db: Session, exercise: Exercise) -> ExerciseRevision 
     return revision
 
 
+# What every surface shows for an attempt with no snapshot. One constant, because
+# three surfaces render it and they must not drift into three different phrasings.
+UNAVAILABLE_QUESTION = "(question no longer available)"
+
+
+def resolve_attempt_content(db: Session, attempt) -> dict | None:
+    """What the learner actually saw when they made this attempt, or None.
+
+    Reads the attempt's revision and nothing else. It deliberately does NOT fall
+    back to the exercise's current content: for any exercise regenerated since
+    the attempt, live content is a different question, and there is no way to
+    tell from the data which attempts those are. Showing it would mean telling a
+    learner "here is the question you got wrong" about a question they never
+    saw — worse than admitting the record is gone.
+
+    None means "no snapshot exists", which is the permanent state of every
+    attempt recorded before Stage 3. Callers render UNAVAILABLE_QUESTION.
+    """
+    revision_id = getattr(attempt, "exercise_revision_id", None)
+    if revision_id is None:
+        return None
+    revision = db.query(ExerciseRevision).filter(ExerciseRevision.id == revision_id).first()
+    if revision is None:
+        return None
+    return {
+        "question": revision.question,
+        "options": revision.options,
+        "answer": revision.answer,
+        "solution": revision.solution,
+        "objective": revision.objective,
+    }
+
+
 def current_revision_id(db: Session, exercise_id: UUID) -> UUID | None:
     """The revision an attempt against `exercise_id` should reference right now.
 

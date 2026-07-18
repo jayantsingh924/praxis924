@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.models.content import ContentItem, ContentStatus, Exercise
 from app.models.progress import ExerciseAttempt, LessonProgress
+from app.services.exercise_revisions import UNAVAILABLE_QUESTION, resolve_attempt_content
 
 logger = logging.getLogger("Praxis924.LucyTools")
 
@@ -91,11 +92,15 @@ def build_tools(db: Session, user) -> list:
         )
         out = []
         for a in rows:
-            ex = db.query(Exercise).filter(Exercise.id == a.exercise_id).first()
+            # The attempt's own snapshot, NOT the exercise's current content
+            # (Stage 3). Reading live content here meant that after a slot was
+            # regenerated, Lucy would tell the learner "you got this wrong" while
+            # showing a question they had never seen.
+            snapshot = resolve_attempt_content(db, a)
             out.append({
-                "question": (ex.question if ex else "(exercise removed)"),
+                "question": snapshot["question"] if snapshot else UNAVAILABLE_QUESTION,
                 "their_answer": (a.answer or "")[:_MAX_ANSWER_CHARS],
-                "correct_answer": (ex.answer if ex else None),
+                "correct_answer": snapshot["answer"] if snapshot else None,
                 "when": a.created_at.isoformat() if a.created_at else None,
             })
         return out

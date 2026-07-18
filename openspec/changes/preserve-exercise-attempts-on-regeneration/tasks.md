@@ -73,7 +73,7 @@ next person who edits the planner.
 - [x] 3.5 Write the Alembic migration for 3.4. Leave pre-existing attempts null — do not fabricate snapshots.
 - [x] 3.6 Add a test asserting an attempt against a since-rewritten slot still returns the original question text.
 - [x] 3.7 Add a test asserting regeneration with byte-identical content creates no new revision row.
-- [ ] 3.8 Render "question no longer available" for attempts with a null `exercise_revision_id` wherever attempt history is surfaced.
+- [x] 3.8 Render "question no longer available" for attempts with a null `exercise_revision_id` wherever attempt history is surfaced.
 
 ## 4. Regenerate confirmation (independent of stages 1-3)
 
