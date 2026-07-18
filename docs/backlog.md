@@ -113,6 +113,19 @@ An AST guard (`test_scheduled_jobs_are_workflows.py`) now fails the build if any
 | 6c | ~~**Tag the release** `v2.0-exercise-identity` at `76f710d`.~~ **Done 2026-07-18** — pushed during the observation window after verifying it ships nothing: CI triggers only on `push: branches: [main]` and PRs, and Deploy is gated on CI's `workflow_run`, so a tag push starts no workflow (confirmed against the Actions run list). | **Low** | Gives Stage 3 and any future rollback a named reference point for the architectural boundary. |
 | 6d | **Release retrospective:** `docs/releases/v2.0-exercise-identity-retrospective.md`, written at the **end** of the observation window (it needs the window's findings to be worth writing). 1–2 pages: problem statement, Stage 1, Stage 2, production verification, bugs found, lessons learned, why Stage 3 exists. | **Low** | Deliberately a different document from [ADR 0010](decisions/0010-exercise-identity-slot-key-vs-uuid.md): the ADR answers *what was decided and why*, the retrospective answers *how we got here* — the sequencing, the failed assumptions, the cost. Six months from now "why do exercise revisions exist?" is answerable from OpenSpec; "why did this take three stages and what did we learn?" is not answerable from anything currently written. Needs a `docs/releases/` directory (first of its kind) — add it to [`docs/README.md`](README.md)'s index when it lands. |
 
+**Replacement `GROQ_MODEL` candidates — researched 2026-07-18 from `console.groq.com/docs/models` and `/docs/rate-limits`. RE-VERIFY before using: this list is exactly the kind of written-down model name that Play 9 exists because of.** The current value `meta-llama/llama-4-scout-17b-16e-instruct` does **not** appear in the production list at all, which is consistent with its HTTP 404.
+
+| Model ID | TPM | TPD | Notes |
+|---|---|---|---|
+| `llama-3.3-70b-versatile` | 12K | 100K | Highest TPM. Was the default *before* the switch to scout — known-good with this codebase's strict-JSON prompting. |
+| `openai/gpt-oss-120b` | 8K | 200K | Double the daily budget; different model family. |
+| `openai/gpt-oss-20b` | 8K | 200K | Same limits as 120b, smaller model. |
+| `llama-3.1-8b-instant` | 6K | 500K | Highest daily budget, lowest TPM, weakest model — poor fit for lesson prose. |
+
+**Recommendation: `llama-3.3-70b-versatile`.** TPM is the limit that actually binds per-call here, because the grounded source (capped at `MAX_SOURCE_CHARS`) is re-sent in every prompt, and 12K is the highest available. It is also the model this codebase ran on before, so the JSON-strict prompting in `review_lesson` / `classify_technology` / `generate_syllabus` and Lucy's `[[TOOL]]` marker are all known to work with it.
+
+The known catch: its 100K TPD is what the original switch to scout was trying to escape (see Play 7). That is acceptable now and worth re-testing at V2 bulk generation, for two reasons — exhausting Groq's daily budget is a **slowdown, not an outage** (NVIDIA answers on failover, which is exactly what production is doing today), and `openai/gpt-oss-120b` is available as a 2× TPD fallback. Treat a family switch to `gpt-oss` as a real change, not a config tweak: it needs a generated lesson reviewed for quality and a check that JSON parsing still holds.
+
 **Release sequencing (frozen 2026-07-18).** Observation window baseline is **2026-07-18 11:26 UTC** — the last container recreate, caused by a docs-only push (see the CD-gating note in `CLAUDE.md`). After the window:
 
 1. **Batch A** — push the held docs commits together with the `config.py` / `docker-compose.yml` default fixes, **and** edit `GROQ_MODEL` in the server `.env` + recreate the backend. Note the `.env` edit is the part that actually fixes prod (see 6a); the push alone would change nothing. Then regenerate one representative lesson, measure end-to-end latency against the ~12-minute baseline, and confirm from the logs whether Groq now answers or still fails over.

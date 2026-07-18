@@ -356,7 +356,11 @@ system; the two committed defaults only stop a *fresh* environment inheriting th
 1. Confirm the failure code is `model_not_found` / HTTP 404, not 401 or 429. If it's 429, you're
    in [Play 7](#play-7-llm-generation-is-slow-provider-quota-cascade) instead.
 2. Look up a currently-listed model at `console.groq.com/docs/models` (equivalently
-   `ai.google.dev` for Gemini, the HF model page for `HF_MODEL`).
+   `ai.google.dev` for Gemini, the HF model page for `HF_MODEL`). **Check it against the
+   list yourself — including the candidates recorded in
+   [`docs/backlog.md`](../backlog.md) item 6a, which were current on 2026-07-18 and carry
+   no guarantee beyond that date.** A model name written in this repository is a lead,
+   never an answer; that assumption is the entire reason this play exists.
 3. **Back up the current `.env` first** (`cp .env .env.bak-$(date +%F)`) — it is the only copy of
    the production configuration that exists anywhere, and it is not in git.
 4. Update `GROQ_MODEL` in the server `.env`, then recreate the container:
