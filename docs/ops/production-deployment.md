@@ -134,6 +134,53 @@ this is mandatory, not advisory:
 \copy (SELECT * FROM exercise_attempts WHERE exercise_id IS NULL) TO 'orphans.csv' CSV HEADER
 ```
 
+## Post-deploy observation report
+
+After any deploy you intend to watch (a soak window, a migration, anything touching
+learner data), write the outcome up in this shape rather than declaring "looks fine".
+Two reasons: it forces you to state what you actually looked at, and it leaves an audit
+trail so the next incident can ask "was this already true last release?".
+
+```
+Observation window: <PASS | FAIL | INCONCLUSIVE>
+Baseline:  <UTC timestamp of the last container recreate>
+Elapsed:   <hours>   (minimum 24h before declaring PASS)
+
+Containers:        <name: status, uptime — all four>
+Deployed commit:   <sha on the box, confirmed via git log on the server>
+
+Learner data:
+  exercise_attempts:        <n>   (was <n> at baseline)
+  orphaned attempts:        <n>   (exercise_id IS NULL)
+  exercises:                <n>
+  null slot_keys:           <n>   (expect 0)
+  duplicate (lesson_id, slot_key): <n>   (expect 0)
+
+Logs (filter out DBOS conductor spam first — see below):
+  expected:    <known-benign lines, e.g. Groq 404s while GROQ_MODEL is stale,
+                WebSocket ConnectionClosedOK>
+  unexpected:  <anything else — investigate before PASS>
+
+Exercised during the window:
+  <did any regeneration / generation actually RUN? if not, say so>
+
+Decision: <what happens next, and why>
+```
+
+**Two traps this format exists to catch, both hit on 2026-07-18:**
+
+1. **Stable numbers are not the same as exercised code.** If no regeneration ran during
+   the window, unchanged counts mean "nothing happened", not "the new path works". State
+   which it is — an unexercised window can still be a PASS, but knowingly.
+2. **Real problems hide under log noise.** Always filter the DBOS conductor reconnect loop
+   (`grep -v conductor`) before reading — it emits roughly an ERROR per second while
+   `DBOS_CONDUCTOR_KEY` is unset, and it is what concealed a silently-dead scheduled job
+   for as long as it existed. A WARNING is not automatically benign; the streak-reminder
+   job failed at WARNING level on every firing and never ran once.
+
+Also remember the calendar is not a clock: a local date rollover is not 24 elapsed hours.
+Compute elapsed time from the baseline in UTC.
+
 ## Known follow-ups (not yet done)
 
 - `npm audit` reports 5 moderate advisories in the frontend dependency tree —
