@@ -389,6 +389,11 @@ class Exercise(Base):
 
     lesson = relationship("ContentItem", back_populates="exercises")
 
+    __table_args__ = (
+        # NULL slot_key rows (admin-authored) are exempt — UNIQUE ignores NULLs.
+        UniqueConstraint("lesson_id", "slot_key", name="uq_exercise_lesson_slot"),
+    )
+
 
 class DataSource(Base):
     """An uploaded dataset linked to a framework, used to ground lesson generation."""
