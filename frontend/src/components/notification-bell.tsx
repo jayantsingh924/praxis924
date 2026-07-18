@@ -9,9 +9,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import Link from "next/link"
 import { Bell, UserPlus, X } from "lucide-react"
 import { notificationService, Notification } from "../services/notification-service"
+import { useChatDockStore } from "../store/use-chat-dock-store"
 
 const POLL_INTERVAL_MS = 30_000
 
@@ -34,6 +34,9 @@ export function NotificationBell() {
   const [nextBefore, setNextBefore] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
+  // People live inside messaging: a follow notification opens the app-wide profile
+  // side panel for the actor, rather than navigating to a /people route.
+  const openProfile = useChatDockStore((s) => s.openProfile)
 
   const load = useCallback(async () => {
     try {
@@ -140,17 +143,16 @@ export function NotificationBell() {
               {items.map((n) => (
                 <li key={n.id} className={`group relative px-4 py-3 border-b border-[#3a4a40]/10 ${n.read_at ? "" : "bg-primary/5"}`}>
                   {n.type === "follow" ? (
-                    <Link
-                      href={n.actor_id ? `/people/${n.actor_id}` : "/people"}
-                      onClick={() => setOpen(false)}
-                      className="flex items-start gap-2 text-sm text-on-surface hover:text-primary transition-colors pr-5"
+                    <button
+                      onClick={() => { setOpen(false); if (n.actor_id) openProfile(n.actor_id) }}
+                      className="flex items-start gap-2 text-left w-full text-sm text-on-surface hover:text-primary transition-colors pr-5"
                     >
                       <UserPlus className="w-4 h-4 mt-0.5 text-primary shrink-0" />
                       <span>
                         <span className="font-medium">{actorName(n)}</span> started following you
                         <div className="text-xs text-on-surface-variant mt-0.5">{timeAgo(n.created_at)}</div>
                       </span>
-                    </Link>
+                    </button>
                   ) : (
                     <div className="flex items-start gap-2 text-sm text-on-surface pr-5">
                       <Bell className="w-4 h-4 mt-0.5 text-primary shrink-0" />

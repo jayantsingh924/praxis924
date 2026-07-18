@@ -2,9 +2,7 @@
 
 ## Purpose
 Learners who mutually follow each other can hold real-time 1-on-1 and group conversations. Messages are persisted in PostgreSQL and delivered live over a WebSocket channel (`/api/v1/messaging/ws`) backed by a Redis pub/sub backplane so events fan out across backend workers. The capability reuses the existing follow graph (permission), presence (`user_sessions`), and notification system (a `new_message` type). Typing indicators and presence are ephemeral (broadcast-only, never stored); unread counts and read receipts derive from a per-participant `last_read_at`. Implemented in `services/messaging_service.py`, `services/ws_manager.py`, `services/messaging_events.py`, `repositories/messaging_repository.py`, and `api/v1/messaging.py`.
-
 ## Requirements
-
 ### Requirement: Mutually-following users can hold 1-on-1 and group conversations
 The system SHALL allow an authenticated user to start and participate in direct conversations — both 1-on-1 and group — and SHALL restrict starting a 1-on-1 conversation (and adding a member to a group) to users who **mutually follow** each other (each follows the other in the follow graph). A 1-on-1 conversation between the same two users SHALL be deduplicated (starting one that already exists returns the existing conversation rather than creating a duplicate).
 
@@ -80,15 +78,78 @@ The system SHALL broadcast typing indicators and online-presence changes to conn
 - **WHEN** a participant is currently online per the presence signal
 - **THEN** the other participants see them indicated as online, using the existing presence source
 
-### Requirement: New-message notifications for absent recipients
-The system SHALL create a notification for a recipient when a new message arrives and that recipient is not currently viewing/connected to that conversation, reusing the existing notification mechanism, and SHALL NOT notify recipients who are actively viewing the conversation live.
+### Requirement: Unread messages are surfaced by the messaging surface, not the notification center
 
-#### Scenario: Offline recipient is notified
-- **GIVEN** a recipient who is not connected to the conversation
+The system SHALL surface an unread direct message through the messaging surface
+only — the conversation's unread count, the aggregate unread badge, and (when the
+recipient is connected) a live delivery/toast — and SHALL NOT create an entry in the
+general notification center for a direct message. A recipient who is actively viewing
+a conversation SHALL NOT be re-signalled for messages they are already seeing live.
+
+#### Scenario: Offline recipient sees unread, not a bell notification
+- **GIVEN** a recipient who is not connected/viewing a conversation
 - **WHEN** a message is sent to it
-- **THEN** a new-message notification is created for that recipient
+- **THEN** the conversation's unread count (and the aggregate badge) increases, and no entry is created in the general notification center
 
-#### Scenario: Active recipient is not notified
-- **GIVEN** a recipient currently viewing the conversation live
+#### Scenario: Connected recipient sees it live
+- **GIVEN** a recipient connected but not viewing that conversation
 - **WHEN** a message arrives
-- **THEN** no redundant notification is created for them (they received it in real time)
+- **THEN** a live toast is shown and the unread count updates, without creating a general-notification entry
+
+#### Scenario: Actively-viewing recipient is not re-signalled
+- **GIVEN** a recipient currently viewing the conversation
+- **WHEN** a message arrives
+- **THEN** it appears in the open thread and no toast or unread increment is raised for them
+
+### Requirement: Conversation history loads lazily in bounded pages
+
+The system SHALL load a bounded page of the most recent messages when a conversation
+is opened and SHALL allow loading older messages via a cursor, so a long conversation
+never loads its entire history at once.
+
+#### Scenario: Open loads latest page
+- **GIVEN** a conversation with many messages
+- **WHEN** it is opened
+- **THEN** only the most recent bounded page is loaded, newest at the bottom
+
+#### Scenario: Load older on demand
+- **GIVEN** an open conversation showing the latest page
+- **WHEN** the user requests older messages (e.g. scrolls up)
+- **THEN** the immediately older page is loaded using the oldest shown message as the cursor, without reloading the whole history
+
+### Requirement: Messaging is the social hub — discover, follow, and profile
+The system SHALL let a user discover and search other users, follow/unfollow them, view a person's lite social profile (identity, follow state, and follower/following lists with follow-from-there), and start a conversation — all from within the messaging surface, without a separate People section. The follow graph's behavior is unchanged; messaging is the place it is surfaced.
+
+#### Scenario: Discover and search people from messaging
+- **GIVEN** a user in the messaging surface
+- **WHEN** they browse (no query) or type a search
+- **THEN** matching/available people are listed, each with their follow state and an action to follow or message
+
+#### Scenario: View a person's profile in a panel
+- **GIVEN** a person shown anywhere in messaging (search, discover, a conversation, or a followers/following list)
+- **WHEN** the user opens that person
+- **THEN** a profile panel shows their identity, a Follow/Unfollow control, their follower/following counts (openable to lists), and a Message action — without navigating away from messaging
+
+#### Scenario: Follow, then message once mutual
+- **GIVEN** a person the user does not yet mutually follow
+- **WHEN** the user follows them and the other has (or later) followed back
+- **THEN** the Message action becomes enabled and starts (or opens) the 1-on-1 conversation; until mutual, Message is not available and the reason is indicated
+
+#### Scenario: Follow from a followers/following list
+- **GIVEN** a person's followers or following list opened from their profile
+- **WHEN** the user follows someone in that list
+- **THEN** the follow is applied and reflected in that row, consistent with following from anywhere else
+
+### Requirement: The standalone People section is retired without breaking links
+The system SHALL remove the standalone People navigation entry and SHALL redirect the former People routes into the messaging surface so existing links/bookmarks continue to work rather than 404.
+
+#### Scenario: People nav entry is gone
+- **GIVEN** the app navigation
+- **WHEN** a user views it
+- **THEN** there is no separate "People" entry; discovery/following/profiles are reached through messaging
+
+#### Scenario: Old People links still resolve
+- **GIVEN** a bookmarked or shared `/people` or `/people/{id}` link
+- **WHEN** it is opened
+- **THEN** the user is redirected into the messaging surface (not shown a 404)
+

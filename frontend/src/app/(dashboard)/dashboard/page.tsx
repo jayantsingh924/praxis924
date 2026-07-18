@@ -386,7 +386,7 @@ export default function DashboardPage() {
         */}
         <div key={tab} className="animate-fade min-h-[240px] sm:min-h-[280px]">
           {tab === "activity" && <ActivityPanel section={feed} />}
-          {tab === "leaderboard" && <LeaderboardPanel section={board} onFindPeers={() => router.push("/people")} />}
+          {tab === "leaderboard" && <LeaderboardPanel section={board} onFindPeers={() => router.push("/messages")} />}
           {tab === "badges" && <BadgesPanel section={badges} onViewAll={() => router.push("/progress")} />}
         </div>
       </section>
