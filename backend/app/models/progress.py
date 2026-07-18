@@ -47,6 +47,18 @@ class ExerciseAttempt(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     exercise_id = Column(UUID(as_uuid=True), ForeignKey("exercises.id", ondelete="SET NULL"), nullable=True, index=True)
+    # The immutable snapshot of the content this attempt was answered against
+    # (Stage 3). `exercise_id` says WHICH exercise; this says WHAT IT SAID at the
+    # time — regeneration rewrites the exercise but never this row's referent.
+    #
+    # Nullable with no cascade, and NULL is a real, expected state: attempts
+    # recorded before Stage 3 have no snapshot and are rendered as "question no
+    # longer available" rather than being shown today's content, which the
+    # learner never saw. Never backfill this column.
+    exercise_revision_id = Column(
+        UUID(as_uuid=True), ForeignKey("exercise_revisions.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
     lesson_id = Column(UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"), nullable=True, index=True)
     is_correct = Column(Boolean, nullable=False, default=False)
     answer = Column(Text, nullable=True)

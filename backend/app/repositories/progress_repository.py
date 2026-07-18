@@ -1,6 +1,7 @@
 # Praxis924 — learner progress data access (completion, attempts, summary).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+import logging
 from datetime import datetime, timedelta, date, timezone
 from uuid import UUID
 from typing import Optional
@@ -10,6 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule, SPACED_INTERVALS
 from app.models.content import ContentItem, ContentStatus, Framework, Technology
+from app.services.exercise_revisions import current_revision_id
+
+logger = logging.getLogger("Praxis924.Progress")
 
 
 class ProgressRepository:
@@ -82,9 +86,24 @@ class ProgressRepository:
 
     def record_attempt(self, db: Session, *, user_id: UUID, exercise_id: UUID,
                        lesson_id: Optional[UUID], is_correct: bool, answer: Optional[str]) -> ExerciseAttempt:
+        # Snapshot what the learner actually answered against (Stage 3). Resolved
+        # from the exercise's live content, creating the revision if this is the
+        # first attempt against it — which is how the exercises that predate
+        # Stage 3 acquire snapshots without anyone fabricating their history.
+        #
+        # Best-effort on purpose: a failure here must not cost the learner their
+        # answer. An attempt with a NULL revision degrades to "question no longer
+        # available"; a 500 loses the submission outright.
+        revision_id = None
+        try:
+            revision_id = current_revision_id(db, exercise_id)
+        except Exception:  # noqa: BLE001 - the attempt matters more than the snapshot
+            logger.exception("Could not resolve a revision for exercise %s", exercise_id)
+            db.rollback()
+
         att = ExerciseAttempt(
             user_id=user_id, exercise_id=exercise_id, lesson_id=lesson_id,
-            is_correct=is_correct, answer=answer,
+            is_correct=is_correct, answer=answer, exercise_revision_id=revision_id,
         )
         db.add(att)
         db.commit()

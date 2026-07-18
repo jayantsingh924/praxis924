@@ -69,10 +69,10 @@ next person who edits the planner.
        "metadata_version": 1, "options": [...], "question": "..."}
       ```
 - [x] 3.9 Add a test that adding a new field to the exercise payload changes the hash. It is the guard for 3.3 — a hash that ignores new fields fails silently and only shows up as learners reading the wrong question months later.
-- [ ] 3.4 Add `exercise_revision_id` to `ExerciseAttempt` (nullable, no cascade) and populate it in `api/v1/progress.py` when recording an attempt.
-- [ ] 3.5 Write the Alembic migration for 3.4. Leave pre-existing attempts null — do not fabricate snapshots.
-- [ ] 3.6 Add a test asserting an attempt against a since-rewritten slot still returns the original question text.
-- [ ] 3.7 Add a test asserting regeneration with byte-identical content creates no new revision row.
+- [x] 3.4 Add `exercise_revision_id` to `ExerciseAttempt` (nullable, no cascade) and populate it in `api/v1/progress.py` when recording an attempt.
+- [x] 3.5 Write the Alembic migration for 3.4. Leave pre-existing attempts null — do not fabricate snapshots.
+- [x] 3.6 Add a test asserting an attempt against a since-rewritten slot still returns the original question text.
+- [x] 3.7 Add a test asserting regeneration with byte-identical content creates no new revision row.
 - [ ] 3.8 Render "question no longer available" for attempts with a null `exercise_revision_id` wherever attempt history is surfaced.
 
 ## 4. Regenerate confirmation (independent of stages 1-3)
