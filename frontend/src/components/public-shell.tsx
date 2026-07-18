@@ -16,6 +16,7 @@ const NAV_LINKS: [string, string][] = [
   ["Home", "/"],
   ["Curriculum", "/learn"],
   ["Build journal", "/blog"],
+  ["About", "/about"],
   ["Pricing", "/#pricing"],
   ["Contact", "/contact"],
 ]
@@ -38,9 +39,9 @@ export function PublicShell({ children }: { children: ReactNode }) {
         <div className="flex justify-between items-center px-4 sm:px-6 max-w-[1280px] mx-auto h-16 sm:h-20">
           <BrandLogo />
 
-          <nav className="hidden md:flex gap-8">
+          <nav className="hidden md:flex gap-4 lg:gap-6">
             {NAV_LINKS.map(([label, href]) => (
-              <Link key={label} href={href} className="text-on-surface-variant text-sm font-medium hover:text-primary transition-colors">{label}</Link>
+              <Link key={label} href={href} className="text-on-surface-variant text-sm font-medium hover:text-primary transition-colors whitespace-nowrap">{label}</Link>
             ))}
           </nav>
 

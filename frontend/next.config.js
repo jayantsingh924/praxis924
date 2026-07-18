@@ -26,16 +26,6 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      {
-        source: '/blog',
-        destination: '/admin/blog',
-        permanent: true,
-      },
-      {
-        source: '/blog/:path*',
-        destination: '/admin/blog/:path*',
-        permanent: true,
-      },
       // People was folded into Messaging — keep old links working (temporary
       // redirect; not permanent in case the social hub's URLs evolve).
       { source: '/people', destination: '/messages', permanent: false },
