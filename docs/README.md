@@ -87,4 +87,5 @@ the folder whose question it answers:
   [sre-troubleshooting-playbook.md](ops/sre-troubleshooting-playbook.md),
   [migration.md](ops/migration.md), [nginx/praxis924.conf](ops/nginx/praxis924.conf),
   [ci-cd-ghcr-offloading.md](ops/ci-cd-ghcr-offloading.md),
-  [ec2-server-inventory.md](ops/ec2-server-inventory.md) (full audit of the prod box: instance, storage, docker, TLS, backups, known issues)
+  [ec2-server-inventory.md](ops/ec2-server-inventory.md) (full audit of the prod box: instance, storage, docker, TLS, backups, known issues),
+  [cloudwatch-monitoring.md](ops/cloudwatch-monitoring.md) (CloudWatch agent config, verification, alarm/SNS runbook, gotchas) + [cloudwatch/amazon-cloudwatch-agent.json](ops/cloudwatch/amazon-cloudwatch-agent.json) (canonical agent config)
