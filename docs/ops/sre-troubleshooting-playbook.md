@@ -359,15 +359,39 @@ system; the two committed defaults only stop a *fresh* environment inheriting th
    `ai.google.dev` for Gemini, the HF model page for `HF_MODEL`).
 3. **Back up the current `.env` first** (`cp .env .env.bak-$(date +%F)`) — it is the only copy of
    the production configuration that exists anywhere, and it is not in git.
-4. Update `GROQ_MODEL` in the server `.env`, then `docker compose up -d backend` to recreate the
-   container so it picks up the new value. A plain `restart` does **not** re-read `.env`.
+4. Update `GROQ_MODEL` in the server `.env`, then recreate the container:
+
+   > ⚠️ **`docker compose restart` does NOT re-read `.env`.** Environment is baked into the
+   > container at creation, so `restart` bounces the process with the **old** value and the
+   > symptom survives unchanged — which reads as "the new model is dead too" and sends you back
+   > to the provider console for no reason. Use `docker compose up -d backend`, which recreates
+   > the container, and confirm with `printenv` (verification step 1 below).
+
+   ```bash
+   cd /home/ubuntu/praxis924
+   cp .env .env.bak-$(date +%F)          # step 3
+   sudo nano .env                        # set GROQ_MODEL=<currently-listed model>
+   sudo docker compose up -d backend     # recreate, NOT restart
+   sudo docker compose exec -T backend printenv GROQ_MODEL
+   ```
 5. Update the committed defaults in `backend/app/core/config.py` and `docker-compose.yml` so a
    fresh environment doesn't inherit the dead name.
 
 ### Verifying the fix (don't stop at "it stopped erroring")
 
 A silent chain is not proof: the chain is *designed* to survive a dead provider, so Groq can stay
-broken while every feature works and only latency gives it away. Verify positively:
+broken while every feature works and only latency gives it away. Verify positively, **in this
+order** — the checks are not equal in strength:
+
+| # | Check | What it proves |
+|---|---|---|
+| 1–2 | Config loaded, no more 404s | The change took effect at all |
+| **3** | **The failover log line is gone** | **Architectural proof** — deterministic, binary, and immune to load |
+| 4–5 | Latency improved, failover is exceptional again | Operational benefit — real, but noisy |
+
+Check 3 is the one to trust. Latency swings with provider load and network, so a slow run after
+the fix proves nothing and a fast run before it would have proved nothing either. The failover
+line either appears on every call or it does not.
 
 1. **Resolved model** — confirm the container actually took the new value:
    `docker compose exec backend printenv GROQ_MODEL`. If this still shows the old name, the
