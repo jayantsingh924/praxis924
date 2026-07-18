@@ -61,6 +61,26 @@ crash-recovery replay could legitimately produce a *different* plan — which, o
 identity, would remap learner history onto the wrong slots. Checkpointing pins the plan to the
 run. This is why `_plan_exercises_step` exists rather than planning in the workflow body.
 
+**9. Three concepts, permanently separate.** Decision 1 splits *identity* from *row*; a third
+concept hides behind both and must not be folded back in:
+
+| Concept | Column | Answers | May change when |
+| --- | --- | --- | --- |
+| Business identity | `slot_key` | "is this the same exercise as before?" | never, without a migration |
+| Logical plan position | (planner only, not persisted) | "which slot of the plan is this?" | the plan shape changes |
+| Presentation order | `order_index` | "where does this appear in the lesson?" | an admin reorders, freely |
+
+These **coincide for a freshly generated lesson** — slot 3 is `mcq.std.03` at `order_index` 3 —
+which is exactly what makes conflating them look correct in testing. It is not: an admin reorder
+moves presentation order while identity holds still, and a lesson carrying exercises from before
+Stage 2 has neither aligned.
+
+*Historical note, so the coupling is not mistaken for a rule:* the backfill migration
+(`f6c3d0e2b4a5`) derived slot keys **from** `order_index` for pre-Stage-2 rows, because nothing
+better existed to key them by. That was a one-time, migration-only coupling, now frozen into
+those rows' keys. It is not an invariant and must not be re-created — new code derives
+`slot_key` from plan shape and `order_index` from presentation, independently.
+
 ## Alternatives considered
 
 **Match on question text.** Rejected: the LLM rewords questions on virtually every run, which is
