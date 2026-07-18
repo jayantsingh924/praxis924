@@ -28,26 +28,26 @@ next person who edits the planner.
 
 ### Commit 2 — Schema (additive only)
 
-- [ ] 2.6 Add `slot_key` (nullable) and `objective` columns to `Exercise` in `models/content.py`.
-- [ ] 2.7 Write the additive Alembic migration for 2.6. No constraint yet, no backfill yet — this commit must be safe to deploy and sit idle.
+- [x] 2.6 Add `slot_key` (nullable) and `objective` columns to `Exercise` in `models/content.py`.
+- [x] 2.7 Write the additive Alembic migration for 2.6. No constraint yet, no backfill yet — this commit must be safe to deploy and sit idle.
 
 ### Commit 3 — Backfill and constrain
 
-- [ ] 2.8 Backfill `slot_key` for existing rows from `order_index` within exercise type.
-- [ ] 2.9 Verify the backfill produced no nulls and no duplicate `(lesson_id, slot_key)` pairs; resolve collisions before proceeding.
-- [ ] 2.10 Write a second migration adding the `(lesson_id, slot_key)` unique constraint, run only after 2.9 passes.
+- [x] 2.8 Backfill `slot_key` for existing rows from `order_index` within exercise type.
+- [x] 2.9 Verify the backfill produced no nulls and no duplicate `(lesson_id, slot_key)` pairs; resolve collisions before proceeding.
+- [x] 2.10 Write a second migration adding the `(lesson_id, slot_key)` unique constraint, run only after 2.9 passes.
 
 ### Commit 4 — Planner emits slot keys
 
-- [ ] 2.11 Add a `slot_key` field to `ExerciseSlot` in `services/exercise_planner.py`, derived positionally. Use a namespaced, extensible form (`<type>.<variant>.<ordinal>`, e.g. `mcq.basic.03`) rather than a flat `mcq:03`, so adding coding or project exercise kinds later does not require re-keying every existing row.
-- [ ] 2.12 Confirm the Commit 1 tests still pass against the real derivation rather than a placeholder.
+- [x] 2.11 Add a `slot_key` field to `ExerciseSlot` in `services/exercise_planner.py`, derived positionally. Use a namespaced, extensible form (`<type>.<variant>.<ordinal>`, e.g. `mcq.basic.03`) rather than a flat `mcq:03`, so adding coding or project exercise kinds later does not require re-keying every existing row.
+- [x] 2.12 Confirm the Commit 1 tests still pass against the real derivation rather than a placeholder.
 
 ### Commit 5 — Persistence becomes an upsert
 
-- [ ] 2.13 Move metadata extraction, validation, and exercise planning from the workflow body (`generation_workflow.py:371-373`) into a `@DBOS.step`.
-- [ ] 2.14 Rewrite `_persist_exercises_step` as an upsert keyed on `(lesson_id, slot_key)`; remove the bulk `DELETE`. A slot that generates no valid item leaves its existing exercise untouched.
-- [ ] 2.15 Apply the same upsert to `_persist_fill_exercises_step` in the fill-gaps path.
-- [ ] 2.16 Persist `ExerciseSlot.objective` onto the `Exercise` row; tolerate an empty objective without failing generation.
+- [x] 2.13 Move metadata extraction, validation, and exercise planning from the workflow body (`generation_workflow.py:371-373`) into a `@DBOS.step`.
+- [x] 2.14 Rewrite `_persist_exercises_step` as an upsert keyed on `(lesson_id, slot_key)`; remove the bulk `DELETE`. A slot that generates no valid item leaves its existing exercise untouched.
+- [x] 2.15 Apply the same upsert to `_persist_fill_exercises_step` in the fill-gaps path.
+- [x] 2.16 Persist `ExerciseSlot.objective` onto the `Exercise` row; tolerate an empty objective without failing generation.
 
 ### Commit 6 — Regression suite
 

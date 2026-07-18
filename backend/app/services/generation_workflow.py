@@ -193,31 +193,95 @@ def _gen_and_persist_glossary_step(content_id: str, title: str, lesson_content: 
 
 
 @DBOS.step()
-def _persist_exercises_step(content_id: str, exercises: list) -> int:
-    """Idempotent: replace any existing exercises for this lesson. Returns the count."""
+def _plan_exercises_step(title: str, lesson_content: str) -> list:
+    """Metadata extraction + validation + slot planning, checkpointed.
+
+    This MUST be a step, not workflow-body code: the metadata comes from an LLM
+    call, so re-running it on crash-recovery replay can legitimately produce a
+    different plan — and once slot keys are identity, a re-planned resume would
+    remap learner attempt history onto the wrong slots. Checkpointing pins the
+    plan to the run. Returns JSON-serializable slot dicts (DBOS persists the
+    return value; pydantic objects would not round-trip)."""
+    raw_metadata = llm_service.extract_lesson_metadata(title, lesson_content)
+    validated_metadata = exercise_planner.validate_metadata(raw_metadata)
+    slots = exercise_planner.plan_exercises(validated_metadata, target_count=10)
+    logger.info(
+        "Exercise Plan resolved for '%s': type=%s capabilities=%s slots=%s",
+        title, validated_metadata.lesson_type, validated_metadata.exercise_capabilities, len(slots),
+    )
+    return [
+        {"slot_key": s.slot_key, "kind": s.exercise_type.value, "kind_label": s.kind_label, "objective": s.objective}
+        for s in slots
+    ]
+
+
+def _is_placeholder_item(title: str, item: dict) -> bool:
+    """Dev/quota-fallback junk. Under delete+reinsert this merely persisted a bad
+    row; under upsert it would OVERWRITE a good exercise with junk — so the filter
+    that used to guard only fill-gaps now guards every persistence path."""
+    q, sol = str(item.get("question") or ""), str(item.get("solution") or "")
+    return sol.startswith("Configure HF_TOKEN") or q.startswith(f"[{title}]")
+
+
+def _upsert_slot_exercise(db, lid: UUID, slot: dict, item: dict, title: str, insert_order: int) -> str:
+    """Upsert ONE planned slot. Returns 'inserted' | 'updated' | 'skipped'.
+
+    A slot with no valid item leaves any existing exercise untouched — a failed
+    generation must never remove content a learner may have attempted. Updates
+    keep the row's primary key (attempt history stays attached) and its
+    order_index (admin reordering is content curation, not identity)."""
+    kind = slot["kind"]
+    if not item or not is_valid_exercise_item(kind, item) or _is_placeholder_item(title, item):
+        return "skipped"
+    options = item.get("options")
+    options_str = json.dumps(options) if isinstance(options, list) and options else None
+    fields = {
+        "question": str(item.get("question", "")).strip() or "Untitled question",
+        "options": options_str,
+        "answer": (str(item["answer"]) if item.get("answer") is not None else None),
+        "solution": (str(item["solution"]) if item.get("solution") is not None else None),
+        "objective": slot.get("objective") or None,
+    }
+    existing = (
+        db.query(Exercise)
+        .filter(Exercise.lesson_id == lid, Exercise.slot_key == slot["slot_key"])
+        .first()
+    )
+    if existing:
+        for key, value in fields.items():
+            setattr(existing, key, value)
+        db.add(existing)
+        return "updated"
+    db.add(Exercise(
+        lesson_id=lid,
+        exercise_type=ExerciseType(kind),
+        slot_key=slot["slot_key"],
+        order_index=insert_order,
+        **fields,
+    ))
+    return "inserted"
+
+
+@DBOS.step()
+def _persist_exercises_step(content_id: str, title: str, slot_results: list) -> int:
+    """Upsert every planned slot by (lesson_id, slot_key). NEVER deletes:
+    exercise rows are referenced by learner attempts, and the old delete+
+    reinsert here is exactly what destroyed attempt history (Stage 1's bug).
+    Admin-authored exercises (slot_key NULL) are invisible to this step.
+    Returns the number of planned slots holding a live exercise afterwards."""
     db = SessionLocal()
     try:
         lid = UUID(content_id)
-        db.query(Exercise).filter(Exercise.lesson_id == lid).delete()
-        order = 0
-        for kind, items in exercises:
-            for item in items:
-                if not is_valid_exercise_item(kind, item):
-                    continue
-                options = item.get("options")
-                options_str = json.dumps(options) if isinstance(options, list) and options else None
-                db.add(Exercise(
-                    lesson_id=lid,
-                    exercise_type=ExerciseType(kind),
-                    question=str(item.get("question", "")).strip() or "Untitled question",
-                    options=options_str,
-                    answer=(str(item["answer"]) if item.get("answer") is not None else None),
-                    solution=(str(item["solution"]) if item.get("solution") is not None else None),
-                    order_index=order,
-                ))
-                order += 1
+        for idx, (slot, items) in enumerate(slot_results):
+            item = items[0] if items else None
+            _upsert_slot_exercise(db, lid, slot, item, title, insert_order=idx)
         db.commit()
-        return order
+        live = (
+            db.query(Exercise)
+            .filter(Exercise.lesson_id == lid, Exercise.slot_key.isnot(None))
+            .count()
+        )
+        return live
     finally:
         db.close()
 
@@ -367,30 +431,24 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
 
         _gen_and_persist_glossary_step(content_id, title, lesson_content)
 
-        # 5. Extract metadata and plan exercises dynamically.
-        raw_metadata = llm_service.extract_lesson_metadata(title, lesson_content)
-        validated_metadata = exercise_planner.validate_metadata(raw_metadata)
-        exercise_slots = exercise_planner.plan_exercises(validated_metadata, target_count=10)
+        # 5. Plan exercises inside a checkpointed step — a resumed workflow must
+        # reuse its original plan, never re-derive one from a fresh LLM call.
+        exercise_slots = _plan_exercises_step(title, lesson_content)
 
-        logger.info(
-            "Exercise Plan resolved for '%s': type=%s capabilities=%s slots=%s",
-            title, validated_metadata.lesson_type, validated_metadata.exercise_capabilities, len(exercise_slots)
-        )
-
-        exercises = []
+        slot_results = []
         for slot in exercise_slots:
             items = _gen_exercises_step(
-                slot.exercise_type.value,
-                slot.kind_label,
+                slot["kind"],
+                slot["kind_label"],
                 title,
                 topic,
                 source,
                 1,
                 lesson_content,
-                slot.objective,
+                slot["objective"],
             )
-            exercises.append((slot.exercise_type.value, items))
-        exercise_count = _persist_exercises_step(content_id, exercises)
+            slot_results.append((slot, items))
+        exercise_count = _persist_exercises_step(content_id, title, slot_results)
 
         _finish_run_step(content_id, run_id, len(sections), exercise_count)
 
@@ -426,10 +484,6 @@ def _fill_gaps_plan_step(content_id: str) -> dict:
             if not (by_type.get(stype) and (by_type[stype].content or "").strip())
         ]
 
-        ex_counts = {}
-        for e in lesson.exercises:
-            ex_counts[e.exercise_type] = ex_counts.get(e.exercise_type, 0) + 1
-
         existing_section_texts = [
             f"### {label}\n{by_type[stype].content}"
             for (stype, label, _instr) in SECTION_PLAN
@@ -440,36 +494,29 @@ def _fill_gaps_plan_step(content_id: str) -> dict:
         validated_metadata = exercise_planner.validate_metadata(raw_metadata)
         expected_slots = exercise_planner.plan_exercises(validated_metadata, target_count=10)
 
-        expected_counts = {}
-        cap_labels = {
-            ExerciseType.mcq: "multiple-choice (MCQ)",
-            ExerciseType.fill_blank: "fill-in-the-blank",
-            ExerciseType.calculation: "calculation problem",
-        }
-        for slot in expected_slots:
-            expected_counts[slot.exercise_type] = expected_counts.get(slot.exercise_type, 0) + 1
-
-        missing_ex = []
-        for etype, count in expected_counts.items():
-            missing_count = count - ex_counts.get(etype, 0)
-            if missing_count > 0:
-                missing_ex.append({
-                    "kind": etype.value,
-                    "label": cap_labels[etype],
-                    "count": missing_count,
-                    "objective": next((s.objective for s in expected_slots if s.exercise_type == etype), ""),
-                })
+        # Slot-based gap detection: a gap is a planned slot_key with no exercise
+        # row, not a per-type count shortfall. Backfilled legacy keys
+        # ("mcq.std.00"…) match the planner's keys, so pre-Stage-2 exercises
+        # satisfy their slots naturally; admin-authored rows (slot_key NULL)
+        # neither fill a slot nor count against one.
+        filled_keys = {e.slot_key for e in lesson.exercises if e.slot_key}
+        missing_slots = [
+            {"slot_key": s.slot_key, "kind": s.exercise_type.value,
+             "kind_label": s.kind_label, "objective": s.objective}
+            for s in expected_slots
+            if s.slot_key not in filled_keys
+        ]
 
         kept = [
             label for (stype, label, _instr) in SECTION_PLAN
             if by_type.get(stype) and (by_type[stype].content or "").strip()
         ]
 
-        source = _build_source(db, lesson) if (missing_sections or missing_ex) else ""
+        source = _build_source(db, lesson) if (missing_sections or missing_slots) else ""
         level = getattr(lesson.level, "value", lesson.level) or "basic"
         return {
             "title": lesson.title, "topic": lesson.topic or "", "source": source, "level": level,
-            "missing_sections": missing_sections, "missing_ex": missing_ex, "kept": kept,
+            "missing_sections": missing_sections, "missing_slots": missing_slots, "kept": kept,
             "existing_section_texts": existing_section_texts,
             "existing_exercise_count": len(lesson.exercises),
             "glossary_missing": not (lesson.glossary or "").strip(),
@@ -507,31 +554,20 @@ def _persist_fill_section_step(
 
 
 @DBOS.step()
-def _persist_fill_exercises_step(content_id: str, kind: str, title: str, items: list, start_order: int) -> int:
-    """Append new exercises (never replaces existing ones). Returns the count added."""
+def _persist_fill_exercises_step(content_id: str, title: str, slot_results: list, start_order: int) -> int:
+    """Upsert the missing slots this fill-gaps run generated for. Fill-gaps only
+    targets empty slots, so these are normally inserts — but the same
+    (lesson_id, slot_key) upsert as full generation keeps a DBOS step retry
+    from double-inserting a slot. Returns the count of slots filled."""
     db = SessionLocal()
     try:
         lid = UUID(content_id)
-        order = start_order
         added = 0
-        for item in items:
-            if not is_valid_exercise_item(kind, item):
-                continue
-            q, sol = str(item.get("question") or ""), str(item.get("solution") or "")
-            # Skip dev/quota-fallback placeholders so an outage never injects junk exercises.
-            if sol.startswith("Configure HF_TOKEN") or q.startswith(f"[{title}]"):
-                continue
-            options = item.get("options")
-            db.add(Exercise(
-                lesson_id=lid, exercise_type=ExerciseType(kind),
-                question=q.strip() or "Untitled question",
-                options=json.dumps(options) if isinstance(options, list) and options else None,
-                answer=(str(item["answer"]) if item.get("answer") is not None else None),
-                solution=(str(item["solution"]) if item.get("solution") is not None else None),
-                order_index=order,
-            ))
-            order += 1
-            added += 1
+        for i, (slot, items) in enumerate(slot_results):
+            item = items[0] if items else None
+            outcome = _upsert_slot_exercise(db, lid, slot, item, title, insert_order=start_order + i)
+            if outcome != "skipped":
+                added += 1
         db.commit()
         return added
     finally:
@@ -598,11 +634,15 @@ def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) ->
 
         exercises_added = 0
         next_order = plan["existing_exercise_count"]
-        for m in plan["missing_ex"]:
-            items = _gen_exercises_step(m["kind"], m["label"], title, topic, source, m["count"], lesson_content, objective=m.get("objective", ""))
-            added = _persist_fill_exercises_step(content_id, m["kind"], title, items, next_order)
-            next_order += added
-            exercises_added += added
+        slot_results = []
+        for slot in plan["missing_slots"]:
+            items = _gen_exercises_step(
+                slot["kind"], slot["kind_label"], title, topic, source, 1,
+                lesson_content, objective=slot.get("objective", ""),
+            )
+            slot_results.append((slot, items))
+        if slot_results:
+            exercises_added = _persist_fill_exercises_step(content_id, title, slot_results, next_order)
 
         _finish_fill_gaps_step(content_id, run_id, sections_added, exercises_added, plan["kept"])
 
