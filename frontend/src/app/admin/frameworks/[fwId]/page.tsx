@@ -16,6 +16,7 @@ import { ArrangePreviewModal } from "./_components/ArrangePreviewModal"
 import { FeedbackRestructureModal } from "./_components/FeedbackRestructureModal"
 import { SetupPanel } from "./_components/SetupPanel"
 import { ArrangeResult } from "../../../../services/admin-service"
+import { regenerateBulkWarning } from "../../_lib/regenerate-confirm"
 
 export default function AdminContentListPage() {
   const params = useParams()
@@ -71,9 +72,24 @@ export default function AdminContentListPage() {
     const ids = Array.from(selected)
     if (ids.length === 0) return
     if (action === "delete" && !confirm(`Delete ${ids.length} lesson(s)? This cannot be undone.`)) return
+    if (action === "generate") {
+      // Guarded here rather than in the toolbar because this is where the
+      // selected lessons' statuses are known — the toolbar only has their ids.
+      // Selecting ten lessons of which two are published is the case worth
+      // naming, and a count of ids alone cannot express it.
+      const warning = regenerateBulkWarning(
+        lessons.items.filter((i) => selected.has(i.id)),
+      )
+      if (warning && !confirm(warning)) return
+    }
     clearSelection()
     await lessons.runBulk(ids, action)
   }
+
+  // "Generate all" is deliberately NOT guarded: the endpoint filters to
+  // pending/failed lessons server-side (admin.py `generate_all`), so it can
+  // never overwrite generated content. If that filter is ever widened, guard it
+  // here with regenerateBulkWarning the same way bulk generate is.
 
   const deleteOne = (id: string) => {
     if (!confirm("Delete this lesson? This cannot be undone.")) return

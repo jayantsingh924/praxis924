@@ -10,6 +10,7 @@ import { ArrowLeft, Sparkles, Send, Trash2, Loader2, RefreshCw, Wand2, Pencil, C
 import { LessonDetail, LessonLevel } from "../../../../../services/admin-service"
 import { LevelBadge, GenBadge, StatusBadge } from "../../../../../components/badges"
 import type { LessonBusy } from "../_hooks/useLesson"
+import { regenerateLessonWarning } from "../../../_lib/regenerate-confirm"
 
 const inputCls =
   "h-10 w-full bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
@@ -51,17 +52,12 @@ export function LessonHeader({
     setEditing(true)
   }
 
-  // Regenerate is destructive: it deletes every section + exercise and bumps the
-  // version. Only the "generated" state has content to lose, so confirm there; the
-  // first-time generate (pending) and the failed-state retry are not guarded.
+  // Regenerate replaces authoring work (section prose + exercise wording),
+  // never learner history — see _lib/regenerate-confirm.ts for why the copy
+  // lives there rather than inline: three call sites reach this same endpoint.
   const handleGenerate = () => {
-    if (
-      generated &&
-      !confirm(
-        "Regenerate this lesson? This replaces ALL sections and exercises with newly generated content and cannot be undone.",
-      )
-    )
-      return
+    const warning = regenerateLessonWarning(lesson)
+    if (warning && !confirm(warning)) return
     onGenerate()
   }
 
