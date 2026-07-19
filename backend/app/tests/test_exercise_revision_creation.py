@@ -176,13 +176,24 @@ def test_the_fill_gaps_path_also_creates_revisions(wf_db):
     _persist(lesson, slots[:1], "First")
     assert wf_db.query(ExerciseRevision).count() == 1
 
+    # No start_order: Batch B removed it in favour of allocate_presentation_order().
+    # That removal and this test were written on separate branches and merged
+    # cleanly with no textual conflict — nothing but running the merged suite
+    # would have caught the mismatch.
     gw._persist_fill_exercises_step(
         str(lesson.id), lesson.title,
         [(s, [_item(f"Filled {s['slot_key']}")]) for s in slots[1:]],
-        start_order=1,
     )
     wf_db.expire_all()
     assert wf_db.query(ExerciseRevision).count() == 3, "fill-gaps must snapshot what it writes"
+
+    # And the two features must hold together: revisions written by the fill path,
+    # positions allocated above the existing maximum rather than restarting at 0.
+    positions = sorted(e.order_index for e in wf_db.query(Exercise).all())
+    assert positions == [0, 1, 2], (
+        f"fill-gaps allocated {positions}; the allocator must continue from the "
+        "lesson's existing maximum while revisions are still created"
+    )
 
 
 # ── ordering and reordering ─────────────────────────────────────────────────
