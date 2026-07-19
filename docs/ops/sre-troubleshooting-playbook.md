@@ -371,12 +371,24 @@ system; the two committed defaults only stop a *fresh* environment inheriting th
    > to the provider console for no reason. Use `docker compose up -d backend`, which recreates
    > the container, and confirm with `printenv` (verification step 1 below).
 
+   > ⚠️ **On the server, always pass the prod compose override.** A bare
+   > `docker compose up -d backend` uses only `docker-compose.yml`, whose backend
+   > service has a `build:` section — so it tries to BUILD on the box, fails at
+   > `failed to solve: failed to fetch oauth token: denied`, and **leaves the old
+   > container running with the old environment**. It looks like a failed command,
+   > not a failed change, which is how you end up believing the fix is applied when
+   > it is not. CD never hits this because it always sets `COMPOSE_FILE` (see
+   > `deploy.yml`); prod pulls images from GHCR and does not build.
+
    ```bash
    cd /home/ubuntu/praxis924
-   cp .env .env.bak-$(date +%F)          # step 3
+   sudo cp .env .env.bak-$(date +%F)     # step 3
    sudo nano .env                        # set GROQ_MODEL=<currently-listed model>
-   sudo docker compose up -d backend     # recreate, NOT restart
-   sudo docker compose exec -T backend printenv GROQ_MODEL
+
+   # the same invocation CD uses — recreate, NOT restart, and NOT a bare compose
+   export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+   sudo COMPOSE_FILE=$COMPOSE_FILE docker compose up -d backend
+   sudo COMPOSE_FILE=$COMPOSE_FILE docker compose exec -T backend printenv GROQ_MODEL
    ```
 5. Update the committed defaults in `backend/app/core/config.py` and `docker-compose.yml` so a
    fresh environment doesn't inherit the dead name.
