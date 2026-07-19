@@ -28,6 +28,7 @@ from app.services.content_generation import (
     MAX_SOURCE_CHARS, LLMUnavailableError, _build_source, is_valid_exercise_item,
 )
 from app.services.exercise_planner import exercise_planner
+from app.services.presentation_order import allocate_presentation_order
 from app.services.lesson_review import compute_review
 from app.repositories.review_repository import review_repository
 from app.models.user import User, UserRole
@@ -223,13 +224,17 @@ def _is_placeholder_item(title: str, item: dict) -> bool:
     return sol.startswith("Configure HF_TOKEN") or q.startswith(f"[{title}]")
 
 
-def _upsert_slot_exercise(db, lid: UUID, slot: dict, item: dict, title: str, insert_order: int) -> str:
+def _upsert_slot_exercise(db, lid: UUID, slot: dict, item: dict, title: str, order_allocator) -> str:
     """Upsert ONE planned slot. Returns 'inserted' | 'updated' | 'skipped'.
 
     A slot with no valid item leaves any existing exercise untouched — a failed
     generation must never remove content a learner may have attempted. Updates
     keep the row's primary key (attempt history stays attached) and its
-    order_index (admin reordering is content curation, not identity)."""
+    order_index (admin reordering is content curation, not identity).
+
+    `order_allocator` is consumed ONLY on insert, and only after the item has
+    passed validation — so a skipped or updated slot never burns a position and
+    the inserted rows stay contiguous."""
     kind = slot["kind"]
     if not item or not is_valid_exercise_item(kind, item) or _is_placeholder_item(title, item):
         return "skipped"
@@ -256,7 +261,7 @@ def _upsert_slot_exercise(db, lid: UUID, slot: dict, item: dict, title: str, ins
         lesson_id=lid,
         exercise_type=ExerciseType(kind),
         slot_key=slot["slot_key"],
-        order_index=insert_order,
+        order_index=order_allocator.next(),
         **fields,
     ))
     return "inserted"
@@ -272,9 +277,10 @@ def _persist_exercises_step(content_id: str, title: str, slot_results: list) -> 
     db = SessionLocal()
     try:
         lid = UUID(content_id)
-        for idx, (slot, items) in enumerate(slot_results):
+        allocator = allocate_presentation_order(db, lid)
+        for slot, items in slot_results:
             item = items[0] if items else None
-            _upsert_slot_exercise(db, lid, slot, item, title, insert_order=idx)
+            _upsert_slot_exercise(db, lid, slot, item, title, order_allocator=allocator)
         db.commit()
         live = (
             db.query(Exercise)
@@ -518,7 +524,11 @@ def _fill_gaps_plan_step(content_id: str) -> dict:
             "title": lesson.title, "topic": lesson.topic or "", "source": source, "level": level,
             "missing_sections": missing_sections, "missing_slots": missing_slots, "kept": kept,
             "existing_section_texts": existing_section_texts,
-            "existing_exercise_count": len(lesson.exercises),
+            # No exercise COUNT here on purpose: it was used as a starting
+            # order_index, which is only a free position when a lesson's
+            # positions start at 0 and are contiguous. Presentation order now
+            # comes from allocate_presentation_order() alone. Re-adding a count
+            # here re-arms exactly that bug.
             "glossary_missing": not (lesson.glossary or "").strip(),
         }
     finally:
@@ -554,18 +564,23 @@ def _persist_fill_section_step(
 
 
 @DBOS.step()
-def _persist_fill_exercises_step(content_id: str, title: str, slot_results: list, start_order: int) -> int:
+def _persist_fill_exercises_step(content_id: str, title: str, slot_results: list) -> int:
     """Upsert the missing slots this fill-gaps run generated for. Fill-gaps only
     targets empty slots, so these are normally inserts — but the same
     (lesson_id, slot_key) upsert as full generation keeps a DBOS step retry
-    from double-inserting a slot. Returns the count of slots filled."""
+    from double-inserting a slot. Returns the count of slots filled.
+
+    The `start_order` parameter is gone: it was the caller's exercise COUNT,
+    which is only a free position when the lesson's positions happen to start at
+    0 and be contiguous. The allocator reads the real maximum instead."""
     db = SessionLocal()
     try:
         lid = UUID(content_id)
+        allocator = allocate_presentation_order(db, lid)
         added = 0
-        for i, (slot, items) in enumerate(slot_results):
+        for slot, items in slot_results:
             item = items[0] if items else None
-            outcome = _upsert_slot_exercise(db, lid, slot, item, title, insert_order=start_order + i)
+            outcome = _upsert_slot_exercise(db, lid, slot, item, title, order_allocator=allocator)
             if outcome != "skipped":
                 added += 1
         db.commit()
@@ -633,7 +648,6 @@ def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) ->
             _gen_and_persist_glossary_step(content_id, title, lesson_content)
 
         exercises_added = 0
-        next_order = plan["existing_exercise_count"]
         slot_results = []
         for slot in plan["missing_slots"]:
             items = _gen_exercises_step(
@@ -642,7 +656,7 @@ def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) ->
             )
             slot_results.append((slot, items))
         if slot_results:
-            exercises_added = _persist_fill_exercises_step(content_id, title, slot_results, next_order)
+            exercises_added = _persist_fill_exercises_step(content_id, title, slot_results)
 
         _finish_fill_gaps_step(content_id, run_id, sections_added, exercises_added, plan["kept"])
 
