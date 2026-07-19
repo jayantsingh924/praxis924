@@ -60,20 +60,20 @@ next person who edits the planner.
 
 ## 3. Stage 3 — Readable history
 
-- [ ] 3.1 Add the `exercise_revisions` model: exercise slot reference, question, options, answer, content hash, created timestamp. Rows are immutable.
-- [ ] 3.2 Write the Alembic migration for 3.1, with a unique index on the content hash scoped to the slot so identical content dedupes.
-- [ ] 3.3 On exercise persistence, create a revision only when the content hash differs from the slot's current revision. Hash a **canonical serialization of the whole exercise payload**, not a fixed tuple of question/options/answer — otherwise a later field (difficulty, hint, explanation) changes the exercise while leaving the hash identical, and the system silently reuses a stale revision. Canonical form: sorted keys, stable separators, explicit nulls, and a `metadata_version` field inside the hashed payload so the hashing scheme itself can change without colliding with rows written under the old scheme:
+- [x] 3.1 Add the `exercise_revisions` model: exercise slot reference, question, options, answer, content hash, created timestamp. Rows are immutable.
+- [x] 3.2 Write the Alembic migration for 3.1, with a unique index on the content hash scoped to the slot so identical content dedupes.
+- [x] 3.3 On exercise persistence, create a revision only when the content hash differs from the slot's current revision. Hash a **canonical serialization of the whole exercise payload**, not a fixed tuple of question/options/answer — otherwise a later field (difficulty, hint, explanation) changes the exercise while leaving the hash identical, and the system silently reuses a stale revision. Canonical form: sorted keys, stable separators, explicit nulls, and a `metadata_version` field inside the hashed payload so the hashing scheme itself can change without colliding with rows written under the old scheme:
 
       ```json
       {"answer": "...", "difficulty": "...", "explanation": "...", "hint": "...",
        "metadata_version": 1, "options": [...], "question": "..."}
       ```
-- [ ] 3.9 Add a test that adding a new field to the exercise payload changes the hash. It is the guard for 3.3 — a hash that ignores new fields fails silently and only shows up as learners reading the wrong question months later.
-- [ ] 3.4 Add `exercise_revision_id` to `ExerciseAttempt` (nullable, no cascade) and populate it in `api/v1/progress.py` when recording an attempt.
-- [ ] 3.5 Write the Alembic migration for 3.4. Leave pre-existing attempts null — do not fabricate snapshots.
-- [ ] 3.6 Add a test asserting an attempt against a since-rewritten slot still returns the original question text.
-- [ ] 3.7 Add a test asserting regeneration with byte-identical content creates no new revision row.
-- [ ] 3.8 Render "question no longer available" for attempts with a null `exercise_revision_id` wherever attempt history is surfaced.
+- [x] 3.9 Add a test that adding a new field to the exercise payload changes the hash. It is the guard for 3.3 — a hash that ignores new fields fails silently and only shows up as learners reading the wrong question months later.
+- [x] 3.4 Add `exercise_revision_id` to `ExerciseAttempt` (nullable, no cascade) and populate it in `api/v1/progress.py` when recording an attempt.
+- [x] 3.5 Write the Alembic migration for 3.4. Leave pre-existing attempts null — do not fabricate snapshots.
+- [x] 3.6 Add a test asserting an attempt against a since-rewritten slot still returns the original question text.
+- [x] 3.7 Add a test asserting regeneration with byte-identical content creates no new revision row.
+- [x] 3.8 Render "question no longer available" for attempts with a null `exercise_revision_id` wherever attempt history is surfaced.
 
 ## 4. Regenerate confirmation (independent of stages 1-3)
 

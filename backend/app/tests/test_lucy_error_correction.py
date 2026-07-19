@@ -2,6 +2,7 @@ import uuid
 from app.models.content import Technology, Framework, ContentItem, ExerciseType, Exercise
 from app.models.progress import ExerciseAttempt
 from app.models.user import User
+from app.services.exercise_revisions import get_or_create_revision
 
 
 def _register_and_login(client, email):
@@ -42,8 +43,21 @@ def _make_exercise(db_session):
     return exercise
 
 
-def _make_attempt(db_session, *, user_id, exercise_id, is_correct, answer):
-    attempt = ExerciseAttempt(user_id=user_id, exercise_id=exercise_id, is_correct=is_correct, answer=answer)
+def _make_attempt(db_session, *, user_id, exercise_id, is_correct, answer, snapshot=True):
+    """Mirrors production: every attempt recorded through `record_attempt` carries
+    the revision it was answered against (Stage 3). Building the row directly
+    without one reproduces only the state of PRE-Stage-3 attempts — pass
+    snapshot=False to test that path deliberately."""
+    revision_id = None
+    if snapshot:
+        exercise = db_session.query(Exercise).filter(Exercise.id == exercise_id).first()
+        revision = get_or_create_revision(db_session, exercise)
+        db_session.commit()
+        revision_id = revision.id if revision else None
+    attempt = ExerciseAttempt(
+        user_id=user_id, exercise_id=exercise_id, is_correct=is_correct,
+        answer=answer, exercise_revision_id=revision_id,
+    )
     db_session.add(attempt)
     db_session.commit()
     db_session.refresh(attempt)
@@ -135,3 +149,39 @@ def test_free_text_mention_without_id_does_not_trigger_lookup(client, db_session
     body = resp.json()
     assert body["exercise_attempt_id"] is None
     assert body["grounding_source"] is None
+
+
+def test_a_pre_stage_3_attempt_falls_through_instead_of_correcting_blind(client, db_session):
+    """Stage 3: an attempt with no snapshot cannot be error-corrected honestly.
+
+    The content it was answered against was never captured, and the exercise may
+    have been regenerated since — correcting against today's question would mean
+    explaining a mistake on a question the learner never saw. Lucy falls through
+    to ordinary curriculum grounding rather than sounding confidently wrong.
+
+    This is the permanent state of every attempt recorded before Stage 3; it is
+    not backfilled, on purpose (migration c9f6a3b5d8e2).
+    """
+    headers = _register_and_login(client, "ecnosnap@domain.com")
+    user = db_session.query(User).filter(User.email == "ecnosnap@domain.com").first()
+    exercise = _make_exercise(db_session)
+    attempt = _make_attempt(
+        db_session, user_id=user.id, exercise_id=exercise.id,
+        is_correct=False, answer="1,2,3", snapshot=False,
+    )
+    assert attempt.exercise_revision_id is None
+
+    session_resp = client.post("/api/v1/chat/sessions", json={"role": "Python Developer"}, headers=headers)
+    session_id = session_resp.json()["id"]
+
+    resp = client.post(
+        f"/api/v1/chat/sessions/{session_id}/message",
+        json={"content": "Why is my answer wrong?", "exercise_attempt_id": str(attempt.id)},
+        headers=headers,
+    )
+    assert resp.status_code == 200, "the turn must still succeed — degrade, don't fail"
+    body = resp.json()
+    assert body["grounding_source"] != f"exercise_attempt:{attempt.id}", (
+        "Lucy corrected against an attempt with no snapshot — it can only be reading "
+        "the exercise's current content, which the learner may never have seen"
+    )
