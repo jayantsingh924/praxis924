@@ -122,7 +122,11 @@ An AST guard (`test_scheduled_jobs_are_workflows.py`) now fails the build if any
 | `openai/gpt-oss-20b` | 8K | 200K | Same limits as 120b, smaller model. |
 | `llama-3.1-8b-instant` | 6K | 500K | Highest daily budget, lowest TPM, weakest model — poor fit for lesson prose. |
 
-**Recommendation: `llama-3.3-70b-versatile`.** TPM is the limit that actually binds per-call here, because the grounded source (capped at `MAX_SOURCE_CHARS`) is re-sent in every prompt, and 12K is the highest available. It is also the model this codebase ran on before, so the JSON-strict prompting in `review_lesson` / `classify_technology` / `generate_syllabus` and Lucy's `[[TOOL]]` marker are all known to work with it.
+**DECIDED 2026-07-19: `llama-3.3-70b-versatile`**, subject to one gate — **re-confirm it is still in Groq's active model list immediately before the deploy**, and pick the current supported equivalent if it has been retired or renamed. Forcing a name from a table written the day before is the same mistake this whole item exists because of.
+
+`openai/gpt-oss-120b` was considered and **deliberately deferred**: switching to it changes two variables at once — the model family and its behavioural characteristics (JSON adherence, output style, latency). Batch A's job is to return a broken configuration to a working state, not to evaluate models. Revisit only if TPD actually binds during V2 bulk generation, and treat it as a change needing a generated lesson reviewed for quality, not a config tweak.
+
+**Why `llama-3.3-70b-versatile`:** TPM is the limit that actually binds per-call here, because the grounded source (capped at `MAX_SOURCE_CHARS`) is re-sent in every prompt, and 12K is the highest available. It is also the model this codebase ran on before, so the JSON-strict prompting in `review_lesson` / `classify_technology` / `generate_syllabus` and Lucy's `[[TOOL]]` marker are all known to work with it.
 
 The known catch: its 100K TPD is what the original switch to scout was trying to escape (see Play 7). That is acceptable now and worth re-testing at V2 bulk generation, for two reasons — exhausting Groq's daily budget is a **slowdown, not an outage** (NVIDIA answers on failover, which is exactly what production is doing today), and `openai/gpt-oss-120b` is available as a 2× TPD fallback. Treat a family switch to `gpt-oss` as a real change, not a config tweak: it needs a generated lesson reviewed for quality and a check that JSON parsing still holds.
 
