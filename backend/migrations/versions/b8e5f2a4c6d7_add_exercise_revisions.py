@@ -30,6 +30,16 @@ depends_on = None
 
 
 def upgrade() -> None:
+    # `create_all` at startup ALSO creates new tables (the hybrid model in
+    # CLAUDE.md), and the backend boots before CD runs migrations — so on any
+    # environment that has started the new code even once, this table already
+    # exists and an unconditional create_table fails with DuplicateTable. That
+    # is exactly how the 2026-07-19 deploy failed. Skip rather than fight it:
+    # both paths build the table from the same model, and the equivalence was
+    # verified by diffing a production table against a migration-built one.
+    if sa.inspect(op.get_bind()).has_table("exercise_revisions"):
+        return
+
     op.create_table(
         "exercise_revisions",
         sa.Column("id", UUID(as_uuid=True), primary_key=True),

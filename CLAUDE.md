@@ -330,6 +330,21 @@ they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot
   `Base.metadata.create_all` on startup (just define the model and import it in `main.py` — no
   migration or reset needed). But *altering* existing tables (add/drop column, change an enum)
   is NOT done by create_all → use **Alembic** for those:
+
+  > ⚠️ **Never let both own the same table.** CD starts the backend *before* it runs migrations, so
+  > `create_all` wins the race and creates any new table first. A migration that then does an
+  > unconditional `op.create_table` on it dies with `DuplicateTable` and **fails the whole deploy —
+  > after the new code is already live**. That is how the 2026-07-19 Stage 3 deploy broke: the
+  > revisions table existed, the *second* migration (a real `ALTER` that create_all cannot do) never
+  > ran, and production sat with new code writing a column the DB did not have. Attempts 500'd until
+  > it was stamped and finished by hand. If you write a migration for a NEW table anyway, guard it:
+  > `if sa.inspect(op.get_bind()).has_table("x"): return`.
+  >
+  > **And declare DB-level defaults on the model, not only in the migration.** `default=` is
+  > Python-side: `create_all` produces a column with no DB default while the migration produces one
+  > *with* a default, so the two paths silently build different schemas from the same model. Use
+  > `server_default=` on the column too. This was found by diffing the production table against a
+  > migration-built one — nothing else would have surfaced it.
   `docker compose exec backend alembic revision --autogenerate -m "what changed"` then
   `docker compose exec backend alembic upgrade head`. Existing DBs are stamped at `0001_baseline`
   (`alembic stamp head` once). Config: `backend/alembic.ini`, env: `backend/migrations/env.py`

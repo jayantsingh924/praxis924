@@ -453,7 +453,13 @@ class ExerciseRevision(Base):
     # Which hashing scheme produced content_hash. Kept alongside the digest (not
     # only inside it) so a future CONTENT_HASH_VERSION bump can find and re-key
     # old rows by querying instead of rehashing everything to identify them.
-    hash_version = Column(Integer, nullable=False, default=1)
+    # BOTH defaults, deliberately. `default=` alone is Python-side, so
+    # `create_all` builds the column with no DB default while the migration
+    # builds it WITH one — the two paths then produce different schemas for the
+    # same model. That divergence shipped to production on 2026-07-19 and was
+    # caught only by diffing the live table against a migration-built one. If a
+    # column needs a DB-level default, declare it here too.
+    hash_version = Column(Integer, nullable=False, default=1, server_default="1")
 
     created_at = Column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
