@@ -1,0 +1,255 @@
+# Praxis924 — the V2 notification sender's safety contract.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+#
+# The two failure modes worth testing are opposites: mailing someone twice, and
+# mailing someone not at all. The second is worse — an unwarned tester loses
+# their progress with no notice — which is why a failed send continues rather
+# than aborting.
+
+import json
+import uuid
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.core.database import Base
+from app.core.security import get_password_hash
+from app.models.content import (
+    ContentItem, ContentStatus, Framework, GenerationStatus, Technology,
+)
+from app.models.progress import LessonProgress
+from app.models.user import ExperienceLevel, User, UserRole
+from app.scripts import send_v2_notification as sender
+
+
+@pytest.fixture
+def send_db(monkeypatch, tmp_path):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    monkeypatch.setattr(sender, "SessionLocal", factory)
+    monkeypatch.setattr(sender.settings, "UPLOAD_DIR", str(tmp_path), raising=False)
+    monkeypatch.setattr(sender.settings, "SMTP_HOST", "smtp.example.com", raising=False)
+    session = factory()
+    try:
+        yield session
+    finally:
+        session.close()
+        engine.dispose()
+
+
+def _user(db, email, *, completed=0, name="Test Person"):
+    u = User(
+        email=email, password_hash=get_password_hash("strongPassword123!"),
+        full_name=name, experience_level=ExperienceLevel.fresher,
+        target_role="Python Developer", role=UserRole.user, is_active=True,
+    )
+    db.add(u)
+    db.commit()
+    if completed:
+        tech = Technology(name="P", slug=f"p-{uuid.uuid4().hex[:8]}")
+        db.add(tech)
+        db.commit()
+        fw = Framework(technology_id=tech.id, name="B", slug=f"b-{uuid.uuid4().hex[:8]}")
+        db.add(fw)
+        db.commit()
+        for i in range(completed):
+            lesson = ContentItem(
+                framework_id=fw.id, title=f"L{i}", slug=f"l-{uuid.uuid4().hex[:8]}",
+                status=ContentStatus.published, generation_status=GenerationStatus.generated,
+            )
+            db.add(lesson)
+            db.commit()
+            db.add(LessonProgress(user_id=u.id, lesson_id=lesson.id, completed=True))
+            db.commit()
+    return u
+
+
+@pytest.fixture
+def spy(monkeypatch):
+    """Capture sends instead of performing them."""
+    calls = []
+    monkeypatch.setattr(
+        sender, "send_v2_reset_notification",
+        lambda to, full_name, founding_tester=False: calls.append((to, founding_tester)),
+    )
+    return calls
+
+
+# ── variants ────────────────────────────────────────────────────────────────
+
+def test_everyone_gets_a_and_founding_testers_get_b(send_db, spy):
+    _user(send_db, "quiet@domain.com", completed=0)
+    _user(send_db, "tester@domain.com", completed=5)
+
+    sender.run(execute=True)
+
+    assert sorted(spy) == [("quiet@domain.com", False), ("tester@domain.com", True)]
+
+
+def test_variant_b_comes_from_the_same_snapshot_the_reset_uses(send_db, spy):
+    """Not a second hardcoded list. If the badge recipients and the people told
+    'a badge is waiting' were derived separately, they could drift — and someone
+    would be promised a badge they never receive."""
+    _user(send_db, "jayantsingh924@gmail.com", completed=9)  # maintainer, excluded there
+    _user(send_db, "real@domain.com", completed=4)
+
+    sender.run(execute=True)
+
+    variants = dict(spy)
+    assert variants["real@domain.com"] is True
+    assert variants["jayantsingh924@gmail.com"] is False, (
+        "the maintainer is excluded from the badge, so must not be told one is waiting"
+    )
+
+
+def test_nobody_registered_is_left_out(send_db, spy):
+    for i in range(5):
+        _user(send_db, f"u{i}@domain.com", completed=0)
+    sender.run(execute=True)
+    assert len(spy) == 5, "every account must be warned, not only the active testers"
+
+
+# ── dry run ─────────────────────────────────────────────────────────────────
+
+def test_dry_run_sends_nothing(send_db, spy, capsys):
+    _user(send_db, "someone@domain.com", completed=4)
+    sender.run(execute=False)
+
+    assert spy == [], "DRY RUN SENT EMAIL"
+    out = capsys.readouterr().out
+    assert "Actually sent: 0 (dry-run)" in out
+    assert "someone@domain.com" in out
+
+
+def test_dry_run_writes_no_ledger(send_db, spy, tmp_path):
+    _user(send_db, "someone@domain.com")
+    sender.run(execute=False)
+    assert not (tmp_path / sender.LEDGER_NAME).exists()
+
+
+def test_default_invocation_is_a_dry_run(send_db, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["send_v2_notification"])
+    seen = {}
+    monkeypatch.setattr(sender, "run", lambda **kw: seen.update(kw) or 0)
+    sender.main()
+    assert seen["execute"] is False
+
+
+def test_execute_requires_the_confirmation_token(send_db, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["send_v2_notification", "--execute"])
+    called = False
+
+    def _spy(**kw):
+        nonlocal called
+        called = True
+        return 0
+
+    monkeypatch.setattr(sender, "run", _spy)
+    assert sender.main() == 2
+    assert not called
+
+
+# ── idempotency ─────────────────────────────────────────────────────────────
+
+def test_a_second_run_sends_nothing_more(send_db, spy):
+    _user(send_db, "a@domain.com")
+    _user(send_db, "b@domain.com")
+
+    sender.run(execute=True)
+    assert len(spy) == 2
+
+    spy.clear()
+    sender.run(execute=True)
+    assert spy == [], "re-running re-sent emails — recipients would be mailed twice"
+
+
+def test_an_interrupted_run_resumes_rather_than_restarting(send_db, spy, monkeypatch):
+    """The ledger is written per-send, so a crash halfway leaves the delivered
+    mails recorded and only the remainder pending."""
+    _user(send_db, "a@domain.com")
+    _user(send_db, "b@domain.com")
+    _user(send_db, "c@domain.com")
+
+    real = sender.send_v2_reset_notification
+
+    def _die_on_third(to, full_name, founding_tester=False):
+        if to == "c@domain.com":
+            raise RuntimeError("connection dropped")
+        return real(to, full_name, founding_tester=founding_tester)
+
+    monkeypatch.setattr(sender, "send_v2_reset_notification", _die_on_third)
+    sender.run(execute=True)
+    assert sorted(x[0] for x in spy) == ["a@domain.com", "b@domain.com"]
+
+    # recovered: only the one that failed is retried
+    spy.clear()
+    monkeypatch.setattr(sender, "send_v2_reset_notification",
+                        lambda to, full_name, founding_tester=False: spy.append((to, founding_tester)))
+    sender.run(execute=True)
+    assert [x[0] for x in spy] == ["c@domain.com"]
+
+
+def test_an_unreadable_ledger_refuses_rather_than_starting_over(send_db, tmp_path):
+    """A corrupt ledger looks exactly like 'nobody has been emailed'. Guessing
+    wrong means mailing the whole list a second time, so refuse instead."""
+    _user(send_db, "a@domain.com")
+    (tmp_path / sender.LEDGER_NAME).write_text("{ not json", encoding="utf-8")
+
+    with pytest.raises(SystemExit) as exc:
+        sender.run(execute=True)
+    assert "Refusing" in str(exc.value)
+
+
+# ── failure handling ────────────────────────────────────────────────────────
+
+def test_one_failure_does_not_stop_the_rest(send_db, monkeypatch, capsys):
+    """Aborting on the first bad address would leave everyone after it with no
+    warning before their data is deleted — worse than the failure itself."""
+    for name in ("a", "bad", "c"):
+        _user(send_db, f"{name}@domain.com")
+
+    sent = []
+
+    def _fail_middle(to, full_name, founding_tester=False):
+        if to == "bad@domain.com":
+            raise RuntimeError("550 mailbox unavailable")
+        sent.append(to)
+
+    monkeypatch.setattr(sender, "send_v2_reset_notification", _fail_middle)
+    rc = sender.run(execute=True)
+
+    assert sorted(sent) == ["a@domain.com", "c@domain.com"]
+    out = capsys.readouterr().out
+    assert "failed           : 1" in out
+    assert "bad@domain.com" in out
+    assert "have NOT been warned" in out
+    assert rc == 1, "a run with failures must not report success"
+
+
+def test_a_failed_send_is_not_recorded_as_sent(send_db, monkeypatch, tmp_path):
+    _user(send_db, "bad@domain.com")
+    monkeypatch.setattr(
+        sender, "send_v2_reset_notification",
+        lambda to, full_name, founding_tester=False: (_ for _ in ()).throw(RuntimeError("nope")),
+    )
+    sender.run(execute=True)
+
+    ledger = json.loads((tmp_path / sender.LEDGER_NAME).read_text()) if (tmp_path / sender.LEDGER_NAME).exists() else {"sent": {}}
+    assert "bad@domain.com" not in ledger["sent"], (
+        "a failed send was recorded as successful — the retry would be skipped forever"
+    )
+
+
+def test_refuses_to_send_when_smtp_is_unconfigured(send_db, spy, monkeypatch, capsys):
+    """send_email() logs and returns successfully when SMTP_HOST is unset. Without
+    this guard the script would mark everyone as sent, deliver nothing, and then
+    let idempotency block the retry — silent total failure."""
+    monkeypatch.setattr(sender.settings, "SMTP_HOST", "", raising=False)
+
+    rc = sender.run(execute=True)
+
+    assert rc == 2
+    assert spy == []
+    assert "REFUSING TO SEND" in capsys.readouterr().err
