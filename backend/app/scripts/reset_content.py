@@ -1,0 +1,296 @@
+# Praxis924 — one-time V2 baseline content reset (offline operator script).
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+#
+#   python -m app.scripts.reset_content                 # dry run (default, safe)
+#   python -m app.scripts.reset_content --execute \
+#       --confirm RESET_PRODUCTION_CONTENT \
+#       --operator "name" --backup-restore-verified
+#
+# THE DEFAULT IS NON-DESTRUCTIVE. Deleting requires an explicit flag AND a typed
+# token AND an operator name AND an attestation that the backup was restored —
+# no single mistake reaches the destructive path.
+#
+# WHY DRY RUN ACTUALLY DELETES (and rolls back): the spec requires the dry run
+# and the real run to execute *identical* counting and ordering logic, differing
+# only in whether the transaction commits. Estimating counts with SELECTs would
+# be a second implementation that can disagree with the one that matters — and
+# the number an operator approves must be the number that gets deleted. So both
+# modes run the same DELETEs in one transaction; the dry run rolls back.
+#
+# WHY DELETION IS EXPLICIT AND LEAF-TO-ROOT, not left to cascade:
+#   1. Reported counts must be the counts actually deleted. A cascade deletes
+#      rows nothing counted.
+#   2. The cascade is no longer complete. Stage 1 changed
+#      `exercise_attempts.exercise_id` to SET NULL and Stage 3 did the same for
+#      `exercise_revision_id`, so deleting *exercises* orphans attempts rather
+#      than removing them. (Deleting *lessons* still cascades attempts via
+#      `lesson_id` — which is exactly why relying on cascade is confusing: the
+#      same table is reached by two rules with opposite behaviour.)
+#      Deleting explicitly makes the outcome independent of which FK fires.
+
+import argparse
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sqlalchemy import case, func, inspect, text
+
+from app.core.config import settings
+from app.core.database import SessionLocal
+from app.models.progress import LessonProgress
+from app.models.user import User
+
+CONFIRM_TOKEN = "RESET_PRODUCTION_CONTENT"
+
+# Accounts belonging to the maintainer, excluded from the founding-tester badge.
+#
+# BY EMAIL, NOT BY ROLE — deliberately. `jayantsingh924@gmail.com` has role
+# `user`, not `admin` (only the ...9242@ account is an admin), so a
+# `WHERE role <> 'admin'` filter would grant the maintainer a community badge
+# while looking correct. Verified against production 2026-07-20.
+MAINTAINER_EMAILS = (
+    "jayantsingh924@gmail.com",
+    "jayantsingh9242@gmail.com",
+)
+
+FOUNDING_TESTER_MIN_LESSONS = 2  # strictly greater than
+
+# Ordered leaf-to-root. Learner-owned data first, so the report leads with what
+# belongs to a person rather than with the volume of generated content.
+LEARNER_OWNED = [
+    "exercise_attempts",
+    "challenge_attempts",
+    "review_schedules",
+    "lesson_progress",
+    "lesson_time_spent",
+    "lesson_notes",
+    "lesson_likes",
+    "lesson_bookmarks",
+    "discussion_comments",
+    "content_issue_reports",
+]
+
+CURRICULUM = [
+    "exercise_revisions",
+    "exercises",
+    "lesson_sections",
+    "lesson_citations",
+    "lesson_challenges",
+    "generation_runs",
+    "lesson_review_runs",
+    "content_chunks",
+    "data_sources",
+    "content_items",
+    "frameworks",
+    "technologies",
+]
+
+# Never touched. Accounts and logins survive — nobody re-registers.
+PRESERVED = ["users", "user_sessions", "taxonomy_entries"]
+
+
+def _count(db, table: str) -> int:
+    return db.execute(text(f"SELECT count(*) FROM {table}")).scalar() or 0
+
+
+def _table_exists(db, table: str) -> bool:
+    """Via the SQLAlchemy inspector, not `to_regclass` — that is Postgres-only and
+    the tests (like the rest of this suite) run on SQLite."""
+    return inspect(db.get_bind()).has_table(table)
+
+
+def snapshot_founding_testers(db) -> list:
+    """Users with more than N completed lessons, maintainer accounts removed.
+
+    MUST run before any deletion — after the reset these numbers cannot be
+    reconstructed from anything that still exists.
+    """
+    # Built with the ORM rather than raw SQL: `role::text` is a Postgres cast that
+    # SQLAlchemy's text() reads as a `:text` bind parameter, and it does not run
+    # on SQLite at all — which is what the tests use.
+    completed = func.count(case((LessonProgress.completed.is_(True), 1)))
+    rows = (
+        db.query(User.email, User.full_name, User.role, completed.label("completed"))
+        .join(LessonProgress, LessonProgress.user_id == User.id)
+        .group_by(User.id, User.email, User.full_name, User.role)
+        .having(completed > FOUNDING_TESTER_MIN_LESSONS)
+        .order_by(completed.desc())
+        .all()
+    )
+
+    eligible, excluded = [], []
+    for email, full_name, role, count_ in rows:
+        record = {
+            "email": email,
+            "full_name": full_name,
+            "role": getattr(role, "value", role),
+            "completed": count_,
+        }
+        (excluded if email in MAINTAINER_EMAILS else eligible).append(record)
+    return eligible, excluded
+
+
+def preflight(db, *, execute: bool) -> list:
+    """Conditions that must hold before a destructive run. Returns blockers."""
+    blockers = []
+
+    pool_dir = getattr(settings, "SEED_POOL_DIR", None)
+    if pool_dir and Path(pool_dir).is_dir():
+        blockers.append(
+            f"SEED_POOL_DIR points at an existing directory ({pool_dir}). The app "
+            "re-imports that pool on every startup, so the reset would be silently "
+            "undone the next time the backend restarts. Unset it first."
+        )
+
+    for table in PRESERVED:
+        if not _table_exists(db, table):
+            blockers.append(f"expected table '{table}' is missing — refusing to run against an unfamiliar schema")
+
+    if execute and not os.getenv("PRAXIS_RESET_BACKUP_PATH"):
+        blockers.append(
+            "PRAXIS_RESET_BACKUP_PATH is not set. Point it at the verified backup "
+            "so the run log records which dump the rollback depends on."
+        )
+    return blockers
+
+
+def run(*, execute: bool, operator: str | None) -> int:
+    db = SessionLocal()
+    started = datetime.now(timezone.utc)
+    try:
+        print("=" * 72)
+        print("  Praxis924 — V2 baseline content reset")
+        print(f"  mode      : {'EXECUTE (destructive)' if execute else 'DRY RUN (no changes)'}")
+        print(f"  operator  : {operator or '(dry run)'}")
+        print(f"  started   : {started.isoformat()}")
+        print("=" * 72)
+
+        blockers = preflight(db, execute=execute)
+        if blockers:
+            print("\nREFUSING TO RUN:")
+            for b in blockers:
+                print(f"  - {b}")
+            return 2
+
+        # ---- snapshot BEFORE anything is deleted --------------------------
+        eligible, excluded = snapshot_founding_testers(db)
+        print("\n--- FOUNDING TESTER SNAPSHOT (taken before deletion) ---")
+        print(f"  eligible (> {FOUNDING_TESTER_MIN_LESSONS} completed lessons): {len(eligible)}")
+        for r in eligible:
+            print(f"    GRANT   {r['email']:<30} {r['completed']} lessons  ({r['full_name']})")
+        print(f"  excluded — maintainer accounts, matched by EMAIL not role: {len(excluded)}")
+        for r in excluded:
+            print(f"    EXCLUDE {r['email']:<30} {r['completed']} lessons  (role={r['role']})")
+
+        before = {t: _count(db, t) for t in LEARNER_OWNED + CURRICULUM + PRESERVED if _table_exists(db, t)}
+
+        # ---- the single transaction ---------------------------------------
+        deleted: dict[str, int] = {}
+        for table in LEARNER_OWNED + CURRICULUM:
+            if not _table_exists(db, table):
+                continue
+            result = db.execute(text(f"DELETE FROM {table}"))
+            deleted[table] = result.rowcount or 0
+
+        # Two records hang off `users` with no FK to content, so nothing removes
+        # them: a roadmap that would render links to deleted lessons, and
+        # achievements derived from activity that no longer exists.
+        roadmap_cleared = db.execute(
+            text("UPDATE users SET roadmap_data = NULL WHERE roadmap_data IS NOT NULL")
+        ).rowcount or 0
+        achievements_removed = (
+            db.execute(text("DELETE FROM user_achievements")).rowcount or 0
+            if _table_exists(db, "user_achievements") else 0
+        )
+
+        after = {t: _count(db, t) for t in before}
+
+        # ---- report --------------------------------------------------------
+        def section(title, tables):
+            print(f"\n--- {title} ---")
+            print(f"  {'table':<26} {'before':>8} {'deleted':>9} {'remaining':>10}")
+            for t in tables:
+                if t in before:
+                    print(f"  {t:<26} {before[t]:>8} {deleted.get(t, 0):>9} {after[t]:>10}")
+
+        section("LEARNER-OWNED DATA (destroyed)", LEARNER_OWNED)
+        section("CURRICULUM (destroyed)", CURRICULUM)
+        section("PRESERVED (never touched)", PRESERVED)
+
+        print("\n--- RECONCILIATION ---")
+        print(f"  users.roadmap_data cleared : {roadmap_cleared}")
+        print(f"  user_achievements removed  : {achievements_removed}")
+        print("  (achievement sync must be re-run afterwards, and the founding-tester")
+        print("   badge granted directly — it is not activity-derived and will not")
+        print("   be re-created by threshold evaluation.)")
+
+        total_learner = sum(deleted.get(t, 0) for t in LEARNER_OWNED) + achievements_removed
+        total_content = sum(deleted.get(t, 0) for t in CURRICULUM)
+        print("\n--- TOTALS ---")
+        print(f"  learner-owned rows : {total_learner}")
+        print(f"  curriculum rows    : {total_content}")
+        print(f"  accounts preserved : {after.get('users', 0)}")
+
+        if execute:
+            db.commit()
+            print("\n" + "=" * 72)
+            print("  Would delete   : YES")
+            print("  Actually deleted: YES — COMMITTED")
+            print(f"  operator       : {operator}")
+            print(f"  backup         : {os.getenv('PRAXIS_RESET_BACKUP_PATH')}")
+            print(f"  finished       : {datetime.now(timezone.utc).isoformat()}")
+            print("=" * 72)
+        else:
+            db.rollback()
+            print("\n" + "=" * 72)
+            print("  Would delete   : YES")
+            print("  Actually deleted: NO (dry-run)")
+            print("  Transaction rolled back — the database is unchanged.")
+            print("  The counts above are real: the same DELETEs ran, then were undone.")
+            print("=" * 72)
+        return 0
+    except Exception:
+        db.rollback()
+        print("\nFAILED — transaction rolled back, nothing was deleted.", file=sys.stderr)
+        raise
+    finally:
+        db.close()
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(
+        description="One-time V2 baseline content reset. Dry run unless --execute is given."
+    )
+    p.add_argument("--execute", action="store_true",
+                   help="actually delete. Requires --confirm, --operator and --backup-restore-verified.")
+    p.add_argument("--confirm", default="",
+                   help=f"type {CONFIRM_TOKEN} to confirm a destructive run")
+    p.add_argument("--operator", default=None, help="who is running this (recorded in the log)")
+    p.add_argument("--backup-restore-verified", action="store_true",
+                   help="attest that the backup has been restored and checked, not merely created")
+    args = p.parse_args()
+
+    if args.execute:
+        # Each of these is a separate deliberate act. A flag alone, a token alone,
+        # or a token typed into the wrong shell all fail closed.
+        if args.confirm != CONFIRM_TOKEN:
+            print(f"--execute requires --confirm {CONFIRM_TOKEN}", file=sys.stderr)
+            return 2
+        if not args.operator:
+            print("--execute requires --operator '<name>'", file=sys.stderr)
+            return 2
+        if not args.backup_restore_verified:
+            print(
+                "--execute requires --backup-restore-verified.\n"
+                "A dump that has never been restored is not a backup — restore it into a "
+                "scratch database and compare row counts first.",
+                file=sys.stderr,
+            )
+            return 2
+
+    return run(execute=args.execute, operator=args.operator)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
