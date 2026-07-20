@@ -12,16 +12,16 @@ everything below is pre-flight. Nothing in this document has deleted anything.
 | 1 | Backup created | ✅ `praxis924-pre-v2-20260720T050800Z.dump` (451 KB, custom format) |
 | 2 | Backup restore **verified** | ✅ restored into a scratch DB; all 9 checked tables identical |
 | 3 | Eligibility snapshot saved | ✅ below — taken **before** any deletion, which is the only time it can be taken |
-| 4 | Dry-run matches expectation | ⬜ **blocked** — script written and deployed, but its preflight correctly refuses: `SEED_POOL_DIR` is set in production. See below. |
-| 5 | Rollback plan documented | ⚠️ partial — see "Rollback" below; the gap is off-box durability |
+| 4 | Dry-run matches expectation | ✅ clean pass 2026-07-20 05:40 UTC, after `SEED_POOL_DIR` was unset — see the report below |
+| 5 | Rollback plan documented | ✅ backup now off-box, checksum-matched **and restored from the off-box copy** |
 | 6 | Maintenance window confirmed | ⬜ not scheduled |
 | 7 | Beta testers notified | ⬜ email drafted but not sent (task 2.14) |
 
-**Not Go.** Four gates are open. Gates 1–3 are done and are the ones that had to happen first.
+**Still Not Go — but only two gates remain, and both are scheduling/communication, not technical.** Gates 1–5 are closed.
 
 ---
 
-## Dry-run attempt, 2026-07-20 — blocked by preflight (correctly)
+## Dry-run attempt #1, 2026-07-20 05:31 UTC — blocked by preflight (correctly)
 
 The script is written, tested (13 safety tests) and deployed. Running it against production
 refused before counting anything:
@@ -43,9 +43,51 @@ mysteriously full database.
 (`README.md`) and no lesson content, so the import is a no-op. That is luck, not design: anyone
 running the pool export into that path — which is what the path is *for* — arms the trap.
 
-**Required before the reset:** unset `SEED_POOL_DIR` in the production `.env` and recreate the
-backend, then re-run the dry run. This is a production configuration change and has deliberately
-not been made unilaterally.
+**Resolved 2026-07-20 05:38 UTC** (approved): `.env` backed up to `.env.bak-seedpool-20260720`,
+`SEED_POOL_DIR` set to empty, backend recreated. Verified two ways — `printenv SEED_POOL_DIR` is
+now empty in the container, and startup logs contain no pool-seeding line at all.
+
+---
+
+## Off-box backup — gate 5 closed
+
+The dump now exists off the instance it protects:
+
+```
+local: .../praxis924-backups/praxis924-pre-v2-20260720T050800Z.dump   461,205 bytes
+sha256: 49e3280d2195abbab96405c247c2b675715cd7b18ad41bd4c238efe379b56d80   (matches the server byte for byte)
+```
+
+**Checksum-matched and restore-verified.** A checksum only proves the transfer; the off-box copy
+was additionally restored into a local scratch database and its row counts compared — all 9
+tables identical to production. Scratch database dropped afterwards.
+
+Stored **outside the git repository** on purpose: it contains every user's email address and
+password hash, and a backup inside a working tree is one `git add -A` away from being published.
+
+---
+
+## Dry-run #2, 2026-07-20 05:40 UTC — clean pass
+
+Full report below. **Production was re-checked immediately afterwards and is unchanged**
+(53 attempts, 541 exercises, 150 lessons, 22 users, 29 achievements, 18 roadmaps) — the counts
+are real because the same DELETEs ran inside a transaction that was then rolled back.
+
+| | Rows |
+|---|---|
+| Learner-owned destroyed | **150** across 10 tables |
+| Curriculum destroyed | **1,198** across 12 tables |
+| Accounts preserved | **22** (plus 93 sessions, 30 taxonomy entries) |
+| `users.roadmap_data` cleared | 18 |
+| `user_achievements` removed | 29 |
+
+Founding-tester snapshot resolved exactly as intended: **2 eligible** (khushirai8110@ 5 lessons,
+raibhumika9415@ 4), **2 excluded** as maintainer accounts — including `jayantsingh924@gmail.com`,
+whose role is `user`, which is the case a role-based filter would have got wrong.
+
+Three tables surfaced here that the first hand-written impact report missed entirely:
+`lesson_time_spent` (29 learner-owned rows), `discussion_comments` (6), `generation_runs` (98).
+That is the argument for the script reporting counts rather than a human enumerating tables.
 
 ---
 
