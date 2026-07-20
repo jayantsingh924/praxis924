@@ -12,12 +12,40 @@ everything below is pre-flight. Nothing in this document has deleted anything.
 | 1 | Backup created | ✅ `praxis924-pre-v2-20260720T050800Z.dump` (451 KB, custom format) |
 | 2 | Backup restore **verified** | ✅ restored into a scratch DB; all 9 checked tables identical |
 | 3 | Eligibility snapshot saved | ✅ below — taken **before** any deletion, which is the only time it can be taken |
-| 4 | Dry-run matches expectation | ⬜ **blocked** — the reset script does not exist yet (tasks 2.1–2.2) |
+| 4 | Dry-run matches expectation | ⬜ **blocked** — script written and deployed, but its preflight correctly refuses: `SEED_POOL_DIR` is set in production. See below. |
 | 5 | Rollback plan documented | ⚠️ partial — see "Rollback" below; the gap is off-box durability |
 | 6 | Maintenance window confirmed | ⬜ not scheduled |
 | 7 | Beta testers notified | ⬜ email drafted but not sent (task 2.14) |
 
 **Not Go.** Four gates are open. Gates 1–3 are done and are the ones that had to happen first.
+
+---
+
+## Dry-run attempt, 2026-07-20 — blocked by preflight (correctly)
+
+The script is written, tested (13 safety tests) and deployed. Running it against production
+refused before counting anything:
+
+```
+REFUSING TO RUN:
+  - SEED_POOL_DIR points at an existing directory (/app/content_pool). The app
+    re-imports that pool on every startup, so the reset would be silently undone
+    the next time the backend restarts. Unset it first.
+```
+
+**This is a real production setting, not a test artifact.** `SEED_POOL_DIR=/app/content_pool` is
+in the server's `.env`, and `main.py:80` calls `import_pool()` on every startup when that
+directory exists. A reset followed by any backend restart — a deploy, a reboot, an OOM kill —
+would repopulate the curriculum, and the operator would see a successful reset followed by a
+mysteriously full database.
+
+**Today the practical risk happens to be zero**, because the directory contains exactly one file
+(`README.md`) and no lesson content, so the import is a no-op. That is luck, not design: anyone
+running the pool export into that path — which is what the path is *for* — arms the trap.
+
+**Required before the reset:** unset `SEED_POOL_DIR` in the production `.env` and recreate the
+backend, then re-run the dry run. This is a production configuration change and has deliberately
+not been made unilaterally.
 
 ---
 
