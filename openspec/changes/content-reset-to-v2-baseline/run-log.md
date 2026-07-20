@@ -209,3 +209,39 @@ and repoint the app. That path is proven — it is exactly what gate 2 exercised
 The open gap is durability, not procedure: see the warning under gate 1. Until the dump exists
 somewhere other than the instance being reset, the rollback plan depends on the instance
 surviving, which is the one thing a rollback should not assume.
+
+---
+
+## Maintenance window — proposed 2026-07-20
+
+Email sent **2026-07-20** → 48-hour notice → reset **2026-07-22, ~06:00 UTC (11:30 IST)**.
+
+Early-morning UTC is chosen over the 11:16 UTC equivalent for one reason: it is roughly 11:30 in
+the morning IST for the maintainer running it, and the middle of the night for nobody in
+particular — all 22 accounts are in one timezone, so there is no genuinely quiet hour, and
+"operator is awake and unhurried" beats "fewest theoretical users online" when the operator is
+about to run something irreversible.
+
+### ⚠️ The backup must be re-taken immediately before the reset
+
+The current dump is from **2026-07-20 05:08 UTC**. By the proposed window it will be **~54 hours
+old**, and production has already moved since it was taken (3 attempts and a lesson regeneration
+on 2026-07-20 09:56). Restoring it would roll back to Monday morning, not to the moment before
+the reset — which is not what "rollback" promises.
+
+**Gate 1 and 2 must therefore be re-run on the day**, not treated as already satisfied:
+take a fresh dump, restore-verify it, copy it off-box, checksum it. The evidence recorded below
+proves the *procedure* works; it does not stay true about the *data*.
+
+### Numbers as of 2026-07-20 11:16 UTC (these move — re-run the dry run on the day)
+
+| | Rows |
+|---|---|
+| Learner-owned destroyed | **154** across 10 tables |
+| Curriculum destroyed | **1,220** across 12 tables |
+| Accounts preserved | 22 (+ 95 sessions, 30 taxonomy entries) |
+
+Up from 150 / 1,198 at the first dry run, because the app was used in between. This is exactly
+why the impact an operator approves must be measured on the day, not quoted from a document.
+
+Founding-tester snapshot unchanged: 2 eligible, 2 maintainer accounts excluded by email.

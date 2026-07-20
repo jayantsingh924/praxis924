@@ -4,8 +4,8 @@
 every account, including ones that never completed a lesson, so everyone loses something.
 (Spec: "All registered users SHALL be notified by email before the reset executes.")
 
-**Timing:** sent *before* the notice period starts, not at reset time. The notice period is
-whatever is decided — the draft below leaves the date as a placeholder rather than inventing one.
+**Timing:** sent *before* the notice period starts, not at reset time. **48-hour notice, decided
+2026-07-20**; reset proposed for **Wednesday 22 July, ~06:00 UTC / 11:30 IST**.
 
 **Two variants.** They differ by one paragraph. Everyone gets variant A; the **2** founding-tester
 recipients (`khushirai8110@gmail.com`, `raibhumika9415@gmail.com`) get variant B, which is A plus
@@ -30,7 +30,7 @@ put in. Three rules:
 ## Subject
 
 ```
-Your Praxis924 progress will be reset on <DATE>
+Your Praxis924 progress will be reset on Wednesday 22 July
 ```
 
 Deliberately not "An important update about your account" — that hides the point, and this is the
@@ -44,8 +44,8 @@ one email where the subject line has to carry the news.
 Hi <first name>,
 
 I'm rebuilding Praxis924's entire curriculum from scratch, and I need to be upfront
-about what that means for you: on <DATE>, your learning progress will be permanently
-deleted.
+about what that means for you: on Wednesday 22 July, your learning progress will be
+permanently deleted.
 
 What goes:
   • completed lessons and progress
@@ -87,8 +87,8 @@ not depend on the progress being reset.
 
 | Claim | Verified |
 |---|---|
-| Accounts, emails and passwords survive | ✅ dry run: `users` 22 → 22, `user_sessions` 93 → 93 untouched |
-| Progress, attempts, schedules, notes, achievements are deleted | ✅ dry run: 150 learner-owned rows across 10 tables |
+| Accounts, emails and passwords survive | ✅ dry run 2026-07-20 11:16 UTC: `users` 22 → 22, `user_sessions` 95 → 95 untouched |
+| Progress, attempts, schedules, notes, achievements are deleted | ✅ dry run 2026-07-20 11:16 UTC: **154** learner-owned rows across 10 tables (was 150 six hours earlier — the app was used in between, which is why this gets re-measured on the day) |
 | The badge does not depend on surviving progress | ✅ it is a direct grant into `user_achievements`, not a threshold — `evaluate_thresholds` cannot re-derive it post-reset |
 | "we do not expect to perform another full progress reset" | ✅ **stated as intent, not guarantee** — reworded 2026-07-20 from "it is the last time it will happen", which was a promise dressed as a fact. The spec's rule (destructive reset permitted only pre-launch, at most once) is what the intent rests on, but an email cannot bind the future and should not pretend to. |
 
@@ -96,8 +96,7 @@ not depend on the progress being reset.
 
 ## Open decisions
 
-1. **`<DATE>`** — depends on the maintenance window, which is not scheduled. It is the only
-   placeholder left in the draft.
+1. ~~**`<DATE>`**~~ — **filled in: Wednesday 22 July**, per the proposed window (reset ~06:00 UTC / 11:30 IST). Change both the subject line and the body if the date moves.
 2. ~~**Notice period**~~ — **decided 2026-07-20: 48 hours.** 24h is the floor; 48h gives someone
    who checks email every couple of days a real chance to see it, and nothing here is urgent
    enough to justify the shorter window.
