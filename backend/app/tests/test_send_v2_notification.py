@@ -119,7 +119,7 @@ def test_dry_run_sends_nothing(send_db, spy, capsys):
 
     assert spy == [], "DRY RUN SENT EMAIL"
     out = capsys.readouterr().out
-    assert "Actually sent: 0 (dry-run)" in out
+    assert "actually sent       : 0 (dry-run)" in out
     assert "someone@domain.com" in out
 
 
@@ -222,7 +222,7 @@ def test_one_failure_does_not_stop_the_rest(send_db, monkeypatch, capsys):
 
     assert sorted(sent) == ["a@domain.com", "c@domain.com"]
     out = capsys.readouterr().out
-    assert "failed           : 1" in out
+    assert "failed               : 1" in out
     assert "bad@domain.com" in out
     assert "have NOT been warned" in out
     assert rc == 1, "a run with failures must not report success"
@@ -253,3 +253,77 @@ def test_refuses_to_send_when_smtp_is_unconfigured(send_db, spy, monkeypatch, ca
     assert rc == 2
     assert spy == []
     assert "REFUSING TO SEND" in capsys.readouterr().err
+
+
+# ── system and test accounts are skipped, not mailed ────────────────────────
+
+def test_system_and_reserved_domain_accounts_are_skipped(send_db, spy):
+    """Bouncing a notice off a test fixture is noise; mailing a seeded admin
+    mailbox nobody reads is pointless. Neither is a person."""
+    _user(send_db, "real@domain.com", completed=0)
+    _user(send_db, "admin@practiceai.com", completed=0, name="Platform Admin")
+    _user(send_db, "ws-e2e-a-123@example.com", completed=0, name="WS Test A")
+
+    sender.run(execute=True)
+
+    assert [x[0] for x in spy] == ["real@domain.com"]
+
+
+def test_test_accounts_are_matched_by_domain_not_by_name(send_db, spy):
+    """The WebSocket fixtures embed a timestamp in the local part, so naming
+    them would mean editing the exclusion list every time a test seeds a new
+    one. Matching the reserved domain covers all of them, forever."""
+    _user(send_db, "ws-e2e-a-1784130505@example.com")
+    _user(send_db, "ws-e2e-b-9999999999@example.com")
+    _user(send_db, "some-future-fixture@example.com")
+    _user(send_db, "another@example.net")
+    _user(send_db, "third@my-app.test")
+    _user(send_db, "real@domain.com")
+
+    sender.run(execute=True)
+
+    assert [x[0] for x in spy] == ["real@domain.com"]
+
+
+def test_skipped_accounts_are_reported_with_a_reason_in_both_modes(send_db, spy, capsys):
+    """Listed, not silently dropped: '22 accounts, 19 emails' invites the
+    question 'who were the other three?' and the answer should be on screen."""
+    _user(send_db, "real@domain.com")
+    _user(send_db, "admin@practiceai.com")
+    _user(send_db, "ws-e2e-a-1@example.com")
+
+    for mode in (False, True):
+        sender.run(execute=mode)
+        out = capsys.readouterr().out
+        assert "SKIPPED" in out
+        assert "admin@practiceai.com" in out and "system account" in out
+        assert "ws-e2e-a-1@example.com" in out and "reserved test domain" in out
+
+
+def test_summary_reports_every_required_field(send_db, spy, capsys):
+    _user(send_db, "a@domain.com")
+    _user(send_db, "founder@domain.com", completed=4)
+    _user(send_db, "admin@practiceai.com")
+
+    sender.run(execute=True)
+    out = capsys.readouterr().out
+
+    assert "total accounts       : 3" in out
+    assert "human recipients     : 2" in out
+    assert "skipped system/test  : 1" in out
+    assert "variant A            : 1" in out
+    assert "variant B            : 1" in out
+    assert "successful           : 2" in out
+    assert "failed               : 0" in out
+
+
+def test_a_skipped_account_is_never_written_to_the_ledger(send_db, spy, tmp_path):
+    """If a system account were recorded as sent, a later decision to include it
+    would be silently blocked by idempotency."""
+    _user(send_db, "real@domain.com")
+    _user(send_db, "admin@practiceai.com")
+
+    sender.run(execute=True)
+
+    ledger = json.loads((tmp_path / sender.LEDGER_NAME).read_text())
+    assert list(ledger["sent"]) == ["real@domain.com"]

@@ -33,6 +33,33 @@ from app.services.email_service import send_v2_reset_notification
 CONFIRM_TOKEN = "SEND_V2_NOTIFICATION"
 LEDGER_NAME = "v2_notification_sent.json"
 
+# Accounts that are not people. Skipped rather than filtered out silently — the
+# report lists them with a reason, because "22 accounts, 19 emails" invites the
+# question "who were the other three?" and the answer should not require reading
+# the source.
+SYSTEM_ACCOUNTS = frozenset({
+    "admin@practiceai.com",  # seeded platform admin; no human monitors this mailbox
+})
+
+# RFC 2606 reserved domains — guaranteed never to resolve, so anything here is a
+# test fixture by construction. Matched by domain rather than by account name so
+# that future test accounts are excluded automatically; the current WebSocket
+# E2E fixtures (`ws-e2e-*@example.com`) are deliberately NOT named here, because
+# naming them would mean editing this list every time a test seeds a new one.
+RESERVED_TEST_DOMAINS = ("example.com", "example.net", "example.org")
+RESERVED_TEST_TLDS = (".test", ".invalid", ".example", ".localhost")
+
+
+def classify(email: str) -> tuple[bool, str]:
+    """(is_human, reason). Reason is empty for real recipients."""
+    addr = (email or "").strip().lower()
+    if addr in SYSTEM_ACCOUNTS:
+        return False, "system account"
+    domain = addr.rpartition("@")[2]
+    if domain in RESERVED_TEST_DOMAINS or domain.endswith(RESERVED_TEST_TLDS):
+        return False, "reserved test domain"
+    return True, ""
+
 
 def _ledger_path() -> Path:
     return Path(settings.UPLOAD_DIR) / LEDGER_NAME
@@ -63,8 +90,8 @@ def _record_sent(ledger: dict, email: str) -> None:
     path.write_text(json.dumps(ledger, indent=2), encoding="utf-8")
 
 
-def build_recipients(db) -> list:
-    """Every registered account, tagged with its variant.
+def build_recipients(db) -> tuple[list, list]:
+    """(human_recipients, skipped). Every registered account, classified.
 
     Founding testers come from the SAME snapshot the reset uses, not a second
     hardcoded list — otherwise the people told "a badge is waiting" and the
@@ -74,32 +101,41 @@ def build_recipients(db) -> list:
     founding = {r["email"] for r in eligible}
 
     users = db.query(User.email, User.full_name).order_by(User.email).all()
-    return [
-        {
+    humans, skipped = [], []
+    for email, full_name in users:
+        if not email:
+            continue
+        is_human, reason = classify(email)
+        record = {
             "email": email,
             "full_name": full_name or "",
             "variant": "B" if email in founding else "A",
         }
-        for email, full_name in users
-        if email
-    ]
+        if is_human:
+            humans.append(record)
+        else:
+            skipped.append({**record, "reason": reason})
+    return humans, skipped
 
 
 def run(*, execute: bool) -> int:
     db = SessionLocal()
     try:
-        recipients = build_recipients(db)
+        recipients, skipped = build_recipients(db)
         ledger = _load_ledger()
         already = set(ledger["sent"])
 
         pending = [r for r in recipients if r["email"] not in already]
+        variant_a = [r for r in recipients if r["variant"] == "A"]
         variant_b = [r for r in recipients if r["variant"] == "B"]
 
         print("=" * 72)
         print("  Praxis924 — V2 baseline migration notice")
         print(f"  mode       : {'EXECUTE (sending)' if execute else 'DRY RUN (nothing sent)'}")
         print(f"  ledger     : {_ledger_path()}")
-        print(f"  recipients : {len(recipients)} total | {len(variant_b)} founding testers")
+        print(f"  accounts   : {len(recipients) + len(skipped)} total"
+              f"  |  {len(recipients)} human  |  {len(skipped)} system/test")
+        print(f"  variants   : A={len(variant_a)}  B={len(variant_b)}")
         print(f"  already sent: {len(already)}  |  pending: {len(pending)}")
         print("=" * 72)
 
@@ -117,10 +153,16 @@ def run(*, execute: bool) -> int:
             )
             return 2
 
-        print("\n--- RECIPIENTS ---")
+        print("\n--- HUMAN RECIPIENTS ---")
         for r in recipients:
             state = "SENT" if r["email"] in already else "pending"
             print(f"  [{r['variant']}] {r['email']:<32} {state:<8} {r['full_name']}")
+
+        print("\n--- SKIPPED (not people — no email will be sent) ---")
+        if not skipped:
+            print("  (none)")
+        for r in skipped:
+            print(f"      {r['email']:<32} {r['reason']}")
 
         print("\n  Variant A — the notice")
         print("  Variant B — the notice plus the Founding Tester badge paragraph:")
@@ -129,8 +171,13 @@ def run(*, execute: bool) -> int:
 
         if not execute:
             print("\n" + "=" * 72)
-            print(f"  Would send : {len(pending)}")
-            print("  Actually sent: 0 (dry-run)")
+            print(f"    total accounts      : {len(recipients) + len(skipped)}")
+            print(f"    human recipients    : {len(recipients)}")
+            print(f"    skipped system/test : {len(skipped)}")
+            print(f"    variant A           : {len(variant_a)}")
+            print(f"    variant B           : {len(variant_b)}")
+            print(f"    would send          : {len(pending)}")
+            print("    actually sent       : 0 (dry-run)")
             print("=" * 72)
             return 0
 
@@ -153,11 +200,15 @@ def run(*, execute: bool) -> int:
 
         print("\n" + "=" * 72)
         print("  SUMMARY")
-        print(f"    total recipients : {len(recipients)}")
-        print(f"    already sent     : {len(already)}")
-        print(f"    attempted        : {len(pending)}")
-        print(f"    successful       : {len(succeeded)}")
-        print(f"    failed           : {len(failed)}")
+        print(f"    total accounts       : {len(recipients) + len(skipped)}")
+        print(f"    human recipients     : {len(recipients)}")
+        print(f"    skipped system/test  : {len(skipped)}")
+        print(f"    variant A            : {len(variant_a)}")
+        print(f"    variant B            : {len(variant_b)}")
+        print(f"    already sent         : {len(already)}")
+        print(f"    attempted            : {len(pending)}")
+        print(f"    successful           : {len(succeeded)}")
+        print(f"    failed               : {len(failed)}")
         if failed:
             print("\n    FAILED ADDRESSES — these people have NOT been warned:")
             for email, err in failed:
