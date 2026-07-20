@@ -63,8 +63,9 @@ Keeping the old content would mean carrying its problems forward. Regenerating i
 cleaner than patching it.
 
 I know some of you put real work into this. Deleting it is not something I am doing
-lightly, and it is the last time it will happen — once Praxis924 is public, content
-gets versioned and migrated, never reset.
+lightly. We do not expect to perform another full progress reset after this pre-launch
+migration — once Praxis924 is public, content gets versioned and migrated rather than
+reset.
 
 If you have any questions, just reply to this email.
 
@@ -89,19 +90,21 @@ not depend on the progress being reset.
 | Accounts, emails and passwords survive | ✅ dry run: `users` 22 → 22, `user_sessions` 93 → 93 untouched |
 | Progress, attempts, schedules, notes, achievements are deleted | ✅ dry run: 150 learner-owned rows across 10 tables |
 | The badge does not depend on surviving progress | ✅ it is a direct grant into `user_achievements`, not a threshold — `evaluate_thresholds` cannot re-derive it post-reset |
-| "the last time it will happen" | ⚠️ **a promise, not a verified fact.** The spec says a destructive reset is permitted only pre-launch and at most once. Keep the sentence only if that rule is genuinely being adopted; do not write it to soften the news. |
+| "we do not expect to perform another full progress reset" | ✅ **stated as intent, not guarantee** — reworded 2026-07-20 from "it is the last time it will happen", which was a promise dressed as a fact. The spec's rule (destructive reset permitted only pre-launch, at most once) is what the intent rests on, but an email cannot bind the future and should not pretend to. |
 
 ---
 
 ## Open decisions
 
-1. **`<DATE>`** — depends on the maintenance window, which is not scheduled.
-2. **Notice period** — 24h was mentioned. For 22 friendly testers that is defensible; it is short
-   for anyone who checks email weekly. 48–72h costs nothing here.
-3. **Send mechanism** — there is no bulk-send path in `email_service.py`; every existing helper
-   sends to one address. Sending to 22 people means either a small loop (with the per-send failure
-   handling that implies — a partial send is worse than none, because some people get no warning)
-   or sending it by hand from a mail client. For 22 recipients, by hand is defensible and avoids
-   writing a bulk-mail path that exists for exactly one use.
+1. **`<DATE>`** — depends on the maintenance window, which is not scheduled. It is the only
+   placeholder left in the draft.
+2. ~~**Notice period**~~ — **decided 2026-07-20: 48 hours.** 24h is the floor; 48h gives someone
+   who checks email every couple of days a real chance to see it, and nothing here is urgent
+   enough to justify the shorter window.
+3. ~~**Send mechanism**~~ — **decided: send by hand.** `email_service.py` has no bulk path (every
+   helper sends to one address), and writing one for a single use is scope creep. The stronger
+   reason is failure behaviour: a loop that dies halfway leaves some people warned and others
+   not, which is worse than not sending, because the unwarned ones lose their progress with no
+   notice at all.
 4. **Reply-to** — the draft says "reply to this email". Confirm replies actually reach a monitored
    inbox before promising that.

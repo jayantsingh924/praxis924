@@ -14,8 +14,8 @@ everything below is pre-flight. Nothing in this document has deleted anything.
 | 3 | Eligibility snapshot saved | ✅ below — taken **before** any deletion, which is the only time it can be taken |
 | 4 | Dry-run matches expectation | ✅ clean pass 2026-07-20 05:40 UTC, after `SEED_POOL_DIR` was unset — see the report below |
 | 5 | Rollback plan documented | ✅ backup now off-box, checksum-matched **and restored from the off-box copy** |
-| 6 | Maintenance window confirmed | ⬜ not scheduled |
-| 7 | Beta testers notified | ⬜ email drafted but not sent (task 2.14) |
+| 6 | Maintenance window confirmed | ⬜ not scheduled — this is now the only thing blocking the email, which needs a date in it |
+| 7 | Beta testers notified | ⬜ email drafted and reviewed; **48-hour notice period decided**; not sent — waiting on the date |
 
 **Still Not Go — but only two gates remain, and both are scheduling/communication, not technical.** Gates 1–5 are closed.
 
