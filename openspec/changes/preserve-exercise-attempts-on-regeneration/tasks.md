@@ -77,10 +77,10 @@ next person who edits the planner.
 
 ## 4. Regenerate confirmation (independent of stages 1-3)
 
-- [ ] 4.1 Extract the confirmation copy currently inline in `LessonHeader.tsx:57-66` into a shared helper so the three call sites cannot drift.
-- [ ] 4.2 Guard the lesson-row regenerate action in `_components/LessonRow.tsx` when the lesson is `published` or `generated`; leave `pending` unguarded.
-- [ ] 4.3 Guard the bulk Generate action in `_components/LessonToolbar.tsx`, with copy naming the selected count and the published count.
-- [ ] 4.4 Verify the confirmation is reachable and dismissible at a 375px viewport width.
+- [x] 4.1 Extract the confirmation copy currently inline in `LessonHeader.tsx:57-66` into a shared helper so the three call sites cannot drift.
+- [x] 4.2 Guard the lesson-row regenerate action in `_components/LessonRow.tsx` when the lesson is `published` or `generated`; leave `pending` unguarded.
+- [x] 4.3 Guard the bulk Generate action in `_components/LessonToolbar.tsx`, with copy naming the selected count and the published count.
+- [x] 4.4 Verify the confirmation is reachable and dismissible at a 375px viewport width.
 - [ ] 4.5 Add a frontend test covering: guarded when generated, guarded when published, unguarded when pending, and no request sent on cancel.
 
 ## 5. Specs, docs, and release

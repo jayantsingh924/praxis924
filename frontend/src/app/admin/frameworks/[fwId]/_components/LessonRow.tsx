@@ -9,6 +9,7 @@ import Link from "next/link"
 import { ChevronRight, Sparkles, RefreshCw, Send, Trash2, Loader2 } from "lucide-react"
 import { ContentSummary } from "../../../../../services/admin-service"
 import { GenBadge, StatusBadge } from "../../../../../components/badges"
+import { regenerateLessonWarning } from "../../../_lib/regenerate-confirm"
 
 export function LessonRow({
   item,
@@ -40,6 +41,15 @@ export function LessonRow({
 
   const GenIcon = generating ? Loader2 : generated || failed ? RefreshCw : Sparkles
   const genTitle = generating ? "Generating…" : failed ? "Retry generation" : generated ? "Regenerate" : "Generate"
+
+  // This icon reaches the same endpoint as the detail page's Generate button,
+  // which has always been guarded — the guard was simply never added here, so a
+  // published lesson could be regenerated with one stray click from a list.
+  const handleGenerate = () => {
+    const warning = regenerateLessonWarning(item)
+    if (warning && !confirm(warning)) return
+    onGenerate()
+  }
 
   return (
     <div
@@ -75,7 +85,7 @@ export function LessonRow({
 
         <div className="flex items-center gap-0.5 ml-1">
           <button
-            onClick={onGenerate}
+            onClick={handleGenerate}
             disabled={busy || generating}
             title={genTitle}
             className="p-2 rounded-lg text-on-surface-variant hover:text-primary hover:bg-primary/10 transition-colors disabled:opacity-40"
