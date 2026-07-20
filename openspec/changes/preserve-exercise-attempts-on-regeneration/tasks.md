@@ -89,5 +89,5 @@ next person who edits the planner.
 - [x] 5.2 Update `CLAUDE.md` to document that exercises have stable slot identity and that attempt history is decoupled from exercise lifetime.
 - [x] 5.6 After Stage 2 lands, promote design decision D7 into `docs/decisions/0010-exercise-identity-slot-key-vs-uuid.md`. Scope it as a system-wide rule, not Stage 2 implementation notes: why UUID is relational identity, why `slot_key` is business identity, why the two were not merged, why `ExerciseAttempt` retained its UUID FK, and how revisions and regeneration depend on the rule. `design.md` records what this change decided; the ADR is what survives the archive.
 - [ ] 5.3 Rebase this change's Alembic revisions against `standardize-db-schema` if that change merges first; do not author parallel heads.
-- [ ] 5.4 Run `uv run pytest -q` and the migration-drift check (`scripts/check_migration_drift.sh`) green before merge.
+- [x] 5.4 Run `uv run pytest -q` and the migration-drift check (`scripts/check_migration_drift.sh`) green before merge.
 - [x] 5.5 Deploy Stage 1 on its own and confirm in production that regeneration no longer reduces the `exercise_attempts` row count. **Confirmed 2026-07-18:** Stage 1 shipped independently; during the Stage 2 prod smoke test a draft lesson was regenerated end to end and `exercise_attempts` held at 52 with 0 orphans before and after.
