@@ -38,8 +38,10 @@ from sqlalchemy import case, func, inspect, text
 
 from app.core.config import settings
 from app.core.database import SessionLocal
+from app.models.achievement import UserAchievement
 from app.models.progress import LessonProgress
 from app.models.user import User
+from app.services.achievement_catalog import FOUNDING_TESTER_KEY
 
 CONFIRM_TOKEN = "RESET_PRODUCTION_CONTENT"
 
@@ -131,6 +133,81 @@ def snapshot_founding_testers(db) -> list:
     return eligible, excluded
 
 
+def _grant_founding_badges(db, emails: list) -> list:
+    """Grant the founding-tester badge to these emails. Idempotent — a user who
+    already has it is skipped, so running twice never duplicates. Returns the
+    emails that now hold the badge (whether granted just now or already held).
+
+    Does NOT commit: the caller owns the transaction. In the reset flow that
+    keeps the grant inside the reset's single transaction (dry run rolls it
+    back); the recovery CLI commits explicitly afterwards.
+    """
+    if not emails:
+        return []
+    # ORM `.in_()`, not `= ANY(:emails)`: the latter is Postgres-only and the
+    # tests (like the rest of the suite) run on SQLite.
+    by_email = {
+        email: uid
+        for uid, email in db.query(User.id, User.email).filter(User.email.in_(list(emails))).all()
+    }
+
+    holds = set()
+    for email in emails:
+        uid = by_email.get(email)
+        if uid is None:
+            continue  # user not found — reported by the caller's count check
+        already = (
+            db.query(UserAchievement.id)
+            .filter(UserAchievement.user_id == uid, UserAchievement.key == FOUNDING_TESTER_KEY)
+            .first()
+        )
+        if not already:
+            db.add(UserAchievement(user_id=uid, key=FOUNDING_TESTER_KEY))
+            db.flush()
+        holds.add(email)
+    return sorted(holds)
+
+
+def recover_founding_badges(emails: list) -> int:
+    """One-time recovery for a reset that ran BEFORE the grant existed. Post-reset
+    the eligibility data (lesson_progress) is gone, so the eligible set cannot be
+    re-derived — it must be passed in explicitly from the recorded snapshot.
+
+    Commits. Idempotent and self-verifying: re-running is safe, and it fails
+    loudly if any named user did not end up holding the badge.
+    """
+    db = SessionLocal()
+    try:
+        print("=" * 72)
+        print("  Founding-tester badge RECOVERY (grant only, no deletion)")
+        print(f"  emails : {', '.join(emails)}")
+        print("=" * 72)
+
+        granted = _grant_founding_badges(db, emails)
+        db.commit()
+
+        # Verify against the same table the API reads, by the same key.
+        held = [
+            e for (e,) in db.query(User.email)
+            .join(UserAchievement, UserAchievement.user_id == User.id)
+            .filter(UserAchievement.key == FOUNDING_TESTER_KEY, User.email.in_(list(emails)))
+            .all()
+        ]
+
+        print(f"\n  requested : {len(emails)}")
+        print(f"  now hold  : {len(held)}")
+        for e in sorted(held):
+            print(f"      ✅ {e}")
+        missing = set(emails) - set(held)
+        if missing:
+            print(f"\n  ❌ MISSING: {sorted(missing)} — these users do not hold the badge.")
+            return 1
+        print("\n  ✅ every requested user holds the founding-tester badge.")
+        return 0
+    finally:
+        db.close()
+
+
 def preflight(db, *, execute: bool) -> list:
     """Conditions that must hold before a destructive run. Returns blockers."""
     blockers = []
@@ -204,6 +281,26 @@ def run(*, execute: bool, operator: str | None) -> int:
             if _table_exists(db, "user_achievements") else 0
         )
 
+        # Grant the founding-tester badge to the pre-deletion snapshot — NOT a
+        # print claiming it happened (the original bug: the reconciliation text
+        # said "granted directly" while the code granted nothing, so the reset
+        # completed with zero badges and an email promising two people one).
+        # No commit here: the rows ride the reset's single transaction, so a dry
+        # run rolls them back with everything else and the counts stay honest.
+        founding_granted = _grant_founding_badges(db, [r["email"] for r in eligible])
+
+        # Self-check inside the transaction: if the number of founding-tester
+        # rows does not equal the number of eligible testers, something is wrong
+        # and the whole reset must roll back rather than commit a half-done state.
+        founding_rows = (
+            db.query(UserAchievement).filter(UserAchievement.key == FOUNDING_TESTER_KEY).count()
+        )
+        if founding_rows != len(eligible):
+            raise RuntimeError(
+                f"Founding-tester grant verification FAILED: expected {len(eligible)} "
+                f"rows, found {founding_rows}. Rolling back the entire reset."
+            )
+
         after = {t: _count(db, t) for t in before}
 
         # ---- report --------------------------------------------------------
@@ -219,11 +316,12 @@ def run(*, execute: bool, operator: str | None) -> int:
         section("PRESERVED (never touched)", PRESERVED)
 
         print("\n--- RECONCILIATION ---")
-        print(f"  users.roadmap_data cleared : {roadmap_cleared}")
-        print(f"  user_achievements removed  : {achievements_removed}")
-        print("  (achievement sync must be re-run afterwards, and the founding-tester")
-        print("   badge granted directly — it is not activity-derived and will not")
-        print("   be re-created by threshold evaluation.)")
+        print(f"  users.roadmap_data cleared     : {roadmap_cleared}")
+        print(f"  user_achievements removed      : {achievements_removed}")
+        print(f"  founding-tester badges granted : {len(founding_granted)} of {len(eligible)} eligible")
+        for email in founding_granted:
+            print(f"      GRANTED  {email}")
+        print(f"  founding-tester rows verified  : {founding_rows} == {len(eligible)} eligible  ✅")
 
         total_learner = sum(deleted.get(t, 0) for t in LEARNER_OWNED) + achievements_removed
         total_content = sum(deleted.get(t, 0) for t in CURRICULUM)
@@ -269,7 +367,16 @@ def main() -> int:
     p.add_argument("--operator", default=None, help="who is running this (recorded in the log)")
     p.add_argument("--backup-restore-verified", action="store_true",
                    help="attest that the backup has been restored and checked, not merely created")
+    p.add_argument("--grant-founding-testers", nargs="+", metavar="EMAIL", default=None,
+                   help="RECOVERY: grant the founding-tester badge to these emails and exit. "
+                        "For a reset that ran before the grant existed — post-reset the eligible "
+                        "set cannot be re-derived, so it is passed in explicitly. Idempotent.")
     args = p.parse_args()
+
+    if args.grant_founding_testers:
+        # Recovery is grant-only and non-destructive, so it does not gate behind
+        # the reset's confirmation token.
+        return recover_founding_badges(args.grant_founding_testers)
 
     if args.execute:
         # Each of these is a separate deliberate act. A flag alone, a token alone,

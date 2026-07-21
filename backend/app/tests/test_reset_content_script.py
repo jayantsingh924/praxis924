@@ -28,6 +28,10 @@ def reset_db(monkeypatch):
     Base.metadata.create_all(bind=engine)
     factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     monkeypatch.setattr(reset_content, "SessionLocal", factory)
+    # Execute-mode preflight requires this to be set (it records which dump the
+    # rollback depends on). The value is irrelevant to the tests; its presence
+    # is what the guard checks.
+    monkeypatch.setenv("PRAXIS_RESET_BACKUP_PATH", "/tmp/test-backup.dump")
     session = factory()
     try:
         yield session
@@ -222,3 +226,111 @@ def test_users_and_sessions_are_never_in_a_deletion_list():
     deletable = set(reset_content.LEARNER_OWNED + reset_content.CURRICULUM)
     for protected in ("users", "user_sessions", "taxonomy_entries"):
         assert protected not in deletable, f"{protected} must never be deleted by the reset"
+
+
+# ── founding-tester badge grant (the recovery gap) ──────────────────────────
+
+from app.models.achievement import UserAchievement
+from app.services.achievement_catalog import (
+    ACHIEVEMENT_CATALOG, FOUNDING_TESTER_KEY, evaluate_thresholds,
+)
+
+
+def test_founding_tester_is_in_the_catalog_but_never_threshold_derived():
+    """It must be renderable (in the catalog) yet impossible to earn from stats —
+    otherwise sync would try to manage it, and post-reset it could never be
+    re-derived anyway since the progress it came from is gone."""
+    assert any(i["key"] == FOUNDING_TESTER_KEY for i in ACHIEVEMENT_CATALOG), \
+        "founding_tester missing from the catalog — a grant would be invisible in the UI"
+    maxed = {"lessons_completed": 9999, "completion_pct": 100, "streak_days": 9999,
+             "accuracy_pct": 100, "exercises_attempted": 9999}
+    assert FOUNDING_TESTER_KEY not in evaluate_thresholds(maxed, 9999), \
+        "evaluate_thresholds emits founding_tester — it must be grant-only"
+
+
+def test_reset_grants_the_badge_to_eligible_and_verifies_it(reset_db, capsys):
+    """The original bug: the reset deleted achievements and printed that the badge
+    was 'granted directly' while granting nothing. Now the grant is real and
+    counted."""
+    _seed(reset_db, completed_lessons=5, email="tester@domain.com")
+    _seed(reset_db, completed_lessons=0, email="quiet@domain.com")
+
+    rc = reset_content.run(execute=True, operator="Test")
+    assert rc == 0
+
+    holders = reset_db.query(UserAchievement).filter(
+        UserAchievement.key == FOUNDING_TESTER_KEY
+    ).count()
+    assert holders == 1, "exactly the one eligible tester should hold the badge"
+    out = capsys.readouterr().out
+    assert "founding-tester badges granted : 1 of 1 eligible" in out
+    assert "rows verified" in out
+
+
+def test_reset_does_not_grant_the_badge_to_the_maintainer(reset_db):
+    """The maintainer is excluded from eligibility by email, so must not receive
+    the badge even with enough completed lessons."""
+    _seed(reset_db, completed_lessons=9, email="jayantsingh924@gmail.com")
+    _seed(reset_db, completed_lessons=4, email="real@domain.com")
+
+    reset_content.run(execute=True, operator="Test")
+
+    holder_emails = {
+        u.email for u in reset_db.query(User).join(
+            UserAchievement, UserAchievement.user_id == User.id
+        ).filter(UserAchievement.key == FOUNDING_TESTER_KEY).all()
+    }
+    assert holder_emails == {"real@domain.com"}
+
+
+def test_reset_rolls_back_if_the_grant_count_is_wrong(reset_db, monkeypatch):
+    """The self-check must abort the whole reset if the grant does not land — a
+    half-done reset (content gone, badges missing) is exactly what shipped once."""
+    _seed(reset_db, completed_lessons=5, email="tester@domain.com")
+
+    # Make the grant silently no-op so the verification count comes up short.
+    monkeypatch.setattr(reset_content, "_grant_founding_badges", lambda db, emails: [])
+
+    with pytest.raises(RuntimeError, match="verification FAILED"):
+        reset_content.run(execute=True, operator="Test")
+
+    # Rolled back: content survives because the transaction never committed.
+    assert reset_db.query(User).count() >= 1
+
+
+def test_dry_run_grant_is_rolled_back_with_everything_else(reset_db):
+    """The grant rides the reset's single transaction, so a dry run must leave no
+    badge behind."""
+    _seed(reset_db, completed_lessons=5, email="tester@domain.com")
+    reset_content.run(execute=False, operator=None)
+    assert reset_db.query(UserAchievement).filter(
+        UserAchievement.key == FOUNDING_TESTER_KEY
+    ).count() == 0, "dry run persisted a badge — its transaction was not rolled back"
+
+
+def test_recovery_grants_to_explicit_emails_and_is_idempotent(reset_db, monkeypatch):
+    """Post-reset the eligible set cannot be derived (progress is gone), so
+    recovery takes explicit emails. Running it twice must not duplicate."""
+    monkeypatch.setattr(reset_content, "SessionLocal", lambda: reset_db)
+    _seed(reset_db, completed_lessons=0, email="a@domain.com")
+    _seed(reset_db, completed_lessons=0, email="b@domain.com")
+
+    assert reset_content.recover_founding_badges(["a@domain.com", "b@domain.com"]) == 0
+    assert reset_db.query(UserAchievement).filter(
+        UserAchievement.key == FOUNDING_TESTER_KEY
+    ).count() == 2
+
+    # second run: still 0 exit, still 2 rows
+    assert reset_content.recover_founding_badges(["a@domain.com", "b@domain.com"]) == 0
+    assert reset_db.query(UserAchievement).filter(
+        UserAchievement.key == FOUNDING_TESTER_KEY
+    ).count() == 2
+
+
+def test_recovery_reports_failure_if_a_named_user_is_missing(reset_db, monkeypatch, capsys):
+    monkeypatch.setattr(reset_content, "SessionLocal", lambda: reset_db)
+    _seed(reset_db, completed_lessons=0, email="present@domain.com")
+
+    rc = reset_content.recover_founding_badges(["present@domain.com", "ghost@domain.com"])
+    assert rc == 1
+    assert "MISSING" in capsys.readouterr().out
