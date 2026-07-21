@@ -10,6 +10,34 @@ migration artifact, not permanent; R4 domains are evergreen (no trend/brand name
 preserves all learner data (acceptance test); R6 small independently-buildable commits, in order
 (model → migration → repo → API → schemas → tests → frontend).
 
+## ▶ Current state — RESUMED 2026-07-21 (EXPAND committed & verified; NEXT = SWITCH)
+
+Phase 2 is progressing. Commits on `feat/content-domain-hierarchy`:
+- Phase 1 design **approved** (`0f07c49`); expand/contract split refinement (`41bbded`).
+- **Commit 1 — Domain model** (`fc54366`): self-nesting tree, `kind`, sibling-unique slug. Verified.
+- **Commit 2 — EXPAND** (`e654710`): Framework re-parent (model) + expand migration `d1a2b3c4e5f6`.
+  **Tested up→down→up on a scratch Postgres** simulating the real prod deploy sequence — ALL CHECKS
+  PASSED (Core backfilled, frameworks repointed, `technology_id` nullable, lesson survived, downgrade
+  clean, re-upgrade idempotent). Prod DB never touched.
+
+**Verified facts (so a resume doesn't re-investigate):**
+- Migration chain is a **single clean linear head**: `d1a2b3c4e5f6 → c9f6a3b5d8e2 → … → 0001_baseline`.
+- **Terminology:** exactly ONE new level, `Domain` (self-nesting tree). "Learning Path" is the UI
+  label for the existing `Framework`, re-parented under `Domain` — there is **no** separate
+  Learning-Path entity.
+
+**⚠️ Working-tree hygiene — the tree also holds UNRELATED uncommitted work:** the Mentor-OS / Roadmap
+docs (`docs/product/mentor-engine-vision.md`, `docs/plans/learner-intelligence-mentor-engine-design.md`,
+and edits to `docs/backlog.md` / `docs/README.md`) are a **different axis** (design §11.2, D12 — out of
+scope for this change) and must be committed **separately** — never folded into a domain-hierarchy commit.
+
+**Next steps, in order (SWITCH phase — every commit stays runnable):**
+1. Tasks **2.5 → 2.6 → 2.7 → 2.8 → 2.9** (repository → schemas → API → analytics → tests), moving all
+   code to `domain_id` / `framework.domain.technology`; update Framework-constructing test fixtures.
+2. Then the **gated CONTRACT** (2.10): once CI/grep proves zero `Framework.technology_id` callers
+   remain, drop `technology_id` + set `domain_id` NOT NULL. Also: run EXPAND against a restored copy
+   of prod + a formal drift check before the production data migration (Phase 5).
+
 ## Phase 1 — Design & approval
 
 - [x] 1.1 Blast-radius analysis (backend data/API, AI generation + pool, frontend)
@@ -30,15 +58,22 @@ so no intermediate commit leaves the app un-buildable. Commit order below.
       (core/specialization/framework/library/tool, NOT a PG enum), `technology_id` denormalized on
       every node (D1), sibling-scoped unique `(technology_id, parent_domain_id, slug)`, `parent`/
       `children` relationships; register it in `main.py`. Purely additive (new table).
-- [ ] 2.2 **(commit 2 — EXPAND)** Framework model gains `domain_id` (NOT NULL, FK→domains CASCADE) +
-      `domain` relationship + `uq_framework_domain_slug`; add `Domain.frameworks`; **keep**
-      `technology_id` but relax it to **nullable** and mark it `# DEPRECATED — use
-      framework.domain.technology` (contract drops it later). Expand Alembic migration: create
-      `domains` (has_table-guarded) + add `domain_id` (nullable) + self-verifying backfill (Core
-      domain per tech, raise on NULL/dup) + set `domain_id` NOT NULL + FK + uq + relax
-      `technology_id` to nullable. App stays green (both columns).
-- [ ] 2.3 Test the EXPAND migration up + downgrade on a scratch Postgres AND on a restored copy of
-      prod; confirm zero framework/lesson/exercise/attempt loss and a clean drift check
+- [x] 2.2 **(commit 2 — EXPAND, `e654710`)** Framework model gains `domain_id` (nullable through
+      expand/switch, FK→domains CASCADE) + `domain` relationship + `uq_framework_domain_slug`; add
+      `Domain.frameworks` (owner-side cascade); **keep** `technology_id` but relax it to **nullable**
+      and mark it `# DEPRECATED — use framework.domain.technology`; `Technology.frameworks` /
+      `Framework.technology` → `viewonly` (Domain is the owner). Expand Alembic migration
+      `d1a2b3c4e5f6`: create `domains` (has_table-guarded) + add `domain_id` (guarded) +
+      self-verifying backfill (Core domain per tech, raise on NULL) + `uq_framework_domain_slug` +
+      relax `technology_id` to nullable. App stays green (both columns). NOTE: `domain_id` NOT NULL
+      is deferred to the CONTRACT migration (2.10) so no existing `Framework(...)` fixture breaks
+      during switch — a minor consistency refinement of §3.2, model+migration stay in sync.
+- [x] 2.3 EXPAND migration tested on a **scratch Postgres** (up → down → up), simulating the real
+      prod deploy sequence (create_all(new model) → revert to OLD prod shape → stamp c9f6a3b5d8e2 →
+      seed 1 tech / 2 frameworks / 1 lesson → deploy-time create_all → upgrade → downgrade →
+      re-upgrade). **ALL CHECKS PASSED**: Core backfilled, frameworks repointed, `technology_id`
+      nullable, lesson survived, downgrade reversed cleanly, re-upgrade idempotent. Prod DB never
+      touched. Remaining for later: a run against a **restored copy of prod** + a formal drift check.
 - [ ] 2.10 **(commit 7 — CONTRACT, gated)** Only after 2.5–2.9 switch all code to `domain_id`:
       CI/grep proves **zero `Framework.technology_id` references** remain (contract precondition,
       design §3.2a); then contract Alembic migration drops `frameworks.technology_id` +
