@@ -44,6 +44,61 @@ class TechnologyOut(TechnologyBase):
         from_attributes = True
 
 
+# ------------------------------- Domain -------------------------------
+# The Domain level between Technology and Framework. `kind` is a validated
+# string (DOMAIN_KINDS), not an enum. Business identity is the slug (R1).
+class DomainBase(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    kind: str = "specialization"     # one of DOMAIN_KINDS; validated in the repository
+    description: Optional[str] = None
+    icon: Optional[str] = None
+    order_index: int = 0
+    is_active: bool = True
+
+
+class DomainCreate(DomainBase):
+    slug: Optional[str] = None        # auto-generated from name when omitted
+    # A top-level domain when omitted; set to nest under a parent domain.
+    parent_domain_id: Optional[UUID] = None
+
+
+class DomainUpdate(BaseModel):
+    name: Optional[str] = None
+    slug: Optional[str] = None
+    kind: Optional[str] = None
+    description: Optional[str] = None
+    icon: Optional[str] = None
+    order_index: Optional[int] = None
+    is_active: Optional[bool] = None
+
+
+class DomainOut(DomainBase):
+    id: UUID
+    technology_id: UUID
+    parent_domain_id: Optional[UUID] = None
+    slug: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class DomainMoveRequest(BaseModel):
+    """Re-parent a domain within the same technology (R5). None = make top-level."""
+    new_parent_domain_id: Optional[UUID] = None
+
+
+class DomainReorderRequest(BaseModel):
+    """New order of sibling domains (top-level, or the children of a parent)."""
+    order: List[UUID] = Field(..., description="Domain ids in the desired order")
+    parent_domain_id: Optional[UUID] = None
+
+
+class FrameworkMoveRequest(BaseModel):
+    """Move a learning path (framework) to another domain (R5)."""
+    new_domain_id: UUID
+
+
 # ----------------------------- Framework ------------------------------
 class FrameworkBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=120)
@@ -83,12 +138,33 @@ class FrameworkUpdate(BaseModel):
 
 class FrameworkOut(FrameworkBase):
     id: UUID
-    technology_id: UUID
+    domain_id: Optional[UUID] = None
+    # Derived for breadcrumbs: a framework reaches its technology via
+    # framework.domain.technology (D1). `technology_id` is the deprecated
+    # denormalized column (Optional — dropped by the contract migration); prefer
+    # the derived fields. Populate the derived fields with `from_framework`.
+    technology_id: Optional[UUID] = None
+    domain_name: Optional[str] = None
+    technology_name: Optional[str] = None
     slug: str
     created_at: datetime
 
     class Config:
         from_attributes = True
+
+    @classmethod
+    def from_framework(cls, fw) -> "FrameworkOut":
+        """Build from an ORM Framework, deriving domain_name / technology_id /
+        technology_name via `fw.domain.technology` when the domain is loaded."""
+        domain = getattr(fw, "domain", None)
+        tech = getattr(domain, "technology", None) if domain is not None else None
+        out = cls.model_validate(fw)
+        if domain is not None:
+            out.domain_name = domain.name
+        if tech is not None:
+            out.technology_id = tech.id
+            out.technology_name = tech.name
+        return out
 
 
 # ------------------------ AI curriculum generation ------------------------
