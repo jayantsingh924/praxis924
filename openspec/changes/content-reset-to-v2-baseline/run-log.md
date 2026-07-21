@@ -245,3 +245,33 @@ Up from 150 / 1,198 at the first dry run, because the app was used in between. T
 why the impact an operator approves must be measured on the day, not quoted from a document.
 
 Founding-tester snapshot unchanged: 2 eligible, 2 maintainer accounts excluded by email.
+
+---
+
+## Email deliverability — verified 2026-07-21
+
+Production test send to `singh.ashish146@gmail.com`, variant B, through the real
+`send_v2_reset_notification` path (not a simplified template). Received and inspected:
+
+| Check | Result |
+|---|---|
+| Sender display name | ✅ Praxis924 |
+| From address | ✅ `jayantsingh@praxis924.com` |
+| Reply-To | ✅ `jayantsingh@praxis924.com` |
+| Inbox vs spam | ✅ Inbox |
+| DKIM (signed-by) | ✅ praxis924.com |
+| SPF (mailed-by) | ✅ praxis924.com |
+| TLS | ✅ |
+| Subject / HTML | ✅ |
+
+**Gmail rewrites the From header** when it is not a verified send-as alias. The first test
+was sent with `SMTP_FROM_EMAIL=no-reply@praxis924.com` and arrived *as*
+`jayantsingh@praxis924.com` — Gmail silently substituted the verified alias. That is harmless
+here (both are praxis924.com, DKIM/SPF still align) but leaves config and reality disagreeing.
+
+**Resolved:** `SMTP_FROM_EMAIL` changed to `jayantsingh@praxis924.com` in the production `.env`
+(backup `.env.bak-fromemail-20260721`), backend recreated, re-tested. Config now matches what is
+delivered, so no one later has to reconcile "the code says no-reply but the email says jayant".
+
+The reset script's own SMTP-not-configured guard remains the backstop: if this value is ever
+blanked, the sender refuses rather than logging-and-claiming-success.
