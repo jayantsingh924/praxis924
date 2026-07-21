@@ -5,6 +5,7 @@ import html
 import logging
 import smtplib
 from email.message import EmailMessage
+from email.utils import formataddr
 from app.core.config import settings
 
 logger = logging.getLogger("Praxis924.Email")
@@ -69,7 +70,8 @@ def _render_html(*, preheader: str, heading: str, paragraphs: list[str], cta_lab
 </html>"""
 
 
-def send_email(to: str, subject: str, text_body: str, html_body: str | None = None) -> None:
+def send_email(to: str, subject: str, text_body: str, html_body: str | None = None,
+               *, from_name: str | None = None, reply_to: str | None = None) -> None:
     """Send an email — HTML with a plaintext fallback when `html_body` is given,
     plaintext-only otherwise. Without SMTP_HOST configured, this is a dev
     fallback: the message is logged instead of sent (same pattern as the LLM
@@ -80,8 +82,14 @@ def send_email(to: str, subject: str, text_body: str, html_body: str | None = No
 
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = settings.SMTP_FROM_EMAIL
+    # A display name makes the sender read as "Praxis924" rather than a bare
+    # address. Optional so existing emails keep their current behaviour.
+    msg["From"] = formataddr((from_name, settings.SMTP_FROM_EMAIL)) if from_name else settings.SMTP_FROM_EMAIL
     msg["To"] = to
+    if reply_to:
+        # SMTP_FROM_EMAIL is a no-reply address, so any email that invites a
+        # reply MUST set this or it is making a promise the mailbox cannot keep.
+        msg["Reply-To"] = reply_to
     msg.set_content(text_body)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
@@ -446,6 +454,13 @@ def send_password_reset_email(to: str, token: str) -> None:
 
 V2_RESET_DATE = "Wednesday 22 July"
 
+# SMTP_FROM_EMAIL is `no-reply@praxis924.com`, and this email explicitly invites
+# a reply — so it MUST carry a Reply-To, or the invitation is a promise the
+# mailbox cannot keep. Verified end to end by replying to the production test
+# send, not just by reading this constant.
+V2_REPLY_TO = "jayantsingh@praxis924.com"
+V2_FROM_NAME = "Praxis924"
+
 _V2_BADGE_PARAGRAPH = (
     "One more thing: you are one of the people who actually used this thing while it was "
     "half-built, and that is worth marking. A &ldquo;Founding Tester&rdquo; badge is waiting on "
@@ -527,12 +542,14 @@ def send_v2_reset_notification(to: str, full_name: str, *, founding_tester: bool
         paragraphs=paragraphs,
         cta_label="Open Praxis924",
         cta_url=link,
-        footnote="You're receiving this because you have a Praxis924 account. Replies to this "
-                 "email reach me directly.",
+        footnote="You're receiving this because you have a Praxis924 account. Replies go "
+                 "straight to Jayant.",
     )
     send_email(
         to=to,
         subject=f"Your Praxis924 progress will be reset on {V2_RESET_DATE}",
         text_body="\n".join(text_lines),
         html_body=html_body,
+        from_name=V2_FROM_NAME,
+        reply_to=V2_REPLY_TO,
     )

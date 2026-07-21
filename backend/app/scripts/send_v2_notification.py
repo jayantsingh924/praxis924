@@ -28,6 +28,7 @@ from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models.user import User
 from app.scripts.reset_content import snapshot_founding_testers
+from app.services import email_service
 from app.services.email_service import send_v2_reset_notification
 
 CONFIRM_TOKEN = "SEND_V2_NOTIFICATION"
@@ -221,13 +222,60 @@ def run(*, execute: bool) -> int:
         db.close()
 
 
+def send_test(address: str, *, variant: str) -> int:
+    """Send ONE email to a chosen address through the production path.
+
+    Deliberately calls the same `send_v2_reset_notification` the bulk run uses —
+    a simplified "test template" would verify a thing that never ships. It does
+    not touch the ledger, so the recipient still receives the real notice later
+    if they are on the list.
+    """
+    if not settings.SMTP_HOST:
+        print("REFUSING: SMTP_HOST is not configured — nothing would actually be sent.",
+              file=sys.stderr)
+        return 2
+
+    print("=" * 72)
+    print("  V2 notice — PRODUCTION TEST SEND (one recipient, ledger untouched)")
+    print(f"  to        : {address}")
+    print(f"  variant   : {variant}  ({'with' if variant == 'B' else 'without'} the badge paragraph)")
+    print(f"  From      : {email_service.V2_FROM_NAME} <{settings.SMTP_FROM_EMAIL}>")
+    print(f"  Reply-To  : {email_service.V2_REPLY_TO}")
+    print(f"  links to  : {settings.FRONTEND_URL}")
+    print("=" * 72)
+
+    send_v2_reset_notification(address, "Jayant Singh", founding_tester=(variant == "B"))
+
+    print("\n  Sent. Check the received message for:")
+    print("    - sender DISPLAY NAME and the actual From address Gmail delivered")
+    print("      (Gmail rewrites From to the authenticated account unless the")
+    print("       address is a verified alias — this send is the only way to know)")
+    print("    - Reply-To: press Reply and confirm it addresses "
+          f"{email_service.V2_REPLY_TO}, then send it and confirm it ARRIVES")
+    print("    - subject line, HTML rendering, and the plain-text fallback")
+    print("    - the CTA link resolving to a real page")
+    print("    - SPF / DKIM / DMARC in 'Show original'")
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser(
         description="One-time V2 migration notice. Dry run unless --execute is given."
     )
-    p.add_argument("--execute", action="store_true", help="actually send")
+    p.add_argument("--execute", action="store_true", help="actually send to everyone")
     p.add_argument("--confirm", default="", help=f"type {CONFIRM_TOKEN} to confirm sending")
+    p.add_argument("--test-to", default=None, metavar="EMAIL",
+                   help="send ONE production-identical email here and stop (ledger untouched)")
+    p.add_argument("--test-variant", choices=("A", "B"), default="B",
+                   help="which variant to test; defaults to B so the badge paragraph is seen too")
     args = p.parse_args()
+
+    if args.test_to:
+        if args.execute:
+            print("--test-to and --execute are mutually exclusive; run the test first.",
+                  file=sys.stderr)
+            return 2
+        return send_test(args.test_to, variant=args.test_variant)
 
     if args.execute and args.confirm != CONFIRM_TOKEN:
         print(f"--execute requires --confirm {CONFIRM_TOKEN}", file=sys.stderr)

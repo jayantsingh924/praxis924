@@ -327,3 +327,68 @@ def test_a_skipped_account_is_never_written_to_the_ledger(send_db, spy, tmp_path
 
     ledger = json.loads((tmp_path / sender.LEDGER_NAME).read_text())
     assert list(ledger["sent"]) == ["real@domain.com"]
+
+
+# ── the production test send ────────────────────────────────────────────────
+
+def test_test_send_uses_the_production_path_not_a_simplified_template(send_db, spy, monkeypatch):
+    """A "test template" would verify something that never ships. The test send
+    calls the same function the bulk run calls."""
+    monkeypatch.setattr("sys.argv",
+                        ["send_v2_notification", "--test-to", "me@domain.com", "--test-variant", "B"])
+    assert sender.main() == 0
+    assert spy == [("me@domain.com", True)]
+
+
+def test_test_send_does_not_touch_the_ledger(send_db, spy, monkeypatch, tmp_path):
+    """The tester is usually also a real recipient — recording the test would
+    silently drop them from the actual notice."""
+    monkeypatch.setattr("sys.argv", ["send_v2_notification", "--test-to", "me@domain.com"])
+    sender.main()
+    assert not (tmp_path / sender.LEDGER_NAME).exists()
+
+
+def test_test_send_and_execute_are_mutually_exclusive(send_db, spy, monkeypatch):
+    monkeypatch.setattr("sys.argv",
+                        ["send_v2_notification", "--test-to", "me@domain.com", "--execute"])
+    assert sender.main() == 2
+    assert spy == []
+
+
+def test_the_v2_email_sets_a_reply_to_and_a_sender_name(monkeypatch):
+    """SMTP_FROM_EMAIL is a no-reply address and the copy invites a reply. Without
+    Reply-To the email makes a promise the mailbox cannot keep."""
+    from app.services import email_service as es
+
+    captured = {}
+    monkeypatch.setattr(es, "send_email", lambda **kw: captured.update(kw))
+    es.send_v2_reset_notification("someone@domain.com", "Someone")
+
+    assert captured["reply_to"] == es.V2_REPLY_TO
+    assert "no-reply" not in es.V2_REPLY_TO, "Reply-To must not point back at the no-reply address"
+    assert captured["from_name"] == "Praxis924"
+
+
+def test_send_email_sets_the_headers_it_is_given(monkeypatch):
+    from app.services import email_service as es
+
+    sent = {}
+
+    class _FakeSMTP:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self): pass
+        def login(self, *a): pass
+        def send_message(self, msg): sent["msg"] = msg
+
+    monkeypatch.setattr(es.settings, "SMTP_HOST", "smtp.test", raising=False)
+    monkeypatch.setattr(es.settings, "SMTP_USER", "", raising=False)
+    monkeypatch.setattr(es.smtplib, "SMTP", _FakeSMTP)
+
+    es.send_email(to="a@domain.com", subject="s", text_body="t",
+                  from_name="Praxis924", reply_to="reply@domain.com")
+
+    msg = sent["msg"]
+    assert msg["Reply-To"] == "reply@domain.com"
+    assert msg["From"].startswith("Praxis924 <")
