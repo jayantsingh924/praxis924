@@ -20,19 +20,29 @@ preserves all learner data (acceptance test); R6 small independently-buildable c
       rule (D9), technology-derivation on Framework (D1). `openspec validate` passes. `Roadmap` (D12)
       recorded out of scope in design §11.2 + tasks Out-of-scope.
 
-## Phase 2 — Backend (model, migration, repo, API)
+## Phase 2 — Backend (expand/contract, every commit runnable — R6)
 
-- [ ] 2.1 Add the `Domain` model (`models/content.py`) — self-referencing tree
+Migration runs as **expand → switch code → contract** in TWO Alembic migrations (design §3.1/§3.2),
+so no intermediate commit leaves the app un-buildable. Commit order below.
+
+- [x] 2.1 **(commit 1)** Add the `Domain` model (`models/content.py`) — self-referencing tree
       (`parent_domain_id` nullable self-FK `ON DELETE CASCADE`), `kind` validated String
       (core/specialization/framework/library/tool, NOT a PG enum), `technology_id` denormalized on
       every node (D1), sibling-scoped unique `(technology_id, parent_domain_id, slug)`, `parent`/
-      `children` relationships; register it in `main.py`
-- [ ] 2.2 Re-parent `Framework`: `technology_id` → `domain_id`; swap the relationship; rename the
-      unique constraint to `(domain_id, slug)`; switch `Technology.frameworks` → `Technology.domains`
-- [ ] 2.3 Alembic migration — **create `domains` in the migration with a `has_table` guard** (not
-      `create_all`); expand/contract per design §3.2; self-verifying backfill (raise on NULL/dup)
-- [ ] 2.4 Test the migration up + downgrade on a scratch Postgres AND on a restored copy of prod;
-      confirm zero framework/lesson/exercise/attempt loss and a clean drift check
+      `children` relationships; register it in `main.py`. Purely additive (new table).
+- [ ] 2.2 **(commit 2 — EXPAND)** Framework model gains `domain_id` (NOT NULL, FK→domains CASCADE) +
+      `domain` relationship + `uq_framework_domain_slug`; add `Domain.frameworks`; **keep**
+      `technology_id` but relax it to **nullable** and mark it `# DEPRECATED — use
+      framework.domain.technology` (contract drops it later). Expand Alembic migration: create
+      `domains` (has_table-guarded) + add `domain_id` (nullable) + self-verifying backfill (Core
+      domain per tech, raise on NULL/dup) + set `domain_id` NOT NULL + FK + uq + relax
+      `technology_id` to nullable. App stays green (both columns).
+- [ ] 2.3 Test the EXPAND migration up + downgrade on a scratch Postgres AND on a restored copy of
+      prod; confirm zero framework/lesson/exercise/attempt loss and a clean drift check
+- [ ] 2.10 **(commit 7 — CONTRACT, gated)** Only after 2.5–2.9 switch all code to `domain_id`:
+      CI/grep proves **zero `Framework.technology_id` references** remain (contract precondition,
+      design §3.2a); then contract Alembic migration drops `frameworks.technology_id` +
+      `uq_framework_tech_slug`, remove the model column + `Technology.frameworks`. Test up+downgrade.
 - [ ] 2.5 Repository: new Domain methods (incl. sub-domain create/list under a parent + the D9
       branch-XOR-leaf guard: a domain with children rejects frameworks and vice-versa); re-scope
       `list/create/reorder_frameworks` to domain; grow the Domain tier in `soft_delete_technology` /

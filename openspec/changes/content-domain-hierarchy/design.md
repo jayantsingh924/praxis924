@@ -163,37 +163,68 @@ The repo uses **Alembic for table alterations** (hybrid model, `CLAUDE.md`; curr
 `c9f6a3b5d8e2`). `Framework.technology_id` is `nullable=False`, so this is a real alteration, not a
 new-table `create_all`.
 
-### 3.1 Do the whole thing in ONE Alembic migration, guarded
+### 3.1 TWO Alembic migrations — expand then contract, guarded (revised per Phase-2 review)
 
-Create the `domains` table **inside the Alembic migration**, not via `create_all` — with an
-`if not inspect(bind).has_table("domains"): ...` guard.
+The re-parent runs as a classic **expand → migrate code → contract** in **two** Alembic migrations,
+not one. This is a deliberate revision of the original single-migration plan: a single migration that
+renames `technology_id → domain_id` breaks every caller the instant it lands, so the intermediate
+commits (repo, API, schema) would not build. Splitting expand from contract keeps **every commit
+runnable**, which is locked rule R6 and the whole reason for the branch's commit discipline.
 
-*Why the guard, and why not create_all:* Stage 3 this cycle failed in production precisely because a
-new table (`exercise_revisions`) was created by `create_all` at startup and then the migration's
-unconditional `create_table` hit `DuplicateTable`, failing the deploy mid-flight. CD starts the
-backend before running migrations, so `create_all` always wins the race. Putting `domains` in the
-migration with a `has_table` guard avoids that race entirely. (See
-`docs/postmortems/2026-07-21-v2-baseline-migration.md` and `CLAUDE.md`'s hybrid-schema warning.)
+The `domains` table is created **inside the expand migration**, not via `create_all` — with an
+`if not inspect(bind).has_table("domains"): ...` guard. *Why the guard:* Stage 3 this cycle failed in
+production precisely because a new table (`exercise_revisions`) was `create_all`-created at startup
+and the migration's unconditional `create_table` then hit `DuplicateTable`, failing the deploy
+mid-flight. CD starts the backend before migrations run, so `create_all` always wins the race. The
+`has_table` guard avoids it. (See `docs/postmortems/2026-07-21-v2-baseline-migration.md`.)
 
-### 3.2 Expand → backfill → contract, in sequence
+### 3.2 The phases, and why each is safe
 
+| Phase | `frameworks` schema | Old code (`technology_id`) | New code (`domain_id`) | Safe? |
+|---|---|---|---|---|
+| **Before** | `technology_id` (NOT NULL) | ✅ works | — not written yet | ✅ |
+| **Expand** (migration 1) | `technology_id` (now **nullable**) **+ `domain_id`** (backfilled, NOT NULL) | ✅ still works | ✅ works | ✅ |
+| **Switch** (commits 3–6) | both columns | ❌ removed from code | ✅ works | ✅ |
+| **Contract** (migration 2) | `domain_id` only | ❌ gone | ✅ works | ✅ |
+
+At no phase is a running app reading a column that does not exist, and at no phase is the schema
+mid-way through a rename. Rollback is one Alembic step in either direction.
+
+**Expand migration (migration 1) — additive + backfill, nothing dropped:**
 ```
-1. CREATE domains (guarded).
-2. ADD frameworks.domain_id  (nullable, no constraint yet).
+1. CREATE domains (guarded: skip if create_all already made it).
+2. ADD frameworks.domain_id  (nullable at first, no constraint yet).
 3. BACKFILL:
      for each technology:
          create Domain(technology_id=tech.id, parent_domain_id=NULL, kind='core',
                        name='Core', slug='core', order_index=0)   # top-level leaf domain
      update every framework: domain_id = (default Domain of its technology_id)
 4. VERIFY: no framework has NULL domain_id, and every (domain_id, slug) is unique.
-     Raise and roll back if either fails — never proceed to the constraint on bad data.
+     Raise and roll back if either fails — never constrain bad data.
 5. SET frameworks.domain_id NOT NULL; add FK ondelete=CASCADE; add uq_framework_domain_slug.
-6. DROP frameworks.technology_id  (and its old unique constraint uq_framework_tech_slug).
+6. ALTER frameworks.technology_id  ->  NULLABLE  (NOT dropped). Old code keeps working;
+     new code stops writing it. This is what makes both code paths valid during Switch.
 ```
 
-Step 4 self-verifies before the destructive step 6, exactly like the `slot_key` backfill migration
-(`f6c3d0e2b4a5`) that shipped this cycle — the backfill raises on any NULL or duplicate, naming the
-rows, so the constraint can never fail opaquely on bad data.
+**Contract migration (migration 2) — runs only after code is switched:**
+```
+7. DROP frameworks.technology_id  (and the old unique constraint uq_framework_tech_slug).
+```
+
+Step 4 self-verifies before any constraint lands, exactly like the `slot_key` backfill migration
+(`f6c3d0e2b4a5`) — it raises on any NULL or duplicate, naming the rows, so a constraint never fails
+opaquely on bad data.
+
+### 3.2a Deprecation marker + contract precondition (locked per review)
+
+- **`technology_id` is marked deprecated the moment expand lands.** The Framework model column carries
+  a `# DEPRECATED — being removed by the contract migration; use framework.domain.technology` comment
+  through the Switch phase, so no one wires it into new code by reflex.
+- **The contract migration is gated on a zero-caller proof.** Before migration 2 is allowed to run,
+  CI must prove **no source references `Framework.technology_id` / `technology_id=` on a framework**
+  remain (a grep/AST check in the migration-drift job, same family as `test_llm_runnable.py`'s AST
+  ban). Precondition → no callers left → contract permitted. This stops a contract from dropping a
+  column that some un-migrated code still reads. Until that check is green, migration 2 does not land.
 
 ### 3.3 Default domain name — decision D2 (refined per review)
 
@@ -226,10 +257,17 @@ data, low risk — but the migration is written to handle N technologies generic
 
 ### 3.5 Rollback
 
-`downgrade()` re-adds `frameworks.technology_id`, backfills it from `domain.technology_id`, drops
-`domain_id` and the `domains` table. Plus the standing rule: a **verified backup** is taken before
-the production migration runs (the pre-flight from the v2 reset is the template). Restoring the dump
-is the real rollback of last resort.
+Each migration has a real `downgrade()`:
+- **Contract `downgrade()`** re-adds `frameworks.technology_id` (nullable) and backfills it from
+  `domain.technology_id`, restoring the Switch-phase schema — so a bad contract is one `alembic
+  downgrade -1` away without data loss.
+- **Expand `downgrade()`** re-tightens `technology_id` to NOT NULL, drops `domain_id`, its FK and
+  unique constraint, and drops the `domains` table (guarded).
+
+Plus the standing rule: a **verified backup** is taken before the production migration runs (the
+pre-flight from the v2 reset is the template). Restoring the dump is the rollback of last resort.
+Because the split keeps `technology_id` populated through Switch, a rollback at any point before
+Contract needs no backfill at all — the old column never left.
 
 ---
 
