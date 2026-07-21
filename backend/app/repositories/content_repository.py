@@ -696,16 +696,21 @@ class ContentRepository:
     # ------------------------ In-progress guards -----------------------
     def has_generating_lesson(
         self, db: Session, *, content_id: Optional[UUID] = None,
-        framework_id: Optional[UUID] = None, technology_id: Optional[UUID] = None,
+        framework_id: Optional[UUID] = None, domain_id: Optional[UUID] = None,
+        technology_id: Optional[UUID] = None,
     ) -> bool:
         """EXISTS-style check: is there a lesson with generation_status=generating
-        in the given scope? Exactly one of content_id/framework_id/technology_id
-        should be provided."""
+        in the given scope? Exactly one of content_id/framework_id/domain_id/
+        technology_id should be provided."""
         q = db.query(ContentItem.id).filter(ContentItem.generation_status == GenerationStatus.generating)
         if content_id is not None:
             q = q.filter(ContentItem.id == content_id)
         elif framework_id is not None:
             q = q.filter(ContentItem.framework_id == framework_id)
+        elif domain_id is not None:
+            subtree = self._domain_subtree_ids(db, domain_id)
+            fw_ids = db.query(Framework.id).filter(Framework.domain_id.in_(subtree))
+            q = q.filter(ContentItem.framework_id.in_(fw_ids))
         elif technology_id is not None:
             fw_ids = db.query(Framework.id).filter(Framework.technology_id == technology_id)
             q = q.filter(ContentItem.framework_id.in_(fw_ids))
@@ -713,16 +718,21 @@ class ContentRepository:
 
     def has_indexing_dataset(
         self, db: Session, *, datasource_id: Optional[UUID] = None,
-        framework_id: Optional[UUID] = None, technology_id: Optional[UUID] = None,
+        framework_id: Optional[UUID] = None, domain_id: Optional[UUID] = None,
+        technology_id: Optional[UUID] = None,
     ) -> bool:
         """EXISTS-style check: is there a DataSource with status=indexing in the
-        given scope? Exactly one of datasource_id/framework_id/technology_id
-        should be provided."""
+        given scope? Exactly one of datasource_id/framework_id/domain_id/
+        technology_id should be provided."""
         q = db.query(DataSource.id).filter(DataSource.status == DataSourceStatus.indexing)
         if datasource_id is not None:
             q = q.filter(DataSource.id == datasource_id)
         elif framework_id is not None:
             q = q.filter(DataSource.framework_id == framework_id)
+        elif domain_id is not None:
+            subtree = self._domain_subtree_ids(db, domain_id)
+            fw_ids = db.query(Framework.id).filter(Framework.domain_id.in_(subtree))
+            q = q.filter(DataSource.framework_id.in_(fw_ids))
         elif technology_id is not None:
             fw_ids = db.query(Framework.id).filter(Framework.technology_id == technology_id)
             q = q.filter(DataSource.framework_id.in_(fw_ids))

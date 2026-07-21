@@ -36,6 +36,8 @@ from app.services.pool_service import (
 )
 from app.schemas.content import (
     TechnologyCreate, TechnologyUpdate, TechnologyOut,
+    DomainCreate, DomainUpdate, DomainOut, DomainMoveRequest, DomainReorderRequest,
+    FrameworkMoveRequest,
     FrameworkCreate, FrameworkUpdate, FrameworkOut,
     ContentCreate, ContentUpdate, ContentOut, ContentSummaryOut, LessonDetailOut,
     SyllabusRequest, DataSourceOut, GenerationRunOut, ReorderRequest, ArrangeResponse,
@@ -424,6 +426,196 @@ def reorder_frameworks(
     if not tech:
         raise ResourceNotFoundError("Technology not found")
     return content_repository.reorder_frameworks(db, tech_id, payload.order)
+
+
+# ================================ Domains ================================
+# The Domain tier between Technology and Framework. A domain holds sub-domains
+# XOR learning paths (D9, enforced in the repository). Business identity is the
+# slug path (R1); routes address rows by id in this private admin console only.
+
+@router.post(
+    "/technologies/{tech_id}/domains",
+    response_model=DomainOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_domain(
+    tech_id: UUID,
+    payload: DomainCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Create a domain under a technology. Top-level when `parent_domain_id` is
+    omitted; a sub-domain otherwise (subject to the D9 branch/leaf rule)."""
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    data = payload.model_dump(exclude_none=True)
+    parent_domain_id = data.pop("parent_domain_id", None)
+    return content_repository.create_domain(
+        db, technology_id=tech_id, parent_domain_id=parent_domain_id, data=data
+    )
+
+
+@router.get("/technologies/{tech_id}/domains", response_model=list[DomainOut])
+def list_domains(
+    tech_id: UUID,
+    parent_domain_id: UUID | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Top-level domains of a technology, or the children of `parent_domain_id`."""
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    return content_repository.list_domains(db, tech_id, parent_domain_id=parent_domain_id)
+
+
+@router.get("/technologies/{tech_id}/domains/all", response_model=list[DomainOut])
+def list_all_domains(tech_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Every domain of a technology, flat (for the admin tree view)."""
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    return content_repository.list_all_domains(db, tech_id)
+
+
+@router.post("/domains/{domain_id}/domains", response_model=DomainOut, status_code=status.HTTP_201_CREATED)
+def create_subdomain(
+    domain_id: UUID,
+    payload: DomainCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Create a sub-domain under a parent domain (rejected if the parent already
+    holds learning paths — D9)."""
+    parent = content_repository.get_domain(db, domain_id)
+    if not parent:
+        raise ResourceNotFoundError("Parent domain not found")
+    data = payload.model_dump(exclude_none=True)
+    data.pop("parent_domain_id", None)  # taken from the path
+    return content_repository.create_domain(
+        db, technology_id=parent.technology_id, parent_domain_id=domain_id, data=data
+    )
+
+
+@router.get("/domains/{domain_id}", response_model=DomainOut)
+def get_domain(domain_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    domain = content_repository.get_domain(db, domain_id)
+    if not domain:
+        raise ResourceNotFoundError("Domain not found")
+    return domain
+
+
+@router.get("/domains/{domain_id}/children", response_model=list[DomainOut])
+def list_subdomains(domain_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    domain = content_repository.get_domain(db, domain_id)
+    if not domain:
+        raise ResourceNotFoundError("Domain not found")
+    return content_repository.list_domains(db, domain.technology_id, parent_domain_id=domain_id)
+
+
+@router.patch("/domains/{domain_id}", response_model=DomainOut)
+def update_domain(
+    domain_id: UUID,
+    payload: DomainUpdate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    domain = content_repository.get_domain(db, domain_id)
+    if not domain:
+        raise ResourceNotFoundError("Domain not found")
+    return content_repository.update_domain(db, domain, payload.model_dump(exclude_unset=True))
+
+
+@router.post("/domains/{domain_id}/move", response_model=DomainOut)
+def move_domain(
+    domain_id: UUID,
+    payload: DomainMoveRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Re-parent a domain within the same technology (R5). A pointer update — the
+    subtree's content and learner data ride along."""
+    domain = content_repository.get_domain(db, domain_id)
+    if not domain:
+        raise ResourceNotFoundError("Domain not found")
+    return content_repository.move_domain(db, domain, new_parent_domain_id=payload.new_parent_domain_id)
+
+
+@router.delete("/domains/{domain_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_domain(domain_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    domain = content_repository.get_domain(db, domain_id)
+    if not domain:
+        raise ResourceNotFoundError("Domain not found")
+    if content_repository.has_generating_lesson(db, domain_id=domain_id):
+        raise ValidationError("Cannot delete — a lesson under this domain is still generating. Try again once generation finishes.")
+    if content_repository.has_indexing_dataset(db, domain_id=domain_id):
+        raise ValidationError("Cannot delete — a dataset under this domain is still indexing. Try again once indexing finishes.")
+    content_repository.soft_delete_domain(db, domain)
+
+
+@router.patch("/technologies/{tech_id}/domains/reorder", response_model=list[DomainOut])
+def reorder_domains(
+    tech_id: UUID,
+    payload: DomainReorderRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Persist a new order among sibling domains (top-level, or a parent's children)."""
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+    return content_repository.reorder_domains(
+        db, tech_id, payload.order, parent_domain_id=payload.parent_domain_id
+    )
+
+
+# ---- Framework (learning path) routes re-parented to a domain (D3: the old
+# ---- technology-scoped create/list above stay as a transitional convenience).
+
+@router.post("/domains/{domain_id}/frameworks", response_model=FrameworkOut, status_code=status.HTTP_201_CREATED)
+def create_framework_under_domain(
+    domain_id: UUID,
+    payload: FrameworkCreate,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Create a learning path under a (leaf) domain — rejected if the domain holds
+    sub-domains (D9)."""
+    domain = content_repository.get_domain(db, domain_id)
+    if not domain:
+        raise ResourceNotFoundError("Domain not found")
+    fw = content_repository.create_framework_under_domain(
+        db, domain=domain, data=payload.model_dump(exclude_none=True)
+    )
+    return FrameworkOut.from_framework(fw)
+
+
+@router.get("/domains/{domain_id}/frameworks", response_model=list[FrameworkOut])
+def list_frameworks_under_domain(domain_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    domain = content_repository.get_domain(db, domain_id)
+    if not domain:
+        raise ResourceNotFoundError("Domain not found")
+    return [FrameworkOut.from_framework(fw) for fw in content_repository.list_frameworks_for_domain(db, domain_id)]
+
+
+@router.post("/frameworks/{fw_id}/move", response_model=FrameworkOut)
+def move_framework(
+    fw_id: UUID,
+    payload: FrameworkMoveRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Move a learning path to another domain (R5). Lessons, exercises, and learner
+    attempts ride along untouched — a pointer UPDATE, not a rebuild."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+    new_domain = content_repository.get_domain(db, payload.new_domain_id)
+    if not new_domain:
+        raise ResourceNotFoundError("Target domain not found")
+    moved = content_repository.move_framework(db, fw, new_domain=new_domain)
+    return FrameworkOut.from_framework(moved)
 
 
 # ============================== Data Sources =============================
