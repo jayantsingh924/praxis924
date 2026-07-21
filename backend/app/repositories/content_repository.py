@@ -7,9 +7,10 @@ from typing import List, Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
 from app.models.content import (
-    Technology, Framework, ContentItem, ContentStatus, LessonSection, Exercise,
-    LearningLevel, GenerationStatus, DataSource, DataSourceStatus,
+    Technology, Domain, DOMAIN_KINDS, Framework, ContentItem, ContentStatus, LessonSection,
+    Exercise, LearningLevel, GenerationStatus, DataSource, DataSourceStatus,
 )
+from app.core.exceptions import ResourceNotFoundError, ValidationError
 from app.core.utils import slugify
 
 
@@ -109,6 +110,12 @@ class ContentRepository:
             db.query(Framework).filter(Framework.id.in_(fw_ids)).update(
                 {Framework.deleted_at: now}, synchronize_session=False
             )
+        # Stamp the domains tier too (D1: technology_id is on every domain node, so
+        # the whole tree is a flat query) — otherwise a soft-deleted technology would
+        # leave its domains live and orphaned.
+        db.query(Domain).filter(
+            Domain.technology_id == tech.id, Domain.deleted_at.is_(None)
+        ).update({Domain.deleted_at: now}, synchronize_session=False)
         tech.deleted_at = now
         db.add(tech)
         db.commit()
@@ -119,16 +126,22 @@ class ContentRepository:
         (different deleted_at) is left alone."""
         cascade_at = tech.deleted_at
         fw_ids = [fid for (fid,) in db.query(Framework.id).filter(Framework.technology_id == tech.id).all()]
-        if fw_ids and cascade_at is not None:
+        if cascade_at is not None:
             window = (cascade_at - _RESTORE_CASCADE_TOLERANCE, cascade_at + _RESTORE_CASCADE_TOLERANCE)
-            db.query(ContentItem).filter(
-                ContentItem.framework_id.in_(fw_ids),
-                ContentItem.deleted_at.between(*window),
-            ).update({ContentItem.deleted_at: None}, synchronize_session=False)
-            db.query(Framework).filter(
-                Framework.id.in_(fw_ids),
-                Framework.deleted_at.between(*window),
-            ).update({Framework.deleted_at: None}, synchronize_session=False)
+            if fw_ids:
+                db.query(ContentItem).filter(
+                    ContentItem.framework_id.in_(fw_ids),
+                    ContentItem.deleted_at.between(*window),
+                ).update({ContentItem.deleted_at: None}, synchronize_session=False)
+                db.query(Framework).filter(
+                    Framework.id.in_(fw_ids),
+                    Framework.deleted_at.between(*window),
+                ).update({Framework.deleted_at: None}, synchronize_session=False)
+            # Restore the domains tier trashed in the same cascade window.
+            db.query(Domain).filter(
+                Domain.technology_id == tech.id,
+                Domain.deleted_at.between(*window),
+            ).update({Domain.deleted_at: None}, synchronize_session=False)
         tech.deleted_at = None
         db.add(tech)
         db.commit()
@@ -138,6 +151,244 @@ class ContentRepository:
     def purge_technology(self, db: Session, tech: Technology) -> None:
         db.delete(tech)
         db.commit()
+
+    # ----------------------------- Domain -----------------------------
+    # A Domain sits between Technology and Framework (design §2). It is a
+    # self-referencing tree (`parent_domain_id`), and `technology_id` is
+    # denormalized on every node (D1) — so "all domains of a technology" is a
+    # flat query, and only *sub-tree* operations need to walk `parent_domain_id`.
+
+    def _domain_has_children(self, db: Session, domain_id: UUID) -> bool:
+        return db.query(
+            db.query(Domain.id).filter(
+                Domain.parent_domain_id == domain_id, Domain.deleted_at.is_(None)
+            ).exists()
+        ).scalar()
+
+    def _domain_has_frameworks(self, db: Session, domain_id: UUID) -> bool:
+        return db.query(
+            db.query(Framework.id).filter(
+                Framework.domain_id == domain_id, Framework.deleted_at.is_(None)
+            ).exists()
+        ).scalar()
+
+    def _domain_subtree_ids(self, db: Session, root_id: UUID) -> list[UUID]:
+        """Return `root_id` plus every descendant domain id (BFS over
+        `parent_domain_id`). Trees are shallow, so an iterative walk beats a
+        recursive CTE that would differ across Postgres/SQLite."""
+        collected: list[UUID] = [root_id]
+        frontier = [root_id]
+        while frontier:
+            children = [
+                cid for (cid,) in db.query(Domain.id)
+                .filter(Domain.parent_domain_id.in_(frontier)).all()
+            ]
+            collected.extend(children)
+            frontier = children
+        return collected
+
+    def list_domains(
+        self, db: Session, tech_id: UUID, *,
+        parent_domain_id: Optional[UUID] = None, active_only: bool = False,
+    ) -> List[Domain]:
+        """Domains directly under a technology (top-level, `parent_domain_id IS NULL`)
+        by default, or the children of a given parent domain."""
+        q = db.query(Domain).filter(
+            Domain.technology_id == tech_id, Domain.deleted_at.is_(None),
+        )
+        if parent_domain_id is None:
+            q = q.filter(Domain.parent_domain_id.is_(None))
+        else:
+            q = q.filter(Domain.parent_domain_id == parent_domain_id)
+        if active_only:
+            q = q.filter(Domain.is_active.is_(True))
+        return q.order_by(Domain.order_index, Domain.name).all()
+
+    def list_all_domains(self, db: Session, tech_id: UUID) -> List[Domain]:
+        """Every live domain of a technology, flat (D1: technology_id is on every
+        node, so no recursion needed to enumerate the whole tree)."""
+        return (
+            db.query(Domain)
+            .filter(Domain.technology_id == tech_id, Domain.deleted_at.is_(None))
+            .order_by(Domain.order_index, Domain.name)
+            .all()
+        )
+
+    def get_domain(self, db: Session, domain_id: UUID, *, include_deleted: bool = False) -> Optional[Domain]:
+        q = db.query(Domain).filter(Domain.id == domain_id)
+        if not include_deleted:
+            q = q.filter(Domain.deleted_at.is_(None))
+        return q.first()
+
+    def get_domain_by_slug(
+        self, db: Session, tech_id: UUID, slug: str, *, parent_domain_id: Optional[UUID] = None,
+    ) -> Optional[Domain]:
+        q = db.query(Domain).filter(
+            Domain.technology_id == tech_id, Domain.slug == slug, Domain.deleted_at.is_(None),
+        )
+        q = q.filter(Domain.parent_domain_id.is_(None)) if parent_domain_id is None \
+            else q.filter(Domain.parent_domain_id == parent_domain_id)
+        return q.first()
+
+    def create_domain(
+        self, db: Session, *, technology_id: UUID,
+        parent_domain_id: Optional[UUID] = None, data: dict,
+    ) -> Domain:
+        """Create a domain under a technology (top-level) or under a parent domain.
+        Enforces D9 (a parent that already holds learning paths cannot also gain a
+        sub-domain), the immutable-technology rule (a child's technology matches its
+        parent's, D1), a valid `kind`, and sibling-scoped slug uniqueness (R1)."""
+        kind = data.get("kind") or "specialization"
+        if kind not in DOMAIN_KINDS:
+            raise ValidationError(f"Invalid domain kind '{kind}'; expected one of {DOMAIN_KINDS}.")
+        data["kind"] = kind
+
+        if parent_domain_id is not None:
+            parent = self.get_domain(db, parent_domain_id)
+            if parent is None:
+                raise ResourceNotFoundError("Parent domain not found")
+            # D9: a leaf domain (already has learning paths) cannot also hold sub-domains.
+            if self._domain_has_frameworks(db, parent_domain_id):
+                raise ValidationError(
+                    "This domain already holds learning paths; it cannot also contain "
+                    "sub-domains (a domain is a branch or a leaf, not both)."
+                )
+            # D1: a child's technology is its parent's — never a mismatch.
+            if technology_id != parent.technology_id:
+                raise ValidationError("A sub-domain must belong to the same technology as its parent.")
+            technology_id = parent.technology_id
+
+        slug = data.get("slug") or data.get("name")
+        data["slug"] = self._unique_domain_slug(db, technology_id, parent_domain_id, slug)
+        obj = Domain(technology_id=technology_id, parent_domain_id=parent_domain_id, **data)
+        db.add(obj)
+        db.commit()
+        db.refresh(obj)
+        return obj
+
+    def _unique_domain_slug(
+        self, db: Session, technology_id: UUID, parent_domain_id: Optional[UUID], base: str,
+    ) -> str:
+        base = slugify(base) or "domain"
+        candidate, n = base, 1
+        while True:
+            q = db.query(Domain.id).filter(
+                Domain.technology_id == technology_id, Domain.slug == candidate,
+            )
+            q = q.filter(Domain.parent_domain_id.is_(None)) if parent_domain_id is None \
+                else q.filter(Domain.parent_domain_id == parent_domain_id)
+            if not q.first():
+                return candidate
+            n += 1
+            candidate = f"{base}-{n}"
+
+    def update_domain(self, db: Session, domain: Domain, data: dict) -> Domain:
+        if "kind" in data and data["kind"] not in DOMAIN_KINDS:
+            raise ValidationError(f"Invalid domain kind '{data['kind']}'; expected one of {DOMAIN_KINDS}.")
+        for key, value in data.items():
+            setattr(domain, key, value)
+        db.add(domain)
+        db.commit()
+        db.refresh(domain)
+        return domain
+
+    def soft_delete_domain(self, db: Session, domain: Domain) -> None:
+        """Tree-correct soft-delete: stamp the domain, every descendant domain, and
+        the frameworks + lessons beneath the whole subtree (only rows still live, so
+        an independently-trashed child keeps its own deleted_at — see
+        soft_delete_technology)."""
+        now = datetime.now(timezone.utc)
+        subtree_ids = self._domain_subtree_ids(db, domain.id)
+        fw_ids = [
+            fid for (fid,) in db.query(Framework.id)
+            .filter(Framework.domain_id.in_(subtree_ids), Framework.deleted_at.is_(None)).all()
+        ]
+        if fw_ids:
+            db.query(ContentItem).filter(
+                ContentItem.framework_id.in_(fw_ids), ContentItem.deleted_at.is_(None)
+            ).update({ContentItem.deleted_at: now}, synchronize_session=False)
+            db.query(Framework).filter(Framework.id.in_(fw_ids)).update(
+                {Framework.deleted_at: now}, synchronize_session=False
+            )
+        db.query(Domain).filter(
+            Domain.id.in_(subtree_ids), Domain.deleted_at.is_(None)
+        ).update({Domain.deleted_at: now}, synchronize_session=False)
+        db.commit()
+
+    def restore_domain(self, db: Session, domain: Domain) -> Domain:
+        """Clear deleted_at on the domain and on the subtree soft-deleted in the same
+        cascaded action (same deleted_at window)."""
+        cascade_at = domain.deleted_at
+        subtree_ids = self._domain_subtree_ids(db, domain.id)
+        if cascade_at is not None:
+            window = (cascade_at - _RESTORE_CASCADE_TOLERANCE, cascade_at + _RESTORE_CASCADE_TOLERANCE)
+            fw_ids = [fid for (fid,) in db.query(Framework.id).filter(Framework.domain_id.in_(subtree_ids)).all()]
+            if fw_ids:
+                db.query(ContentItem).filter(
+                    ContentItem.framework_id.in_(fw_ids),
+                    ContentItem.deleted_at.between(*window),
+                ).update({ContentItem.deleted_at: None}, synchronize_session=False)
+                db.query(Framework).filter(
+                    Framework.id.in_(fw_ids), Framework.deleted_at.between(*window),
+                ).update({Framework.deleted_at: None}, synchronize_session=False)
+            db.query(Domain).filter(
+                Domain.id.in_(subtree_ids), Domain.deleted_at.between(*window),
+            ).update({Domain.deleted_at: None}, synchronize_session=False)
+        domain.deleted_at = None
+        db.add(domain)
+        db.commit()
+        db.refresh(domain)
+        return domain
+
+    def purge_domain(self, db: Session, domain: Domain) -> None:
+        # ORM cascade (Domain.children + Domain.frameworks -> lessons) removes the subtree.
+        db.delete(domain)
+        db.commit()
+
+    def reorder_domains(
+        self, db: Session, tech_id: UUID, ordered_ids: List[UUID], *,
+        parent_domain_id: Optional[UUID] = None,
+    ) -> List[Domain]:
+        """Set `order_index` by position among siblings (top-level, or the children of
+        `parent_domain_id`). Ids not listed are appended, keeping prior order."""
+        siblings = self.list_domains(db, tech_id, parent_domain_id=parent_domain_id)
+        by_id = {d.id: d for d in siblings}
+        position, seen = 0, set()
+        for did in ordered_ids:
+            d = by_id.get(did)
+            if d is None or d.id in seen:
+                continue
+            d.order_index = position
+            seen.add(d.id)
+            position += 1
+        for d in sorted((s for s in siblings if s.id not in seen), key=lambda s: (s.order_index, s.name)):
+            d.order_index = position
+            position += 1
+        db.commit()
+        return self.list_domains(db, tech_id, parent_domain_id=parent_domain_id)
+
+    def move_domain(self, db: Session, domain: Domain, *, new_parent_domain_id: Optional[UUID]) -> Domain:
+        """Re-parent a domain within the SAME technology (R5). A pure pointer update —
+        the subtree's content and learner data ride along untouched. Guards against
+        D9 (target parent must not hold learning paths) and against cycles (a domain
+        cannot move under itself or a descendant)."""
+        if new_parent_domain_id is not None:
+            if new_parent_domain_id in set(self._domain_subtree_ids(db, domain.id)):
+                raise ValidationError("Cannot move a domain under itself or one of its descendants.")
+            parent = self.get_domain(db, new_parent_domain_id)
+            if parent is None:
+                raise ResourceNotFoundError("Target parent domain not found")
+            if parent.technology_id != domain.technology_id:
+                raise ValidationError("A domain can only move within the same technology.")
+            if self._domain_has_frameworks(db, new_parent_domain_id):
+                raise ValidationError(
+                    "The target domain already holds learning paths; it cannot also contain sub-domains."
+                )
+        domain.parent_domain_id = new_parent_domain_id
+        db.add(domain)
+        db.commit()
+        db.refresh(domain)
+        return domain
 
     # --------------------------- Framework ----------------------------
     def list_frameworks(self, db: Session, tech_id: UUID, *, active_only: bool = False) -> List[Framework]:
@@ -172,6 +423,64 @@ class ContentRepository:
         db.commit()
         db.refresh(obj)
         return obj
+
+    def list_frameworks_for_domain(
+        self, db: Session, domain_id: UUID, *, active_only: bool = False,
+    ) -> List[Framework]:
+        """Learning paths directly under a domain (the domain-scoped replacement for
+        `list_frameworks`, which is technology-scoped)."""
+        q = db.query(Framework).filter(Framework.domain_id == domain_id, Framework.deleted_at.is_(None))
+        if active_only:
+            q = q.filter(Framework.is_active.is_(True))
+        fws = q.all()
+        fws.sort(key=lambda f: (LEARNING_LEVEL_ORDER.get(f.learning_level, 99), f.display_order, f.created_at))
+        return fws
+
+    def create_framework_under_domain(self, db: Session, *, domain: Domain, data: dict) -> Framework:
+        """Create a learning path under a (leaf) domain. Enforces D9 — a domain that
+        already has sub-domains is a branch and cannot also hold learning paths.
+        `technology_id` is still set (denormalized, deprecated) for the expand/switch
+        window; the contract migration drops it. Slug is unique within the domain (R1)."""
+        if self._domain_has_children(db, domain.id):
+            raise ValidationError(
+                "This domain contains sub-domains; it cannot also hold learning paths "
+                "(a domain is a branch or a leaf, not both)."
+            )
+        slug = data.get("slug") or data.get("name")
+        data["slug"] = _unique_slug(db, Framework, slug, filters={"domain_id": domain.id})
+
+        if not data.get("display_order"):
+            level = data.get("learning_level") or LearningLevel.Foundation
+            from sqlalchemy import func
+            max_order = db.query(func.max(Framework.display_order)).filter(
+                Framework.domain_id == domain.id, Framework.learning_level == level,
+            ).scalar()
+            data["display_order"] = (max_order or 0) + 1
+
+        obj = Framework(domain_id=domain.id, technology_id=domain.technology_id, **data)
+        db.add(obj)
+        db.commit()
+        db.refresh(obj)
+        return obj
+
+    def move_framework(self, db: Session, fw: Framework, *, new_domain: Domain) -> Framework:
+        """Re-parent a learning path to another domain (R5). A pure pointer update:
+        lessons, exercises, and learner attempts key off `framework_id`/`exercise_id`
+        and are untouched. Guards D9 (target must not be a branch) and keeps the
+        deprecated `technology_id` in sync while it still exists."""
+        if self._domain_has_children(db, new_domain.id):
+            raise ValidationError(
+                "The target domain contains sub-domains; it cannot also hold learning paths."
+            )
+        fw.domain_id = new_domain.id
+        # Keep the deprecated denormalized column consistent until the contract
+        # migration drops it — otherwise a moved framework would report its old
+        # technology through the transitional column.
+        fw.technology_id = new_domain.technology_id
+        db.add(fw)
+        db.commit()
+        db.refresh(fw)
+        return fw
 
     def update_framework(self, db: Session, fw: Framework, data: dict) -> Framework:
         for key, value in data.items():
@@ -425,6 +734,8 @@ class ContentRepository:
         rows: list[dict] = []
         for tech in db.query(Technology).filter(Technology.deleted_at.isnot(None)).all():
             rows.append({"kind": "technology", "id": tech.id, "name": tech.name, "deleted_at": tech.deleted_at})
+        for dom in db.query(Domain).filter(Domain.deleted_at.isnot(None)).all():
+            rows.append({"kind": "domain", "id": dom.id, "name": dom.name, "deleted_at": dom.deleted_at})
         for fw in db.query(Framework).filter(Framework.deleted_at.isnot(None)).all():
             rows.append({"kind": "framework", "id": fw.id, "name": fw.name, "deleted_at": fw.deleted_at})
         for item in db.query(ContentItem).filter(ContentItem.deleted_at.isnot(None)).all():
@@ -439,8 +750,10 @@ class ContentRepository:
         pass purging an already-cascaded child would just no-op on a missing row).
         Called once at backend startup (no periodic scheduler in this codebase)."""
         cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
-        counts = {"technologies": 0, "frameworks": 0, "content": 0}
+        counts = {"technologies": 0, "domains": 0, "frameworks": 0, "content": 0}
 
+        # Top of the hierarchy first: purging a technology cascades to its domains,
+        # frameworks, and lessons, so lower passes must skip anything already covered.
         expired_techs = db.query(Technology).filter(Technology.deleted_at < cutoff).all()
         expired_tech_ids = {t.id for t in expired_techs}
         for tech in expired_techs:
@@ -448,9 +761,31 @@ class ContentRepository:
             counts["technologies"] += 1
         db.commit()
 
+        # Independently-trashed domains not swept by an expired technology. Purging a
+        # domain cascades to its subtree (child domains -> frameworks -> lessons);
+        # collect each subtree so the framework/content passes skip covered rows.
+        expired_domains = (
+            db.query(Domain)
+            .filter(Domain.deleted_at < cutoff, ~Domain.technology_id.in_(expired_tech_ids))
+            .all()
+        )
+        covered_domain_ids: set = set()
+        for dom in expired_domains:
+            covered_domain_ids.update(self._domain_subtree_ids(db, dom.id))
+        # Only purge subtree roots (a root's cascade removes its descendant domains).
+        purge_roots = [d for d in expired_domains if d.parent_domain_id not in covered_domain_ids]
+        for dom in purge_roots:
+            db.delete(dom)
+            counts["domains"] += 1
+        db.commit()
+
         expired_fws = (
             db.query(Framework)
-            .filter(Framework.deleted_at < cutoff, ~Framework.technology_id.in_(expired_tech_ids))
+            .filter(
+                Framework.deleted_at < cutoff,
+                ~Framework.technology_id.in_(expired_tech_ids),
+                ~Framework.domain_id.in_(covered_domain_ids),
+            )
             .all()
         )
         expired_fw_ids = {f.id for f in expired_fws}
