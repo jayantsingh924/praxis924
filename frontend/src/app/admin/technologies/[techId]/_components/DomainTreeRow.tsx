@@ -56,7 +56,6 @@ export function DomainRow({
   isDropTarget?: boolean
   isInvalidDropTarget?: boolean
 }) {
-  const hasChildren = node.children.length > 0 || frameworkCount > 0
   const isLeaf = frameworkCount > 0
   const isBranch = node.children.length > 0
 
@@ -74,11 +73,13 @@ export function DomainRow({
     >
       {dragHandle}
 
+      {/* Always expandable, including empty domains: expanding one is how the admin
+          sees it is genuinely empty, and it is a valid drop target in C4. Disabling
+          the expander made the "No learning paths yet" state unreachable. */}
       <button
         onClick={() => callbacks.onToggle(node.id)}
-        disabled={!hasChildren}
-        className="shrink-0 p-1 text-on-surface-variant hover:text-primary disabled:opacity-25 disabled:hover:text-on-surface-variant transition-colors"
-        aria-expanded={hasChildren ? expanded : undefined}
+        className="shrink-0 p-1 text-on-surface-variant hover:text-primary transition-colors"
+        aria-expanded={expanded}
         aria-label={expanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
       >
         {expanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}

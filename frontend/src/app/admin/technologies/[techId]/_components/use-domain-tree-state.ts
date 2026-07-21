@@ -11,9 +11,15 @@ const STORAGE_PREFIX = "admin.domainTree.expanded"
 
 const storageKey = (techId: string) => `${STORAGE_PREFIX}.${techId}`
 
-/** Ids of every domain at depth 0 — the default expansion when nothing is stored. */
+/**
+ * Ids of every domain at depth 0 — the default expansion when nothing is stored.
+ *
+ * All of them, not just those with sub-domains: a domain holding only learning paths
+ * has no `children`, so filtering on that rendered a populated domain collapsed while
+ * its emptier siblings sat open, which reads as broken.
+ */
 function topLevelIds(tree: DomainNode[]): string[] {
-  return tree.filter((n) => n.children.length > 0).map((n) => n.id)
+  return tree.map((n) => n.id)
 }
 
 function readStored(techId: string): string[] | null {

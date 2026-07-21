@@ -17,6 +17,16 @@
 **Mobile expectation (answers the D5 sub-question):** responsive ≠ desktop-only. Admin DnD must work on
 **desktop ✓ and tablet ✓**; phone is optional. An iPad must be able to organise content.
 
+**Testing scope — revised mid-phase (2026-07-22).** The initial call was *no frontend test
+framework this phase*. That was reversed for **Playwright specifically**, after C3 could not be
+verified any other way and drag-and-drop (C4) was judged unverifiable without a browser. Vitest and
+unit-level frontend testing remain **out of scope** — this is a browser-regression harness, not
+frontend-infrastructure modernisation. It earned its place immediately: the first run found two real
+C3 defects and one a11y defect that `next build` passed clean (see §8).
+
+Target smoke coverage as the phase proceeds: admin login → domain tree render → expand/collapse
+persistence → create domain → create framework → breadcrumbs → drag-and-drop → learner browse (3b).
+
 **Two additions requested at approval time:**
 
 1. **Tree expansion state persists to `localStorage`, keyed per Technology** — promoted from an §5 open
@@ -251,6 +261,23 @@ per `CLAUDE.md`'s responsive conventions, a desktop-only interaction needs a doc
 | Freeze pressure encourages client-side shims | D2 exists precisely to force that choice into the open |
 
 ---
+
+## 8. What the browser found that the build did not
+
+C1–C3 were committed on `tsc --noEmit` + `next build` + lint, all green. The first Playwright run
+against the live stack found three defects anyway. Recording them because they are the argument for
+the harness existing:
+
+| Defect | Why the build missed it |
+|---|---|
+| **Empty domains could not be expanded.** The expander was disabled when a domain had no children, making the "No learning paths yet" state unreachable — and leaving C4 with a drop target that cannot be opened. | Valid TypeScript, valid JSX. Only observable by clicking. |
+| **A populated domain rendered collapsed.** Default expansion counted sub-domain children only, so `Core` (5 learning paths, no sub-domains) sat closed while its empty siblings sat open. | Logic bug in a pure function; types were fine. |
+| **Icon-only buttons had no accessible name on mobile.** "Expand all" / "Collapse all" / "New domain" hide their label under `sm:`, leaving unlabelled buttons for screen readers on exactly the viewport where guessing is hardest. | Nothing static can see that a hidden `<span>` was the only accessible name. |
+
+A fourth finding is about the app, not this phase: on WebKit, `fill()` before hydration is silently
+reverted when React mounts — the login email field ended up empty while the password field looked
+fine. The harness now writes-and-verifies, but the same window plausibly exists for a real user
+typing fast on mobile Safari. **Not fixed here — logged for follow-up.**
 
 ## 7. What I recommend
 

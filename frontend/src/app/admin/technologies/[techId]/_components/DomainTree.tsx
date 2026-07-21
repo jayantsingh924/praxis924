@@ -100,8 +100,12 @@ export function DomainTree({ techId, tree, frameworksByDomain, callbacks }: Doma
       <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#3a4a40]/30 pb-2">
         <h2 className="text-lg font-bold text-primary tracking-wide uppercase">Domains</h2>
         <div className="flex items-center gap-1 flex-wrap">
+          {/* The labels collapse to icons under `sm`, so each button carries an
+              aria-label too — otherwise these are unnamed icon buttons on a phone,
+              which is exactly where an admin can least afford to guess. */}
           <button
             onClick={expandAll}
+            aria-label="Expand all"
             className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-on-surface-variant hover:text-primary transition-colors"
           >
             <ChevronsUpDown className="w-3.5 h-3.5" />
@@ -109,6 +113,7 @@ export function DomainTree({ techId, tree, frameworksByDomain, callbacks }: Doma
           </button>
           <button
             onClick={collapseAll}
+            aria-label="Collapse all"
             className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-on-surface-variant hover:text-primary transition-colors"
           >
             <ChevronsDownUp className="w-3.5 h-3.5" />
@@ -116,6 +121,7 @@ export function DomainTree({ techId, tree, frameworksByDomain, callbacks }: Doma
           </button>
           <button
             onClick={callbacks.onAddTopLevelDomain}
+            aria-label="New domain"
             className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs text-primary hover:bg-primary/10 transition-colors font-semibold"
           >
             <FolderPlus className="w-3.5 h-3.5" />
