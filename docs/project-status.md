@@ -1,7 +1,17 @@
 # Praxis924 Engineering Status
 
-Last updated: 2026-07-15  
+Last updated: 2026-07-21  
 Companion document: [`architecture/codebase-report.md`](architecture/codebase-report.md)
+
+> **2026-07-21 — V2 baseline migration COMPLETE.** The exercise-identity work
+> (`preserve-exercise-attempts-on-regeneration`, Stages 1–3) shipped and was verified in
+> production, and the one-time content reset to a clean v2 baseline was executed: 154 learner-owned
+> rows and 1,220 curriculum rows deleted, 22 accounts preserved, founding-tester badges granted to
+> the 2 eligible testers. Production is now an **empty, healthy v2 baseline awaiting fresh
+> curriculum generation**. Full timeline, root-cause of the badge defect, and recovery in
+> [`docs/postmortems/2026-07-21-v2-baseline-migration.md`](postmortems/2026-07-21-v2-baseline-migration.md);
+> operational evidence in `openspec/changes/archive/2026-07-21-content-reset-to-v2-baseline/run-log.md`.
+> **Next: generate the v2 curriculum.**
 
 This is the weekly operating document for Praxis924. The architecture report explains how the system works; this file answers the execution questions: what is finished, what is tested, what is production-ready, what is blocked, and what should happen next.
 

@@ -88,6 +88,21 @@ Already **done & verified** this cycle (see the change's `tasks.md` for detail):
 | 5f | **Self-serve account deletion + data export.** | **Medium** | `/privacy` currently documents both as *manual requests* because no endpoint exists. If the manual path gets slow, this becomes a compliance problem, not a nicety. |
 | 5g | **Admin UI for contact messages.** | **Low** | `GET/PATCH /contact/admin/messages` exist; triage is Swagger-only today. Admins are emailed each message, so this is convenience. |
 
+### 5c. Disarm the destructive reset before curriculum generation
+**Origin:** V2 baseline migration, 2026-07-21 ([postmortem](postmortems/2026-07-21-v2-baseline-migration.md)).
+**Status:** Planned — do before or alongside v2 curriculum generation.
+
+`backend/app/scripts/reset_content.py` did its one-time job and its destructive path is still
+runnable. Today that is not an accident risk (four explicit flags, and there is no content to
+delete), but **the moment the v2 curriculum exists, a re-run deletes it.** The change's own spec
+says a destructive reset is permitted "at most once, pre-launch only" — so the guarantee should be
+enforced in code, not left to discipline. Add a permanent kill-switch to the `--execute` path (e.g.
+a hard refusal unless an explicit, deliberately-awkward override is set, or a persisted "already
+performed" marker). **Keep** the `--grant-founding-testers` recovery utility and the script's tests
+and audit value — only the destructive path needs disarming. `send_v2_notification.py` is also a
+spent one-time utility; its ledger lives on the uploads volume, and it can be removed once there is
+no chance of a re-send being wanted.
+
 ### 5b. Streak reminders have never been sent (silently dead scheduled job)
 **Status:** Fixed on the `fix-streak-reminder-scheduler` branch; **not deployed**.
 **Found:** 2026-07-18, reading backend logs during the Stage 2 observation window — not by any alert.
