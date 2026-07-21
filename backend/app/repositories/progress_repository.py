@@ -10,7 +10,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule, SPACED_INTERVALS
-from app.models.content import ContentItem, ContentStatus, Framework, Technology
+from app.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
 from app.services.exercise_revisions import current_revision_id
 
 logger = logging.getLogger("Praxis924.Progress")
@@ -233,7 +233,8 @@ class ProgressRepository:
                 func.count(LessonProgress.id).filter(LessonProgress.completed.is_(True)),
             )
             .join(ContentItem, ContentItem.framework_id == Framework.id)
-            .join(Technology, Framework.technology_id == Technology.id)
+            .join(Domain, Framework.domain_id == Domain.id)
+            .join(Technology, Domain.technology_id == Technology.id)
             .outerjoin(
                 LessonProgress,
                 (LessonProgress.lesson_id == ContentItem.id) & (LessonProgress.user_id == user_id),

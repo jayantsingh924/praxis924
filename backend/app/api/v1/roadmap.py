@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.api.deps import get_current_user
 from app.models.user import User
-from app.models.content import Technology, Framework, ContentItem, ContentStatus
+from app.models.content import Technology, Domain, Framework, ContentItem, ContentStatus
 from app.models.progress import LessonProgress
 from app.services.llm_service import llm_service
 from app.repositories.content_repository import LEARNING_LEVEL_ORDER
@@ -160,7 +160,8 @@ def _published_lessons_for_track(db: Session, track_slug: str) -> list[ContentIt
     rows = (
         db.query(ContentItem, Framework)
         .join(Framework, ContentItem.framework_id == Framework.id)
-        .join(Technology, Framework.technology_id == Technology.id)
+        .join(Domain, Framework.domain_id == Domain.id)
+        .join(Technology, Domain.technology_id == Technology.id)
         .filter(Technology.slug == track_slug)
         .filter(ContentItem.status == ContentStatus.published)
         .filter(ContentItem.deleted_at.is_(None), Framework.deleted_at.is_(None))

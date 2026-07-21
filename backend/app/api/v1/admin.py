@@ -172,7 +172,7 @@ def optimize_pool_lessons(
                     continue
                 try:
                     fw = content_repository.get_framework(_db, item.framework_id)
-                    tech = content_repository.get_technology(_db, fw.technology_id) if fw else None
+                    tech = fw.domain.technology if fw and fw.domain else None
                     optimized = llm_service.optimize_content(
                         item.raw_content,
                         technology=tech.name if tech else "",
@@ -393,7 +393,7 @@ def generate_framework_metadata(
     fw = content_repository.get_framework(db, fw_id)
     if not fw:
         raise ResourceNotFoundError("Framework not found")
-    tech = content_repository.get_technology(db, fw.technology_id)
+    tech = fw.domain.technology if fw.domain else None
     draft = llm_service.generate_framework_metadata(
         goal=payload.goal,
         technology=tech.name if tech else "",
@@ -951,7 +951,7 @@ def optimize_content(content_id: UUID, db: Session = Depends(get_db), _: User = 
         raise ValidationError("This content item has no raw content to optimize")
 
     fw = content_repository.get_framework(db, item.framework_id)
-    tech = content_repository.get_technology(db, fw.technology_id) if fw else None
+    tech = fw.domain.technology if fw and fw.domain else None
     optimized = llm_service.optimize_content(
         item.raw_content,
         technology=tech.name if tech else "",
