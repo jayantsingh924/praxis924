@@ -1,5 +1,9 @@
 # Praxis924 Project Architecture & Status Report
 
+> ⚠️ **Point-in-time report; catalog hierarchy superseded (2026-07-21).** The catalog is
+> now Technology → **Domain** → Framework; `Framework.technology_id` was removed. See
+> [`content-v2.md`](content-v2.md) + [ADR 0011](../decisions/0011-content-v2-domain-hierarchy.md).
+
 This document is a codebase-grounded architecture and status report for Praxis924. It was produced by inspecting the repository structure, backend FastAPI modules, SQLAlchemy models, service layer, AI pipeline, frontend Next.js routes/services, Docker/infra files, docs, migrations, and tests.
 
 ## 1. Executive Summary

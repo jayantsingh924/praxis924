@@ -1,5 +1,11 @@
 # Architecture Design Document - Praxis924
 
+> ⚠️ **Catalog hierarchy superseded (2026-07-21).** The content catalog is now
+> Technology → **Domain** → Framework → Lesson → Exercise; `Framework.technology_id`
+> was removed. Source of truth: [`content-v2.md`](content-v2.md) +
+> [ADR 0011](../decisions/0011-content-v2-domain-hierarchy.md). Technology → Framework
+> mentions below are V1 history.
+
 This document presents the high-level design, component boundaries, sequence flows, and deployment configurations of the Praxis924 platform.
 
 ## Current Implementation Snapshot
