@@ -313,3 +313,54 @@ all of it from scratch:
 5. Reset — only on explicit approval.
 
 A backup or a row count from two days earlier is evidence about a database that no longer exists.
+
+---
+
+## Reset executed — 2026-07-21 03:56 UTC
+
+Operator: Jayant Singh. Explicit GO after: fresh backup (restore-verified, off-box,
+checksummed), fresh dry run, app confirmed idle (0 activity since the notice), reply
+round-trip verified. Single transaction, committed.
+
+| | |
+|---|---|
+| Learner-owned rows deleted | 154 |
+| Curriculum rows deleted | 1,220 |
+| Accounts preserved | 22 users + 95 sessions + 30 taxonomy |
+| Content after | 0 lessons / 0 exercises / 0 attempts / 0 progress |
+| App health after | ✅ containers healthy, schema head `c9f6a3b5d8e2`, public surfaces 200 |
+| Rollback source | `pre-reset-20260721T034911Z.dump` (off-box, sha256 `796429a5…`) |
+
+## ⚠️ Post-reset verification FAILED, then recovered
+
+**The reset ran with a real defect: the founding-tester badge was never granted.** The script
+deleted `user_achievements` and printed "the founding-tester badge granted directly" — but that
+line was a `print`, not a grant. Post-reset `user_achievements` was empty, so the two testers had
+no badge, contradicting the email that told them one was waiting. Caught by post-reset
+verification (this is why the verification is not optional); execution stopped before any further
+step, per the operator's standing instruction.
+
+Root cause: tasks 2.11 (catalog entry) and 2.13 (the actual grant) were never implemented — the
+reconciliation text described behaviour the code did not perform. Exactly the aspirational-comment
+failure class this change repeatedly guarded against elsewhere.
+
+**Recovery (not a rollback — no data was lost, only a grant was missing):**
+
+1. Added `founding_tester` to `ACHIEVEMENT_CATALOG`; pinned by test that `evaluate_thresholds`
+   never emits it (granted, never earned).
+2. Implemented the real grant in the reset flow, inside the transaction, with a self-check that
+   rolls back the entire reset if the grant count ≠ eligible count. So this specific failure can
+   no longer complete silently.
+3. Added `--grant-founding-testers EMAIL...`: idempotent, self-verifying, grant-only. Needed
+   because the reset already ran and post-reset the eligible set cannot be re-derived
+   (`lesson_progress` is gone) — the recorded emails are passed explicitly.
+4. 10 new tests; full suite 369 green. Deployed.
+5. Granted to `khushirai8110@` and `raibhumika9415@`.
+
+**Verified two ways:**
+- DB: exactly 2 `founding_tester` rows, timestamped 2026-07-21 04:32 UTC.
+- The API the frontend reads (`list_achievements`, which runs `sync_achievements` first): both
+  users show **Founding Tester → unlocked: True**. This also proves the badge survives sync — it
+  is add-only for keys not in `evaluate_thresholds`, so a manual grant is never stripped.
+
+**Status: RECOVERED.** Reset succeeded, no data lost, both promised badges now held and visible.
