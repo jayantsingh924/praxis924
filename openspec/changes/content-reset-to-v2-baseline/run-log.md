@@ -275,3 +275,41 @@ delivered, so no one later has to reconcile "the code says no-reply but the emai
 
 The reset script's own SMTP-not-configured guard remains the backstop: if this value is ever
 blanked, the sender refuses rather than logging-and-claiming-success.
+
+---
+
+## Notification sent — 2026-07-21 (gate 7 closed)
+
+Bulk notice sent via `app.scripts.send_v2_notification --execute`. **19/19 delivered, 0 failed.**
+
+| | |
+|---|---|
+| Total accounts | 22 |
+| Human recipients | 19 |
+| Skipped system/test | 3 (`admin@practiceai.com`, `ws-e2e-*@example.com`) |
+| Variant A | 17 |
+| Variant B | 2 (`khushirai8110@`, `raibhumika9415@`) |
+| Successful | 19 |
+| Failed | 0 |
+| Ledger | `/app/uploads/v2_notification_sent.json` — 19 recorded; a re-run reports `pending: 0` |
+
+Deliverability was verified before the send (inbox landing, DKIM/SPF aligned to praxis924.com,
+TLS, correct From/Reply-To, and a completed reply round-trip proving `jayantsingh@praxis924.com`
+is a real receiving mailbox, not just a send-as alias).
+
+**48-hour notice runs to 2026-07-22 ~06:00 UTC / 11:30 IST** — the proposed maintenance window.
+
+### Every gate 1-7 is now closed — EXCEPT the numbers are stale on purpose
+
+Backup, restore, eligibility snapshot, dry run and impact counts were all measured on 2026-07-20.
+Production has been used since (the notification test sends alone touched nothing, but the app is
+live). **None of that evidence may be reused on the day.** The maintenance-day sequence re-runs
+all of it from scratch:
+
+1. Fresh `pg_dump`, restore-verified, copied off-box, checksummed.
+2. Fresh eligibility snapshot (before any deletion).
+3. Fresh dry run — the impact counts an operator approves must be measured that day.
+4. Final Go/No-Go.
+5. Reset — only on explicit approval.
+
+A backup or a row count from two days earlier is evidence about a database that no longer exists.
