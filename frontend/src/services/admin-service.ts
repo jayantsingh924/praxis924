@@ -15,10 +15,92 @@ export interface Technology {
   created_at: string
 }
 
-// Represents a Learning Path under a Technology
-export interface Framework {
+// One of DOMAIN_KINDS (backend `models/content.py`) — a validated string, not a PG enum.
+export type DomainKind = "core" | "specialization" | "framework" | "library" | "tool"
+
+// The Domain level between Technology and Framework (V2, ADR-0011).
+// Self-referencing tree: `parent_domain_id === null` means a top-level domain.
+// `technology_id` is denormalized on every node and is safe to rely on — a domain
+// never changes technology. Business identity is the slug path, never the UUID.
+export interface Domain {
   id: string
   technology_id: string
+  parent_domain_id: string | null
+  name: string
+  slug: string
+  kind: DomainKind
+  description?: string | null
+  icon?: string | null
+  order_index: number
+  is_active: boolean
+  created_at: string
+}
+
+// A Domain with its children resolved, for the admin tree view.
+// A domain is a *branch* or a *leaf*, never both (backend D9): a domain that holds
+// learning paths cannot take sub-domains, and vice versa. `depth` is 0-based.
+export interface DomainNode extends Domain {
+  children: DomainNode[]
+  depth: number
+}
+
+/**
+ * Rebuild the domain tree from the flat `/domains/all` response.
+ *
+ * The backend returns every domain of a technology flat, so the client assembles
+ * the tree. Siblings are ordered by `order_index` then `name`, matching the
+ * reorder endpoint's contract. Orphans (a parent missing from the payload) are
+ * promoted to top level rather than silently dropped — losing a subtree would
+ * hide content from admins with no visible error.
+ */
+export function buildDomainTree(domains: Domain[]): DomainNode[] {
+  const byId = new Map<string, DomainNode>()
+  const nodes: DomainNode[] = domains.map((d) => ({ ...d, children: [], depth: 0 }))
+  for (const n of nodes) byId.set(n.id, n)
+
+  const roots: DomainNode[] = []
+  for (const node of nodes) {
+    const parent = node.parent_domain_id ? byId.get(node.parent_domain_id) : undefined
+    if (parent) parent.children.push(node)
+    else roots.push(node)
+  }
+
+  const sortSiblings = (nodes: DomainNode[], depth: number) => {
+    nodes.sort((a, b) => a.order_index - b.order_index || a.name.localeCompare(b.name))
+    for (const n of nodes) {
+      n.depth = depth
+      sortSiblings(n.children, depth + 1)
+    }
+  }
+  sortSiblings(roots, 0)
+  return roots
+}
+
+/** Ancestor chain for a domain, root-first — the basis of breadcrumbs (C5). */
+export function domainPath(domains: Domain[], domainId: string): Domain[] {
+  const byId = new Map(domains.map((d) => [d.id, d]))
+  const path: Domain[] = []
+  const seen = new Set<string>()
+  let cur = byId.get(domainId)
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id)          // cycles are impossible per the backend, but never hang the UI on bad data
+    path.unshift(cur)
+    cur = cur.parent_domain_id ? byId.get(cur.parent_domain_id) : undefined
+  }
+  return path
+}
+
+// Represents a Learning Path under a Domain.
+// NB `technology_id` is NOT a column any more — the contract migration dropped it.
+// It is a *derived* field the backend populates via `FrameworkOut.from_framework()`,
+// alongside `domain_name` / `technology_name`. Treat all three as possibly absent and
+// prefer `domain_id` for anything structural.
+export interface Framework {
+  id: string
+  domain_id: string | null
+  technology_id?: string | null
+  domain_name?: string | null
+  technology_name?: string | null
   name: string
   slug: string
   description?: string | null
@@ -307,6 +389,52 @@ export const adminService = {
     apiClient.patch(`/admin/technologies/${id}`, payload).then((r) => r.data),
   deleteTechnology: (id: string): Promise<void> =>
     apiClient.delete(`/admin/technologies/${id}`).then(() => undefined),
+
+  // ---------------- Domains (V2, ADR-0011) ----------------
+  // Top-level domains of a technology, or the children of `parentDomainId`.
+  listDomains: (techId: string, parentDomainId?: string): Promise<Domain[]> =>
+    apiClient
+      .get(`/admin/technologies/${techId}/domains`, {
+        params: parentDomainId ? { parent_domain_id: parentDomainId } : undefined,
+      })
+      .then((r) => r.data),
+  // Every domain of a technology, flat — feed to `buildDomainTree` for the tree view.
+  listAllDomains: (techId: string): Promise<Domain[]> =>
+    apiClient.get(`/admin/technologies/${techId}/domains/all`).then((r) => r.data),
+  getDomain: (domainId: string): Promise<Domain> =>
+    apiClient.get(`/admin/domains/${domainId}`).then((r) => r.data),
+  listDomainChildren: (domainId: string): Promise<Domain[]> =>
+    apiClient.get(`/admin/domains/${domainId}/children`).then((r) => r.data),
+  // Top-level domain (or pass parent_domain_id in the payload to nest).
+  createDomain: (techId: string, payload: Partial<Domain>): Promise<Domain> =>
+    apiClient.post(`/admin/technologies/${techId}/domains`, payload).then((r) => r.data),
+  // Sub-domain under an existing parent. Rejected by the backend if the parent
+  // already holds learning paths (branch-or-leaf, D9).
+  createSubdomain: (parentDomainId: string, payload: Partial<Domain>): Promise<Domain> =>
+    apiClient.post(`/admin/domains/${parentDomainId}/domains`, payload).then((r) => r.data),
+  updateDomain: (domainId: string, payload: Partial<Domain>): Promise<Domain> =>
+    apiClient.patch(`/admin/domains/${domainId}`, payload).then((r) => r.data),
+  deleteDomain: (domainId: string): Promise<void> =>
+    apiClient.delete(`/admin/domains/${domainId}`).then(() => undefined),
+  // Re-parent within the same technology. `null` promotes the domain to top level.
+  moveDomain: (domainId: string, newParentDomainId: string | null): Promise<Domain> =>
+    apiClient
+      .post(`/admin/domains/${domainId}/move`, { new_parent_domain_id: newParentDomainId })
+      .then((r) => r.data),
+  // Reorder siblings. `parentDomainId` scopes the sibling set; omit for top level.
+  reorderDomains: (techId: string, order: string[], parentDomainId?: string | null): Promise<Domain[]> =>
+    apiClient
+      .patch(`/admin/technologies/${techId}/domains/reorder`, {
+        order,
+        parent_domain_id: parentDomainId ?? null,
+      })
+      .then((r) => r.data),
+  listFrameworksInDomain: (domainId: string): Promise<Framework[]> =>
+    apiClient.get(`/admin/domains/${domainId}/frameworks`).then((r) => r.data),
+  createFrameworkInDomain: (domainId: string, payload: Partial<Framework>): Promise<Framework> =>
+    apiClient.post(`/admin/domains/${domainId}/frameworks`, payload).then((r) => r.data),
+  moveFramework: (fwId: string, newDomainId: string): Promise<Framework> =>
+    apiClient.post(`/admin/frameworks/${fwId}/move`, { new_domain_id: newDomainId }).then((r) => r.data),
 
   // ---------------- Frameworks ----------------
   listFrameworks: (techId: string): Promise<Framework[]> =>
