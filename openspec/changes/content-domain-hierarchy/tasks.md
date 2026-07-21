@@ -10,7 +10,14 @@ migration artifact, not permanent; R4 domains are evergreen (no trend/brand name
 preserves all learner data (acceptance test); R6 small independently-buildable commits, in order
 (model → migration → repo → API → schemas → tests → frontend).
 
-## ▶ Current state — 2026-07-21 (backend core done & green; remaining = read-path SWITCH + gated CONTRACT)
+## ✅ Current state — 2026-07-21 (backend V2 FROZEN; zero technology_id refs; frontend = Phase 3)
+
+Backend V2 is complete: the contract migration dropped `Framework.technology_id`, a CI guard
+enforces zero references, and `docs/architecture/content-v2.md` records the frozen truth. Tagged
+`v2-content-architecture`. Next: Phase 3 frontend, then Mentor Engine Phase 0 — both on this frozen
+foundation. Full history below.
+
+
 
 Phase 2 core backend is complete and green. Commits on `feat/content-domain-hierarchy`:
 - Phase 1 design **approved** (`0f07c49`); expand/contract split refinement (`41bbded`).
@@ -99,10 +106,12 @@ so no intermediate commit leaves the app un-buildable. Commit order below.
       re-upgrade). **ALL CHECKS PASSED**: Core backfilled, frameworks repointed, `technology_id`
       nullable, lesson survived, downgrade reversed cleanly, re-upgrade idempotent. Prod DB never
       touched. Remaining for later: a run against a **restored copy of prod** + a formal drift check.
-- [ ] 2.10 **(commit 7 — CONTRACT, gated)** Only after 2.5–2.9 switch all code to `domain_id`:
-      CI/grep proves **zero `Framework.technology_id` references** remain (contract precondition,
-      design §3.2a); then contract Alembic migration drops `frameworks.technology_id` +
-      `uq_framework_tech_slug`, remove the model column + `Technology.frameworks`. Test up+downgrade.
+- [x] 2.10 **(commits 7–10 — SWITCH callers + CONTRACT, done)** All callers switched off
+      `Framework.technology_id` (commit 7 repository shims, 8 AI/Lucy, 9 pool), then the contract
+      migration `e2b3c4d5f6a7` dropped `frameworks.technology_id` + `uq_framework_tech_slug`, set
+      `domain_id` NOT NULL, removed the model column + `Technology.frameworks` + write-syncs.
+      CI guard `test_no_framework_technology_id_references.py` enforces zero references. Verified
+      up→down→up on scratch Postgres. **⇒ backend V2 architecture frozen.**
 - [x] 2.5 **(commit 3, `6c42d94`)** Repository: Domain CRUD incl. sub-domain create/list + the D9
       branch-XOR-leaf guard; `create_framework_under_domain` / `list_frameworks_for_domain`;
       `move_domain` / `move_framework` (R5); tree-correct `soft_delete_domain`/`restore_domain` +
