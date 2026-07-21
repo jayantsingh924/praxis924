@@ -29,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from app.models.content import (
     ContentStatus, GenerationStatus, LessonLevel, SectionType, ExerciseType,
-    Framework, LessonSection, Exercise,
+    Domain, Framework, LessonSection, Exercise,
 )
 # Ensure the `users` table is registered on Base.metadata so content_items' FK
 # (created_by -> users.id) resolves when import runs outside the full app (e.g. CLI).
@@ -324,9 +324,14 @@ def _read_json(path: str) -> dict:
 
 
 def _framework_by_slug(db: Session, tech_id, slug: str):
+    # Resolve a framework by slug within a technology via the Domain tier
+    # (Framework.domain_id -> Domain.technology_id), not the deprecated
+    # Framework.technology_id. Pool imports place frameworks in the technology's
+    # 'Core' domain (create_framework routes there), so a slug is unique per import.
     return (
         db.query(Framework)
-        .filter(Framework.technology_id == tech_id, Framework.slug == slug)
+        .join(Domain, Framework.domain_id == Domain.id)
+        .filter(Domain.technology_id == tech_id, Framework.slug == slug)
         .first()
     )
 
