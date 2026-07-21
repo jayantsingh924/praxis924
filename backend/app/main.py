@@ -26,7 +26,7 @@ from app.core.database import Base, engine, SessionLocal
 from app.models.user import User
 from app.models.chat import ChatSession, ChatMessage
 from app.models.content import (
-    Technology, Framework, ContentItem, LessonSection, Exercise, ExerciseRevision,
+    Technology, Domain, Framework, ContentItem, LessonSection, Exercise, ExerciseRevision,
     DataSource, ContentChunk,
     GenerationRun, LessonReviewRun, TaxonomyEntry,  # noqa: F401 - create_all needs these
 )

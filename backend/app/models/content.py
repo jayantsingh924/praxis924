@@ -1,4 +1,4 @@
-# Praxis924 — learning content models (Technology -> Framework -> ContentItem).
+# Praxis924 — learning content models (Technology -> Domain -> Framework -> ContentItem).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 import uuid
@@ -84,6 +84,13 @@ class ExerciseType(str, enum.Enum):
     calculation = "calculation"
 
 
+# Valid Domain.kind values — a validated string, NOT a native PG enum (design D11),
+# aligned with the enums->strings direction in openspec/changes/standardize-db-schema.
+# "core" is the migration-backfill kind; "specialization" is the default for a
+# newly-created domain. The rest describe leaf domains that group like paths.
+DOMAIN_KINDS = ("core", "specialization", "framework", "library", "tool")
+
+
 class Technology(Base):
     """Top-level technology, e.g. Python, JavaScript, Go."""
     __tablename__ = "technologies"
@@ -101,12 +108,91 @@ class Technology(Base):
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
+    # A technology directly owns Domains; Frameworks now hang off a Domain, not the
+    # Technology (design §2). `frameworks` stays as a transitional convenience
+    # relationship until the re-parent migration lands in the next commit.
+    domains = relationship(
+        "Domain",
+        back_populates="technology",
+        cascade="all, delete-orphan",
+        order_by="Domain.order_index",
+    )
     frameworks = relationship(
         "Framework",
         back_populates="technology",
         cascade="all, delete-orphan",
         order_by="Framework.order_index",
     )
+
+
+class Domain(Base):
+    """A specialization inside a technology (e.g. 'Web Development', 'Data Science'),
+    sitting between Technology and Framework (design §2.1).
+
+    **Self-referencing tree.** `parent_domain_id` NULL = a top-level domain under the
+    technology; set = a sub-domain, so domains nest arbitrarily deep without a future
+    (V3) migration — the schema is future-proof now even though generation/UI only use
+    one level today (design D10, §11.1).
+
+    **`technology_id` is denormalized on every node, and that is safe here.** A domain's
+    technology is immutable (a domain is never moved across technologies — you delete and
+    recreate), and "all domains for technology X" is a hot query that must not walk
+    parent->parent to the root each time. Contrast Framework, which drops its
+    `technology_id` precisely because a framework CAN be moved between domains and a
+    denormalized copy would drift (design D1, §2.4). A service-layer check keeps a child's
+    `technology_id` equal to its parent's.
+
+    **Invariant D9 (service-enforced, not schema):** a domain holds sub-domains XOR
+    learning paths, never both — it is a *branch* or a *leaf* (design §2.1a).
+
+    `slug` is unique among siblings only; `kind` is a validated string (DOMAIN_KINDS),
+    not a PG enum (design D11). Business identity is the slug path, never the UUID (R1).
+    """
+    __tablename__ = "domains"
+    __table_args__ = (
+        # Slug unique among siblings: the same slug may exist under different parents /
+        # technologies. NULL parent_domain_id (top-level) participates like any value on
+        # Postgres because all three columns are non-null there except the parent, and a
+        # technology has at most one top-level domain per slug in practice; the service
+        # layer also guards this on create.
+        UniqueConstraint("technology_id", "parent_domain_id", "slug", name="uq_domain_parent_slug"),
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    technology_id = Column(
+        UUID(as_uuid=True), ForeignKey("technologies.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    parent_domain_id = Column(
+        UUID(as_uuid=True), ForeignKey("domains.id", ondelete="CASCADE"),
+        nullable=True, index=True,
+    )
+    name = Column(String(120), nullable=False)
+    slug = Column(String(120), nullable=False, index=True)
+    # One of DOMAIN_KINDS. Validated in the schema/service layer. server_default set
+    # alongside the Python default so create_all and the migration build the same
+    # column (the divergence that shipped on 2026-07-19; see ExerciseRevision.hash_version).
+    kind = Column(String(20), nullable=False, default="specialization", server_default="specialization")
+    description = Column(Text, nullable=True)
+    icon = Column(String(255), nullable=True)
+    order_index = Column(Integer, nullable=False, default=0)
+    is_active = Column(Boolean, nullable=False, default=True)
+    # Soft-delete: NULL = live. See Technology.deleted_at for the full contract.
+    deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
+
+    technology = relationship("Technology", back_populates="domains")
+    parent = relationship("Domain", remote_side=[id], back_populates="children")
+    children = relationship(
+        "Domain",
+        back_populates="parent",
+        cascade="all, delete-orphan",
+        order_by="Domain.order_index",
+    )
+    # Domain.frameworks (the leaf-side relationship) is added with the Framework
+    # re-parent in the next commit, together with its migration — keeping this commit
+    # a purely additive new table that create_all can stand up on its own.
 
 
 class Framework(Base):
