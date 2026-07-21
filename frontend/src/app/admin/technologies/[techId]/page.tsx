@@ -7,8 +7,13 @@
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { Plus, ChevronRight, ArrowLeft, Library, Edit, Trash2, X, ArrowUp, ArrowDown, Move } from "lucide-react"
-import { adminService, extractError, Framework, Technology, CurriculumPathDraft } from "../../../../services/admin-service"
+import { Plus, ArrowLeft, Edit, Trash2, X, ArrowUp, ArrowDown, Move } from "lucide-react"
+import {
+  adminService, extractError, buildDomainTree,
+  Framework, Technology, CurriculumPathDraft, Domain, DomainNode,
+} from "../../../../services/admin-service"
+import { Modal } from "../../../../components/ui/modal"
+import { DomainTree, groupFrameworksByDomain, orphanFrameworks } from "./_components/DomainTree"
 
 type LearningLevel = "Foundation" | "Intermediate" | "Professional"
 type Difficulty = "Beginner" | "Intermediate" | "Advanced"
@@ -50,8 +55,18 @@ export default function AdminFrameworksPage() {
 
   const [tech, setTech] = useState<Technology | null>(null)
   const [items, setItems] = useState<Framework[]>([])
+  const [domains, setDomains] = useState<Domain[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Domain create/edit/delete (V2 tree). `domainParent` null = a new top-level domain.
+  const [domainForm, setDomainForm] = useState<
+    { mode: "create"; parent: DomainNode | null } | { mode: "edit"; domain: Domain } | null
+  >(null)
+  const [domainName, setDomainName] = useState("")
+  const [domainKind, setDomainKind] = useState("specialization")
+  const [savingDomain, setSavingDomain] = useState(false)
+  const [deletingDomain, setDeletingDomain] = useState<Domain | null>(null)
 
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
@@ -109,12 +124,14 @@ export default function AdminFrameworksPage() {
   const load = async () => {
     setLoading(true)
     try {
-      const [t, fws] = await Promise.all([
+      const [t, fws, doms] = await Promise.all([
         adminService.getTechnology(techId),
         adminService.listFrameworks(techId),
+        adminService.listAllDomains(techId),
       ])
       setTech(t)
       setItems(fws)
+      setDomains(doms)
       setError(null)
     } catch (err) {
       setError(extractError(err, "Failed to load learning paths"))
@@ -431,7 +448,58 @@ export default function AdminFrameworksPage() {
     handleConfirmCurriculum()
   }
 
-  const levels = ["Foundation", "Intermediate", "Professional"] as const
+  // ---------------- Domain tree (V2) ----------------
+  const domainTree = buildDomainTree(domains)
+  const frameworksByDomain = groupFrameworksByDomain(items)
+  // Frameworks whose domain is missing from the payload. Should be empty; shown
+  // rather than dropped, because silently hiding content is worse than a warning.
+  const orphans = orphanFrameworks(items, domains)
+
+  const openCreateDomain = (parent: DomainNode | null) => {
+    setDomainName("")
+    setDomainKind(parent ? "specialization" : "core")
+    setDomainForm({ mode: "create", parent })
+  }
+
+  const openEditDomain = (domain: Domain) => {
+    setDomainName(domain.name)
+    setDomainKind(domain.kind)
+    setDomainForm({ mode: "edit", domain })
+  }
+
+  const handleSaveDomain = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!domainForm || !domainName.trim()) return
+    setSavingDomain(true)
+    try {
+      const payload = { name: domainName.trim(), kind: domainKind as Domain["kind"] }
+      if (domainForm.mode === "edit") {
+        await adminService.updateDomain(domainForm.domain.id, payload)
+      } else if (domainForm.parent) {
+        await adminService.createSubdomain(domainForm.parent.id, payload)
+      } else {
+        await adminService.createDomain(techId, payload)
+      }
+      setDomainForm(null)
+      await load()
+    } catch (err) {
+      setError(extractError(err, "Failed to save domain"))
+    } finally {
+      setSavingDomain(false)
+    }
+  }
+
+  const handleDeleteDomain = async () => {
+    if (!deletingDomain) return
+    try {
+      await adminService.deleteDomain(deletingDomain.id)
+      setDeletingDomain(null)
+      await load()
+    } catch (err) {
+      setError(extractError(err, "Failed to delete domain"))
+      setDeletingDomain(null)
+    }
+  }
 
   return (
     <div className="space-y-8">
@@ -490,6 +558,7 @@ export default function AdminFrameworksPage() {
 
       <form
         onSubmit={handleCreate}
+        id="create-learning-path"
         className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 space-y-3"
       >
         <div className="flex flex-col md:flex-row gap-3 md:items-start">
@@ -608,89 +677,137 @@ export default function AdminFrameworksPage() {
 
       {loading ? (
         <p className="text-on-surface-variant text-sm">Loading…</p>
-      ) : items.length === 0 ? (
-        <div className="text-center py-16 text-on-surface-variant">
-          <Library className="w-10 h-10 mx-auto mb-3 opacity-50" />
-          <p>No learning paths yet.</p>
-          <p className="text-sm mt-1">Start building your learning roadmap by creating your first learning path.</p>
-        </div>
       ) : (
-        <div className="space-y-10">
-          {levels.map((lvl) => {
-            const groupItems = items.filter((item) => item.learning_level === lvl)
-            if (groupItems.length === 0) return null
+        <>
+          <DomainTree
+            techId={techId}
+            tree={domainTree}
+            frameworksByDomain={frameworksByDomain}
+            callbacks={{
+              onAddTopLevelDomain: () => openCreateDomain(null),
+              onAddSubdomain: (parent) => openCreateDomain(parent),
+              onAddFramework: (domain) => {
+                // C6 replaces this with a domain-scoped create form. Until then the
+                // existing technology-scoped form below still creates into Core.
+                setName("")
+                document.getElementById("create-learning-path")?.scrollIntoView({ behavior: "smooth" })
+                void domain
+              },
+              onEditDomain: openEditDomain,
+              onDeleteDomain: setDeletingDomain,
+              onOpenFramework: (fw) => router.push(`/admin/frameworks/${fw.id}`),
+              onEditFramework: handleStartEditFw,
+              onDeleteFramework: setDeletingFw,
+            }}
+          />
 
-            return (
-              <div key={lvl} className="space-y-4">
-                <div className="flex items-center justify-between border-b border-[#3a4a40]/30 pb-2">
-                  <h2 className="text-lg font-bold text-primary tracking-wide uppercase">{lvl}</h2>
-                  <span className="text-xs text-on-surface-variant">
-                    {groupItems.length} {groupItems.length === 1 ? "path" : "paths"}
-                  </span>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {groupItems.map((f) => (
-                    <button
-                      key={f.id}
-                      onClick={() => router.push(`/admin/frameworks/${f.id}`)}
-                      className="text-left bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 hover:border-primary/40 hover:bg-[#1d2a23] transition-all group"
-                    >
-                      <div className="flex items-center justify-between">
-                        <h3 className="font-bold text-on-surface flex items-center gap-1.5">
-                          {f.icon && <span>{f.icon}</span>}
-                          {f.name}
-                        </h3>
-                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            onClick={() => handleStartEditFw(f)}
-                            className="p-1 text-on-surface-variant hover:text-primary transition-colors"
-                            title="Edit Learning Path"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => setDeletingFw(f)}
-                            className="p-1 text-on-surface-variant hover:text-red-400 transition-colors"
-                            title="Delete Learning Path"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                          <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors ml-1" />
-                        </div>
-                      </div>
-                      <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">
-                        {f.description || "No description"}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 mt-3">
-                        <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
-                          {f.slug}
-                        </span>
-                        <span className="text-[10px] font-mono text-primary bg-[#0f1714] px-2 py-0.5 rounded">
-                          Order: {f.display_order}
-                        </span>
-                        {f.estimated_duration && (
-                          <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
-                            {f.estimated_duration}
-                          </span>
-                        )}
-                        {f.difficulty && (
-                          <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
-                            {f.difficulty}
-                          </span>
-                        )}
-                        {f.path_type && (
-                          <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
-                            {PATH_TYPE_LABELS[f.path_type]}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                </div>
+          {orphans.length > 0 && (
+            <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 p-3 text-sm text-amber-300">
+              <p className="font-semibold">
+                {orphans.length} learning path{orphans.length === 1 ? "" : "s"} not shown in the tree
+              </p>
+              <p className="text-xs mt-1 opacity-80">
+                Their domain is missing or was not returned. They are listed here rather than
+                hidden — open one to reassign it.
+              </p>
+              <div className="flex flex-wrap gap-2 mt-2">
+                {orphans.map((fw) => (
+                  <button
+                    key={fw.id}
+                    onClick={() => router.push(`/admin/frameworks/${fw.id}`)}
+                    className="text-xs font-mono bg-[#0f1714] px-2 py-1 rounded hover:text-primary transition-colors"
+                  >
+                    {fw.name}
+                  </button>
+                ))}
               </div>
-            )
-          })}
-        </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {domainForm && (
+        <Modal
+          onClose={() => setDomainForm(null)}
+          title={
+            domainForm.mode === "edit"
+              ? "Edit domain"
+              : domainForm.parent
+                ? `New sub-domain in ${domainForm.parent.name}`
+                : "New top-level domain"
+          }
+        >
+          <form onSubmit={handleSaveDomain} className="space-y-4">
+            <div>
+              <label className="block text-sm text-on-surface-variant mb-1">Name</label>
+              <input
+                value={domainName}
+                onChange={(e) => setDomainName(e.target.value)}
+                autoFocus
+                required
+                placeholder="e.g. Web Development"
+                className="w-full bg-[#0f1714] border border-[#3a4a40]/40 rounded-lg px-3 py-2 text-sm text-on-surface focus:border-primary/60 outline-none"
+              />
+              <p className="text-xs text-on-surface-variant mt-1">
+                The slug is generated from the name and is the domain&apos;s business identity.
+              </p>
+            </div>
+            <div>
+              <label className="block text-sm text-on-surface-variant mb-1">Kind</label>
+              <select
+                value={domainKind}
+                onChange={(e) => setDomainKind(e.target.value)}
+                className="w-full bg-[#0f1714] border border-[#3a4a40]/40 rounded-lg px-3 py-2 text-sm text-on-surface focus:border-primary/60 outline-none"
+              >
+                {["core", "specialization", "framework", "library", "tool"].map((k) => (
+                  <option key={k} value={k}>{k}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDomainForm(null)}
+                className="px-4 py-2 rounded-lg text-sm text-on-surface-variant hover:text-on-surface transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingDomain || !domainName.trim()}
+                className="px-4 py-2 rounded-lg bg-primary/15 text-primary text-sm font-semibold hover:bg-primary/25 disabled:opacity-40 transition-colors"
+              >
+                {savingDomain ? "Saving…" : domainForm.mode === "edit" ? "Save" : "Create"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {deletingDomain && (
+        <Modal onClose={() => setDeletingDomain(null)} title="Delete domain">
+          <p className="text-sm text-on-surface-variant">
+            Delete <span className="text-on-surface font-semibold">{deletingDomain.name}</span>?
+          </p>
+          <p className="text-xs text-on-surface-variant mt-2">
+            A domain that still holds sub-domains or learning paths is rejected by the server —
+            move its contents first.
+          </p>
+          <div className="flex justify-end gap-2 pt-4">
+            <button
+              onClick={() => setDeletingDomain(null)}
+              className="px-4 py-2 rounded-lg text-sm text-on-surface-variant hover:text-on-surface transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleDeleteDomain}
+              className="px-4 py-2 rounded-lg bg-red-500/15 text-red-400 text-sm font-semibold hover:bg-red-500/25 transition-colors"
+            >
+              Delete
+            </button>
+          </div>
+        </Modal>
       )}
 
       {editingTech && (
