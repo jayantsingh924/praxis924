@@ -100,7 +100,8 @@ class ContentRepository:
         # deleted_at, or restoring this technology later would wrongly resurrect it.
         fw_ids = [
             fid for (fid,) in db.query(Framework.id)
-            .filter(Framework.technology_id == tech.id, Framework.deleted_at.is_(None))
+            .join(Domain, Framework.domain_id == Domain.id)
+            .filter(Domain.technology_id == tech.id, Framework.deleted_at.is_(None))
             .all()
         ]
         if fw_ids:
@@ -125,7 +126,11 @@ class ContentRepository:
         same time (same cascaded action) — an independently-trashed descendant
         (different deleted_at) is left alone."""
         cascade_at = tech.deleted_at
-        fw_ids = [fid for (fid,) in db.query(Framework.id).filter(Framework.technology_id == tech.id).all()]
+        fw_ids = [
+            fid for (fid,) in db.query(Framework.id)
+            .join(Domain, Framework.domain_id == Domain.id)
+            .filter(Domain.technology_id == tech.id).all()
+        ]
         if cascade_at is not None:
             window = (cascade_at - _RESTORE_CASCADE_TOLERANCE, cascade_at + _RESTORE_CASCADE_TOLERANCE)
             if fw_ids:
@@ -390,9 +395,42 @@ class ContentRepository:
         db.refresh(domain)
         return domain
 
+    def get_or_create_default_domain(self, db: Session, tech_id: UUID) -> Domain:
+        """The technology's default top-level 'Core' domain — the home for frameworks
+        created via the transitional technology-scoped routes (and pool/ingest imports).
+        The expand migration created one per existing technology; this creates it on
+        demand for a technology added afterwards. 'Core' is a migration/compat artifact
+        (R3), not a permanent product concept."""
+        existing = (
+            db.query(Domain)
+            .filter(
+                Domain.technology_id == tech_id, Domain.parent_domain_id.is_(None),
+                Domain.slug == "core", Domain.deleted_at.is_(None),
+            )
+            .first()
+        )
+        if existing:
+            return existing
+        domain = Domain(
+            technology_id=tech_id, parent_domain_id=None, name="Core",
+            slug="core", kind="core", order_index=0,
+        )
+        db.add(domain)
+        db.commit()
+        db.refresh(domain)
+        return domain
+
     # --------------------------- Framework ----------------------------
     def list_frameworks(self, db: Session, tech_id: UUID, *, active_only: bool = False) -> List[Framework]:
-        q = db.query(Framework).filter(Framework.technology_id == tech_id, Framework.deleted_at.is_(None))
+        """All learning paths under a technology, across its domains (the transitional
+        technology-wide read, D3). Sourced via the Domain tier
+        (Framework.domain_id -> Domain.technology_id) — no longer via the deprecated
+        Framework.technology_id column."""
+        q = (
+            db.query(Framework)
+            .join(Domain, Framework.domain_id == Domain.id)
+            .filter(Domain.technology_id == tech_id, Framework.deleted_at.is_(None))
+        )
         if active_only:
             q = q.filter(Framework.is_active.is_(True))
         fws = q.all()
@@ -406,23 +444,11 @@ class ContentRepository:
         return q.first()
 
     def create_framework(self, db: Session, *, technology_id: UUID, data: dict) -> Framework:
-        slug = data.get("slug") or data.get("name")
-        data["slug"] = _unique_slug(db, Framework, slug, filters={"technology_id": technology_id})
-
-        if not data.get("display_order"):
-            level = data.get("learning_level") or LearningLevel.Foundation
-            from sqlalchemy import func
-            max_order = db.query(func.max(Framework.display_order)).filter(
-                Framework.technology_id == technology_id,
-                Framework.learning_level == level
-            ).scalar()
-            data["display_order"] = (max_order or 0) + 1
-
-        obj = Framework(technology_id=technology_id, **data)
-        db.add(obj)
-        db.commit()
-        db.refresh(obj)
-        return obj
+        """Transitional technology-scoped create — places the framework in the
+        technology's default 'Core' domain. New code should call
+        `create_framework_under_domain` with an explicit domain instead."""
+        domain = self.get_or_create_default_domain(db, technology_id)
+        return self.create_framework_under_domain(db, domain=domain, data=data)
 
     def list_frameworks_for_domain(
         self, db: Session, domain_id: UUID, *, active_only: bool = False,
@@ -527,7 +553,11 @@ class ContentRepository:
         by (learning_level, display_order, created_at) — never `order_index`. Ids not
         present in `ordered_ids` are appended after, preserving their prior order.
         Returns the technology's frameworks in the new order."""
-        items = db.query(Framework).filter(Framework.technology_id == tech_id).all()
+        items = (
+            db.query(Framework)
+            .join(Domain, Framework.domain_id == Domain.id)
+            .filter(Domain.technology_id == tech_id).all()
+        )
         by_id = {item.id: item for item in items}
 
         seen = set()
@@ -712,7 +742,11 @@ class ContentRepository:
             fw_ids = db.query(Framework.id).filter(Framework.domain_id.in_(subtree))
             q = q.filter(ContentItem.framework_id.in_(fw_ids))
         elif technology_id is not None:
-            fw_ids = db.query(Framework.id).filter(Framework.technology_id == technology_id)
+            fw_ids = (
+                db.query(Framework.id)
+                .join(Domain, Framework.domain_id == Domain.id)
+                .filter(Domain.technology_id == technology_id)
+            )
             q = q.filter(ContentItem.framework_id.in_(fw_ids))
         return db.query(q.exists()).scalar()
 
@@ -734,7 +768,11 @@ class ContentRepository:
             fw_ids = db.query(Framework.id).filter(Framework.domain_id.in_(subtree))
             q = q.filter(DataSource.framework_id.in_(fw_ids))
         elif technology_id is not None:
-            fw_ids = db.query(Framework.id).filter(Framework.technology_id == technology_id)
+            fw_ids = (
+                db.query(Framework.id)
+                .join(Domain, Framework.domain_id == Domain.id)
+                .filter(Domain.technology_id == technology_id)
+            )
             q = q.filter(DataSource.framework_id.in_(fw_ids))
         return db.query(q.exists()).scalar()
 
@@ -789,11 +827,13 @@ class ContentRepository:
             counts["domains"] += 1
         db.commit()
 
+        # Frameworks under an expired technology were already removed by that
+        # technology's cascade (Technology -> Domain -> Framework), so they no longer
+        # exist here; the only skip needed is domains purged just above.
         expired_fws = (
             db.query(Framework)
             .filter(
                 Framework.deleted_at < cutoff,
-                ~Framework.technology_id.in_(expired_tech_ids),
                 ~Framework.domain_id.in_(covered_domain_ids),
             )
             .all()

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 from app.core.security import get_password_hash
 from app.models.content import (
-    ContentItem, ContentStatus, DataSource, DataSourceStatus, Framework,
+    ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain, Framework,
     GenerationStatus, Technology,
 )
 from app.models.engagement import LessonBookmark, LessonNote
@@ -40,7 +40,10 @@ def _make_hierarchy(db_session, *, slug="del", generation_status=GenerationStatu
     tech = Technology(name="Python", slug=f"python-{slug}")
     db_session.add(tech)
     db_session.commit()
-    fw = Framework(technology_id=tech.id, name="Basics", slug=f"basics-{slug}")
+    domain = Domain(technology_id=tech.id, name="Core", slug="core", kind="core")
+    db_session.add(domain)
+    db_session.commit()
+    fw = Framework(domain_id=domain.id, technology_id=tech.id, name="Basics", slug=f"basics-{slug}")
     db_session.add(fw)
     db_session.commit()
     lesson = ContentItem(
@@ -154,7 +157,8 @@ def test_restore_technology_restores_cascade_but_not_independent_framework(clien
     tech, fw, lesson = _make_hierarchy(db_session, slug="restore", generation_status=GenerationStatus.generated)
 
     # An independently-trashed second framework under the same technology, deleted earlier.
-    other_fw = Framework(technology_id=tech.id, name="Other", slug="other-restore", deleted_at=datetime.utcnow() - timedelta(days=1))
+    core = db_session.query(Domain).filter(Domain.technology_id == tech.id, Domain.slug == "core").first()
+    other_fw = Framework(domain_id=core.id, technology_id=tech.id, name="Other", slug="other-restore", deleted_at=datetime.utcnow() - timedelta(days=1))
     db_session.add(other_fw)
     db_session.commit()
 
