@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from uuid import UUID
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from app.models.content import (
     Technology, Domain, DOMAIN_KINDS, Framework, ContentItem, ContentStatus, LessonSection,
     Exercise, LearningLevel, GenerationStatus, DataSource, DataSourceStatus,
@@ -429,6 +429,9 @@ class ContentRepository:
         q = (
             db.query(Framework)
             .join(Domain, Framework.domain_id == Domain.id)
+            # Eager-load the domain + technology so FrameworkOut.from_framework can
+            # derive domain_name / technology_id / technology_name without an N+1.
+            .options(joinedload(Framework.domain).joinedload(Domain.technology))
             .filter(Domain.technology_id == tech_id, Framework.deleted_at.is_(None))
         )
         if active_only:
@@ -438,7 +441,9 @@ class ContentRepository:
         return fws
 
     def get_framework(self, db: Session, fw_id: UUID, *, include_deleted: bool = False) -> Optional[Framework]:
-        q = db.query(Framework).filter(Framework.id == fw_id)
+        q = db.query(Framework).options(
+            joinedload(Framework.domain).joinedload(Domain.technology)
+        ).filter(Framework.id == fw_id)
         if not include_deleted:
             q = q.filter(Framework.deleted_at.is_(None))
         return q.first()
@@ -455,7 +460,9 @@ class ContentRepository:
     ) -> List[Framework]:
         """Learning paths directly under a domain (the domain-scoped replacement for
         `list_frameworks`, which is technology-scoped)."""
-        q = db.query(Framework).filter(Framework.domain_id == domain_id, Framework.deleted_at.is_(None))
+        q = db.query(Framework).options(
+            joinedload(Framework.domain).joinedload(Domain.technology)
+        ).filter(Framework.domain_id == domain_id, Framework.deleted_at.is_(None))
         if active_only:
             q = q.filter(Framework.is_active.is_(True))
         fws = q.all()

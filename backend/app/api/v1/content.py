@@ -60,7 +60,10 @@ def list_frameworks(tech_slug: str, db: Session = Depends(get_db), _=Depends(get
     tech = content_repository.get_technology_by_slug(db, tech_slug)
     if not tech or not tech.is_active:
         raise ResourceNotFoundError("Technology not found")
-    return content_repository.list_frameworks(db, tech.id, active_only=True)
+    return [
+        FrameworkOut.from_framework(fw)
+        for fw in content_repository.list_frameworks(db, tech.id, active_only=True)
+    ]
 
 
 @router.get("/frameworks/{fw_id}/items", response_model=list[ContentSummaryOut])
@@ -76,7 +79,7 @@ def get_framework(fw_id: UUID, db: Session = Depends(get_db), _=Depends(get_opti
     fw = content_repository.get_framework(db, fw_id)
     if not fw or not fw.is_active:
         raise ResourceNotFoundError("Framework not found")
-    return fw
+    return FrameworkOut.from_framework(fw)
 
 
 @router.get("/items/{content_id}", response_model=ContentLearnerOut)

@@ -357,7 +357,7 @@ def list_frameworks(tech_id: UUID, db: Session = Depends(get_db), _: User = Depe
     tech = content_repository.get_technology(db, tech_id)
     if not tech:
         raise ResourceNotFoundError("Technology not found")
-    return content_repository.list_frameworks(db, tech_id)
+    return [FrameworkOut.from_framework(fw) for fw in content_repository.list_frameworks(db, tech_id)]
 
 
 @router.get("/frameworks/{fw_id}", response_model=FrameworkOut)
@@ -365,7 +365,7 @@ def get_framework(fw_id: UUID, db: Session = Depends(get_db), _: User = Depends(
     fw = content_repository.get_framework(db, fw_id)
     if not fw:
         raise ResourceNotFoundError("Framework not found")
-    return fw
+    return FrameworkOut.from_framework(fw)
 
 
 @router.patch("/frameworks/{fw_id}", response_model=FrameworkOut)
@@ -378,7 +378,9 @@ def update_framework(
     fw = content_repository.get_framework(db, fw_id)
     if not fw:
         raise ResourceNotFoundError("Framework not found")
-    return content_repository.update_framework(db, fw, payload.model_dump(exclude_unset=True))
+    return FrameworkOut.from_framework(
+        content_repository.update_framework(db, fw, payload.model_dump(exclude_unset=True))
+    )
 
 
 @router.post("/frameworks/{fw_id}/generate-metadata", response_model=FrameworkMetadataDraft)
