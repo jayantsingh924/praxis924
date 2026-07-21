@@ -10,15 +10,40 @@ migration artifact, not permanent; R4 domains are evergreen (no trend/brand name
 preserves all learner data (acceptance test); R6 small independently-buildable commits, in order
 (model → migration → repo → API → schemas → tests → frontend).
 
-## ▶ Current state — RESUMED 2026-07-21 (EXPAND committed & verified; NEXT = SWITCH)
+## ▶ Current state — 2026-07-21 (backend core done & green; remaining = read-path SWITCH + gated CONTRACT)
 
-Phase 2 is progressing. Commits on `feat/content-domain-hierarchy`:
+Phase 2 core backend is complete and green. Commits on `feat/content-domain-hierarchy`:
 - Phase 1 design **approved** (`0f07c49`); expand/contract split refinement (`41bbded`).
 - **Commit 1 — Domain model** (`fc54366`): self-nesting tree, `kind`, sibling-unique slug. Verified.
 - **Commit 2 — EXPAND** (`e654710`): Framework re-parent (model) + expand migration `d1a2b3c4e5f6`.
   **Tested up→down→up on a scratch Postgres** simulating the real prod deploy sequence — ALL CHECKS
   PASSED (Core backfilled, frameworks repointed, `technology_id` nullable, lesson survived, downgrade
   clean, re-upgrade idempotent). Prod DB never touched.
+- **Commit 3 — repository** (`6c42d94`): Domain CRUD, D9 branch-XOR-leaf guard, tree-correct
+  soft-delete/restore, `move_domain`/`move_framework` (R5), domain-aware Technology cascade + trash.
+  7 tests incl. the R5 move-subtree acceptance (learner ExerciseAttempt survives).
+- **Commit 4 — schemas** (`514c341`): Domain{Base,Create,Update,Out}, move/reorder requests;
+  `FrameworkOut` gains `domain_id` + derived `domain_name`/`technology_name` via `from_framework`.
+- **Commit 5 — admin API** (`211d2b9`): Domain CRUD + reorder + move, `/domains/{id}/frameworks`
+  create/list, `/frameworks/{id}/move`; delete-guards over the subtree. 4 HTTP tests (D9 → 422,
+  R5 move, admin-only). Full domain+content+review suites green (36 passed).
+
+### Remaining `Framework.technology_id` read-callers to switch before CONTRACT can drop the column
+
+Enumerated 2026-07-21 (grep). The deprecated column is still populated, so all of these WORK today;
+each must move to `framework.domain.technology` (or a Domain join) before the contract migration:
+- **Phase 2 (next, commit 6):** `admin.py:175,396,954` (get_technology(fw.technology_id) → fw.domain.technology),
+  `roadmap.py:163` (join Technology via Domain), `progress_repository.py:236` (analytics join via Domain),
+  learner-facing domain browse in `content.py` (new).
+- **Phase 4 (AI):** `content_generation.py:383,440` (`create_syllabus` resolves tech via framework.domain).
+  Lucy grounding `lucy_service.py:318` (Framework.technology_id filter → via domain).
+- **Phase 5 (pool):** `pool_service.py:329,367` (V1↔V2 import/export).
+- NOTE `chat.py`/`chat_repository.py` `technology_id` is **ChatSession.technology_id**, a different
+  column — NOT in scope.
+
+**⇒ CONTRACT (commit 7) is correctly gated far downstream:** it cannot drop `frameworks.technology_id`
+until the Phase 4 (AI) and Phase 5 (pool) callers above are also switched. Until then the column stays,
+deprecated but functional. This is the expand/contract discipline working as intended.
 
 **Verified facts (so a resume doesn't re-investigate):**
 - Migration chain is a **single clean linear head**: `d1a2b3c4e5f6 → c9f6a3b5d8e2 → … → 0001_baseline`.
@@ -78,20 +103,21 @@ so no intermediate commit leaves the app un-buildable. Commit order below.
       CI/grep proves **zero `Framework.technology_id` references** remain (contract precondition,
       design §3.2a); then contract Alembic migration drops `frameworks.technology_id` +
       `uq_framework_tech_slug`, remove the model column + `Technology.frameworks`. Test up+downgrade.
-- [ ] 2.5 Repository: new Domain methods (incl. sub-domain create/list under a parent + the D9
-      branch-XOR-leaf guard: a domain with children rejects frameworks and vice-versa); re-scope
-      `list/create/reorder_frameworks` to domain; grow the Domain tier in `soft_delete_technology` /
-      `restore_technology` / `purge_expired_trash` **recursively (tree-correct, not single-level)**;
-      recursive slug-path resolution; fix `has_generating_lesson` / `has_indexing_dataset`; add the
-      `domain` trash kind
-- [ ] 2.6 Schemas: `DomainBase/Create/Update/Out`; `FrameworkOut` `technology_id`→`domain_id` + derived
-      `domain_name`/`technology_id`/`technology_name`
-- [ ] 2.7 API: Domain CRUD + reorder + **move** (re-parent a domain/framework, R5); re-parent
-      framework create/list/reorder to `/domains/...`; keep the transitional tech-wide framework read
-      (D3); fix `generate-metadata` / optimize to hop via `fw.domain.technology`. Learner-facing lookups
-      resolve by **slug**, not UUID (R1)
-- [ ] 2.8 Analytics/roadmap: three-table joins in `framework_progress` and `roadmap`; `domains` count
-      in analytics
+- [x] 2.5 **(commit 3, `6c42d94`)** Repository: Domain CRUD incl. sub-domain create/list + the D9
+      branch-XOR-leaf guard; `create_framework_under_domain` / `list_frameworks_for_domain`;
+      `move_domain` / `move_framework` (R5); tree-correct `soft_delete_domain`/`restore_domain` +
+      domain-aware `soft_delete_technology`/`restore_technology`/`purge_expired_trash`; `has_generating_lesson`
+      / `has_indexing_dataset` gain a `domain_id` scope (commit 5); `domain` trash kind. Old
+      technology-scoped framework methods kept (removed at contract).
+- [x] 2.6 **(commit 4, `514c341`)** Schemas: `DomainBase/Create/Update/Out` + move/reorder requests;
+      `FrameworkOut` gains `domain_id` + derived `domain_name`/`technology_name` (via `from_framework`);
+      `technology_id` now Optional (dropped at contract).
+- [~] 2.7 API: **(commit 5, `211d2b9`, admin done)** Domain CRUD + reorder + **move** (domain + framework,
+      R5); `/domains/{id}/frameworks` create/list; transitional tech-wide framework routes kept (D3).
+      REMAINING: `generate-metadata` (`admin.py:396`) + `admin.py:175,954` hop via `fw.domain.technology`;
+      learner-facing lookups by **slug** (R1) — commit 6.
+- [ ] 2.8 Analytics/roadmap: three-table joins in `framework_progress` (`progress_repository.py:236`)
+      and `roadmap` (`roadmap.py:163`) via Domain; `domains` count in analytics — commit 6
 - [ ] 2.9 Tests: Domain CRUD; sub-domain create + the D9 XOR guard; **cascade/restore/purge over a
       3-deep tree** (not just one level); recursive slug-path resolution; framework re-parenting;
       sibling-scoped slug uniqueness; the migration self-verify; **R5 move-subtree acceptance test**
