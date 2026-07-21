@@ -4,6 +4,8 @@
 
 import time
 
+from app.tests._factory import core_domain
+
 from app.core.security import get_password_hash
 from app.models.content import ContentItem, ContentStatus, Framework, LessonSection, SectionType, Technology
 from app.models.user import ExperienceLevel, User, UserRole
@@ -35,7 +37,7 @@ def _make_lesson(db_session, *, slug="engagement-lesson"):
     tech = Technology(name="Python", slug=f"python-{slug}")
     db_session.add(tech)
     db_session.commit()
-    fw = Framework(technology_id=tech.id, name="Basics", slug=f"basics-{slug}")
+    fw = Framework(domain_id=core_domain(db_session, tech).id, name="Basics", slug=f"basics-{slug}")
     db_session.add(fw)
     db_session.commit()
     lesson = ContentItem(

@@ -11,6 +11,8 @@
 # call sites: after any persistence, a lesson's positions are unique.
 
 import json
+
+from app.tests._factory import core_domain
 import uuid
 
 import pytest
@@ -44,7 +46,7 @@ def _seed_lesson(db):
     tech = Technology(name="Python", slug=f"py-{uuid.uuid4().hex[:8]}")
     db.add(tech)
     db.commit()
-    fw = Framework(technology_id=tech.id, name="Basics", slug=f"b-{uuid.uuid4().hex[:8]}")
+    fw = Framework(domain_id=core_domain(db, tech).id, name="Basics", slug=f"b-{uuid.uuid4().hex[:8]}")
     db.add(fw)
     db.commit()
     lesson = ContentItem(

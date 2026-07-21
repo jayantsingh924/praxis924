@@ -1,4 +1,6 @@
 import uuid
+
+from app.tests._factory import core_domain
 from app.models.content import Technology, Framework, ContentItem, ExerciseType, Exercise
 from app.models.progress import ExerciseAttempt
 from app.models.user import User
@@ -26,7 +28,7 @@ def _make_exercise(db_session):
     tech = Technology(name="Python", slug=f"python-{uuid.uuid4().hex[:8]}")
     db_session.add(tech)
     db_session.flush()
-    fw = Framework(technology_id=tech.id, name="Core", slug=f"core-{uuid.uuid4().hex[:8]}")
+    fw = Framework(domain_id=core_domain(db_session, tech).id, name="Core", slug=f"core-{uuid.uuid4().hex[:8]}")
     db_session.add(fw)
     db_session.flush()
     lesson = ContentItem(framework_id=fw.id, title="Loops", slug=f"loops-{uuid.uuid4().hex[:8]}")

@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from app.core.security import get_password_hash
+from app.tests._factory import core_domain
 from app.models.challenge import ChallengeAttempt, LessonChallenge
 from app.models.content import ContentItem, ContentStatus, Framework, Technology
 from app.models.progress import LessonProgress
@@ -32,7 +33,7 @@ def _make_lesson(db_session):
     tech = Technology(name="Python", slug="python-notif-test")
     db_session.add(tech)
     db_session.commit()
-    framework = Framework(technology_id=tech.id, name="Basics", slug="basics-notif-test")
+    framework = Framework(domain_id=core_domain(db_session, tech).id, name="Basics", slug="basics-notif-test")
     db_session.add(framework)
     db_session.commit()
     lesson = ContentItem(framework_id=framework.id, title="Intro", slug="intro-notif-test")
@@ -144,7 +145,7 @@ def _make_published_lessons(db_session, count: int, *, suffix: str) -> list[Cont
     tech = Technology(name="Python", slug=f"python-{suffix}")
     db_session.add(tech)
     db_session.commit()
-    framework = Framework(technology_id=tech.id, name="Basics", slug=f"basics-{suffix}")
+    framework = Framework(domain_id=core_domain(db_session, tech).id, name="Basics", slug=f"basics-{suffix}")
     db_session.add(framework)
     db_session.commit()
     lessons = [

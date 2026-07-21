@@ -7,6 +7,7 @@
 # is the prompt and the guards around it.
 
 from app.core.security import get_password_hash
+from app.tests._factory import core_domain
 from app.models.content import ContentItem, ContentStatus, Exercise, ExerciseType, Framework, Technology
 from app.models.progress import ExerciseAttempt
 from app.models.user import ExperienceLevel, User, UserRole
@@ -36,7 +37,7 @@ def _lesson_with_exercise(db_session, *, slug, question="Q?", answer="42"):
     t = Technology(name=f"T{slug}", slug=f"t-{slug}")
     db_session.add(t)
     db_session.commit()
-    f = Framework(technology_id=t.id, name=f"F{slug}", slug=f"f-{slug}")
+    f = Framework(domain_id=core_domain(db_session, t).id, name=f"F{slug}", slug=f"f-{slug}")
     db_session.add(f)
     db_session.commit()
     l = ContentItem(framework_id=f.id, title=f"L{slug}", slug=slug, status=ContentStatus.published)

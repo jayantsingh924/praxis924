@@ -43,7 +43,7 @@ def _make_hierarchy(db_session, *, slug="del", generation_status=GenerationStatu
     domain = Domain(technology_id=tech.id, name="Core", slug="core", kind="core")
     db_session.add(domain)
     db_session.commit()
-    fw = Framework(domain_id=domain.id, technology_id=tech.id, name="Basics", slug=f"basics-{slug}")
+    fw = Framework(domain_id=domain.id, name="Basics", slug=f"basics-{slug}")
     db_session.add(fw)
     db_session.commit()
     lesson = ContentItem(
@@ -158,7 +158,7 @@ def test_restore_technology_restores_cascade_but_not_independent_framework(clien
 
     # An independently-trashed second framework under the same technology, deleted earlier.
     core = db_session.query(Domain).filter(Domain.technology_id == tech.id, Domain.slug == "core").first()
-    other_fw = Framework(domain_id=core.id, technology_id=tech.id, name="Other", slug="other-restore", deleted_at=datetime.utcnow() - timedelta(days=1))
+    other_fw = Framework(domain_id=core.id, name="Other", slug="other-restore", deleted_at=datetime.utcnow() - timedelta(days=1))
     db_session.add(other_fw)
     db_session.commit()
 

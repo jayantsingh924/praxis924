@@ -7,6 +7,8 @@
 
 import uuid
 
+from app.tests._factory import core_domain
+
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -50,7 +52,7 @@ def _seed(db, *, completed_lessons=4, email="learner@domain.com", role=UserRole.
     tech = Technology(name="Python", slug=f"py-{uuid.uuid4().hex[:8]}")
     db.add(tech)
     db.commit()
-    fw = Framework(technology_id=tech.id, name="Basics", slug=f"b-{uuid.uuid4().hex[:8]}")
+    fw = Framework(domain_id=core_domain(db, tech).id, name="Basics", slug=f"b-{uuid.uuid4().hex[:8]}")
     db.add(fw)
     db.commit()
 

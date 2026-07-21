@@ -1,4 +1,6 @@
 import uuid
+
+from app.tests._factory import core_domain
 from app.models.content import Technology, Framework, ContentItem, LessonSection, SectionType, ContentStatus
 
 
@@ -24,7 +26,7 @@ def _make_lesson(db_session, *, title="Understanding Decorators", section_conten
     db_session.add(tech)
     db_session.flush()
 
-    fw = Framework(technology_id=tech.id, name="Core Language", slug=f"core-{uuid.uuid4().hex[:8]}")
+    fw = Framework(domain_id=core_domain(db_session, tech).id, name="Core Language", slug=f"core-{uuid.uuid4().hex[:8]}")
     db_session.add(fw)
     db_session.flush()
 

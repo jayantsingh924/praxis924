@@ -15,6 +15,8 @@
 
 import uuid
 
+from app.tests._factory import core_domain
+
 import pytest
 from sqlalchemy import create_engine, event, func, select
 from sqlalchemy.orm import sessionmaker
@@ -66,7 +68,7 @@ def _seed_lesson_with_attempts(db, *, n_exercises=3, n_attempts_each=2):
     tech = Technology(name="Python", slug=f"python-{uuid.uuid4().hex[:8]}")
     db.add(tech)
     db.commit()
-    fw = Framework(technology_id=tech.id, name="Basics", slug=f"basics-{uuid.uuid4().hex[:8]}")
+    fw = Framework(domain_id=core_domain(db, tech).id, name="Basics", slug=f"basics-{uuid.uuid4().hex[:8]}")
     db.add(fw)
     db.commit()
     lesson = ContentItem(

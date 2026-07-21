@@ -109,22 +109,13 @@ class Technology(Base):
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     # A technology owns Domains; the real delete cascade flows Technology -> Domain ->
-    # Framework -> Lesson.
+    # Framework -> Lesson. A technology-wide framework list is served by the repository
+    # via a Domain join (content_repository.list_frameworks), not an ORM relationship.
     domains = relationship(
         "Domain",
         back_populates="technology",
         cascade="all, delete-orphan",
         order_by="Domain.order_index",
-    )
-    # Transitional read-only view of frameworks across the technology's domains, kept
-    # only while `frameworks.technology_id` still exists (D3 convenience). `viewonly`
-    # so it is NOT a second delete-orphan owner of the same rows (Domain.frameworks is
-    # the owner). Dropped with technology_id in the contract migration.
-    frameworks = relationship(
-        "Framework",
-        back_populates="technology",
-        viewonly=True,
-        order_by="Framework.order_index",
     )
 
 
@@ -207,34 +198,21 @@ class Domain(Base):
 class Framework(Base):
     """A framework/library/learning-path under a Domain, e.g. Django, FastAPI, or 'Core Language'.
 
-    **Re-parenting in progress (expand phase).** A Framework now belongs to a `Domain`
-    (`domain_id`), not directly to a `Technology`. During the expand→switch→contract
-    migration BOTH `technology_id` (deprecated) and `domain_id` exist so every commit
-    builds (design §3.1/§3.2, rule R6). `domain_id` is nullable for now and tightened to
-    NOT NULL by the contract migration once all code sets it; `technology_id` is dropped
-    by that same contract migration. New code MUST reach the technology via
-    `framework.domain.technology`, never the deprecated column (design D1).
+    A Framework belongs to exactly one `Domain` (`domain_id`); the technology is reached
+    via `framework.domain.technology` (design D1). The old direct `technology_id` link was
+    removed by the content-domain-hierarchy contract migration — slug is unique within a
+    domain (business identity, R1).
     """
     __tablename__ = "frameworks"
     __table_args__ = (
-        # Old constraint kept through the switch phase; the contract migration drops it
-        # together with technology_id.
-        UniqueConstraint("technology_id", "slug", name="uq_framework_tech_slug"),
-        # New business-identity constraint: slug unique within a domain.
+        # Slug unique within a domain (business identity).
         UniqueConstraint("domain_id", "slug", name="uq_framework_domain_slug"),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    # DEPRECATED — dropped by the contract migration. Use framework.domain.technology.
-    # Nullable through expand/switch so old and new code both work (design §3.2a).
-    technology_id = Column(
-        UUID(as_uuid=True), ForeignKey("technologies.id", ondelete="CASCADE"),
-        nullable=True, index=True,
-    )
-    # New parent. Nullable during expand/switch; NOT NULL after the contract migration.
     domain_id = Column(
         UUID(as_uuid=True), ForeignKey("domains.id", ondelete="CASCADE"),
-        nullable=True, index=True,
+        nullable=False, index=True,
     )
     name = Column(String(120), nullable=False)
     slug = Column(String(120), nullable=False, index=True)
@@ -263,10 +241,6 @@ class Framework(Base):
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
-    # Transitional read-only view: Technology no longer OWNS frameworks (Domain does),
-    # so this side is `viewonly` to avoid a second delete-orphan parent on the same rows
-    # while `technology_id` still exists. Removed with the column in the contract migration.
-    technology = relationship("Technology", back_populates="frameworks", viewonly=True)
     domain = relationship("Domain", back_populates="frameworks")
     content_items = relationship(
         "ContentItem",

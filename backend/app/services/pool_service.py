@@ -325,9 +325,9 @@ def _read_json(path: str) -> dict:
 
 def _framework_by_slug(db: Session, tech_id, slug: str):
     # Resolve a framework by slug within a technology via the Domain tier
-    # (Framework.domain_id -> Domain.technology_id), not the deprecated
-    # Framework.technology_id. Pool imports place frameworks in the technology's
-    # 'Core' domain (create_framework routes there), so a slug is unique per import.
+    # (Framework.domain_id -> Domain.technology_id), not a direct framework->technology
+    # link (that column was dropped by the contract migration). Pool imports place
+    # frameworks in the technology's 'Core' domain, so a slug is unique per import.
     return (
         db.query(Framework)
         .join(Domain, Framework.domain_id == Domain.id)

@@ -11,6 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.tests._factory import core_domain
+
 from app.models.content import ContentItem, Framework, GenerationRun, Technology
 from app.repositories.review_repository import review_repository
 from app.services import generation_workflow, lesson_review
@@ -36,7 +38,7 @@ def _make_lesson(db_session, *, title="Review Me"):
     tech = Technology(name="ReviewTech", slug=f"review-tech-{title.lower().replace(' ', '-')}")
     db_session.add(tech)
     db_session.commit()
-    fw = Framework(technology_id=tech.id, name="ReviewFW", slug="review-fw")
+    fw = Framework(domain_id=core_domain(db_session, tech).id, name="ReviewFW", slug="review-fw")
     db_session.add(fw)
     db_session.commit()
     lesson = ContentItem(framework_id=fw.id, title=title, slug=title.lower().replace(" ", "-"))

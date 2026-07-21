@@ -7,6 +7,8 @@
 # than aborting.
 
 import json
+
+from app.tests._factory import core_domain
 import uuid
 
 import pytest
@@ -51,7 +53,7 @@ def _user(db, email, *, completed=0, name="Test Person"):
         tech = Technology(name="P", slug=f"p-{uuid.uuid4().hex[:8]}")
         db.add(tech)
         db.commit()
-        fw = Framework(technology_id=tech.id, name="B", slug=f"b-{uuid.uuid4().hex[:8]}")
+        fw = Framework(domain_id=core_domain(db, tech).id, name="B", slug=f"b-{uuid.uuid4().hex[:8]}")
         db.add(fw)
         db.commit()
         for i in range(completed):

@@ -8,6 +8,8 @@
 from types import SimpleNamespace
 
 import pytest
+
+from app.tests._factory import core_domain
 from langchain_core.messages import AIMessage, AIMessageChunk
 
 from app.core.config import settings
@@ -55,7 +57,7 @@ def _make_lesson(db_session, *, slug):
     t = Technology(name=f"T{slug}", slug=f"t-{slug}")
     db_session.add(t)
     db_session.commit()
-    f = Framework(technology_id=t.id, name=f"F{slug}", slug=f"f-{slug}")
+    f = Framework(domain_id=core_domain(db_session, t).id, name=f"F{slug}", slug=f"f-{slug}")
     db_session.add(f)
     db_session.commit()
     l = ContentItem(framework_id=f.id, title=f"Lesson {slug}", slug=slug, status=ContentStatus.published)

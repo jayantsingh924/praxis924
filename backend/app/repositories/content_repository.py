@@ -424,8 +424,8 @@ class ContentRepository:
     def list_frameworks(self, db: Session, tech_id: UUID, *, active_only: bool = False) -> List[Framework]:
         """All learning paths under a technology, across its domains (the transitional
         technology-wide read, D3). Sourced via the Domain tier
-        (Framework.domain_id -> Domain.technology_id) — no longer via the deprecated
-        Framework.technology_id column."""
+        (Framework.domain_id -> Domain.technology_id) — the deprecated direct
+        framework->technology column was dropped by the contract migration."""
         q = (
             db.query(Framework)
             .join(Domain, Framework.domain_id == Domain.id)
@@ -483,7 +483,7 @@ class ContentRepository:
             ).scalar()
             data["display_order"] = (max_order or 0) + 1
 
-        obj = Framework(domain_id=domain.id, technology_id=domain.technology_id, **data)
+        obj = Framework(domain_id=domain.id, **data)
         db.add(obj)
         db.commit()
         db.refresh(obj)
@@ -499,10 +499,6 @@ class ContentRepository:
                 "The target domain contains sub-domains; it cannot also hold learning paths."
             )
         fw.domain_id = new_domain.id
-        # Keep the deprecated denormalized column consistent until the contract
-        # migration drops it — otherwise a moved framework would report its old
-        # technology through the transitional column.
-        fw.technology_id = new_domain.technology_id
         db.add(fw)
         db.commit()
         db.refresh(fw)

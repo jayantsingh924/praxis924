@@ -7,6 +7,8 @@
 # tool-call or state channel, so nothing interactive could be built on it.
 
 import json
+
+from app.tests._factory import core_domain
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
@@ -54,7 +56,7 @@ def _make_lesson(db_session, *, slug="agui", title="Decorators"):
     tech = Technology(name=f"Tech-{slug}", slug=f"tech-{slug}")
     db_session.add(tech)
     db_session.commit()
-    fw = Framework(technology_id=tech.id, name=f"FW-{slug}", slug=f"fw-{slug}")
+    fw = Framework(domain_id=core_domain(db_session, tech).id, name=f"FW-{slug}", slug=f"fw-{slug}")
     db_session.add(fw)
     db_session.commit()
     lesson = ContentItem(framework_id=fw.id, title=title, slug=slug, status=ContentStatus.published)

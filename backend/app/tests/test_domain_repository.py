@@ -67,7 +67,7 @@ def test_create_framework_under_domain_sets_both_parents(db_session):
     d = repo.create_domain(db_session, technology_id=t.id, data={"name": "Web"})
     fw = repo.create_framework_under_domain(db_session, domain=d, data={"name": "FastAPI"})
     assert fw.domain_id == d.id
-    assert fw.technology_id == t.id  # deprecated column kept in sync during expand/switch
+    assert fw.domain.technology_id == t.id  # technology reached via the domain (D1)
     assert repo.list_frameworks_for_domain(db_session, d.id) == [fw]
 
 
@@ -97,7 +97,7 @@ def test_r5_move_framework_preserves_learner_data(db_session):
     moved = repo.move_framework(db_session, fw, new_domain=dst)
 
     assert moved.domain_id == dst.id
-    assert moved.technology_id == t.id
+    assert moved.domain.technology_id == t.id
     # No duplication — exactly one framework, lesson, exercise, attempt remain, same ids.
     assert db_session.query(Framework).filter(Framework.id == fw.id).count() == 1
     assert db_session.query(ContentItem).filter(ContentItem.framework_id == fw.id).count() == 1
