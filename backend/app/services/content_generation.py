@@ -380,7 +380,7 @@ def revise_exercise_content(db: Session, exercise_id: UUID, instruction: str) ->
 def create_syllabus(db: Session, framework: Framework, subject: str, notes: str = "") -> list:
     """Generate an ordered course outline and create lesson drafts under the framework.
     Synchronous (one LLM call). Returns the created ContentItem rows."""
-    tech = db.query(Technology).filter(Technology.id == framework.technology_id).first()
+    tech = framework.domain.technology if framework.domain else None
     outline = llm_service.generate_syllabus(
         subject=subject, technology=tech.name if tech else "", framework=framework.name, notes=notes,
     )
@@ -437,7 +437,7 @@ def propose_syllabus_restructure(db: Session, framework: Framework, feedback: st
     if not lessons:
         raise ValidationError("This framework has no lessons to restructure — generate a syllabus first")
 
-    tech = db.query(Technology).filter(Technology.id == framework.technology_id).first()
+    tech = framework.domain.technology if framework.domain else None
     subject = f"{tech.name if tech else ''} / {framework.name}".strip(" /")
     catalog = [
         {"id": str(l.id), "title": l.title, "topic": l.topic or "",

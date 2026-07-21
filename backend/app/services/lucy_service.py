@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.chat import ChatMessage
-from app.models.content import Technology, Framework, ContentItem, ContentStatus, Exercise
+from app.models.content import Technology, Domain, Framework, ContentItem, ContentStatus, Exercise
 from app.models.progress import ExerciseAttempt, LessonProgress
 from app.core.config import settings
 from app.repositories.chat_repository import chat_repository
@@ -315,7 +315,12 @@ def build_grounding_context(db: Session, session, override: dict = None) -> tupl
     elif technology_id:
         technology = db.query(Technology).filter(Technology.id == technology_id).first()
         if technology:
-            frameworks = db.query(Framework).filter(Framework.technology_id == technology_id).all()
+            frameworks = (
+                db.query(Framework)
+                .join(Domain, Framework.domain_id == Domain.id)
+                .filter(Domain.technology_id == technology_id)
+                .all()
+            )
             text = f"Curriculum frameworks in {technology.name}: " + ", ".join(f.name for f in frameworks)
             label = f"technology:{technology.name}"
 
