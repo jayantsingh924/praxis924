@@ -85,6 +85,14 @@ CURRICULUM = [
     "data_sources",
     "content_items",
     "frameworks",
+    # Between frameworks and technologies: a Domain owns its Frameworks, and
+    # `domains.technology_id` / `domains.parent_domain_id` are both ON DELETE
+    # CASCADE. Deleting technologies would therefore remove every domain WITHOUT
+    # counting it — on the dev corpus that was 280 unreported rows. This list is
+    # leaf-to-root precisely so the reported numbers are the numbers deleted, and
+    # the Domain tier landed after this script was written. Sub-domains are
+    # removed by the same statement (self-FK cascade within the table).
+    "domains",
     "technologies",
 ]
 
