@@ -279,6 +279,28 @@ reverted when React mounts — the login email field ended up empty while the pa
 fine. The harness now writes-and-verifies, but the same window plausibly exists for a real user
 typing fast on mobile Safari. **Not fixed here — logged for follow-up.**
 
+### C4 drag-and-drop — what the browser found
+
+The drop *gesture* was the hard part, and every defect below type-checked and built
+cleanly. All were found by driving a real browser:
+
+| Defect | Root cause |
+|---|---|
+| Every domain rendered permanently collapsed | Moving the expansion hook to the page changed its mount order: it now mounts before the domains load, so the seeding effect had an empty tree and the persist effect wrote `[]` first. On the next pass the stored value was no longer `null`, so defaults never seeded again. An empty array is a legitimate stored state (the admin collapsed everything), so the fix is to never write it speculatively. |
+| Dropped onto the wrong row | `closestCenter` measures from the *dragged element's* rect, not the pointer, so in a dense tree the drop resolved to a neighbouring row. Now `pointerWithin` with a `rectIntersection` fallback. |
+| Drop band never computed | `onDragOver` is a `useCallback` that did not list `activeDragId`, so it closed over a stale `null` and skipped the maths entirely. Mirrored into a ref. |
+| Drop band frozen at whatever edge the pointer entered by | **dnd-kit fires `onDragOver` only when the `over` target changes, not on every move.** The band has to be recomputed on pointer movement, which is the actual signal. |
+| Row rect stale after auto-scroll | dnd-kit caches droppable rects; auto-scrolling leaves them behind. The band is measured from the live DOM rect via `data-domain-row`. |
+
+Nesting vs reordering was resolved with **edge/centre bands** (approved): the middle
+44% of a row nests, the top/bottom 28% repositions. Without it, two top-level domains
+are always siblings and could never be nested by dragging at all.
+
+**Touch drag is NOT automated.** Playwright's touchscreen API exposes taps, not
+sustained drags, so the `TouchSensor` press-and-hold cannot be reproduced. The DnD
+spec is `test.skip`-ped on mobile with that reason recorded in the file. **Touch drag
+needs a manual pass on a real tablet before C4 is considered complete.**
+
 ## 7. What I recommend
 
 Approve **D1(a)**, **D3(a)**, **D5(b)**, and **D2(b)** — i.e. ship C1–C6 + C8 as a clean, purely-frontend

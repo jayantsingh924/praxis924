@@ -14,6 +14,8 @@ import {
 } from "../../../../services/admin-service"
 import { Modal } from "../../../../components/ui/modal"
 import { DomainTree, groupFrameworksByDomain, orphanFrameworks } from "./_components/DomainTree"
+import { useDomainDnd } from "./_components/use-domain-dnd"
+import { useDomainTreeState } from "./_components/use-domain-tree-state"
 
 type LearningLevel = "Foundation" | "Intermediate" | "Professional"
 type Difficulty = "Beginner" | "Intermediate" | "Advanced"
@@ -450,6 +452,19 @@ export default function AdminFrameworksPage() {
 
   // ---------------- Domain tree (V2) ----------------
   const domainTree = buildDomainTree(domains)
+  // One expansion-state instance shared between the tree and the drag layer, so
+  // hover-to-expand during a drag opens the same tree the user is looking at.
+  const treeState = useDomainTreeState(techId, domainTree)
+  const dnd = useDomainDnd({
+    techId,
+    domains,
+    frameworks: items,
+    setDomains,
+    setFrameworks: setItems,
+    onError: setError,
+    expand: treeState.expand,
+    isExpanded: treeState.isExpanded,
+  })
   const frameworksByDomain = groupFrameworksByDomain(items)
   // Frameworks whose domain is missing from the payload. Should be empty; shown
   // rather than dropped, because silently hiding content is worse than a warning.
@@ -680,8 +695,9 @@ export default function AdminFrameworksPage() {
       ) : (
         <>
           <DomainTree
-            techId={techId}
             tree={domainTree}
+            dnd={dnd}
+            treeState={treeState}
             frameworksByDomain={frameworksByDomain}
             callbacks={{
               onAddTopLevelDomain: () => openCreateDomain(null),

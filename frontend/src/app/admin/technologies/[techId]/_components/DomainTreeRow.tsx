@@ -45,16 +45,23 @@ export function DomainRow({
   callbacks,
   dragHandle,
   isDropTarget = false,
+  isCurrentParent = false,
   isInvalidDropTarget = false,
+  invalidReason,
+  dropZone,
 }: {
   node: DomainNode
   frameworkCount: number
   expanded: boolean
   callbacks: DomainRowCallbacks
-  /** C4 injects a drag handle here; C3 renders none. */
+  /** C4 injects a drag handle here; without it the row is static. */
   dragHandle?: React.ReactNode
   isDropTarget?: boolean
+  isCurrentParent?: boolean
   isInvalidDropTarget?: boolean
+  invalidReason?: string
+  /** Which band of the row the pointer is in, when this row is the target. */
+  dropZone?: "before" | "inside" | "after" | null
 }) {
   const isLeaf = frameworkCount > 0
   const isBranch = node.children.length > 0
@@ -62,14 +69,40 @@ export function DomainRow({
   const canAddSubdomain = !isLeaf
   const canAddFramework = !isBranch
 
+  // Distinct states while dragging, because "highlighted vs not" is not enough
+  // signal to aim inside a nested tree: a legal destination, the parent it already
+  // sits in (a no-op), and a destination D9 forbids.
+  //
+  // Nesting and repositioning also have to look different, or the two gestures are
+  // indistinguishable mid-drag: nesting fills the row, positioning draws a line on
+  // the edge the item will land against.
+  const nesting = isDropTarget && dropZone === "inside"
+  const positioning = isDropTarget && (dropZone === "before" || dropZone === "after")
+
+  const dropClass = nesting
+    ? "bg-primary/10 ring-1 ring-primary/50"
+    : positioning
+      ? dropZone === "before"
+        ? "border-t-2 border-primary"
+        : "border-b-2 border-primary"
+      : isCurrentParent
+        ? "ring-1 ring-on-surface-variant/30 bg-[#1d2a23]"
+        : isInvalidDropTarget
+          ? "opacity-40 ring-1 ring-red-500/40 cursor-not-allowed"
+          : "hover:bg-[#1d2a23]"
+
   return (
     <div
       style={rowIndentStyle(node.depth)}
-      className={[
-        "group flex items-center gap-1.5 rounded-lg pr-2 py-1.5 transition-colors",
-        isDropTarget ? "bg-primary/10 ring-1 ring-primary/40" : "hover:bg-[#1d2a23]",
-        isInvalidDropTarget ? "opacity-40" : "",
-      ].join(" ")}
+      title={isInvalidDropTarget ? invalidReason : undefined}
+      data-drop-state={
+        isDropTarget ? "valid" : isCurrentParent ? "current-parent" : isInvalidDropTarget ? "invalid" : undefined
+      }
+      data-drop-zone={isDropTarget ? dropZone : undefined}
+      // Stable hook for browser tests: the drop bands are measured against this
+      // element, so a spec must aim at the row, not at the text inside it.
+      data-domain-row={node.id}
+      className={["group flex items-center gap-1.5 rounded-lg pr-2 py-1.5 transition-colors", dropClass].join(" ")}
     >
       {dragHandle}
 

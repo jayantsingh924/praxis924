@@ -4,19 +4,32 @@
  */
 "use client"
 
+import { DndContext, DragOverlay, pointerWithin, rectIntersection, type CollisionDetection } from "@dnd-kit/core"
 import { ChevronsDownUp, ChevronsUpDown, FolderPlus, Library } from "lucide-react"
 import type { Domain, DomainNode, Framework } from "../../../../../services/admin-service"
 import { DomainRow, FrameworkRow, type DomainRowCallbacks, type FrameworkRowCallbacks } from "./DomainTreeRow"
+import { DraggableRow } from "./DraggableRow"
 import { useDomainTreeState } from "./use-domain-tree-state"
+import { dragId, parseDragId, type DomainDnd } from "./use-domain-dnd"
 
 export interface DomainTreeProps {
-  techId: string
   tree: DomainNode[]
   /** Learning paths grouped by `domain_id`, built once by the page. */
   frameworksByDomain: Record<string, Framework[]>
   callbacks: Omit<DomainRowCallbacks, "onToggle"> & FrameworkRowCallbacks & {
     onAddTopLevelDomain: () => void
   }
+  /** Supplied by the page; omit to render a static tree. */
+  dnd?: DomainDnd
+  /**
+   * Expansion state is owned by the page and passed in — REQUIRED, not optional.
+   *
+   * It used to fall back to an instance created here, which meant two hooks wrote
+   * to the same localStorage key. The unused one persisted its empty set over the
+   * real one, and because a stored value then existed the default-expand seeding
+   * never ran again: every domain rendered collapsed, permanently. One owner only.
+   */
+  treeState: ReturnType<typeof useDomainTreeState>
 }
 
 /**
@@ -27,8 +40,8 @@ export interface DomainTreeProps {
  * rows, not by rewriting them — which is why row rendering, tree recursion, and
  * expansion state are three separate modules.
  */
-export function DomainTree({ techId, tree, frameworksByDomain, callbacks }: DomainTreeProps) {
-  const { isExpanded, toggle, expandAll, collapseAll } = useDomainTreeState(techId, tree)
+export function DomainTree({ tree, frameworksByDomain, callbacks, dnd, treeState }: DomainTreeProps) {
+  const { isExpanded, toggle, expandAll, collapseAll } = treeState
 
   const rowCallbacks: DomainRowCallbacks = {
     onToggle: toggle,
@@ -42,25 +55,72 @@ export function DomainTree({ techId, tree, frameworksByDomain, callbacks }: Doma
     const frameworks = frameworksByDomain[node.id] ?? []
     const expanded = isExpanded(node.id)
 
+    // Three distinct drop states, not just "highlighted": a nested tree is very
+    // hard to aim in when the only feedback is one colour.
+    const verdict = dnd?.activeDragId && dnd.overDomainId === node.id
+      ? dnd.verdictFor(node.id)
+      : null
+
+    const domainRow = (
+      <DomainRow
+        node={node}
+        frameworkCount={frameworks.length}
+        expanded={expanded}
+        callbacks={rowCallbacks}
+        isDropTarget={verdict?.state === "valid"}
+        isCurrentParent={verdict?.state === "current-parent"}
+        isInvalidDropTarget={verdict?.state === "invalid"}
+        invalidReason={verdict?.state === "invalid" ? verdict.reason : undefined}
+      />
+    )
+
     return (
       <div key={node.id}>
-        <DomainRow
-          node={node}
-          frameworkCount={frameworks.length}
-          expanded={expanded}
-          callbacks={rowCallbacks}
-        />
+        {dnd ? (
+          <DraggableRow id={dragId("domain", node.id)} label={`Drag ${node.name}`} droppable>
+            {(handle) => (
+              <DomainRow
+                node={node}
+                frameworkCount={frameworks.length}
+                expanded={expanded}
+                callbacks={rowCallbacks}
+                dragHandle={handle}
+                isDropTarget={verdict?.state === "valid"}
+                isCurrentParent={verdict?.state === "current-parent"}
+                isInvalidDropTarget={verdict?.state === "invalid"}
+                invalidReason={verdict?.state === "invalid" ? verdict.reason : undefined}
+                dropZone={dnd?.dropZone}
+              />
+            )}
+          </DraggableRow>
+        ) : (
+          domainRow
+        )}
         {expanded && (
           <div className="border-l border-[#3a4a40]/25 ml-3">
             {node.children.map(renderNode)}
-            {frameworks.map((fw) => (
-              <FrameworkRow
-                key={fw.id}
-                framework={fw}
-                depth={node.depth + 1}
-                callbacks={callbacks}
-              />
-            ))}
+            {frameworks.map((fw) =>
+              dnd ? (
+                <DraggableRow key={fw.id} id={dragId("framework", fw.id)} label={`Drag ${fw.name}`} droppable={false}>
+                  {(handle, isDragging) => (
+                    <FrameworkRow
+                      framework={fw}
+                      depth={node.depth + 1}
+                      callbacks={callbacks}
+                      dragHandle={handle}
+                      isDragging={isDragging}
+                    />
+                  )}
+                </DraggableRow>
+              ) : (
+                <FrameworkRow
+                  key={fw.id}
+                  framework={fw}
+                  depth={node.depth + 1}
+                  callbacks={callbacks}
+                />
+              ),
+            )}
             {node.children.length === 0 && frameworks.length === 0 && (
               // Empty domains stay visible: they are valid drop targets in C4, and
               // hiding them would make an empty branch look like a missing one.
@@ -131,8 +191,67 @@ export function DomainTree({ techId, tree, frameworksByDomain, callbacks }: Doma
       </div>
 
       <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-2 overflow-x-auto">
-        {tree.map(renderNode)}
+        {dnd ? (
+          <DndContext
+            sensors={dnd.sensors}
+            collisionDetection={pointerFirst}
+            onDragStart={dnd.handlers.onDragStart}
+            onDragOver={dnd.handlers.onDragOver}
+            onDragEnd={dnd.handlers.onDragEnd}
+            onDragCancel={dnd.handlers.onDragCancel}
+          >
+            {tree.map(renderNode)}
+            <DragOverlay dropAnimation={null}>
+              {dnd.activeDragId ? <DragPreview dnd={dnd} frameworksByDomain={frameworksByDomain} tree={tree} /> : null}
+            </DragOverlay>
+          </DndContext>
+        ) : (
+          tree.map(renderNode)
+        )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Resolve the drop target from the POINTER, not from the dragged element's box.
+ *
+ * `closestCenter` measures from the dragged item's rect, so in a dense tree it can
+ * select a row the admin is not pointing at — observed dropping onto a neighbouring
+ * domain while the cursor sat squarely on the intended one. Rows are full-width and
+ * stacked, so the pointer is the only unambiguous signal. `rectIntersection` is the
+ * fallback for the moment the pointer leaves every row (e.g. dragging over a gap).
+ */
+const pointerFirst: CollisionDetection = (args) => {
+  const hits = pointerWithin(args)
+  return hits.length > 0 ? hits : rectIntersection(args)
+}
+
+/** What follows the cursor mid-drag. Named, so the drop feedback reads clearly. */
+function DragPreview({ dnd, frameworksByDomain, tree }: {
+  dnd: DomainDnd
+  frameworksByDomain: Record<string, Framework[]>
+  tree: DomainNode[]
+}) {
+  const { kind, id } = parseDragId(dnd.activeDragId!)
+
+  const findDomain = (nodes: DomainNode[]): DomainNode | undefined => {
+    for (const n of nodes) {
+      if (n.id === id) return n
+      const hit = findDomain(n.children)
+      if (hit) return hit
+    }
+    return undefined
+  }
+
+  const name =
+    kind === "domain"
+      ? findDomain(tree)?.name
+      : Object.values(frameworksByDomain).flat().find((f) => f.id === id)?.name
+
+  return (
+    <div className="rounded-lg bg-[#1d2a23] border border-primary/50 px-3 py-1.5 text-sm text-on-surface shadow-lg">
+      {name ?? "…"}
     </div>
   )
 }

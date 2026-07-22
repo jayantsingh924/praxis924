@@ -47,35 +47,44 @@ function readStored(techId: string): string[] | null {
  */
 export function useDomainTreeState(techId: string, tree: DomainNode[]) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const hydrated = useRef(false)
-  const seededFor = useRef<string | null>(null)
 
-  // Load persisted state once per technology, before any write can clobber it.
+  /**
+   * True once this technology's state is real — either restored from storage or
+   * seeded from the tree. Nothing is persisted before that.
+   *
+   * This guard is load-bearing. The hook mounts on the page *before* the domains
+   * have loaded, so `tree` is briefly empty: the seeding effect finds nothing to
+   * seed, and a persist that ran at that moment would write `[]`. On the next pass
+   * the stored value is no longer `null`, so seeding is skipped forever and every
+   * domain renders collapsed. An empty array is a legitimate stored state — the
+   * admin collapsed everything — so it cannot be treated as "unset"; the fix is to
+   * never write it speculatively in the first place.
+   */
+  const initialised = useRef(false)
+
+  // Restore, if this technology has been visited before.
   useEffect(() => {
-    hydrated.current = false
-    seededFor.current = null
+    initialised.current = false
     const stored = readStored(techId)
     if (stored) {
       setExpanded(new Set(stored))
-      seededFor.current = techId
+      initialised.current = true
     } else {
       setExpanded(new Set())
     }
-    hydrated.current = true
   }, [techId])
 
-  // With nothing stored, open the top level once the tree arrives, so a fresh admin
-  // sees structure rather than a wall of collapsed rows.
+  // Otherwise open the top level once the tree arrives, so a fresh admin sees
+  // structure rather than a wall of collapsed rows.
   useEffect(() => {
-    if (!hydrated.current || seededFor.current === techId || tree.length === 0) return
-    if (readStored(techId) === null) setExpanded(new Set(topLevelIds(tree)))
-    seededFor.current = techId
+    if (initialised.current || tree.length === 0) return
+    setExpanded(new Set(topLevelIds(tree)))
+    initialised.current = true
   }, [techId, tree])
 
-  // Persist. Guarded on `hydrated` so the initial empty set never overwrites a real
-  // stored value during the first render pass.
+  // Persist only once the state means something.
   useEffect(() => {
-    if (!hydrated.current) return
+    if (!initialised.current) return
     try {
       window.localStorage.setItem(storageKey(techId), JSON.stringify(Array.from(expanded)))
     } catch {
