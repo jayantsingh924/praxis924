@@ -1,0 +1,149 @@
+# Design brief — target taxonomy for the V2 curriculum
+
+**Status:** BRIEF — input for a design session, no implementation
+**Precedes:** the v2-curriculum gate (see `docs/project-plan.md`)
+**Depends on:** [ADR-0011](../decisions/0011-content-v2-domain-hierarchy.md) — schema frozen, V2 complete
+**Last reconciled:** 2026-07-22
+
+---
+
+## 0. The decided principle
+
+> **Technology is the highest-level learning object. Categories organize discovery,
+> Domains organize knowledge.**
+
+Everything below follows from that one line. The schema already supports it with **no
+migration** — this brief exists because the *generator* needs a target taxonomy, not because
+the architecture needs a change.
+
+---
+
+## 1. What is the stable product identity?
+
+**Technology.** It is the thing a learner enrols in for years, and the thing every long-lived
+artifact hangs off:
+
+```
+Python
+├── Course (Domains → Learning Paths → Lessons)
+├── Projects
+├── Exercises
+├── Knowledge Feed
+├── Interview questions
+├── Bookmarks
+├── Progress
+└── Version history
+```
+
+`Programming`, `Cloud`, `Frontend` are **not** that thing. A learner follows Python, not
+Programming; bookmarks React, not Frontend. If a category were a structural node, every
+future feature would have to answer an awkward question — does the Knowledge Feed belong to
+Programming or to Python? Does a certificate say Programming? — and the product identity
+blurs. Keeping categories out of the hierarchy means those questions never arise.
+
+**Schema consequence:** `Technology` stays the root. It has no parent and will not gain one.
+Adding a level above it is the V3 migration ADR-0011 was written to avoid.
+
+---
+
+## 2. What belongs *inside* that identity?
+
+Structural, and therefore in the hierarchy:
+
+| Concept | Level | Notes |
+|---|---|---|
+| **Domain** | under Technology, nests to any depth | knowledge specialization; branch XOR leaf (D9) |
+| **Learning Path** (`Framework`) | under a leaf Domain | an ordered progression |
+| **Lesson** (`ContentItem`) | under a Learning Path | 4 sections + exercises |
+| Projects, Knowledge Feed, versions | attach to Technology | future; not catalog structure |
+
+---
+
+## 3. What is navigation metadata?
+
+`Programming`, `Cloud`, `Frontend`, `AI`, `Mobile`, `Data` — **discovery**, not structure.
+
+They should let `/learn` render:
+
+```
+Programming        Cloud            Frontend
+  Python             AWS              React
+  C                  Azure            Vue
+  Rust               GCP              Angular
+```
+
+…without any of those group headings existing as a catalog node.
+
+**Proposed (additive, next backend window):**
+
+```
+Technology
+  category   e.g. "Programming Language" | "Cloud Platform" | "Frontend Framework"
+  tags       e.g. ["backend", "ai", "automation", "data"]
+```
+
+Worked examples:
+
+| Technology | category | tags |
+|---|---|---|
+| Python | Programming Language | backend, ai, automation, data, scripting |
+| React | Frontend Framework | frontend, spa, typescript |
+| AWS | Cloud Platform | cloud, devops, infrastructure |
+
+**Open question for the session:** `TaxonomyEntry` already exists — a curated
+technology/framework/library reference with `aliases`, `kind` and a self-referencing
+`parent_id`, deliberately decoupled from the catalog tables and used by
+`taxonomy_service.classify`. Should `category` reuse it, or be a plain column on
+`Technology`? Reusing it gives curation and alias-matching for free; a column is simpler and
+keeps discovery metadata next to the thing it describes. **Do not wire `TaxonomyEntry` into
+the catalog hierarchy** — that is option 3 (a level above Technology) wearing a disguise.
+
+---
+
+## 4. What is curriculum structure?
+
+Domains → Learning Paths → Lessons, already built. The session's real output is the
+**target shape** the generator should aim at, per technology archetype:
+
+```
+AI Engineering                    Python
+├── Core                          ├── Core
+├── Prompt Engineering            ├── Web
+├── Agents                        ├── Data
+├── RAG                           ├── Automation
+└── Evaluation                    ├── AI
+                                  └── Testing
+
+AWS                               React
+├── Compute                       ├── Core
+├── Storage                       ├── State Management
+├── Networking                    ├── Routing
+└── Security                      └── Performance
+```
+
+Note all four are **one level of Domains**, which is what the generator emits today. Depth
+is available when a technology genuinely needs it (Python → Web → {Flask, Django, FastAPI}
+as sub-domains rather than paths) — the session should decide whether depth is opt-in per
+technology or something the generator proposes.
+
+---
+
+## 5. What this changes downstream
+
+- **`Core` stops being universal.** Today it is a migration artifact sitting in every
+  technology (ADR-0011 §6). Under a real taxonomy it survives only where "Core Language" or
+  "Fundamentals" is a genuine domain, and disappears elsewhere as frameworks are moved out.
+  **Reducing dependence on `Core` is a measurable exit criterion for the curriculum gate.**
+- **The syllabus generator needs a two-tier prompt** — propose domains, then paths within
+  each — instead of emitting flat paths. This is the "AI domain planner" ADR-0011 lists as
+  deferred-but-additive.
+- **`/learn` gains grouping** once `category` exists. Learner browse is still V1-shaped and
+  is Phase 3b work regardless (no learner Domain endpoints exist yet).
+
+## 6. Explicitly NOT on the table
+
+- A parent for `Technology`. Rejected: it is the V3 migration ADR-0011 exists to prevent, and
+  it dissolves the product identity that Technology carries.
+- Re-slugging existing technologies to demote them under category nodes. Slugs are business
+  identity (ADR-0011 §7); that is a data migration and a URL break, not a content edit.
+- Any change to Domain / Framework / Lesson structure. Frozen and complete.
