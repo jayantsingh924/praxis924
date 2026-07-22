@@ -1,7 +1,7 @@
 # What makes a good Domain? — domain design rules
 
-**Status:** DRAFT — template and two worked domains agreed 2026-07-22; four Python
-domains still need filling in
+**Status:** DRAFT — template, the capability rule and two worked domains approved
+2026-07-22; four Python domains still need filling in
 **Depends on:** [content-vocabulary.md](content-vocabulary.md) — that document defines
 *what* each level is; this one defines *how much* belongs in one
 **Related:** [taxonomy brief](../plans/v2-curriculum-taxonomy-brief.md) (which domains
@@ -105,10 +105,25 @@ targets.
 
 ## The rule this produces
 
-**A domain is split by capability, never by tool, topic or difficulty.**
+> ## 🧭 A domain is split by **capability** — never by tool, topic or difficulty.
+>
+> ## A learner should never need to complete **two Learning Paths to gain one capability**.
+
+The second line is what makes the first operational. The first says *how to divide*; the
+second gives the test for when a division is wrong.
 
 Ask of any proposed split: *do these two paths grant different capabilities?* If both
 lead to the same sentence in "a learner can ___", they are one path with more lessons.
+
+```
+WRONG                              RIGHT
+Testing & Quality                  Testing & Quality
+├── Unit Testing with unittest     └── Software Testing with Python
+└── Testing with pytest                ├── Why testing
+                                       ├── unittest
+two paths, one capability              ├── pytest
+                                       ├── Fixtures · Mocking · Coverage
+```
 
 | Split by | Verdict |
 |---|---|
@@ -131,11 +146,31 @@ the planner produces is individually valid; the balance is not yet right.
 
 ---
 
-## Open — needs a decision
+## Decisions (2026-07-22)
 
-1. The four undefined Python domains above.
-2. **Does `Typical learning paths` go into the prompt, or stay a review yardstick?**
-   Putting it in makes the planner aim at it; that is powerful and also a way to force
-   padding, which is exactly what the 10–20 lessons rule did before it was corrected.
-3. **Is `Object-Oriented Programming` a Fundamentals path, or its own domain?** At 7–10
-   paths, Fundamentals has room for it — but the question recurs for every language.
+**`Typical learning paths` is a REVIEW HEURISTIC, not a generation target.** It stays out
+of the planner prompt for now. Telling the planner "Fundamentals = 7–10" makes it chase
+the number and manufacture paths to hit it — the identical failure mode to the old
+"10–20 lessons" guidance, which produced padding until it was corrected. The sequence is:
+
+```
+observe  ->  measure  ->  rule          not          guess  ->  hardcode
+```
+
+If several planning runs keep landing at 3 paths for Fundamentals, *then* the range earns
+its way into the prompt, with evidence behind it.
+
+**`Object-Oriented Programming` belongs in Fundamentals.** OOP is a *language
+capability*, not an ecosystem. Web Development, Data & Analysis, AI and Automation are
+ecosystems — places Python gets applied. OOP is something every Python developer needs
+regardless of which ecosystem they end up in, which is precisely the Fundamentals exit
+criterion.
+
+That generalises: **a domain is an ecosystem or a body of universal knowledge; it is
+never a language feature.**
+
+## Still open
+
+1. The four undefined Python domains — Web Development, Data & Analysis, Automation,
+   AI & Machine Learning. Same five-field template. **Nothing is regenerated until all
+   six are defined.**
