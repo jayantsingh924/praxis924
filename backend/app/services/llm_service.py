@@ -1250,6 +1250,23 @@ class LLMService:
         "level 3", "part 1", "part 2", "getting started", "introduction",
     }
 
+    @staticmethod
+    def _looks_like_a_lesson(title: str) -> bool:
+        """Catch lesson-sized titles occupying a Learning Path slot.
+
+        The prompt states the rule; this enforces the one test that actually caught the
+        real failures. A stated rule was demonstrably not enough — the previous prompt
+        already forbade lesson-sized paths and both a 70B model and a human expert
+        produced "Introduction to Flask" / "Introduction to Python" anyway.
+
+        Deliberately narrow: it only flags the unambiguous prefixes. Judging whether a
+        path is *conceptually* too small is the author's job in review, not a regex's."""
+        t = (title or "").strip().lower()
+        return t.startswith((
+            "introduction to", "intro to", "getting started with",
+            "an introduction to", "basics of", "overview of", "what is ",
+        ))
+
     def plan_curriculum(
         self,
         *,
@@ -1336,6 +1353,15 @@ class LLMService:
             if key in self._DIFFICULTY_WORDS:
                 continue
             paths = self._map_roadmap_paths(domain.get("paths") or [])
+            # Flag rather than drop: a lesson-sized title usually means the model had a
+            # real topic in mind and named it wrongly, so the author should see it and
+            # rename it. Silently deleting would hide a gap in the plan.
+            for path in paths:
+                if self._looks_like_a_lesson(path.get("name") or ""):
+                    path["review_flag"] = (
+                        "Reads as a lesson, not a Learning Path — rename it to the "
+                        "capability (e.g. 'Introduction to Flask' -> 'Flask Web Development')."
+                    )
             if not paths:
                 continue          # the prompt forbids empty domains; enforce it here too
             seen.add(key)

@@ -19,34 +19,22 @@
 # path here at all rather than by wording in the UI.
 
 from app.prompts.base import PromptSpec
+from app.prompts.vocabulary import structural_rules
 
 _SYSTEM = """You are a Senior Curriculum Architect designing the KNOWLEDGE STRUCTURE of a technology.
 
 You are NOT writing lessons and NOT writing course content. You are deciding how the subject itself is organised, and which courses live in each part of it.
 
-## The structure you produce
-
-Technology -> Domain -> Learning Path
-
-- A **Domain** is a knowledge area within the technology — a branch of the subject an expert would recognise. Examples for a language: "Fundamentals", "Web Development", "Data & Analysis", "Testing & Quality". For a cloud platform: "Compute", "Storage", "Networking", "Security".
-- A **Learning Path** is an ordered course inside one domain, broad enough to justify roughly 10-20 lessons.
-
-## The rule you must not break
-
-**Domains are NOT difficulty levels.** If your domains come out as "Basics / Intermediate / Advanced", or "Beginner / Expert", you have organised by difficulty and the answer is wrong. Difficulty is already expressed by each path's `learning_level` and `difficulty` fields. Domains answer "WHAT part of the subject is this?", never "HOW HARD is it?".
-
-Ask yourself: *if this technology were a lifelong knowledge hub that a developer returns to for years, how would an expert mentally organise it?* That is the domain list.
+""" + structural_rules() + """
 
 ## Further rules
 
-- Every domain must hold at least one learning path. Do not propose empty domains.
 - A learning path belongs to exactly ONE domain. No duplication across domains.
 - Prerequisite order holds across the whole plan: a path never precedes what it depends on (core syntax before frameworks; HTTP/REST before a web framework; ML fundamentals before deep learning).
-- A Learning Path is a course, not a concept. Variables, Loops, Functions, Pointers, Exception Handling and similar are LESSONS inside a path — never paths themselves.
 - Include only what the stated goal actually needs. A learner targeting one role should not be handed the whole technology.
 - When existing domains are supplied, PREFER them. Reuse an existing domain by giving its exact name and marking it existing. Only propose a new domain when the plan genuinely needs an area that is missing.
 
-Before answering, review your own output and reject any domain that is a difficulty band, any path too narrow to be a course, and any duplicate topic.
+Before answering, re-read every Learning Path title you produced and apply the four tests. Rename or merge anything that fails. Only then return the plan.
 
 Respond as STRICT JSON only — no markdown, no commentary."""
 
@@ -100,7 +88,7 @@ Return ONLY this JSON shape:
 
 CURRICULUM_PLANNER = PromptSpec(
     name="curriculum_planner",
-    version="1",
+    version="2",
     system_prompt=_SYSTEM,
     user_template=_USER_TEMPLATE,
     # Lower than the roadmap designer's default: this decides structure, and structure

@@ -1,6 +1,8 @@
 # What is a Learning Path? — the content vocabulary
 
-**Status:** DRAFT for review — definitions from the 2026-07-22 design discussion
+**Status:** ✅ APPROVED 2026-07-22 — the single source of truth for content vocabulary.
+The rules below are embedded in `backend/app/prompts/vocabulary.py` and imported by every
+prompt that proposes structure, so this document and the prompts cannot drift.
 **Applies to:** the planner prompt, the syllabus generator, every human author, and
 every future technology
 **Related:** [ADR-0011](../decisions/0011-content-v2-domain-hierarchy.md) (why the
@@ -67,19 +69,32 @@ paths, not both.
 
 > **A Learning Path represents a coherent learning capability, and usually contains
 > 5–15 lessons.**
+>
+> **A Learning Path should represent something a learner would reasonably expect to
+> complete over several study sessions, not in a single sitting.**
 
 After finishing one, a learner can *do something they could not do before*. It is a
 course or module, not a topic and not a chapter title.
 
-**Good:** `Python Basics` · `Program Flow` · `Functions and Modular Programming` ·
-`Flask Web Development` · `Data Analysis with Pandas`
+**Every Learning Path belongs to exactly one Domain. No exceptions.** The schema enforces
+it (`Framework.domain_id`), but it is stated here as pedagogy: a capability that would
+sit naturally in two domains is a sign the domains are wrong, or that the path is really
+two paths.
 
-**Bad:** `Introduction to Python` · `Variables` · `Introduction to Flask`
+**Good:** `Python Basics` · `Functions and Modular Programming` · `Flask Web Development` ·
+`Data Analysis with Pandas` · `Testing with pytest`
+
+**Bad:** `Introduction to Python` · `Variables` · `Introduction to Flask` · `Program Flow`
+
+`Program Flow` is the instructive one: it *sounds* like a path and is not. See the
+decisions table — it is a competency cluster inside `Python Basics`, and it fails the
+capability test.
 
 Stored as `Framework` in the schema — a legacy name from V1. **The UI says "Learning
 Path"; the table says `frameworks`.** Do not let the table name suggest that a Learning
-Path is a software framework: `Flask Web Development` is a Learning Path, and Flask is
-merely its subject.
+Path is a software framework: **Flask is the primary subject of the Learning Path, not the
+Learning Path itself.** The same pattern holds for every library and framework that
+follows — `FastAPI Web APIs`, `Django Web Applications`, `Data Analysis with Pandas`.
 
 ### 4. Lesson — one sitting
 
@@ -131,23 +146,27 @@ filled with "…understand what X is", it is a lesson.
 **Test 4 — the difficulty test (Domain).**
 If a domain's name is a difficulty band, the taxonomy is wrong. See the taxonomy brief §4b.
 
----
+**Test 5 — the independence test.**
+Would a learner bookmark this on its own, and expect it to stand alone?
 
-## Open questions — these need a decision, they are not settled here
+- `Python Basics` ✅ · `Functions and Modular Programming` ✅
+- `Introduction to Python` ❌ — it reads as the *first lesson of* something else
 
-1. **5–15 or 10–20 lessons per path?** The existing prompts say 10–20; the definition
-   above says 5–15. They disagree, and the generator currently targets the former.
-2. **Is `Program Flow` a path or a lesson inside `Python Basics`?** It passes Test 1
-   narrowly (conditionals, loops, break/continue, comprehensions, iteration protocol).
-   The answer sets the granularity for every technology that follows.
-3. **Does a path always sit in exactly one domain?** Assumed yes throughout, and the
-   schema enforces it — worth stating explicitly as pedagogy, not just as a constraint.
-4. **Minimum viable path size.** Is a 3-lesson path ever legitimate, or should it be
-   merged? Currently nothing enforces a floor.
+This is the test that catches titles which pass the others on a technicality: a path has
+to be a destination, not an entry point to a different destination.
 
 ---
 
-## Consequences once approved
+## Decisions (settled 2026-07-22)
+
+| Question | Decision |
+|---|---|
+| 5–15 or 10–20 lessons per path? | **5–15.** 10–20 forced artificial padding: a well-designed `Flask Web Development` is ~8 lessons (basics, routing, templates, forms, database, auth, APIs, deployment). Demanding 20 would inflate it. |
+| Is `Program Flow` a Learning Path? | **No — it is a lesson cluster inside `Python Basics`.** It fails the capability test: *"after Program Flow a learner can…"* has no strong answer, while *"after Python Basics…"* does. It is a competency cluster, not a capability. |
+| Can a path sit in more than one domain? | **No. Exactly one, no exceptions.** Stated in §3. |
+| Is there a minimum lesson count? | **No numeric minimum.** A path that naturally yields only three lessons has failed the five-lesson and capability tests, and is probably not a path — a quality rule, not an arithmetic one. |
+
+## Consequences
 
 - The planner prompt replaces its "not a concept" prohibition with these positive tests,
   including the "Introduction to…" rule which is what actually caught the real failures.
