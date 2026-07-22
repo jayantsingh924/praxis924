@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.models.content import DOMAIN_KINDS, DifficultyLevel, LearningPathType, LearningLevel
 from app.prompts.curriculum_designer import CURRICULUM_DESIGNER
 from app.prompts.curriculum_planner import CURRICULUM_PLANNER
+from app.services.curriculum_validators import validate_plan
 from app.prompts.learning_path_designer import LEARNING_PATH_DESIGNER
 from app.prompts.curriculum_gap_reviewer import CURRICULUM_GAP_REVIEWER
 from app.prompts.curriculum_granularity_reviewer import CURRICULUM_GRANULARITY_REVIEWER
@@ -1251,6 +1252,37 @@ class LLMService:
     }
 
     @staticmethod
+    def _norm(text: str) -> set[str]:
+        """Comparable word set for a name.
+
+        "Data & Analysis" vs "Data Analysis and Visualization" must be recognisable as
+        the same subject. The first version of the boundary check used a plain substring
+        match and missed every violation, because the ampersand is not the word "and".
+        Normalising to a token set removes that whole class of near-miss."""
+        import re as _re
+        words = _re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).split()
+        return {w for w in words if w not in {"and", "the", "of", "for", "with", "in", "to", "a"}}
+
+    @classmethod
+    def _names_same_subject(cls, domain_name: str, path_name: str) -> bool:
+        """True when a path title restates a domain — the padding pattern."""
+        d, p = cls._norm(domain_name), cls._norm(path_name)
+        if not d:
+            return False
+        shared = d & p
+        # Two or more shared significant words means the path names the same subject:
+        # "AI & Machine Learning" vs "Machine Learning and Deep Learning" shares
+        # {machine, learning}. Requiring the domain to be a full subset missed that,
+        # because the domain carries an extra qualifier ("ai") the path omits.
+        # A single shared word is too weak — "Testing & Quality" vs "Software Testing
+        # with Python" shares only {testing}, and that is a legitimate path.
+        if len(shared) >= 2:
+            return True
+        # Single-word domains have no room for a two-word overlap, so require the whole
+        # name to appear ("Automation" vs "Automation Tools").
+        return len(d) == 1 and d.issubset(p)
+
+    @staticmethod
     def _looks_like_a_lesson(title: str) -> bool:
         """Catch lesson-sized titles occupying a Learning Path slot.
 
@@ -1317,8 +1349,17 @@ class LLMService:
         if not self.available:
             return _fallback()
 
+        def _render(d: dict) -> str:
+            line = f"- {d.get('name')} ({d.get('kind', 'specialization')})"
+            rng = d.get("expected_paths")
+            # Worded as guidance at the point of use too, so the range cannot read as an
+            # instruction even if the model skims the rules section above.
+            if rng:
+                return f"{line} — typically around {rng} learning paths (guidance, not a quota)"
+            return line
+
         rendered_existing = (
-            "\n".join(f"- {d.get('name')} ({d.get('kind', 'specialization')})" for d in existing)
+            "\n".join(_render(d) for d in existing)
             if existing else "(none yet — propose the full structure)"
         )
         out = self._run_prompt(
@@ -1339,6 +1380,8 @@ class LLMService:
 
         planned: list[dict] = []
         seen: set[str] = set()
+        # "Data & Analysis" vs "Data Analysis and Visualization" without the false
+        # positives that splitting on "&" produced.
         for i, domain in enumerate(raw):
             if not isinstance(domain, dict):
                 continue
@@ -1353,15 +1396,6 @@ class LLMService:
             if key in self._DIFFICULTY_WORDS:
                 continue
             paths = self._map_roadmap_paths(domain.get("paths") or [])
-            # Flag rather than drop: a lesson-sized title usually means the model had a
-            # real topic in mind and named it wrongly, so the author should see it and
-            # rename it. Silently deleting would hide a gap in the plan.
-            for path in paths:
-                if self._looks_like_a_lesson(path.get("name") or ""):
-                    path["review_flag"] = (
-                        "Reads as a lesson, not a Learning Path — rename it to the "
-                        "capability (e.g. 'Introduction to Flask' -> 'Flask Web Development')."
-                    )
             if not paths:
                 continue          # the prompt forbids empty domains; enforce it here too
             seen.add(key)
@@ -1376,7 +1410,12 @@ class LLMService:
                 "display_order": domain.get("display_order") or (i + 1),
                 "paths": paths,
             })
-        return planned or _fallback()
+        if not planned:
+            return _fallback()
+        # Deterministic quality checks, unit-tested in test_curriculum_validators.py.
+        # They attach review_flag and never alter a name — the author decides.
+        validate_plan(planned, [str(d.get("name", "")) for d in existing])
+        return planned
 
     def _map_roadmap_paths(self, raw_paths: list) -> list[dict]:
         """Normalize a list of raw LLM roadmap-path dicts (using the prompt-facing

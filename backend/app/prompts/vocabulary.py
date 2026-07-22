@@ -1,105 +1,59 @@
-# Praxis924 — the shared content vocabulary, embedded in every structural prompt.
+# Praxis924 — the prompt-facing subset of the content vocabulary.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 #
-# ONE SOURCE OF TRUTH. This module is the executable form of
-# `docs/architecture/content-vocabulary.md`. Every prompt that proposes structure
-# imports from here rather than restating the rules, because the failure this exists to
-# prevent was precisely a definition that lived in several places and was applied in
-# none: the planner prompt already forbade lesson-sized Learning Paths, and both a 70B
-# model AND a human expert produced them anyway on the same day.
+# THIS IS NOT THE WHOLE DOCUMENT. `docs/architecture/content-vocabulary.md` and
+# `domain-design-rules.md` carry the full reasoning, worked examples and history — for
+# humans. This module carries only what a model needs to GENERATE well.
 #
-# If a rule changes, it changes here and in the document — never in one prompt.
+# WHY THE SPLIT MATTERS. Every failure was met by appending another rule here, and the
+# system prompt reached 7,200 characters. The next generation collapsed six domains into
+# one: over-constrained, not under-instructed. A prompt that tries to prevent every
+# failure teaches the model to be defensive rather than good.
+#
+# The division of labour is now explicit:
+#   PROMPT     — say what a good curriculum IS. Short.
+#   VALIDATOR  — detect what went wrong. In code (`_looks_like_a_lesson`,
+#                `_names_same_subject`), where it is testable and cannot confuse anyone.
+#
+# Before adding a rule here, ask whether it can be a check instead. It usually can.
 
-# The hierarchy, stated once.
-HIERARCHY = """## The hierarchy
+HIERARCHY = """## Structure
 
-Technology -> Domain -> Learning Path -> Lesson -> Section -> Exercise
+Technology -> Domain -> Learning Path -> Lesson
 
-- **Technology** — what a learner enrols in for years (Python, React, AWS).
-- **Domain** — a knowledge area inside it (Fundamentals, Web Development, Data & Analysis).
-  Answers "what part of the subject is this?", never "how hard is it?".
-- **Learning Path** — a coherent CAPABILITY, usually 5-15 lessons.
-- **Lesson** — one focused unit completed in one sitting.
-- **Section / Exercise** — the four sections and ten exercises inside a lesson."""
-
-
-# The definition that the failures above were missing.
-LEARNING_PATH_DEFINITION = """## What a Learning Path is
-
-A Learning Path represents a **coherent learning capability**, and usually contains
-**5-15 lessons**. It is something a learner would reasonably expect to complete over
-**several study sessions, not in a single sitting**. After finishing one, a learner can
-DO something they could not do before.
-
-Every Learning Path belongs to **exactly one Domain**. No exceptions.
-
-A tool NEVER appears in a path's name. Tools live in lessons, where they can be
-swapped without touching the structure."""
+- **Domain** — a knowledge area (Fundamentals, Web Development, Data & Analysis).
+- **Learning Path** — one coherent CAPABILITY, 5-15 lessons, spanning several sittings.
+- **Lesson** — one focused unit, completed in a single sitting."""
 
 
-# Positive, checkable tests. The old prompt only prohibited *concepts* (Variables,
-# Loops), which is why "Introduction to Flask" passed — course-shaped, lesson-sized.
-LEARNING_PATH_TESTS = """## Tests every Learning Path must pass
+LEARNING_PATH_DEFINITION = """## What makes a good Learning Path
 
-1. **Five-lesson test.** Can you name five distinct lessons inside it, none of which
-   simply repeats the path's own title? If not, it is a lesson, not a path.
-2. **"Introduction to X" rule.** A title beginning "Introduction to" is a lesson — an
-   introduction is one sitting. Name the capability instead.
-3. **Capability test.** Complete: "After this path, a learner can ______." If the only
-   honest answer is "understand what X is", it is a lesson.
-4. **Independence test.** Would a learner bookmark this on its own and expect it to
-   stand alone? If it reads as the first lesson OF something else, it is not a path.
+A Learning Path is a capability: after it, a learner can DO something new.
 
-REJECT any proposed Learning Path that begins with "Introduction to", is plausibly
-completable in one lesson, or fails any test above. Rename it to the capability.
-
-GOOD: "Python Basics", "Functions and Modular Programming", "REST API Development",
-      "Data Analysis", "Software Testing with Python", "Model Development"
-BAD:  "Introduction to Python", "Introduction to Flask", "Variables", "Program Flow",
-      "Flask Web Development", "Testing with pytest", "Data Analysis with Pandas"
-
-"Program Flow" is the instructive failure: it sounds like a path but is a competency
-cluster inside "Python Basics" — nobody completes "Program Flow" and gains a capability.
-
-5. **Technology independence test.** Learning Paths describe ENDURING CAPABILITIES, not
-   today's implementation tools. If the named tool died in five years, would the path die
-   with it? Then it is named wrong. Never put a library, framework or product name in a
-   path title — those belong in lessons, where they can be swapped freely.
-
-   "Flask Web Development"          -> "REST API Development"     (Flask/FastAPI/Django REST as lessons)
-   "Testing with pytest"            -> "Software Testing with Python"  (unittest/pytest as lessons)
-   "Data Analysis with Pandas"      -> "Data Analysis"            (pandas/Polars as lessons)
-   "Machine Learning with TensorFlow" -> "Model Development"      (TensorFlow/PyTorch as lessons)
-
-   Equally, do not split a domain by tool: two tools serving one capability are one path
-   with more lessons, never two paths.
-
-There is no minimum lesson count. A path that naturally yields only three lessons has
-already failed the five-lesson and capability tests, and is probably not a path."""
+- Name the capability, never a tool. "REST API Development", not "Flask Web Development"
+  — tools belong in lessons, so the path survives the tool.
+- Name a destination, never an entry point. "Python Basics", not "Introduction to Python".
+- One capability, one path. Two tools serving one capability are one path with more
+  lessons."""
 
 
-# Domains are not difficulty bands. Kept separate so a prompt that only plans paths
-# does not have to carry the domain rules, and vice versa.
-DOMAIN_RULES = """## What a Domain is
+DOMAIN_RULES = """## What makes a good Domain
 
-A Domain is a knowledge area an expert would recognise as a branch of the subject.
+A Domain is a knowledge area an expert would recognise — an ecosystem, or a body of
+universal knowledge. Never a difficulty band ("Basics", "Advanced") and never a single
+language feature.
 
-Domains are NOT difficulty levels. If the domains come out as "Basics / Intermediate /
-Advanced" or "Beginner / Expert", the structure is wrong — difficulty is already carried
-by each path's `learning_level` and each lesson's `level`.
+**Every capability has exactly one home domain.** Do not place the same capability in two
+domains, and do not restate one domain as a path inside another.
 
-Ask: if this technology were a lifelong knowledge hub a developer returns to for years,
-how would an expert mentally organise it? That is the domain list.
-
-A domain is a BRANCH or a LEAF, never both: it holds sub-domains or learning paths, not
-both. Every domain must hold at least one learning path."""
+Domains differ in size: a broad foundational domain holds many more capabilities than a
+narrow specialisation. Where an expected range is given, use it only to judge whether a
+domain looks under- or over-decomposed — never invent a path to reach a number."""
 
 
 def learning_path_rules() -> str:
-    """Everything a prompt needs to propose correctly-sized Learning Paths."""
-    return f"{LEARNING_PATH_DEFINITION}\n\n{LEARNING_PATH_TESTS}"
+    return f"{LEARNING_PATH_DEFINITION}"
 
 
 def structural_rules() -> str:
-    """The full vocabulary, for prompts that propose domains AND paths."""
-    return f"{HIERARCHY}\n\n{DOMAIN_RULES}\n\n{learning_path_rules()}"
+    return HIERARCHY + "\n\n" + DOMAIN_RULES + "\n\n" + LEARNING_PATH_DEFINITION

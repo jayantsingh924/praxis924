@@ -62,7 +62,7 @@ Every domain must answer these five before any path is created inside it.
   - Read official documentation
   - Debug simple issues
   - Use the standard library
-- **Typical learning paths** — **7–10**
+- **Typical learning paths** — **8–10**
 - **Common mistakes**
   - Splitting by difficulty (`Basic Python`, `Advanced Python`) instead of by capability
   - Treating one concept as a path (`Variables`, `Program Flow`)
@@ -77,7 +77,7 @@ Every domain must answer these five before any path is created inside it.
   - Choose appropriate test boundaries
   - Use fixtures and mocking
   - Read a coverage report
-- **Typical learning paths** — **2–4**
+- **Typical learning paths** — **2–3**
 - **Common mistakes**
   - **Splitting by tool.** `Unit Testing with unittest` + `Testing with pytest` are two
     paths for one capability. The learner capability is *"I can test Python
@@ -132,7 +132,7 @@ Every domain must answer these five before any path is created inside it.
   - Analysis
   - Visualisation
   - Reporting
-- **Typical learning paths** — **4–6**
+- **Typical learning paths** — **3–5**
 - **Common mistakes**
   - **Splitting by library** — ❌ `Pandas`, ❌ `NumPy`, ❌ `Matplotlib`. Libraries are
     implementation details. Correct shape:
@@ -157,7 +157,7 @@ Every domain must answer these five before any path is created inside it.
   - Scheduling
   - API integration
   - CLI tools
-- **Typical learning paths** — **4–6**
+- **Typical learning paths** — **3–5**
 - **Common mistakes**
   - **Splitting by target** — ❌ `Excel Automation`, ❌ `Gmail Automation`,
     ❌ `Selenium Automation`. Correct shape:

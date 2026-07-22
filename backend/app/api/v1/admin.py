@@ -336,7 +336,18 @@ def generate_curriculum_gaps(
 
 
 # Bump when the planner prompt or its rules change, so stored runs stay comparable.
-PLANNER_VERSION = "3"   # v2: content-vocabulary rules embedded (five-lesson/capability/independence tests)
+# Sizing heuristics per domain (docs/architecture/domain-design-rules.md). Guidance for
+# the planner, never a quota — see prompts/vocabulary.py.
+DOMAIN_PATH_RANGES = {
+    "fundamentals": "8-10",
+    "web development": "4-6",
+    "data & analysis": "3-5",
+    "automation": "3-5",
+    "ai & machine learning": "4-6",
+    "testing & quality": "2-3",
+}
+
+PLANNER_VERSION = "6"   # v2: content-vocabulary rules embedded (five-lesson/capability/independence tests)
 
 
 # ========================= Curriculum Planner (V2) =========================
@@ -365,7 +376,16 @@ def plan_curriculum(
         raise ResourceNotFoundError("Technology not found")
 
     existing = [
-        {"name": d.name, "kind": d.kind}
+        {
+            "name": d.name,
+            "kind": d.kind,
+            # Per-domain sizing heuristic from docs/architecture/domain-design-rules.md.
+            # SCAFFOLDING: this map is Python-specific and hardcoded because the ranges
+            # are pedagogy that currently lives only in a document. If the heuristic
+            # proves useful it needs a real home on the Domain row; if it causes padding
+            # it gets deleted. Either way it does not stay a dict in a route handler.
+            "expected_paths": DOMAIN_PATH_RANGES.get(d.name.strip().lower()),
+        }
         for d in content_repository.list_all_domains(db, tech_id)
     ]
     domains = llm_service.plan_curriculum(

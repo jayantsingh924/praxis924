@@ -88,7 +88,7 @@ Return ONLY this JSON shape:
 
 CURRICULUM_PLANNER = PromptSpec(
     name="curriculum_planner",
-    version="3",
+    version="6",
     system_prompt=_SYSTEM,
     user_template=_USER_TEMPLATE,
     # Lower than the roadmap designer's default: this decides structure, and structure
