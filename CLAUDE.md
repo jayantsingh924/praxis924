@@ -8,7 +8,10 @@ what is next, and what is left — from the start through beta and into the futu
 phase model, the ordered **Road to Beta** gates (Content Hierarchy V2 → AI quality gate + taxonomy →
 v2 curriculum → **security & production hardening** → beta checklist), and a dedicated
 **Security & Hardening tracker** (§4) for the big incomplete items (monitoring, backups, rate
-limiting, secrets, auth-token storage).
+limiting, secrets, auth-token storage). §5 is the **architecture & platform readiness matrix** —
+one row per layer (frontend, API, DB/storage, auth, hosting, IaC, CI/CD, RLS, rate limiting,
+caching/CDN, scaling, error tracking, availability/recovery, testing, cost, compliance) so a whole
+layer can't go missing just because no gate happened to name it.
 
 **Maintenance rule — do this, it is not optional:** whenever you **start** or **finish** a tracked
 item, flip its checkbox (`[ ]`→`[~]`→`[x]`) and update its status in `docs/project-plan.md` **in the

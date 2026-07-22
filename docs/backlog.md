@@ -19,6 +19,57 @@
 
 ## Active / planned
 
+### 0. Learner Intelligence & Mentor Engine — *design ready (NOT STARTED)*
+**Vision doc:** [`docs/product/mentor-engine-vision.md`](product/mentor-engine-vision.md) — thesis,
+envisioned components, design constraints, first slice.
+**Design doc (development-ready):** [`docs/plans/learner-intelligence-mentor-engine-design.md`](plans/learner-intelligence-mentor-engine-design.md)
+— code-grounded design for the foundational slice: **Phase 0** skill graph → **Phase 1** mastery
+engine (BKT × decay) → **Phase 2** daily plan + Lucy greeting. Concrete tables, mastery equations,
+task-level plan.
+**Status:** 🧊 **ARCHITECTURE FREEZE — APPROVED, NO IMPLEMENTATION.** R&D + design complete
+2026-07-21. Design ✅ · Review ✅ · Implementation ⏸ Deferred. **Do not modify unless a new ADR /
+OpenSpec proposal is approved.** **Priority position:** after (1) Content Hierarchy V2 → Phase 5,
+(2) exercise-generation quality fix, (3) high-quality Python curriculum, (4) beta launch — *then*
+unfreeze. **Why frozen:** the Observe Engine's events reference the content hierarchy
+(`lesson_started`, `domain_completed`, …); building before the hierarchy is stable buys guaranteed
+event-schema rework (vision doc freeze banner). This is the intended next major subsystem — a
+per-learner skill graph + daily mentor loop where **`Skill` is a shared core entity** (not
+lesson/course). **Resume trigger:** the above complete → `/opsx:propose` for Phase 0 + Phase 1.
+**Unfreeze build order:** Infrastructure → Skill Graph → Mastery → Observe (`learner_events`) → Coach
+(Lucy) → Notifications → Mentor Memory.
+
+**Load-bearing constraints already identified (see vision doc §4) — do not start design without them:**
+- **Skill taxonomy + prerequisite graph is Step 0** — the Authoring↔Mentor "independent systems" are
+  actually coupled by one hard contract: every `ContentItem`/`Exercise` must be tagged to a skill node.
+- **Measurement validity is the whole game** — today's **MCQ-only** assessment can't separate
+  memorized from understood; assessment must go beyond MCQ or the skill graph is a confident lie.
+- Reuses existing foundations: `ExerciseAttempt` (durable via [ADR 0010](decisions/0010-exercise-identity-slot-key-vs-uuid.md)),
+  Lucy's progress-aware tools, the progress service.
+
+**Design decisions RESOLVED** (see design doc §10) — taxonomy source (hybrid LLM-first, persist the
+discarded planner `skills`), cold start (backfill attempts), mastery math (BKT × decay), Authoring↔
+Mentor split (Skill = shared core). **Deferred with reasons:** true memorized-vs-understood (needs
+`exercise_attempts` hint/time instrumentation + client wiring), non-MCQ assessment, career rubrics,
+project-eval rubric, motivation/burnout engine.
+
+**🔒 LOCKED principles (vision doc §1), enforceable in review:**
+1. *One learner model, no parallel stores* — the skill graph is the single spine; every future
+   capability (goals, reflection, confidence, coaching, memory, career) attaches to it, never forks it.
+2. *Everything is an event; never store current state without history* — all learner state is derived
+   from an append-only event stream; current-state tables (`learner_skill_state`) are materialized
+   projections (caches), never the source of truth. In Phase A, `ExerciseAttempt`/`ChallengeAttempt`
+   ARE the mastery event log — `learner_skill_state` is rebuildable by replaying them.
+
+**Phase A — build order when picked up** (task-level checklists in design doc §8):
+- [ ] **Phase 0 — Skill graph:** `skill_nodes`/`skill_edges`/`content_item_skills` + `exercises.skill_id`; extend syllabus gen to emit the prereq DAG; persist planner `skills`; backfill tagging; admin review.
+- [ ] **Phase 1 — Mastery engine:** `learner_skill_state` + BKT×decay service hooked into `record_attempt` + challenge grading; `GET /progress/skills`; backfill from existing attempts. (`certainty`, not `confidence` — human self-efficacy is a Phase B axis.)
+- [ ] **Phase 2 — Daily plan + surface:** deterministic `planner_service` + `GET /mentor/today`; Lucy `todays_plan` tool + daily greeting; dashboard plan card + progress-page skill view.
+
+**Longer arc — the mentor "heart" (vision doc §9, the 5-engine loop Observe→Understand→Decide→Coach→Measure):**
+- **Phase B — Signals & goals:** Observe Engine (`learner_events` append-only log) **first** · Goal Engine (+ lite job-readiness gap list) · Reflection Engine · Confidence/self-efficacy · multi-signal weakness detection (needs Observe). *The instrumentation the current schema lacks (hints/time/searches) lands here.*
+- **Phase C — Adaptivity & memory:** adaptive curriculum · Mentor Memory · personalized coaching (strategy selection) · burnout detection · Measure Engine.
+- **Phase D — Career mentor:** scored career readiness · interview simulation · project evaluation · hiring readiness.
+
 ### 1. Database schema standardization — *remaining phases*
 **OpenSpec:** [`openspec/changes/standardize-db-schema/`](../openspec/changes/standardize-db-schema/) (proposal · design · tasks) — active
 **Origin:** the 2026-07-13 DB architecture audit. Schema is fundamentally sound (UUID PKs, real FK delete rules, reversible migrations); these items close the consistency gaps.

@@ -6,6 +6,7 @@ Documentation sits in two places, and the split is deliberate:
 
 | I want to… | Go to |
 | --- | --- |
+| **See the whole plan — done / next / left, start→beta→future, on one page** | **[`project-plan.md`](project-plan.md)** (the canonical work tracker) |
 | Run the project / understand it in 5 minutes | [`README.md`](../README.md) (repo root) |
 | Work on the code as an AI agent or new dev — conventions, gotchas, traps | [`CLAUDE.md`](../CLAUDE.md) (repo root) |
 | Understand anything AI/LLM — providers, prompts, RAG, cost | [`architecture/ai-system.md`](architecture/ai-system.md) |
@@ -59,6 +60,10 @@ the folder whose question it answers:
 
 ## Index
 
+- **[project-plan.md](project-plan.md)** — 📍 the canonical work tracker: the whole arc on one page
+  (done / next / left), the phase model, the ordered **Road to Beta** gates, and a dedicated
+  **Security & Hardening** tracker. Kept current during development (see the maintenance rule in
+  [`CLAUDE.md`](../CLAUDE.md)). Links out to the detail docs below rather than duplicating them.
 - **[backlog.md](backlog.md)** — 📋 the engineering backlog: the single index of planned/deferred
   technical work (refactors, migrations, follow-ups). Start here for "what's left to do."
 - **[openspec-guide.md](openspec-guide.md)** — beginner's guide to the OpenSpec spec-driven workflow
@@ -75,14 +80,20 @@ the folder whose question it answers:
 - **decisions/** — [README.md](decisions/README.md) (ADR index + template)
 - **product/** — [prd-and-vision.md](product/prd-and-vision.md), [srs.md](product/srs.md),
   [user-stories.md](product/user-stories.md), [roadmap-and-sprints.md](product/roadmap-and-sprints.md),
-  [ai-engineering-curriculum.md](product/ai-engineering-curriculum.md)
+  [ai-engineering-curriculum.md](product/ai-engineering-curriculum.md),
+  [mentor-engine-vision.md](product/mentor-engine-vision.md) (**vision / not started** — the future
+  Learner Intelligence & Mentor Engine; `Skill` as the central entity; living info-gathering doc)
 - **features/** — [content-pool.md](features/content-pool.md), [pwa.md](features/pwa.md),
   [direct-messaging.md](features/direct-messaging.md) (real-time DMs — mutual-follow gate, the
   WebSocket + Redis backplane, unread/read receipts, the floating ChatDock),
   [seo-and-marketing-site.md](features/seo-and-marketing-site.md) (public landing/contact/legal pages,
   metadata, robots/sitemap, structured data, analytics — **read §5 before touching `NEXT_PUBLIC_SITE_URL`**)
 - **plans/** — [aws-ec2-deployment-plan.md](plans/aws-ec2-deployment-plan.md),
-  [ai-content-qa-and-taxonomy-check.md](plans/ai-content-qa-and-taxonomy-check.md)
+  [aws-scaling-and-cost-model.md](plans/aws-scaling-and-cost-model.md),
+  [ai-content-qa-and-taxonomy-check.md](plans/ai-content-qa-and-taxonomy-check.md),
+  [learner-intelligence-mentor-engine-design.md](plans/learner-intelligence-mentor-engine-design.md)
+  (**design / not started** — code-grounded design for the Mentor Engine's foundational slice: skill
+  graph → mastery engine (BKT × decay) → daily plan; pairs with the product vision doc)
 - **ops/** — [production-deployment.md](ops/production-deployment.md),
   [sre-troubleshooting-playbook.md](ops/sre-troubleshooting-playbook.md),
   [migration.md](ops/migration.md), [nginx/praxis924.conf](ops/nginx/praxis924.conf),

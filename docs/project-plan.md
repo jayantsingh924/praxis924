@@ -1,0 +1,341 @@
+# Project Plan — Praxis924 (canonical work tracker)
+
+> **This is the single source of truth for "what is done, what is next, and what is left" — from
+> the start through beta and into the future.** Start here to see the whole arc on one page.
+>
+> **How this relates to the other docs (this doc links *out*, it does not duplicate):**
+> - [`project-status.md`](project-status.md) — the *weekly snapshot* (percentages, feature matrix, known issues). Point-in-time; this plan is the durable arc.
+> - [`backlog.md`](backlog.md) — the *detailed technical backlog* (per-item risk, migration notes, sequencing). Each gate below links to the relevant backlog rows.
+> - [`product/roadmap-and-sprints.md`](product/roadmap-and-sprints.md) — what's *shipped* vs near-term follow-ups, in product terms.
+> - `openspec/changes/<name>/` — the *full proposal + design + tasks* for substantial changes.
+> - `docs/plans/*.md` — code-grounded design docs for specific pieces of work.
+>
+> **Maintenance contract (enforced by [`CLAUDE.md`](../CLAUDE.md)):** whenever you **start** or
+> **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
+> gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
+
+**Last reconciled:** 2026-07-22
+
+---
+
+## Legend
+
+- **Checkbox:** `[ ]` not started · `[~]` in progress · `[x]` done
+- **Risk:** Low (mechanical/isolated) · Medium (several modules) · High (cross-codebase / prod-data / behavioral)
+- **Beta-blocking?** Yes = must ship before opening the beta · No = can trail into/after beta
+
+---
+
+## 1. Where we are today
+
+| | |
+| --- | --- |
+| Product stage | Advanced MVP / early Phase 1 SaaS |
+| Approx version | ~v0.8 |
+| Feature-complete (Phase 1) | ~70–75% |
+| Production-ready (Phase 1) | ~55–65% |
+| Production data state | **Empty, healthy v2 baseline** after the [2026-07-21 content reset](postmortems/2026-07-21-v2-baseline-migration.md) — awaiting fresh curriculum generation |
+| Active branch | `feat/content-domain-hierarchy` (Content Hierarchy V2 — Gate 0 below) |
+| Biggest product gap | No AI content quality gate / taxonomy validation (Gate 1) |
+| Biggest engineering gap | **Security & production hardening** — monitoring, backups, rate limiting, secrets, auth-token storage (Gate 3 / §4) |
+
+**Plain-language status:** the *feature surface* is broad and mostly built (auth, admin authoring,
+AI generation, RAG, Lucy, progress, messaging, notifications, PWA — all shipped). What stands
+between "now" and "beta" is **content trustworthiness** and **production/security hardening**, not
+more features.
+
+---
+
+## 2. The phase model (one glance)
+
+```
+DONE ──────────────►  NOW ──────────────────────────────────►  BETA GATE ──►  POST-BETA ──►  FUTURE
+Foundation           Phase 1 completion                        open to           Mentor        Phase 2/3
+(identity, auth,     ┌─ Gate 0  Content Hierarchy V2           real beta         Engine        (billing,
+ admin authoring,    ├─ Gate 1  AI quality gate + taxonomy     learners          (frozen,      multi-tenant,
+ AI generation,      ├─ Gate 2  v2 curriculum generation                         unfreeze      adaptive,
+ RAG, Lucy, PWA,     ├─ Gate 3  Security & prod hardening                        after beta)   career mentor)
+ messaging)          └─ Gate 4  Beta launch checklist
+```
+
+- **Phase 0 / Foundation — ✅ done.** See [`product/roadmap-and-sprints.md` §1](product/roadmap-and-sprints.md).
+- **Phase 1 completion — 🔶 in progress.** Gates 0–4 below. This is the current focus.
+- **Post-beta — 🧊 frozen.** The Learner Intelligence & Mentor Engine is designed and **architecture-frozen**; it unfreezes only after the beta gate (§6).
+- **Future — 🔮 not scheduled.** Phase 2/3 additions (§7).
+
+---
+
+## 3. Road to Beta (ordered — this is the critical path)
+
+The gates are **sequenced**: the order is the priority order from [`backlog.md` item 0](backlog.md).
+Do them roughly top-to-bottom; Gate 3 (security) can run partly in parallel but **must** be closed
+before Gate 4.
+
+### Gate 0 — Content Hierarchy V2  · Risk: High · Beta-blocking: **Yes**
+Re-parent the content model onto a **Domain** layer above Framework (`Technology → Domain →
+Framework → Lesson`). In progress on `feat/content-domain-hierarchy`.
+- [~] Phase 2 — Domain repository, tree ops, schemas, `FrameworkOut` derives domain *(commits landed: `514c341`, `6c42d94`, `e654710`)*
+- [ ] Remaining phases through **Phase 5** (per backlog item 0 resume trigger)
+- **Why first:** the Mentor Engine's event schema references this hierarchy; building anything on top of an unstable hierarchy guarantees rework. See [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md).
+- **Detail:** the `feat/content-domain-hierarchy` branch history + any OpenSpec change for it.
+
+### Gate 1 — AI content quality gate + taxonomy validation  · Risk: High · Beta-blocking: **Yes**
+Today a generated lesson can be **published with no independent quality check**, and admins can
+mis-file a framework as a top-level technology. This is the single most important product build.
+- [ ] Deterministic lesson validators (structure/coverage checks, no LLM)
+- [ ] `LessonReviewRun` model + migration; `GenerationRun.review_status`
+- [ ] `llm_service.review_lesson` with `prompt_version` / `review_model` / `review_provider` metadata
+- [ ] Admin review-run endpoints + `LessonQualityPanel` (review history + quality badge)
+- [ ] `taxonomy_entries` table + lookup-first classifier + `classify_technology` endpoint
+- [ ] Wire taxonomy check into the create-Technology UI (warn / nest-as-framework)
+- [ ] `generate-all` skips review by default; single-lesson generation can run it
+- **Detail / approved plan:** [`plans/ai-content-qa-and-taxonomy-check.md`](plans/ai-content-qa-and-taxonomy-check.md). Tracked as [`project-status.md` §12 Sprint 1](project-status.md).
+- **Exercise-quality note:** the MCQ planner is basic and MCQ-only; add deterministic quality checks before adding new exercise types. Measurement validity (memorized vs understood) is a hard, deferred problem — see [`backlog.md` item 0](backlog.md).
+
+### Gate 2 — Generate the v2 curriculum  · Risk: Medium · Beta-blocking: **Yes**
+Production is an empty baseline. Generate a **high-quality Python curriculum** on the v2 hierarchy,
+reviewed for quality (depends on Gate 1's review being available to trust it).
+- [ ] Generate the initial Python curriculum on the v2 hierarchy
+- [ ] Quality-review a representative sample before publishing (see [`content-verification/`](content-verification/))
+- [ ] **Disarm the destructive reset** so a re-run can't wipe the new curriculum — [`backlog.md` item 5c](backlog.md) (`reset_content.py` kill-switch)
+- **Detail:** [`postmortems/2026-07-21-v2-baseline-migration.md`](postmortems/2026-07-21-v2-baseline-migration.md); [`content-verification/2026-07-21-python-curriculum-sample.md`](content-verification/2026-07-21-python-curriculum-sample.md).
+
+### Gate 3 — Security & production hardening  · Risk: High · Beta-blocking: **Yes (critical items)**
+**This is the "bade cheez still nahi complete huye" gate.** Full breakdown in **§4** below — it is
+its own tracker because it is cross-cutting and the most incomplete area. Beta cannot open until the
+**Critical** rows in §4 are done.
+
+### Gate 4 — Beta launch checklist  · Risk: Medium · Beta-blocking: **Yes (this *is* the gate)**
+The final "are we safe to let real learners in?" pass. Do **not** open beta until every box is checked.
+- [ ] Gates 0–3 complete (hierarchy stable, content trustworthy, security §4 Critical closed)
+- [ ] CI green on the release branch; deploy verified via **Actions → Deploy → Run workflow**
+- [ ] A published, quality-reviewed curriculum exists in prod
+- [ ] Backup taken **and a restore drill performed** (§4)
+- [ ] Monitoring/alerting live so a beta-time failure is *seen* (§4)
+- [ ] Rate limiting on auth + AI generation (cost + abuse guard) (§4)
+- [ ] Secrets audited/rotated; local key files removed (§4)
+- [ ] Legal `/terms` + `/privacy` reviewed if collecting real user data ([`backlog.md` item 5e](backlog.md))
+- [ ] Manual two-browser visual pass on messaging + notifications ([`project-status.md` §4](project-status.md))
+- [ ] Per-admin generation budget / queue visibility before broad beta ([`project-status.md` §7](project-status.md))
+
+---
+
+## 4. Security & Hardening tracker (cross-cutting — Gate 3 detail)
+
+> Sourced from [`project-status.md` §5 Known Issues](project-status.md) and [`backlog.md`](backlog.md).
+> **This is deliberately separate** because security/hardening is the most incomplete area and cuts
+> across every feature. Nothing here is a "feature" — it is what makes the product safe to run.
+
+### 🔴 Critical — **beta-blocking**
+- [ ] **Production observability / alerting** — none today. Failures in generation, Redis, DB, or frontend go unnoticed. Add request IDs, structured logs, metrics, alerts. *(project-status §5 Critical; CloudWatch groundwork in [`ops/cloudwatch-monitoring.md`](ops/cloudwatch-monitoring.md))*
+- [ ] **Verified backup + restore drill** — backup scripts exist but **nothing runs them**, and there is **no separate data volume** (DB is on the single root volume; losing the instance = losing the DB). Schedule backups and *prove* a restore. *(CLAUDE.md "Don't nuke prod"; [`ops/ec2-server-inventory.md`](ops/ec2-server-inventory.md) §10)*
+- [ ] **Secret hygiene** — untracked `backend/private_key.pem` / `public_key.pem` present. Confirm purpose, remove/ignore/rotate. *(project-status §5 Critical)*
+
+### 🟠 High — close before/at beta
+- [ ] **Rate limiting** — no targeted app-level limits; auth + AI generation are open to abuse and provider-cost spikes. Add Redis-backed per-IP / per-user limits.
+- [ ] **Auth token storage** — access + refresh tokens live in `localStorage`; XSS can steal them. Evaluate HttpOnly cookies or stronger CSP/token hardening.
+- [ ] **Production schema discipline** — startup still uses `Base.metadata.create_all`, which can hide migration drift. Move production to an **Alembic-only** path ([`openspec/changes/safe-db-migration-deploy`]).
+- [ ] **DBOS conductor error spam** — `DBOS_CONDUCTOR_KEY` unset/invalid → continuous ERROR-level reconnect loop that *buries real errors*. Configure or disable. *(backlog item 5b "Adjacent, not fixed")*
+
+### 🟡 Medium — hardening backlog
+- [ ] **Admin audit log** (`admin_audit_logs`) — publish/delete/review actions aren't centrally auditable.
+- [ ] **Data-source indexing durability** — a restart mid-index loses raw upload bytes and marks failed. Persist uploads or move indexing to DBOS with durable input.
+- [ ] **pgvector ANN index** (`hnsw`/`ivfflat` on `content_chunks.embedding`) — RAG retrieval full-scans at scale. *(backlog item 1e)*
+- [ ] **Streak-reminder scheduler fix** — fixed on `fix-streak-reminder-scheduler`, **not deployed**. *(backlog item 5b)*
+- [ ] **DM race / socket follow-ups** — `dm_key` uniqueness, per-socket room refcount, root-layout socket owner. *(backlog item 2)*
+- [ ] **PWA / push production validation** — VAPID configured but install/offline/push unvalidated across devices.
+
+### 🟢 Low — polish
+- [ ] Retention purge runs on boot only → move to a scheduled DBOS job.
+- [ ] Legacy exercise types (`fill_blank`, `calculation`) still in the enum — mark legacy or remove post-migration.
+- [ ] Docs encoding artifacts; public blog strategy undecided.
+
+---
+
+## 5. Architecture & platform readiness (layer by layer)
+
+> **Why this exists:** §3 tracks the *critical path* and §4 tracks *security gaps*. Neither answers
+> "which layers of the platform are actually finished?" — so a whole layer (CDN, scaling, error
+> tracking) can be silently absent because no gate happened to name it. This section is the
+> **completeness checklist**: every architectural layer gets a row, so nothing is missed by omission.
+>
+> **Status key:** ✅ done · 🟡 partial (works, gaps listed) · 🔴 absent/not started · ➖ not needed yet
+> (deliberate — reason given). Unchecked boxes below are the real remaining work; each maps to a gate
+> or to §4.
+
+| # | Layer | Status | One-line verdict |
+| --- | --- | --- | --- |
+| 5.1 | Frontend | 🟡 | Feature-complete + SEO/PWA; **no error boundaries, no unit tests, e2e not in CI** |
+| 5.2 | API & backend logic | ✅🟡 | Layered + conventions solid; hardening (§4) is the gap, not structure |
+| 5.3 | Database & storage | 🟡 | Postgres+pgvector w/ Alembic; **no ANN index, uploads on a local volume** |
+| 5.4 | Auth & permissions | 🟡 | JWT + admin RBAC works; **tokens in `localStorage`**, roles are coarse |
+| 5.5 | Hosting & deployment | 🟡 | Single EC2 + Compose + nginx/TLS; **one box = single point of failure** |
+| 5.6 | Cloud & infrastructure-as-code | 🔴 | Infra is **manual console**; `infra/terraform/` never applied |
+| 5.7 | CI/CD & version control | ✅🟡 | CI + GHCR + gated CD live; **no e2e/staging, docs-only push redeploys prod** |
+| 5.8 | Security & data isolation (RLS) | 🟡 | App-layer authz + headers; **no DB row-level security** (see verdict) |
+| 5.9 | Rate limiting | 🟡 | **Edge limit exists** (nginx 20r/s); no per-user/app-level or LLM-cost limits |
+| 5.10 | Caching & CDN | 🟡 | Redis LLM cache + Next static; **no CDN, no HTTP cache layer** |
+| 5.11 | Load balancing & scaling | 🔴 | Single container, no LB, no autoscaling, generation concurrency = 1 |
+| 5.12 | Error tracking & logs | 🔴 | **No Sentry/APM/metrics**; logs are container stdout only |
+| 5.13 | Availability & recovery | 🔴 | **No scheduled backups, no restore drill, no DR plan** — highest risk row |
+| 5.14 | Testing & quality gates | 🟡 | 50 backend test modules + drift check; frontend barely covered |
+| 5.15 | Cost & quota control | 🟡 | Provider failover + caching; **no spend cap or per-admin budget** |
+| 5.16 | Compliance & privacy | 🟡 | Lucy export/delete + legal pages exist; **no org-wide data policy** |
+
+### 5.1 Frontend · 🟡
+✅ Next.js 15 App Router + React 19 + Tailwind; `tsc` gate ON in `next build`; SEO surfaces
+(metadata/JSON-LD/sitemap/robots); PWA; responsive + overlay primitives documented in `CLAUDE.md`.
+- [ ] Add `app/error.tsx` + `global-error.tsx` — **there are none today**, so a render throw shows the bare Next error page
+- [ ] Component/unit test layer (none exists — only 5 Playwright specs, all admin-focused)
+- [ ] Run Playwright in CI (CI's frontend job is `lint` + `build` only, so e2e never gates a merge)
+- [ ] Client-side error reporting (see 5.12)
+
+### 5.2 API & backend logic · ✅🟡
+✅ FastAPI, thin routers → `services/` → `repositories/`, custom exceptions, `require_admin`,
+DBOS durable generation, provider failover, `/health` + `/health/ready`.
+- [ ] Retire the legacy technology-scoped framework-create route (no frontend callers) — next backend window
+- [ ] API versioning/deprecation policy beyond the `/api/v1` prefix
+- Remaining gaps are hardening, tracked in §4 — not architectural.
+
+### 5.3 Database & storage · 🟡
+✅ Postgres 16 + pgvector, Alembic + CI drift check + CD pre-flight, timezone-aware timestamps,
+exercise-identity contract protecting learner history.
+- [ ] **pgvector ANN index** (`hnsw`/`ivfflat`) — retrieval full-scans at scale *(§4 Medium)*
+- [ ] Uploads live in a local Docker volume (`uploads`) — move to object storage (S3) so the box isn't stateful
+- [ ] Finish enum→string / JSON→JSONB standardization (`openspec/changes/standardize-db-schema`)
+- [ ] Retire `create_all` in production in favour of Alembic-only *(§4 High)*
+
+### 5.4 Auth & permissions · 🟡
+✅ JWT access+refresh, bcrypt, `require_admin`, seeded admin, mutual-follow gate on DMs.
+- [ ] **Move tokens out of `localStorage`** (HttpOnly cookies / CSP) *(§4 High)*
+- [ ] Roles are binary (admin/learner) — no granular permissions, needed before orgs (Phase 3)
+- [ ] No account lockout / brute-force protection on login (pairs with 5.9)
+- [ ] No email verification or password-reset flow hardening review
+
+### 5.5 Hosting & deployment · 🟡
+✅ One Ubuntu EC2 running the same Compose stack, host nginx + Let's Encrypt, committed nginx
+config with security headers + WS block, CD health-checks after deploy.
+- [ ] **Single point of failure**: one box, one AZ, DB on the root volume — losing the instance loses everything
+- [ ] Hosting/billing shape decision (stay EC2 vs Fargate vs serverless) — brief written: [`plans/aws-scaling-and-cost-model.md`](plans/aws-scaling-and-cost-model.md)
+- [ ] No staging environment — `main` deploys straight to prod
+- [ ] Host config (nginx/TLS) is manual and re-introducible-by-hand *(trailing-slash trap)*
+
+### 5.6 Cloud & infrastructure-as-code · 🔴
+`infra/terraform/` exists but was **never applied** — it holds no state and does not manage the live
+box, so every prod infra change is an unguarded console action with no `plan` diff.
+- [ ] Decide: adopt IaC for real, or delete the skeleton so it stops implying safety it doesn't provide
+- [ ] Document/attach the S3 backup bucket + scoped IAM policy the existing instance role needs (blocks 5.13)
+
+### 5.7 CI/CD & version control · ✅🟡
+✅ `ci.yml` (backend pytest + migration-drift check; frontend lint + build; GHCR image push with
+`NEXT_PUBLIC_SITE_URL` validation) → `deploy.yml` gated on CI green, with migration pre-flight.
+- [ ] E2E tests + a staging deploy stage before prod
+- [ ] **CD triggers on branch, not on changed paths** — a docs-only push to `main` recreates prod containers *(bit us 2026-07-18)*; add a paths filter or a `[skip deploy]` convention
+- [ ] Rollback procedure isn't automated (no one-command revert to the previous image tag)
+
+### 5.8 Security & data isolation (RLS) · 🟡
+✅ Authorization enforced in the app layer (`require_admin`, ownership checks), nginx security
+headers (`X-Frame-Options`, `nosniff`, CSP, Referrer-Policy), prompt-injection fencing for Lucy
+tools, contact-form honeypot + duplicate suppression.
+- **On RLS specifically:** there is **no Postgres row-level security**, and that is currently
+  *acceptable* — the app is single-tenant and every query goes through repositories under one DB
+  role. RLS becomes genuinely required at **Phase 3 multi-tenancy** (`organizations`/`memberships`),
+  where app-layer-only isolation is a real breach risk.
+- [ ] Decide + record the isolation strategy (RLS vs enforced tenant-scoped repository layer) **before** org work starts — retrofitting is far worse
+- [ ] Tighten the CSP (it currently allows `unsafe-inline`/`unsafe-eval` and any http/https source)
+- [ ] Admin audit log *(§4 Medium)* · [ ] Dependency/SAST scanning in CI
+
+### 5.9 Rate limiting · 🟡
+✅ **nginx edge limit** (`limit_req_zone` 20r/s per IP, burst 30 → 429) on `/api/`; contact form has
+per-IP/per-email limits + duplicate suppression; `GENERATION_CONCURRENCY=1` serializes LLM work.
+- [ ] **Per-user / per-endpoint app-level limits** (Redis-backed) — the edge limit is per-IP only, so it doesn't stop one authenticated user from burning quota *(§4 High)*
+- [ ] Auth-specific limits (login/register brute force)
+- [ ] Per-admin AI-generation budget *(also Gate 4)*
+
+### 5.10 Caching & CDN · 🟡
+✅ Redis LLM response cache (ADR 0007), Next.js static/ISR output, Lucy history summary reuse
+(deliberately stable so cache lookups hit).
+- [ ] **No CDN** — all static assets are served from the single origin *(CloudFront path: [`plans/aws-scaling-and-cost-model.md`](plans/aws-scaling-and-cost-model.md) §6 Stage 3)*
+- [ ] No HTTP caching/compression policy at nginx for app responses (no `gzip`/`expires` blocks in the committed config)
+- [ ] No API-response caching for hot read paths (catalogue, published lessons)
+
+### 5.11 Load balancing & scaling · 🔴
+One backend container on one host; no load balancer, no horizontal scaling, no autoscaling policy.
+The Redis pub/sub WS backplane *is* multi-worker-ready — the infrastructure to use it isn't.
+- [ ] Capacity baseline: how many concurrent learners does one box actually hold? (never measured) — **blocks every scaling decision**, see [`plans/aws-scaling-and-cost-model.md`](plans/aws-scaling-and-cost-model.md) §6 Stage 1
+- [ ] Load-balanced multi-instance path (**ECS Fargate + ALB** — the recommended shape, not Lambda) or an explicit "single box is fine for beta" decision, recorded
+- [ ] Move generation off the request path onto scalable workers if beta load warrants it
+
+### 5.12 Error tracking & logs · 🔴
+**Nothing is installed** — no Sentry, no OpenTelemetry, no Prometheus, no structured logging
+(verified: zero references in the codebase). Logs are container stdout via the `json-file` driver;
+CloudWatch groundwork is documented but the agent config is the only artifact.
+- [ ] Backend error tracking + structured logs with request IDs *(§4 Critical)*
+- [ ] Frontend error tracking (pairs with the missing error boundaries in 5.1)
+- [ ] Metrics + alerting so a beta-time failure is *seen*, not discovered by a user
+- [ ] Silence the DBOS conductor ERROR spam that buries real errors *(§4 High)*
+
+### 5.13 Availability & recovery · 🔴 — **highest-risk row on this page**
+Backup scripts exist (`scripts/db-backup{,-s3}.sh`, `db-restore{,-s3}.sh`) but **nothing runs them**:
+no cron on the box, `BACKUP_S3_BUCKET` unset, no bucket. DB is on the single root volume.
+- [ ] Create the S3 bucket + IAM policy, then **schedule** the backup *(§4 Critical)*
+- [ ] **Perform a restore drill** — an untested backup is not a backup *(Gate 4)*
+- [ ] EBS snapshots via AWS Backup as the quick partial mitigation (needs no box-side change)
+- [ ] Write down RPO/RTO targets and a one-page DR runbook (rebuild-the-box procedure)
+- [ ] Uptime monitoring / external health check
+
+### 5.14 Testing & quality gates · 🟡
+✅ 50 backend test modules incl. contract tests (exercise identity, LLM-runnable AST ban), migration
+drift check in CI, `tsc` gate on the frontend build.
+- [ ] Frontend has no unit/component tests; e2e doesn't run in CI (see 5.1)
+- [ ] No load/performance testing at all
+- [ ] No coverage floor enforced
+
+### 5.15 Cost & quota control · 🟡
+✅ Provider failover + cooldowns, Redis response cache, capped grounded `source`, token-budgeted Lucy
+history, per-learner daily Lucy turn limit.
+- [ ] No cloud spend alarm / budget on AWS *(quickest win in [`plans/aws-scaling-and-cost-model.md`](plans/aws-scaling-and-cost-model.md) §6 Stage 0)*
+- [ ] No per-admin generation budget or queue visibility *(Gate 4)*
+- [ ] No cost dashboard tying LLM spend to content produced
+
+### 5.16 Compliance & privacy · 🟡
+✅ `export_lucy_data` / `delete_lucy_data`, `chat_audit_log`, `/terms` + `/privacy` pages, notification
+retention purge, no checkpointer (deliberately, to avoid a 4th uncovered store of learner content).
+- [ ] Legal pages reviewed against what is actually collected *(Gate 4)*
+- [ ] Account deletion / data export **beyond Lucy** (progress, messages, attempts)
+- [ ] Data-retention policy written down; move the boot-only purge to a scheduled job *(§4 Low)*
+
+---
+
+## 6. Post-beta — Learner Intelligence & Mentor Engine  · 🧊 ARCHITECTURE FROZEN
+
+The intended **next major subsystem**: a per-learner **skill graph** + daily mentor loop where
+`Skill` is a shared core entity (not lesson/course). **Design ✅ · Review ✅ · Implementation ⏸
+deferred.** Do **not** implement until the beta gate is passed — then `/opsx:propose` Phase 0 + Phase 1.
+
+- **Vision:** [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md)
+- **Design (development-ready):** [`plans/learner-intelligence-mentor-engine-design.md`](plans/learner-intelligence-mentor-engine-design.md)
+- **Full status + locked principles + build order:** [`backlog.md` item 0](backlog.md)
+
+Phase A build order when unfrozen: **Phase 0** skill graph → **Phase 1** mastery engine (BKT × decay)
+→ **Phase 2** daily plan + Lucy greeting. Longer arc (Phases B–D): signals & goals, adaptivity &
+memory, career mentor.
+
+---
+
+## 7. Future (Phase 2 / Phase 3 — not scheduled)
+
+Not built yet; do **not** start these before beta. Full tables in [`project-status.md` §8](project-status.md).
+
+- **Phase 2:** `framework_review_runs`, `learning_objectives`, `lesson_versions` (editorial history/rollback), prompt registry, `notification_preferences`, better search ranking.
+- **Phase 3 (SaaS):** `organizations`/`memberships`/`roles` (multi-tenancy), `plans`/`subscriptions`/`invoices` (billing), cohorts/assignments, recommendation + experimentation events, analytics warehouse export.
+
+---
+
+## 8. How this document is maintained
+
+1. **On start/finish of a tracked item** → flip its checkbox (`[ ]`→`[~]`→`[x]`) and adjust status here, in the same session, before ending. (This is a [`CLAUDE.md`](../CLAUDE.md) rule.)
+2. **Scope change** → edit the gate/section; don't let the plan drift from reality.
+3. **Detail lives elsewhere** → this file tracks *state and sequence*; deep design/tasks go in `backlog.md`, `plans/`, or an OpenSpec change, and are linked, not duplicated.
+4. **Update the "Last reconciled" date** whenever you touch this file.
+5. When an item ships, keep it as `[x]` until it's clearly historical, then let it move to the "Done" summaries in `project-status.md` / `backlog.md`.
