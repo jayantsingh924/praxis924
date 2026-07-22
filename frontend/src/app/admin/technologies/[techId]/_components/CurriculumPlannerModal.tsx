@@ -24,6 +24,11 @@ const EXAMPLE_ROLES = [
 
 type Step = "goal" | "review" | "done"
 
+/** The intent for the common case, offered as one click rather than something to retype. */
+const OFFICIAL_INTENT = (tech: string) =>
+  `The official ${tech} curriculum — everything a working ${tech} developer should master, ` +
+  `from language fundamentals through the major ecosystems.`
+
 export function CurriculumPlannerModal({
   techId,
   technologyName,
@@ -210,16 +215,28 @@ export function CurriculumPlannerModal({
               and per-learner roadmaps are a separate feature entirely. */}
           <div className="space-y-1.5">
             <label htmlFor="planner-intent" className="text-xs uppercase tracking-wider text-on-surface-variant">
-              What should this curriculum achieve?
+              Describe the curriculum in one sentence
             </label>
+            <p className="text-xs text-on-surface-variant">
+              Leave role, audience and duration empty to generate the official reference
+              curriculum.
+            </p>
             <textarea
               id="planner-intent"
               value={intent}
               onChange={(e) => setIntent(e.target.value)}
               rows={3}
-              placeholder={`e.g. The official ${technologyName} curriculum — everything a working ${technologyName} developer should master, from language fundamentals through the major ecosystems.`}
+              placeholder={OFFICIAL_INTENT(technologyName)}
               className="w-full bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 py-3 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
+            {!intent.trim() && (
+              <button
+                onClick={() => setIntent(OFFICIAL_INTENT(technologyName))}
+                className="text-xs text-primary hover:underline"
+              >
+                Use this for the official {technologyName} curriculum
+              </button>
+            )}
           </div>
 
           {/* Hints, not gates. Collapsed so they cannot be mistaken for requirements. */}
@@ -300,7 +317,7 @@ export function CurriculumPlannerModal({
               className="px-4 py-2 rounded-lg bg-primary/15 text-primary text-sm font-semibold hover:bg-primary/25 disabled:opacity-40 transition-colors inline-flex items-center gap-2"
             >
               {planning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {planning ? "Planning…" : "Propose a structure"}
+              {planning ? "Planning…" : "Generate Proposal"}
             </button>
           </div>
         </div>
