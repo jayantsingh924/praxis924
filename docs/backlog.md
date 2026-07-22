@@ -255,6 +255,41 @@ Merged on an integration branch, full suite green on the merged result (326 pass
 
 ---
 
+### 7. Domain `kind` picker needs author-facing guidance — *UX, not urgent*
+
+The domain create/edit form exposes the raw `DOMAIN_KINDS` values verbatim:
+
+```
+core · specialization · framework · library · tool
+```
+
+That is the storage vocabulary, not authoring vocabulary. Nothing on screen tells a content
+author when a domain is a `specialization` versus a `framework`, and the distinction is not
+self-evident — "Web Development" and "Django" could each plausibly be argued into either. The
+field also has no functional consequence today (unlike the branch-XOR-leaf rule, which the UI
+does explain at the point of action), so a wrong choice is silent and only shows up later as an
+inconsistent catalogue.
+
+Adequate for a solo admin who set the vocabulary; a problem as soon as anyone else authors
+content, or when the syllabus generator starts proposing domains and needs a rule for which
+kind to emit.
+
+**Not a code change now** — noted deliberately during the Phase 3 close-out so it is not
+rediscovered later. Options when it is picked up, roughly in order of cost:
+
+- Helper text under the select, one line per kind.
+- Rename the options to author-facing labels while storing the same values
+  (e.g. `specialization` → "Specialization — a branch of the subject").
+- Document the vocabulary once in the taxonomy brief and link it from the form.
+- Decide whether `kind` should drive anything at all (icons, ordering, learner-facing grouping).
+  If it stays purely descriptive, that is worth stating explicitly too.
+
+Related: [`plans/v2-curriculum-taxonomy-brief.md`](plans/v2-curriculum-taxonomy-brief.md),
+[ADR 0011](decisions/0011-content-v2-domain-hierarchy.md) §D11 (kind is a validated string, not
+a PG enum).
+
+---
+
 ## Done (recent, for reference — prune when archived)
 
 - **Exercise identity (Stages 1–2)** — attempts survive regeneration (`SET NULL`, Stage 1) and regeneration is now a `(lesson_id, slot_key)` upsert that never deletes (Stage 2). Deployed and verified in prod 2026-07-18: a regenerated lesson kept every exercise UUID, inserted only the genuinely new slots, left non-planned legacy rows untouched, and held `exercise_attempts` at 52 with zero orphans. See [ADR 0010](decisions/0010-exercise-identity-slot-key-vs-uuid.md). Stage 3 (immutable revisions) is still open in the change's `tasks.md`; follow-ups are item 6 above.
