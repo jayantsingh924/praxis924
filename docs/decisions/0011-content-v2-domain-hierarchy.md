@@ -55,8 +55,9 @@ hop; the contract phase dropped `technology_id`. Both migrations are guarded (id
 **6. "Core" is a migration artifact, not a product concept.** The backfill puts every existing
 framework in a `Core` domain per technology so the NOT-NULL landed without data loss. It is an
 ordinary deletable domain, expected to disappear once an admin regenerates real domains and
-moves frameworks out. Nothing treats it as permanent or auto-recreates it (except the
-transitional technology-scoped create shim, which lands new frameworks in Core until organized).
+moves frameworks out. Nothing treats it as permanent or auto-recreates it. (Until Phase 3 the
+transitional technology-scoped create shim landed new frameworks in Core; it now has **no
+frontend callers** — see the Phase 3 close-out below.)
 
 **7. Business identity is the slug path** `technology_slug → domain_slug → framework_slug`;
 UUIDs are persistence + private-admin-console addressing only. Slug uniqueness is sibling-scoped.
@@ -87,6 +88,46 @@ Domain.technology_id`) — `content_repository.list_frameworks` already does. A 
   trees, and a first-class `Roadmap` entity (a curated *ordering over* the catalog — a different
   axis, D12) are all additive on this frozen schema. `Roadmap` belongs to the learner-journey /
   Mentor OS epic, not the catalog.
+
+## Phase 3 close-out — the client now has one mental model (2026-07-22)
+
+The backend was V2 from Phase 2, but the admin client still spoke V1: it had **zero** Domain
+awareness, and `Technology owns Frameworks` survived in its API calls, its breadcrumbs, and —
+most damagingly — in `CLAUDE.md` and the canonical OpenSpec spec, which were still *teaching*
+the superseded model to every new engineer and every AI session.
+
+Phase 3 (commits C1–C6, C8 on `feat/content-domain-hierarchy`) closed that gap:
+
+- **One creation path.** Every route to a new learning path — manual, AI-assisted, curriculum
+  bulk-create, and the classifier suggestion flow — goes through
+  `POST /admin/domains/{id}/frameworks`. `adminService.createFramework` was **deleted, not
+  deprecated**: a deprecated function is a function someone still calls.
+- **D9 is a system invariant, not a UI nicety.** Branch-XOR-leaf is enforced in the repository
+  *and* mirrored at all three placement points in the client (tree buttons, drag targets, create
+  picker), so no client path can violate it and the server is a backstop rather than the
+  discovery mechanism.
+- **Derived stays derived.** Breadcrumbs compute `Technology / Domain / … / Framework` from the
+  technology's domain list at render time instead of caching a trail — which is why
+  drag-and-drop re-parenting updates them for free. This is §4's rule applied to the UI layer.
+- **The docs were the last leak.** Code migrated before its documentation did; the audit's most
+  valuable finds were `CLAUDE.md` and `openspec/specs/admin-content/spec.md`, not another helper.
+
+**Forward rule:** *never introduce a technology-scoped framework write again.* Reads that resolve
+*through* Domain are allowed as convenience; anything that creates, moves or orders a Framework
+takes a `domain_id`.
+
+**Two accepted exceptions, both technology-scoped writes deferred to the next backend window**
+(the backend was frozen for Phase 3, and reopening it at the end of a successful frontend
+migration was judged the worse trade):
+
+1. `PATCH /admin/technologies/{id}/frameworks/reorder` — the "Arrange Order" UI. Flat
+   technology-wide ordering is a V1 shape, but no domain-scoped reorder endpoint exists and
+   removing the UI would drop framework ordering entirely. Annotated at service and call site.
+2. `POST /admin/technologies/{id}/frameworks` — no frontend callers; still reached by
+   `pool_service`, `ingest_python_topics` and backend tests via
+   `content_repository.create_framework`.
+
+Both are tracked in [`docs/plans/phase-3-frontend-domain-migration.md`](../plans/phase-3-frontend-domain-migration.md) §9.
 
 Full design, decisions D1–D12, and rules R1–R6:
 `openspec/changes/content-domain-hierarchy/` (proposal, design, tasks, delta spec).
