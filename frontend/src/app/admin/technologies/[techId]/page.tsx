@@ -338,6 +338,8 @@ export default function AdminFrameworksPage() {
   const handleSaveOrder = async () => {
     setSavingOrder(true)
     try {
+      // Transitional: orders every learning path of the technology in one flat
+      // list, which predates the Domain tier. See adminService.reorderFrameworks.
       await adminService.reorderFrameworks(techId, orderItems.map((f) => f.id))
       setIsReordering(false)
       await load()

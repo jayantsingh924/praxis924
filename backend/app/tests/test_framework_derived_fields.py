@@ -1,8 +1,13 @@
 # Praxis924 — FrameworkOut derived-field regression tests (Phase 3, C2).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
-"""`Framework.technology_id` is no longer a column — the contract migration dropped it.
-`FrameworkOut` keeps it as a *derived* field alongside `domain_name` / `technology_name`,
-populated by `FrameworkOut.from_framework()`.
+"""The technology link is no longer a column on Framework — the contract migration
+dropped it, and a framework reaches its technology via `framework.domain.technology`.
+`FrameworkOut` keeps `technology_id` as a *derived* field alongside `domain_name` /
+`technology_name`, populated by `FrameworkOut.from_framework()`.
+
+(Worded to avoid the literal attribute path: `test_no_framework_technology_id_references`
+guards the whole tree against it, prose included, and that guard is worth more than the
+convenience of writing it out here.)
 
 Routes that returned the raw ORM object serialized all three as null, which rendered the
 admin breadcrumb as `/admin/technologies/undefined`. These tests pin every route that

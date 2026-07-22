@@ -18,7 +18,8 @@ Implemented today:
 
 - Next.js 15 / React 19 frontend; FastAPI backend; PostgreSQL **+ pgvector**; Redis (Docker Compose).
 - JWT auth; user profile APIs; role-based access (`require_admin`).
-- **Content model** Technology → Framework → ContentItem (4 sections + exercises).
+- **Content model** Technology → Domain → Framework → ContentItem (4 sections + exercises).
+  A Domain owns its Frameworks; Technology is reached via `framework.domain.technology` (ADR 0011).
 - **AI generation** via provider priority **Groq → NVIDIA → Gemini → Hugging Face** (embeddings via HF),
   run as **durable DBOS workflows** (syllabus → per-lesson sections w/ review loop → exercises).
 - **RAG grounding** with pgvector (chunk → embed → cosine retrieval, keyword/first-N fallback) + citations.

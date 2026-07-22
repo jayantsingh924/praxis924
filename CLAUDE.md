@@ -2,9 +2,23 @@
 
 Guidance for Claude Code (and developers) working in this repo. Read this first.
 
+## 📍 Canonical work tracker — keep it current
+**[`docs/project-plan.md`](docs/project-plan.md) is the single source of truth for what is done,
+what is next, and what is left — from the start through beta and into the future.** It holds the
+phase model, the ordered **Road to Beta** gates (Content Hierarchy V2 → AI quality gate + taxonomy →
+v2 curriculum → **security & production hardening** → beta checklist), and a dedicated
+**Security & Hardening tracker** (§4) for the big incomplete items (monitoring, backups, rate
+limiting, secrets, auth-token storage).
+
+**Maintenance rule — do this, it is not optional:** whenever you **start** or **finish** a tracked
+item, flip its checkbox (`[ ]`→`[~]`→`[x]`) and update its status in `docs/project-plan.md` **in the
+same session, before ending**, and bump its "Last reconciled" date. If a gate's scope changes, edit
+the gate. The plan links out to detail (`backlog.md`, `plans/`, OpenSpec changes) rather than
+duplicating it — track *state and sequence* there, put deep design in the linked docs.
+
 ## What this is
 **Praxis924** — an AI-powered skill-practice / learning platform. Admins build a structured
-**syllabus** (Technology → Framework → Lessons) and the system **AI-generates** each lesson
+**syllabus** (Technology → Domain → Framework → Lessons) and the system **AI-generates** each lesson
 (4 sections + a review loop + exercises), optionally **grounded** in an uploaded dataset via
 RAG. Learners browse published lessons, practice interactive exercises, get an AI-graded
 coding challenge, ask **Lucy** (an AI Teacher chat that grounds itself in a lesson when opened from
@@ -66,7 +80,7 @@ backend/app/
                  notifications, social, roadmap, interview, progress, admin (content mgmt),
                  content (learner-facing: lessons, challenge, grade)
   core/          config, database, security, exceptions, seed, dbos_instance, utils
-  models/        user, chat, chat_audit_log, content (Technology/Framework/ContentItem/LessonSection/
+  models/        user, chat, chat_audit_log, content (Technology/Domain/Framework/ContentItem/LessonSection/
                  Exercise/DataSource/ContentChunk/GenerationRun + enums), progress
                  (LessonProgress, ExerciseAttempt), messaging (Conversation/
                  ConversationParticipant/Message), notification, follow, engagement, activity
@@ -86,8 +100,9 @@ frontend/src/
   app/(dashboard)/   learner shell: dashboard, learn/* (library + timeline + lesson viewer),
                      roadmap, chat (AI Teacher), messages (DM inbox; threads open in the
                      floating ChatDock mounted app-wide), progress
-  app/admin/         admin console: technologies → frameworks → content/[id] (generate, fill-gaps),
-                     Export/Import pool
+  app/admin/         admin console: technologies → domain tree (drag-drop) → frameworks →
+                     content/[id] (generate, fill-gaps), Export/Import pool
+  app/admin/_components/  DomainBreadcrumb, DomainPicker (shared across admin surfaces)
   services/          api-client, auth-service, admin-service, content-service, progress-service,
                      roadmap-service, chat-service, stream (SSE)
   components/         markdown renderer, badges
@@ -158,7 +173,30 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 5. Smoke-test with **Actions → Deploy → Run workflow** before relying on push-to-deploy.
 
 ## Core domain model
-`Technology → Framework → ContentItem (a "lesson")`. A lesson has:
+**`Technology → Domain → Framework → ContentItem (a "lesson")`** (V2, [ADR 0011](docs/decisions/0011-content-v2-domain-hierarchy.md)).
+
+**A Technology does NOT own Frameworks — a Domain does.** `Framework.technology_id` was
+dropped by the contract migration; a framework reaches its technology via
+`framework.domain.technology`. `FrameworkOut` still exposes `technology_id` /
+`technology_name` / `domain_name`, but they are **derived** fields populated by
+`FrameworkOut.from_framework()` — use `domain_id` for anything structural.
+
+**Domain** is a self-referencing tree (`parent_domain_id` NULL = top level), denormalizing
+`technology_id` on every node (safe: a domain never changes technology). A domain is a
+**branch or a leaf, never both** (design D9): one holding learning paths cannot take
+sub-domains, and vice versa. That rule is enforced in the repository *and* mirrored in the
+admin UI everywhere a path can be placed — tree buttons, drag targets, and the create
+picker — so it is a system invariant, not a UI nicety. Business identity is the slug path,
+never the UUID.
+
+The only technology-scoped framework surfaces that remain are **transitional reads** kept
+for convenience (`GET /admin/technologies/{id}/frameworks`, the learner
+`/content/technologies/{slug}/frameworks`), which resolve *through* Domain. Creating a
+learning path is domain-scoped only (`POST /admin/domains/{id}/frameworks`); the legacy
+technology-scoped create route still exists server-side but **has no frontend callers** and
+is slated for removal in the next backend window.
+
+A lesson has:
 - **LessonSection** ×4: `main_explanation`, `practical_explanation`, `key_principles`, `summary`
   (each carries an AI review `score` + improvement `rounds`).
 - **Exercise** ×10, planned dynamically (`exercise_planner`), **`mcq` only** today — `fill_blank`

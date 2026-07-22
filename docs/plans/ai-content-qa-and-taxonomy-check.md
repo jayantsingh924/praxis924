@@ -16,7 +16,9 @@ Two related gaps in how Praxis924 generates its curriculum, both boiling down to
    it's the *same model* grading its own work, so it shares its own blind spots. In
    practice, pasting generated lesson content into ChatGPT manually surfaces gaps the
    self-review missed. That manual step doesn't scale across many technologies.
-2. **Taxonomy correctness.** The content model is `Technology → Framework → Lessons`.
+2. **Taxonomy correctness.** The content model is `Technology → Domain → Framework → Lessons`
+   (V2, ADR 0011 — this plan predates the Domain tier; the shape below still applies, with
+   Domain sitting between Technology and Framework).
    Nothing stops an admin from creating "FastAPI" or "Flask" as top-level Technologies
    when they should logically be Frameworks nested under a "Python" Technology. Today
    there are only 2 Technologies in the DB (`AI Engineering`, `C Programming`), so this

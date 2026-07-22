@@ -333,6 +333,17 @@ def generate_curriculum_gaps(
 
 
 # =============================== Frameworks ===============================
+# DEAD FROM THE FRONTEND (Phase 3, commit 6). A learning path belongs to a Domain,
+# not to a Technology: the admin client now creates exclusively through
+# `POST /admin/domains/{domain_id}/frameworks`, and `adminService.createFramework`
+# was deleted rather than deprecated so nothing can drift back to it.
+#
+# The route itself is retained for now only because the backend is frozen — it still
+# has server-side callers (`pool_service`, `ingest_python_topics`, and backend tests
+# reach `content_repository.create_framework`, which places the framework in the
+# technology's default Core domain). Remove this route, and fold those callers onto
+# `create_framework_under_domain`, in the next backend window. Tracked in
+# docs/plans/phase-3-frontend-domain-migration.md.
 @router.post(
     "/technologies/{tech_id}/frameworks",
     response_model=FrameworkOut,

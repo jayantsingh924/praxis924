@@ -445,6 +445,16 @@ export const adminService = {
     apiClient.patch(`/admin/frameworks/${fwId}`, payload).then((r) => r.data),
   deleteFramework: (fwId: string): Promise<void> =>
     apiClient.delete(`/admin/frameworks/${fwId}`).then(() => undefined),
+  /**
+   * TRANSITIONAL — the last technology-scoped framework *write* in the client.
+   *
+   * Learning paths live in Domains, so ordering them in one flat technology-wide
+   * list is a V1 shape. It is kept because no domain-scoped reorder endpoint
+   * exists and the backend is frozen; removing the UI instead would drop
+   * framework ordering altogether (C4 implements domain reorder and framework
+   * move, deliberately not framework reorder). Replace with a domain-scoped
+   * reorder in the next backend window.
+   */
   reorderFrameworks: (techId: string, order: string[]): Promise<Framework[]> =>
     apiClient.patch(`/admin/technologies/${techId}/frameworks/reorder`, { order }).then((r) => r.data),
   generateFrameworkMetadata: (fwId: string, goal: string): Promise<FrameworkMetadataDraft> =>

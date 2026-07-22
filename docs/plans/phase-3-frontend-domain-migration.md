@@ -308,3 +308,58 @@ admin migration, with the 4-line serialization fix as the one scoped backend exc
 domain browse to Phase 3b once the freeze lifts.
 
 That keeps Phase 3 honest to its name, respects "no shims", and leaves nothing half-built.
+
+## 9. C8 — architecture audit
+
+The question C8 answers is not "does `technology_id` still appear?" but **"can a new
+engineer work here without ever thinking Technologies own Frameworks?"** The sweep covered
+routes, services, UI, tests, naming and docs.
+
+### Fixed
+
+| Leak | Where |
+|---|---|
+| **`CLAUDE.md` declared the V1 model** in three places — the first file any engineer or Claude session reads | now states `Technology → Domain → Framework → ContentItem`, that a Technology does **not** own Frameworks, that `technology_id` is derived-only, and that D9 is a system invariant |
+| `architecture-design.md` content-model line | updated |
+| `ai-content-qa-and-taxonomy-check.md` | annotated as predating the Domain tier |
+| **Canonical OpenSpec spec** claimed "Framework CRUD under a technology" with a `(technology_id, slug)` uniqueness rule — factually wrong | delta synced into `openspec/specs/admin-content/spec.md`; it now reads "under a domain" with `(domain_id, slug)` |
+| Legacy technology-scoped create route | annotated in `admin.py` as dead-from-frontend |
+
+### Deliberately retained
+
+- **Technology-scoped framework *reads*** (`GET /admin/technologies/{id}/frameworks`, learner
+  `/content/technologies/{slug}/frameworks`). Explicitly allowed by the spec as transitional
+  convenience reads; both resolve *through* Domain, so they assert no ownership.
+- **`Framework.technology_id` in `FrameworkOut`** — derived, not a column. Consumed only by the
+  breadcrumb.
+- **Lucy's `technology_id` scope** (D4). A scope, not an ownership claim.
+
+### Deferred to the next backend window
+
+1. **`PATCH /admin/technologies/{id}/frameworks/reorder`** — the last technology-scoped *write* in
+   the client ("Arrange Order"). Ordering every learning path of a technology in one flat list is a
+   V1 shape, but no domain-scoped reorder endpoint exists, and deleting the UI would drop framework
+   ordering entirely (C4 implements domain reorder and framework move, not framework reorder).
+   Annotated at both the service and the call site. **Replace with a domain-scoped reorder.**
+2. **`POST /admin/technologies/{id}/frameworks`** — zero frontend callers. Still reached by
+   `pool_service`, `ingest_python_topics` and backend tests via
+   `content_repository.create_framework`, which places the path in the technology's default Core
+   domain. **Remove the route and fold those callers onto `create_framework_under_domain`.**
+
+Neither was actioned here: the backend is frozen, and reopening backend scope at the end of a
+successful frontend migration is a worse trade than carrying two documented, caller-verified items.
+
+## 10. Phase 3 exit checklist
+
+- [x] C1–C6 complete and green
+- [x] C8 complete (audit above)
+- [x] Zero frontend callers of technology-scoped framework **creation**
+- [x] Architecture audit passes (routes, services, UI, tests, docs, canonical spec)
+- [x] Playwright suite green (desktop Chrome + iPhone SE WebKit)
+- [x] Type-check green
+- [ ] **Manual tablet verification of touch drag** — tap expands/collapses; press-and-hold starts a
+      drag; edge vs centre indicators legible; reorder, re-parent, framework move all work; D9
+      invalid targets stay blocked
+- [ ] Temporary fixture domains removed (`Web Development / APIs & Serving / Streaming`,
+      `Evaluation`, and any `DnD */BC */C6 *` left by a failed spec run)
+- [ ] Phase 3 tag created

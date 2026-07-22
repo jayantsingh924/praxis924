@@ -39,21 +39,33 @@ The system SHALL let an admin create, list, read, update, and delete Technology 
 - **THEN** the technology and its frameworks/content are removed (ORM `cascade="all, delete-orphan"`) and HTTP 204 is returned
 - **AND** an unknown id raises `ResourceNotFoundError`
 
-### Requirement: Framework CRUD under a technology
+### Requirement: Framework CRUD under a domain
 
-The system SHALL let an admin create, list, read, update, and delete Framework records in the `frameworks` table scoped to a parent technology, enforcing a slug unique per `(technology_id, slug)`.
+The system SHALL let an admin create, list, read, update, and delete Framework records in the
+`frameworks` table scoped to a parent **Domain** (`frameworks.domain_id`, replacing the former
+`technology_id`), enforcing a slug unique per `(domain_id, slug)`. A Framework reaches its Technology
+through `framework.domain.technology`; no `technology_id` column is kept on Framework. A transitional
+read that lists all frameworks under a technology (across its domains) MAY be retained for convenience.
 
-#### Scenario: Create a framework under a technology
+#### Scenario: Create a framework under a domain
 
-- **GIVEN** an existing technology id and a `FrameworkCreate` payload
-- **WHEN** the admin calls `POST /admin/technologies/{tech_id}/frameworks`
-- **THEN** the system verifies the technology exists, creates a `frameworks` row with a slug unique within that technology, and returns it with HTTP 201
+- **GIVEN** an existing (leaf) domain id and a `FrameworkCreate` payload
+- **WHEN** the admin calls `POST /admin/domains/{domain_id}/frameworks`
+- **THEN** the system verifies the domain exists and is a leaf, creates a `frameworks` row with a slug
+  unique within that domain, and returns it with HTTP 201
 
-#### Scenario: List frameworks for a technology
+#### Scenario: List frameworks for a domain
 
-- **GIVEN** an existing technology id
-- **WHEN** the admin calls `GET /admin/technologies/{tech_id}/frameworks`
-- **THEN** the system returns that technology's frameworks ordered by `order_index` then `name`
+- **GIVEN** an existing domain id
+- **WHEN** the admin calls `GET /admin/domains/{domain_id}/frameworks`
+- **THEN** the system returns that domain's frameworks ordered by `order_index` then `name`
+
+#### Scenario: Framework carries its technology derivation for breadcrumbs
+
+- **GIVEN** a framework read via any admin framework endpoint
+- **WHEN** the DTO is built
+- **THEN** the response includes `domain_id`, `domain_name`, `technology_id`, and `technology_name`
+  derived via `framework.domain.technology`, without a stored `technology_id` on the framework row
 
 ### Requirement: Lesson ingestion by JSON paste
 
