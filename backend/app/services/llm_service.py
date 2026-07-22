@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.models.content import DOMAIN_KINDS, DifficultyLevel, LearningPathType, LearningLevel
 from app.prompts.curriculum_designer import CURRICULUM_DESIGNER
 from app.prompts.curriculum_planner import CURRICULUM_PLANNER
+from app.prompts.lesson_planner import LESSON_PLANNER
 from app.services.curriculum_validators import validate_plan
 from app.prompts.learning_path_designer import LEARNING_PATH_DESIGNER
 from app.prompts.curriculum_gap_reviewer import CURRICULUM_GAP_REVIEWER
@@ -1416,6 +1417,51 @@ class LLMService:
         # They attach review_flag and never alter a name — the author decides.
         validate_plan(planned, [str(d.get("name", "")) for d in existing])
         return planned
+
+    def plan_lessons(
+        self,
+        *,
+        technology: str,
+        domain: str,
+        path: str,
+        description: str = "",
+        outcome: str = "",
+        level: str = "",
+        notes: str = "",
+    ) -> list[dict]:
+        """Propose the ordered lessons inside ONE Learning Path. Writes nothing.
+
+        Returns `[{title, topic, level, objective}]`. No lesson count is requested — the
+        prompt carries none, and `validate_lesson_plan` reports outliers afterwards as a
+        review signal. Returns [] when no provider is usable, so the caller can say so
+        rather than persisting placeholder lessons."""
+        if not self.available:
+            return []
+        out = self._run_prompt(
+            LESSON_PLANNER,
+            technology=technology or "-", domain=domain or "-", path=path,
+            description=description or "-", outcome=outcome or "-",
+            level=level or "-", notes=notes or "-",
+        )
+        envelope = self._safe_json_dict(out)
+        raw = envelope.get("lessons") if isinstance(envelope.get("lessons"), list) else None
+        if not raw:
+            return []
+        lessons = []
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            title = str(item.get("title") or "").strip()
+            if not title:
+                continue
+            lvl = str(item.get("level") or "basic").strip().lower()
+            lessons.append({
+                "title": title,
+                "topic": str(item.get("topic") or "").strip() or None,
+                "level": lvl if lvl in {"basic", "intermediate", "advanced"} else "basic",
+                "objective": str(item.get("objective") or "").strip() or None,
+            })
+        return lessons
 
     def _map_roadmap_paths(self, raw_paths: list) -> list[dict]:
         """Normalize a list of raw LLM roadmap-path dicts (using the prompt-facing

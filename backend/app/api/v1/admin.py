@@ -22,6 +22,7 @@ from app.services import taxonomy_service
 from app.services.content_ingestion import ingest_source
 from app.services.llm_service import llm_service
 from app.services import challenge_service
+from app.services.curriculum_validators import lesson_count_warning, validate_lesson_plan
 from app.services.content_generation import (
     create_syllabus, LLMUnavailableError,
     revise_section_content, preview_section_revision, revise_exercise_content,
@@ -52,7 +53,11 @@ from app.schemas.content import (
     CurriculumPlanResponse,
     ApplyCurriculumPlanRequest,
     ApplyCurriculumPlanResponse,
-    CurriculumPlanRequest,)
+    CurriculumPlanRequest,
+    LessonPlanRequest,
+    LessonPlanResponse,
+    ApplyLessonPlanRequest,
+    ApplyLessonPlanResponse,)
 from app.repositories.engagement_repository import engagement_repository
 from app.repositories.discussion_repository import discussion_repository
 from app.schemas.engagement import IssueReportOut, IssueReportStatusUpdate
@@ -893,6 +898,106 @@ def generate_syllabus(
         return create_syllabus(db, fw, subject, payload.notes or "")
     except LLMUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+
+
+# ===================== Lesson Planner (per Learning Path) =====================
+# Supersedes POST /frameworks/{id}/syllabus, which creates lessons directly with no
+# review step. That route stays until its server-side callers are migrated, then goes —
+# two ways to author lessons, one reviewed and one not, is the same drift that
+# `createFramework` caused before it was deleted.
+
+
+@router.post("/frameworks/{fw_id}/plan-lessons", response_model=LessonPlanResponse)
+def plan_lessons(
+    fw_id: UUID,
+    payload: LessonPlanRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Propose the ordered lessons for one Learning Path. **Creates nothing.**
+
+    The path's domain and stated outcome are passed to the planner so lessons are
+    planned for that capability rather than for a bare title."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Learning path not found")
+    domain = getattr(fw, "domain", None)
+    tech = getattr(domain, "technology", None) if domain is not None else None
+
+    lessons = llm_service.plan_lessons(
+        technology=tech.name if tech else "",
+        domain=domain.name if domain is not None else "",
+        path=fw.name,
+        description=fw.description or "",
+        outcome=fw.learning_outcome or "",
+        level=fw.learning_level.value if fw.learning_level else "",
+        notes=payload.notes or "",
+    )
+    if not lessons:
+        raise HTTPException(
+            status_code=503,
+            detail="The AI provider could not plan lessons (network/quota). Nothing was created.",
+        )
+
+    # Deterministic checks, unit-tested. They flag; they never rename or reorder.
+    validate_lesson_plan(lessons, fw.name)
+    _, warning = 0, lesson_count_warning(len(lessons))
+    return LessonPlanResponse(
+        path=fw.name,
+        domain=domain.name if domain is not None else None,
+        lessons=lessons,
+        count_warning=warning,
+    )
+
+
+@router.post("/frameworks/{fw_id}/apply-lesson-plan", response_model=ApplyLessonPlanResponse)
+def apply_lesson_plan(
+    fw_id: UUID,
+    payload: ApplyLessonPlanRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Create the APPROVED lessons as drafts. Content generation happens separately.
+
+    Order follows the approved list, so dropping a lesson during review closes the gap
+    rather than leaving a hole."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Learning path not found")
+
+    existing = {
+        (c.title or "").strip().lower()
+        for c in content_repository.list_content(db, fw_id)
+    }
+    created, skipped = 0, []
+    for idx, lesson in enumerate(payload.lessons):
+        title = lesson.title.strip()
+        if title.lower() in existing:
+            skipped.append(f"{title}: a lesson with this title already exists")
+            continue
+        content_repository.create_content(
+            db,
+            framework_id=fw.id,
+            data={
+                "title": title,
+                "slug": None,
+                "topic": lesson.topic or title,
+                "level": lesson.level,
+                "order_index": idx,
+                "content_format": "text",
+                # Seed for the generator, same shape create_syllabus used.
+                "raw_content": (
+                    f"path: {fw.name}\nlesson: {title}\n"
+                    f"topic: {lesson.topic or ''}\nobjective: {lesson.objective or ''}"
+                ),
+                "status": ContentStatus.draft,
+                "generation_status": GenerationStatus.pending,
+            },
+        )
+        existing.add(title.lower())
+        created += 1
+
+    return ApplyLessonPlanResponse(lessons_created=created, skipped=skipped)
 
 
 @router.post("/frameworks/{fw_id}/generate-all", status_code=status.HTTP_202_ACCEPTED)

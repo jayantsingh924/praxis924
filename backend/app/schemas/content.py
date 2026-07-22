@@ -287,6 +287,44 @@ class ApplyCurriculumPlanResponse(BaseModel):
     skipped: list[str] = []
 
 
+# ------------------------ Lesson Planner (per Learning Path) ------------------------
+# Same propose/apply split as the curriculum planner: planning writes nothing, and a
+# separate call persists exactly what the author approved.
+
+
+class PlannedLesson(BaseModel):
+    """One proposed lesson. Not persisted until approved."""
+    title: str = Field(..., min_length=1, max_length=255)
+    topic: Optional[str] = None
+    level: LessonLevel = LessonLevel.basic
+    objective: Optional[str] = None
+    review_flag: Optional[str] = None
+
+
+class LessonPlanResponse(BaseModel):
+    """Proposed lessons for one Learning Path, plus review signals."""
+    path: str
+    domain: Optional[str] = None
+    lessons: list[PlannedLesson]
+    # Reported AFTER generation, never requested from the model — an unusual count is a
+    # prompt for human judgement, not an error.
+    count_warning: Optional[str] = None
+
+
+class LessonPlanRequest(BaseModel):
+    notes: Optional[str] = None
+
+
+class ApplyLessonPlanRequest(BaseModel):
+    """The approved lessons. Anything the author dropped is simply absent."""
+    lessons: list[PlannedLesson]
+
+
+class ApplyLessonPlanResponse(BaseModel):
+    lessons_created: int
+    skipped: list[str] = []
+
+
 class CurriculumGapsRequest(BaseModel):
     """The already-drafted roadmap to self-critique for missing prerequisite topics."""
     target_role: str = Field(..., min_length=1)
