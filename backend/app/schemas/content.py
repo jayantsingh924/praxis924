@@ -208,6 +208,47 @@ class CurriculumDraftResponse(BaseModel):
     paths: list[CurriculumPathDraft]
 
 
+# --------------------- Curriculum Planner (domain-aware) ---------------------
+# The planner PROPOSES a knowledge structure; it never writes. Propose and apply are
+# separate request/response types on separate endpoints precisely so "nothing is
+# created until you approve" is a property of the API rather than a promise in the UI.
+
+
+class PlannedDomain(BaseModel):
+    """One proposed Domain and the learning paths inside it. Not persisted."""
+    name: str = Field(..., min_length=1, max_length=120)
+    kind: str = "specialization"
+    description: Optional[str] = None
+    # Why the planner considers this a distinct knowledge area — shown to the author
+    # so a proposal can be judged on its reasoning, not just its shape.
+    rationale: Optional[str] = None
+    # True when this matches a domain the technology already has, so the apply step
+    # adds paths to it instead of creating a duplicate.
+    existing: bool = False
+    display_order: Optional[int] = None
+    paths: list[CurriculumPathDraft] = []
+
+
+class CurriculumPlanResponse(BaseModel):
+    """An AI-proposed Technology -> Domain -> Learning Path structure, for review."""
+    technology: str
+    domains: list[PlannedDomain]
+
+
+class ApplyCurriculumPlanRequest(BaseModel):
+    """The approved plan to persist. Whatever the author deleted or edited during
+    review is simply absent here — the server creates exactly what it is given and
+    never re-consults the proposal."""
+    domains: list[PlannedDomain]
+
+
+class ApplyCurriculumPlanResponse(BaseModel):
+    domains_created: int
+    domains_reused: int
+    paths_created: int
+    skipped: list[str] = []
+
+
 class CurriculumGapsRequest(BaseModel):
     """The already-drafted roadmap to self-critique for missing prerequisite topics."""
     target_role: str = Field(..., min_length=1)

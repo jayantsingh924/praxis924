@@ -10,8 +10,9 @@ import json
 import re
 import redis
 from app.core.config import settings
-from app.models.content import DifficultyLevel, LearningPathType, LearningLevel
+from app.models.content import DOMAIN_KINDS, DifficultyLevel, LearningPathType, LearningLevel
 from app.prompts.curriculum_designer import CURRICULUM_DESIGNER
+from app.prompts.curriculum_planner import CURRICULUM_PLANNER
 from app.prompts.learning_path_designer import LEARNING_PATH_DESIGNER
 from app.prompts.curriculum_gap_reviewer import CURRICULUM_GAP_REVIEWER
 from app.prompts.curriculum_granularity_reviewer import CURRICULUM_GRANULARITY_REVIEWER
@@ -1239,6 +1240,117 @@ class LLMService:
             return _fallback()
         result = self._map_roadmap_paths(parsed)
         return result or _fallback()
+
+    # Domains that are really difficulty bands. The prompt forbids these, but a model
+    # under-instructed by a weak provider still reaches for them, and letting one
+    # through would seed the catalog with the exact shape ADR-0011 exists to prevent.
+    _DIFFICULTY_WORDS = {
+        "basic", "basics", "beginner", "beginners", "intermediate", "advanced",
+        "foundation", "foundations", "expert", "professional", "level 1", "level 2",
+        "level 3", "part 1", "part 2", "getting started", "introduction",
+    }
+
+    def plan_curriculum(
+        self,
+        *,
+        technology: str,
+        target_role: str,
+        experience_level: str = "",
+        target_duration: str = "",
+        target_audience: str = "",
+        current_experience: str = "",
+        learning_goal: str = "",
+        learning_style: str = "",
+        existing_domains: list[dict] | None = None,
+    ) -> list[dict]:
+        """Propose the knowledge STRUCTURE for a technology: domains, and the learning
+        paths inside each. Returns `[{name, kind, description, rationale, existing,
+        display_order, paths: [...]}]` where each path uses the same normalized shape
+        as `generate_curriculum_roadmap`.
+
+        Proposal only — this writes nothing. The caller reviews and approves, and a
+        separate apply step persists whatever survived that review.
+
+        Never raises: an unavailable provider or unusable output degrades to a single
+        domain carrying the existing flat roadmap, so the planner is still usable
+        rather than blocking authoring entirely."""
+        existing = existing_domains or []
+        existing_names = {str(d.get("name", "")).strip().lower() for d in existing}
+
+        def _fallback() -> list[dict]:
+            # Degrade to the flat roadmap, parked in one domain, rather than inventing
+            # a structure the model did not actually propose.
+            paths = self.generate_curriculum_roadmap(
+                technology=technology, target_role=target_role,
+                experience_level=experience_level, target_duration=target_duration,
+                target_audience=target_audience, current_experience=current_experience,
+                learning_goal=learning_goal, learning_style=learning_style,
+            )
+            home = existing[0]["name"] if existing else "Fundamentals"
+            return [{
+                "name": home,
+                "kind": "core",
+                "description": None,
+                "rationale": "Planner unavailable — paths grouped into a single domain for review.",
+                "existing": bool(existing),
+                "display_order": 1,
+                "paths": paths,
+            }]
+
+        if not self.available:
+            return _fallback()
+
+        rendered_existing = (
+            "\n".join(f"- {d.get('name')} ({d.get('kind', 'specialization')})" for d in existing)
+            if existing else "(none yet — propose the full structure)"
+        )
+        out = self._run_prompt(
+            CURRICULUM_PLANNER,
+            technology=technology,
+            target_role=target_role or "-",
+            target_audience=target_audience or "-",
+            current_experience=current_experience or experience_level or "-",
+            learning_goal=learning_goal or "-",
+            target_duration=target_duration or "-",
+            learning_style=learning_style or "-",
+            existing_domains=rendered_existing,
+        )
+        envelope = self._safe_json_dict(out)
+        raw = envelope.get("domains") if isinstance(envelope.get("domains"), list) else None
+        if not raw:
+            return _fallback()
+
+        planned: list[dict] = []
+        seen: set[str] = set()
+        for i, domain in enumerate(raw):
+            if not isinstance(domain, dict):
+                continue
+            name = str(domain.get("name") or "").strip()
+            if not name:
+                continue
+            key = name.lower()
+            if key in seen:
+                continue          # a domain proposed twice is a planning error, not two domains
+            # Reject difficulty bands outright. Better to drop the domain and let the
+            # author notice something is missing than to persist the wrong axis.
+            if key in self._DIFFICULTY_WORDS:
+                continue
+            paths = self._map_roadmap_paths(domain.get("paths") or [])
+            if not paths:
+                continue          # the prompt forbids empty domains; enforce it here too
+            seen.add(key)
+            kind = str(domain.get("kind") or "specialization").strip().lower()
+            planned.append({
+                "name": name,
+                "kind": kind if kind in DOMAIN_KINDS else "specialization",
+                "description": domain.get("description"),
+                "rationale": domain.get("rationale"),
+                # Trust membership of the supplied list over the model's own flag.
+                "existing": key in existing_names,
+                "display_order": domain.get("display_order") or (i + 1),
+                "paths": paths,
+            })
+        return planned or _fallback()
 
     def _map_roadmap_paths(self, raw_paths: list) -> list[dict]:
         """Normalize a list of raw LLM roadmap-path dicts (using the prompt-facing

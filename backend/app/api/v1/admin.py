@@ -49,7 +49,9 @@ from app.schemas.content import (
     CurriculumGapsRequest, CurriculumGapsResponse,
     LessonReviewRunOut, ReviewRunStatusUpdate,
     TaxonomyClassifyRequest, TaxonomyClassifyResponse,
-)
+    CurriculumPlanResponse,
+    ApplyCurriculumPlanRequest,
+    ApplyCurriculumPlanResponse,)
 from app.repositories.engagement_repository import engagement_repository
 from app.repositories.discussion_repository import discussion_repository
 from app.schemas.engagement import IssueReportOut, IssueReportStatusUpdate
@@ -330,6 +332,115 @@ def generate_curriculum_gaps(
         technology=tech.name, target_role=payload.target_role, paths=raw_paths,
     )
     return CurriculumGapsResponse(suggestions=suggestions, revised_paths=revised_paths)
+
+
+# ========================= Curriculum Planner (V2) =========================
+# Two endpoints, deliberately. `plan-curriculum` PROPOSES and writes nothing;
+# `apply-curriculum-plan` writes exactly what the author approved. Keeping them
+# apart makes "AI proposes, you approve" a property of the API instead of a promise
+# in the interface — there is no code path where planning creates anything.
+
+
+@router.post("/technologies/{tech_id}/plan-curriculum", response_model=CurriculumPlanResponse)
+def plan_curriculum(
+    tech_id: UUID,
+    payload: CurriculumRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Propose a Technology → Domain → Learning Path structure. **Creates nothing.**
+
+    Unlike `generate-curriculum`, which returns a flat roadmap grouped by difficulty,
+    this proposes the knowledge structure itself. The technology's existing domains
+    are passed in so the planner reuses them rather than inventing parallel ones —
+    without that, a plan for a technology that already has domains would duplicate
+    them under new names."""
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+
+    existing = [
+        {"name": d.name, "kind": d.kind}
+        for d in content_repository.list_all_domains(db, tech_id)
+    ]
+    domains = llm_service.plan_curriculum(
+        technology=tech.name,
+        target_role=payload.target_role,
+        experience_level=payload.experience_level or "",
+        target_duration=payload.target_duration or "",
+        target_audience=payload.target_audience or "",
+        current_experience=payload.current_experience or "",
+        learning_goal=payload.learning_goal or "",
+        learning_style=payload.learning_style or "",
+        existing_domains=existing,
+    )
+    return CurriculumPlanResponse(technology=tech.name, domains=domains)
+
+
+@router.post("/technologies/{tech_id}/apply-curriculum-plan", response_model=ApplyCurriculumPlanResponse)
+def apply_curriculum_plan(
+    tech_id: UUID,
+    payload: ApplyCurriculumPlanRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Persist an APPROVED plan. Creates exactly what it is given and never
+    re-consults the proposal — anything the author removed during review is simply
+    absent from the request.
+
+    Matching an existing domain is done by name, case-insensitively, because that is
+    what the author saw and approved. A domain that already holds sub-domains is
+    skipped rather than failed: D9 forbids it holding learning paths too, and losing
+    one domain's paths is a better outcome than aborting a whole approved plan."""
+    tech = content_repository.get_technology(db, tech_id)
+    if not tech:
+        raise ResourceNotFoundError("Technology not found")
+
+    by_name = {
+        d.name.strip().lower(): d
+        for d in content_repository.list_all_domains(db, tech_id)
+    }
+    domains_created = domains_reused = paths_created = 0
+    skipped: list[str] = []
+
+    for planned in payload.domains:
+        if not planned.paths:
+            skipped.append(f"{planned.name}: no learning paths in the approved plan")
+            continue
+
+        domain = by_name.get(planned.name.strip().lower())
+        if domain is None:
+            data = {"name": planned.name, "kind": planned.kind}
+            if planned.description:
+                data["description"] = planned.description
+            if planned.display_order is not None:
+                data["order_index"] = planned.display_order
+            domain = content_repository.create_domain(
+                db, technology_id=tech_id, parent_domain_id=None, data=data,
+            )
+            by_name[planned.name.strip().lower()] = domain
+            domains_created += 1
+        else:
+            domains_reused += 1
+
+        # Branch-XOR-leaf (D9): a domain with sub-domains cannot take paths.
+        if content_repository._domain_has_children(db, domain.id):
+            skipped.append(f"{planned.name}: holds sub-domains, so it cannot hold learning paths")
+            continue
+
+        for path in planned.paths:
+            data = path.model_dump(exclude_none=True)
+            if not data.get("name"):
+                continue
+            content_repository.create_framework_under_domain(db, domain=domain, data=data)
+            paths_created += 1
+
+    return ApplyCurriculumPlanResponse(
+        domains_created=domains_created,
+        domains_reused=domains_reused,
+        paths_created=paths_created,
+        skipped=skipped,
+    )
 
 
 # =============================== Frameworks ===============================
