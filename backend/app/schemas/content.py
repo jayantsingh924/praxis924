@@ -214,6 +214,18 @@ class CurriculumDraftResponse(BaseModel):
 # created until you approve" is a property of the API rather than a promise in the UI.
 
 
+class PlannedPath(CurriculumPathDraft):
+    """A proposed path, plus any automated review finding.
+
+    `review_flag` exists as a declared field for a reason worth recording: the service
+    set it on the raw dict and Pydantic silently dropped it, because
+    `CurriculumPathDraft` does not declare it and the default `extra` policy is "ignore".
+    The lesson-title detector therefore ran, matched, and its finding never reached the
+    API — every "0 flagged" reading was measuring nothing. An undeclared field is not a
+    field."""
+    review_flag: Optional[str] = None
+
+
 class PlannedDomain(BaseModel):
     """One proposed Domain and the learning paths inside it. Not persisted."""
     name: str = Field(..., min_length=1, max_length=120)
@@ -226,7 +238,7 @@ class PlannedDomain(BaseModel):
     # adds paths to it instead of creating a duplicate.
     existing: bool = False
     display_order: Optional[int] = None
-    paths: list[CurriculumPathDraft] = []
+    paths: list[PlannedPath] = []
 
 
 class CurriculumPlanResponse(BaseModel):

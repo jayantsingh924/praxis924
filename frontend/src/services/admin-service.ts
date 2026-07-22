@@ -144,6 +144,8 @@ export interface CurriculumDraftResponse {
 
 export interface PlannedPath extends CurriculumPathDraft {
   name?: string | null
+  /** Automated review finding — e.g. a title that reads as a lesson, not a path. */
+  review_flag?: string | null
 }
 
 export interface PlannedDomain {

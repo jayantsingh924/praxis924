@@ -360,8 +360,15 @@ export function CurriculumPlannerModal({
                           pathDropped ? "opacity-40" : "hover:bg-[#1d2a23]",
                         ].join(" ")}
                       >
-                        <span className="min-w-0 flex-1 truncate text-sm text-on-surface">
-                          {p.name}
+                        <span className="min-w-0 flex-1 text-sm text-on-surface">
+                          <span className="truncate">{p.name}</span>
+                          {/* A detector finding is worth nothing if the reviewer cannot
+                              see it. Shown inline, not as a tooltip. */}
+                          {p.review_flag && (
+                            <span className="block text-[11px] text-amber-300 mt-0.5">
+                              ⚠ {p.review_flag}
+                            </span>
+                          )}
                         </span>
                         {p.learning_level && (
                           <span className="shrink-0 hidden sm:inline text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
