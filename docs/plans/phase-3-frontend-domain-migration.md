@@ -357,9 +357,13 @@ successful frontend migration is a worse trade than carrying two documented, cal
 - [x] Architecture audit passes (routes, services, UI, tests, docs, canonical spec)
 - [x] Playwright suite green (desktop Chrome + iPhone SE WebKit)
 - [x] Type-check green
-- [ ] **Manual tablet verification of touch drag** — tap expands/collapses; press-and-hold starts a
-      drag; edge vs centre indicators legible; reorder, re-parent, framework move all work; D9
-      invalid targets stay blocked
-- [ ] Temporary fixture domains removed (`Web Development / APIs & Serving / Streaming`,
-      `Evaluation`, and any `DnD */BC */C6 *` left by a failed spec run)
-- [ ] Phase 3 tag created
+- [~] **Manual tablet verification of touch drag** — DEFERRED to a pre-release check: no tablet
+      hardware available at close-out. Desktop Chrome and mobile WebKit automation both pass;
+      the TouchSensor (220ms press-and-hold) is unexercised by automation because Playwright's
+      touchscreen API exposes taps, not sustained drags. To verify on real hardware: tap
+      expands/collapses; press-and-hold starts a drag; edge vs centre indicators legible;
+      reorder, re-parent, framework move all work; D9 invalid targets stay blocked.
+- [x] Temporary fixture domains removed — superseded by a full V2 content reset (1156 curriculum
+      rows deleted, 11 accounts preserved). Specs now provision their own catalogue, so no
+      hand-made fixtures exist to clean up.
+- [x] Phase 3 tag created (`v2-content-architecture-phase3`)
