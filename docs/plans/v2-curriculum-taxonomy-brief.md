@@ -11,8 +11,11 @@
 
 > **Technology is the highest-level learning object. Categories organize discovery,
 > Domains organize knowledge.**
+>
+> Put plainly: **categories help learners *discover* technologies; domains help learners
+> *master* them.**
 
-Everything below follows from that one line. The schema already supports it with **no
+Everything below follows from those two lines. The schema already supports it with **no
 migration** — this brief exists because the *generator* needs a target taxonomy, not because
 the architecture needs a change.
 
@@ -127,6 +130,31 @@ as sub-domains rather than paths) — the session should decide whether depth is
 technology or something the generator proposes.
 
 ---
+
+### 4a. Surfaces are not hierarchy (post-beta note)
+
+A Technology home page will eventually offer:
+
+```
+Python
+├── Learn            → Domains → Learning Paths → Lessons
+├── Projects
+├── Interview Prep
+├── Practice
+├── Knowledge Feed
+├── Roadmap
+└── Community
+```
+
+**This is navigation, not catalog structure.** None of those become nodes in the Domain tree,
+and none of them are Domains. They are *surfaces* over one Technology identity — which is
+precisely why §1 keeps Technology as the product boundary: every one of them attaches
+cleanly to `Python`, and none of them would have a sensible owner under `Programming`.
+
+Recording it here because the resemblance is the trap. A future reader seeing an indented
+list under a Technology will be tempted to model it as hierarchy; only `Learn` descends into
+the catalog. `Roadmap` in particular is a *curated ordering over* the catalog on a different
+axis (ADR-0011, D12) and belongs to the Mentor OS epic, not to this one.
 
 ## 5. What this changes downstream
 
