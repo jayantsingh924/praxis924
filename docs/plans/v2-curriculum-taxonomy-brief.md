@@ -129,6 +129,47 @@ is available when a technology genuinely needs it (Python → Web → {Flask, Dj
 as sub-domains rather than paths) — the session should decide whether depth is opt-in per
 technology or something the generator proposes.
 
+### 4b. The falsification test — levels are not domains
+
+If a proposed taxonomy comes out looking like:
+
+```
+C Programming
+├── Basics
+├── Intermediate
+└── Advanced
+```
+
+then it has recreated **course levels**, not **knowledge domains**, and the model has failed.
+Difficulty is already expressed elsewhere — `Framework.learning_level`
+(Foundation/Intermediate/Professional) and `ContentItem.level`. A Domain that encodes
+difficulty duplicates that and structures the catalog on the wrong axis.
+
+The question to ask instead:
+
+> **"If this technology were a living knowledge hub, how would an expert mentally organize
+> it?"**
+
+For C that might yield Fundamentals · Memory & Pointers · Data Structures · File & System
+Programming · Embedded · Build & Tooling · Debugging — or something else entirely. What
+matters is that the split reflects **how the subject is organized**, not how a course happens
+to be sliced.
+
+### 4c. Session order — hardest case first
+
+1. **C Programming** — no natural ecosystem split, so it stress-tests the model. If the
+   taxonomy holds here it will generalise; if it collapses into levels, the approach is wrong
+   and every later technology would have hidden it.
+2. **Python** — multi-domain language
+3. **React** — framework ecosystem
+4. **AWS** — service/platform ecosystem
+5. **AI Engineering** — rapidly evolving field
+
+Deliberately *not* alphabetical or easiest-first: Python, React, AWS and AI Engineering all
+suggest their own domains readily, which makes them poor validators. Starting with the
+technology that offers no obvious answer is what proves the taxonomy is driven by educational
+structure rather than by one technology's quirks.
+
 ---
 
 ### 4a. Surfaces are not hierarchy (post-beta note)
