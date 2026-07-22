@@ -216,3 +216,35 @@ axis (ADR-0011, D12) and belongs to the Mentor OS epic, not to this one.
 - Re-slugging existing technologies to demote them under category nodes. Slugs are business
   identity (ADR-0011 §7); that is a data migration and a URL break, not a content edit.
 - Any change to Domain / Framework / Lesson structure. Frozen and complete.
+
+---
+
+## 7. V2 Python curriculum — migration policy (agreed 2026-07-22)
+
+Six decisions, agreed before any curriculum work begins:
+
+1. **Production curriculum stays untouched** until the V2 Python blueprint is approved.
+   Production currently holds the V1 shape — 6 flat learning paths sitting in the migration's
+   `Core` domain, 5 of them empty. Nothing is deleted, moved or regenerated there until there
+   is an approved structure to move it *into*.
+2. **The V2 Python curriculum is designed from scratch**, not derived by reshuffling what
+   exists.
+3. **New Learning Paths are created under the new domain taxonomy** — Fundamentals, Web
+   Development, Data & Analysis, Automation, AI & Machine Learning, Testing & Quality.
+4. **Only lessons that fit the approved structure naturally are migrated or recreated.** Fit is
+   judged against the blueprint, not against the effort already spent generating them.
+5. **Legacy V1 paths are archived/deleted after migration**, not before — so nothing is lost
+   while the new structure is still provisional.
+6. **The existing generated curriculum is NOT the canonical reference.** It is prior output to
+   be salvaged from where useful, and it carries the defects the V2 baseline reset was called
+   for in the first place: paths with no lessons, inconsistent depth, exercise kinds the planner
+   no longer emits.
+
+**Why 6 matters most:** the reference curriculum is what the syllabus generator will later be
+trained to imitate. Treating existing output as the standard would teach the generator to
+reproduce its own earlier mistakes — which is the specific failure this whole sequence exists
+to avoid.
+
+**Ordering consequence:** because production is frozen under (1) and the legacy paths survive
+until (5), the V1 and V2 structures coexist during the transition. That is deliberate. The
+`Core` domain remains on production until its contents have been re-homed.
