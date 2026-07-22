@@ -4,7 +4,7 @@
  */
 "use client"
 
-import { Search, Sparkles, Send, Trash2, X, Loader2, Wand2, ClipboardCheck } from "lucide-react"
+import { Search, Sparkles, Send, Trash2, X, Loader2, Wand2, ClipboardCheck, ListPlus } from "lucide-react"
 import { ContentSummary } from "../../../../../services/admin-service"
 
 export type LevelFilter = "all" | "basic" | "intermediate" | "advanced"
@@ -52,6 +52,7 @@ export function LessonToolbar({
   arranging,
   canArrange,
   onFeedback,
+  onPlanLessons,
 }: {
   search: string
   onSearch: (v: string) => void
@@ -73,6 +74,7 @@ export function LessonToolbar({
   arranging: boolean
   canArrange: boolean
   onFeedback?: () => void
+  onPlanLessons?: () => void
 }) {
   const selectionMode = selectedIds.length > 0
 
@@ -103,6 +105,17 @@ export function LessonToolbar({
           <option value="published">Published</option>
           <option value="draft">Draft</option>
         </select>
+        {onPlanLessons && (
+          <button
+            onClick={onPlanLessons}
+            data-testid="open-lesson-planner"
+            title="Propose the lessons this learning path needs — you review and approve before anything is created"
+            className="h-10 px-4 inline-flex items-center gap-2 rounded-lg border border-primary/40 text-on-surface text-sm font-bold hover:bg-primary/10 transition-all"
+          >
+            <ListPlus className="w-4 h-4" />
+            <span className="hidden sm:inline">Plan lessons</span>
+          </button>
+        )}
         {canArrange && (
           <button
             onClick={onArrange}

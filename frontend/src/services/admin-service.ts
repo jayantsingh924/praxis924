@@ -177,6 +177,28 @@ export interface ApplyPlanResult {
   skipped: string[]
 }
 
+// ---------------- Lesson Planner (per Learning Path) ----------------
+export interface PlannedLesson {
+  title: string
+  topic?: string | null
+  level: "basic" | "intermediate" | "advanced"
+  objective?: string | null
+  review_flag?: string | null
+}
+
+export interface LessonPlan {
+  path: string
+  domain?: string | null
+  lessons: PlannedLesson[]
+  /** Reported after generation, never requested from the model. */
+  count_warning?: string | null
+}
+
+export interface ApplyLessonPlanResult {
+  lessons_created: number
+  skipped: string[]
+}
+
 export type ContentStatus = "draft" | "optimized" | "published"
 export type LessonLevel = "basic" | "intermediate" | "advanced"
 export type GenerationStatus = "pending" | "generating" | "generated" | "failed"
@@ -543,6 +565,13 @@ export const adminService = {
     payload: { target_role: string; paths: CurriculumPathDraft[] }
   ): Promise<{ suggestions: CurriculumPathDraft[]; revised_paths: CurriculumPathDraft[] }> =>
     apiClient.post(`/admin/technologies/${techId}/generate-curriculum/gaps`, payload).then((r) => r.data),
+
+  // Proposes the lessons for one Learning Path. Creates NOTHING.
+  planLessons: (fwId: string, notes?: string): Promise<LessonPlan> =>
+    apiClient.post(`/admin/frameworks/${fwId}/plan-lessons`, { notes }).then((r) => r.data),
+  // Creates the APPROVED lessons. Idempotent on title.
+  applyLessonPlan: (fwId: string, lessons: PlannedLesson[]): Promise<ApplyLessonPlanResult> =>
+    apiClient.post(`/admin/frameworks/${fwId}/apply-lesson-plan`, { lessons }).then((r) => r.data),
 
   // ---------------- Content ----------------
   listContent: (fwId: string): Promise<ContentSummary[]> =>

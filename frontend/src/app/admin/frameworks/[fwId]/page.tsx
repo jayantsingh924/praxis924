@@ -16,6 +16,7 @@ import { LessonOutline } from "./_components/LessonOutline"
 import { ArrangePreviewModal } from "./_components/ArrangePreviewModal"
 import { FeedbackRestructureModal } from "./_components/FeedbackRestructureModal"
 import { SetupPanel } from "./_components/SetupPanel"
+import { LessonPlannerModal } from "./_components/LessonPlannerModal"
 import { ArrangeResult } from "../../../../services/admin-service"
 import { regenerateBulkWarning } from "../../_lib/regenerate-confirm"
 
@@ -36,6 +37,7 @@ export default function AdminContentListPage() {
   const [arranging, setArranging] = useState(false)
   const [arrangeResult, setArrangeResult] = useState<ArrangeResult | null>(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [plannerOpen, setPlannerOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
   const filtered = useMemo(
@@ -130,12 +132,24 @@ export default function AdminContentListPage() {
       ) : lessons.items.length === 0 ? (
         <div className="text-center py-16 space-y-3">
           <p className="text-on-surface-variant text-sm">No lessons yet.</p>
-          <button
-            onClick={() => setSetupOpen(true)}
-            className="h-10 px-5 inline-flex items-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all"
-          >
-            Open Setup to generate a syllabus
-          </button>
+          {/* Primary path for a learning path created by the Curriculum Planner:
+              propose the lessons, review, approve. Setup stays available for a
+              dataset or a hand-authored lesson. */}
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <button
+              onClick={() => setPlannerOpen(true)}
+              data-testid="open-lesson-planner-empty"
+              className="h-10 px-5 inline-flex items-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all"
+            >
+              Plan lessons with AI
+            </button>
+            <button
+              onClick={() => setSetupOpen(true)}
+              className="h-10 px-5 inline-flex items-center gap-2 rounded-lg border border-primary/40 text-on-surface font-bold hover:bg-primary/10 transition-all"
+            >
+              Setup &amp; sources
+            </button>
+          </div>
         </div>
       ) : (
         <>
@@ -160,6 +174,7 @@ export default function AdminContentListPage() {
             arranging={arranging}
             canArrange={lessons.items.length >= 2}
             onFeedback={() => setFeedbackOpen(true)}
+            onPlanLessons={() => setPlannerOpen(true)}
           />
 
           {!reorderable && lessons.items.length > 1 && (
@@ -206,6 +221,17 @@ export default function AdminContentListPage() {
         }}
         onClose={() => setFeedbackOpen(false)}
       />
+
+      {plannerOpen && (
+        <LessonPlannerModal
+          frameworkId={fwId}
+          pathName={lessons.framework?.name || "this learning path"}
+          domainName={domains.find((d) => d.id === lessons.framework?.domain_id)?.name}
+          existingLessonCount={lessons.items.length}
+          onClose={() => setPlannerOpen(false)}
+          onApplied={lessons.reload}
+        />
+      )}
 
       <SetupPanel
         open={setupOpen}
