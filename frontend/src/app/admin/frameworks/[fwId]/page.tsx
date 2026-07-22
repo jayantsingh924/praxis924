@@ -10,6 +10,7 @@ import { Loader2 } from "lucide-react"
 import { useFrameworkLessons } from "./_hooks/useFrameworkLessons"
 import { useDataSources } from "./_hooks/useDataSources"
 import { FrameworkHeader, computeStats } from "./_components/FrameworkHeader"
+import { useDomainTrail } from "../../_hooks/useDomainTrail"
 import { LessonToolbar, matchesFilters, LevelFilter, StatusFilter } from "./_components/LessonToolbar"
 import { LessonOutline } from "./_components/LessonOutline"
 import { ArrangePreviewModal } from "./_components/ArrangePreviewModal"
@@ -24,6 +25,8 @@ export default function AdminContentListPage() {
 
   const lessons = useFrameworkLessons(fwId)
   const ds = useDataSources(fwId)
+  // Breadcrumb source: one request per technology, regardless of tree depth.
+  const domains = useDomainTrail(lessons.framework?.technology_id)
 
   const [setupOpen, setSetupOpen] = useState(false)
   const [search, setSearch] = useState("")
@@ -104,6 +107,7 @@ export default function AdminContentListPage() {
     <div className="space-y-7">
       <FrameworkHeader
         framework={lessons.framework}
+        domains={domains}
         stats={stats}
         dataSourceCount={ds.dataSources.length}
         onOpenSetup={() => setSetupOpen(true)}

@@ -4,9 +4,9 @@
  */
 "use client"
 
-import Link from "next/link"
-import { ArrowLeft, SlidersHorizontal, Database } from "lucide-react"
-import { ContentSummary, Framework } from "../../../../../services/admin-service"
+import { SlidersHorizontal, Database } from "lucide-react"
+import { ContentSummary, Domain, Framework } from "../../../../../services/admin-service"
+import { DomainBreadcrumb } from "../../../_components/DomainBreadcrumb"
 
 export interface LessonStats {
   total: number
@@ -28,32 +28,35 @@ export function computeStats(items: ContentSummary[]): LessonStats {
 
 export function FrameworkHeader({
   framework,
+  domains,
   stats,
   dataSourceCount,
   onOpenSetup,
 }: {
   framework: Framework | null
+  /** All domains of this framework's technology, for the breadcrumb trail. */
+  domains: Domain[]
   stats: LessonStats
   dataSourceCount: number
   onOpenSetup: () => void
 }) {
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-2 text-sm text-on-surface-variant flex-wrap">
-        <Link href="/admin" className="inline-flex items-center gap-1 hover:text-on-surface">
-          <ArrowLeft className="w-4 h-4" /> Technologies
-        </Link>
-        {framework && (
-          <>
-            <span>/</span>
-            <Link href={`/admin/technologies/${framework.technology_id}`} className="hover:text-on-surface">
-              Learning Paths
-            </Link>
-            <span>/</span>
-            <span className="text-on-surface">{framework.name}</span>
-          </>
-        )}
-      </div>
+      {/* Was a hardcoded "Technologies / Learning Paths / <name>" whose middle link
+          interpolated framework.technology_id — a field the contract migration made
+          derived and most routes left null, so it rendered
+          /admin/technologies/undefined. The trail now walks the real Domain
+          hierarchy and links only to ids that exist. */}
+      <DomainBreadcrumb
+        technology={
+          framework?.technology_id && framework.technology_name
+            ? { id: framework.technology_id, name: framework.technology_name }
+            : null
+        }
+        domains={domains}
+        domainId={framework?.domain_id}
+        current={framework?.name}
+      />
 
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
