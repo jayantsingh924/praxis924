@@ -137,6 +137,44 @@ export interface CurriculumDraftResponse {
   paths: CurriculumPathDraft[]
 }
 
+// ---------------- Curriculum Planner ----------------
+// The planner PROPOSES a Technology -> Domain -> Learning Path structure. Planning
+// and applying are separate calls because nothing may be created until the author
+// approves — that separation lives in the API, not just in the wording on screen.
+
+export interface PlannedPath extends CurriculumPathDraft {
+  name?: string | null
+}
+
+export interface PlannedDomain {
+  name: string
+  kind: DomainKind | string
+  description?: string | null
+  /** Why the planner thinks this is a distinct knowledge area — shown for review. */
+  rationale?: string | null
+  /** True when it matches a domain the technology already has, so apply reuses it. */
+  existing: boolean
+  display_order?: number | null
+  paths: PlannedPath[]
+}
+
+export interface CurriculumPlan {
+  technology: string
+  domains: PlannedDomain[]
+  /** Identifies the stored run, so approval can be recorded against its proposal. */
+  run_id: string
+  planner_version: string
+  /** Domains the technology already has — shown so reuse is visible before planning. */
+  existing_domains: string[]
+}
+
+export interface ApplyPlanResult {
+  domains_created: number
+  domains_reused: number
+  paths_created: number
+  skipped: string[]
+}
+
 export type ContentStatus = "draft" | "optimized" | "published"
 export type LessonLevel = "basic" | "intermediate" | "advanced"
 export type GenerationStatus = "pending" | "generating" | "generated" | "failed"
@@ -472,6 +510,32 @@ export const adminService = {
     }
   ): Promise<CurriculumDraftResponse> =>
     apiClient.post(`/admin/technologies/${techId}/generate-curriculum`, profile).then((r) => r.data),
+  // Proposes a Domain -> Learning Path structure. Creates NOTHING.
+  // `intent` is the real input. Role/audience/duration are optional hints — this
+  // authors an official catalog, it does not build per-learner roadmaps (roadmap.py).
+  planCurriculum: (
+    techId: string,
+    profile: {
+      intent?: string
+      target_role?: string
+      experience_level?: string
+      target_duration?: string
+      target_audience?: string
+      current_experience?: string
+      learning_style?: string
+    }
+  ): Promise<CurriculumPlan> =>
+    apiClient.post(`/admin/technologies/${techId}/plan-curriculum`, profile).then((r) => r.data),
+  // Persists an APPROVED plan — exactly what it is given, nothing else.
+  applyCurriculumPlan: (
+    techId: string,
+    domains: PlannedDomain[],
+    runId?: string,
+    notes?: string,
+  ): Promise<ApplyPlanResult> =>
+    apiClient
+      .post(`/admin/technologies/${techId}/apply-curriculum-plan`, { domains, run_id: runId, notes })
+      .then((r) => r.data),
   generateCurriculumGaps: (
     techId: string,
     payload: { target_role: string; paths: CurriculumPathDraft[] }

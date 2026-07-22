@@ -648,3 +648,55 @@ class LessonCitation(Base):
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
 
     lesson = relationship("ContentItem", back_populates="citations")
+
+
+# The planner's decision record. NOT the catalog — the catalog is what got created;
+# this is the reasoning and the human correction that produced it.
+CURRICULUM_PLAN_STATUSES = ("proposed", "approved", "discarded")
+
+
+class CurriculumPlanRun(Base):
+    """One run of the Curriculum Planner: what the AI proposed, what the human
+    approved, and the gap between them.
+
+    **Why this is stored at all.** The catalog records the outcome; it cannot tell you
+    that the planner suggested nine paths and a human deleted four, renamed two and
+    reordered the rest. That delta is the only signal that captures *human judgement
+    correcting AI structure*, and it is exactly what a better planner has to learn
+    from. It is also the audit trail for "why does the Python curriculum look like
+    this?" long after everyone has forgotten.
+
+    `proposal` and `approved` are both stored whole rather than as a computed diff:
+    the prompt, the model and the shape will all change over time, and a diff
+    computed under today's assumptions would not survive that. Two snapshots always
+    reconstruct the delta; a stored delta cannot reconstruct the snapshots.
+    """
+    __tablename__ = "curriculum_plan_runs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    technology_id = Column(
+        UUID(as_uuid=True), ForeignKey("technologies.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    # Which planner produced this. Prompts and rules will change; a stored plan must
+    # say which version's judgement it represents or it cannot be compared later.
+    planner_version = Column(String(20), nullable=False, default="1")
+    # The author's answer to "what should this curriculum achieve?" — free text, and
+    # the only required input. Role/audience/duration are optional hints in `hints`.
+    intent = Column(Text, nullable=True)
+    hints = Column(JSONColumn, nullable=False, default=dict)
+    # Verbatim planner output, before any human touched it.
+    proposal = Column(JSONColumn, nullable=False, default=list)
+    # What the human actually approved. NULL while a run is still `proposed` — a run
+    # that was planned and abandoned is itself a useful signal, so it is kept.
+    approved = Column(JSONColumn, nullable=True)
+    status = Column(String(20), nullable=False, default="proposed", index=True)
+    # Counts of what the apply step actually did, so a run can be read without
+    # replaying it against the catalog.
+    result = Column(JSONColumn, nullable=True)
+    notes = Column(Text, nullable=True)
+    created_by = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+    )
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    approved_at = Column(DateTime(timezone=True), nullable=True)

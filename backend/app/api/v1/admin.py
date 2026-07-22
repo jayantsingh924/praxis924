@@ -13,7 +13,7 @@ from app.models.user import User
 from app.models.content import (
     ContentStatus, GenerationStatus, DataSource, DataSourceStatus,
     ContentItem, GenerationRun, LessonReviewRun,
-)
+    CurriculumPlanRun,)
 from app.repositories.content_repository import content_repository
 from app.repositories.challenge_repository import challenge_repository
 from app.repositories.review_repository import review_repository
@@ -51,7 +51,8 @@ from app.schemas.content import (
     TaxonomyClassifyRequest, TaxonomyClassifyResponse,
     CurriculumPlanResponse,
     ApplyCurriculumPlanRequest,
-    ApplyCurriculumPlanResponse,)
+    ApplyCurriculumPlanResponse,
+    CurriculumPlanRequest,)
 from app.repositories.engagement_repository import engagement_repository
 from app.repositories.discussion_repository import discussion_repository
 from app.schemas.engagement import IssueReportOut, IssueReportStatusUpdate
@@ -334,6 +335,10 @@ def generate_curriculum_gaps(
     return CurriculumGapsResponse(suggestions=suggestions, revised_paths=revised_paths)
 
 
+# Bump when the planner prompt or its rules change, so stored runs stay comparable.
+PLANNER_VERSION = "1"
+
+
 # ========================= Curriculum Planner (V2) =========================
 # Two endpoints, deliberately. `plan-curriculum` PROPOSES and writes nothing;
 # `apply-curriculum-plan` writes exactly what the author approved. Keeping them
@@ -344,9 +349,9 @@ def generate_curriculum_gaps(
 @router.post("/technologies/{tech_id}/plan-curriculum", response_model=CurriculumPlanResponse)
 def plan_curriculum(
     tech_id: UUID,
-    payload: CurriculumRequest,
+    payload: CurriculumPlanRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
+    admin: User = Depends(require_admin),
 ):
     """Propose a Technology → Domain → Learning Path structure. **Creates nothing.**
 
@@ -365,16 +370,46 @@ def plan_curriculum(
     ]
     domains = llm_service.plan_curriculum(
         technology=tech.name,
-        target_role=payload.target_role,
+        # Intent is the real input; role is a hint and may be absent entirely.
+        target_role=payload.target_role or "",
         experience_level=payload.experience_level or "",
         target_duration=payload.target_duration or "",
         target_audience=payload.target_audience or "",
         current_experience=payload.current_experience or "",
-        learning_goal=payload.learning_goal or "",
+        learning_goal=payload.intent or payload.learning_goal or "",
         learning_style=payload.learning_style or "",
         existing_domains=existing,
     )
-    return CurriculumPlanResponse(technology=tech.name, domains=domains)
+
+    # Record the proposal before anyone edits it. This row is the only place the
+    # AI's unedited judgement survives — once the author starts deleting paths in
+    # the review step, the original is otherwise gone.
+    run = CurriculumPlanRun(
+        technology_id=tech_id,
+        planner_version=PLANNER_VERSION,
+        intent=payload.intent or payload.learning_goal,
+        hints={
+            "target_role": payload.target_role,
+            "target_audience": payload.target_audience,
+            "target_duration": payload.target_duration,
+            "current_experience": payload.current_experience,
+            "learning_style": payload.learning_style,
+        },
+        proposal=domains,
+        status="proposed",
+        created_by=admin.id,
+    )
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+
+    return CurriculumPlanResponse(
+        technology=tech.name,
+        domains=domains,
+        run_id=run.id,
+        planner_version=PLANNER_VERSION,
+        existing_domains=[d["name"] for d in existing],
+    )
 
 
 @router.post("/technologies/{tech_id}/apply-curriculum-plan", response_model=ApplyCurriculumPlanResponse)
@@ -382,7 +417,7 @@ def apply_curriculum_plan(
     tech_id: UUID,
     payload: ApplyCurriculumPlanRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
+    admin: User = Depends(require_admin),
 ):
     """Persist an APPROVED plan. Creates exactly what it is given and never
     re-consults the proposal — anything the author removed during review is simply
@@ -435,12 +470,27 @@ def apply_curriculum_plan(
             content_repository.create_framework_under_domain(db, domain=domain, data=data)
             paths_created += 1
 
-    return ApplyCurriculumPlanResponse(
+    result = ApplyCurriculumPlanResponse(
         domains_created=domains_created,
         domains_reused=domains_reused,
         paths_created=paths_created,
         skipped=skipped,
     )
+
+    # Close the loop: store what the human actually approved against the proposal
+    # that produced it. `proposal` vs `approved` on one row is the delta — what was
+    # dropped, renamed, reordered — which is the signal a better planner learns from.
+    if payload.run_id:
+        run = db.query(CurriculumPlanRun).filter(CurriculumPlanRun.id == payload.run_id).first()
+        if run and run.technology_id == tech_id:
+            run.approved = [d.model_dump(mode="json") for d in payload.domains]
+            run.result = result.model_dump(mode="json")
+            run.status = "approved"
+            run.notes = payload.notes
+            run.approved_at = datetime.now(timezone.utc)
+            db.commit()
+
+    return result
 
 
 # =============================== Frameworks ===============================

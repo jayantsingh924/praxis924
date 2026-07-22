@@ -233,6 +233,27 @@ class CurriculumPlanResponse(BaseModel):
     """An AI-proposed Technology -> Domain -> Learning Path structure, for review."""
     technology: str
     domains: list[PlannedDomain]
+    # Identifies the stored run, so the apply step can record what the human
+    # actually approved against the proposal that produced it.
+    run_id: UUID
+    planner_version: str = "1"
+    # What the technology already has, echoed back so the review screen can show
+    # the author what will be reused without a second request.
+    existing_domains: list[str] = []
+
+
+class CurriculumPlanRequest(CurriculumRequest):
+    """Planning input for OFFICIAL CURRICULUM AUTHORING.
+
+    `intent` — what the curriculum should achieve — is the only meaningful input.
+    Everything else is an optional hint.
+
+    **`target_role` is deliberately overridden to optional here.** The parent
+    `CurriculumRequest` requires it because it was built for role-based roadmaps, and
+    inheriting that would make role the gate again. This planner authors a catalog;
+    per-learner roadmaps are `roadmap.py`'s job and store against the user."""
+    target_role: Optional[str] = None
+    intent: Optional[str] = None
 
 
 class ApplyCurriculumPlanRequest(BaseModel):
@@ -240,6 +261,11 @@ class ApplyCurriculumPlanRequest(BaseModel):
     review is simply absent here — the server creates exactly what it is given and
     never re-consults the proposal."""
     domains: list[PlannedDomain]
+    # Links this approval back to the proposal it came from. Optional so the endpoint
+    # still works for a hand-built plan, but supplying it is what makes the
+    # proposal-vs-approved delta recoverable later.
+    run_id: Optional[UUID] = None
+    notes: Optional[str] = None
 
 
 class ApplyCurriculumPlanResponse(BaseModel):

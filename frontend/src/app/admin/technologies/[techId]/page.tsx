@@ -15,6 +15,7 @@ import {
 import { Modal } from "../../../../components/ui/modal"
 import { DomainTree, groupFrameworksByDomain, orphanFrameworks } from "./_components/DomainTree"
 import { DomainPicker, defaultDomainId } from "../../_components/DomainPicker"
+import { CurriculumPlannerModal } from "./_components/CurriculumPlannerModal"
 import { useDomainDnd } from "./_components/use-domain-dnd"
 import { useDomainTreeState } from "./_components/use-domain-tree-state"
 
@@ -112,6 +113,7 @@ export default function AdminFrameworksPage() {
 
   // AI curriculum generation states
   const [showCurriculumModal, setShowCurriculumModal] = useState(false)
+  const [showPlanner, setShowPlanner] = useState(false)
   const [targetRole, setTargetRole] = useState("")
   const [experienceLevel, setExperienceLevel] = useState("")
   const [targetDuration, setTargetDuration] = useState("")
@@ -602,10 +604,17 @@ export default function AdminFrameworksPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
-            onClick={handleOpenCurriculumModal}
-            className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-primary/40 text-primary hover:bg-primary/10 transition-all w-fit font-semibold"
+            onClick={() => setShowPlanner(true)}
+            className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary transition-all w-fit font-bold"
           >
-            ✨ Generate Curriculum
+            ✨ Plan Curriculum
+          </button>
+          <button
+            onClick={handleOpenCurriculumModal}
+            title="Legacy flat roadmap — proposes learning paths without domains"
+            className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-[#3a4a40]/40 text-on-surface-variant hover:border-primary/40 hover:text-primary transition-all w-fit"
+          >
+            Flat roadmap
           </button>
           {items.length > 1 && (
             <button
@@ -799,6 +808,16 @@ export default function AdminFrameworksPage() {
             </div>
           )}
         </>
+      )}
+
+      {showPlanner && (
+        <CurriculumPlannerModal
+          techId={techId}
+          technologyName={tech?.name ?? "this technology"}
+          currentDomains={domains.filter((d) => !d.parent_domain_id).map((d) => d.name)}
+          onClose={() => setShowPlanner(false)}
+          onApplied={load}
+        />
       )}
 
       {domainForm && (
