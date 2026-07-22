@@ -25,11 +25,16 @@ test.beforeAll(async () => {
   techId = (await findTechnologyBySlug(token, TECH_SLUG)).id
 })
 
-/** A domain row, matched by its visible name. */
+/**
+ * A domain row, scoped to the tree.
+ *
+ * Never match a domain by bare text: the create form's domain picker renders the
+ * same names as `<option>` elements, which are hidden, so a loose locator
+ * silently resolves to the wrong node — that is exactly how these specs broke
+ * when C6 added the picker.
+ */
 const row = (page: Page, name: string) =>
-  page.locator("div").filter({ hasText: new RegExp(`^${escapeRe(name)}`) }).first()
-
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\&]/g, "\\$&")
+  page.locator("[data-domain-row]").filter({ hasText: name }).first()
 
 async function openTechnology(page: Page) {
   await page.goto(`/admin/technologies/${techId}`)
@@ -46,10 +51,10 @@ test("renders the domain tree with top-level domains expanded by default", async
   await openTechnology(page)
 
   for (const name of [CORE, BRANCH, EMPTY]) {
-    await expect(page.getByText(name, { exact: true }).first()).toBeVisible()
+    await expect(row(page, name)).toBeVisible()
   }
   // Nothing stored => top level opens, so a direct child is already visible.
-  await expect(page.getByText(CHILD, { exact: true }).first()).toBeVisible()
+  await expect(row(page, CHILD)).toBeVisible()
 })
 
 test("nested domains render, and collapsing hides descendants", async ({ page }) => {
@@ -57,19 +62,19 @@ test("nested domains render, and collapsing hides descendants", async ({ page })
 
   // Expand the middle node to reach depth 2.
   await page.getByRole("button", { name: `Expand ${CHILD}` }).click()
-  await expect(page.getByText(GRANDCHILD, { exact: true }).first()).toBeVisible()
+  await expect(row(page, GRANDCHILD)).toBeVisible()
 
   // Collapsing the top of that subtree hides everything under it.
   await page.getByRole("button", { name: `Collapse ${BRANCH}` }).click()
-  await expect(page.getByText(CHILD, { exact: true })).toHaveCount(0)
-  await expect(page.getByText(GRANDCHILD, { exact: true })).toHaveCount(0)
+  await expect(page.locator("[data-domain-row]").filter({ hasText: CHILD })).toHaveCount(0)
+  await expect(page.locator("[data-domain-row]").filter({ hasText: GRANDCHILD })).toHaveCount(0)
 })
 
 test("empty domains stay visible and can be opened to show their empty state", async ({ page }) => {
   await openTechnology(page)
 
   // Visible even though it holds nothing — it is a real node, and a C4 drop target.
-  await expect(page.getByText(EMPTY, { exact: true }).first()).toBeVisible()
+  await expect(row(page, EMPTY)).toBeVisible()
 
   // Top level starts expanded, so collapse then re-open to prove the expander works
   // on a domain with no children at all. This is the case that regressed: the
@@ -83,7 +88,7 @@ test("expansion state survives a reload", async ({ page }) => {
   await openTechnology(page)
 
   await page.getByRole("button", { name: `Expand ${CHILD}` }).click()
-  await expect(page.getByText(GRANDCHILD, { exact: true }).first()).toBeVisible()
+  await expect(row(page, GRANDCHILD)).toBeVisible()
 
   const stored = await page.evaluate(
     (id) => window.localStorage.getItem(`admin.domainTree.expanded.${id}`), techId,
@@ -93,17 +98,17 @@ test("expansion state survives a reload", async ({ page }) => {
   await page.reload()
   await expect(page.getByRole("heading", { name: "Domains" })).toBeVisible()
   // The deep node is visible again without re-expanding anything.
-  await expect(page.getByText(GRANDCHILD, { exact: true }).first()).toBeVisible()
+  await expect(row(page, GRANDCHILD)).toBeVisible()
 })
 
 test("collapse all / expand all drive the whole tree", async ({ page }) => {
   await openTechnology(page)
 
   await page.getByRole("button", { name: /Collapse all/i }).click()
-  await expect(page.getByText(CHILD, { exact: true })).toHaveCount(0)
+  await expect(page.locator("[data-domain-row]").filter({ hasText: CHILD })).toHaveCount(0)
 
   await page.getByRole("button", { name: /Expand all/i }).click()
-  await expect(page.getByText(GRANDCHILD, { exact: true }).first()).toBeVisible()
+  await expect(row(page, GRANDCHILD)).toBeVisible()
 })
 
 test("D9 is enforced in the UI: a leaf cannot take sub-domains", async ({ page }) => {

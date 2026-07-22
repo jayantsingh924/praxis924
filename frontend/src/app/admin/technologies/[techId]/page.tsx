@@ -14,6 +14,7 @@ import {
 } from "../../../../services/admin-service"
 import { Modal } from "../../../../components/ui/modal"
 import { DomainTree, groupFrameworksByDomain, orphanFrameworks } from "./_components/DomainTree"
+import { DomainPicker, defaultDomainId } from "../../_components/DomainPicker"
 import { useDomainDnd } from "./_components/use-domain-dnd"
 import { useDomainTreeState } from "./_components/use-domain-tree-state"
 
@@ -68,6 +69,9 @@ export default function AdminFrameworksPage() {
   const [domainName, setDomainName] = useState("")
   const [domainKind, setDomainKind] = useState("specialization")
   const [savingDomain, setSavingDomain] = useState(false)
+  // Which domain a new learning path lands in. Defaults to Core once domains load
+  // (D3); the tree's per-row "Add learning path" button overrides it.
+  const [createDomainId, setCreateDomainId] = useState<string | null>(null)
   const [deletingDomain, setDeletingDomain] = useState<Domain | null>(null)
 
   const [name, setName] = useState("")
@@ -134,6 +138,7 @@ export default function AdminFrameworksPage() {
       setTech(t)
       setItems(fws)
       setDomains(doms)
+      setCreateDomainId((prev) => (prev && doms.some((d) => d.id === prev) ? prev : defaultDomainId(doms)))
       setError(null)
     } catch (err) {
       setError(extractError(err, "Failed to load learning paths"))
@@ -150,9 +155,16 @@ export default function AdminFrameworksPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
+    // A learning path must land in a domain (V2): no technology-scoped create
+    // exists on the client any more, so refuse rather than guess.
+    const targetDomainId = createDomainId ?? defaultDomainId(domains)
+    if (!targetDomainId) {
+      setError("Create a domain first — learning paths live under a domain.")
+      return
+    }
     setSaving(true)
     try {
-      await adminService.createFramework(techId, {
+      await adminService.createFrameworkInDomain(targetDomainId, {
         name: name.trim(),
         description: description.trim() || undefined,
         learning_level: learningLevel,
@@ -183,9 +195,16 @@ export default function AdminFrameworksPage() {
   // review/edit before saving — no new modal, reuses handleStartEditFw/handleUpdateFw.
   const handleGenerateWithAI = async () => {
     if (!name.trim()) return
+    // A learning path must land in a domain (V2): no technology-scoped create
+    // exists on the client any more, so refuse rather than guess.
+    const targetDomainId = createDomainId ?? defaultDomainId(domains)
+    if (!targetDomainId) {
+      setError("Create a domain first — learning paths live under a domain.")
+      return
+    }
     setGeneratingMetadata(true)
     try {
-      const created = await adminService.createFramework(techId, {
+      const created = await adminService.createFrameworkInDomain(targetDomainId, {
         name: name.trim(),
         learning_level: learningLevel,
       } as any)
@@ -413,12 +432,19 @@ export default function AdminFrameworksPage() {
 
   const handleConfirmCurriculum = async () => {
     if (!curriculumDrafts || curriculumDrafts.length === 0) return
+    // Generated curricula land in the technology's default domain; the admin can
+    // then drag individual paths into place (C4).
+    const targetDomainId = createDomainId ?? defaultDomainId(domains)
+    if (!targetDomainId) {
+      setError("Create a domain first — learning paths live under a domain.")
+      return
+    }
     setConfirmingCurriculum(true)
     try {
       // Sequential, in draft order, with display_order omitted so the backend
       // auto-appends within each learning_level group.
       for (const draft of curriculumDrafts) {
-        await adminService.createFramework(techId, {
+        await adminService.createFrameworkInDomain(targetDomainId, {
           name: draft.name || "Untitled Learning Path",
           description: draft.description || undefined,
           learning_outcome: draft.learning_outcome || undefined,
@@ -586,6 +612,17 @@ export default function AdminFrameworksPage() {
               className="w-full h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
             />
           </div>
+          {/* A learning path belongs to a Domain, not to the Technology directly
+              (V2). Defaults to Core; the tree's per-row add button preselects that
+              row's domain instead. */}
+          <div className="w-full md:w-56">
+            <DomainPicker
+              domains={domains}
+              value={createDomainId}
+              onChange={setCreateDomainId}
+              id="create-path-domain"
+            />
+          </div>
           <div className="w-full md:w-44 space-y-1.5">
             <label className="text-xs uppercase tracking-wider text-on-surface-variant">Learning Level</label>
             <select
@@ -703,11 +740,11 @@ export default function AdminFrameworksPage() {
               onAddTopLevelDomain: () => openCreateDomain(null),
               onAddSubdomain: (parent) => openCreateDomain(parent),
               onAddFramework: (domain) => {
-                // C6 replaces this with a domain-scoped create form. Until then the
-                // existing technology-scoped form below still creates into Core.
+                // Preselect the row's domain, then send the admin to the form —
+                // the picker shows where it will land, so there is no guessing.
+                setCreateDomainId(domain.id)
                 setName("")
                 document.getElementById("create-learning-path")?.scrollIntoView({ behavior: "smooth" })
-                void domain
               },
               onEditDomain: openEditDomain,
               onDeleteDomain: setDeletingDomain,

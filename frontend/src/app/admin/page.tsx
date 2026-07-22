@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, ChevronRight, Boxes, Download, Upload, Inbox, Sparkles, Edit, Trash2, X, GitBranch } from "lucide-react"
+import { defaultDomainId } from "./_components/DomainPicker"
 import { adminService, extractError, Technology, PoolScan, TaxonomyClassifyResult } from "../../services/admin-service"
 
 export default function AdminTechnologiesPage() {
@@ -157,7 +158,18 @@ export default function AdminTechnologiesPage() {
     if (!suggestion?.parent_technology_id) return
     setNesting(true)
     try {
-      await adminService.createFramework(suggestion.parent_technology_id, {
+      // V2: a learning path lands in a Domain, never on the Technology directly.
+      // The classifier only suggests a technology, so resolve that technology's
+      // default (Core) domain here rather than reintroducing a technology-scoped
+      // create. The admin can drag it elsewhere afterwards (C4).
+      const domains = await adminService.listAllDomains(suggestion.parent_technology_id)
+      const domainId = defaultDomainId(domains)
+      if (!domainId) {
+        setError("That technology has no domains yet — open it and create one first.")
+        setNesting(false)
+        return
+      }
+      await adminService.createFrameworkInDomain(domainId, {
         name: name.trim(),
         description: description.trim() || undefined,
       })
