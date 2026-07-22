@@ -174,7 +174,7 @@ The final "are we safe to let real learners in?" pass. Do **not** open beta unti
 - [ ] A published, quality-reviewed curriculum exists in prod
 - [ ] Backup taken **and a restore drill performed** (§4)
 - [ ] Monitoring/alerting live so a beta-time failure is *seen* (§4)
-- [ ] Rate limiting on auth + AI generation (cost + abuse guard) (§4)
+- [~] Rate limiting on auth + AI generation (cost + abuse guard) (§4) — **auth done**, AI generation still open
 - [ ] Secrets audited/rotated; local key files removed (§4)
 - [ ] Legal `/terms` + `/privacy` reviewed if collecting real user data ([`backlog.md` item 5e](backlog.md))
 - [ ] Manual two-browser visual pass on messaging + notifications ([`project-status.md` §4](project-status.md))
@@ -193,8 +193,24 @@ The final "are we safe to let real learners in?" pass. Do **not** open beta unti
 - [ ] **Verified backup + restore drill** — backup scripts exist but **nothing runs them**, and there is **no separate data volume** (DB is on the single root volume; losing the instance = losing the DB). Schedule backups and *prove* a restore. *(CLAUDE.md "Don't nuke prod"; [`ops/ec2-server-inventory.md`](ops/ec2-server-inventory.md) §10)*
 - [ ] **Secret hygiene** — untracked `backend/private_key.pem` / `public_key.pem` present. Confirm purpose, remove/ignore/rotate. *(project-status §5 Critical)*
 
+### ✅ Done — auth hardening pass (2026-07-23)
+Shipped together in one window; unit-tested by `backend/app/tests/test_auth_hardening.py` (18 tests).
+- [x] **Login brute-force guard** — Redis-backed per-IP **and** per-account throttle (`services/login_guard.py`). **Fails open** when Redis is down: the counter is a cache, not a system of record, and a Redis blip must not become a total login outage.
+- [x] **Password-change token revocation** — `users.password_changed_at` (+ migration `f3a7c1d9e4b2`); a token issued before the last password change is rejected in `get_current_user` *and* `/refresh`, so changing a password logs out stolen sessions.
+- [x] **Password strength policy** — one shared validator (`core/passwords.py`) wired into **every** path that sets a password (register, reset, admin-create, admin-edit). Length + common-password blocklist over composition rules, deliberately; a stricter sign-up rule than reset rule is worthless since an attacker uses the weaker door.
+- [x] **Email verification enforced at login** — grandfathered so existing accounts are unaffected; the seeded admin is marked verified at seed time so enabling this cannot lock the operator out of their own console.
+- [x] **Registration rate-limited** — per-IP sign-up throttle, charged *before* the duplicate check so probing is metered whether or not the address exists.
+- [x] **Registration enumeration closed** *(2026-07-23, second pass)* — `/register` returned `400 "The user with this email already exists."`, which made the uniform reply in `/forgot-password` pointless. It now returns an identical `201 {"message": …}` either way and tells the address owner by email (`send_duplicate_signup_email`). Mail is best-effort in **both** branches — letting an SMTP error escape one path would re-open the oracle as a status-code difference. The notification uses the **stored** name, never the submitted one: anyone can type a stranger's address into a public form, so echoing request input would let it carry attacker-authored text (same rule as the contact form).
+  - The first pass rate-limited this route, marked the item done, and left the oracle open — **no test asserted it**. Three now do, including one that greps the response for "already exists"/"taken" so a friendlier error message can't quietly reopen it.
+  - ⚠️ **Residual, by design:** `/register` itself is now silent, but the sign-up screen still auto-logs-in afterwards, so *creating* an account still succeeds where a duplicate fails. That inference is inherent to any sign-up that grants an immediate session; closing it fully means moving to verify-before-login (turn on `REQUIRE_VERIFIED_EMAIL_FOR_LOGIN` and switch the screen to "check your inbox"). Tracked as its own decision, not silently claimed as done.
+  - Smaller, still open: `/token` runs bcrypt only when the user row exists, so login timing remains a (much noisier) oracle.
+- [x] **API docs gated to non-production** — `/docs`, `/redoc` **and** `openapi.json` all off when `ENABLE_API_DOCS` is false; leaving `openapi_url` set would keep the full admin-route schema downloadable and defeat the point.
+- [x] **Enforcing CSP + security headers** in the committed nginx config (replaces the previous decorative/report-only header).
+  - ⚠️ **HSTS is intentionally still commented out** and must stay that way until HTTPS is confirmed end-to-end: it belongs in the certbot-generated `:443` block (browsers ignore it over plain HTTP), and `max-age` is a **one-way door** — ship it with a broken cert and visitors are locked out until it expires. Enable at `max-age=300` first, then raise.
+
 ### 🟠 High — close before/at beta
-- [ ] **Rate limiting** — no targeted app-level limits; auth + AI generation are open to abuse and provider-cost spikes. Add Redis-backed per-IP / per-user limits.
+- [~] **Rate limiting** — **auth is now covered** (login throttle + registration limit, above). **Still open: AI generation**, which is the provider-cost blast radius. Add Redis-backed per-IP / per-user limits there.
+- [ ] **Verify-before-login decision** — with `REQUIRE_VERIFIED_EMAIL_FOR_LOGIN=False` (the default) the sign-up screen auto-logs-in right after registering, so account creation still succeeds where a duplicate fails. `/register` no longer leaks (above), but this last inference needs the flag on **and** the screen switched to "check your inbox". Product decision, not a code gap.
 - [ ] **Auth token storage** — access + refresh tokens live in `localStorage`; XSS can steal them. Evaluate HttpOnly cookies or stronger CSP/token hardening.
 - [ ] **Production schema discipline** — startup still uses `Base.metadata.create_all`, which can hide migration drift. Move production to an **Alembic-only** path ([`openspec/changes/safe-db-migration-deploy`]).
 - [ ] **DBOS conductor error spam** — `DBOS_CONDUCTOR_KEY` unset/invalid → continuous ERROR-level reconnect loop that *buries real errors*. Configure or disable. *(backlog item 5b "Adjacent, not fixed")*
@@ -271,8 +287,8 @@ exercise-identity contract protecting learner history.
 ✅ JWT access+refresh, bcrypt, `require_admin`, seeded admin, mutual-follow gate on DMs.
 - [ ] **Move tokens out of `localStorage`** (HttpOnly cookies / CSP) *(§4 High)*
 - [ ] Roles are binary (admin/learner) — no granular permissions, needed before orgs (Phase 3)
-- [ ] No account lockout / brute-force protection on login (pairs with 5.9)
-- [ ] No email verification or password-reset flow hardening review
+- [x] ~~No account lockout / brute-force protection on login~~ — Redis-backed per-IP + per-account login throttle, fails open *(§4 Done, 2026-07-23)*
+- [x] ~~No email verification or password-reset flow hardening review~~ — verification enforced at login (grandfathered), shared password-strength policy on every password-setting path, password change revokes older tokens *(§4 Done, 2026-07-23)*
 
 ### 5.5 Hosting & deployment · 🟡
 ✅ One Ubuntu EC2 running the same Compose stack, host nginx + Let's Encrypt, committed nginx
@@ -311,7 +327,7 @@ tools, contact-form honeypot + duplicate suppression.
 ✅ **nginx edge limit** (`limit_req_zone` 20r/s per IP, burst 30 → 429) on `/api/`; contact form has
 per-IP/per-email limits + duplicate suppression; `GENERATION_CONCURRENCY=1` serializes LLM work.
 - [ ] **Per-user / per-endpoint app-level limits** (Redis-backed) — the edge limit is per-IP only, so it doesn't stop one authenticated user from burning quota *(§4 High)*
-- [ ] Auth-specific limits (login/register brute force)
+- [x] ~~Auth-specific limits (login/register brute force)~~ — `services/login_guard.py`, per-IP + per-account, fails open *(§4 Done, 2026-07-23)*
 - [ ] Per-admin AI-generation budget *(also Gate 4)*
 
 ### 5.10 Caching & CDN · 🟡

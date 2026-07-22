@@ -60,6 +60,19 @@ services:
       - REDIS_URL=${REDIS_URL}
       - ENV=${ENV}
       - SECRET_KEY=${SECRET_KEY}
+      # Auth hardening. These MUST be listed here or they are silently ignored:
+      # this service enumerates its environment explicitly, so a value set in
+      # .env never reaches the container unless it appears on this list. Defaults
+      # match config.py, so omitting them from .env changes nothing.
+      - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      - REFRESH_TOKEN_EXPIRE_DAYS=${REFRESH_TOKEN_EXPIRE_DAYS:-3}
+      - LOGIN_MAX_FAILURES_PER_ACCOUNT=${LOGIN_MAX_FAILURES_PER_ACCOUNT:-8}
+      - LOGIN_MAX_FAILURES_PER_IP=${LOGIN_MAX_FAILURES_PER_IP:-50}
+      - LOGIN_FAILURE_WINDOW_MINUTES=${LOGIN_FAILURE_WINDOW_MINUTES:-15}
+      - REGISTER_MAX_PER_IP=${REGISTER_MAX_PER_IP:-20}
+      - REGISTER_WINDOW_MINUTES=${REGISTER_WINDOW_MINUTES:-60}
+      - REQUIRE_VERIFIED_EMAIL_FOR_LOGIN=${REQUIRE_VERIFIED_EMAIL_FOR_LOGIN:-false}
+      - ENABLE_API_DOCS=${ENABLE_API_DOCS:-true}
       # DBOS durable workflow engine (self-hosted; system DB on the same Postgres server)
       - DBOS_SYSTEM_DATABASE_URL=${DBOS_SYSTEM_DATABASE_URL}
       - DBOS_CONDUCTOR_KEY=${DBOS_CONDUCTOR_KEY}

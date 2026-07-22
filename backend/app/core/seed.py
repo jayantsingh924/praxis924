@@ -22,11 +22,21 @@ def seed_admin(db: Session) -> None:
 
     existing = user_repository.get_by_email(db, email)
     if existing:
+        changed = False
         if existing.role != UserRole.admin:
             existing.role = UserRole.admin
+            changed = True
+            logger.info("Promoted existing user '%s' to admin.", email)
+        # The admin address is configured by the operator, not self-asserted by a
+        # visitor, so it is verified by definition. Without this, enabling
+        # REQUIRE_VERIFIED_EMAIL_FOR_LOGIN locks the admin out of their own
+        # console — and recovering needs psql on the box.
+        if not existing.email_verified:
+            existing.email_verified = True
+            changed = True
+        if changed:
             db.add(existing)
             db.commit()
-            logger.info("Promoted existing user '%s' to admin.", email)
         return
 
     user_repository.create_user(
@@ -39,6 +49,8 @@ def seed_admin(db: Session) -> None:
             "target_role": "admin",
             "target_companies": "",
             "role": UserRole.admin,
+            # Operator-configured address — see the promotion branch above.
+            "email_verified": True,
         },
     )
     logger.info("Seeded admin user '%s'.", email)

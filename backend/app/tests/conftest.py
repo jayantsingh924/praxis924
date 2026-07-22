@@ -18,6 +18,21 @@ def setup_db():
     yield
     Base.metadata.drop_all(bind=engine)
 
+@pytest.fixture(autouse=True)
+def _reset_login_guard():
+    """Clear brute-force counters between tests.
+
+    TestClient presents one fixed client address, so every test shares a bucket
+    and the suite would throttle itself midway through — surfacing as a confusing
+    KeyError('access_token') rather than an obvious 429. Autouse so a new test
+    file cannot forget it. No-ops when Redis is unreachable (the guard fails open
+    there anyway, so there is nothing to clear).
+    """
+    from app.services import login_guard
+    login_guard.reset_all()
+    yield
+
+
 @pytest.fixture
 def db_session():
     connection = engine.connect()

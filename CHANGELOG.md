@@ -7,6 +7,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Auth hardening pass.** A review of `auth.py`, `deps.py`, `config.py` and the nginx config found the
+  contact form well defended and login essentially undefended. Eight findings, closed here. Regression
+  tests in `backend/app/tests/test_auth_hardening.py` — every one of these is invisible in normal use,
+  so nothing but a test reveals when a control is removed.
+  - **Login had no brute-force protection at all.** The only limit was nginx's global 20r/s across all
+    of `/api/`, which allows on the order of a million password guesses a day from one IP. Now a
+    Redis-backed throttle (`services/login_guard.py`) counts failed attempts per-account **and** per-IP,
+    checked *before* bcrypt — otherwise an attempt flood is also a cheap CPU-exhaustion vector. The
+    per-account limit is tight (8); the per-IP limit is deliberately loose (50) because an office or
+    mobile carrier puts hundreds of legitimate users behind one address. **Fails open** when Redis is
+    down: the counter is a cache, not a system of record, and failing closed would turn a Redis blip
+    into a total login outage.
+  - **Nothing revoked a token, ever.** `reset_password` changed the hash but left every outstanding
+    access and refresh token valid — so the canonical incident response ("someone's in my account, I
+    changed my password") did not evict the attacker, who kept a refresh token and could roll it
+    indefinitely. Tokens now carry a `tv` (token-version) claim checked in `get_current_user`,
+    `get_optional_user` **and** `/refresh`. A token with no `tv` reads as version 0, matching the
+    column default, so deploying this does not sign out every live session.
+  - **Password-reset links were replayable** for their full hour — a link leaked via a forwarded email
+    or a mail scanner's logs was repeatable account takeover. Redeeming one now bumps `token_version`
+    past the version stamped in the link, making it single-use.
+  - **`/register` was an account-enumeration oracle** (`400 "The user with this email already exists."`),
+    which made the careful uniform response in `/forgot-password` pointless — you just probed the other
+    endpoint. It now returns an identical `201` either way and notifies the address owner by email.
+  - **Email verification was sent but never enforced**; anyone could register with someone else's
+    address and use the account fully. Now gated behind `REQUIRE_VERIFIED_EMAIL_FOR_LOGIN` (default
+    off — it hard-depends on working SMTP), with pre-existing accounts grandfathered as verified and
+    the seeded admin marked verified so enabling it cannot lock the operator out of their own console.
+  - **Password policy was `min_length=8`** — "password" and "12345678" both passed. Now one shared
+    validator (`core/passwords.py`) used by *every* path that sets a password; a stricter sign-up rule
+    than reset rule is worthless, since an attacker uses the weaker door. Length plus a
+    breach-corpus blocklist over composition mandates, which push people toward `Password1!`.
+  - **The CSP was decorative** (`default-src 'self' http: https: … 'unsafe-inline' 'unsafe-eval'`
+    blocks nothing). Replaced with an enforcing policy. **HSTS remains deliberately commented out**:
+    it belongs in the certbot-generated `:443` block, and `max-age` is a one-way door — ship it with a
+    broken cert and visitors are locked out until it expires.
+  - **`/docs`, `/redoc` and `openapi.json` were unconditionally public**, handing over the full admin
+    route map. Forced off when `ENV=production`, `openapi_url` included — hiding only the Swagger UI
+    leaves the schema downloadable and defeats the point.
+- **Refresh-token lifetime cut from 7 days to 3.** Tokens live in `localStorage`, so a refresh token is
+  what any XSS is after, and its lifetime is exactly how long a theft stays useful.
+
+### Changed
+- **BREAKING — `POST /auth/register` no longer returns the created user.** It returns
+  `{"message": …}`, identical whether or not the address is already registered; echoing the account
+  back is what made the endpoint an enumeration oracle. The only consumer discarded the body already.
+
 ### Added
 - **Lucy became an agent.** `openspec/changes/upgrade-lucy-agentic`, phases 0-4. An audit against the
   intended 8-step roadmap found roughly half unbuilt — and the missing half was the half that made

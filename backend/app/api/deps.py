@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.exceptions import AuthenticationError, AuthorizationError
+from app.core.security import token_is_revoked
 from app.repositories.user_repository import user_repository
 from app.models.user import User, UserRole
 
@@ -33,6 +34,12 @@ def get_current_user(
         raise AuthenticationError("User does not exist")
     if not user.is_active:
         raise AuthenticationError("Inactive user")
+    # A password change revokes every token issued before it. Checked here rather
+    # than only at /refresh so a stolen ACCESS token also dies immediately —
+    # otherwise the victim changes their password and the attacker keeps reading
+    # for the rest of the access token's lifetime.
+    if token_is_revoked(payload, user.token_version):
+        raise AuthenticationError("Credentials are no longer valid. Please sign in again.")
     return user
 
 def get_optional_user(
@@ -51,6 +58,8 @@ def get_optional_user(
             return None
         user = user_repository.get(db, uuid.UUID(user_id))
         if not user or not user.is_active:
+            return None
+        if token_is_revoked(payload, user.token_version):
             return None
         return user
     except (JWTError, ValueError):

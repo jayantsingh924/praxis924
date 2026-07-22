@@ -120,6 +120,46 @@ def send_verification_email(to: str, token: str) -> None:
     send_email(to=to, subject="Verify your Praxis924 email", text_body=text_body, html_body=html_body)
 
 
+def send_duplicate_signup_email(to: str, full_name: str) -> None:
+    """Someone tried to register using an address that already has an account.
+
+    This exists so `/register` can return the SAME response whether or not the
+    address is registered — without it, the endpoint is an account-enumeration
+    oracle that undoes the uniform response in `/forgot-password`.
+
+    Nothing the submitter typed is echoed here. Anyone can type a stranger's
+    address into a public sign-up form, so `full_name` is read from the EXISTING
+    account, never from the request body — otherwise this email becomes a way to
+    send attacker-authored text to an arbitrary inbox over our domain. Same rule
+    as the contact-form acknowledgement.
+    """
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/forgot-password"
+    greeting = f"Hi {full_name}," if full_name else "Hi,"
+    text_body = (
+        f"{greeting}\n\n"
+        "Someone just tried to create a Praxis924 account using this email address, "
+        "but you already have one.\n\n"
+        "If that was you, you can simply sign in. If you've forgotten your password, "
+        f"you can reset it here:\n\n{link}\n\n"
+        "If it wasn't you, no action is needed — no account was created and nothing "
+        "about your account has changed."
+    )
+    html_body = _render_html(
+        preheader="Someone tried to sign up with your email address — you already have an account.",
+        heading="You already have an account",
+        paragraphs=[
+            greeting,
+            "Someone just tried to create a Praxis924 account using this email address, but you already have one.",
+            "If that was you, simply sign in. If you've forgotten your password, you can reset it below.",
+            "If it wasn't you, no action is needed — no account was created and nothing about your account has changed.",
+        ],
+        cta_label="Reset your password",
+        cta_url=link,
+        footnote="You're receiving this because someone entered this address on the Praxis924 sign-up form.",
+    )
+    send_email(to=to, subject="You already have a Praxis924 account", text_body=text_body, html_body=html_body)
+
+
 def send_reengagement_email(to: str, full_name: str) -> None:
     """Admin-triggered "come back" nudge — no token, just a link to the app."""
     link = f"{settings.FRONTEND_URL.rstrip('/')}/learn"

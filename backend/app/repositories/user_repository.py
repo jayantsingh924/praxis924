@@ -108,6 +108,15 @@ class UserRepository:
         password = data.pop("password", None)
         if password:
             user.password_hash = get_password_hash(password)
+            # Bump the revocation counter in the SAME write as the new hash, so
+            # every token minted against the old password stops working. Doing this
+            # anywhere else risks a path that changes the password without revoking
+            # — exactly the hole this closes. This is the ONLY writer of
+            # token_version; callers must not set it themselves.
+            data.pop("token_version", None)
+            data.pop("password_changed_at", None)
+            user.token_version = (user.token_version or 0) + 1
+            user.password_changed_at = datetime.now(timezone.utc)
         for key, value in data.items():
             setattr(user, key, value)
         db.add(user)

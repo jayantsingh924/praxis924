@@ -1,8 +1,9 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from typing import List, Optional
 from datetime import datetime
 from uuid import UUID
 from app.models.user import ExperienceLevel, UserRole
+from app.core.passwords import MIN_LENGTH as PASSWORD_MIN_LENGTH, validate_password_strength
 
 class UserBase(BaseModel):
     # Plain str, not EmailStr: this is the base for *output* schemas (UserOut,
@@ -34,8 +35,13 @@ class UserCreate(BaseModel):
     # Minimal sign-up; the rest of the profile is collected during onboarding.
     # Password max is 72: bcrypt rejects longer inputs with a ValueError (500).
     email: EmailStr
-    password: str = Field(..., min_length=8, max_length=72)
+    password: str = Field(..., min_length=PASSWORD_MIN_LENGTH, max_length=72)
     full_name: str = Field(..., min_length=1, max_length=255)
+
+    @field_validator("password")
+    @classmethod
+    def _strong_password(cls, v: str) -> str:
+        return validate_password_strength(v)
     experience_level: ExperienceLevel = ExperienceLevel.fresher
     target_role: str = Field(default="", max_length=100)
     target_companies: str = Field(default="", max_length=512)
@@ -64,7 +70,12 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str
-    password: str = Field(..., min_length=8, max_length=72)
+    password: str = Field(..., min_length=PASSWORD_MIN_LENGTH, max_length=72)
+
+    @field_validator("password")
+    @classmethod
+    def _strong_password(cls, v: str) -> str:
+        return validate_password_strength(v)
 
 class UserOut(UserBase):
     id: UUID
@@ -80,9 +91,14 @@ class UserOut(UserBase):
 class AdminUserCreate(BaseModel):
     """Admin-side account creation (learner or admin)."""
     email: EmailStr
-    password: str = Field(..., min_length=8, max_length=72)
+    password: str = Field(..., min_length=PASSWORD_MIN_LENGTH, max_length=72)
     full_name: str = Field(..., min_length=1, max_length=255)
     role: UserRole = UserRole.user
+
+    @field_validator("password")
+    @classmethod
+    def _strong_password(cls, v: str) -> str:
+        return validate_password_strength(v)
     experience_level: ExperienceLevel = ExperienceLevel.senior
     target_role: str = Field(default="", max_length=100)
     target_companies: str = Field(default="", max_length=512)
@@ -96,7 +112,14 @@ class AdminUserUpdate(BaseModel):
     experience_level: Optional[ExperienceLevel] = None
     target_role: Optional[str] = Field(default=None, max_length=100)
     target_companies: Optional[str] = Field(default=None, max_length=512)
-    password: Optional[str] = Field(default=None, min_length=8, max_length=72)
+    password: Optional[str] = Field(default=None, min_length=PASSWORD_MIN_LENGTH, max_length=72)
+
+    @field_validator("password")
+    @classmethod
+    def _strong_password(cls, v: Optional[str]) -> Optional[str]:
+        # Partial update: None means "leave the password alone", which must stay
+        # allowed — only an actual new value is held to the policy.
+        return v if v is None else validate_password_strength(v)
 
 
 class AdminUserOut(UserOut):

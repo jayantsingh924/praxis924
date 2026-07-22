@@ -41,7 +41,9 @@ export default function RegisterPage() {
 
     // Friendly client-side validation before hitting the API.
     if (!fullName.trim()) return setError("Please enter your full name.")
-    if (password.length < 8) return setError("Password must be at least 8 characters.")
+    // Must match core/passwords.py MIN_LENGTH — a looser check here just turns a
+    // helpful inline message into a server-side 422.
+    if (password.length < 10) return setError("Password must be at least 10 characters.")
 
     setLoading(true)
     try {
@@ -59,11 +61,17 @@ export default function RegisterPage() {
       if (Array.isArray(detail)) {
         errorMsg = detail.map((d: any) => d.msg || JSON.stringify(d)).join(", ")
       } else if (typeof detail === "string") {
-        if (detail.toLowerCase().includes("already exists")) {
-          errorMsg = "An account with this email already exists. Try logging in."
-        } else {
-          errorMsg = detail
-        }
+        errorMsg = detail
+      }
+      // /register no longer reveals whether the address is already registered —
+      // that response was an account-enumeration oracle. So a failure HERE is the
+      // auto-login step, and the honest thing to say is the ambiguous thing: we
+      // can't sign you in, and if the address is already yours, go log in. Do not
+      // reintroduce an "email already taken" message on this screen; the address
+      // owner is told by email instead.
+      if (err?.response?.status === 401) {
+        errorMsg =
+          "We couldn't sign you in. If you already have an account with this email, please log in instead."
       }
       setError(errorMsg)
     } finally {
