@@ -84,7 +84,10 @@ export function CurriculumPlannerModal({
   }
 
   const handlePlan = async () => {
-    if (!intent.trim()) return
+    if (!intent.trim()) {
+      setError("Describe what this curriculum should achieve first — that is what the planner works from.")
+      return
+    }
     setPlanning(true)
     setError(null)
     try {
@@ -162,7 +165,21 @@ export function CurriculumPlannerModal({
         </div>
       )}
 
-      {step === "goal" && (
+      {step === "goal" && planning && (
+        <div className="py-10 text-center space-y-3" data-testid="planner-working">
+          <Loader2 className="w-7 h-7 animate-spin text-primary mx-auto" />
+          <p className="text-sm text-on-surface font-semibold">Planning the curriculum…</p>
+          <p className="text-xs text-on-surface-variant">
+            Working through {technologyName}&apos;s {existingDomains.length || "existing"} domains and
+            proposing learning paths for each. This usually takes 10–30 seconds.
+          </p>
+          <p className="text-xs text-on-surface-variant opacity-70">
+            Nothing is created — you will review the proposal next.
+          </p>
+        </div>
+      )}
+
+      {step === "goal" && !planning && (
         <div className="space-y-4">
           {/* The output contract, stated before anything runs. An author should never
               have to guess how far down the tree a "propose" will reach. */}
@@ -276,7 +293,9 @@ export function CurriculumPlannerModal({
             </button>
             <button
               onClick={handlePlan}
-              disabled={planning || !intent.trim()}
+              // Not disabled on empty input: a dead button with no explanation reads as
+              // a broken feature. Clicking with nothing typed now says what is missing.
+              disabled={planning}
               data-testid="planner-propose"
               className="px-4 py-2 rounded-lg bg-primary/15 text-primary text-sm font-semibold hover:bg-primary/25 disabled:opacity-40 transition-colors inline-flex items-center gap-2"
             >
