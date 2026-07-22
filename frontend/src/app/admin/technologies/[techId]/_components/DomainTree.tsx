@@ -49,6 +49,7 @@ export function DomainTree({ tree, frameworksByDomain, callbacks, dnd, treeState
     onAddFramework: callbacks.onAddFramework,
     onEditDomain: callbacks.onEditDomain,
     onDeleteDomain: callbacks.onDeleteDomain,
+    onPromoteDomain: callbacks.onPromoteDomain,
   }
 
   const renderNode = (node: DomainNode) => {

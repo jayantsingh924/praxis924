@@ -39,7 +39,12 @@ export type DropVerdict =
  */
 export type DropZone = "before" | "inside" | "after"
 
-const EDGE_BAND = 0.28   // top/bottom 28% reorder; the middle 44% nests
+const EDGE_BAND = 0.36   // top/bottom 36% reorder; the middle 28% nests
+// Widened from 0.28 after the bands proved unaimable in practice. On a ~36px row
+// that was a 10px target while the tree auto-scrolls, so drops fell through to
+// "nest" by default and a nested domain was very hard to pull back out. Nesting
+// is now the deliberate act (aim at the middle) rather than the accidental one,
+// and the row menu carries a deterministic "Move to top level" as the escape.
 
 interface Args {
   techId: string

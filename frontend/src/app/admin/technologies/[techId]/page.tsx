@@ -532,6 +532,25 @@ export default function AdminFrameworksPage() {
     }
   }
 
+  /**
+   * Promote a nested domain back to the top level.
+   *
+   * Deliberately a button rather than only a drag: un-nesting by drag requires
+   * hitting a small edge band on an auto-scrolling row, so a domain could be
+   * dragged INTO a parent and then be effectively stuck there.
+   */
+  const handlePromoteDomain = async (domain: Domain) => {
+    const previous = domains
+    setDomains(domains.map((d) => (d.id === domain.id ? { ...d, parent_domain_id: null } : d)))
+    try {
+      await adminService.moveDomain(domain.id, null)
+      await load()
+    } catch (err) {
+      setDomains(previous)
+      setError(extractError(err, "Failed to move the domain to the top level"))
+    }
+  }
+
   const handleDeleteDomain = async () => {
     if (!deletingDomain) return
     try {
@@ -750,6 +769,7 @@ export default function AdminFrameworksPage() {
               },
               onEditDomain: openEditDomain,
               onDeleteDomain: setDeletingDomain,
+              onPromoteDomain: handlePromoteDomain,
               onOpenFramework: (fw) => router.push(`/admin/frameworks/${fw.id}`),
               onEditFramework: handleStartEditFw,
               onDeleteFramework: setDeletingFw,

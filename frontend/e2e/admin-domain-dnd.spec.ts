@@ -222,3 +222,39 @@ test("every draggable row exposes a labelled drag handle", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Drag Core" })).toBeVisible()
   await expect(page.getByRole("button", { name: "Drag Evaluation" })).toBeVisible()
 })
+
+test("a nested domain can always be promoted back to the top level", async ({ page }) => {
+  // The trap this covers: dragging could nest a domain, but un-nesting by drag
+  // means hitting a small edge band on an auto-scrolling row. A user hit exactly
+  // that, could not get the domain back out, and deleted the whole technology.
+  // Nesting must never be a one-way door.
+  const parent = await makeDomain(`Promote Parent ${Date.now()}`)
+  const { data: child } = await api<DomainOut>(
+    "POST", `/admin/domains/${parent.id}/domains`, token, { name: `Promote Child ${Date.now()}` },
+  )
+  created.push(child.id)
+
+  await page.goto(`/admin/technologies/${techId}`)
+  await expect(page.getByRole("heading", { name: "Domains" })).toBeVisible()
+
+  const row = page.locator("[data-domain-row]").filter({ hasText: child.name }).first()
+  await row.hover()
+  await row.getByRole("button", { name: `Move ${child.name} to top level` }).click()
+
+  await expect
+    .poll(async () => (await getDomains()).find((d) => d.id === child.id)?.parent_domain_id, {
+      timeout: 10_000,
+    })
+    .toBeNull()
+})
+
+test("a top-level domain offers no promote action", async ({ page }) => {
+  const top = await makeDomain(`Promote TopLevel ${Date.now()}`)
+
+  await page.goto(`/admin/technologies/${techId}`)
+  await expect(page.getByRole("heading", { name: "Domains" })).toBeVisible()
+
+  const row = page.locator("[data-domain-row]").filter({ hasText: top.name }).first()
+  await row.hover()
+  await expect(row.getByRole("button", { name: /Move .* to top level/ })).toHaveCount(0)
+})

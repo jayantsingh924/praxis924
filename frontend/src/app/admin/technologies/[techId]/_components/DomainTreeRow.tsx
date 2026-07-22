@@ -4,7 +4,7 @@
  */
 "use client"
 
-import { ChevronDown, ChevronRight, Edit, FolderPlus, Layers, Plus, Trash2 } from "lucide-react"
+import { ChevronDown, ChevronRight, CornerLeftUp, Edit, FolderPlus, Layers, Plus, Trash2 } from "lucide-react"
 import type { Domain, DomainNode, Framework } from "../../../../../services/admin-service"
 
 // Indentation per tree level. Tighter under `sm` so a deep tree still fits a 375px
@@ -21,6 +21,8 @@ export interface DomainRowCallbacks {
   onAddFramework: (domain: DomainNode) => void
   onEditDomain: (domain: Domain) => void
   onDeleteDomain: (domain: Domain) => void
+  /** Promote a nested domain back to the top level — see the note on the button. */
+  onPromoteDomain: (domain: Domain) => void
 }
 
 export interface FrameworkRowCallbacks {
@@ -158,6 +160,21 @@ export function DomainRow({
         >
           <Plus className="w-4 h-4" />
         </button>
+        {/* Escape hatch. Dragging can nest a domain, but un-nesting by drag means
+            hitting a ~10px edge band on a moving, auto-scrolling row — so it was
+            possible to get a domain INTO a parent and then be unable to get it
+            back out. A tree you can only nest in is a trap. This is deterministic:
+            no aiming, one click, always available on a nested domain. */}
+        {node.parent_domain_id && (
+          <button
+            onClick={() => callbacks.onPromoteDomain(node)}
+            title="Move to top level"
+            aria-label={`Move ${node.name} to top level`}
+            className="p-1 text-on-surface-variant hover:text-primary transition-colors"
+          >
+            <CornerLeftUp className="w-4 h-4" />
+          </button>
+        )}
         <button
           onClick={() => callbacks.onEditDomain(node)}
           title="Edit domain"
