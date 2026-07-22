@@ -94,12 +94,107 @@ Every domain must answer these five before any path is created inside it.
         └── Coverage
     ```
 
-### Web Development · Data & Analysis · Automation · AI & Machine Learning
+### Web Development
 
-**Not yet defined.** These need the same five fields, and they are pedagogy decisions.
-Deliberately left blank rather than guessed — a wrong `Typical learning paths` range
-would steer the planner harder than no range at all, because the planner treats these as
-targets.
+- **Purpose** — teach learners to build modern web applications and APIs using Python.
+- **Exit criteria** — the learner can design, build, secure and deploy production-ready
+  web applications and REST APIs.
+- **Expected capabilities**
+  - Build server-side web applications
+  - Design REST APIs
+  - Work with databases and ORMs
+  - Authentication & authorization
+  - File uploads
+  - Background jobs
+  - Deployment basics
+- **Typical learning paths** — **4–6**
+- **Common mistakes**
+  - **Splitting by framework** — ❌ `Flask`, ❌ `Django`, ❌ `FastAPI`. Frameworks are
+    lessons and examples, never paths. Correct shape:
+
+    ```
+    Web Development
+    ├── Python Web Fundamentals
+    ├── REST API Development
+    ├── Authentication & Security
+    ├── Database Integration
+    └── Deployment
+    ```
+
+### Data & Analysis
+
+- **Purpose** — teach learners how to collect, process, analyse and visualise data using
+  Python.
+- **Exit criteria** — the learner can solve real-world data analysis problems using
+  Python.
+- **Expected capabilities**
+  - Data loading · cleaning · transformation
+  - Analysis
+  - Visualisation
+  - Reporting
+- **Typical learning paths** — **4–6**
+- **Common mistakes**
+  - **Splitting by library** — ❌ `Pandas`, ❌ `NumPy`, ❌ `Matplotlib`. Libraries are
+    implementation details. Correct shape:
+
+    ```
+    Data & Analysis
+    ├── Working with Data
+    ├── Data Cleaning
+    ├── Data Analysis
+    ├── Visualization
+    └── Reporting
+    ```
+
+### Automation
+
+- **Purpose** — teach learners to automate repetitive work and integrate Python with
+  operating systems, files and external services.
+- **Exit criteria** — the learner can automate real-world workflows.
+- **Expected capabilities**
+  - File automation · Excel automation · email automation
+  - Web scraping
+  - Scheduling
+  - API integration
+  - CLI tools
+- **Typical learning paths** — **4–6**
+- **Common mistakes**
+  - **Splitting by target** — ❌ `Excel Automation`, ❌ `Gmail Automation`,
+    ❌ `Selenium Automation`. Correct shape:
+
+    ```
+    Automation
+    ├── File Automation
+    ├── System Automation
+    ├── Web Automation
+    ├── API Automation
+    └── Command Line Tools
+    ```
+
+### AI & Machine Learning
+
+- **Purpose** — teach learners to build intelligent systems using modern machine learning
+  and generative AI.
+- **Exit criteria** — the learner can develop, evaluate and deploy practical AI solutions.
+- **Expected capabilities**
+  - Prepare datasets
+  - Train and evaluate models
+  - Build LLM applications
+  - Prompt engineering · RAG
+  - AI deployment
+- **Typical learning paths** — **4–6**
+- **Common mistakes**
+  - **Splitting by framework** — ❌ `TensorFlow`, ❌ `PyTorch`, ❌ `LangChain`.
+    Frameworks stay inside lessons. Correct shape:
+
+    ```
+    AI & Machine Learning
+    ├── Machine Learning Fundamentals
+    ├── Model Development
+    ├── Generative AI
+    ├── LLM Applications
+    └── AI Deployment
+    ```
 
 ---
 
@@ -108,6 +203,8 @@ targets.
 > ## 🧭 A domain is split by **capability** — never by tool, topic or difficulty.
 >
 > ## A learner should never need to complete **two Learning Paths to gain one capability**.
+>
+> ## **Technology Independence Rule** — Learning Paths describe *enduring capabilities*, not today's implementation tools.
 
 The second line is what makes the first operational. The first says *how to divide*; the
 second gives the test for when a division is wrong.
@@ -169,8 +266,23 @@ criterion.
 That generalises: **a domain is an ecosystem or a body of universal knowledge; it is
 never a language feature.**
 
-## Still open
+## The Technology Independence Rule
 
-1. The four undefined Python domains — Web Development, Data & Analysis, Automation,
-   AI & Machine Learning. Same five-field template. **Nothing is regenerated until all
-   six are defined.**
+> **Learning Paths describe enduring capabilities, not today's implementation tools.**
+
+If Flask died in five years, `Flask Web Development` dies with it. `REST API Development`
+does not — its lessons simply change. The same holds for `TensorFlow` vs
+`Model Development`, `pytest` vs `Software Testing with Python`.
+
+This is the only rule that protects the curriculum from **time** rather than from bad
+naming, and it applies to every technology — React, AWS, Docker, Kubernetes.
+
+It also invalidated examples in an earlier draft of the vocabulary document, which had
+listed `Flask Web Development`, `Data Analysis with Pandas` and `Testing with pytest` as
+*good*. They fixed the size problem and introduced a worse one. Corrected there, and it
+is now Test 6.
+
+## All six Python domains are defined
+
+Nothing further blocks regeneration. The next planner run is the first that can be judged
+against a complete specification.

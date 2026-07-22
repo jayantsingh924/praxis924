@@ -336,7 +336,7 @@ def generate_curriculum_gaps(
 
 
 # Bump when the planner prompt or its rules change, so stored runs stay comparable.
-PLANNER_VERSION = "2"   # v2: content-vocabulary rules embedded (five-lesson/capability/independence tests)
+PLANNER_VERSION = "3"   # v2: content-vocabulary rules embedded (five-lesson/capability/independence tests)
 
 
 # ========================= Curriculum Planner (V2) =========================

@@ -81,10 +81,11 @@ it (`Framework.domain_id`), but it is stated here as pedagogy: a capability that
 sit naturally in two domains is a sign the domains are wrong, or that the path is really
 two paths.
 
-**Good:** `Python Basics` · `Functions and Modular Programming` · `Flask Web Development` ·
-`Data Analysis with Pandas` · `Testing with pytest`
+**Good:** `Python Basics` · `Functions and Modular Programming` · `REST API Development` ·
+`Data Analysis` · `Software Testing with Python`
 
-**Bad:** `Introduction to Python` · `Variables` · `Introduction to Flask` · `Program Flow`
+**Bad:** `Introduction to Python` · `Variables` · `Introduction to Flask` · `Program Flow` ·
+`Flask Web Development` · `Testing with pytest`
 
 `Program Flow` is the instructive one: it *sounds* like a path and is not. See the
 decisions table — it is a competency cluster inside `Python Basics`, and it fails the
@@ -92,9 +93,8 @@ capability test.
 
 Stored as `Framework` in the schema — a legacy name from V1. **The UI says "Learning
 Path"; the table says `frameworks`.** Do not let the table name suggest that a Learning
-Path is a software framework: **Flask is the primary subject of the Learning Path, not the
-Learning Path itself.** The same pattern holds for every library and framework that
-follows — `FastAPI Web APIs`, `Django Web Applications`, `Data Analysis with Pandas`.
+Path is a software framework. **A tool never appears in a path's name at all** — see
+Test 6.
 
 ### 4. Lesson — one sitting
 
@@ -135,9 +135,13 @@ one sitting. If the subject genuinely needs a whole path, name the capability in
 
 | Instead of | Write |
 |---|---|
-| Introduction to Flask | Flask Web Development |
+| Introduction to Flask | REST API Development |
 | Introduction to Python | Python Basics |
-| Introduction to Testing | Testing with pytest |
+| Introduction to Testing | Software Testing with Python |
+
+Note these replacements are **tool-free**. An earlier draft of this table suggested
+`Flask Web Development` and `Testing with pytest`, which fix the size problem and
+reintroduce a worse one — see Test 6.
 
 **Test 3 — the capability test.**
 Finish the sentence: *"After this path, a learner can ______."* If the blank can only be
@@ -155,13 +159,31 @@ Would a learner bookmark this on its own, and expect it to stand alone?
 This is the test that catches titles which pass the others on a technicality: a path has
 to be a destination, not an entry point to a different destination.
 
+**Test 6 — the technology independence test.**
+
+> **Learning Paths describe enduring capabilities, not today's implementation tools.**
+
+If the named tool died in five years, would the path die with it? Then it is named wrong.
+Tools belong in **lessons**, where they can be swapped without touching the structure.
+
+| Tool-bound (dies with the tool) | Enduring capability |
+|---|---|
+| `Flask Web Development` | `REST API Development` — lessons on Flask, FastAPI, Django REST |
+| `Testing with pytest` | `Software Testing with Python` — lessons on unittest, pytest |
+| `Data Analysis with Pandas` | `Data Analysis` — lessons on pandas, Polars |
+| `Machine Learning with TensorFlow` | `Model Development` — lessons on TensorFlow, PyTorch, JAX |
+
+This applies to every technology, not just Python: React, AWS, Docker, Kubernetes. It is
+also the strongest of the six, because it is the only one that protects the curriculum
+from time rather than from bad naming.
+
 ---
 
 ## Decisions (settled 2026-07-22)
 
 | Question | Decision |
 |---|---|
-| 5–15 or 10–20 lessons per path? | **5–15.** 10–20 forced artificial padding: a well-designed `Flask Web Development` is ~8 lessons (basics, routing, templates, forms, database, auth, APIs, deployment). Demanding 20 would inflate it. |
+| 5–15 or 10–20 lessons per path? | **5–15.** 10–20 forced artificial padding: a well-designed `REST API Development` is ~8 lessons (HTTP basics, routing, request/response, validation, auth, persistence, testing, deployment). Demanding 20 would inflate it. |
 | Is `Program Flow` a Learning Path? | **No — it is a lesson cluster inside `Python Basics`.** It fails the capability test: *"after Program Flow a learner can…"* has no strong answer, while *"after Python Basics…"* does. It is a competency cluster, not a capability. |
 | Can a path sit in more than one domain? | **No. Exactly one, no exceptions.** Stated in §3. |
 | Is there a minimum lesson count? | **No numeric minimum.** A path that naturally yields only three lessons has failed the five-lesson and capability tests, and is probably not a path — a quality rule, not an arithmetic one. |

@@ -33,8 +33,8 @@ DO something they could not do before.
 
 Every Learning Path belongs to **exactly one Domain**. No exceptions.
 
-A library or framework is the SUBJECT of a path, not the path itself:
-"Flask Web Development" is the path; Flask is what it is about."""
+A tool NEVER appears in a path's name. Tools live in lessons, where they can be
+swapped without touching the structure."""
 
 
 # Positive, checkable tests. The old prompt only prohibited *concepts* (Variables,
@@ -53,12 +53,26 @@ LEARNING_PATH_TESTS = """## Tests every Learning Path must pass
 REJECT any proposed Learning Path that begins with "Introduction to", is plausibly
 completable in one lesson, or fails any test above. Rename it to the capability.
 
-GOOD: "Python Basics", "Functions and Modular Programming", "Flask Web Development",
-      "Data Analysis with Pandas", "Testing with pytest"
-BAD:  "Introduction to Python", "Introduction to Flask", "Variables", "Program Flow"
+GOOD: "Python Basics", "Functions and Modular Programming", "REST API Development",
+      "Data Analysis", "Software Testing with Python", "Model Development"
+BAD:  "Introduction to Python", "Introduction to Flask", "Variables", "Program Flow",
+      "Flask Web Development", "Testing with pytest", "Data Analysis with Pandas"
 
 "Program Flow" is the instructive failure: it sounds like a path but is a competency
 cluster inside "Python Basics" — nobody completes "Program Flow" and gains a capability.
+
+5. **Technology independence test.** Learning Paths describe ENDURING CAPABILITIES, not
+   today's implementation tools. If the named tool died in five years, would the path die
+   with it? Then it is named wrong. Never put a library, framework or product name in a
+   path title — those belong in lessons, where they can be swapped freely.
+
+   "Flask Web Development"          -> "REST API Development"     (Flask/FastAPI/Django REST as lessons)
+   "Testing with pytest"            -> "Software Testing with Python"  (unittest/pytest as lessons)
+   "Data Analysis with Pandas"      -> "Data Analysis"            (pandas/Polars as lessons)
+   "Machine Learning with TensorFlow" -> "Model Development"      (TensorFlow/PyTorch as lessons)
+
+   Equally, do not split a domain by tool: two tools serving one capability are one path
+   with more lessons, never two paths.
 
 There is no minimum lesson count. A path that naturally yields only three lessons has
 already failed the five-lesson and capability tests, and is probably not a path."""
