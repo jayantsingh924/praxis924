@@ -3,9 +3,8 @@
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
 import { test, expect } from "@playwright/test"
-import { api, apiToken, findTechnologyBySlug, loginAsAdmin } from "./support/admin"
-
-const TECH_SLUG = "ai-engineering"
+import { api, apiToken, loginAsAdmin } from "./support/admin"
+import { createCatalogue, destroyCatalogue, sweepStaleFixtures, type CatalogueFixture } from "./support/fixtures"
 
 let techId: string
 let token: string
@@ -15,18 +14,17 @@ const createdFrameworks: string[] = []
 interface DomainOut { id: string; name: string }
 interface FrameworkOut { id: string; name: string; domain_id: string | null }
 
+let fixture: CatalogueFixture | null = null
+
 test.beforeAll(async () => {
   token = await apiToken()
-  techId = (await findTechnologyBySlug(token, TECH_SLUG)).id
+  await sweepStaleFixtures(token)
+  fixture = await createCatalogue(token, "create")
+  techId = fixture.technology.id
 })
 
 test.afterAll(async () => {
-  for (const id of createdFrameworks) {
-    await api("DELETE", `/admin/frameworks/${id}`, token).catch(() => undefined)
-  }
-  for (const id of createdDomains.reverse()) {
-    await api("DELETE", `/admin/domains/${id}`, token).catch(() => undefined)
-  }
+  await destroyCatalogue(token, fixture)
 })
 
 async function makeDomain(name: string): Promise<DomainOut> {

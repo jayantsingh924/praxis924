@@ -6,9 +6,8 @@
  * disturb the shared Phase 3 fixtures, and clean up afterwards.
  */
 import { test, expect, type Page } from "@playwright/test"
-import { api, apiToken, findTechnologyBySlug, loginAsAdmin } from "./support/admin"
-
-const TECH_SLUG = "ai-engineering"
+import { api, apiToken, loginAsAdmin } from "./support/admin"
+import { createCatalogue, destroyCatalogue, sweepStaleFixtures, type CatalogueFixture } from "./support/fixtures"
 
 /**
  * Desktop only. These drive `page.mouse`, which exercises the PointerSensor.
@@ -26,16 +25,20 @@ const created: string[] = []
 interface DomainOut { id: string; name: string; parent_domain_id: string | null; order_index: number }
 interface FrameworkOut { id: string; name: string; domain_id: string | null }
 
+let fixture: CatalogueFixture | null = null
+
 test.beforeAll(async () => {
   token = await apiToken()
-  techId = (await findTechnologyBySlug(token, TECH_SLUG)).id
+  await sweepStaleFixtures(token)
+  fixture = await createCatalogue(token, "dnd")
+  techId = fixture.technology.id
 })
 
 test.afterAll(async () => {
-  // Reverse order: children before parents, or the delete is refused.
-  for (const id of created.reverse()) {
-    await api("DELETE", `/admin/domains/${id}`, token).catch(() => undefined)
-  }
+  // One delete: the technology cascades to every domain and framework this file
+  // made. Per-domain cleanup used to fail whenever a domain gained a child during
+  // a test, which is how hundreds of orphans accumulated in dev.
+  await destroyCatalogue(token, fixture)
 })
 
 async function makeDomain(name: string): Promise<DomainOut> {

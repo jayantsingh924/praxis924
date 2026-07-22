@@ -3,9 +3,8 @@
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
 import { test, expect } from "@playwright/test"
-import { api, apiToken, findTechnologyBySlug, loginAsAdmin } from "./support/admin"
-
-const TECH_SLUG = "ai-engineering"
+import { api, apiToken, loginAsAdmin } from "./support/admin"
+import { createCatalogue, destroyCatalogue, sweepStaleFixtures, type CatalogueFixture } from "./support/fixtures"
 
 let techId: string
 let techName: string
@@ -16,20 +15,18 @@ const createdFrameworks: string[] = []
 interface DomainOut { id: string; name: string; parent_domain_id: string | null }
 interface FrameworkOut { id: string; name: string; domain_id: string | null }
 
+let fixture: CatalogueFixture | null = null
+
 test.beforeAll(async () => {
   token = await apiToken()
-  const tech = await findTechnologyBySlug(token, TECH_SLUG)
-  techId = tech.id
-  techName = tech.name
+  await sweepStaleFixtures(token)
+  fixture = await createCatalogue(token, "bc")
+  techId = fixture.technology.id
+  techName = fixture.technology.name
 })
 
 test.afterAll(async () => {
-  for (const id of createdFrameworks) {
-    await api("DELETE", `/admin/frameworks/${id}`, token).catch(() => undefined)
-  }
-  for (const id of createdDomains.reverse()) {
-    await api("DELETE", `/admin/domains/${id}`, token).catch(() => undefined)
-  }
+  await destroyCatalogue(token, fixture)
 })
 
 async function makeDomain(name: string, parentId?: string): Promise<DomainOut> {

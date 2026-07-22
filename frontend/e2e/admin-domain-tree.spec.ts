@@ -7,22 +7,30 @@
  * as disabled buttons rather than discovered through a 422.
  */
 import { test, expect, type Page } from "@playwright/test"
-import { apiToken, findTechnologyBySlug, loginAsAdmin } from "./support/admin"
+import { apiToken, loginAsAdmin } from "./support/admin"
+import { createCatalogue, destroyCatalogue, sweepStaleFixtures, type CatalogueFixture } from "./support/fixtures"
 
-const TECH_SLUG = "ai-engineering"
-
-/** Fixture hierarchy under AI Engineering (see Phase 3 plan). */
-const CORE = "Core"                       // leaf: holds learning paths
-const BRANCH = "Web Development"          // branch: holds sub-domains
+// The tree shape under test. Provisioned per run rather than assumed to exist:
+// a populated leaf, a branch nested two deep, and an empty domain.
+const CORE = "Core"
+const BRANCH = "Web Development"
 const CHILD = "APIs & Serving"
-const GRANDCHILD = "Streaming"            // depth 2
-const EMPTY = "Evaluation"                // empty domain
+const GRANDCHILD = "Streaming"
+const EMPTY = "Evaluation"
 
 let techId: string
+let token: string
+let fixture: CatalogueFixture | null = null
 
 test.beforeAll(async () => {
-  const token = await apiToken()
-  techId = (await findTechnologyBySlug(token, TECH_SLUG)).id
+  token = await apiToken()
+  await sweepStaleFixtures(token)
+  fixture = await createCatalogue(token, "tree")
+  techId = fixture.technology.id
+})
+
+test.afterAll(async () => {
+  await destroyCatalogue(token, fixture)
 })
 
 /**
