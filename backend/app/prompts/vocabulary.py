@@ -57,3 +57,40 @@ def learning_path_rules() -> str:
 
 def structural_rules() -> str:
     return HIERARCHY + "\n\n" + DOMAIN_RULES + "\n\n" + LEARNING_PATH_DEFINITION
+
+
+LESSON_RULES = """## What makes a good Lesson
+
+A Lesson is ONE focused unit a learner completes in a single sitting. It teaches one
+idea well enough to use it.
+
+- A lesson is smaller than its Learning Path. It never restates the path's own title:
+  inside "Object-Oriented Programming", the lessons are "Classes and Instances",
+  "Inheritance", "Magic Methods" — not "Object-Oriented Programming".
+- **Tools belong here.** This is the opposite of the rule for paths: "Building a REST
+  API with Flask" is a good LESSON title, while "Flask Web Development" is a bad PATH
+  title. A path outlives its tools; a lesson is where the tool is actually taught.
+- Order matters. A lesson never depends on something taught later in the same path.
+- No duplicates: one idea is taught once, in the place it belongs.
+
+Produce as many lessons as the capability genuinely needs — no more, no fewer. Do not
+aim for a number."""
+
+
+# The lesson planner gets a count-free view of the hierarchy. HIERARCHY mentions
+# "5-15 lessons", which is a useful sizing signal when planning PATHS but a quota when
+# planning the lessons inside one — the model reads it as a target and pads to reach it.
+_HIERARCHY_NO_COUNTS = """## Structure
+
+Technology -> Domain -> Learning Path -> Lesson
+
+- **Domain** — a knowledge area (Fundamentals, Web Development, Data & Analysis).
+- **Learning Path** — one coherent CAPABILITY, spanning several sittings.
+- **Lesson** — one focused unit, completed in a single sitting."""
+
+
+def lesson_rules() -> str:
+    """Rules for planning the lessons inside one Learning Path.
+
+    Carries NO lesson count by design — see prompts/lesson_planner.py."""
+    return _HIERARCHY_NO_COUNTS + "\n\n" + LESSON_RULES

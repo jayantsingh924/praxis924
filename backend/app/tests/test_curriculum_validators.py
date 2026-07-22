@@ -177,3 +177,74 @@ def test_normalize_is_punctuation_insensitive():
     """The bug that made the first boundary check useless: & is not the word 'and'."""
     assert normalize("Data & Analysis") == {"data", "analysis"}
     assert normalize("Data & Analysis") <= normalize("Data Analysis and Visualization")
+
+
+# ============================== lesson-plan checks ==============================
+from app.services.curriculum_validators import (  # noqa: E402
+    find_duplicate_lessons, flag_lesson_restates_path, lesson_count_warning,
+    validate_lesson_plan,
+)
+
+
+def test_a_lesson_may_name_a_tool():
+    """The rule INVERTS at lesson level, and this is the guard for it.
+
+    "Flask Web Development" is a bad PATH title; "Building a REST API with Flask" is a
+    good LESSON title — a path outlives its tools, a lesson is where the tool is taught.
+    Reusing flag_tool_name here would be actively wrong.
+    """
+    assert flag_lesson_restates_path("Building a REST API with Flask", "Web Services and APIs") is None
+    assert flag_lesson_restates_path("Testing with pytest", "Software Testing with Python") is None
+
+
+def test_a_lesson_restating_its_path_is_flagged():
+    assert flag_lesson_restates_path(
+        "Object-Oriented Programming", "Object-Oriented Programming") is not None
+
+
+@pytest.mark.parametrize("lesson", [
+    "Classes and Instances", "Inheritance", "Magic Methods", "Encapsulation",
+])
+def test_real_lessons_inside_a_path_are_not_flagged(lesson):
+    assert flag_lesson_restates_path(lesson, "Object-Oriented Programming") is None
+
+
+def test_duplicate_lessons_are_flagged():
+    lessons = [{"title": "Variables"}, {"title": "Loops"}, {"title": "Variables"}]
+    dupes = find_duplicate_lessons(lessons)
+    assert set(dupes) == {2} and "lesson 1" in dupes[2]
+
+
+@pytest.mark.parametrize("count,warns", [
+    (1, True), (2, True), (3, False), (8, False), (15, False), (20, False), (21, True), (30, True),
+])
+def test_lesson_count_is_a_warning_not_a_rule(count, warns):
+    """Counting happens AFTER generation, never in the prompt.
+
+    Every time a number reached a generation prompt the model padded to hit it, so the
+    lesson planner is given no count at all and this reports outliers for a human.
+    """
+    assert (lesson_count_warning(count) is not None) is warns
+
+
+def test_validate_lesson_plan_flags_without_modifying():
+    lessons = [
+        {"title": "Classes and Instances"},
+        {"title": "Object-Oriented Programming"},   # restates the path
+        {"title": "Inheritance"},
+        {"title": "Classes and Instances"},         # duplicate
+    ]
+    before = [l["title"] for l in lessons]
+    flagged, warning = validate_lesson_plan(lessons, "Object-Oriented Programming")
+
+    assert flagged == 2
+    assert warning is None                    # 4 lessons is unremarkable
+    assert [l["title"] for l in lessons] == before, "must flag, never rewrite"
+    assert lessons[0].get("review_flag") is None
+
+
+def test_a_short_plan_warns_but_does_not_flag_lessons():
+    lessons = [{"title": "Reading a Traceback"}, {"title": "Custom Exceptions"}]
+    flagged, warning = validate_lesson_plan(lessons, "Error Handling and Debugging")
+    assert flagged == 0
+    assert warning is not None and "Only 2" in warning

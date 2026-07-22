@@ -175,3 +175,81 @@ def validate_plan(domains: list[dict], existing_domain_names: list[str] | None =
                 path["review_flag"] = finding
                 flagged += 1
     return flagged
+
+
+# ------------------------------ lesson-plan checks ------------------------------
+# The rules INVERT at lesson level, which is why these are separate functions rather
+# than a reuse of the path checks:
+#
+#   path   "Flask Web Development"            BAD  — a path outlives its tools
+#   lesson "Building a REST API with Flask"   GOOD — a lesson is where the tool is taught
+#
+# Running flag_tool_name over lessons would therefore be actively wrong.
+
+LESSON_COUNT_LOW = 3
+LESSON_COUNT_HIGH = 20
+
+
+def flag_lesson_restates_path(lesson_title: str, path_name: str) -> str | None:
+    """A lesson that just repeats its Learning Path's title.
+
+    "Object-Oriented Programming" as a lesson inside the path of the same name is the
+    path wearing a lesson's clothes — the learner gets one enormous lesson instead of
+    "Classes and Instances", "Inheritance", "Magic Methods".
+    """
+    lesson, path = normalize(lesson_title), normalize(path_name)
+    if not lesson or not path:
+        return None
+    if path.issubset(lesson) and len(lesson - path) <= 1:
+        return (f"Restates the Learning Path '{path_name}' — a lesson teaches one part "
+                f"of the path, not the whole of it.")
+    return None
+
+
+def find_duplicate_lessons(lessons: list[dict]) -> dict[int, str]:
+    """Lessons proposed twice in the same plan, keyed by index."""
+    seen: dict[frozenset, int] = {}
+    findings: dict[int, str] = {}
+    for i, lesson in enumerate(lessons):
+        key = frozenset(normalize(lesson.get("title") or ""))
+        if not key:
+            continue
+        if key in seen:
+            findings[i] = (f"Already planned as lesson {seen[key] + 1} — one idea is "
+                           f"taught once.")
+            continue
+        seen[key] = i
+    return findings
+
+
+def lesson_count_warning(count: int) -> str | None:
+    """A REVIEW SIGNAL, never an error and never a target.
+
+    The prompt is deliberately given no lesson count, because every time a number
+    reached a generation prompt the model padded to hit it. Counting belongs here, after
+    the fact, where a human decides whether an unusual number is wrong or simply true —
+    "Error Handling" may genuinely need five lessons.
+    """
+    if count < LESSON_COUNT_LOW:
+        return (f"Only {count} lesson(s). Unusually few for a full capability — check "
+                f"whether this path is really a lesson, or whether lessons are missing.")
+    if count > LESSON_COUNT_HIGH:
+        return (f"{count} lessons. Unusually many — check whether this path is actually "
+                f"two capabilities.")
+    return None
+
+
+def validate_lesson_plan(lessons: list[dict], path_name: str) -> tuple[int, str | None]:
+    """Attach `review_flag` to problem lessons; return (flag count, count warning).
+
+    Flags only. Never reorders, renames or drops — the author decides.
+    """
+    duplicates = find_duplicate_lessons(lessons)
+    flagged = 0
+    for i, lesson in enumerate(lessons):
+        title = lesson.get("title") or ""
+        finding = duplicates.get(i) or flag_lesson_restates_path(title, path_name)
+        if finding:
+            lesson["review_flag"] = finding
+            flagged += 1
+    return flagged, lesson_count_warning(len(lessons))
