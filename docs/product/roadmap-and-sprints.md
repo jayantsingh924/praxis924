@@ -29,6 +29,11 @@ grounded by RAG and made durable with DBOS — is complete, not future work.
 *   **Fill gaps** (token-frugal regenerate of only what's missing) and content **optimize** (single + batch background).
 *   `LLMUnavailableError` keeps lessons re-runnable on provider outage/quota.
 
+### Content Pool & Production Curriculum ✅  *(2026-07-23)*
+*   **Python Fundamentals is LIVE in production** — 1 technology, 7 learning paths, 62 lessons, 248 sections, 619 exercises, all published.
+*   **Canonical `content_pool`**: faithful, slug-keyed JSON (`export_content_pool` / `import_content_pool`) that round-trips `slot_key`, `solution`, `exclusions`, and section scores — the fields the Markdown/DevPedia pool drops. The DB is a projection of the pool; a from-scratch rebuild + idempotency test proved it ([ADR 0015](../decisions/0015-content-pool-is-the-canonical-faithful-curriculum-store.md)).
+*   **End-to-end curriculum pipeline** proven once and reusable for every technology: generate → validate → review → freeze → `content_pool` → import → production. No manual SQL. Decisions in ADRs [0012](../decisions/0012-approved-curriculum-is-source-of-truth-regeneration-is-exploratory.md)–[0015](../decisions/0015-content-pool-is-the-canonical-faithful-curriculum-store.md); execution in the [migration runbook](../ops/python-fundamentals-production-migration-runbook.md).
+
 ### Learner Experience ✅
 *   Publish (`draft → published`); learner library + split-pane lesson viewer (sections + Practice / Code / Sources tabs); guest read access.
 *   Full-text + semantic search across published lessons.

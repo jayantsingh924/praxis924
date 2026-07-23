@@ -1,17 +1,22 @@
 # Praxis924 Engineering Status
 
-Last updated: 2026-07-21  
+Last updated: 2026-07-23  
 Companion document: [`architecture/codebase-report.md`](architecture/codebase-report.md)
 
-> **2026-07-21 — V2 baseline migration COMPLETE.** The exercise-identity work
-> (`preserve-exercise-attempts-on-regeneration`, Stages 1–3) shipped and was verified in
-> production, and the one-time content reset to a clean v2 baseline was executed: 154 learner-owned
-> rows and 1,220 curriculum rows deleted, 22 accounts preserved, founding-tester badges granted to
-> the 2 eligible testers. Production is now an **empty, healthy v2 baseline awaiting fresh
-> curriculum generation**. Full timeline, root-cause of the badge defect, and recovery in
-> [`docs/postmortems/2026-07-21-v2-baseline-migration.md`](postmortems/2026-07-21-v2-baseline-migration.md);
-> operational evidence in `openspec/changes/archive/2026-07-21-content-reset-to-v2-baseline/run-log.md`.
-> **Next: generate the v2 curriculum.**
+> **2026-07-23 — Python Fundamentals is LIVE in production.** The full curriculum pipeline ran end
+> to end and the first technology shipped: **1 technology, 7 learning paths, 62 lessons, 248 sections,
+> 619 exercises**, all published. The curriculum was generated → reviewed → frozen → captured to the
+> canonical `content_pool` (faithful slug-keyed JSON) and imported into production via
+> `import_content_pool` — no manual SQL, no copy-paste. Migration was gated (backup + restore-verify →
+> inventory → import → verify counts → frontend restart → UI verification) and confirmed serving
+> end-to-end through the public domain; 23 existing users untouched; pre-migration `pg_dump` retained.
+> The reusable pipeline (generate → validate → review → freeze → content_pool → import → production)
+> and its decisions are in ADRs [0012](decisions/0012-approved-curriculum-is-source-of-truth-regeneration-is-exploratory.md)–[0015](decisions/0015-content-pool-is-the-canonical-faithful-curriculum-store.md)
+> and the [migration runbook](ops/python-fundamentals-production-migration-runbook.md).
+> **Next: 24–48h stabilization soak + visual-render spot-check, then the next technology on the same pipeline.**
+>
+> _(Prior — 2026-07-21 — V2 baseline reset: production was reset to a clean empty v2 baseline; 22
+> accounts preserved. See [`postmortems/2026-07-21-v2-baseline-migration.md`](postmortems/2026-07-21-v2-baseline-migration.md).)_
 
 This is the weekly operating document for Praxis924. The architecture report explains how the system works; this file answers the execution questions: what is finished, what is tested, what is production-ready, what is blocked, and what should happen next.
 

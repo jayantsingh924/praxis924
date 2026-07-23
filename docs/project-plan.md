@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-07-22
+**Last reconciled:** 2026-07-23
 
 ---
 
@@ -34,8 +34,8 @@
 | Approx version | ~v0.8 |
 | Feature-complete (Phase 1) | ~70–75% |
 | Production-ready (Phase 1) | ~55–65% |
-| Production data state | **Empty, healthy v2 baseline** after the [2026-07-21 content reset](postmortems/2026-07-21-v2-baseline-migration.md) — awaiting fresh curriculum generation |
-| Active branch | `feat/content-domain-hierarchy` (Content Hierarchy V2 — Gate 0 below) |
+| Production data state | **Python Fundamentals LIVE (2026-07-23)** — 1 technology, 7 learning paths, 62 lessons, 248 sections, 619 exercises, all published. Imported from the canonical `content_pool` via `import_content_pool`, verified end-to-end (see [migration runbook](ops/python-fundamentals-production-migration-runbook.md)). Pre-migration `pg_dump` retained on the box. |
+| Active branch | `feat/python-fundamentals-content-pool` (merged to `main`, deployed) |
 | Biggest product gap | No AI content quality gate / taxonomy validation (Gate 1) |
 | Biggest engineering gap | **Security & production hardening** — monitoring, backups, rate limiting, secrets, auth-token storage (Gate 3 / §4) |
 
@@ -145,14 +145,19 @@ reviewed for quality (depends on Gate 1's review being available to trust it).
       7 paths / 62 lessons / 248 sections / 619 exercises, every slot_key / solution / section
       score / exclusion preserved, all 619 answers still in-options. **Idempotent** (2nd import = 0
       new rows). content_pool is now a proven-disposable-DB canonical asset.
-    - [ ] One-time migration of the frozen Python curriculum to production (ADR 0014 + 0015): back
-      up prod (`pg_dump`), delete old Python subtree, `import_content_pool` from the pool, verify
-      counts + spot-check UI, publish. Needs the prod DB reachable (open question) + the importer.
+    - [x] **Python Fundamentals MIGRATED TO PRODUCTION — LIVE (2026-07-23, ADR 0014 + 0015).**
+      Ran the [migration runbook](ops/python-fundamentals-production-migration-runbook.md) end to
+      end on the box: `pg_dump` backup (167K, restore-verified, retained) → inventory (prod was
+      empty, 0 orphans) → `DELETE 0` no-op → `import_content_pool` → verified **1/1/7/62/248/619**,
+      all published, all 619 answers in-options, 7 paths in correct order. Frontend restarted;
+      public API + a Mermaid lesson confirmed serving end-to-end through the domain. 23 existing
+      users untouched. Remaining: a human visual-render spot-check (Mermaid draws / tables display)
+      in a logged-in browser, and a 24–48h stabilization soak before the next technology.
     - [x] Fixed: `generate-all` was enqueuing soft-deleted lessons (claimed 23 orphans once); now
       filters `deleted_at IS NULL`, with a workflow-level guard as defense.
     - [ ] Coverage + exclusion checks are still a **manual review step**; strain log still needs a home.
-  - [ ] Exercises layer for Python Fundamentals
-  - [ ] The other 5 Python domains (Web, Testing, Data, AI/ML, Automation)
+  - [x] Exercises layer for Python Fundamentals — 619 MCQs, frozen + live (see the Exercises entry above).
+  - [ ] The other 5 Python domains (Web, Testing, Data, AI/ML, Automation) — same pipeline, reused unchanged.
 - [ ] Quality-review a representative sample before publishing (see [`content-verification/`](content-verification/))
 - [ ] **Disarm the destructive reset** so a re-run can't wipe the new curriculum — [`backlog.md` item 5c](backlog.md) (`reset_content.py` kill-switch)
 - **Detail:** [`postmortems/2026-07-21-v2-baseline-migration.md`](postmortems/2026-07-21-v2-baseline-migration.md); [`content-verification/2026-07-21-python-curriculum-sample.md`](content-verification/2026-07-21-python-curriculum-sample.md).
