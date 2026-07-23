@@ -109,6 +109,19 @@ class Settings(BaseSettings):
     # | "groq" | "nvidia" | "gemini" | "hf") for review calls so the reviewer can differ
     # from the generator. Empty (default) = use the normal failover chain.
     REVIEW_LLM_PROVIDER: str = ""
+    # Does the exercise ANSWER audit (backlog B7) get to mutate content, or only report?
+    # Default False = ADVISORY: verdicts are logged and surfaced for a human, never acted on.
+    #
+    # This default is a deliberate policy, not caution for its own sake. Deterministic
+    # validators are 100% confident by construction ("these two options are identical");
+    # an LLM reviewer is not. On the FastAPI Path 1 corpus this audit produced confident,
+    # factually wrong verdicts alongside correct ones — auto-regenerating on those would
+    # have replaced CORRECT exercises (see backlog B10). Final authority stays with the
+    # deterministic rules and human review.
+    #
+    # Flip to True only once reviewer reliability has been measured independently
+    # (precision/recall against a human-labelled set), not because the audit "looks good".
+    EXERCISE_AUDIT_AUTOREGENERATE: bool = False
 
     # ── LLM safety controls ──────────────────────────────────────────────────
     # Paid providers (OpenAI / OpenRouter) are IGNORED in production even when a key is

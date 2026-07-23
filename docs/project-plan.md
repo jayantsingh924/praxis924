@@ -90,7 +90,19 @@ mis-file a framework as a top-level technology. This is the single most importan
 - [ ] Wire taxonomy check into the create-Technology UI (warn / nest-as-framework)
 - [ ] `generate-all` skips review by default; single-lesson generation can run it
 - **Detail / approved plan:** [`plans/ai-content-qa-and-taxonomy-check.md`](plans/ai-content-qa-and-taxonomy-check.md). Tracked as [`project-status.md` §12 Sprint 1](project-status.md).
-- **Exercise-quality note:** the MCQ planner is basic and MCQ-only; add deterministic quality checks before adding new exercise types. Measurement validity (memorized vs understood) is a hard, deferred problem — see [`backlog.md` item 0](backlog.md).
+- [x] **Deterministic exercise validators + exercise answer review (2026-07-24).** The MCQ planner
+  is still basic and MCQ-only, but exercises are no longer the one ungated stage: `services/
+  exercise_validators.py` rejects duplicate/equivalent options, unparseable-Python options and
+  near-duplicate questions at zero token cost, and `llm_service.review_exercises` audits answer
+  correctness once per lesson, regenerating flagged slots. Both run inside generation *and* in the
+  review layer. Found by the FastAPI Path 1 batch review, which caught **13 deterministic defects**
+  plus factually wrong answer keys in shipped content — sections had a scored review loop from day
+  one, exercises had none. Repair tool: `app.scripts.regenerate_flagged_slots` (update-only, never
+  deletes, preserves `slot_key` identity). Tracked in
+  [`curriculum/generator-improvements-backlog.md`](curriculum/generator-improvements-backlog.md) (B6, B7).
+- **Exercise-quality note:** measurement validity (memorized vs understood) is a hard, deferred
+  problem — see [`backlog.md` item 0](backlog.md). Seven generator-quality observations (section
+  overlap, `pip` vs `uv`, recall-heavy MCQs, …) are batched, not yet acted on, in the same backlog.
 
 ### Gate 2 — Generate the v2 curriculum  · Risk: Medium · Beta-blocking: **Yes**
 Production is an empty baseline. Generate a **high-quality Python curriculum** on the v2 hierarchy,

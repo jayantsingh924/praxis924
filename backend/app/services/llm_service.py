@@ -1356,6 +1356,102 @@ class LLMService:
             })
         return {"scores": scores, "findings": findings, "suggestions": suggestions}
 
+    def review_exercises(self, *, title: str, topic: str, lesson_content: str,
+                         exercises: list) -> list | None:
+        """Grade a lesson's exercises for ANSWER CORRECTNESS against the lesson
+        itself (backlog B7). Sections have had a scored review loop since day one;
+        exercises had none, so a confidently wrong answer key shipped silently —
+        FastAPI Path 1 taught Flask path-converter syntax as the correct FastAPI
+        form, contradicting its own lesson body.
+
+        ONE call for the whole lesson, never one per exercise: at ~10 exercises a
+        per-item call would multiply every lesson's quota cost by 10 and put free
+        tiers into 429 territory, which is the platform's most common failure.
+
+        Returns a list of {"index": int, "verdict": "ok"|"wrong"|"ambiguous",
+        "note": str} — one entry per flagged exercise (a clean lesson returns []).
+        Returns None when no provider is configured or the call fails; callers
+        must treat None as "keep everything", never as "reject everything"."""
+        if not self.available or not exercises:
+            return None
+        system = (
+            "You are an independent exam-quality auditor. You did NOT write these "
+            "questions. For each one decide whether the marked answer is actually "
+            "correct FOR THE TECHNOLOGY TAUGHT, and whether exactly one option is "
+            "correct. Judge against real-world correctness first and the lesson text "
+            "second — if the lesson itself is wrong, the answer is still wrong. "
+            "Respond as STRICT JSON only — no markdown, no commentary."
+        )
+        listing = []
+        for i, ex in enumerate(exercises):
+            options = ex.get("options") or []
+            listing.append(
+                f'{i}. Q: {ex.get("question", "")}\n'
+                f'   OPTIONS: {json.dumps([str(o) for o in options])}\n'
+                f'   MARKED ANSWER: {ex.get("answer", "")}'
+            )
+        user = (
+            f"Lesson: {title}\nTopic: {topic or '-'}\n\n"
+            f"Lesson content the learner read:\n{(lesson_content or '(none)')[:3000]}\n\n"
+            f"EXERCISES TO AUDIT:\n" + "\n\n".join(listing) + "\n\n"
+            'Return a JSON object with one key "verdicts": an array containing an entry ONLY for '
+            'exercises that have a problem. Each entry is {"index": <the number above>, '
+            '"verdict": "wrong" (the marked answer is factually incorrect, or a different option '
+            'is the correct one) or "ambiguous" (more than one option is correct, or the question '
+            'cannot be answered from its options), "note": "<one specific sentence>"}.\n'
+            "Return an empty array if every exercise is sound. Do NOT invent problems — flag only "
+            "what you are confident about, and never flag an exercise merely for being easy."
+        )
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        forced = (settings.REVIEW_LLM_PROVIDER or "").strip().lower()
+        queries = {
+            "openai": self._query_openai,
+            "openrouter": self._query_openrouter,
+            "nvidia": self._query_nvidia,
+            "groq": self._query_groq,
+            "gemini": self._query_gemini,
+            "hf": self._query_huggingface,
+        }
+        if forced in queries:
+            out = queries[forced](messages, temperature=0.1, max_tokens=1536)
+        else:
+            out = self._chat(messages, temperature=0.1, max_tokens=1536)
+        parsed = self._safe_json_dict(out)
+        raw = parsed.get("verdicts")
+        if raw is None:
+            # The house JSON pitfall: the model wraps or renames the array. Accept a
+            # bare list, or the only NON-EMPTY list-valued key present, before giving
+            # up. A renamed key holding an empty list is not evidence the lesson is
+            # clean — it is indistinguishable from malformed output, so it falls
+            # through to None ("could not audit") rather than a false all-clear.
+            if isinstance(parsed, list):
+                raw = parsed
+            else:
+                lists = [v for v in parsed.values() if isinstance(v, list) and v]
+                raw = lists[0] if len(lists) == 1 else None
+        if not isinstance(raw, list):
+            return None  # provider configured but no usable audit — keep everything
+
+        verdicts = []
+        for entry in raw:
+            if not isinstance(entry, dict):
+                continue
+            try:
+                index = int(entry.get("index"))
+            except (TypeError, ValueError):
+                continue
+            if not 0 <= index < len(exercises):
+                continue
+            verdict = str(entry.get("verdict", "")).strip().lower()
+            if verdict not in ("wrong", "ambiguous"):
+                continue
+            verdicts.append({
+                "index": index,
+                "verdict": verdict,
+                "note": str(entry.get("note", "")).strip(),
+            })
+        return verdicts
+
     def classify_technology(self, *, name: str, description: str = "", existing_names: list[str] | None = None) -> dict | None:
         """Advisory taxonomy classification — is `name` a top-level Technology, or
         should it nest under an existing one as a Framework/Library? ONE structured

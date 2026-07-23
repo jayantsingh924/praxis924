@@ -216,6 +216,92 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
     return None
 
 
+@DBOS.step(retries_allowed=False)
+def _audit_exercises_step(title: str, topic: str, lesson_content: str, exercises: list) -> list:
+    """One structured audit call over a lesson's exercises. Checkpointed so a
+    resumed workflow reuses the verdicts instead of paying for them twice.
+
+    Never raises: unlike section generation, a failed audit must NOT fail the
+    lesson. The exercises are already valid and answerable at this point — the
+    audit only upgrades quality, so its absence degrades to pre-B7 behaviour."""
+    try:
+        verdicts = llm_service.review_exercises(
+            title=title, topic=topic, lesson_content=lesson_content, exercises=exercises,
+        )
+    except Exception:
+        logger.exception("Exercise audit failed for '%s' (non-fatal, keeping exercises)", title)
+        return []
+    return verdicts or []
+
+
+def _review_exercises_step(slot_results: list, *, title: str, topic: str, source: str,
+                           lesson_content: str, asked: list, accepted: list) -> list:
+    """Backlog B7. Audit every generated exercise for answer correctness.
+
+    ADVISORY BY DEFAULT (backlog B10). The audit flags, explains and prioritizes —
+    it does NOT mutate content unless `EXERCISE_AUDIT_AUTOREGENERATE` is on. A
+    deterministic validator is right by construction; an LLM reviewer is right
+    only on average, and this one has been observed asserting confident falsehoods
+    about content that was correct. Acting on those verdicts would replace GOOD
+    exercises, so the authority to change content stays with the deterministic
+    gate and human review.
+
+    When mutation IS enabled, a flagged slot is regenerated ONCE. If the
+    replacement is itself unusable the ORIGINAL is kept, never dropped: an
+    audited-but-imperfect exercise beats an empty slot, and `_upsert_slot_exercise`
+    would otherwise leave the previous generation's row in place anyway."""
+    filled = [(i, slot, items[0]) for i, (slot, items) in enumerate(slot_results) if items]
+    if not filled:
+        return slot_results
+
+    verdicts = _audit_exercises_step(
+        title, topic, lesson_content, [item for _i, _slot, item in filled],
+    )
+    if not verdicts:
+        return slot_results
+
+    flagged = {v["index"]: v for v in verdicts}
+    logger.info(
+        "Exercise audit for '%s': %s of %s flagged (%s)", title, len(flagged), len(filled),
+        ", ".join(f"#{i}:{v['verdict']}" for i, v in sorted(flagged.items())),
+    )
+
+    if not settings.EXERCISE_AUDIT_AUTOREGENERATE:
+        for position, verdict in sorted(flagged.items()):
+            _slot_index, slot, _item = filled[position]
+            logger.warning(
+                "ADVISORY (no change made) — slot %s flagged %s: %s",
+                slot.get("slot_key"), verdict["verdict"], verdict["note"][:200],
+            )
+        return slot_results
+
+    results = list(slot_results)
+    for position, (slot_index, slot, original) in enumerate(filled):
+        verdict = flagged.get(position)
+        if not verdict:
+            continue
+        # Steer the retry away from the rejected question, and drop the original
+        # from the dedup corpus so its replacement isn't rejected for resembling
+        # the very item it is replacing.
+        question = str(original.get("question", "")).strip()
+        if question and question not in asked:
+            asked.append(question)
+        peers = [a for a in accepted if a is not original]
+        replacement = _gen_one_valid_slot(
+            slot, title=title, topic=topic, source=source,
+            lesson_content=lesson_content, asked=asked, accepted=peers,
+        )
+        if replacement:
+            results[slot_index] = (slot, [replacement])
+            accepted[:] = peers + [replacement]
+            logger.info("Slot %s regenerated after audit (%s): %s",
+                        slot.get("slot_key"), verdict["verdict"], verdict["note"][:120])
+        else:
+            logger.warning("Slot %s flagged %s but regeneration failed — keeping the original: %s",
+                           slot.get("slot_key"), verdict["verdict"], verdict["note"][:120])
+    return results
+
+
 @DBOS.step()
 def _persist_sections_step(content_id: str, sections: list) -> None:
     """Idempotent: replace any existing sections for this lesson."""
@@ -543,6 +629,13 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
                     if q:
                         asked.append(q)
 
+            # 6. Exercise answer review (backlog B7). Sections have had a scored
+            # review loop since day one; exercises shipped ungated, so a wrong
+            # answer reached learners silently. ONE call reviews all slots.
+            slot_results = _review_exercises_step(
+                slot_results, title=title, topic=topic, source=source,
+                lesson_content=lesson_content, asked=asked, accepted=accepted,
+            )
             exercise_count = _persist_exercises_step(content_id, title, slot_results)
 
             _finish_run_step(content_id, run_id, len(sections), exercise_count)

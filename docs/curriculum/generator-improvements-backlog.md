@@ -1,0 +1,67 @@
+# Generator Improvements Backlog
+
+Systemic (Category B) observations about the **content generator** — NOT lesson-specific fixes.
+Lesson-specific errors (wrong example/explanation/MCQ) are fixed immediately during review and do
+NOT go here. Collect entries across many lessons; act only when there is enough evidence an issue is
+systemic (target: **batch a generator-improvement pass at ~15–20 observations**, never tweak the
+prompt per-lesson — that never converges). Precedent: Python Fundamentals froze the generator and
+tracked exercise-diversity as future work rather than re-tuning mid-course.
+
+| # | Observation | Type | First seen | Confirmed | Notes / proposed fix |
+|---|-------------|------|-----------|-----------|----------------------|
+| B1 | **Section overlap** — the 4 sections re-teach the same flow. `practical_explanation` ≈ the back half of `main_explanation`; `main_explanation` even ends with its own "Summary" duplicating the `summary` section. | prompt / rubric | FastAPI P1·L1 | **6/6 lessons.** Worst: L1 (same 3 code blocks in all 4 sections), L6 (main ≈ practical ~80%, identical endpoint table + identical "Conclusion" paragraph). | Give each section a *distinct* role in the prompt (main = concept/why, practical = hands-on walkthrough only, key_principles = rules/cheat-sheet, summary = short recap) and forbid re-teaching. **Root cause:** each section is generated independently from the same `source` with no view of its siblings — pass already-generated sections into each subsequent section's prompt. |
+| B2 | **Uses `pip` + `python -m venv`, not `uv`** — the lesson seed said "install with uv" (project tooling); the model defaulted to pip/venv and ignored it. | prompt | FastAPI P1·L1 | **6/6 lessons**, ~10 occurrences of `pip install fastapi uvicorn`, plus `python -m venv env` / `source env/bin/activate` in L1. | Enforce project tooling (uv) in the generation prompt, or post-process install snippets. **Must also reach the exercise planner** — L1·MCQ#1 *tests* `python -m venv env` as the correct answer, so fixing prose alone leaves wrong questions behind. |
+| B3 | **MCQs skew recall-heavy** — mostly "which command/URL"; few conceptual/applied ("what does the decorator do?", "why async?"). | exercise planner | FastAPI P1·L1 | **6/6 lessons.** ~55 of 60 are lookup-style. Almost none require reading a code block and predicting behavior. | Bias the exercise planner toward concept/application over factual recall. Same class as the Python Fundamentals MCQ-semantic-diversity note. |
+| B4 | **In-section summary duplication** — `main_explanation` includes its own "### Summary" subsection, which is the `summary` section's job. | prompt / rubric | FastAPI P1·L1 | **5/6 lessons** (L1–L5 main; L4 practical also ends in `### Summary`; L6 uses `### Conclusion` in both main *and* practical). | Instruct `main_explanation` not to include a trailing summary block. Ban `### Summary` / `### Conclusion` headings in every non-`summary` section. |
+| B5 | **Duplicate MCQs inside one lesson** — the planner spreads 10 slots over 3–4 objectives, so each objective is asked 2–3× and the model re-asks the same fact, sometimes verbatim. | exercise planner | FastAPI P1·L2 | L1 #0≈#9 (install cmd), L2 #3≡#7 (both "URL path for the OpenAPI schema" → `/openapi.json`), L6 #1≡#5 (both "health check endpoint" → `/health`), L1 #3≈#7 (docs URL). | Feed already-generated questions for the lesson into the prompt for the remaining slots so it can avoid repeats. ⚠️ **Do NOT "fix" this by lowering `target_count`** — per [ADR 0010](../decisions/0010-exercise-identity-slot-key-vs-uuid.md) `target_count` (10) is a contract; changing it re-keys every `slot_key` and needs a migration strategy. |
+| ~~B6~~ | ~~**Exercise options are never validated**~~ — nothing checked that options are distinct, or that they are even syntactically valid. | validation (deterministic) | FastAPI P1·L3 | L3 #7 had **two byte-identical options**; L5 #3 had four options that are all invalid Python (no `def`). | ✅ **DONE** — `services/exercise_validators.py`. Zero-token gate on duplicate options, one-answer-two-spellings (module qualifiers, localhost/127.0.0.1), unparseable Python, and near-duplicate questions. Two call sites: rejects + re-rolls during generation, and reports via `ExerciseQualityValidator` in the review layer. Caught **13 defects** across the shipped Path 1 corpus. |
+| ~~B7~~ | ~~**Exercise answers are never reviewed**~~ — sections got a scored review loop, exercises got **no review pass at all**, so factually wrong answers shipped silently. | review loop | FastAPI P1·L3 | L3 #0 marked Flask/Starlette converter syntax `{item_id:int}` correct and the genuinely correct FastAPI form wrong — **contradicting its own lesson body**. L3 #9 marked `datetime` correct for a question asking about a `date`. | ✅ **DONE** — `llm_service.review_exercises` + `_review_exercises_step`. ONE audit call per lesson (never per exercise — that would 10× every lesson's quota cost); slots flagged `wrong`/`ambiguous` regenerate once. Non-fatal by design: a failed audit keeps the exercises rather than failing the lesson. |
+| B8 | **Cross-exercise contradiction within one lesson** — two MCQs in the same lesson assert opposite facts. | exercise planner | FastAPI P1·L4 | L4 #1 answers "**None** of the params are required" (correct — all three have defaults); L4 #4 then asks which URL "correctly includes a **required** query parameter" and marks one correct. | Follows from B5's fix (sibling-aware generation) — a slot that can see its siblings can't contradict them. |
+| B9 | **Hotlinks third-party images** into curriculum content. | prompt | FastAPI P1·L2 | L2 practical embeds `https://fastapi.tiangolo.com/img/index/index-03-swagger-ui.png`. | Ban external image URLs in the generation prompt — they rot, and they are someone else's bandwidth. |
+
+| B10 | **The B7 audit's verdicts are not yet trustworthy enough to drive automated regeneration.** The gate works; the reviewer's judgement is the weak link. On the Path 1 corpus (`REVIEW_LLM_PROVIDER` unset → `openai`/`gpt-4o-mini`) it produced true positives *and* confident false positives with visibly confused reasoning. | review model / prompt | FastAPI P1 audit, 2026-07-24 | **False positive:** L4 `mcq.std.00` — "Only 'sort' has a default value" is simply untrue (`skip: int = 0`, `limit: int = 10`); the marked answer was correct. **Self-contradiction:** L3 `mcq.std.00` — flagged `wrong`, then its note restates the marked answer as correct. **True positives in the same run:** L3 `mcq.std.09` (`date` vs `datetime`), L4 `mcq.std.04` (no required params exist). | ✅ **Enforced structurally, not by convention.** `EXERCISE_AUDIT_AUTOREGENERATE` defaults **False**: the pipeline logs `ADVISORY (no change made)` and mutates nothing; the repair tool needs an explicit `--trust-audit`. A test asserts the shipped default. To calibrate: (a) a stronger reviewer via `REVIEW_LLM_PROVIDER`, (b) make the auditor quote the lesson line it relies on, (c) two-of-three agreement. Flip the flag only after measuring precision/recall against a human-labelled set — never because the output "looks good". |
+
+**Count: 10 observations — 2 closed (B6, B7), 8 open.**
+
+## Why B6 + B7 jumped the queue
+
+The ~15–20 threshold exists so the *prompt* is not re-tuned per lesson — a loop that
+never converges. **B6 and B7 are not prompt changes.** B6 is a deterministic
+post-generation guard (no prompt, no tokens); B7 is a new quality gate, the same shape
+the sections have had since day one. Neither re-tunes the generator, so neither is
+subject to the batching rule.
+
+The deciding argument is correctness, not count. The open items (B1–B5, B8, B9) make the
+course *better*; the two closed ones stop it teaching learners **wrong answers**. That
+ordering is deliberate:
+
+```
+wrong facts > wrong answers > ambiguous MCQs > duplicate options
+------------------------------- (ship gate) -------------------------------
+section overlap > pip vs uv > stylistic repetition
+```
+
+**Still explicitly untouched:** B1, B2, B3, B4, B5, B8, B9. No generator prompt has been
+edited. Those wait for the batch.
+
+## Authority model (the rule B10 encodes)
+
+```
+Generation → Deterministic validation → LLM review (ADVISORY) → Human review
+                    │                          │
+              can reject/retry            can only flag,
+              and mutate content          explain, prioritize
+```
+
+A deterministic validator is correct *by construction* — "these two options are the same
+string" admits no doubt. An LLM reviewer is correct only on average, and a confident wrong
+verdict is indistinguishable from a confident right one at the point of use. So **final
+authority over content changes stays with the deterministic rules and human review.** An
+LLM's role here is to direct attention, never to rewrite.
+
+The next generator batch must not quietly erode this: a future prompt improvement to the
+auditor raises its average quality but never makes it correct-by-construction, so it still
+does not earn mutation rights. Only measured reliability does.
+
+_Last updated: FastAPI Path 1 — full batch review (6 lessons, 24 sections, 60 exercises),
+then B6 + B7 implemented._
