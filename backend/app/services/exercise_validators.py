@@ -61,7 +61,11 @@ _LOCALHOST = re.compile(r"\b(?:127\.0\.0\.1|localhost|0\.0\.0\.0)\b")
 # syntax error, so it is normalized apart before parsing. The `(?<!async)` guard
 # is load-bearing: without it the lookahead also matches the space INSIDE
 # "async def", splitting the keyword pair and manufacturing a syntax error.
-_INLINE_DEF = re.compile(r"(?<=\S)(?<!async)\s+(?=(?:async\s+)?def\s)")
+# `[^\S\n]+` (horizontal whitespace only) is load-bearing: with plain `\s+` this
+# also matched the newline + indentation before a NESTED def, flattening a valid
+# multi-line snippet to column 0 and manufacturing a SyntaxError. Every nested
+# function in the variable-scope lessons was condemned that way.
+_INLINE_DEF = re.compile(r"(?<=\S)(?<!async)[^\S\n]+(?=(?:async\s+)?def\s)")
 
 # Only snippets that TRY to be a complete statement are syntax-checked. A bare
 # `@app.get()` is a legitimate option even though it is not standalone Python.
@@ -86,10 +90,21 @@ def _norm_equivalent(text) -> str:
     it distinguishes a module (`uuid.`) from a class (`Car.`) and from attribute
     access (`self.`) purely by case. Casefolding first makes all three identical
     and silently turns this into "strip any dotted prefix"."""
-    value = _MODULE_QUALIFIER.sub("", str(text or ""))
+    value = str(text or "")
+    # In an import statement the dotted path IS the answer — `import abc.ABC` and
+    # `import abc` are different statements (and the first is not even legal), so
+    # the qualifier strip must not touch them.
+    if not re.match(r"^\s*(?:import|from)\s", value):
+        value = _MODULE_QUALIFIER.sub("", value)
     value = _LOCALHOST.sub("localhost", value)
     value = _norm_option(value)
-    return re.sub(r"\s+", "", value)
+    # Whitespace is insignificant in code (`x=1` == `x = 1`) but SIGNIFICANT in
+    # literal output — an MCQ asking what a program prints may legitimately offer
+    # 'Welcome - Alice' and 'Welcome -Alice' as distinct choices, which is exactly
+    # the precision it is testing. Only collapse runs for prose-looking options.
+    if re.search(r"[()\[\]{}=.:]", value):
+        return re.sub(r"\s+", "", value)
+    return re.sub(r"\s+", " ", value).strip()
 
 
 def _norm_question(text) -> str:
@@ -164,7 +179,12 @@ def _parses_as_python(snippet: str) -> bool:
     text = _INLINE_DEF.sub("\n", raw)
     if not text:
         return True
-    candidates = [text]
+    candidates = [raw, text] if raw != text else [text]
+    # A bare signature — `def calculate_area(shape, *dimensions)` with no colon —
+    # is the normal way to quote one in prose, and several MCQs ask the learner to
+    # compare signatures. Complete it rather than calling it malformed.
+    if re.match(r"^\s*(?:async\s+)?def\s+\w+\s*\(", raw) and not raw.rstrip().endswith(":"):
+        candidates.append(f"{raw.rstrip()}:\n    pass")
     # One-line compound statements, re-indented. Computed from the RAW snippet:
     # `_INLINE_DEF` would already have moved the `def` in `class X: def f(): …`
     # onto its own line at column 0, destroying the nesting this reconstructs.
@@ -242,15 +262,37 @@ def validate_exercise_item(kind: str, item: dict, *, label: str = "") -> list:
             ))
         equivalent.setdefault(key, option)
 
-    # 3. Options that try to be code but are not parseable Python.
-    broken = [o for o in options if _looks_like_code(o) and not _parses_as_python(o)]
-    if broken:
+    # 3. The MARKED ANSWER must be parseable when it is code.
+    #
+    # Only the answer — NOT the distractors. A question like "which of these is the
+    # correct way to define a function?" is *supposed* to offer `function def(x, y):`
+    # as a wrong choice; malformed distractors are the pedagogy, not a defect.
+    # Checking every option flagged ~10 sound syntax questions in Python Fundamentals
+    # for doing exactly what they should. What is never acceptable is an answer that
+    # is not valid code, because then the MCQ has no correct choice at all — which is
+    # the defect this check was built for (`@app.get('/path/') return {'key': 'value'}`
+    # shipped as a correct answer).
+    answer = item.get("answer")
+    if _looks_like_code(answer) and not _parses_as_python(answer):
         findings.append(_finding(
             "exercise_options", "error", "exercises",
-            f"MCQ{where} has {len(broken)} option(s) that are not valid Python "
-            f"({str(broken[0]).strip()[:60]!r}): \"{question}\"",
+            f"MCQ{where} has an answer that is not valid Python "
+            f"({str(answer).strip()[:60]!r}): \"{question}\"",
         ))
     return findings
+
+
+_CODE_SPAN = re.compile(r"`+([^`]+)`+")
+
+
+def _code_spans(text) -> set:
+    """Inline code literals in a question, normalized for whitespace only.
+
+    These are the PAYLOAD of a code question — `5 % 2` and `5 // 2.0` differ in
+    exactly the characters `_norm_question` strips as punctuation, leaving two
+    questions whose surviving tokens are the identical boilerplate stem. Compared
+    verbatim, they are unmistakably different questions."""
+    return {re.sub(r"\s+", " ", s).strip() for s in _CODE_SPAN.findall(str(text or ""))}
 
 
 def questions_are_duplicates(first: dict, second: dict) -> bool:
@@ -258,6 +300,14 @@ def questions_are_duplicates(first: dict, second: dict) -> bool:
     near-identical wording, OR the same answer for the same learning objective
     (which catches a genuine reword the text comparison misses — e.g. "which
     endpoint checks status?" vs "which path does the health check use?")."""
+    # Different embedded code = different question, whatever the stem says. Checked
+    # FIRST so it can veto both similarity signals: "what does `X` evaluate to?"
+    # questions share a stem by design, and a whole lesson of them looks duplicated
+    # to any text measure.
+    code1, code2 = _code_spans(first.get("question")), _code_spans(second.get("question"))
+    if code1 and code2 and code1 != code2:
+        return False
+
     q1, q2 = _norm_question(first.get("question")), _norm_question(second.get("question"))
     if q1 and q2:
         if q1 == q2:

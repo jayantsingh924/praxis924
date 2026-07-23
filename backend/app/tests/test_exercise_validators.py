@@ -70,6 +70,35 @@ def test_one_line_class_bodies_are_not_flagged():
     assert validate_exercise_item(MCQ, item) == []
 
 
+def test_multiline_snippets_with_nested_defs_are_not_flagged():
+    """Regression — the inline-decorator splitter used `\\s+`, which also ate the
+    newline and indentation before a NESTED def, flattening a valid snippet to
+    column 0 and manufacturing a SyntaxError. Every nested-function option in the
+    variable-scope lessons was condemned this way."""
+    snippet = (
+        "def func():\n"
+        "    x = 'outer'\n"
+        "    def inner():\n"
+        "        nonlocal x\n"
+        "        x = 'inner'\n"
+        "    inner()\n"
+        "    return x"
+    )
+    item = _item(options=[snippet, "def other():\n    pass", "unrelated"], answer=snippet)
+    assert validate_exercise_item(MCQ, item) == []
+
+
+def test_bare_function_signatures_are_not_flagged():
+    """A signature quoted without its colon is how prose refers to one, and some
+    MCQs ask the learner to compare signatures directly."""
+    item = _item(options=[
+        "def calculate_area(shape, *dimensions)",
+        "def calculate_area(shape, length, width)",
+        "def calculate_area(**kwargs)",
+    ], answer="def calculate_area(shape, *dimensions)")
+    assert validate_exercise_item(MCQ, item) == []
+
+
 def test_genuinely_malformed_one_liners_are_still_flagged():
     """The re-indenting must not become a blanket amnesty: a missing statement
     separator is a real defect and has to survive the normalization."""
@@ -77,7 +106,7 @@ def test_genuinely_malformed_one_liners_are_still_flagged():
         "class Vehicle: def __init__(self, t, c): self.t = t self.c = c",
         "instance_method def(self):",
         "ok_option",
-    ], answer="ok_option")
+    ], answer="class Vehicle: def __init__(self, t, c): self.t = t self.c = c")
     findings = validate_exercise_item(MCQ, item)
     assert any("not valid Python" in f["note"] for f in findings)
 
@@ -146,6 +175,26 @@ def test_attribute_access_is_not_a_module_qualifier():
             f"{first!r} and {second!r} are different answers and must not be merged"
 
 
+def test_literal_output_options_differing_only_in_spacing_are_distinct():
+    """Regression — whitespace is insignificant in code but significant in printed
+    output. An MCQ asking what a program prints may legitimately offer
+    'Welcome - Alice' and 'Welcome -Alice'; that spacing IS the thing tested."""
+    item = _item(
+        question="What does the program print?",
+        options=["Welcome - Alice", "Welcome -Alice", "Welcome Alice"],
+        answer="Welcome - Alice",
+    )
+    findings = validate_exercise_item(MCQ, item)
+    assert not any("same answer written differently" in f["note"] for f in findings)
+
+
+def test_code_options_ignore_insignificant_spacing():
+    """The converse still holds: `x = 1` and `x=1` are one answer."""
+    item = _item(options=["x = 1", "x=1", "y = 2"], answer="x = 1")
+    findings = validate_exercise_item(MCQ, item)
+    assert any("same answer written differently" in f["note"] for f in findings)
+
+
 def test_module_qualifier_equivalence_still_works():
     """The narrowing must not lose the true positives it was built for: a
     lowercase module followed by an Uppercase name."""
@@ -173,7 +222,9 @@ def test_localhost_and_loopback_ip_are_treated_as_one_answer():
 # A6 — options that are not valid Python (Lesson 5 · mcq.std.03)
 # --------------------------------------------------------------------------
 
-def test_unparseable_code_options_are_flagged():
+def test_unparseable_answer_is_flagged():
+    """The shipped defect this check exists for: the MARKED ANSWER is not valid
+    code, so the MCQ has no correct choice at all."""
     item = _item(
         question="Which is the correct way to return a dictionary?",
         options=[
@@ -188,6 +239,23 @@ def test_unparseable_code_options_are_flagged():
     assert any("not valid Python" in f["note"] for f in findings)
 
 
+def test_malformed_distractors_are_not_flagged():
+    """A syntax question is SUPPOSED to offer invalid code as wrong choices.
+    Checking every option condemned ~10 sound questions in Python Fundamentals
+    for doing exactly what a syntax question should do."""
+    item = _item(
+        question="Which of the following is the correct way to define a function?",
+        options=[
+            "def my_function(x, y):",
+            "function def(x, y):",
+            "function_name def(x, y):",
+            "def multiply(value) return value * 2",
+        ],
+        answer="def my_function(x, y):",
+    )
+    assert validate_exercise_item(MCQ, item) == []
+
+
 # --------------------------------------------------------------------------
 # B5 — duplicate questions inside one lesson
 # --------------------------------------------------------------------------
@@ -200,6 +268,29 @@ def test_reworded_question_is_detected_as_duplicate():
     b = _item(question="What is the URL path to access the automatically generated "
                        "OpenAPI schema for your FastAPI application?", answer="/openapi.json")
     assert questions_are_duplicates(a, b)
+
+
+def test_questions_differing_only_in_embedded_code_are_not_duplicates():
+    """Regression — a lesson of "what does `X` evaluate to?" questions shares one
+    stem by design, and the operators that distinguish them are stripped as
+    punctuation. `5 % 2` and `5 // 2.0` are different questions with different
+    answers; treating them as duplicates flagged much of Python Fundamentals."""
+    stem = "What will be the result of the following expression in Python: `{}`?"
+    pairs = [("5 % 2", "5 // 2.0"), ("2 + 3 * 4", "2 + 3 * 4 - 5 ** 2"), ("3 + 2.0", "10 // 3.0")]
+    for a, b in pairs:
+        first = _item(question=stem.format(a), answer="x", objective="Arithmetic")
+        second = _item(question=stem.format(b), answer="y", objective="Arithmetic")
+        assert not questions_are_duplicates(first, second), f"`{a}` and `{b}` differ"
+
+
+def test_identical_embedded_code_still_duplicates():
+    """The code-span veto must not become blanket amnesty for code questions:
+    the SAME expression asked twice is still a duplicate."""
+    stem = "What will be the result of the following expression in Python: `5 % 2`?"
+    reworded = "In Python, what is the result of the expression `5 % 2`?"
+    first = _item(question=stem, answer="1", objective="Arithmetic")
+    second = _item(question=reworded, answer="1", objective="Arithmetic")
+    assert questions_are_duplicates(first, second)
 
 
 def test_same_answer_and_objective_is_detected_as_duplicate():
