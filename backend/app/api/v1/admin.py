@@ -924,6 +924,22 @@ def plan_lessons(
     domain = getattr(fw, "domain", None)
     tech = getattr(domain, "technology", None) if domain is not None else None
 
+    # The neighbouring paths, so the planner stops teaching their capabilities. Planned
+    # alone, "File Input/Output and Persistence" proposed two database lessons that
+    # belong to the data path beside it — not a naming mistake a validator could catch,
+    # just a planner with no idea the neighbour existed. plan_lessons already accepts
+    # `siblings`; before this it was always called without it, so the whole feature was
+    # dead and the prompt always rendered "(none)".
+    siblings = (
+        [
+            f.name
+            for f in content_repository.list_frameworks_for_domain(db, domain.id)
+            if f.id != fw.id
+        ]
+        if domain is not None
+        else []
+    )
+
     lessons = llm_service.plan_lessons(
         technology=tech.name if tech else "",
         domain=domain.name if domain is not None else "",
@@ -932,6 +948,7 @@ def plan_lessons(
         outcome=fw.learning_outcome or "",
         level=fw.learning_level.value if fw.learning_level else "",
         notes=payload.notes or "",
+        siblings=siblings,
     )
     if not lessons:
         raise HTTPException(
