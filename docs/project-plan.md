@@ -20,7 +20,11 @@
 
 ## Legend
 
-- **Checkbox:** `[ ]` not started · `[~]` in progress · `[x]` done
+- **Checkbox:** `[ ]` not started · `[~]` in progress · `[x]` done · `[🧊]` **design frozen —
+  blueprint complete, implementation deliberately deferred, NOT a blocker.** A `🧊` item needs no
+  work and blocks nothing; it exists so the design is findable when its trigger fires. Do not read
+  it as `[~]`. All `🧊` blueprints are indexed in the **Frozen Design Library**
+  ([`plans/knowledge-system.md`](plans/knowledge-system.md) §5.1).
 - **Risk:** Low (mechanical/isolated) · Medium (several modules) · High (cross-codebase / prod-data / behavioral)
 - **Beta-blocking?** Yes = must ship before opening the beta · No = can trail into/after beta
 
@@ -120,9 +124,11 @@ reviewed for quality (depends on Gate 1's review being available to trust it).
     boundary violations the planner work removed, e.g. "Introduction to Database Basics" under
     File I/O). Taxonomy is frozen: the earlier "path names are too broad" hypothesis was tested
     and **rejected** — the overlap was model capability, not curriculum design.
-  - [~] Sections layer for Python Fundamentals (IN PROGRESS). Per
+  - [x] **Sections + Exercises layers for Python Fundamentals — FROZEN (2026-07-23).** Per
     [ADR 0013](decisions/0013-coverage-principle-four-section-rubric-is-a-pinned-contract.md)
-    this is **coverage mapping, not section planning** — the 4-section rubric is pinned.
+    this was **coverage mapping, not section planning** — the 4-section rubric is pinned. The one
+    remaining `[ ]` below is a deliberately deferred quality idea, **not** unfinished work on this
+    layer — it does not hold the freeze open.
     - [x] **Machinery built and validated on the golden sample** (Function Annotations):
       exclusions are first-class (`PlannedLesson.exclusions` → `raw_content` → parsed into a hard
       directive on the DBOS generate/improve paths), a **sections-only** generation mode
@@ -379,15 +385,29 @@ no cron on the box, `BACKUP_S3_BUCKET` unset, no bucket. DB is on the single roo
 drift check in CI, `tsc` gate on the frontend build. Playwright e2e exists (`frontend/e2e`, admin
 specs) but runs locally only.
 - [ ] Frontend has no unit/component tests; e2e doesn't run in CI (see 5.1)
-- [~] **E2E automation system — 🧊 DESIGN COMPLETE, implementation not started.** Full blueprint:
+- [🧊] **E2E automation system — design frozen, not a blocker.** Full blueprint:
   [`plans/e2e-automation-testing-system.md`](plans/e2e-automation-testing-system.md) (Playwright,
   placeholder-mode determinism, golden-path smoke, CI gate, post-deploy + scheduled monitoring).
-  Frozen for later implementation; closes "a deploy can go green while login is broken" and feeds the
-  synthetic-monitoring gap in §4.
-- [~] **Knowledge System (docs v2) — 🧊 DESIGN COMPLETE, implementation not started.** Blueprint:
-  [`plans/knowledge-system.md`](plans/knowledge-system.md) (guided 10-section book, topic search hubs,
-  decision tree, knowledge graph, living system map, coverage matrix, developer handbook, portal
-  readiness). Navigation layer over the existing by-kind docs — no file reorg.
+  It would close "a deploy can go green while login is broken" and feed the synthetic-monitoring gap
+  in §4 — but **nothing above waits on it**; the unchecked `[ ]` items in this row are the real work.
+- [~] **Knowledge System (docs v2) — Phase 1 SHIPPED (2026-07-24); Phases 2–4 still 🧊 frozen.**
+  Blueprint: [`plans/knowledge-system.md`](plans/knowledge-system.md). **This one line covers the
+  whole set** — documentation architecture, knowledge portal, developer handbook, coverage matrix,
+  topic search index, knowledge graph, and the Frozen Design Library are all *components inside* that
+  blueprint, not separate tracked items. Navigation layer over the existing by-kind docs — **no file
+  was moved or renamed** (Phase 1 guardrail).
+  - [x] **Phase 1 — Entry & onboarding (2026-07-24).** [`README.md`](README.md) rewritten as the
+    10-section book index; new [`getting-started/`](getting-started/README.md) +
+    [Developer Handbook](getting-started/handbook.md) (clone → first PR, Day 1/2, the ten gotchas);
+    new [`where-to-look.md`](where-to-look.md) (intent→destination decision tree + lookup table) and
+    [`system-map.md`](system-map.md) (runtime components, each box annotated with its doc). All 5
+    files link-checked, 0 broken links. **Owner decision taken:** section landings are README
+    headings, not `NN-section.md` files — additive, nothing new to rot.
+  - [🧊] Phase 2 — topic hubs, knowledge graph, front-matter pass. Blocked only on the owner
+    decision "`docs/topics/*.md` per topic vs one `topic-index.md`" (blueprint §22).
+  - [🧊] Phase 3 — coverage matrix, doc templates, CI link-checker. *(A link-checker would have to
+    run in CI to be worth anything; today the check is manual.)*
+  - [🧊] Phase 4 — MkDocs Material portal. Readiness only, never a commitment.
 - [ ] No load/performance testing at all
 - [ ] No coverage floor enforced
 
