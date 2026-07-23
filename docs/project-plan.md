@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-07-23
+**Last reconciled:** 2026-07-24
 
 ---
 
@@ -364,8 +364,18 @@ no cron on the box, `BACKUP_S3_BUCKET` unset, no bucket. DB is on the single roo
 
 ### 5.14 Testing & quality gates · 🟡
 ✅ 50 backend test modules incl. contract tests (exercise identity, LLM-runnable AST ban), migration
-drift check in CI, `tsc` gate on the frontend build.
+drift check in CI, `tsc` gate on the frontend build. Playwright e2e exists (`frontend/e2e`, admin
+specs) but runs locally only.
 - [ ] Frontend has no unit/component tests; e2e doesn't run in CI (see 5.1)
+- [~] **E2E automation system — 🧊 DESIGN COMPLETE, implementation not started.** Full blueprint:
+  [`plans/e2e-automation-testing-system.md`](plans/e2e-automation-testing-system.md) (Playwright,
+  placeholder-mode determinism, golden-path smoke, CI gate, post-deploy + scheduled monitoring).
+  Frozen for later implementation; closes "a deploy can go green while login is broken" and feeds the
+  synthetic-monitoring gap in §4.
+- [~] **Knowledge System (docs v2) — 🧊 DESIGN COMPLETE, implementation not started.** Blueprint:
+  [`plans/knowledge-system.md`](plans/knowledge-system.md) (guided 10-section book, topic search hubs,
+  decision tree, knowledge graph, living system map, coverage matrix, developer handbook, portal
+  readiness). Navigation layer over the existing by-kind docs — no file reorg.
 - [ ] No load/performance testing at all
 - [ ] No coverage floor enforced
 
