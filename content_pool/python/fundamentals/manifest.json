@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "technology": {
+    "slug": "python",
+    "name": "Python",
+    "description": "Python is a programming language that lets you work quickly and integrate systems more effectively.",
+    "icon": null
+  },
+  "domain": {
+    "slug": "fundamentals",
+    "name": "Fundamentals",
+    "kind": "core",
+    "description": ""
+  },
+  "counts": {
+    "paths": 7,
+    "lessons": 62,
+    "sections": 248,
+    "exercises": 619
+  }
+}

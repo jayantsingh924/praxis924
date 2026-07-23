@@ -1,0 +1,95 @@
+{
+  "paths": [
+    {
+      "slug": "python-basics",
+      "name": "Python Basics",
+      "description": "Introduction to Python syntax and data types",
+      "learning_outcome": "Understand basic Python syntax; Be able to write simple Python programs; Understand basic data types in Python",
+      "learning_level": "Foundation",
+      "difficulty": "Beginner",
+      "path_type": "core_language",
+      "estimated_duration": "4-6 hours",
+      "order_index": 0,
+      "display_order": 1,
+      "icon": null
+    },
+    {
+      "slug": "control-structures-and-functions",
+      "name": "Control Structures and Functions",
+      "description": "Control structures and functions in Python",
+      "learning_outcome": "Understand control structures in Python; Be able to write functions in Python; Understand how to use functions to organize code",
+      "learning_level": "Foundation",
+      "difficulty": "Beginner",
+      "path_type": "core_language",
+      "estimated_duration": "4-6 hours",
+      "order_index": 0,
+      "display_order": 2,
+      "icon": null
+    },
+    {
+      "slug": "object-oriented-programming",
+      "name": "Object-Oriented Programming",
+      "description": "Object-oriented programming concepts in Python",
+      "learning_outcome": "Understand object-oriented programming concepts; Be able to write classes and objects in Python; Understand how to use inheritance and polymorphism",
+      "learning_level": "Intermediate",
+      "difficulty": "Intermediate",
+      "path_type": "core_language",
+      "estimated_duration": "6-8 hours",
+      "order_index": 0,
+      "display_order": 3,
+      "icon": null
+    },
+    {
+      "slug": "file-input-output-and-persistence",
+      "name": "File Input/Output and Persistence",
+      "description": "File input/output and persistence in Python",
+      "learning_outcome": "Understand how to read and write files in Python; Be able to use persistence mechanisms such as pickling and JSON; Understand how to use databases in Python",
+      "learning_level": "Intermediate",
+      "difficulty": "Intermediate",
+      "path_type": "core_language",
+      "estimated_duration": "4-6 hours",
+      "order_index": 0,
+      "display_order": 4,
+      "icon": null
+    },
+    {
+      "slug": "error-handling-and-debugging",
+      "name": "Error Handling and Debugging",
+      "description": "Error handling and debugging techniques in Python",
+      "learning_outcome": "Understand how to handle errors in Python; Be able to use debugging tools such as pdb and print statements; Understand how to write robust and error-free code",
+      "learning_level": "Intermediate",
+      "difficulty": "Intermediate",
+      "path_type": "core_language",
+      "estimated_duration": "4-6 hours",
+      "order_index": 0,
+      "display_order": 5,
+      "icon": null
+    },
+    {
+      "slug": "modules-and-packages",
+      "name": "Modules and Packages",
+      "description": "Modules and packages in Python",
+      "learning_outcome": "Understand how to import and use modules in Python; Be able to create and distribute packages; Understand how to use virtual environments",
+      "learning_level": "Intermediate",
+      "difficulty": "Intermediate",
+      "path_type": "core_language",
+      "estimated_duration": "4-6 hours",
+      "order_index": 0,
+      "display_order": 6,
+      "icon": null
+    },
+    {
+      "slug": "best-practices-and-code-review",
+      "name": "Best Practices and Code Review",
+      "description": "Best practices and code review techniques in Python",
+      "learning_outcome": "Understand how to write clean and readable code; Be able to review and improve code; Understand how to use tools such as linters and formatters",
+      "learning_level": "Professional",
+      "difficulty": "Advanced",
+      "path_type": "core_language",
+      "estimated_duration": "4-6 hours",
+      "order_index": 0,
+      "display_order": 8,
+      "icon": null
+    }
+  ]
+}

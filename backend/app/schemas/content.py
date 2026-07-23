@@ -298,6 +298,13 @@ class PlannedLesson(BaseModel):
     topic: Optional[str] = None
     level: LessonLevel = LessonLevel.basic
     objective: Optional[str] = None
+    # Topics a reviewer has deliberately reserved for another lesson/path. These bind
+    # DOWNWARD onto section generation (ADR 0013 clause 4): a section may not teach an
+    # excluded topic even in passing. Empty = no constraint. Without this field the
+    # exclusions live only in the reviewer's head and never reach the generator prompt —
+    # which is how the golden-sample sections taught mypy despite it being reserved for
+    # the professional Best Practices path.
+    exclusions: list[str] = []
     review_flag: Optional[str] = None
 
 

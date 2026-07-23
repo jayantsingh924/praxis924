@@ -1,0 +1,581 @@
+{
+  "python-basics": [
+    {
+      "slug": "getting-started-with-python",
+      "title": "Getting Started with Python",
+      "topic": "Python installation and running code",
+      "level": "basic",
+      "objective": "Install Python, run scripts from the command line, and use the interactive REPL to evaluate expressions.",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
+      "slug": "variables-and-basic-syntax",
+      "title": "Variables and Basic Syntax",
+      "topic": "Variable assignment, naming rules, and code structure",
+      "level": "basic",
+      "objective": "Create valid variable names, assign values, write comments, and understand Python's indentation-based block structure.",
+      "exclusions": [],
+      "order_index": 1
+    },
+    {
+      "slug": "numbers-and-basic-math",
+      "title": "Numbers and Basic Math",
+      "topic": "Integer and float types with arithmetic operators",
+      "level": "basic",
+      "objective": "Distinguish between int and float, perform arithmetic operations, and use operator precedence correctly.",
+      "exclusions": [],
+      "order_index": 2
+    },
+    {
+      "slug": "strings-and-text-manipulation",
+      "title": "Strings and Text Manipulation",
+      "topic": "String creation, indexing, slicing, methods, and formatting",
+      "level": "basic",
+      "objective": "Create strings with different quoting styles, access characters by index, slice substrings, apply common string methods, and format output with f-strings.",
+      "exclusions": [],
+      "order_index": 3
+    },
+    {
+      "slug": "booleans-and-comparison",
+      "title": "Booleans and Comparison",
+      "topic": "Boolean type, comparison operators, and logical operators",
+      "level": "basic",
+      "objective": "Evaluate comparison expressions, combine conditions with and/or/not, and understand truthiness of non-boolean values.",
+      "exclusions": [],
+      "order_index": 4
+    },
+    {
+      "slug": "lists-and-tuples-2",
+      "title": "Lists and Tuples",
+      "topic": "Ordered collections: mutable lists and immutable tuples",
+      "level": "basic",
+      "objective": "Create and access elements in lists and tuples, use slicing, apply basic list methods, and explain the mutability difference.",
+      "exclusions": [],
+      "order_index": 5
+    },
+    {
+      "slug": "dictionaries-and-sets-2",
+      "title": "Dictionaries and Sets",
+      "topic": "Key-value mappings and unique element collections",
+      "level": "basic",
+      "objective": "Create dictionaries and sets, access and modify dictionary values, test membership, and use basic methods for each type.",
+      "exclusions": [],
+      "order_index": 6
+    },
+    {
+      "slug": "basic-input-and-output",
+      "title": "Basic Input and Output",
+      "topic": "Reading user input and displaying formatted output",
+      "level": "basic",
+      "objective": "Prompt for and read user input with input(), display values with print(), and control formatting with sep and end parameters.",
+      "exclusions": [],
+      "order_index": 7
+    },
+    {
+      "slug": "type-conversion-and-inspection",
+      "title": "Type Conversion and Inspection",
+      "topic": "Converting between types and checking types at runtime",
+      "level": "basic",
+      "objective": "Convert values between int, float, str, and bool, inspect an object's type with type(), and handle conversion errors.",
+      "exclusions": [],
+      "order_index": 8
+    }
+  ],
+  "control-structures-and-functions": [
+    {
+      "slug": "conditional-logic",
+      "title": "Conditional Logic",
+      "topic": "if, elif, and else statements",
+      "level": "basic",
+      "objective": "Write conditional branches that execute different code based on boolean expressions.",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
+      "slug": "for-loops",
+      "title": "For Loops",
+      "topic": "iterating over sequences with for",
+      "level": "basic",
+      "objective": "Use for loops to process each element in lists, strings, ranges, and other iterables.",
+      "exclusions": [],
+      "order_index": 1
+    },
+    {
+      "slug": "while-loops",
+      "title": "While Loops",
+      "topic": "condition-controlled repetition with while",
+      "level": "basic",
+      "objective": "Write while loops that repeat until a condition becomes false, avoiding infinite loops.",
+      "exclusions": [],
+      "order_index": 2
+    },
+    {
+      "slug": "loop-control",
+      "title": "Loop Control",
+      "topic": "break, continue, and loop else clauses",
+      "level": "intermediate",
+      "objective": "Alter loop flow with break and continue, and use the loop else clause for post-loop logic.",
+      "exclusions": [],
+      "order_index": 3
+    },
+    {
+      "slug": "defining-functions",
+      "title": "Defining Functions",
+      "topic": "function definition, parameters, and return values",
+      "level": "basic",
+      "objective": "Create reusable functions that accept parameters and return results.",
+      "exclusions": [],
+      "order_index": 4
+    },
+    {
+      "slug": "function-arguments",
+      "title": "Function Arguments",
+      "topic": "positional, keyword, default, *args, and **kwargs",
+      "level": "intermediate",
+      "objective": "Call and define functions using flexible argument-passing mechanisms.",
+      "exclusions": [],
+      "order_index": 5
+    },
+    {
+      "slug": "function-annotations-and-type-hints-2",
+      "title": "Function Annotations and Type Hints",
+      "topic": "function annotations, parameter and return types, Optional and introductory Any",
+      "level": "intermediate",
+      "objective": "The learner can annotate function parameters and return values with basic type hints, use Optional and introductory Any appropriately, and explain how type hints improve code readability, editor assistance, and maintainability while not enforcing runtime type checking.",
+      "exclusions": [
+        "TypeVar",
+        "Generic",
+        "Protocol",
+        "TypedDict",
+        "Union (beyond Optional)",
+        "mypy"
+      ],
+      "order_index": 6
+    },
+    {
+      "slug": "variable-scope",
+      "title": "Variable Scope",
+      "topic": "local, global, and nonlocal scope rules",
+      "level": "intermediate",
+      "objective": "Predict and control variable visibility inside and outside functions.",
+      "exclusions": [],
+      "order_index": 7
+    },
+    {
+      "slug": "functions-as-values",
+      "title": "Functions as Values",
+      "topic": "first-class functions, higher-order functions, and lambda",
+      "level": "intermediate",
+      "objective": "Pass functions as arguments, return them from other functions, and write inline lambdas.",
+      "exclusions": [],
+      "order_index": 8
+    },
+    {
+      "slug": "organizing-code-with-functions",
+      "title": "Organizing Code with Functions",
+      "topic": "decomposition, single responsibility, and DRY principles",
+      "level": "intermediate",
+      "objective": "Refactor a script into a set of small, focused functions that clarify intent and reduce duplication.",
+      "exclusions": [],
+      "order_index": 9
+    }
+  ],
+  "object-oriented-programming": [
+    {
+      "slug": "classes-and-objects",
+      "title": "Classes and Objects",
+      "topic": "defining classes and creating instances",
+      "level": "basic",
+      "objective": "Define a class with attributes and instantiate objects from it.",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
+      "slug": "instance-methods-and-attributes",
+      "title": "Instance Methods and Attributes",
+      "topic": "instance state and behavior",
+      "level": "basic",
+      "objective": "Write instance methods that access and modify object state using self.",
+      "exclusions": [],
+      "order_index": 1
+    },
+    {
+      "slug": "class-methods-and-static-methods",
+      "title": "Class Methods and Static Methods",
+      "topic": "class-level behavior and utility functions",
+      "level": "intermediate",
+      "objective": "Distinguish and implement class methods and static methods using appropriate decorators.",
+      "exclusions": [],
+      "order_index": 2
+    },
+    {
+      "slug": "special-methods",
+      "title": "Special Methods",
+      "topic": "dunder methods for built-in operations",
+      "level": "intermediate",
+      "objective": "Implement __init__, __str__, __repr__, __eq__, and other special methods to integrate objects with Python's protocols.",
+      "exclusions": [],
+      "order_index": 3
+    },
+    {
+      "slug": "encapsulation-and-properties",
+      "title": "Encapsulation and Properties",
+      "topic": "controlled attribute access",
+      "level": "intermediate",
+      "objective": "Use naming conventions and the @property decorator to manage attribute access and validation.",
+      "exclusions": [],
+      "order_index": 4
+    },
+    {
+      "slug": "inheritance",
+      "title": "Inheritance",
+      "topic": "subclassing and code reuse",
+      "level": "intermediate",
+      "objective": "Create subclasses that inherit and extend parent class behavior.",
+      "exclusions": [],
+      "order_index": 5
+    },
+    {
+      "slug": "method-overriding-and-super",
+      "title": "Method Overriding and super()",
+      "topic": "customizing inherited behavior",
+      "level": "intermediate",
+      "objective": "Override parent methods and call super() to cooperate with the inheritance chain.",
+      "exclusions": [],
+      "order_index": 6
+    },
+    {
+      "slug": "multiple-inheritance-and-mro",
+      "title": "Multiple Inheritance and MRO",
+      "topic": "combining multiple parent classes",
+      "level": "advanced",
+      "objective": "Explain the method resolution order and design classes that safely use multiple inheritance.",
+      "exclusions": [],
+      "order_index": 7
+    },
+    {
+      "slug": "polymorphism",
+      "title": "Polymorphism",
+      "topic": "uniform interfaces across types",
+      "level": "intermediate",
+      "objective": "Write functions that operate on objects of different classes through a shared interface.",
+      "exclusions": [],
+      "order_index": 8
+    },
+    {
+      "slug": "abstract-base-classes",
+      "title": "Abstract Base Classes",
+      "topic": "enforcing contracts with ABCs",
+      "level": "advanced",
+      "objective": "Define abstract base classes using the abc module to specify required interfaces for subclasses.",
+      "exclusions": [],
+      "order_index": 9
+    },
+    {
+      "slug": "composition-over-inheritance",
+      "title": "Composition Over Inheritance",
+      "topic": "designing flexible object relationships",
+      "level": "advanced",
+      "objective": "Apply composition to achieve code reuse without deep inheritance hierarchies.",
+      "exclusions": [],
+      "order_index": 10
+    },
+    {
+      "slug": "dataclasses",
+      "title": "Dataclasses",
+      "topic": "boilerplate-free data containers",
+      "level": "intermediate",
+      "objective": "Create concise data-holding classes using the @dataclass decorator with default values and field options.",
+      "exclusions": [],
+      "order_index": 11
+    }
+  ],
+  "file-input-output-and-persistence": [
+    {
+      "slug": "reading-and-writing-text-files-2",
+      "title": "Reading and Writing Text Files",
+      "topic": "Basic file I/O operations",
+      "level": "basic",
+      "objective": "Open, read, write, and close text files using Python's built-in file functions.",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
+      "slug": "binary-files-and-file-modes",
+      "title": "Binary Files and File Modes",
+      "topic": "Binary file handling and mode selection",
+      "level": "intermediate",
+      "objective": "Read and write binary data, navigate file pointers, and choose appropriate file modes for different use cases.",
+      "exclusions": [],
+      "order_index": 1
+    },
+    {
+      "slug": "context-managers-for-safe-file-handling",
+      "title": "Context Managers for Safe File Handling",
+      "topic": "Resource management with 'with' statements",
+      "level": "intermediate",
+      "objective": "Use context managers to ensure files are properly closed and handle exceptions during file operations.",
+      "exclusions": [],
+      "order_index": 2
+    },
+    {
+      "slug": "json-serialization-and-deserialization",
+      "title": "JSON Serialization and Deserialization",
+      "topic": "Working with JSON data",
+      "level": "intermediate",
+      "objective": "Serialize Python objects to JSON and deserialize JSON back into Python data structures using the json module.",
+      "exclusions": [],
+      "order_index": 3
+    },
+    {
+      "slug": "csv-data-processing",
+      "title": "CSV Data Processing",
+      "topic": "Reading and writing CSV files",
+      "level": "intermediate",
+      "objective": "Parse and generate CSV files using the csv module, handling headers, delimiters, and quoting.",
+      "exclusions": [],
+      "order_index": 4
+    },
+    {
+      "slug": "object-persistence-with-pickle",
+      "title": "Object Persistence with Pickle",
+      "topic": "Python object serialization",
+      "level": "intermediate",
+      "objective": "Serialize and deserialize arbitrary Python objects with pickle, and understand its security implications.",
+      "exclusions": [],
+      "order_index": 5
+    },
+    {
+      "slug": "introduction-to-sqlite-databases",
+      "title": "Introduction to SQLite Databases",
+      "topic": "Embedded database operations",
+      "level": "intermediate",
+      "objective": "Create, query, and modify SQLite databases using Python's sqlite3 module with parameterized queries.",
+      "exclusions": [],
+      "order_index": 6
+    },
+    {
+      "slug": "file-system-navigation-with-pathlib",
+      "title": "File System Navigation with pathlib",
+      "topic": "Modern path manipulation",
+      "level": "intermediate",
+      "objective": "Manipulate file paths, traverse directories, and perform filesystem operations using the pathlib module.",
+      "exclusions": [],
+      "order_index": 7
+    }
+  ],
+  "error-handling-and-debugging": [
+    {
+      "slug": "understanding-exceptions-and-basic-try-except",
+      "title": "Understanding Exceptions and Basic try/except",
+      "topic": "exception handling fundamentals",
+      "level": "basic",
+      "objective": "Catch and handle common built-in exceptions using try/except blocks to prevent program crashes.",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
+      "slug": "handling-multiple-exception-types-and-using-else-finally",
+      "title": "Handling Multiple Exception Types and Using else/finally",
+      "topic": "multiple exceptions and cleanup",
+      "level": "basic",
+      "objective": "Write except clauses for different exception types and use else/finally for control flow and resource cleanup.",
+      "exclusions": [],
+      "order_index": 1
+    },
+    {
+      "slug": "raising-exceptions-and-exception-chaining",
+      "title": "Raising Exceptions and Exception Chaining",
+      "topic": "raising and chaining exceptions",
+      "level": "intermediate",
+      "objective": "Raise built-in and custom exceptions intentionally and chain exceptions to preserve original error context.",
+      "exclusions": [],
+      "order_index": 2
+    },
+    {
+      "slug": "defining-and-using-custom-exception-classes",
+      "title": "Defining and Using Custom Exception Classes",
+      "topic": "custom exceptions",
+      "level": "intermediate",
+      "objective": "Create domain-specific exception hierarchies that improve error clarity and enable targeted handling.",
+      "exclusions": [],
+      "order_index": 3
+    },
+    {
+      "slug": "debugging-with-print-statements-and-the-logging-module",
+      "title": "Debugging with Print Statements and the logging Module",
+      "topic": "print and logging debugging",
+      "level": "basic",
+      "objective": "Insert strategic print statements and configure the logging module to trace program execution and variable state.",
+      "exclusions": [],
+      "order_index": 4
+    },
+    {
+      "slug": "interactive-debugging-with-pdb",
+      "title": "Interactive Debugging with pdb",
+      "topic": "pdb debugger",
+      "level": "intermediate",
+      "objective": "Use the Python debugger (pdb) to set breakpoints, step through code, inspect variables, and evaluate expressions interactively.",
+      "exclusions": [],
+      "order_index": 5
+    },
+    {
+      "slug": "advanced-debugging-techniques-and-tools",
+      "title": "Advanced Debugging Techniques and Tools",
+      "topic": "advanced debugging",
+      "level": "advanced",
+      "objective": "Apply post-mortem debugging, remote debugging, and IDE debugger features to diagnose complex issues efficiently.",
+      "exclusions": [],
+      "order_index": 6
+    },
+    {
+      "slug": "designing-robust-code-error-handling-best-practices",
+      "title": "Designing Robust Code: Error Handling Best Practices",
+      "topic": "robust code practices",
+      "level": "intermediate",
+      "objective": "Apply principles of fail-fast, defensive programming, and graceful degradation to write reliable, maintainable error-handling code.",
+      "exclusions": [],
+      "order_index": 7
+    }
+  ],
+  "modules-and-packages": [
+    {
+      "slug": "how-python-finds-and-loads-modules",
+      "title": "How Python Finds and Loads Modules",
+      "topic": "import mechanics and the module search path",
+      "level": "intermediate",
+      "objective": "Explain how Python resolves an import statement, inspect and modify sys.path, and diagnose common import errors.",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
+      "slug": "using-the-standard-library-effectively",
+      "title": "Using the Standard Library Effectively",
+      "topic": "exploring and leveraging built-in modules",
+      "level": "intermediate",
+      "objective": "Locate, read documentation for, and import the right standard-library module for common tasks such as file paths, dates, JSON, and randomness.",
+      "exclusions": [],
+      "order_index": 1
+    },
+    {
+      "slug": "writing-your-own-modules",
+      "title": "Writing Your Own Modules",
+      "topic": "creating reusable .py files with clean interfaces",
+      "level": "intermediate",
+      "objective": "Author a module that exports a clear public API, uses __name__ == '__main__' for executable scripts, and avoids side effects on import.",
+      "exclusions": [],
+      "order_index": 2
+    },
+    {
+      "slug": "organizing-code-into-packages",
+      "title": "Organizing Code into Packages",
+      "topic": "structuring modules with directories and __init__.py",
+      "level": "intermediate",
+      "objective": "Create a package with submodules, control what gets exposed via __init__.py, and choose between absolute and relative imports appropriately.",
+      "exclusions": [],
+      "order_index": 3
+    },
+    {
+      "slug": "project-layout-and-module-discovery",
+      "title": "Project Layout and Module Discovery",
+      "topic": "arranging source trees so imports work reliably",
+      "level": "intermediate",
+      "objective": "Design a project directory structure (src-layout or flat) that lets Python find packages during development and after installation.",
+      "exclusions": [],
+      "order_index": 4
+    },
+    {
+      "slug": "isolating-dependencies-with-virtual-environments",
+      "title": "Isolating Dependencies with Virtual Environments",
+      "topic": "creating and managing venv environments",
+      "level": "intermediate",
+      "objective": "Create, activate, and deactivate a virtual environment, and explain why environment isolation prevents dependency conflicts.",
+      "exclusions": [],
+      "order_index": 5
+    },
+    {
+      "slug": "installing-and-pinning-third-party-packages",
+      "title": "Installing and Pinning Third-Party Packages",
+      "topic": "using pip and requirements files for dependency management",
+      "level": "intermediate",
+      "objective": "Install packages from PyPI with pip, record exact versions in a requirements.txt file, and reproduce an environment on another machine.",
+      "exclusions": [],
+      "order_index": 6
+    }
+  ],
+  "best-practices-and-code-review": [
+    {
+      "slug": "effective-code-review-practices",
+      "title": "Effective Code Review Practices",
+      "topic": "Code review methodology and culture",
+      "level": "intermediate",
+      "objective": "Conduct systematic, constructive code reviews using checklists and structured feedback techniques.",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
+      "slug": "static-type-checking-with-mypy",
+      "title": "Static Type Checking with mypy",
+      "topic": "Gradual typing and type-driven development",
+      "level": "advanced",
+      "objective": "Configure and apply mypy in a large codebase to catch type errors early and enable safer refactoring.",
+      "exclusions": [],
+      "order_index": 1
+    },
+    {
+      "slug": "architectural-principles-for-maintainable-python",
+      "title": "Architectural Principles for Maintainable Python",
+      "topic": "SOLID, clean architecture, and module boundaries",
+      "level": "advanced",
+      "objective": "Apply architectural principles to organize Python packages with clear boundaries, low coupling, and high cohesion.",
+      "exclusions": [],
+      "order_index": 2
+    },
+    {
+      "slug": "managing-technical-debt-and-safe-refactoring",
+      "title": "Managing Technical Debt and Safe Refactoring",
+      "topic": "Refactoring patterns and debt quantification",
+      "level": "advanced",
+      "objective": "Identify, prioritize, and refactor technical debt using safe, incremental techniques supported by tests and tooling.",
+      "exclusions": [],
+      "order_index": 3
+    },
+    {
+      "slug": "api-design-and-evolution-strategies",
+      "title": "API Design and Evolution Strategies",
+      "topic": "Interface stability, versioning, and deprecation",
+      "level": "advanced",
+      "objective": "Design Python APIs that remain stable over time and evolve without breaking consumers.",
+      "exclusions": [],
+      "order_index": 4
+    },
+    {
+      "slug": "automated-quality-gates-in-ci-cd",
+      "title": "Automated Quality Gates in CI/CD",
+      "topic": "Pre-commit hooks, pipeline gates, and quality thresholds",
+      "level": "advanced",
+      "objective": "Implement automated quality gates that enforce standards and block merges when thresholds are not met.",
+      "exclusions": [],
+      "order_index": 5
+    },
+    {
+      "slug": "security-hardening-and-dependency-management",
+      "title": "Security Hardening and Dependency Management",
+      "topic": "Vulnerability scanning, supply chain security, and SBOM",
+      "level": "advanced",
+      "objective": "Integrate dependency scanning, secrets detection, and supply chain verification into the development workflow.",
+      "exclusions": [],
+      "order_index": 6
+    },
+    {
+      "slug": "documentation-as-code-and-architecture-decision-records",
+      "title": "Documentation as Code and Architecture Decision Records",
+      "topic": "Docstring standards, ADRs, and living documentation",
+      "level": "advanced",
+      "objective": "Establish documentation practices that stay synchronized with code and capture architectural rationale.",
+      "exclusions": [],
+      "order_index": 7
+    }
+  ]
+}

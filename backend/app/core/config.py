@@ -50,7 +50,17 @@ class Settings(BaseSettings):
     ]
     
     # AI Services
-    # Generation provider priority: Groq -> NVIDIA -> Gemini -> Hugging Face (first one with a key wins).
+    # Generation provider priority: OpenAI -> OpenRouter -> Groq -> NVIDIA -> Gemini -> HF
+    # (first one with a key wins).
+    # OpenAI sits FIRST when configured: it is a paid, rate-reliable provider, so it carries
+    # bulk work (e.g. section generation across a whole curriculum) that the free tiers below
+    # cannot sustain without cooldown cascades. Absent key => chain is exactly as before.
+    OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = "gpt-4o-mini"
+    # OpenRouter is optional and sits next: it routes to many models behind one key, so it
+    # does not share a quota with the single-vendor free tiers below it.
+    OR_API_KEY: str = ""
+    OR_MODEL: str = "meta-llama/llama-3.3-70b-instruct"
     NVIDIA_API_KEY: str = ""
     NVIDIA_MODEL: str = "meta/llama-3.3-70b-instruct"
     GROQ_API_KEY: str = ""
@@ -61,8 +71,8 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.0-flash"
     HF_TOKEN: str = ""
     HF_MODEL: str = "Qwen/Qwen2.5-72B-Instruct"
-    # Independent lesson-quality review: force a specific provider ("groq" |
-    # "nvidia" | "gemini" | "hf") for review calls so the reviewer can differ
+    # Independent lesson-quality review: force a specific provider ("openai" | "openrouter"
+    # | "groq" | "nvidia" | "gemini" | "hf") for review calls so the reviewer can differ
     # from the generator. Empty (default) = use the normal failover chain.
     REVIEW_LLM_PROVIDER: str = ""
     # Embeddings (for dataset grounding / RAG) — always via Hugging Face.

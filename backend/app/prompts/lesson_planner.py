@@ -10,6 +10,18 @@
 #
 # Counting is the validator's job, and only as a review signal: unusually small or large
 # plans are surfaced to a human, never enforced against the model.
+#
+# IT IS GIVEN ITS SIBLING PATHS, AND THAT IS CONTEXT — NOT ANOTHER RULE.
+#
+# Planning "File Input/Output and Persistence" in isolation produced "Introduction to
+# Database Basics" and "Using SQLite Databases in Python": reasonable lessons for a path
+# that is the only thing in the world, and an encroachment on the data path sitting next
+# to it. The planner could not have known, because it was never told the siblings existed.
+#
+# This is deliberately NOT a validator. A validator compares two names and cannot tell
+# whether a lesson belongs to a capability — that judgement needs the whole plan, which
+# only the model has. Handing it the sibling list removes the cause; growing the validator
+# would only detect the symptom, and only sometimes.
 
 from app.prompts.base import PromptSpec
 from app.prompts.vocabulary import lesson_rules
@@ -30,8 +42,15 @@ Capability gained: {outcome}
 Level: {level}
 Guidance: {notes}
 
+Other Learning Paths in this Domain (each one is taught separately):
+{siblings}
+
 Plan the ordered lessons for this Learning Path. Each lesson must be completable in one
 sitting and must build on the ones before it.
+
+Stay inside this path's capability. If a lesson's subject is primarily taught by one of
+the other paths listed above, leave it out — the learner will reach it there. Referring to
+it in passing is fine; teaching it here is not.
 
 For each lesson: title, topic (a short phrase), level (one of "basic", "intermediate",
 "advanced"), objective (one sentence — what the learner can do afterwards).

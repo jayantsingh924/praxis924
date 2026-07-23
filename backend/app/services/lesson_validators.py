@@ -132,7 +132,11 @@ class ExerciseAnswerValidator:
                     options = json.loads(options)
                 except Exception:
                     options = None
-            item = {"answer": getattr(ex, "answer", None), "options": options}
+            item = {
+                "question": getattr(ex, "question", None),
+                "answer": getattr(ex, "answer", None),
+                "options": options,
+            }
             if not is_valid_exercise_item(str(kind), item):
                 question = (getattr(ex, "question", "") or "")[:120]
                 findings.append(_finding(

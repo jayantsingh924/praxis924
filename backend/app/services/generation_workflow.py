@@ -26,6 +26,7 @@ from app.services.datasource_service import retrieve_chunks, framework_has_data
 from app.services.content_generation import (
     SECTION_PLAN, SCORE_THRESHOLD, MAX_IMPROVE_ROUNDS,
     MAX_SOURCE_CHARS, LLMUnavailableError, _build_source, is_valid_exercise_item,
+    _parse_exclusions,
 )
 from app.services.exercise_planner import exercise_planner
 from app.services.exercise_revisions import get_or_create_revision
@@ -72,6 +73,11 @@ def _ground_source_step(content_id: str, run_id: str) -> dict:
         lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
         if not lesson:
             raise ValueError(f"Lesson {content_id} not found")
+        # Refuse soft-deleted lessons here, at the first (LLM-free) step. Bulk enqueue
+        # once claimed 23 soft-deleted rows; this fails those runs before a single token
+        # is spent rather than generating sections for content that will never be shown.
+        if lesson.deleted_at is not None:
+            raise ValueError(f"Lesson {content_id} is soft-deleted; skipping generation")
         title = lesson.title
         topic = lesson.topic or ""
         lid = lesson.id
@@ -87,6 +93,11 @@ def _ground_source_step(content_id: str, run_id: str) -> dict:
             source = lesson.raw_content or ""
         source = source[:MAX_SOURCE_CHARS]
         level = getattr(lesson.level, "value", lesson.level) or "basic"
+        # Reserved-topic exclusions travel as an explicit list, NOT as source text.
+        # They live in raw_content, but source is capped and — for dataset-grounded
+        # lessons — REPLACED by retrieved chunks, so relying on the model reading them
+        # out of source is fragile. Parse them here and pass them as a hard directive.
+        exclusions = _parse_exclusions(lesson.raw_content or "")
 
         # Replace this lesson's citations with the chunks that grounded this run.
         db.query(LessonCitation).filter(LessonCitation.lesson_id == lid).delete()
@@ -108,17 +119,18 @@ def _ground_source_step(content_id: str, run_id: str) -> dict:
             {GenerationRun.chunks_used: len(retrieved)}
         )
         db.commit()
-        return {"title": title, "topic": topic, "source": source, "level": level}
+        return {"title": title, "topic": topic, "source": source, "level": level,
+                "exclusions": exclusions}
     finally:
         db.close()
 
 
 @DBOS.step(retries_allowed=False)
 def _gen_section_step(label: str, instructions: str, title: str, topic: str, source: str, level: str = "basic",
-                       previously_written: str = "") -> str:
+                       previously_written: str = "", exclusions: list | None = None) -> str:
     content = llm_service.generate_section(
         section_label=label, instructions=instructions, title=title, topic=topic, source=source, level=level,
-        previously_written=previously_written,
+        previously_written=previously_written, exclusions=exclusions,
     )
     if content is None:
         raise LLMUnavailableError(f"LLM unavailable generating section '{label}'")
@@ -131,25 +143,61 @@ def _score_section_step(label: str, content: str, title: str = "", level: str = 
 
 
 @DBOS.step(retries_allowed=False)
-def _improve_section_step(label: str, content: str, source: str, score: int, title: str = "", level: str = "basic") -> str:
+def _improve_section_step(label: str, content: str, source: str, score: int, title: str = "", level: str = "basic",
+                          exclusions: list | None = None) -> str:
     return llm_service.improve_section(
-        section_label=label, content=content, source=source, score=score, title=title, level=level
+        section_label=label, content=content, source=source, score=score, title=title, level=level,
+        exclusions=exclusions,
     )
+
+
+_MAX_EXERCISE_ATTEMPTS = 3  # per slot: retry an invalid item a couple of times before giving up
 
 
 @DBOS.step(retries_allowed=False)
 def _gen_exercises_step(
-    kind: str, kind_label: str, title: str, topic: str, source: str, count: int, lesson_content: str = "", objective: str = ""
+    kind: str, kind_label: str, title: str, topic: str, source: str, count: int, lesson_content: str = "",
+    objective: str = "", avoid: list | None = None
 ) -> list:
     items = llm_service.generate_exercises(
         kind=kind, kind_label=kind_label, title=title, topic=topic, source=source, count=count,
-        lesson_content=lesson_content, objective=objective
+        lesson_content=lesson_content, objective=objective, avoid=avoid
     )
     if items is None:
         # Provider configured but call failed / output unparseable — fail the run
         # (leaves the lesson re-runnable) instead of persisting placeholder junk.
         raise LLMUnavailableError(f"LLM unavailable generating {kind_label} exercises")
     return items
+
+
+def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, lesson_content: str,
+                        asked: list) -> dict | None:
+    """Generate ONE valid item for a slot, retrying invalid output.
+
+    A slot occasionally yields an item whose answer is not among its options (an
+    unanswerable MCQ). Without a retry those slots are silently dropped and a lesson
+    lands with 8/10 exercises. Each failed attempt's question is appended to `asked`,
+    which both steers the retry to something different AND changes the prompt so the
+    Redis response cache does not simply hand back the same invalid item. Returns the
+    valid item, or None if every attempt failed (the slot is then genuinely left empty)."""
+    kind = slot["kind"]
+    seen = {a.strip().lower() for a in asked}
+    for attempt in range(_MAX_EXERCISE_ATTEMPTS):
+        items = _gen_exercises_step(
+            slot["kind"], slot["kind_label"], title, topic, source, 1,
+            lesson_content, objective=slot.get("objective", ""), avoid=asked,
+        )
+        cand = items[0] if items else None
+        q = str((cand or {}).get("question", "")).strip()
+        # Accept only a valid item whose question is not an EXACT duplicate of one already
+        # kept. Prompt-based anti-repeat reduces dups but does not eliminate them — several
+        # slots share an objective and the model still lands on the same obvious question.
+        # Rejecting the dup and retrying is the deterministic guarantee the prompt can't give.
+        if cand and is_valid_exercise_item(kind, cand) and q.lower() not in seen:
+            return cand
+        if q:
+            asked.append(q)  # cache-bust + anti-repeat so the next attempt differs
+    return None
 
 
 @DBOS.step()
@@ -410,26 +458,34 @@ def _notify_failure_step(content_id: str, error: str) -> None:
 
 # ============================== Workflow ==============================
 @DBOS.workflow()
-def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = True) -> None:
+def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = True,
+                             sections_only: bool = False) -> None:
     """Durable end-to-end generation. Each step is checkpointed; on restart the
     workflow resumes from the last completed step. `run_review=True` (single-
     lesson default) runs the independent quality review after generation;
-    bulk generate-all passes False to keep it cheap."""
+    bulk generate-all passes False to keep it cheap.
+
+    `sections_only=True` stops after the four sections: no glossary, no exercise
+    planning/generation. Used by the Sections milestone, where sections are reviewed and
+    frozen BEFORE any exercise is generated from them — so generating exercises now would
+    be work thrown away the moment a section is revised. Exercises are added afterwards by
+    the fill-gaps path, which sees the 0 exercises as a gap to fill."""
     try:
         _start_run_step(content_id, run_id)
         ctx = _ground_source_step(content_id, run_id)
         title, topic, source, level = ctx["title"], ctx["topic"], ctx["source"], ctx["level"]
+        exclusions = ctx.get("exclusions") or []
 
         sections = []
         section_texts = []
         for order, (section_type, label, instructions) in enumerate(SECTION_PLAN):
             previously_written = "\n\n".join(section_texts)[-1500:]
-            content = _gen_section_step(label, instructions, title, topic, source, level, previously_written)
+            content = _gen_section_step(label, instructions, title, topic, source, level, previously_written, exclusions)
             score = _score_section_step(label, content, title, level)
             rounds = 0
             while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
                 rounds += 1
-                content = _improve_section_step(label, content, source, score, title, level)
+                content = _improve_section_step(label, content, source, score, title, level, exclusions)
                 score = _score_section_step(label, content, title, level)
             sections.append({
                 "section_type": section_type.value,
@@ -441,31 +497,36 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
             section_texts.append(f"### {label}\n{content}")
         _persist_sections_step(content_id, sections)
 
-        # Ground exercises in what the lesson actually taught, not just the raw source.
-        lesson_content = "\n\n".join(section_texts)[:MAX_SOURCE_CHARS]
+        if sections_only:
+            # Stop at sections. Glossary and exercises are deliberately deferred to the
+            # exercises milestone (fill-gaps sees 0 exercises as a gap). Mark the run
+            # finished with 0 exercises so the lesson still lands in `generated`.
+            _finish_run_step(content_id, run_id, len(sections), 0)
+        else:
+            # Ground exercises in what the lesson actually taught, not just the raw source.
+            lesson_content = "\n\n".join(section_texts)[:MAX_SOURCE_CHARS]
 
-        _gen_and_persist_glossary_step(content_id, title, lesson_content)
+            _gen_and_persist_glossary_step(content_id, title, lesson_content)
 
-        # 5. Plan exercises inside a checkpointed step — a resumed workflow must
-        # reuse its original plan, never re-derive one from a fresh LLM call.
-        exercise_slots = _plan_exercises_step(title, lesson_content)
+            # 5. Plan exercises inside a checkpointed step — a resumed workflow must
+            # reuse its original plan, never re-derive one from a fresh LLM call.
+            exercise_slots = _plan_exercises_step(title, lesson_content)
 
-        slot_results = []
-        for slot in exercise_slots:
-            items = _gen_exercises_step(
-                slot["kind"],
-                slot["kind_label"],
-                title,
-                topic,
-                source,
-                1,
-                lesson_content,
-                slot["objective"],
-            )
-            slot_results.append((slot, items))
-        exercise_count = _persist_exercises_step(content_id, title, slot_results)
+            slot_results = []
+            asked: list[str] = []  # questions already generated for this lesson (anti-repeat)
+            for slot in exercise_slots:
+                item = _gen_one_valid_slot(
+                    slot, title=title, topic=topic, source=source,
+                    lesson_content=lesson_content, asked=asked,
+                )
+                slot_results.append((slot, [item] if item else []))
+                if item:
+                    q = str(item.get("question", "")).strip()
+                    if q:
+                        asked.append(q)
+            exercise_count = _persist_exercises_step(content_id, title, slot_results)
 
-        _finish_run_step(content_id, run_id, len(sections), exercise_count)
+            _finish_run_step(content_id, run_id, len(sections), exercise_count)
 
         # Independent quality review — after generation is fully finished, so a
         # review failure can never affect the lesson's own generated status.
@@ -531,7 +592,11 @@ def _fill_gaps_plan_step(content_id: str) -> dict:
         level = getattr(lesson.level, "value", lesson.level) or "basic"
         return {
             "title": lesson.title, "topic": lesson.topic or "", "source": source, "level": level,
+            "exclusions": _parse_exclusions(lesson.raw_content or ""),
             "missing_sections": missing_sections, "missing_slots": missing_slots, "kept": kept,
+            # Questions already on the lesson — seed the anti-repeat list so a partial
+            # fill does not re-ask what earlier slots already cover.
+            "existing_questions": [ (e.question or "").strip() for e in lesson.exercises if (e.question or "").strip() ],
             "existing_section_texts": existing_section_texts,
             # No exercise COUNT here on purpose: it was used as a starting
             # order_index, which is only a free position when a lesson's
@@ -634,18 +699,19 @@ def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) ->
         _start_run_step(content_id, run_id)
         plan = _fill_gaps_plan_step(content_id)
         title, topic, source, level = plan["title"], plan["topic"], plan["source"], plan["level"]
+        exclusions = plan.get("exclusions") or []
 
         section_texts = list(plan["existing_section_texts"])
         sections_added = []
         for m in plan["missing_sections"]:
             label = m["label"]
             previously_written = "\n\n".join(section_texts)[-1500:]
-            content = _gen_section_step(label, m["instructions"], title, topic, source, level, previously_written)
+            content = _gen_section_step(label, m["instructions"], title, topic, source, level, previously_written, exclusions)
             score = _score_section_step(label, content, title, level)
             rounds = 0
             while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
                 rounds += 1
-                content = _improve_section_step(label, content, source, score, title, level)
+                content = _improve_section_step(label, content, source, score, title, level, exclusions)
                 score = _score_section_step(label, content, title, level)
             _persist_fill_section_step(content_id, m["section_type"], content, score, rounds, m["order"])
             sections_added.append(label)
@@ -658,12 +724,17 @@ def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) ->
 
         exercises_added = 0
         slot_results = []
+        asked: list[str] = list(plan.get("existing_questions") or [])  # anti-repeat seed
         for slot in plan["missing_slots"]:
-            items = _gen_exercises_step(
-                slot["kind"], slot["kind_label"], title, topic, source, 1,
-                lesson_content, objective=slot.get("objective", ""),
+            item = _gen_one_valid_slot(
+                slot, title=title, topic=topic, source=source,
+                lesson_content=lesson_content, asked=asked,
             )
-            slot_results.append((slot, items))
+            slot_results.append((slot, [item] if item else []))
+            if item:
+                q = str(item.get("question", "")).strip()
+                if q:
+                    asked.append(q)
         if slot_results:
             exercises_added = _persist_fill_exercises_step(content_id, title, slot_results)
 
@@ -844,10 +915,11 @@ def _enqueue_run(
     return run
 
 
-def enqueue_lesson_generation(db, lesson, *, run_review: bool = True) -> GenerationRun:
+def enqueue_lesson_generation(db, lesson, *, run_review: bool = True,
+                              sections_only: bool = False) -> GenerationRun:
     return _enqueue_run(
         db, lesson, kind="generate", workflow_fn=generate_lesson_workflow,
-        extra_args=(run_review,), review_status="pending" if run_review else "skipped",
+        extra_args=(run_review, sections_only), review_status="pending" if run_review else "skipped",
     )
 
 

@@ -58,6 +58,10 @@ def is_valid_exercise_item(kind: str, item: dict) -> bool:
     these silently produces exercises learners can never pass."""
     if not isinstance(item, dict):
         return False
+    # A question is mandatory — the model sometimes emits an item with a valid answer/options
+    # but a blank question; persisting it gives the learner an unanswerable, textless exercise.
+    if not str(item.get("question", "")).strip():
+        return False
     answer = item.get("answer")
     if answer is None or not str(answer).strip():
         return False
@@ -77,11 +81,24 @@ class LLMUnavailableError(RuntimeError):
     silently persisted with placeholder content."""
 
 
-def _generate_one_section(section_type, label, instructions, *, title, topic, source, level, previously_written=""):
+def _parse_exclusions(raw_content: str) -> list[str]:
+    """Pull the `exclusions:` line out of a lesson's raw_content seed.
+
+    apply-lesson-plan writes exclusions as `exclusions: a, b, c`. They are parsed back
+    here rather than left inline so section generation can present them as a hard rule,
+    not as source text the model reads as content. Absent/empty line => no constraint."""
+    for line in (raw_content or "").splitlines():
+        if line.lower().startswith("exclusions:"):
+            return [t.strip() for t in line.split(":", 1)[1].split(",") if t.strip()]
+    return []
+
+
+def _generate_one_section(section_type, label, instructions, *, title, topic, source, level,
+                          previously_written="", exclusions=None):
     """Generate a section and run the AI review/improve loop. Returns (content, score, rounds)."""
     content = llm_service.generate_section(
         section_label=label, instructions=instructions, title=title, topic=topic, source=source, level=level,
-        previously_written=previously_written,
+        previously_written=previously_written, exclusions=exclusions,
     )
     if content is None:
         raise LLMUnavailableError(
@@ -93,8 +110,11 @@ def _generate_one_section(section_type, label, instructions, *, title, topic, so
     while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
         rounds += 1
         logger.info("Section '%s' scored %s (<%s); improvement round %s", label, score, SCORE_THRESHOLD, rounds)
+        # Exclusions bind the improve pass too — otherwise a rewrite can reintroduce an
+        # excluded topic the first draft correctly avoided.
         content = llm_service.improve_section(
-            section_label=label, content=content, source=source, score=score, title=title, level=level
+            section_label=label, content=content, source=source, score=score, title=title, level=level,
+            exclusions=exclusions,
         )
         score = llm_service.score_section(section_label=label, content=content, title=title, level=level)
     return content, score, rounds
@@ -135,6 +155,9 @@ def generate_lesson(content_id: UUID) -> None:
 
         # Ground the source in the framework's linked dataset when available.
         source = _build_source(db, lesson)
+        # Topics the reviewer reserved for other lessons/paths — a hard constraint on
+        # every section, not a hint (ADR 0013 clause 4).
+        exclusions = _parse_exclusions(lesson.raw_content or "")
 
         # Clear any previous generation output (regeneration).
         db.query(LessonSection).filter(LessonSection.lesson_id == lesson.id).delete()
@@ -147,7 +170,7 @@ def generate_lesson(content_id: UUID) -> None:
             previously_written = "\n\n".join(section_texts)[-1500:]
             content, score, rounds = _generate_one_section(
                 section_type, label, instructions, title=title, topic=topic, source=source, level=level,
-                previously_written=previously_written,
+                previously_written=previously_written, exclusions=exclusions,
             )
             section_texts.append(f"### {label}\n{content}")
             db.add(LessonSection(

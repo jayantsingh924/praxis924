@@ -95,7 +95,64 @@ mis-file a framework as a top-level technology. This is the single most importan
 ### Gate 2 — Generate the v2 curriculum  · Risk: Medium · Beta-blocking: **Yes**
 Production is an empty baseline. Generate a **high-quality Python curriculum** on the v2 hierarchy,
 reviewed for quality (depends on Gate 1's review being available to trust it).
-- [ ] Generate the initial Python curriculum on the v2 hierarchy
+- [~] Generate the initial Python curriculum on the v2 hierarchy
+  - [x] **Python Fundamentals — ALL FOUR LAYERS FROZEN (2026-07-22/23), captured to the canonical
+    content pool.** The single source of truth is now
+    [`content_pool/python/fundamentals/`](../content_pool/python/fundamentals/) — faithful,
+    lossless, slug-keyed JSON (manifest / learning-paths / lessons / sections / exercises), the DB
+    a projection of it ([ADR 0015](decisions/0015-content-pool-is-the-canonical-faithful-curriculum-store.md)).
+    The interim per-layer files under `docs/curriculum/` were removed (no duplication).
+  - [x] **Lessons layer (2026-07-22).** 62 lesson plans across the 7 capability-named paths,
+    human-reviewed, applied as drafts ([ADR 0012](decisions/0012-approved-curriculum-is-source-of-truth-regeneration-is-exploratory.md)).
+    22 stale lessons from the old syllabus run were soft-deleted first (they carried the exact
+    boundary violations the planner work removed, e.g. "Introduction to Database Basics" under
+    File I/O). Taxonomy is frozen: the earlier "path names are too broad" hypothesis was tested
+    and **rejected** — the overlap was model capability, not curriculum design.
+  - [~] Sections layer for Python Fundamentals (IN PROGRESS). Per
+    [ADR 0013](decisions/0013-coverage-principle-four-section-rubric-is-a-pinned-contract.md)
+    this is **coverage mapping, not section planning** — the 4-section rubric is pinned.
+    - [x] **Machinery built and validated on the golden sample** (Function Annotations):
+      exclusions are first-class (`PlannedLesson.exclusions` → `raw_content` → parsed into a hard
+      directive on the DBOS generate/improve paths), a **sections-only** generation mode
+      (`generate-all?sections_only=true`) defers exercises to their own milestone, and
+      `services/exclusion_check.py` classifies each excluded-term hit TEACHING/INCIDENTAL/
+      DEFINITIONAL/BOUNDARY_ACK (semantic, not grep — ADR 0013 clause 4). Golden sample passes
+      coverage + zero teaching-violations.
+    - [x] **All 62 lessons' sections generated (2026-07-23).** 248 sections (62×4), 0 failures, on a
+      paid **OpenAI `gpt-4o-mini`** provider added as first-priority in the failover chain — the
+      free tiers could not sustain the burst (cooldown cascade). Full automated review clean:
+      structure 62×4 correct, 0 semantic exclusion violations, avg score 8.89 (min 8, none <7).
+      Generated incrementally per Phase 3 (1 → 5 → 51) with review at each gate. ~$0.30 of spend.
+    - [x] **Sections layer FROZEN (2026-07-23).** Spot-checked content across basic→professional
+      (Getting Started, Classes and Objects, Architectural Principles) — accurate, correctly-scoped,
+      consistent voice. 248 sections in the content pool (`sections.json`).
+    - [x] **Exercises layer FROZEN (2026-07-23).** 619 MCQs (61 lessons ×10, one ×9). Guaranteed
+      bars: 0 exact duplicates, 0 invalid, valid MCQs with distractors + solutions, spot-checked
+      basic→advanced. In the content pool (`exercises.json`, with slot_key + solution). The incremental gate
+      caught a 7-part defect chain — anti-repeat, no-cache-for-exercises,
+      **object-wrapper JSON coercion** (was silently dropping ~half the items), question-required
+      validation, slot-retry, exact-duplicate rejection, empty-parse resilience. Tests:
+      `test_exercise_coercion.py`.
+    - [ ] **Future: semantic question diversity on narrow lessons.** Exact-dup + validity are
+      guaranteed, but a few narrow tooling/config lessons (mypy-type) ask the same concept 2-3 ways
+      with different wording. NOT reliably auto-detectable (both token-overlap and an LLM-judge
+      flagged the excellent Numbers lesson as redundant). Real fix = a diversity-first generation
+      prompt + a trustworthy eval, not post-hoc detect-and-regenerate. Deferred deliberately.
+    - [x] **Content pool activated + PROVEN rebuildable (2026-07-23, [ADR 0015](decisions/0015-content-pool-is-the-canonical-faithful-curriculum-store.md)).**
+      `export_content_pool` captured the DB → `content_pool/python/fundamentals/` (faithful
+      slug-keyed JSON). `import_content_pool` rebuilds a DB from it, upserting by slug/slot_key.
+      **Validated by a from-scratch rebuild into a fresh empty database**: 1 tech / 1 domain /
+      7 paths / 62 lessons / 248 sections / 619 exercises, every slot_key / solution / section
+      score / exclusion preserved, all 619 answers still in-options. **Idempotent** (2nd import = 0
+      new rows). content_pool is now a proven-disposable-DB canonical asset.
+    - [ ] One-time migration of the frozen Python curriculum to production (ADR 0014 + 0015): back
+      up prod (`pg_dump`), delete old Python subtree, `import_content_pool` from the pool, verify
+      counts + spot-check UI, publish. Needs the prod DB reachable (open question) + the importer.
+    - [x] Fixed: `generate-all` was enqueuing soft-deleted lessons (claimed 23 orphans once); now
+      filters `deleted_at IS NULL`, with a workflow-level guard as defense.
+    - [ ] Coverage + exclusion checks are still a **manual review step**; strain log still needs a home.
+  - [ ] Exercises layer for Python Fundamentals
+  - [ ] The other 5 Python domains (Web, Testing, Data, AI/ML, Automation)
 - [ ] Quality-review a representative sample before publishing (see [`content-verification/`](content-verification/))
 - [ ] **Disarm the destructive reset** so a re-run can't wipe the new curriculum — [`backlog.md` item 5c](backlog.md) (`reset_content.py` kill-switch)
 - **Detail:** [`postmortems/2026-07-21-v2-baseline-migration.md`](postmortems/2026-07-21-v2-baseline-migration.md); [`content-verification/2026-07-21-python-curriculum-sample.md`](content-verification/2026-07-21-python-curriculum-sample.md).

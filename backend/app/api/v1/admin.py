@@ -985,10 +985,14 @@ def apply_lesson_plan(
                 "level": lesson.level,
                 "order_index": idx,
                 "content_format": "text",
-                # Seed for the generator, same shape create_syllabus used.
+                # Seed for the generator, same shape create_syllabus used. The exclusions
+                # line is parsed back out at generation time (see content_generation
+                # ._parse_exclusions) and turned into a hard directive — it is NOT left as
+                # loose source text, which the model would read as content rather than a rule.
                 "raw_content": (
                     f"path: {fw.name}\nlesson: {title}\n"
-                    f"topic: {lesson.topic or ''}\nobjective: {lesson.objective or ''}"
+                    f"topic: {lesson.topic or ''}\nobjective: {lesson.objective or ''}\n"
+                    f"exclusions: {', '.join(lesson.exclusions or [])}"
                 ),
                 "status": ContentStatus.draft,
                 "generation_status": GenerationStatus.pending,
@@ -1003,12 +1007,16 @@ def apply_lesson_plan(
 @router.post("/frameworks/{fw_id}/generate-all", status_code=status.HTTP_202_ACCEPTED)
 def generate_all(
     fw_id: UUID,
+    sections_only: bool = False,
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ):
     """Durably enqueue a generation workflow for every not-yet-generated lesson in
     the framework. Each runs as an independent DBOS workflow on the generation queue
-    (its concurrency limit serializes them to respect LLM rate limits)."""
+    (its concurrency limit serializes them to respect LLM rate limits).
+
+    `sections_only=true` generates the four sections and stops — for the Sections
+    milestone, where sections are reviewed/frozen before any exercise is built on them."""
     fw = content_repository.get_framework(db, fw_id)
     if not fw:
         raise ResourceNotFoundError("Framework not found")
@@ -1017,6 +1025,11 @@ def generate_all(
         db.query(ContentItem)
         .filter(
             ContentItem.framework_id == fw_id,
+            # Soft-deleted lessons must NOT be regenerated — without this filter, bulk
+            # generate-all enqueues every stale row a soft-delete left behind (it left
+            # 23 orphans "generating" once), wasting scarce free-tier quota on content
+            # that will never be shown.
+            ContentItem.deleted_at.is_(None),
             ContentItem.generation_status.in_([GenerationStatus.pending, GenerationStatus.failed]),
         )
         .order_by(ContentItem.order_index)
@@ -1041,7 +1054,7 @@ def generate_all(
         db.refresh(lesson)
         # Bulk generation stays cheap: no independent review per lesson
         # (review_status = "skipped"; an admin can trigger one manually later).
-        enqueue_lesson_generation(db, lesson, run_review=False)
+        enqueue_lesson_generation(db, lesson, run_review=False, sections_only=sections_only)
         enqueued += 1
     return {"status": "scheduled", "enqueued": enqueued}
 
@@ -1266,6 +1279,7 @@ def optimize_content(content_id: UUID, db: Session = Depends(get_db), _: User = 
 @router.post("/content/{content_id}/generate", response_model=ContentOut, status_code=status.HTTP_202_ACCEPTED)
 def generate_content(
     content_id: UUID,
+    sections_only: bool = False,
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ):
@@ -1275,7 +1289,9 @@ def generate_content(
     sets generation_status = generated. The workflow is checkpointed to Postgres
     and auto-resumes from its last completed step if the server restarts mid-run.
     A GenerationRun row tracks the attempt; poll GET /content/{id} for status.
-    """
+
+    `sections_only=true` stops after the four sections (Sections milestone) — same
+    flag as generate-all, so a single-lesson trial matches the bulk run exactly."""
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
@@ -1299,7 +1315,7 @@ def generate_content(
 
     # Create the GenerationRun and durably enqueue the workflow. The helper marks
     # the lesson "generating" so the existing UI/polling reflects it immediately.
-    enqueue_lesson_generation(db, item)
+    enqueue_lesson_generation(db, item, sections_only=sections_only)
     db.refresh(item)
     return item
 

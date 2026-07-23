@@ -65,7 +65,7 @@ class LLMService:
     # the next request (quota exhaustion, overloaded free-tier capacity). Keeps
     # _chat() from re-paying a slow timeout (esp. NVIDIA's ~90s x2 retries) on
     # every single call while a provider is known to be down.
-    _DEFAULT_COOLDOWN = {"groq": 300, "nvidia": 120, "gemini": 60}
+    _DEFAULT_COOLDOWN = {"openai": 60, "openrouter": 120, "groq": 300, "nvidia": 120, "gemini": 60}
     _MAX_COOLDOWN = 900
 
     # Cache identical completions (same messages/temperature/max_tokens) in Redis so
@@ -80,6 +80,8 @@ class LLMService:
         self.gemini_key = settings.GEMINI_API_KEY
         self.groq_key = settings.GROQ_API_KEY
         self.nvidia_key = settings.NVIDIA_API_KEY
+        self.openai_key = settings.OPENAI_API_KEY
+        self.or_key = settings.OR_API_KEY
         self.gemini = None
         self.provider = None
         self._cooldown_until: dict = {}  # provider name -> time.time() to resume trying it
@@ -93,16 +95,32 @@ class LLMService:
 
         # Per-provider models — kept separate so runtime failover never sends one
         # provider's model name to another.
+        self.openai_model = settings.OPENAI_MODEL or "gpt-4o-mini"
+        self.or_model = settings.OR_MODEL or "meta-llama/llama-3.3-70b-instruct"
         self.nvidia_model = settings.NVIDIA_MODEL or "meta/llama-3.1-8b-instruct"
         self.groq_model = settings.GROQ_MODEL or "llama-3.3-70b-versatile"
         self.gemini_model = settings.GEMINI_MODEL or "gemini-2.0-flash"
         self.hf_model = settings.HF_MODEL or "Qwen/Qwen2.5-72B-Instruct"
 
-        # Provider priority: Groq -> NVIDIA -> Gemini -> Hugging Face. (HF stays available for embeddings regardless.)
+        # Provider priority: OpenRouter -> Groq -> NVIDIA -> Gemini -> Hugging Face.
+        # (HF stays available for embeddings regardless.)
+        # OpenRouter is first when configured: every provider below it is a single vendor's
+        # free tier, and they exhaust independently but simultaneously under generation load
+        # (2026-07-22: Groq hit its 100K daily token cap, Gemini's key was invalid and HF's
+        # monthly credits were spent — the whole chain was down at once). OpenRouter does not
+        # share a quota with any of them, so it turns that class of total outage into failover.
         # NVIDIA NIM's free-tier endpoint has been hitting frequent read-timeouts and
         # "Worker local total request limit reached" 503s during lesson generation, so it
         # is kept as a failover provider rather than primary — Groq has been reliable.
-        if self.groq_key:
+        if self.openai_key:
+            self.provider = "openai"
+            self.model_name = self.openai_model
+            logger.info("Using OpenAI for LLM generation (model=%s).", self.model_name)
+        elif self.or_key:
+            self.provider = "openrouter"
+            self.model_name = self.or_model
+            logger.info("Using OpenRouter for LLM generation (model=%s).", self.model_name)
+        elif self.groq_key:
             self.provider = "groq"
             self.model_name = settings.GROQ_MODEL or "llama-3.3-70b-versatile"
             logger.info("Using Groq for LLM generation (model=%s).", self.model_name)
@@ -131,7 +149,7 @@ class LLMService:
 
     @property
     def available(self) -> bool:
-        return bool(self.nvidia_key or self.groq_key or self.gemini_key or self.hf_token)
+        return bool(self.openai_key or self.or_key or self.nvidia_key or self.groq_key or self.gemini_key or self.hf_token)
 
     def _gemini_client(self):
         """Lazily initialise the Gemini client — also needed when Gemini is the
@@ -244,6 +262,134 @@ class LLMService:
                     return None
                 wait = 2 ** (attempt - 1)
                 logger.warning("HF chat attempt %s failed (%s); retrying in %ss", attempt, e, wait)
+                time.sleep(wait)
+        return None
+
+    def _query_openai(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+        """Call OpenAI (chat completions). Retries transient failures with backoff.
+        Returns the assistant text, or None.
+
+        429 here can be either a rate limit OR an exhausted spend cap; both live in
+        `_NON_RETRYABLE_STATUS`-adjacent handling — a 429 is retried a few times then
+        cooled down, so a depleted $5 cap fails over to the free chain rather than
+        stalling every request on a balance that will not change mid-run."""
+        if not self.openai_key:
+            return None
+        url = "https://api.openai.com/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.openai_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.openai_model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        body = json.dumps(payload).encode("utf-8")
+
+        for attempt in range(1, _MAX_RETRIES + 1):
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as response:
+                    res_data = json.loads(response.read().decode("utf-8"))
+                    if not res_data.get("choices"):
+                        logger.error("OpenAI returned no choices: %s", str(res_data.get("error"))[:300])
+                        self._set_cooldown("openai")
+                        return None
+                    return res_data["choices"][0]["message"]["content"]
+            except urllib.error.HTTPError as e:
+                detail = ""
+                try:
+                    detail = e.read().decode("utf-8")[:300]
+                except Exception:
+                    pass
+                if e.code in _NON_RETRYABLE_STATUS:
+                    logger.error("OpenAI request rejected (HTTP %s): %s", e.code, detail)
+                    self._set_cooldown("openai")
+                    return None  # auth/billing/model — won't fix on retry
+                if attempt == _MAX_RETRIES:
+                    logger.error("OpenAI error after %s attempts: HTTP %s %s", attempt, e.code, detail)
+                    self._set_cooldown("openai")
+                    return None
+                wait = 2 ** (attempt - 1)
+                logger.warning("OpenAI attempt %s failed (HTTP %s); retrying in %ss", attempt, e.code, wait)
+                time.sleep(wait)
+            except Exception as e:
+                if attempt == _MAX_RETRIES:
+                    logger.error("OpenAI error after %s attempts: %s", attempt, e)
+                    self._set_cooldown("openai")
+                    return None
+                wait = 2 ** (attempt - 1)
+                logger.warning("OpenAI attempt %s failed (%s); retrying in %ss", attempt, e, wait)
+                time.sleep(wait)
+        return None
+
+    def _query_openrouter(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+        """Call OpenRouter (OpenAI-compatible chat completions). Retries transient
+        failures with backoff. Returns the assistant text, or None.
+
+        OpenRouter returns 402 when the account is out of credit. That is in
+        `_NON_RETRYABLE_STATUS`, so it returns immediately and `_chat` moves down the
+        chain rather than spending three slow retries on a balance that cannot change
+        mid-request."""
+        if not self.or_key:
+            return None
+        url = "https://openrouter.ai/api/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.or_key}",
+            "Content-Type": "application/json",
+            # Optional per OpenRouter's docs, but they attribute usage in the dashboard —
+            # without them this traffic is indistinguishable from any other script's.
+            "HTTP-Referer": "https://praxis924.com",
+            "X-Title": "Praxis924",
+        }
+        payload = {
+            "model": self.or_model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        body = json.dumps(payload).encode("utf-8")
+
+        for attempt in range(1, _MAX_RETRIES + 1):
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as response:
+                    res_data = json.loads(response.read().decode("utf-8"))
+                    # OpenRouter reports upstream provider failures as a 200 carrying an
+                    # `error` object and no `choices`. Indexing straight into choices[0]
+                    # would raise here and be swallowed as a generic retry, hiding the
+                    # actual reason (model down, no credit, bad model slug).
+                    if not res_data.get("choices"):
+                        logger.error("OpenRouter returned no choices: %s", str(res_data.get("error"))[:300])
+                        self._set_cooldown("openrouter")
+                        return None
+                    return res_data["choices"][0]["message"]["content"]
+            except urllib.error.HTTPError as e:
+                detail = ""
+                try:
+                    detail = e.read().decode("utf-8")[:300]
+                except Exception:
+                    pass
+                if e.code in _NON_RETRYABLE_STATUS:
+                    logger.error("OpenRouter request rejected (HTTP %s): %s", e.code, detail)
+                    self._set_cooldown("openrouter")
+                    return None  # auth/billing/model — won't fix on retry
+                if attempt == _MAX_RETRIES:
+                    logger.error("OpenRouter error after %s attempts: HTTP %s %s", attempt, e.code, detail)
+                    self._set_cooldown("openrouter")
+                    return None
+                wait = 2 ** (attempt - 1)
+                logger.warning("OpenRouter attempt %s failed (HTTP %s); retrying in %ss", attempt, e.code, wait)
+                time.sleep(wait)
+            except Exception as e:
+                if attempt == _MAX_RETRIES:
+                    logger.error("OpenRouter error after %s attempts: %s", attempt, e)
+                    self._set_cooldown("openrouter")
+                    return None
+                wait = 2 ** (attempt - 1)
+                logger.warning("OpenRouter attempt %s failed (%s); retrying in %ss", attempt, e, wait)
                 time.sleep(wait)
         return None
 
@@ -401,7 +547,7 @@ class LLMService:
                 self._set_cooldown("gemini", self._parse_wait_seconds(str(e)))
             return None
 
-    def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+    def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048, use_cache: bool = True):
         """Route a chat completion to the active provider, then fail over down the
         priority chain (Groq -> NVIDIA -> Gemini -> HF) when it produces nothing —
         e.g. a quota-exhausted primary no longer takes the whole platform down.
@@ -409,8 +555,16 @@ class LLMService:
         Providers that recently failed with a known-won't-clear-soon error (daily
         quota exhaustion, overloaded free-tier capacity) are skipped rather than
         re-tried — HF has no cooldown (no daily quota, always tried last) so the
-        chain never goes fully empty."""
+        chain never goes fully empty.
+
+        `use_cache=False` for calls that deliberately want VARIETY, not idempotent
+        reuse: exercise generation asks several slots the same prompt on purpose (via
+        round-robin objectives), so caching would hand every slot the same question —
+        and a cached empty/invalid item would defeat the per-slot retry. The cache is
+        right for section (re)generation; wrong for exercises."""
         queries = {
+            "openai": self._query_openai,
+            "openrouter": self._query_openrouter,
             "nvidia": self._query_nvidia,
             "groq": self._query_groq,
             "gemini": self._query_gemini,
@@ -419,13 +573,14 @@ class LLMService:
         if self.provider not in queries:
             return None
 
-        cache_key = self._cache_key(messages, temperature, max_tokens)
-        cached = self._get_cached(cache_key)
-        if cached:
-            logger.info("LLM cache hit — skipping provider call entirely.")
-            return cached
+        cache_key = self._cache_key(messages, temperature, max_tokens) if use_cache else None
+        if cache_key is not None:
+            cached = self._get_cached(cache_key)
+            if cached:
+                logger.info("LLM cache hit — skipping provider call entirely.")
+                return cached
 
-        full_chain = [self.provider] + [p for p in ("groq", "nvidia", "gemini", "hf") if p != self.provider]
+        full_chain = [self.provider] + [p for p in ("openai", "openrouter", "groq", "nvidia", "gemini", "hf") if p != self.provider]
         chain = [name for name in full_chain if not self._in_cooldown(name)]
         if not chain:
             chain = full_chain  # everything cooling down — try anyway rather than give up
@@ -437,18 +592,20 @@ class LLMService:
             if result:
                 if name != self.provider:
                     logger.warning("LLM failover: %s answered after %s produced nothing.", name, self.provider)
-                self._set_cached(cache_key, result)
+                if cache_key is not None:
+                    self._set_cached(cache_key, result)
                 return result
         logger.error("All LLM providers failed (chain tried: %s).", ", ".join(chain))
         return None
 
-    def _run_llm(self, system_prompt: str, user_message: str, *, temperature: float = 0.5, max_tokens: int = 2048):
+    def _run_llm(self, system_prompt: str, user_message: str, *, temperature: float = 0.5, max_tokens: int = 2048,
+                 use_cache: bool = True):
         """Run a single-turn completion. Returns text or None."""
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_message},
         ]
-        return self._chat(messages, temperature=temperature, max_tokens=max_tokens)
+        return self._chat(messages, temperature=temperature, max_tokens=max_tokens, use_cache=use_cache)
 
     def _run_prompt(self, spec, **template_kwargs):
         """Run a named `PromptSpec` and log its identity (name, version, provider,
@@ -590,7 +747,23 @@ class LLMService:
         if not self.available:
             yield "The AI service is not configured."
             return
-        if self.provider == "nvidia":
+        if self.provider == "openai":
+            headers = {
+                "Authorization": f"Bearer {self.openai_key}",
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream",
+            }
+            yield from self._stream_openai("https://api.openai.com/v1/chat/completions", headers, messages, temperature, max_tokens)
+        elif self.provider == "openrouter":
+            headers = {
+                "Authorization": f"Bearer {self.or_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": "https://praxis924.com",
+                "X-Title": "Praxis924",
+                "Accept": "text/event-stream",
+            }
+            yield from self._stream_openai("https://openrouter.ai/api/v1/chat/completions", headers, messages, temperature, max_tokens)
+        elif self.provider == "nvidia":
             headers = {
                 "Authorization": f"Bearer {self.nvidia_key}",
                 "Content-Type": "application/json",
@@ -701,8 +874,24 @@ class LLMService:
         return self._run_llm(system_prompt, user_message, temperature=0.4) or raw_content
 
     # ==================== Structured lesson generation ===================
+    @staticmethod
+    def _exclusions_block(exclusions) -> str:
+        """A hard 'do not teach these' directive for section prompts. Empty when there are
+        none. Kept identical between generate and improve so a rewrite can't reintroduce a
+        topic the first draft correctly left out."""
+        items = [e for e in (exclusions or []) if e and e.strip()]
+        if not items:
+            return ""
+        return (
+            "EXCLUSIONS — these topics are deliberately reserved for OTHER lessons and MUST NOT "
+            "appear here, not even in passing, a comparison, a tip, or a 'you could also use…' "
+            "aside. Do not name them, import them, or show their syntax: "
+            + ", ".join(items)
+            + ".\n\n"
+        )
+
     def generate_section(self, *, section_label: str, instructions: str, title: str, topic: str, source: str,
-                          level: str = "basic", previously_written: str = ""):
+                          level: str = "basic", previously_written: str = "", exclusions=None):
         """Returns the section Markdown. In dev mode (no HF_TOKEN) returns a placeholder.
         When a provider IS configured but the call fails, returns None so the caller can
         mark the lesson failed instead of persisting placeholder content."""
@@ -744,6 +933,7 @@ class LLMService:
             "- Prefer a short table over prose when comparing 3+ items across the same 2-3 attributes.\n"
             f"{_rich_formatting_guide(section_label)}\n"
             f"{anti_repeat_block}"
+            f"{self._exclusions_block(exclusions)}"
             f"Base it strictly on this source material:\n{source or '(no source provided)'}\n\n"
             "Return ONLY the section content in Markdown — no preamble or headings beyond the content."
         )
@@ -777,7 +967,7 @@ class LLMService:
         return max(0, min(10, int(m.group())))
 
     def improve_section(self, *, section_label: str, content: str, source: str, score: int,
-                         title: str = "", level: str = "basic") -> str:
+                         title: str = "", level: str = "basic", exclusions=None) -> str:
         if not self.available:
             return content
         system = (
@@ -789,6 +979,7 @@ class LLMService:
             f"Lesson title: {title or '-'}\nLesson level: {level}\nSection type: {section_label}\n"
             f"Current score: {score}/10 (target >= 7)\n\n"
             f"Current content:\n{content}\n\nSource material:\n{source or '(none)'}\n\n"
+            f"{self._exclusions_block(exclusions)}"
             "Rewrite it to be significantly better, and make sure it stays scoped to exactly what this "
             "lesson's title promises — no borrowing content from later, more advanced lessons. Make it "
             "scannable: short paragraphs (2-4 sentences), `###` sub-headings between distinct ideas, "
@@ -919,7 +1110,7 @@ class LLMService:
         return parsed
 
     def generate_exercises(self, *, kind: str, kind_label: str, title: str, topic: str, source: str, count: int,
-                            lesson_content: str = "", objective: str = "") -> list | None:
+                            lesson_content: str = "", objective: str = "", avoid: list | None = None) -> list | None:
         if not self.available:
             return self._fallback_exercises(kind, title, count)
         system = (
@@ -927,22 +1118,67 @@ class LLMService:
             "developer lesson. Respond as STRICT JSON only — no markdown, no commentary."
         )
         objective_prompt = f"Specifically, target and evaluate the learning objective: '{objective}'." if objective else ""
+        # Anti-repeat: slots are planned round-robin over a lesson's objectives, so several
+        # slots legitimately share one objective. Without the list of questions already
+        # written for this lesson, each such slot regenerates the SAME question from the same
+        # inputs — a lesson ends up with 3 distinct questions triplicated. This block is the
+        # exercise-side equivalent of the sections' `previously_written`.
+        avoid_prompt = ""
+        if avoid:
+            joined = "\n".join(f"- {q}" for q in avoid if q)
+            avoid_prompt = (
+                "\nQuestions ALREADY written for this lesson — you MUST ask about different "
+                "aspects, values, or operators; do not paraphrase or re-ask any of these:\n"
+                f"{joined}\n"
+            )
         user = (
             f"Lesson: {title}\nTopic: {topic or '-'}\n\n"
             f"Generate exactly {count} {kind_label} exercises that test what THIS lesson actually taught — "
             "the specific commands, decorators, syntax, or steps shown below — not generic textbook "
             "definitions a learner could answer without ever reading the lesson (avoid questions like "
             f"'What is X?'; prefer 'Which decorator/command/line does Y?').\n"
-            f"{objective_prompt}\n\n"
+            f"{objective_prompt}\n"
+            f"{avoid_prompt}\n"
             f"Lesson content the learner just read:\n{(lesson_content or '(none)')[:3000]}\n\n"
             f"Background source material:\n{source or '(none)'}\n\n"
             'Return a JSON array. Each item must have keys: "question" (string), '
             '"options" (array of strings; non-empty ONLY for multiple-choice, else []), '
             '"answer" (string), "solution" (string explanation or calculation steps).'
         )
-        out = self._run_llm(system, user, temperature=0.6)
-        parsed = self._safe_json_list(out)
-        return parsed or None
+        # No cache: exercises want variety, and a cached empty/invalid item would defeat
+        # the per-slot retry (see _chat's use_cache note).
+        out = self._run_llm(system, user, temperature=0.6, use_cache=False)
+        if out is None:
+            return None  # genuine provider failure — caller should fail/re-run the lesson
+        # Provider answered but the output was empty/unparseable/all-wrapper: return [] (NOT
+        # None) so the caller retries this ONE slot instead of failing the whole lesson. One
+        # bad response must not zero out a lesson's 10 exercises.
+        return self._coerce_exercise_items(self._safe_json_list(out))
+
+    @staticmethod
+    def _coerce_exercise_items(parsed) -> list:
+        """Normalise exercise-generation output to a flat list of item dicts.
+
+        Despite "Return a JSON array", the model often wraps the array in an object —
+        `{"exercises": [...]}`, `{"questions": [...]}`, `{"exercise": [...]}`. `_safe_json_list`
+        then hands back the WRAPPER as a single item with no "question" key, which reads as an
+        empty/invalid exercise and silently drops the slot (this cost ~half the exercises on
+        some lessons). Unwrap any dict whose value is the real list of items."""
+        if isinstance(parsed, dict):
+            parsed = [parsed]
+        if not isinstance(parsed, list):
+            return []
+        items: list = []
+        for el in parsed:
+            if not isinstance(el, dict):
+                continue
+            if str(el.get("question", "")).strip():
+                items.append(el)  # already a real item
+            else:
+                for value in el.values():  # wrapper object → flatten its list value
+                    if isinstance(value, list):
+                        items.extend(x for x in value if isinstance(x, dict))
+        return items
 
     def generate_glossary(self, *, title: str, lesson_content: str, max_terms: int = 8) -> list:
         """Extract the key technical terms this lesson introduces, with a one-sentence
@@ -1024,6 +1260,8 @@ class LLMService:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         forced = (settings.REVIEW_LLM_PROVIDER or "").strip().lower()
         queries = {
+            "openai": self._query_openai,
+            "openrouter": self._query_openrouter,
             "nvidia": self._query_nvidia,
             "groq": self._query_groq,
             "gemini": self._query_gemini,
@@ -1428,13 +1666,18 @@ class LLMService:
         outcome: str = "",
         level: str = "",
         notes: str = "",
+        siblings: list[str] | None = None,
     ) -> list[dict]:
         """Propose the ordered lessons inside ONE Learning Path. Writes nothing.
 
         Returns `[{title, topic, level, objective}]`. No lesson count is requested — the
         prompt carries none, and `validate_lesson_plan` reports outliers afterwards as a
         review signal. Returns [] when no provider is usable, so the caller can say so
-        rather than persisting placeholder lessons."""
+        rather than persisting placeholder lessons.
+
+        `siblings` are the other Learning Paths in the same domain. They are context, not
+        a rule: without them the planner reaches into a neighbour's capability because it
+        has no way of knowing the neighbour exists."""
         if not self.available:
             return []
         out = self._run_prompt(
@@ -1442,6 +1685,7 @@ class LLMService:
             technology=technology or "-", domain=domain or "-", path=path,
             description=description or "-", outcome=outcome or "-",
             level=level or "-", notes=notes or "-",
+            siblings="\n".join(f"- {s}" for s in (siblings or [])) or "- (none)",
         )
         envelope = self._safe_json_dict(out)
         raw = envelope.get("lessons") if isinstance(envelope.get("lessons"), list) else None
