@@ -1,0 +1,195 @@
+# Praxis924 — unit tests for the deterministic (zero-token) exercise validators.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+#
+# Every "broken" fixture below is a VERBATIM defect from the FastAPI Path 1 batch
+# review (docs/curriculum/generator-improvements-backlog.md, B5/B6). These are
+# regression tests for content that actually shipped, not invented edge cases.
+#
+# The false-positive tests matter as much as the detection tests: this gate runs
+# inside generation, so a spurious rejection burns real LLM retries and can starve
+# a slot to empty — a worse outcome than the flaw being caught.
+
+from app.services.exercise_validators import (
+    find_duplicate_questions,
+    is_clean_exercise_item,
+    questions_are_duplicates,
+    validate_exercise_item,
+)
+
+MCQ = "mcq"
+
+
+def _item(question="Which decorator registers a GET route?", options=None,
+          answer="@app.get()", objective="Understand routing"):
+    return {
+        "question": question,
+        "options": options if options is not None else ["@app.get()", "@app.post()", "@app.put()"],
+        "answer": answer,
+        "objective": objective,
+    }
+
+
+# --------------------------------------------------------------------------
+# Clean input must stay clean (false-positive guards)
+# --------------------------------------------------------------------------
+
+def test_clean_mcq_produces_no_findings():
+    assert validate_exercise_item(MCQ, _item()) == []
+
+
+def test_bare_decorator_options_are_not_flagged_as_invalid_python():
+    """`@app.get('/items/')` is not standalone-parseable Python, but it is a
+    perfectly normal option — a naive ast.parse gate would reject most MCQs."""
+    item = _item(options=[
+        "@app.get('/items/')", "@app.post('/items/')",
+        "@app.put('/items/')", "@app.delete('/items/')",
+    ], answer="@app.get('/items/')")
+    assert validate_exercise_item(MCQ, item) == []
+
+
+def test_decorator_and_def_on_one_line_is_not_flagged():
+    """The model renders a two-line snippet inside one option string. That is a
+    formatting artifact, not a syntax error."""
+    item = _item(options=[
+        "@app.get('/items/{item_id}') async def read_item(item_id: int):",
+        "@app.get('/items/{item_id}') async def read_item(item_id: str):",
+    ], answer="@app.get('/items/{item_id}') async def read_item(item_id: int):")
+    assert validate_exercise_item(MCQ, item) == []
+
+
+def test_non_mcq_kinds_are_ignored():
+    assert validate_exercise_item("fill_blank", _item(options=["x", "x"])) == []
+
+
+def test_distinct_questions_on_one_objective_are_not_duplicates():
+    a = _item(question="Which decorator handles GET requests?", answer="@app.get()")
+    b = _item(question="Which decorator handles DELETE requests?", answer="@app.delete()")
+    assert not questions_are_duplicates(a, b)
+
+
+# --------------------------------------------------------------------------
+# A3 — byte-identical options (Lesson 3 · mcq.std.07)
+# --------------------------------------------------------------------------
+
+def test_identical_options_are_flagged():
+    item = _item(options=[
+        "@app.get('/users/{is_active: bool}')",
+        "@app.get('/users/{is_active}') async def read_user(is_active: bool):",
+        "@app.get('/users/{is_active}') async def read_user(is_active: boolean):",
+        "@app.get('/users/{is_active}') async def read_user(is_active: bool):",
+    ], answer="@app.get('/users/{is_active}') async def read_user(is_active: bool):")
+    findings = validate_exercise_item(MCQ, item)
+    assert any("same option twice" in f["note"] for f in findings)
+    assert all(f["severity"] == "error" for f in findings)
+
+
+# --------------------------------------------------------------------------
+# A4 — one answer written two ways (Lesson 3 · mcq.std.04)
+# --------------------------------------------------------------------------
+
+def test_module_qualified_duplicate_answer_is_flagged():
+    """`UUID` and `uuid.UUID` are the same answer under different imports, so the
+    MCQ has two correct options and no right choice."""
+    item = _item(options=[
+        "@app.get('/items/{item_uuid}') async def read_item(item_uuid: UUID):",
+        "@app.get('/items/{item_uuid}') async def read_item(item_uuid: uuid.UUID):",
+        "@app.get('/items/{item_uuid}') async def read_item(item_uuid: str):",
+    ], answer="@app.get('/items/{item_uuid}') async def read_item(item_uuid: uuid.UUID):")
+    findings = validate_exercise_item(MCQ, item)
+    assert any("same answer written differently" in f["note"] for f in findings)
+
+
+def test_localhost_and_loopback_ip_are_treated_as_one_answer():
+    item = _item(
+        question="What URL shows the interactive docs?",
+        options=[
+            "http://127.0.0.1:8000/docs", "http://localhost:8000/docs",
+            "http://127.0.0.1:8080/docs", "http://localhost:8080/docs",
+        ],
+        answer="http://127.0.0.1:8000/docs",
+    )
+    findings = validate_exercise_item(MCQ, item)
+    assert any("same answer written differently" in f["note"] for f in findings)
+
+
+# --------------------------------------------------------------------------
+# A6 — options that are not valid Python (Lesson 5 · mcq.std.03)
+# --------------------------------------------------------------------------
+
+def test_unparseable_code_options_are_flagged():
+    item = _item(
+        question="Which is the correct way to return a dictionary?",
+        options=[
+            "@app.get('/path/') return {'key': 'value'}",
+            "return {'key': 'value'} @app.get('/path/')",
+            "@app.get('/path/') => {'key': 'value'}",
+            "@app.get('/path/') { return {'key': 'value'} }",
+        ],
+        answer="@app.get('/path/') return {'key': 'value'}",
+    )
+    findings = validate_exercise_item(MCQ, item)
+    assert any("not valid Python" in f["note"] for f in findings)
+
+
+# --------------------------------------------------------------------------
+# B5 — duplicate questions inside one lesson
+# --------------------------------------------------------------------------
+
+def test_reworded_question_is_detected_as_duplicate():
+    """Lesson 2 · mcq.std.03 vs mcq.std.07 — different strings, one question.
+    The pre-existing exact-match guard let this through."""
+    a = _item(question="What URL path would you visit to access the OpenAPI schema "
+                       "for your FastAPI application?", answer="/openapi.json")
+    b = _item(question="What is the URL path to access the automatically generated "
+                       "OpenAPI schema for your FastAPI application?", answer="/openapi.json")
+    assert questions_are_duplicates(a, b)
+
+
+def test_same_answer_and_objective_is_detected_as_duplicate():
+    """Lesson 6 · mcq.std.01 vs mcq.std.05 — wording differs too much for text
+    similarity, but the answer and the objective are identical."""
+    a = _item(question="Which endpoint would you use to check the current status of the Task API?",
+              answer="/health", objective="Implement health check and version endpoints")
+    b = _item(question="Which path does the health check endpoint use in the Task API?",
+              answer="/health", objective="Implement health check and version endpoints")
+    assert questions_are_duplicates(a, b)
+
+
+def test_same_answer_under_different_objectives_is_not_a_duplicate():
+    """Guard on the answer-based signal: the same answer can legitimately serve
+    two different objectives, so the objective must match too."""
+    a = _item(question="Which command starts the server?", answer="uvicorn main:app --reload",
+              objective="Run a FastAPI application")
+    b = _item(question="Which flag enables auto-reload during development?",
+              answer="uvicorn main:app --reload", objective="Set up a local dev environment")
+    assert not questions_are_duplicates(a, b)
+
+
+def test_find_duplicate_questions_reports_each_repeat_once():
+    items = [
+        _item(question="Which command installs FastAPI and Uvicorn?", answer="pip install fastapi uvicorn"),
+        _item(question="Which decorator handles POST requests?", answer="@app.post()"),
+        _item(question="Which command installs FastAPI and Uvicorn together?", answer="pip install fastapi uvicorn"),
+    ]
+    findings = find_duplicate_questions(items)
+    assert len(findings) == 1
+    assert findings[0]["area"] == "exercises"
+
+
+# --------------------------------------------------------------------------
+# The generation-time accept gate
+# --------------------------------------------------------------------------
+
+def test_is_clean_accepts_a_sound_item():
+    assert is_clean_exercise_item(MCQ, _item(), against=[])
+
+
+def test_is_clean_rejects_a_defective_item():
+    assert not is_clean_exercise_item(MCQ, _item(options=["same", "same", "other"]), against=[])
+
+
+def test_is_clean_rejects_a_duplicate_of_an_accepted_item():
+    kept = _item(question="What URL path serves the OpenAPI schema?", answer="/openapi.json")
+    candidate = _item(question="What is the URL path to access the OpenAPI schema?",
+                      answer="/openapi.json")
+    assert not is_clean_exercise_item(MCQ, candidate, against=[kept])
