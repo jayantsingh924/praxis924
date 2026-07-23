@@ -57,6 +57,31 @@ def test_decorator_and_def_on_one_line_is_not_flagged():
     assert validate_exercise_item(MCQ, item) == []
 
 
+def test_one_line_class_bodies_are_not_flagged():
+    """`class Cat(Animal): def speak(self): ...` is not standalone-parseable, but
+    it is a one-line RENDERING of a valid class — the same formatting artifact as
+    an inline decorator. Flagging it condemned whole correct MCQs in the OOP path,
+    where every option is written this way."""
+    item = _item(options=[
+        "class Cat(Animal): def speak(self): return 'Meow!'",
+        "class Cat(Animal): def speak(self): return super().speak() + ' - Meow!'",
+        "class Vehicle: def __init__(self, t, c): self.t = t; self.c = c",
+    ], answer="class Cat(Animal): def speak(self): return 'Meow!'")
+    assert validate_exercise_item(MCQ, item) == []
+
+
+def test_genuinely_malformed_one_liners_are_still_flagged():
+    """The re-indenting must not become a blanket amnesty: a missing statement
+    separator is a real defect and has to survive the normalization."""
+    item = _item(options=[
+        "class Vehicle: def __init__(self, t, c): self.t = t self.c = c",
+        "instance_method def(self):",
+        "ok_option",
+    ], answer="ok_option")
+    findings = validate_exercise_item(MCQ, item)
+    assert any("not valid Python" in f["note"] for f in findings)
+
+
 def test_non_mcq_kinds_are_ignored():
     assert validate_exercise_item("fill_blank", _item(options=["x", "x"])) == []
 
@@ -97,6 +122,38 @@ def test_module_qualified_duplicate_answer_is_flagged():
     ], answer="@app.get('/items/{item_uuid}') async def read_item(item_uuid: uuid.UUID):")
     findings = validate_exercise_item(MCQ, item)
     assert any("same answer written differently" in f["note"] for f in findings)
+
+
+def test_attribute_access_is_not_a_module_qualifier():
+    """Regression — the module-qualifier rule (`uuid.UUID` == `UUID`) must NOT
+    collapse attribute access. `self.year = year` and `year = self.year` are
+    opposite assignments, and telling them apart IS the lesson. Applying the rule
+    to casefolded text erased the module/class/self distinction and flagged a
+    large batch of correct OOP MCQs across Python Fundamentals."""
+    cases = [
+        ("self.year = year", "year = self.year"),
+        ("self.model = new_model", "model = new_model"),
+        ("salary", "self.salary"),
+        ("self.parent_method()", "ChildClass.parent_method()"),
+        ("Car.make(my_car)", "make(my_car)"),
+        ("@property def height(self): return self._height",
+         "@height.property def height(self): return self._height"),
+    ]
+    for first, second in cases:
+        item = _item(options=[first, second, "unrelated_option"], answer=first)
+        findings = validate_exercise_item(MCQ, item)
+        assert not any("same answer written differently" in f["note"] for f in findings), \
+            f"{first!r} and {second!r} are different answers and must not be merged"
+
+
+def test_module_qualifier_equivalence_still_works():
+    """The narrowing must not lose the true positives it was built for: a
+    lowercase module followed by an Uppercase name."""
+    for first, second in [("uuid.UUID", "UUID"), ("fastapi.FastAPI()", "FastAPI()")]:
+        item = _item(options=[first, second, "something_else"], answer=first)
+        findings = validate_exercise_item(MCQ, item)
+        assert any("same answer written differently" in f["note"] for f in findings), \
+            f"{first!r} and {second!r} are one answer under different imports"
 
 
 def test_localhost_and_loopback_ip_are_treated_as_one_answer():

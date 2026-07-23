@@ -42,7 +42,15 @@ _QUESTION_FILLER = re.compile(
 # Module qualifiers differ by import style (`from uuid import UUID` vs `import uuid`),
 # so `UUID` and `uuid.UUID` are the SAME answer — an MCQ offering both has two
 # correct options. Only stripped for equivalence testing, never for display.
-_MODULE_QUALIFIER = re.compile(r"\b[a-z_][a-z0-9_]*\.(?=[A-Za-z_])")
+#
+# DELIBERATELY NARROW, and it must stay that way: a lowercase module name followed
+# by an Uppercase name. Attribute access is NOT a qualifier — `self.year` vs `year`
+# and `self.parent_method()` vs `ChildClass.parent_method()` are exactly the
+# distinctions an OOP lesson exists to teach, and collapsing them flagged a large
+# batch of correct MCQs. That regression came from applying this to casefolded text,
+# which erased the module-vs-class-vs-self distinction the pattern depends on; it is
+# now applied BEFORE casefolding, and `_norm_equivalent` must keep that order.
+_MODULE_QUALIFIER = re.compile(r"\b[a-z_][a-z0-9_]*\.(?=[A-Z])")
 
 # 127.0.0.1 and localhost are the same host; an MCQ offering both as separate
 # choices is ambiguous, not a test of anything.
@@ -72,10 +80,15 @@ def _norm_option(text) -> str:
 
 def _norm_equivalent(text) -> str:
     """Aggressive normalization for 'are these two options the same answer?'.
-    Strips module qualifiers and collapses equivalent localhost spellings."""
-    value = _norm_option(text)
+    Strips module qualifiers and collapses equivalent localhost spellings.
+
+    Order matters: the module-qualifier strip runs on ORIGINAL-case text, because
+    it distinguishes a module (`uuid.`) from a class (`Car.`) and from attribute
+    access (`self.`) purely by case. Casefolding first makes all three identical
+    and silently turns this into "strip any dotted prefix"."""
+    value = _MODULE_QUALIFIER.sub("", str(text or ""))
     value = _LOCALHOST.sub("localhost", value)
-    value = _MODULE_QUALIFIER.sub("", value)
+    value = _norm_option(value)
     return re.sub(r"\s+", "", value)
 
 
@@ -87,6 +100,59 @@ def _norm_question(text) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
 
+_COMPOUND_HEADER = re.compile(
+    r"^\s*(?:async\s+)?(?:class|def|if|elif|else|for|while|with|try|except|finally)\b"
+)
+
+
+def _split_header(line: str) -> tuple | None:
+    """Split `class X: def f(): body` into (`class X:`, `def f(): body`).
+
+    The header ends at the first colon OUTSIDE brackets and quotes — a naive
+    search would stop at the colon in `def f(x: int):` or inside `{"a": 1}`.
+    Returns None when the line is not a compound statement with a trailing body."""
+    if not _COMPOUND_HEADER.match(line):
+        return None
+    depth, quote = 0, None
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote and line[i - 1] != "\\":
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == ":" and depth == 0:
+            head, body = line[: i + 1], line[i + 1:].strip()
+            return (head.strip(), body) if body else None
+    return None
+
+
+def _explode_one_liner(text: str) -> str:
+    """Re-indent a compound statement written on one line.
+
+    `class Cat(Animal): def speak(self): return 'Meow!'` is not valid Python as
+    written, but it is a rendering of a valid class, not a malformed one — the
+    same formatting artifact already handled for `@decorator def f():`. Exploding
+    it keeps genuinely broken bodies (`self.a = a self.b = b`, missing separator)
+    flagged while letting correctly-written-but-inlined code through."""
+    lines, indent, rest = [], 0, text.strip()
+    while True:
+        split = _split_header(rest)
+        if not split:
+            break
+        head, rest = split
+        lines.append("    " * indent + head)
+        indent += 1
+    if not lines:
+        return text
+    if rest:
+        lines.append("    " * indent + rest)
+    return "\n".join(lines)
+
+
 def _parses_as_python(snippet: str) -> bool:
     """True when a code-ish option is plausibly valid Python.
 
@@ -94,10 +160,19 @@ def _parses_as_python(snippet: str) -> bool:
     they are a normal way to write an option. A decorator followed by a `def` on
     the same line is split first. What remains and still fails to parse is a
     genuinely malformed snippet (e.g. `@app.get('/p/') return {'k': 'v'}`)."""
-    text = _INLINE_DEF.sub("\n", str(snippet or "").strip())
+    raw = str(snippet or "").strip()
+    text = _INLINE_DEF.sub("\n", raw)
     if not text:
         return True
     candidates = [text]
+    # One-line compound statements, re-indented. Computed from the RAW snippet:
+    # `_INLINE_DEF` would already have moved the `def` in `class X: def f(): …`
+    # onto its own line at column 0, destroying the nesting this reconstructs.
+    exploded = "\n".join(_explode_one_liner(line) for line in raw.split("\n"))
+    if exploded != raw:
+        candidates.append(exploded)
+        if exploded.rstrip().endswith(":"):
+            candidates.append(f"{exploded}\n    pass")
     # A block header with no body (`async def read_item(x: int):`) is how a
     # signature is quoted as an option — complete it before parsing.
     if text.rstrip().endswith(":"):
