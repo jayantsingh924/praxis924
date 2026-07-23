@@ -11,7 +11,18 @@ def test_user_registration(client):
     }
     response = client.post("/api/v1/auth/register", json=payload)
     assert response.status_code == 201
-    assert response.json()["email"] == "testuser@domain.com"
+    # /register deliberately returns a generic acknowledgement, NOT the created
+    # user. Echoing the account back made the response differ between "new" and
+    # "already registered", which was an account-enumeration oracle. Asserting on
+    # the user object here would pull that back in — check the account exists by
+    # signing in instead.
+    assert "message" in response.json()
+
+    login = client.post(
+        "/api/v1/auth/token",
+        json={"email": "testuser@domain.com", "password": "strongPassword123!"},
+    )
+    assert login.status_code == 200, login.text
 
 def test_user_login(client):
     payload = {

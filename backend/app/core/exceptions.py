@@ -24,6 +24,14 @@ class ValidationError(AppException):
     def __init__(self, message: str = "Invalid request payload"):
         super().__init__("VALIDATION_ERROR", message, status_code=422)
 
+class RateLimitedError(AppException):
+    """Too many attempts. Carries its own code so the client can say "wait" rather
+    than "wrong password" — telling a throttled user their credentials were wrong
+    sends them into a retry loop that only extends the cool-off."""
+    def __init__(self, message: str = "Too many attempts — please try again later", retry_after: int = 60):
+        self.retry_after = retry_after
+        super().__init__("RATE_LIMITED", message, status_code=429)
+
 class ServiceUnavailableError(AppException):
     """A required upstream (LLM provider, code sandbox) is down or quota-exhausted.
     The operation is safe to retry — nothing was persisted."""
@@ -33,6 +41,12 @@ class ServiceUnavailableError(AppException):
 def register_exception_handlers(app: FastAPI):
     @app.exception_handler(AppException)
     async def app_exception_handler(request: Request, exc: AppException):
+        # Retry-After is the standard way to tell a client how long to back off;
+        # without it a retrying frontend hammers straight back into the limit.
+        headers = {}
+        retry_after = getattr(exc, "retry_after", None)
+        if retry_after:
+            headers["Retry-After"] = str(int(retry_after))
         return JSONResponse(
             status_code=exc.status_code,
             content={
@@ -40,5 +54,6 @@ def register_exception_handlers(app: FastAPI):
                     "code": exc.code,
                     "message": exc.message
                 }
-            }
+            },
+            headers=headers or None,
         )

@@ -40,6 +40,33 @@ class User(Base):
     phone = Column(String(20), nullable=True)
     avatar_url = Column(String(512), nullable=True)
     email_verified = Column(Boolean, nullable=False, default=False, server_default="false")
+    # The revocation counter. Every token embeds the version it was minted under
+    # (`tv`); a mismatch is refused. Incremented on password change, which is what
+    # makes changing a compromised password actually evict the attacker — without
+    # it a stolen refresh token stayed valid for its full lifetime and could be
+    # rolled indefinitely via /auth/refresh. It also makes reset links single-use.
+    #
+    # A COUNTER, not a timestamp. The timestamp version of this compared the token's
+    # `iat` against a "password last changed" time, which cannot work reliably: JWT
+    # `iat` is whole seconds while the column has microseconds, so a token minted in
+    # the same second as the change is indistinguishable from one minted before it.
+    # Erring one way silently failed to revoke; erring the other signed users out
+    # the instant they set a new password. A counter has no such ambiguity.
+    #
+    # Starts at 0 and tokens predating this column carry no `tv`, which is read as
+    # 0 — so deploying this does NOT sign the whole userbase out. The first password
+    # change is what retires those tokens.
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
+    # Informational only (profile display, "you last changed your password on…").
+    # NOT used for revocation — see token_version above.
+    # server_default is required, not decorative: create_all and Alembic must build
+    # the same column (CLAUDE.md — DB-level defaults belong on the model too).
+    password_changed_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+        server_default=func.now(),
+    )
     role = Column(Enum(UserRole), nullable=False, default=UserRole.user, server_default=UserRole.user.value)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())

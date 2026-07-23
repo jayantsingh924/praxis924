@@ -164,15 +164,24 @@ async def lifespan(app: FastAPI):
     except Exception as exc:  # pragma: no cover
         logger.warning("DBOS shutdown skipped: %s", exc)
 
+# Interactive docs and the OpenAPI schema are off in production (config forces
+# ENABLE_API_DOCS=False there). The schema enumerates every admin route and its
+# request shape — free reconnaissance, and nothing in prod needs it served.
+# openapi_url must be None too: leaving it set keeps the full schema downloadable
+# even with the Swagger UI hidden, which defeats the point.
+_docs_on = settings.ENABLE_API_DOCS
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="AI-powered software engineering skill practice and learning workspace",
     version="1.0.0",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
-    docs_url="/docs",
-    redoc_url="/redoc",
+    openapi_url=f"{settings.API_V1_STR}/openapi.json" if _docs_on else None,
+    docs_url="/docs" if _docs_on else None,
+    redoc_url="/redoc" if _docs_on else None,
     lifespan=lifespan
 )
+if not _docs_on:
+    logger.info("API docs disabled (ENV=%s): /docs, /redoc and openapi.json are not served.", settings.ENV)
 
 # Set CORS origins
 if settings.BACKEND_CORS_ORIGINS:

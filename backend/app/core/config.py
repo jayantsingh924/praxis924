@@ -13,8 +13,42 @@ class Settings(BaseSettings):
     # Security
     SECRET_KEY: str = "supersecret_default_key_change_in_production_100k_users_key"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
-    
+    # Cut from 7 days: tokens live in localStorage, so a refresh token is the prize
+    # any XSS is after, and its lifetime is exactly how long a theft stays useful.
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 3
+
+    # Login brute-force throttle (services/login_guard.py). Counts FAILED attempts
+    # in Redis over a rolling window; a success clears the account counter. Both
+    # limits are needed — see the module docstring. 0 disables that dimension.
+    # The per-ACCOUNT limit is the real brute-force control and is tight.
+    LOGIN_MAX_FAILURES_PER_ACCOUNT: int = 8
+    # The per-IP limit is only a credential-stuffing backstop and is deliberately
+    # loose: an office, campus or mobile carrier puts hundreds of legitimate users
+    # behind ONE address, so a tight per-IP cap locks out a whole building because
+    # a handful of people mistyped their passwords. Tuned to catch a script
+    # walking a leaked list, not a bad morning at a shared network.
+    LOGIN_MAX_FAILURES_PER_IP: int = 50
+    LOGIN_FAILURE_WINDOW_MINUTES: int = 15
+
+    # Registration attempts per IP per window. Same shared-NAT reasoning: this only
+    # needs to make enumerating a list of addresses impractical (that takes
+    # thousands of probes), not to police a classroom signing up together.
+    REGISTER_MAX_PER_IP: int = 20
+    REGISTER_WINDOW_MINUTES: int = 60
+
+    # Require a verified email before a new account can sign in. Accounts that
+    # existed before the f3a7c1d9e4b2 migration were grandfathered as verified, so
+    # turning this on does not lock out existing learners.
+    # ⚠️ This hard-depends on outbound email: with SMTP_HOST unset, verification
+    # links are only logged, so nobody who registers can ever sign in. Keep it
+    # False until SMTP is confirmed working in the target environment.
+    REQUIRE_VERIFIED_EMAIL_FOR_LOGIN: bool = False
+
+    # Expose /docs, /redoc and openapi.json. Forced off in production by the
+    # validator below — the schema maps every admin route for an attacker.
+    ENABLE_API_DOCS: bool = True
+
+
     # Databases
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgrespassword123@db:5432/praxis924"
     REDIS_URL: str = "redis://redis:6379/0"
@@ -159,6 +193,10 @@ class Settings(BaseSettings):
                     "when ENV=production. Generate one with "
                     "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
                 )
+            # Not a ValueError: an unreachable /docs is never worth failing a
+            # deploy over. Forced rather than merely defaulted, so setting
+            # ENABLE_API_DOCS=true in a prod .env cannot quietly re-expose it.
+            self.ENABLE_API_DOCS = False
         return self
 
 settings = Settings()
