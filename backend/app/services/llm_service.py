@@ -66,6 +66,8 @@ class LLMService:
     # _chat() from re-paying a slow timeout (esp. NVIDIA's ~90s x2 retries) on
     # every single call while a provider is known to be down.
     _DEFAULT_COOLDOWN = {"openai": 60, "openrouter": 120, "groq": 300, "nvidia": 120, "gemini": 60}
+    # Providers that cost real money — refused in production unless ALLOW_PAID_PROVIDERS.
+    _PAID_PROVIDERS = {"openai", "openrouter"}
     _MAX_COOLDOWN = 900
 
     # Cache identical completions (same messages/temperature/max_tokens) in Redis so
@@ -102,7 +104,17 @@ class LLMService:
         self.gemini_model = settings.GEMINI_MODEL or "gemini-2.0-flash"
         self.hf_model = settings.HF_MODEL or "Qwen/Qwen2.5-72B-Instruct"
 
-        # Provider priority: OpenRouter -> Groq -> NVIDIA -> Gemini -> Hugging Face.
+        # Blast-radius guard: paid providers are refused in production unless explicitly
+        # allowed, EVEN when a key is present. An accidental paid key in a prod .env can
+        # never silently start spending. Non-production is unaffected.
+        self._paid_ok = not (settings.is_production and not settings.ALLOW_PAID_PROVIDERS)
+        if not self._paid_ok and (self.openai_key or self.or_key):
+            logger.warning(
+                "PAID LLM provider key present but BLOCKED (ENV=production, "
+                "ALLOW_PAID_PROVIDERS=false). Set ALLOW_PAID_PROVIDERS=true to enable it."
+            )
+
+        # Provider priority: OpenAI -> OpenRouter -> Groq -> NVIDIA -> Gemini -> Hugging Face.
         # (HF stays available for embeddings regardless.)
         # OpenRouter is first when configured: every provider below it is a single vendor's
         # free tier, and they exhaust independently but simultaneously under generation load
@@ -112,11 +124,11 @@ class LLMService:
         # NVIDIA NIM's free-tier endpoint has been hitting frequent read-timeouts and
         # "Worker local total request limit reached" 503s during lesson generation, so it
         # is kept as a failover provider rather than primary — Groq has been reliable.
-        if self.openai_key:
+        if self.openai_key and self._paid_ok:
             self.provider = "openai"
             self.model_name = self.openai_model
             logger.info("Using OpenAI for LLM generation (model=%s).", self.model_name)
-        elif self.or_key:
+        elif self.or_key and self._paid_ok:
             self.provider = "openrouter"
             self.model_name = self.or_model
             logger.info("Using OpenRouter for LLM generation (model=%s).", self.model_name)
@@ -149,7 +161,12 @@ class LLMService:
 
     @property
     def available(self) -> bool:
-        return bool(self.openai_key or self.or_key or self.nvidia_key or self.groq_key or self.gemini_key or self.hf_token)
+        if settings.DISABLE_LLM:
+            return False  # kill switch — every feature degrades to its graceful fallback
+        keys = [self.nvidia_key, self.groq_key, self.gemini_key, self.hf_token]
+        if self._paid_ok:  # paid keys only count toward availability when they're allowed
+            keys += [self.openai_key, self.or_key]
+        return bool(any(keys))
 
     def _gemini_client(self):
         """Lazily initialise the Gemini client — also needed when Gemini is the
@@ -547,7 +564,8 @@ class LLMService:
                 self._set_cooldown("gemini", self._parse_wait_seconds(str(e)))
             return None
 
-    def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048, use_cache: bool = True):
+    def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048, use_cache: bool = True,
+              feature: str = "chat"):
         """Route a chat completion to the active provider, then fail over down the
         priority chain (Groq -> NVIDIA -> Gemini -> HF) when it produces nothing —
         e.g. a quota-exhausted primary no longer takes the whole platform down.
@@ -562,6 +580,26 @@ class LLMService:
         round-robin objectives), so caching would hand every slot the same question —
         and a cached empty/invalid item would defeat the per-slot retry. The cache is
         right for section (re)generation; wrong for exercises."""
+        models = {
+            "openai": self.openai_model, "openrouter": self.or_model, "groq": self.groq_model,
+            "nvidia": self.nvidia_model, "gemini": self.gemini_model, "hf": self.hf_model,
+        }
+        start = time.monotonic()
+
+        def _obs(provider, status, out, cache_hit):
+            # One lightweight structured line per LLM request — feature/provider/model/
+            # latency/cache_hit/status. Logs, not a dashboard; invaluable when debugging
+            # where tokens and latency actually go once traffic grows.
+            logger.info(
+                "llm_call feature=%s provider=%s model=%s cache_hit=%s latency_ms=%d out_chars=%d status=%s",
+                feature, provider or "-", models.get(provider, self.model_name),
+                cache_hit, int((time.monotonic() - start) * 1000), len(out) if out else 0, status,
+            )
+
+        if settings.DISABLE_LLM:
+            _obs(None, "disabled", None, False)
+            return None
+
         queries = {
             "openai": self._query_openai,
             "openrouter": self._query_openrouter,
@@ -571,16 +609,20 @@ class LLMService:
             "hf": self._query_huggingface,
         }
         if self.provider not in queries:
+            _obs(self.provider, "no_provider", None, False)
             return None
 
         cache_key = self._cache_key(messages, temperature, max_tokens) if use_cache else None
         if cache_key is not None:
             cached = self._get_cached(cache_key)
             if cached:
-                logger.info("LLM cache hit — skipping provider call entirely.")
+                _obs(self.provider, "cache_hit", cached, True)
                 return cached
 
         full_chain = [self.provider] + [p for p in ("openai", "openrouter", "groq", "nvidia", "gemini", "hf") if p != self.provider]
+        # Blast-radius guard: never fail over TO a paid provider when it is blocked.
+        if not self._paid_ok:
+            full_chain = [p for p in full_chain if p not in self._PAID_PROVIDERS]
         chain = [name for name in full_chain if not self._in_cooldown(name)]
         if not chain:
             chain = full_chain  # everything cooling down — try anyway rather than give up
@@ -594,25 +636,29 @@ class LLMService:
                     logger.warning("LLM failover: %s answered after %s produced nothing.", name, self.provider)
                 if cache_key is not None:
                     self._set_cached(cache_key, result)
+                _obs(name, "success", result, False)
                 return result
+        _obs("-", "all_failed", None, False)
         logger.error("All LLM providers failed (chain tried: %s).", ", ".join(chain))
         return None
 
     def _run_llm(self, system_prompt: str, user_message: str, *, temperature: float = 0.5, max_tokens: int = 2048,
-                 use_cache: bool = True):
+                 use_cache: bool = True, feature: str = "chat"):
         """Run a single-turn completion. Returns text or None."""
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_message},
         ]
-        return self._chat(messages, temperature=temperature, max_tokens=max_tokens, use_cache=use_cache)
+        return self._chat(messages, temperature=temperature, max_tokens=max_tokens, use_cache=use_cache,
+                          feature=feature)
 
     def _run_prompt(self, spec, **template_kwargs):
         """Run a named `PromptSpec` and log its identity (name, version, provider,
         output length) alongside the call — the minimal "which prompt produced this"
         trail needed before any real usage-metrics/tracing system exists."""
         user = spec.render_user(**template_kwargs)
-        out = self._run_llm(spec.system_prompt, user, temperature=spec.temperature, max_tokens=spec.max_tokens)
+        out = self._run_llm(spec.system_prompt, user, temperature=spec.temperature, max_tokens=spec.max_tokens,
+                            feature=spec.name)
         logger.info(
             "LLM prompt=%s version=%s provider=%s output_chars=%s",
             spec.name, spec.version, self.provider, len(out) if out else 0,
@@ -744,6 +790,9 @@ class LLMService:
     def stream_chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
         """Yield assistant text chunks for the active provider. Each provider self-heals:
         if streaming fails or yields nothing, it falls back to a single non-streamed chunk."""
+        if settings.DISABLE_LLM:
+            yield "Lucy is taking a short break due to heavy demand. Please try again in a few minutes."
+            return
         if not self.available:
             yield "The AI service is not configured."
             return

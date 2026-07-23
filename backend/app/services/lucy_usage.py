@@ -24,6 +24,9 @@ _KEY_PREFIX = "lucy:usage:"
 # distinguishable from a provider failure or a crash (today stream.ts collapses
 # every failure into "Sorry — I couldn't respond right now").
 LIMIT_ERROR_CODE = "lucy_daily_limit_exceeded"
+# Distinct from the daily code: a per-minute burst refusal ("slow down") is a different
+# thing from "you're out of turns for today", and the client should message it differently.
+RATE_ERROR_CODE = "lucy_rate_limited"
 
 _client = None
 _client_ready = False
@@ -78,6 +81,38 @@ def is_exhausted(user_id: UUID) -> bool:
         return int(client.get(_key(user_id)) or 0) >= limit
     except Exception:  # pragma: no cover - fail-open
         logger.warning("Lucy usage read failed — allowing the turn (fail-open).")
+        return False
+
+
+def _minute_key(user_id: UUID) -> str:
+    minute = datetime.now(timezone.utc).strftime("%Y-%m-%d-%H-%M")
+    return f"lucy:rpm:{user_id}:{minute}"
+
+
+def per_minute_limit() -> int:
+    return settings.LUCY_PER_MINUTE_LIMIT
+
+
+def is_rate_limited(user_id: UUID) -> bool:
+    """True when this learner has exceeded the per-minute BURST cap — the guard the
+    daily limit can't provide (a held Ctrl+Enter fires many turns inside one minute
+    without touching the daily quota). Counts this attempt (a rate limiter counts even
+    refused attempts). FAIL-OPEN: any doubt (limit disabled, Redis down) -> not limited."""
+    limit = per_minute_limit()
+    if limit <= 0:
+        return False
+    client = _redis()
+    if client is None:
+        return False
+    try:
+        key = _minute_key(user_id)
+        pipe = client.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, 120)  # the minute lives in the key; 2-min TTL is self-cleaning slack
+        count, _ = pipe.execute()
+        return int(count) > limit
+    except Exception:  # pragma: no cover - fail-open
+        logger.warning("Lucy rate-limit check failed — allowing the turn (fail-open).")
         return False
 
 

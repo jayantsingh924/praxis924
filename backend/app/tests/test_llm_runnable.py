@@ -132,7 +132,10 @@ def test_whole_chain_empty_raises_rather_than_returning_an_empty_reply(monkeypat
 def test_no_provider_configured_yields_the_deterministic_placeholder(monkeypatch):
     """LLMService's contract with no keys is dev/CI placeholder content, not an
     error — the adapter must not turn that into an exception."""
-    for k in ("nvidia_key", "groq_key", "gemini_key", "hf_token"):
+    # Zero EVERY provider key (incl. the paid ones) so the test is independent of whatever
+    # is in the local .env — otherwise a real OPENAI_API_KEY makes the service "available"
+    # and the placeholder path is never taken.
+    for k in ("openai_key", "or_key", "nvidia_key", "groq_key", "gemini_key", "hf_token"):
         monkeypatch.setattr(llm_service, k, "")
     monkeypatch.setattr(llm_service, "provider", None)
     out = LLMServiceRunnable().invoke([HumanMessage(content="explain decorators")])

@@ -47,9 +47,18 @@ def _get_owned_session_or_404(db: Session, session_id: UUID, current_user: User)
 
 def _enforce_daily_limit(current_user: User) -> None:
     """Refuse a turn the learner has no quota for — BEFORE any LLM call, so a
-    refusal costs nothing. Carries a machine-readable code: the client must be
-    able to tell a quota refusal from a provider failure or a crash. Fail-open:
-    `is_exhausted` returns False whenever the counter is unavailable."""
+    refusal costs nothing. Two limits, distinct codes so the client can message each:
+    a per-minute BURST cap (held Ctrl+Enter) and the daily cap. Both fail-open:
+    any counter unavailability resolves to "allowed"."""
+    if lucy_usage.is_rate_limited(current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "code": lucy_usage.RATE_ERROR_CODE,
+                "message": "You're sending messages too quickly. Please wait a moment and try again.",
+                "limit": lucy_usage.per_minute_limit(),
+            },
+        )
     if lucy_usage.is_exhausted(current_user.id):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,

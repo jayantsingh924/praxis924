@@ -75,6 +75,19 @@ class Settings(BaseSettings):
     # | "groq" | "nvidia" | "gemini" | "hf") for review calls so the reviewer can differ
     # from the generator. Empty (default) = use the normal failover chain.
     REVIEW_LLM_PROVIDER: str = ""
+
+    # ── LLM safety controls ──────────────────────────────────────────────────
+    # Paid providers (OpenAI / OpenRouter) are IGNORED in production even when a key is
+    # present, UNLESS this is explicitly True. Blast-radius guard: an accidental paid key
+    # in a prod .env can never silently start spending. Non-production is unaffected, so
+    # local bulk generation via OpenAI keeps working.
+    ALLOW_PAID_PROVIDERS: bool = False
+    # Kill switch. When True, every LLM feature degrades gracefully — Lucy returns a
+    # maintenance message, generation is skipped and left re-runnable — instead of erroring.
+    DISABLE_LLM: bool = False
+    # Per-learner burst cap for Lucy (requests per minute). Complements LUCY_DAILY_TURN_LIMIT:
+    # the daily cap alone does not stop a held Ctrl+Enter from draining a minute's quota. 0 disables.
+    LUCY_PER_MINUTE_LIMIT: int = 10
     # Embeddings (for dataset grounding / RAG) — always via Hugging Face.
     EMBED_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
     EMBED_DIM: int = 384
