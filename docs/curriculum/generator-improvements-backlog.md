@@ -247,6 +247,14 @@ added it so the model matches the migration (repo rule: declare DB behaviour on 
 migration). Engine: **0 gate / 0 warn / 2 advisory / PASS.** First path built end-to-end under the stabilized
 Lead workflow with an owner-drafted-then-approved blueprint.
 
+> **Correction (framing, not content):** the blueprint labelled `ON DELETE CASCADE` as part of "INVARIANT 1
+> … NON-NEGOTIABLE". That was wrong — `ondelete='CASCADE'` is a **persistence strategy, one valid
+> implementation choice**, not a curriculum invariant. The real ownership invariant is *"every task belongs
+> to exactly one user"* (`user_id` FK, `NOT NULL`). Future paths must NOT treat CASCADE as a conceptual
+> invariant (soft-delete/audit could change the delete behaviour without changing ownership). The frozen
+> content is fine (CASCADE is a valid choice); only the seed's *framing* was corrected. See
+> `[[invariants-vs-implementation-choices]]`.
+
 ### Three experiments, one result: the methodology never needed a redesign
 
 FastAPI (backend ecosystem) · ASP.NET (second, substantially different backend) · JavaScript
