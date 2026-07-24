@@ -86,4 +86,17 @@ it validate a real path — was the process teaching us to move work earlier.
 5. Log new repeatable issues as candidates; promote to a validator only on cross-framework recurrence.
 6. When the framework is done, write this retrospective for it — the deltas from FastAPI are the signal.
 
-_2026-07-24, after freezing FastAPI Paths 1–5 (the internal-QA and beta-gate milestone)._
+## Addendum — first cross-framework result (ASP.NET Core Path 1)
+
+The FastAPI work *invented* the methodology; ASP.NET *tested* it. Result, in careful words:
+**methodology v1 survived independent application to a second, substantially different backend ecosystem
+(C#/ASP.NET) without requiring methodological changes.** Changing frameworks changed only the domain
+review (Principle #16). The engine degraded gracefully on C# (0 gate / 0 warn, no false positives); the
+one nit (`List<string>` vs `List<TodoItem>`) was implementation drift, not a blueprint failure, and is
+exactly the semantic gap a future Framework Adapter would catch. New finding: **CCOs are conceptual, not
+lexical** — the canonical entity is `Task` in FastAPI, `TodoItem` in ASP.NET (C# reserves `Task`). The
+decisive test is still ahead: a **frontend** framework, whose educational topology shares nothing with a
+backend API. Write this retrospective's frontend addendum after that run.
+
+_2026-07-24, after freezing FastAPI Paths 1–5 (the internal-QA and beta-gate milestone) and the first
+cross-framework path (ASP.NET Core Path 1, Preview)._

@@ -117,6 +117,47 @@ generate-vs-regenerate; **domain review** (framework correctness) drives the han
 structural review and needed only domain patches; Path 3 v1 FAILED structural review → regenerate;
 Path 3 v2 passed → domain patches → freeze.
 
+## ASP.NET Core Path 1 — "Getting Started with ASP.NET Core Web API" — FROZEN (2026-07-24)
+
+The **first cross-framework validation** of the methodology. 6 lessons, new Technology (.NET) + Domain
+(ASP.NET Core), Controllers (not minimal APIs). Read-only Todo API on an in-memory `List<TodoItem>`.
+
+**The four experiment questions all answered positive:**
+1. Blueprint methodology survived unchanged (same seed → generate → engine → review → freeze).
+2. Universal invariants inherited naturally.
+3. The Validation Engine **degraded gracefully** — 0 gate / 0 warn across 6 lessons of C#; the
+   Python/SQLAlchemy gates found nothing (no false positives). Universal checks (fence, exercise,
+   cco_presence, continuity) ran and passed.
+4. Domain review stayed framework-specific.
+
+**Domain review — one nit, hand-patched:** L1's first controller returned `List<string>` instead of the
+canonical `List<TodoItem>` (Architecture/CCO category — the entity present in prose but not used as a
+type). The blueprint pinned `TodoItem` correctly, so this was an *implementation* drift, not a
+*methodology* problem. Patched (`patch_aspnet_path1`) to define a plain `TodoItem` class and use it from
+lesson 1 — no DB/DTO complexity, pure conceptual continuity. Re-validated by the engine (not a script).
+Honest note: my own ad-hoc scan false-flagged `app.MapControllers()` as a minimal-API leak; reading
+caught it — **verifiers need verifying** at every layer.
+
+### Cross-framework verdict (evidence-backed, no overclaim)
+
+> **Methodology v1 has survived independent application across two substantially different backend
+> ecosystems (Python/FastAPI and C#/ASP.NET) without requiring methodological changes.** Changing
+> frameworks changed only the domain review — the process, blueprint structure, review flow, freeze
+> rule, validation philosophy, and authority model were untouched (Principle #16).
+
+Not "proven" — *survived*. The next real test is a **frontend** framework (JavaScript → React), whose
+educational topology (components, state, rendering, hooks, build tools) is a genuinely different
+dimension. If the methodology holds there with only new framework invariants, that is the strongest
+validation. Also surfaced: **CCOs are conceptual, not lexical** (`Task` → `TodoItem`, because C#
+reserves `Task`), and the L1 nit is exactly the semantic gap a future **Framework Adapter** (v2, not
+yet built) would catch — a check the string-based `cco_presence` cannot: "canonical entity present in
+prose but not used as a type."
+
+**Strategic:** ASP.NET is now a **Preview track** (Path 1 only; publishing + the "Path 2–7 coming soon"
+UI are the user's calls). Curriculum priority reorders to: finish FastAPI (backend track) → JavaScript →
+React → Next.js → React Native (the frontend ecosystem that mirrors Praxis's own stack) → complete
+ASP.NET later.
+
 ## FastAPI Path 5 — "Securing the Task API with JWT Authentication" — FROZEN (2026-07-24)
 
 6 lessons, 24 sections, 59 exercises. Auth-only (per-user ownership is Path 6). **The first path taken
