@@ -44,6 +44,40 @@ section overlap > pip vs uv > stylistic repetition
 **Still explicitly untouched:** B1, B2, B3, B4, B5, B8, B9. No generator prompt has been
 edited. Those wait for the batch.
 
+## FastAPI Path 2 — "Building REST APIs with FastAPI" — FROZEN (2026-07-24)
+
+6 lessons, 24 sections, 60 exercises. Blueprint (human-designed): Pydantic request bodies → POST →
+PUT/PATCH → DELETE → validation/response_model/errors → CRUD recap, over an in-memory Task API
+(persistence deferred to Path 3). Sections scored 8–10; deterministic exercise gate **0 flagged**
+on the whole path (Path 1 had 13 — the generator is producing cleaner exercises now).
+
+**Human technical review found 5 domain-specific correctness issues, all hand-patched** (not
+regenerated — see the policy below). These are the FastAPI-knowledge mistakes an LLM reliably makes
+and prompt randomness will not fix:
+- **PATCH used a required model** (L3, L6) — every field mandatory, so a real partial `{"completed": true}`
+  body 422s before the handler runs. Fixed to a separate all-optional `TaskUpdate` model + `dict(exclude_unset=True)`.
+- **DELETE returned a body with 204** (L4 code + MCQ) — a 204 No Content must be bodyless. Fixed.
+- **Idempotency conflated "same state" with "same status code"** (L4) — second delete returns 404, not 204.
+  Reframed honestly: idempotency guarantees the same final *state*, not the same code.
+- **L3 MCQ tested `request.method = 'PATCH'`** — nonsense in FastAPI (the decorator sets the method). Rewritten.
+- **L6 used the URL id as a Python list index** for PUT/DELETE — writes to the wrong element. Fixed to id-lookup.
+
+Applied via `app.scripts.patch_fastapi_path2` (update-only; slot_key/section identity preserved,
+60 exercises / 0 orphan attempts after). Seeded via `app.scripts.seed_fastapi_path2`.
+
+### Generator policy (established here, durable)
+
+```
+AI  →  draft (structure + ~95% content)
+Human →  framework-specific correctness, best practices, edge cases, pedagogy
+```
+
+**The generator knows FastAPI; it is not a FastAPI teacher.** Every framework will need ~4–5
+domain-specific corrections a human author makes to the draft — exactly like publishing a technical
+book. That is content authoring, NOT an engine defect: do **not** tweak the generator prompt,
+validator, or engine to chase these. Domain technical review is a mandatory, permanent step in the
+per-path workflow (Lesson 1 → review → generate rest → domain review → hand-patch → freeze → next path).
+
 ## Deferred maintenance — Python Fundamentals content pool (NOT a Path 2 blocker)
 
 Running the validators over the canonical pool (`content_pool/python/fundamentals/`) surfaced
