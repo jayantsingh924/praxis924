@@ -35,14 +35,26 @@ System**: keep the Git-versioned `content_pool` (**source of truth**) and the wo
 6. **Publishing is OUT OF SCOPE.** Synchronization (`Git ↔ DB`) and publishing (`draft → published`,
    learner-visibility) are separate concerns. CCSS never changes `status`.
 
-## Module 1 — Diff Engine (hash-based foundation)
+## Module 1 — Diff Engine (hash-based)
 
-**Every content artifact carries a stored `content_hash`** — a canonical hash of its faithful serialized
-form (lesson = its fields + all sections + all exercises, order-normalised). It is written on every DB
-mutation (generation, patch, sync-in) and embedded in the pool JSON on export. The diff **compares hashes
-first** and only **deep-compares on mismatch** — so a 5,000-lesson pool diffs by comparing 5,000 short
-strings, not by re-serializing everything. (v1 adds `ContentItem.content_hash`; per-section/exercise hashes
-are deferred — the lesson-level roll-up hash is enough for lesson-grain sync.)
+**`content_hash` is DERIVED data, never authoritative** — always recomputable from the content. The diff
+compares a per-lesson canonical hash on each side and only deep-compares on mismatch.
+
+**v1 COMPUTES the hash on demand; it does NOT persist it.** No `content_hash` column, no migration, no
+backfill, no write-path coupling. At the current scale (hundreds of lessons) computing both sides at diff
+time is milliseconds, and computed-fresh can never go stale. **Persistence is a deferred optimization, added
+only if a measured need appears** (e.g. the status badge is slow at ~5,000 lessons). If it is ever added it
+stays strictly derived: **auto-regenerated on every content mutation, never set by hand, never a source of
+truth** — the content is. (Per-section/exercise hashes are also deferred; the lesson roll-up hash is enough
+for lesson-grain sync.)
+
+**Hash algorithm (locked for cross-version compatibility):** SHA-256, over a canonical JSON serialization
+(`sort_keys`, UTF-8, compact separators) of the faithful fields only — lesson (`slug, title, topic, level,
+objective, exclusions, order_index`), sections (`section_type, order_index, content, score, rounds`),
+exercises (`slot_key, exercise_type, order_index, question, options, answer, solution`); sections/exercises
+order-normalised. **Explicitly EXCLUDED:** DB UUIDs, `created_at`/`updated_at`, `created_by`, and any audit
+field — so the hash tracks *content*, not row identity or bookkeeping. Implemented once in
+`services/content_hash.py` and called from both sides.
 
 **Input:** a scope (`tech/domain`, or all scopes in `content_pool/`) + the DB.
 **Compare by business identity** (slug / slot_key), never UUID.
@@ -78,6 +90,17 @@ On every admin page load, `GET /admin/sync/status` → a badge with **direction 
 - 🔴 **Out of sync — Pool → DB: 2 · DB → Pool: 1** → "Review" opens the Preview.
 
 Reuses the current banner slot in `admin/page.tsx`; replaces the NEW-only "N lessons waiting."
+
+`GET /admin/sync/status` returns more than counts, for the future UI:
+```json
+{
+  "synced": false,
+  "counts": {"in_sync": 10, "pool_ahead": 2, "db_ahead": 1},
+  "last_sync_at": "2026-07-24T13:33:00Z",
+  "pool_revision": "<git short-sha or aggregate pool hash>",
+  "db_revision": "<aggregate hash of all lesson hashes, or last content-mutation time>"
+}
+```
 
 ## Module 3 — Preview
 
@@ -121,7 +144,7 @@ loop. This keeps the everyday sync path incapable of destroying data.
 
 | Method | Route | Purpose |
 |---|---|---|
-| `GET` | `/admin/sync/status` | directional badge summary `{synced, pool_ahead, db_ahead}` — cheap (hash compare) |
+| `GET` | `/admin/sync/status` | badge summary — see below |
 | `GET` | `/admin/sync/diff?scope=` | full per-artifact directional diff (Preview) |
 | `POST` | `/admin/sync/pull` | apply selected Pool→DB `{scope, selected[], status}` → Verify + History |
 | `POST` | `/admin/sync/push` | apply selected DB→Pool `{scope, selected[]}` → Verify + History |
@@ -147,8 +170,9 @@ loop. This keeps the everyday sync path incapable of destroying data.
 - **Upgrade:** `scan_pool_dir` (NEW-only, Markdown) → the hash-based JSON Diff Engine.
 - **Retire from sync:** `pool_service.import_pool` + Markdown `scan`. **Keep** `build_pool_zip` relabeled as
   "share externally".
-- **New:** `ContentItem.content_hash` column (+ backfill), `sync_runs` table, the Diff Engine service, the
-  `/admin/sync/*` routes, the Preview UI.
+- **New:** `services/content_hash.py` (shared hash), the Diff Engine service (computes hashes on demand),
+  the `sync_runs` history table (authoritative, so it *is* persisted), the `/admin/sync/*` routes, the
+  Preview UI. **No `content_hash` column** — it is derived and computed (see Module 1).
 
 ## Non-goals / out of scope
 
@@ -161,8 +185,9 @@ loop. This keeps the everyday sync path incapable of destroying data.
 
 ## Rollout slices (in this order; Notification is late by design)
 
-1. **Diff Engine** — `content_hash` column + backfill + hash-on-write; the hash-based diff; `GET /sync/status`,
-   `GET /sync/diff`. Testable in isolation.
+1. **Diff Engine** — the shared `content_hash` util (done) + a per-lesson serializer shared with the
+   exporter; the hash-based diff computing both sides on demand; `GET /sync/status`, `GET /sync/diff`.
+   Backend-only, testable in isolation. **No migration** (hashes are derived/computed).
 2. **Preview UI** — the grouped, checkboxed diff panel.
 3. **Apply** — `POST /sync/pull` + `/sync/push` (selected only) + `sync_runs` history write.
 4. **Verify** — counts → hashes → re-diff, surfaced in the apply result.
