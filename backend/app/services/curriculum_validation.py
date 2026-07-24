@@ -279,4 +279,11 @@ BLUEPRINTS = {
         ccos=["let", "const", "function"],
         prev_ref=None, capstone_name="playground",
     ),
+    # JS Path 2 — data & composition (React prerequisites). Continues playground.js.
+    "working-with-data": PathBlueprint(
+        slug="working-with-data",
+        expected_persistence_objects=set(),
+        ccos=["map", "filter", "for...of"],
+        prev_ref="Path 1", capstone_name="playground",
+    ),
 }
