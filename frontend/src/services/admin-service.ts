@@ -446,6 +446,26 @@ export interface SyncStatus {
   last_sync_at: string | null
   scopes: { scope: string; summary: SyncCounts }[]
 }
+export interface SyncCapabilities {
+  can_pull: boolean
+  can_push: boolean
+  environment: string
+}
+export interface SyncRunRow {
+  id: string
+  direction: string
+  scope: string
+  result: string
+  selected: number
+  verified: number
+  remaining: number
+  duration_ms: number | null
+  from_revision: string | null
+  to_revision: string | null
+  started_at: string | null
+  finished_at: string | null
+  actor_id: string | null
+}
 
 export const adminService = {
   // ---------------- Content pool ----------------
@@ -473,6 +493,10 @@ export const adminService = {
     apiClient.post("/admin/sync/pull", { scope, selected, status }).then((r) => r.data),
   syncPush: (scope: string, selected: string[]): Promise<Record<string, unknown>> =>
     apiClient.post("/admin/sync/push", { scope, selected }).then((r) => r.data),
+  syncCapabilities: (): Promise<SyncCapabilities> =>
+    apiClient.get("/admin/sync/capabilities").then((r) => r.data),
+  syncHistory: (limit = 20): Promise<SyncRunRow[]> =>
+    apiClient.get("/admin/sync/history", { params: { limit } }).then((r) => r.data),
 
   // ---------------- Technologies ----------------
   listTechnologies: (): Promise<Technology[]> =>

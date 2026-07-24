@@ -11,7 +11,9 @@
 
 import { useEffect, useState } from "react"
 import { GitBranch, RefreshCw, AlertTriangle } from "lucide-react"
-import { adminService, extractError, SyncStatus, SyncDiff, SyncArtifact } from "../../../services/admin-service"
+import {
+  adminService, extractError, SyncStatus, SyncDiff, SyncArtifact, SyncCapabilities, SyncRunRow,
+} from "../../../services/admin-service"
 
 const STATE_META: Record<string, { label: string; cls: string }> = {
   pool_ahead: { label: "POOL → DB", cls: "text-amber-300 border-amber-400/30 bg-amber-400/10" },
@@ -30,6 +32,8 @@ export default function SyncPanel() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [applying, setApplying] = useState(false)
   const [applyMsg, setApplyMsg] = useState<string | null>(null)
+  const [caps, setCaps] = useState<SyncCapabilities | null>(null)
+  const [history, setHistory] = useState<SyncRunRow[]>([])
 
   const load = async () => {
     setLoading(true)
@@ -42,6 +46,8 @@ export default function SyncPanel() {
       results.forEach((d) => (map[d.scope] = d))
       setDiffs(map)
       setSelected(new Set())
+      setCaps(await adminService.syncCapabilities().catch(() => null))
+      setHistory(await adminService.syncHistory().catch(() => []))
     } catch {
       setStatus(null) // best-effort; never block the page
     } finally {
@@ -106,6 +112,11 @@ export default function SyncPanel() {
         <div className="flex items-center gap-2">
           <GitBranch className="w-5 h-5 text-on-surface-variant" />
           <h3 className="font-bold text-on-surface">Canonical Content Synchronization</h3>
+          {caps && (
+            <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border border-[#3a4a40]/40 text-on-surface-variant">
+              {caps.environment}
+            </span>
+          )}
         </div>
         <button onClick={load} className="text-on-surface-variant hover:text-on-surface" title="Re-check">
           <RefreshCw className="w-4 h-4" />
@@ -205,6 +216,28 @@ export default function SyncPanel() {
             {applyMsg && <span className="text-xs text-on-surface">{applyMsg}</span>}
           </div>
         </>
+      )}
+
+      {history.length > 0 && (
+        <div className="mt-5 border-t border-[#3a4a40]/20 pt-3">
+          <p className="text-xs font-semibold text-on-surface-variant mb-2">Recent syncs</p>
+          <ul className="space-y-1">
+            {history.slice(0, 8).map((h) => (
+              <li key={h.id} className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-variant">
+                <span className={h.result === "success" ? "text-emerald-300" : "text-red-300"}>
+                  {h.result === "success" ? "✓" : "✕"}
+                </span>
+                <span className="uppercase font-semibold">{h.direction}</span>
+                <span className="font-mono">{h.scope}</span>
+                <span>
+                  {h.verified}/{h.selected} verified
+                </span>
+                {h.duration_ms != null && <span>{h.duration_ms}ms</span>}
+                {h.finished_at && <span className="opacity-60">{new Date(h.finished_at).toLocaleString()}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )
