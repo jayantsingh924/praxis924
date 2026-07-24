@@ -162,7 +162,11 @@ they drift.
 { "scope": "javascript/react",
   "summary": {"in_sync": 10, "pool_ahead": 2, "db_ahead": 0, "diverged": 0},
   "pool_revision": "<12-hex>", "db_revision": "<12-hex>",
-  "artifacts": [{"kind": "lesson", "path": "<path-slug>", "slug": "<lesson-slug>", "state": "pool_ahead"}] }
+  "artifacts": [{"kind": "lesson", "path": "<path-slug>", "slug": "<lesson-slug>", "state": "pool_ahead",
+                 "selectable": true, "recommended_action": "sync_to_db"}] }
+  // backend decides selectable + recommended_action so the frontend never re-derives them.
+  // pool_ahead -> sync_to_db (selectable) · db_ahead -> sync_to_pool (selectable)
+  // diverged   -> manual_review (NOT bulk-selectable; needs a human direction)
 
 // GET /admin/sync/status
 { "synced": false,

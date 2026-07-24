@@ -1,0 +1,179 @@
+/*
+ * Praxis924 — admin: Canonical Content Synchronization preview (CCSS Slice 2, ADR 0016).
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ *
+ * PURE RENDERER. It renders exactly what /admin/sync/status and /admin/sync/diff return —
+ * state, selectable, recommended_action — and never computes sync state itself (Developer
+ * Contract invariant 2). Local state is only presentation: the hide-in-sync toggle and the
+ * user's selection set. Apply/Verify arrive in Slice 3; the Sync button is intentionally inert.
+ */
+"use client"
+
+import { useEffect, useState } from "react"
+import { GitBranch, RefreshCw, AlertTriangle } from "lucide-react"
+import { adminService, SyncStatus, SyncDiff, SyncArtifact } from "../../../services/admin-service"
+
+const STATE_META: Record<string, { label: string; cls: string }> = {
+  pool_ahead: { label: "POOL → DB", cls: "text-amber-300 border-amber-400/30 bg-amber-400/10" },
+  db_ahead: { label: "DB → POOL", cls: "text-sky-300 border-sky-400/30 bg-sky-400/10" },
+  diverged: { label: "DIVERGED", cls: "text-red-300 border-red-400/40 bg-red-500/10" },
+}
+
+const changedCount = (s: { pool_ahead: number; db_ahead: number; diverged: number }) =>
+  s.pool_ahead + s.db_ahead + s.diverged
+
+export default function SyncPanel() {
+  const [status, setStatus] = useState<SyncStatus | null>(null)
+  const [diffs, setDiffs] = useState<Record<string, SyncDiff>>({})
+  const [loading, setLoading] = useState(true)
+  const [hideInSync, setHideInSync] = useState(true)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+
+  const load = async () => {
+    setLoading(true)
+    try {
+      const s = await adminService.syncStatus()
+      setStatus(s)
+      const changed = s.scopes.filter((sc) => changedCount(sc.summary) > 0)
+      const results = await Promise.all(changed.map((sc) => adminService.syncDiff(sc.scope)))
+      const map: Record<string, SyncDiff> = {}
+      results.forEach((d) => (map[d.scope] = d))
+      setDiffs(map)
+      setSelected(new Set())
+    } catch {
+      setStatus(null) // best-effort; never block the page
+    } finally {
+      setLoading(false)
+    }
+  }
+  useEffect(() => {
+    load()
+  }, [])
+
+  if (loading)
+    return (
+      <div className="rounded-xl border border-[#3a4a40]/30 p-5 text-sm text-on-surface-variant">
+        Checking content-pool sync status…
+      </div>
+    )
+  if (!status) return null
+
+  const c = status.counts
+  const outOfSync = !status.synced
+  const keyOf = (scope: string, a: SyncArtifact) => `${scope}::${a.path}/${a.slug}`
+  const toggle = (k: string) =>
+    setSelected((prev) => {
+      const n = new Set(prev)
+      if (n.has(k)) n.delete(k)
+      else n.add(k)
+      return n
+    })
+
+  return (
+    <div className="rounded-xl border border-[#3a4a40]/30 bg-surface p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <GitBranch className="w-5 h-5 text-on-surface-variant" />
+          <h3 className="font-bold text-on-surface">Canonical Content Synchronization</h3>
+        </div>
+        <button onClick={load} className="text-on-surface-variant hover:text-on-surface" title="Re-check">
+          <RefreshCw className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <span
+          className={`text-xs font-bold px-2.5 py-1 rounded-full border ${
+            outOfSync
+              ? "text-amber-300 border-amber-400/40 bg-amber-400/10"
+              : "text-emerald-300 border-emerald-400/40 bg-emerald-400/10"
+          }`}
+        >
+          {outOfSync ? "🟡 Out of Sync" : "🟢 Synced"}
+        </span>
+        <span className="text-xs text-on-surface-variant">
+          Pool → DB: <b className="text-on-surface">{c.pool_ahead}</b>
+        </span>
+        <span className="text-xs text-on-surface-variant">
+          DB → Pool: <b className="text-on-surface">{c.db_ahead}</b>
+        </span>
+        {c.diverged > 0 && (
+          <span className="text-xs text-red-300">
+            Diverged: <b>{c.diverged}</b>
+          </span>
+        )}
+        <span className="text-xs text-on-surface-variant">
+          In Sync: <b className="text-on-surface">{c.in_sync}</b>
+        </span>
+      </div>
+
+      {outOfSync && (
+        <>
+          <label className="mt-3 flex items-center gap-2 text-xs text-on-surface-variant cursor-pointer select-none w-fit">
+            <input type="checkbox" checked={hideInSync} onChange={(e) => setHideInSync(e.target.checked)} />
+            Hide in-sync
+          </label>
+
+          <div className="mt-3 space-y-4">
+            {status.scopes.map((sc) => {
+              const changed = changedCount(sc.summary)
+              if (hideInSync && changed === 0) return null
+              const d = diffs[sc.scope]
+              return (
+                <div key={sc.scope}>
+                  <p className="text-xs font-mono text-on-surface-variant mb-1">{sc.scope}</p>
+                  {!d || d.artifacts.length === 0 ? (
+                    <p className="text-xs text-emerald-300/70 pl-2">in sync</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {d.artifacts.map((a) => {
+                        const k = keyOf(sc.scope, a)
+                        const m = STATE_META[a.state]
+                        return (
+                          <li key={k} className="flex items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              disabled={!a.selectable}
+                              checked={selected.has(k)}
+                              onChange={() => toggle(k)}
+                              className="disabled:opacity-30"
+                              title={a.selectable ? a.recommended_action : "manual review required"}
+                            />
+                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${m.cls}`}>
+                              {m.label}
+                            </span>
+                            <span className="text-on-surface font-mono text-xs truncate">
+                              {a.path}/{a.slug}
+                            </span>
+                            {a.state === "diverged" && (
+                              <span className="inline-flex items-center gap-1 text-[10px] text-red-300 shrink-0">
+                                <AlertTriangle className="w-3 h-3" /> manual review
+                              </span>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              disabled
+              title="Apply lands in Slice 3"
+              className="px-3 py-1.5 rounded-lg bg-primary/30 text-on-surface text-sm font-semibold opacity-50 cursor-not-allowed"
+            >
+              Sync Selected ({selected.size})
+            </button>
+            <span className="text-[11px] text-on-surface-variant">
+              Preview only — Apply / Verify arrive in Slice 3.
+            </span>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

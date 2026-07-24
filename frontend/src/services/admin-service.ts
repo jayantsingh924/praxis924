@@ -421,6 +421,32 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   summary: "Summary",
 }
 
+// ---- CCSS — Canonical Content Synchronization (ADR 0016). The backend decides every field
+// (state, selectable, recommended_action); the frontend renders them verbatim, never re-derives. ----
+export type SyncState = "in_sync" | "pool_ahead" | "db_ahead" | "diverged"
+export interface SyncCounts { in_sync: number; pool_ahead: number; db_ahead: number; diverged: number }
+export interface SyncArtifact {
+  kind: string
+  path: string
+  slug: string
+  state: SyncState
+  selectable: boolean
+  recommended_action: "sync_to_db" | "sync_to_pool" | "manual_review"
+}
+export interface SyncDiff {
+  scope: string
+  summary: SyncCounts
+  pool_revision: string
+  db_revision: string
+  artifacts: SyncArtifact[]
+}
+export interface SyncStatus {
+  synced: boolean
+  counts: SyncCounts
+  last_sync_at: string | null
+  scopes: { scope: string; summary: SyncCounts }[]
+}
+
 export const adminService = {
   // ---------------- Content pool ----------------
   exportPool: (): Promise<Blob> =>
@@ -436,6 +462,11 @@ export const adminService = {
     apiClient.get("/admin/pool/scan").then((r) => r.data),
   importPoolDir: (): Promise<Record<string, number>> =>
     apiClient.post("/admin/pool/import-dir").then((r) => r.data),
+  // CCSS read-only (Slice 1 backend): directional status badge + per-scope diff.
+  syncStatus: (): Promise<SyncStatus> =>
+    apiClient.get("/admin/sync/status").then((r) => r.data),
+  syncDiff: (scope: string): Promise<SyncDiff> =>
+    apiClient.get("/admin/sync/diff", { params: { scope } }).then((r) => r.data),
 
   // ---------------- Technologies ----------------
   listTechnologies: (): Promise<Technology[]> =>

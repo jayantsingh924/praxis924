@@ -83,6 +83,16 @@ def _db_hashes(db, tech: str, dom: str) -> dict:
     return out
 
 
+# Backend decides the action + selectability for every state so no client re-derives them
+# (Developer Contract invariant 2). pool_ahead -> pull to DB; db_ahead -> push to pool;
+# diverged -> both sides changed, needs a human direction, so not bulk-selectable in v1.
+_STATE_POLICY = {
+    "pool_ahead": {"recommended_action": "sync_to_db", "selectable": True},
+    "db_ahead": {"recommended_action": "sync_to_pool", "selectable": True},
+    "diverged": {"recommended_action": "manual_review", "selectable": False},
+}
+
+
 def _revision(hashes: dict) -> str:
     """A cheap aggregate revision of a set of per-lesson hashes (order-independent)."""
     blob = "".join(h for _k, h in sorted(hashes.items()))
@@ -108,7 +118,8 @@ def diff_scope(db, tech: str, dom: str, pool_dir: str | None = None) -> dict:
             state = "db_ahead"
         counts[state] += 1
         if state != "in_sync":
-            artifacts.append({"kind": "lesson", "path": key[0], "slug": key[1], "state": state})
+            artifacts.append({"kind": "lesson", "path": key[0], "slug": key[1], "state": state,
+                              **_STATE_POLICY[state]})
     return {
         "scope": f"{tech}/{dom}",
         "summary": counts,

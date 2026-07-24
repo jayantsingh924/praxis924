@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, ChevronRight, Boxes, Download, Upload, Inbox, Sparkles, Edit, Trash2, X, GitBranch } from "lucide-react"
 import { defaultDomainId } from "./_components/DomainPicker"
+import SyncPanel from "./_components/SyncPanel"
 import { adminService, extractError, Technology, PoolScan, TaxonomyClassifyResult } from "../../services/admin-service"
 
 export default function AdminTechnologiesPage() {
@@ -248,6 +249,11 @@ export default function AdminTechnologiesPage() {
             <Download className="w-4 h-4" /> {exporting ? "Exporting…" : "Export pool"}
           </button>
         </div>
+      </div>
+
+      {/* CCSS — Canonical Content Synchronization (ADR 0016), read-only preview */}
+      <div className="mb-4">
+        <SyncPanel />
       </div>
 
       {scan && scan.total_new > 0 && (

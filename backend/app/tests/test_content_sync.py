@@ -123,18 +123,40 @@ def test_diverged(db_session, tmp_path):
 
 
 def test_response_schema_is_frozen(db_session, tmp_path):
-    """Freezes the API contract (ADR 0016). If these shapes change, this test fails on purpose."""
+    """Freezes the API contract (ADR 0016). If these shapes change, this test fails on purpose.
+    Every artifact carries the backend-decided `selectable` + `recommended_action` so the frontend
+    never re-derives them (Developer Contract invariant 2)."""
     fw = _seed(db_session)
     _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])
+    _add_lesson(db_session, fw, "l9", 9)            # one db_ahead artifact to inspect
+    db_session.commit()
 
     diff = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
     assert set(diff) == {"scope", "summary", "pool_revision", "db_revision", "artifacts"}
     assert set(diff["summary"]) == {"in_sync", "pool_ahead", "db_ahead", "diverged"}
     assert diff["scope"] == f"{TECH}/{DOM}"
-    assert isinstance(diff["artifacts"], list)
+    assert diff["artifacts"], "expected an artifact for the db_ahead lesson"
+    art = diff["artifacts"][0]
+    assert set(art) == {"kind", "path", "slug", "state", "selectable", "recommended_action"}
+    assert art["state"] == "db_ahead"
+    assert art["recommended_action"] == "sync_to_pool" and art["selectable"] is True
 
     status = content_sync.status(db_session, pool_dir=str(tmp_path))
     assert set(status) == {"synced", "counts", "last_sync_at", "scopes"}
     assert set(status["counts"]) == {"in_sync", "pool_ahead", "db_ahead", "diverged"}
-    assert status["synced"] is True
+    assert isinstance(status["synced"], bool)
     assert status["scopes"] and set(status["scopes"][0]) == {"scope", "summary"}
+
+
+def test_diverged_is_not_bulk_selectable(db_session, tmp_path):
+    """Diverged needs a human direction (invariant): not selectable, action = manual_review."""
+    fw = _seed(db_session)
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])
+    l1 = db_session.query(ContentItem).filter(
+        ContentItem.slug == "l1", ContentItem.framework_id == fw.id).first()
+    sec = db_session.query(LessonSection).filter(LessonSection.lesson_id == l1.id).first()
+    sec.content = "EDITED"
+    db_session.commit()
+    d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
+    art = next(a for a in d["artifacts"] if a["state"] == "diverged")
+    assert art["selectable"] is False and art["recommended_action"] == "manual_review"
