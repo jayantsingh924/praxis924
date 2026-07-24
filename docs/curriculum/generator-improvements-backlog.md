@@ -224,6 +224,29 @@ isolation (the existing ProfileCard/StatsCard tree isn't re-drawn until L6) — 
 the same focused-example class as JS Path 1's fresh examples, so logged for consistency with the
 freeze rule rather than patched. Engine: **0 gate / 0 warn / 1 advisory / PASS.**
 
+## FastAPI Path 6 — "Relationships & Ownership" — FROZEN (2026-07-24)
+
+Per-user task ownership — the `user_id` FK deferred from Path 5. Invariant-first blueprint (owner-scoping
+enforced at the query layer, cross-user access → 404, owner resolved from `get_current_user`, never a
+client body). Extends the secured Task API from Path 5; same endpoints, now owner-scoped.
+
+Self-review (invariant checks read, not just counted):
+- **Invariants honored.** L1 `user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'),
+  nullable=False)`; L2 relationship BOTH directions (`User.tasks` ↔ `Task.owner`, `back_populates`); L3/L4
+  scope at the **query layer** (`.filter(Task.user_id == current_user.id)` on reads AND on update/delete),
+  not just the route; L4 create sets `user_id=current_user.id` from the token; cross-user access returns
+  **404 not 403** (403 count = 0). L5 Alembic migration uses `op.create_foreign_key(..., ondelete='CASCADE')`.
+- **Zero scope leaks:** no RBAC/roles/permissions, admin override, sharing/teams, refresh tokens, async, or
+  soft-delete anywhere.
+
+**Two patches (both real defects):** a **GATE** — L3's `main_explanation` had `def get_tasks(self, db,
+skip=0, limit=10, current_user)` (a non-default param after defaults → SyntaxError); reordered to match the
+already-correct `practical_explanation` version. And **Invariant 1** — the *model* FK `ForeignKey('users.id')`
+omitted `ondelete='CASCADE'` in 6 places (L1/L2/L3/L6) while the prose and the L5 migration had CASCADE;
+added it so the model matches the migration (repo rule: declare DB behaviour on the model, not only the
+migration). Engine: **0 gate / 0 warn / 2 advisory / PASS.** First path built end-to-end under the stabilized
+Lead workflow with an owner-drafted-then-approved blueprint.
+
 ### Three experiments, one result: the methodology never needed a redesign
 
 FastAPI (backend ecosystem) · ASP.NET (second, substantially different backend) · JavaScript
