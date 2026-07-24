@@ -78,6 +78,45 @@ book. That is content authoring, NOT an engine defect: do **not** tweak the gene
 validator, or engine to chase these. Domain technical review is a mandatory, permanent step in the
 per-path workflow (Lesson 1 → review → generate rest → domain review → hand-patch → freeze → next path).
 
+## FastAPI Path 3 — "Persistence with PostgreSQL & SQLAlchemy" — FROZEN (2026-07-24)
+
+6 lessons, 24 sections, 60 exercises. Blueprint: replace the Path 2 in-memory store with PostgreSQL
+via SQLAlchemy, **keeping the public REST API byte-for-byte unchanged**. Sections 5–9; deterministic
+gate 0 flagged; 0 Python-syntax errors across all code blocks; 60 exercises / 0 orphan attempts.
+
+**Path 3 produced a new, higher-order lesson: a structural miss is a BLUEPRINT failure, not a
+generator failure — and the fix is regenerate, not hand-patch.**
+
+- **v1 (regenerated, not patched):** the first draft "taught SQLAlchemy" instead of evolving the app —
+  POST took query params instead of the Pydantic JSON body, the Task schema drifted across lessons
+  (`completed` dropped in 5 of 6), DI was used despite being excluded, 404 handling was lost. That is
+  ~50% rewrite territory, so per the freeze rule below it was **rejected for hand-patch**. Root cause
+  was the blueprint, not the engine: "replace storage" lived only in narrative.
+- **The blueprint was strengthened into four NON-NEGOTIABLE invariants** (in the seed capstone):
+  (1) the public REST API stays byte-for-byte compatible with Path 2; (2) only the storage/repository
+  layer may change; (3) the canonical Task is exactly `{id, title, description, completed}` and never
+  drifts; (4) each lesson extends, never replaces. DI was relaxed to allow **only** `Depends(get_db)`.
+- **v2 (regenerated) hit the north star** — same routes/methods/JSON bodies/response_model/status
+  codes, canonical Task intact, correct `Depends(get_db)`, repository replaces the memory list. The
+  query-param regression and schema drift were both gone.
+- **Then ~7 framework-specific polish items were hand-patched** (`patch_fastapi_path3`, update-only):
+  SQLAlchemy model used as a Pydantic request/response schema → separate `TaskCreate`/`TaskUpdate`/
+  `TaskResponse`; a second accidental `declarative_base` Base → reuse one; deprecated
+  `sqlalchemy.ext.declarative` import → `sqlalchemy.orm`; `psycopg2` → `psycopg2-binary`; a PUT-wording
+  nit; an invalid `# Your logic here` placeholder in a summary.
+
+### Freeze rule (proven by Paths 2 & 3)
+
+> If the blueprint and the four invariants are respected AND the structural architecture is correct,
+> the remaining framework-specific issues MUST be hand-patchable. If freezing would require rewriting
+> ~40–50% of the code, **reject the freeze and regenerate with a corrected blueprint** — do not hand-patch
+> a structural failure.
+
+Two review PHASES, not one: **structural review** (blueprint + invariants + architecture) gates
+generate-vs-regenerate; **domain review** (framework correctness) drives the hand-patch. Path 2 passed
+structural review and needed only domain patches; Path 3 v1 FAILED structural review → regenerate;
+Path 3 v2 passed → domain patches → freeze.
+
 ## Deferred maintenance — Python Fundamentals content pool (NOT a Path 2 blocker)
 
 Running the validators over the canonical pool (`content_pool/python/fundamentals/`) surfaced
