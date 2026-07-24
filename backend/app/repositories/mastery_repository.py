@@ -21,6 +21,7 @@ from app.models.learner_state import LearnerSkillState
 from app.models.progress import ExerciseAttempt
 from app.models.content import Exercise
 from app.services import mastery_service as ms
+from app.services import assertion_service as asrt
 
 # The mastery POLICY identity (which params apply to which item type). Distinct from the
 # algorithm identity (mastery_service.ENGINE_VERSION). Bump ⇒ recompute-by-replay (D11).
@@ -76,7 +77,43 @@ def _fold(observations: List[Observation]) -> _Projection:
     return proj
 
 
+@dataclass
+class StateView:
+    """The derived, read-only view of a learner's state on one skill — what Diagnosis
+    (Spec 4) and the Planner (Spec 5) consume. All decay math is on-read (ADR 0019 INV-H)."""
+    skill_id: UUID
+    exists: bool
+    p_known: float
+    effective_mastery: float
+    certainty: float
+    first_try_rate: float
+    retrievability: float
+    attempts: int
+    distinct_items: int
+    state: str   # assertion_service state class
+
+
 class MasteryRepository:
+    def get_state_view(self, db: Session, user_id: UUID, skill_id: UUID, now: datetime) -> StateView:
+        """Read a learner's skill state and derive its view (effective mastery, certainty,
+        state class) at `now`. No row ⇒ an `unknown`, never-attempted view (D22 spirit)."""
+        row = (
+            db.query(LearnerSkillState)
+            .filter(LearnerSkillState.user_id == user_id, LearnerSkillState.skill_id == skill_id)
+            .first()
+        )
+        if row is None:
+            return StateView(skill_id, False, ms.P_L0, 0.0, 0.0, 0.0, 1.0, 0, 0, asrt.UNKNOWN)
+        delta = _delta_days(row.last_practiced_at, now)
+        r = ms.retrievability(row.half_life_days, delta)
+        eff = row.p_known * r
+        ftr = (row.first_try_correct / row.attempts) if row.attempts else 0.0
+        cert = ms.certainty(row.attempts, row.half_life_days, delta)
+        state = asrt.classify_state(
+            effective_mastery=eff, first_try_rate=ftr, attempts=row.attempts, certainty=cert,
+        )
+        return StateView(skill_id, True, row.p_known, eff, cert, ftr, r, row.attempts, row.distinct_items, state)
+
     def apply_attempt_evidence(
         self, db: Session, *, user_id: UUID, skill_id: UUID, correct: bool, at: datetime,
         is_challenge: bool = False, is_first_attempt_on_item: bool = False,
