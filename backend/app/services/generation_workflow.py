@@ -29,6 +29,7 @@ from app.services.content_generation import (
     _parse_exclusions,
 )
 from app.services.exercise_planner import exercise_planner
+from app.services.exercise_validators import is_clean_exercise_item, validate_exercise_item
 from app.services.exercise_revisions import get_or_create_revision
 from app.services.presentation_order import allocate_presentation_order
 from app.services.lesson_review import compute_review
@@ -171,7 +172,7 @@ def _gen_exercises_step(
 
 
 def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, lesson_content: str,
-                        asked: list) -> dict | None:
+                        asked: list, accepted: list | None = None) -> dict | None:
     """Generate ONE valid item for a slot, retrying invalid output.
 
     A slot occasionally yields an item whose answer is not among its options (an
@@ -179,9 +180,16 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
     lands with 8/10 exercises. Each failed attempt's question is appended to `asked`,
     which both steers the retry to something different AND changes the prompt so the
     Redis response cache does not simply hand back the same invalid item. Returns the
-    valid item, or None if every attempt failed (the slot is then genuinely left empty)."""
+    valid item, or None if every attempt failed (the slot is then genuinely left empty).
+
+    Two gates, both deterministic and free:
+      * `is_valid_exercise_item` — answerable at all (blank answer / answer not an option).
+      * `is_clean_exercise_item` — no duplicate or equivalent options, no unparseable
+        code options, and not a reworded duplicate of an item already kept (backlog B6).
+    Exact-string dedup alone was not enough: the model reliably rephrases the same
+    question across slots that share an objective, which reads as a distinct string."""
     kind = slot["kind"]
-    seen = {a.strip().lower() for a in asked}
+    accepted = accepted if accepted is not None else []
     for attempt in range(_MAX_EXERCISE_ATTEMPTS):
         items = _gen_exercises_step(
             slot["kind"], slot["kind_label"], title, topic, source, 1,
@@ -189,15 +197,109 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
         )
         cand = items[0] if items else None
         q = str((cand or {}).get("question", "")).strip()
-        # Accept only a valid item whose question is not an EXACT duplicate of one already
-        # kept. Prompt-based anti-repeat reduces dups but does not eliminate them — several
-        # slots share an objective and the model still lands on the same obvious question.
-        # Rejecting the dup and retrying is the deterministic guarantee the prompt can't give.
-        if cand and is_valid_exercise_item(kind, cand) and q.lower() not in seen:
+        if cand:
+            # Carry the slot's objective so duplicate detection can use the
+            # same-answer-same-objective signal, which catches rewordings that
+            # text similarity alone misses.
+            cand.setdefault("objective", slot.get("objective", ""))
+        if cand and is_valid_exercise_item(kind, cand) and is_clean_exercise_item(
+            kind, cand, against=accepted
+        ):
             return cand
+        if cand:
+            logger.info(
+                "Slot %s attempt %s rejected: %s", slot.get("slot_key"), attempt + 1,
+                "; ".join(f["note"][:120] for f in validate_exercise_item(kind, cand)) or "duplicate question",
+            )
         if q:
             asked.append(q)  # cache-bust + anti-repeat so the next attempt differs
     return None
+
+
+@DBOS.step(retries_allowed=False)
+def _audit_exercises_step(title: str, topic: str, lesson_content: str, exercises: list) -> list:
+    """One structured audit call over a lesson's exercises. Checkpointed so a
+    resumed workflow reuses the verdicts instead of paying for them twice.
+
+    Never raises: unlike section generation, a failed audit must NOT fail the
+    lesson. The exercises are already valid and answerable at this point — the
+    audit only upgrades quality, so its absence degrades to pre-B7 behaviour."""
+    try:
+        verdicts = llm_service.review_exercises(
+            title=title, topic=topic, lesson_content=lesson_content, exercises=exercises,
+        )
+    except Exception:
+        logger.exception("Exercise audit failed for '%s' (non-fatal, keeping exercises)", title)
+        return []
+    return verdicts or []
+
+
+def _review_exercises_step(slot_results: list, *, title: str, topic: str, source: str,
+                           lesson_content: str, asked: list, accepted: list) -> list:
+    """Backlog B7. Audit every generated exercise for answer correctness.
+
+    ADVISORY BY DEFAULT (backlog B10). The audit flags, explains and prioritizes —
+    it does NOT mutate content unless `EXERCISE_AUDIT_AUTOREGENERATE` is on. A
+    deterministic validator is right by construction; an LLM reviewer is right
+    only on average, and this one has been observed asserting confident falsehoods
+    about content that was correct. Acting on those verdicts would replace GOOD
+    exercises, so the authority to change content stays with the deterministic
+    gate and human review.
+
+    When mutation IS enabled, a flagged slot is regenerated ONCE. If the
+    replacement is itself unusable the ORIGINAL is kept, never dropped: an
+    audited-but-imperfect exercise beats an empty slot, and `_upsert_slot_exercise`
+    would otherwise leave the previous generation's row in place anyway."""
+    filled = [(i, slot, items[0]) for i, (slot, items) in enumerate(slot_results) if items]
+    if not filled:
+        return slot_results
+
+    verdicts = _audit_exercises_step(
+        title, topic, lesson_content, [item for _i, _slot, item in filled],
+    )
+    if not verdicts:
+        return slot_results
+
+    flagged = {v["index"]: v for v in verdicts}
+    logger.info(
+        "Exercise audit for '%s': %s of %s flagged (%s)", title, len(flagged), len(filled),
+        ", ".join(f"#{i}:{v['verdict']}" for i, v in sorted(flagged.items())),
+    )
+
+    if not settings.EXERCISE_AUDIT_AUTOREGENERATE:
+        for position, verdict in sorted(flagged.items()):
+            _slot_index, slot, _item = filled[position]
+            logger.warning(
+                "ADVISORY (no change made) — slot %s flagged %s: %s",
+                slot.get("slot_key"), verdict["verdict"], verdict["note"][:200],
+            )
+        return slot_results
+
+    results = list(slot_results)
+    for position, (slot_index, slot, original) in enumerate(filled):
+        verdict = flagged.get(position)
+        if not verdict:
+            continue
+        # Steer the retry away from the rejected question, and drop the original
+        # from the dedup corpus so its replacement isn't rejected for resembling
+        # the very item it is replacing.
+        question = str(original.get("question", "")).strip()
+        if question and question not in asked:
+            asked.append(question)
+        peers = [a for a in accepted if a is not original]
+        replacement = _gen_one_valid_slot(
+            slot, title=title, topic=topic, source=source,
+            lesson_content=lesson_content, asked=asked, accepted=peers,
+        )
+        if replacement:
+            results[slot_index] = (slot, [replacement])
+            accepted[:] = peers + [replacement]
+            logger.info("Slot %s regenerated after audit (%s): %s",
+                        slot.get("slot_key"), verdict["verdict"], verdict["note"][:120])
+        else:
+            logger.warning("Slot %s flagged %s but regeneration failed — keeping the original: %s",
+                           slot.get("slot_key"), verdict["verdict"], verdict["note"][:120])
+    return results
 
 
 @DBOS.step()
@@ -513,17 +615,27 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
             exercise_slots = _plan_exercises_step(title, lesson_content)
 
             slot_results = []
-            asked: list[str] = []  # questions already generated for this lesson (anti-repeat)
+            asked: list[str] = []   # questions already generated (anti-repeat, prompt-side)
+            accepted: list[dict] = []  # items actually kept (dedup gate, deterministic-side)
             for slot in exercise_slots:
                 item = _gen_one_valid_slot(
                     slot, title=title, topic=topic, source=source,
-                    lesson_content=lesson_content, asked=asked,
+                    lesson_content=lesson_content, asked=asked, accepted=accepted,
                 )
                 slot_results.append((slot, [item] if item else []))
                 if item:
+                    accepted.append(item)
                     q = str(item.get("question", "")).strip()
                     if q:
                         asked.append(q)
+
+            # 6. Exercise answer review (backlog B7). Sections have had a scored
+            # review loop since day one; exercises shipped ungated, so a wrong
+            # answer reached learners silently. ONE call reviews all slots.
+            slot_results = _review_exercises_step(
+                slot_results, title=title, topic=topic, source=source,
+                lesson_content=lesson_content, asked=asked, accepted=accepted,
+            )
             exercise_count = _persist_exercises_step(content_id, title, slot_results)
 
             _finish_run_step(content_id, run_id, len(sections), exercise_count)
@@ -597,6 +709,15 @@ def _fill_gaps_plan_step(content_id: str) -> dict:
             # Questions already on the lesson — seed the anti-repeat list so a partial
             # fill does not re-ask what earlier slots already cover.
             "existing_questions": [ (e.question or "").strip() for e in lesson.exercises if (e.question or "").strip() ],
+            # The same exercises as full items, for the DETERMINISTIC dedup gate.
+            # `existing_questions` only steers the prompt; without answers and
+            # objectives `is_clean_exercise_item` cannot apply the same-answer
+            # signal, and a filled gap could duplicate an exercise already present.
+            "existing_items": [
+                {"question": (e.question or "").strip(), "answer": (e.answer or "").strip(),
+                 "objective": e.objective or ""}
+                for e in lesson.exercises if (e.question or "").strip()
+            ],
             "existing_section_texts": existing_section_texts,
             # No exercise COUNT here on purpose: it was used as a starting
             # order_index, which is only a free position when a lesson's
@@ -725,13 +846,17 @@ def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) ->
         exercises_added = 0
         slot_results = []
         asked: list[str] = list(plan.get("existing_questions") or [])  # anti-repeat seed
+        # Seed the deterministic dedup gate with what the lesson ALREADY has, so a
+        # filled gap cannot re-ask a question the surviving exercises already cover.
+        accepted: list[dict] = list(plan.get("existing_items") or [])
         for slot in plan["missing_slots"]:
             item = _gen_one_valid_slot(
                 slot, title=title, topic=topic, source=source,
-                lesson_content=lesson_content, asked=asked,
+                lesson_content=lesson_content, asked=asked, accepted=accepted,
             )
             slot_results.append((slot, [item] if item else []))
             if item:
+                accepted.append(item)
                 q = str(item.get("question", "")).strip()
                 if q:
                     asked.append(q)

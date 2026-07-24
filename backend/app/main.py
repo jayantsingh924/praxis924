@@ -45,6 +45,7 @@ from app.models.engagement import (  # noqa: F401 - create_all needs these
     LessonNote, LessonLike, LessonBookmark, DiscussionComment, DiscussionReport, ContentIssueReport,
 )
 from app.models.contact import ContactMessage  # noqa: F401 - create_all needs this
+from app.models.subscription import Subscription  # noqa: F401 - create_all needs this
 from app.core.seed import seed_admin
 
 # Construct the DBOS singleton and register the durable generation workflow + its

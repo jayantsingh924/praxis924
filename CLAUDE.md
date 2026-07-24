@@ -178,6 +178,20 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 ## Core domain model
 **`Technology → Domain → Framework → ContentItem (a "lesson")`** (V2, [ADR 0011](docs/decisions/0011-content-v2-domain-hierarchy.md)).
 
+> 🧭 **Before placing/moving ANY content in the hierarchy (new framework, path, or reorg),
+> read [`docs/architecture/canonical-product-decisions.md`](docs/architecture/canonical-product-decisions.md).**
+> It is the FROZEN, top-down information architecture — do not derive or justify hierarchy from
+> the current DB state; a flat/wrong layout is an *implementation gap* → migration plan, not a
+> model change. Key frozen facts, so they are never re-pattern-matched: a **Technology is a
+> language/platform only** (Python, JavaScript, .NET) — a **library/framework is NEVER a
+> Technology**. React/Next.js/React Native are **Frameworks** under **JavaScript ▸ Frontend
+> Development**; FastAPI/ASP.NET Core under **Web Development**. The current schema has only 4
+> levels and cannot represent the 5-level model exactly — a **known gap, not a mapping to
+> invent**: today a library is *stored* in a leaf `Domain` and a path in a `Framework` row as a
+> temporary storage workaround (React is still conceptually a Framework), pending a future schema
+> change. Never invent conceptual equivalences to bridge it. Gaps tracked in
+> [`docs/plans/hierarchy-canonical-migration-plan.md`](docs/plans/hierarchy-canonical-migration-plan.md).
+
 **A Technology does NOT own Frameworks — a Domain does.** `Framework.technology_id` was
 dropped by the contract migration; a framework reaches its technology via
 `framework.domain.technology`. `FrameworkOut` still exposes `technology_id` /

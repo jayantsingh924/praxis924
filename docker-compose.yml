@@ -109,6 +109,20 @@ services:
       - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
       - VAPID_SUBJECT=${VAPID_SUBJECT:-mailto:jayantsingh924@gmail.com}
+      # Razorpay Standard Checkout spike (test-mode). Same allowlist rule as above:
+      # these MUST be here or a key in .env never reaches the backend. Inert unless
+      # both are set, and forced off in production (config.py payments_spike_enabled).
+      # The frontend needs no build arg — it reads key_id from the create-order response.
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
+      # Subscriptions (Phase 3, ships disabled). Same allowlist rule — a value in
+      # .env never reaches the backend unless it is listed here. SUBSCRIPTION_ENFORCED
+      # defaults false, so omitting all of these changes nothing.
+      - RAZORPAY_PLAN_ID_MONTHLY=${RAZORPAY_PLAN_ID_MONTHLY:-}
+      - RAZORPAY_PLAN_ID_YEARLY=${RAZORPAY_PLAN_ID_YEARLY:-}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}
+      - SUBSCRIPTION_TRIAL_DAYS=${SUBSCRIPTION_TRIAL_DAYS:-7}
+      - SUBSCRIPTION_ENFORCED=${SUBSCRIPTION_ENFORCED:-false}
     volumes:
       # Mount the repo's content pool read-only so SEED_POOL_DIR can import it
       - ./content_pool:/app/content_pool:ro

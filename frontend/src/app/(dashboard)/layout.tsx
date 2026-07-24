@@ -30,6 +30,8 @@ import { MessagesNavBadge, useUnreadCount } from "../../components/messages-nav-
 import { ProfileSidePanel } from "../../components/profile-side-panel"
 import { ChatDock } from "../../components/chat-dock"
 import { LucyLauncher } from "../../components/lucy-launcher"
+import { PaywallModal } from "../../components/paywall-modal"
+import { TrialBadge } from "../../components/trial-badge"
 
 // How often to ping the backend while a tab is visible. Kept short enough that
 // "last active" / time-spent tracking stays reasonably accurate.
@@ -315,6 +317,7 @@ export default function DashboardLayout({
                 {/* Desktop only: on a phone the bottom nav's Messages slot carries
                     the same live count, so a second copy up here is redundant.
                     (Live toasts are unaffected — they're their own surface.) */}
+                <TrialBadge />
                 <div className="hidden md:block">
                   <MessagesNavBadge />
                 </div>
@@ -413,6 +416,9 @@ export default function DashboardLayout({
       <ChatDock />
       {/* Lucy, reachable from every page. Hides itself on /chat. */}
       <LucyLauncher />
+      {/* App-wide paywall — opens on a 402 subscription_required (inert when the
+          gate is off). */}
+      <PaywallModal />
     </div>
   )
 }

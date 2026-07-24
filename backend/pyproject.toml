@@ -26,6 +26,9 @@ dependencies = [
     "pgvector>=0.3.6",
     "psycopg[binary]>=3.3.4",
     "pydantic-settings>=2.14.1",
+    # Razorpay Standard Checkout spike (services/payments_razorpay.py). Lazy-imported
+    # there so a missing install degrades to a 503 on /payments/* rather than breaking boot.
+    "razorpay>=1.4.2",
     "pywebpush>=2.0.3",
     "python-jose>=3.5.0",
     "python-multipart>=0.0.9",

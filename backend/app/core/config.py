@@ -109,6 +109,19 @@ class Settings(BaseSettings):
     # | "groq" | "nvidia" | "gemini" | "hf") for review calls so the reviewer can differ
     # from the generator. Empty (default) = use the normal failover chain.
     REVIEW_LLM_PROVIDER: str = ""
+    # Does the exercise ANSWER audit (backlog B7) get to mutate content, or only report?
+    # Default False = ADVISORY: verdicts are logged and surfaced for a human, never acted on.
+    #
+    # This default is a deliberate policy, not caution for its own sake. Deterministic
+    # validators are 100% confident by construction ("these two options are identical");
+    # an LLM reviewer is not. On the FastAPI Path 1 corpus this audit produced confident,
+    # factually wrong verdicts alongside correct ones — auto-regenerating on those would
+    # have replaced CORRECT exercises (see backlog B10). Final authority stays with the
+    # deterministic rules and human review.
+    #
+    # Flip to True only once reviewer reliability has been measured independently
+    # (precision/recall against a human-labelled set), not because the audit "looks good".
+    EXERCISE_AUDIT_AUTOREGENERATE: bool = False
 
     # ── LLM safety controls ──────────────────────────────────────────────────
     # Paid providers (OpenAI / OpenRouter) are IGNORED in production even when a key is
@@ -172,6 +185,37 @@ class Settings(BaseSettings):
     VAPID_PRIVATE_KEY: str = ""
     VAPID_SUBJECT: str = "mailto:jayantsingh924@gmail.com"
 
+    # ── Payments (Razorpay Standard Checkout — SPIKE, test-mode only) ─────────
+    # An isolated proof-of-concept for the Razorpay order + signature-verify
+    # plumbing (docs/plans/razorpay-standard-checkout-spike.md). It is deliberately
+    # NOT a product feature: it grants no entitlement and gates no content. Two
+    # guardrails make it safe to carry in the tree before beta:
+    #   1. It is INERT unless BOTH keys are set (dev-fallback pattern, like SMTP/LLM).
+    #   2. It is FORCED OFF in production (see `payments_spike_enabled`), so a stray
+    #      key in a prod .env can never expose a live pay button before Gate 3
+    #      (observability + backups) is closed.
+    # Use TEST keys only (rzp_test_...). KEY_SECRET must NEVER reach the frontend —
+    # only the create-order and verify-signature calls run server-side with it.
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+
+    # ── Subscriptions (Razorpay recurring — Phase 3, ships DISABLED) ──────────
+    # The recurring product on top of the checkout spike. Two Plans are created in
+    # the Razorpay dashboard and referenced here by id; the webhook secret verifies
+    # inbound Razorpay events. Trials are app-side (no card): a new learner gets
+    # SUBSCRIPTION_TRIAL_DAYS of access without any Razorpay subscription.
+    #
+    # SUBSCRIPTION_ENFORCED gates the whole thing and defaults OFF: with it off no
+    # learner is ever blocked and the platform behaves exactly as today. This is a
+    # Phase-3 feature (project-plan §7) that must stay disabled in production until
+    # the security/hardening gate (observability + verified backups) is closed and
+    # live-mode keys + pricing are a separate, deliberate decision.
+    RAZORPAY_PLAN_ID_MONTHLY: str = ""
+    RAZORPAY_PLAN_ID_YEARLY: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
+    SUBSCRIPTION_TRIAL_DAYS: int = 7
+    SUBSCRIPTION_ENFORCED: bool = False
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -182,6 +226,29 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.ENV.lower() in {"production", "prod"}
+
+    @property
+    def payments_spike_enabled(self) -> bool:
+        """The Razorpay spike serves only when configured AND outside production.
+        Keying availability on both means the endpoints are 503-inert in every
+        environment that hasn't opted in, and can never be enabled in prod by an
+        accidental key — the guardrail from the spike plan lives here, not in a
+        flag someone has to remember to flip off."""
+        return bool(self.RAZORPAY_KEY_ID and self.RAZORPAY_KEY_SECRET) and not self.is_production
+
+    @property
+    def subscription_billing_enabled(self) -> bool:
+        """Recurring subscriptions serve only when fully configured AND outside
+        production. Same guardrail as the spike: keys/plan-ids present + not prod,
+        so an accidental prod config can't start charging before Gate 3. Note this
+        is availability of the PAID surface — the access GATE is governed separately
+        by SUBSCRIPTION_ENFORCED so it can be toggled without touching Razorpay."""
+        return (
+            bool(self.RAZORPAY_KEY_ID and self.RAZORPAY_KEY_SECRET)
+            and bool(self.RAZORPAY_PLAN_ID_MONTHLY and self.RAZORPAY_PLAN_ID_YEARLY)
+            and bool(self.RAZORPAY_WEBHOOK_SECRET)
+            and not self.is_production
+        )
 
     @model_validator(mode="after")
     def _enforce_production_safety(self) -> "Settings":

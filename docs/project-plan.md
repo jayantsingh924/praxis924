@@ -14,13 +14,17 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-07-23
+**Last reconciled:** 2026-07-24
 
 ---
 
 ## Legend
 
-- **Checkbox:** `[ ]` not started · `[~]` in progress · `[x]` done
+- **Checkbox:** `[ ]` not started · `[~]` in progress · `[x]` done · `[🧊]` **design frozen —
+  blueprint complete, implementation deliberately deferred, NOT a blocker.** A `🧊` item needs no
+  work and blocks nothing; it exists so the design is findable when its trigger fires. Do not read
+  it as `[~]`. All `🧊` blueprints are indexed in the **Frozen Design Library**
+  ([`plans/knowledge-system.md`](plans/knowledge-system.md) §5.1).
 - **Risk:** Low (mechanical/isolated) · Medium (several modules) · High (cross-codebase / prod-data / behavioral)
 - **Beta-blocking?** Yes = must ship before opening the beta · No = can trail into/after beta
 
@@ -73,9 +77,26 @@ before Gate 4.
 
 ### Gate 0 — Content Hierarchy V2  · Risk: High · Beta-blocking: **Yes**
 Re-parent the content model onto a **Domain** layer above Framework (`Technology → Domain →
-Framework → Lesson`). In progress on `feat/content-domain-hierarchy`.
-- [~] Phase 2 — Domain repository, tree ops, schemas, `FrameworkOut` derives domain *(commits landed: `514c341`, `6c42d94`, `e654710`)*
-- [ ] Remaining phases through **Phase 5** (per backlog item 0 resume trigger)
+Framework → Lesson`). **Reconciled 2026-07-24 — the old "in progress on `feat/content-domain-hierarchy`"
+was STALE (branch merged).** Backend V2 is **DONE, merged to `main`, frozen (tag
+`v2-content-architecture`), and LIVE in prod** (Python Fundamentals runs on it).
+- [x] **Phase 1 (design) + Phase 2 (backend) — COMPLETE + code-verified 2026-07-24.** Includes the
+  CONTRACT migration (dropped `technology_id`, `domain_id` NOT NULL, CI guard), and the previously-
+  unchecked tail (2.8 analytics/roadmap joins, 2.9 domain test suites incl. R5 move-subtree, 2.10
+  `reset_content`) all confirmed present in code.
+- [~] **Phase 3 — Frontend: admin DONE, learner browse OPEN** (code-verified 2026-07-24). Admin domain
+  tree + drag-drop, breadcrumb, picker, `admin-service` all done; **learner domain browse (3.4) not done**
+  (`content-service.ts` + `/learn` have zero domain refs, no `/domains/` routes) — **deferrable while
+  Python is single-domain under `Core`**.
+- [~] **Phase 4 — RESHAPED & largely built.** The auto-`generate_domains` design was replaced by a
+  **propose-not-write curriculum planner** (`curriculum_planner.py` + `vocabulary.py` → `admin.py` API +
+  `curriculum_validators.py` → `CurriculumPlannerModal`); caller-switch done. `tasks.md` 4.1–4.4 is
+  obsolete. **The real open item = curriculum-generation _stability across technologies_** (Python done,
+  FastAPI next) — which is also Gate 2 *and* the last Mentor OS freeze condition.
+- [ ] **Phase 5 — Content pool V2** — import worked for Python Fundamentals; V2 `domain.json` format +
+  round-trip + docs **unverified this pass**.
+- **Mentor OS impact:** the schema this blocked is now frozen → Spec 1's `framework_id` skill scope is
+  **VERIFIED**; Mentor OS's remaining gate is curriculum stability + beta, not the hierarchy schema.
 - **Why first:** the Mentor Engine's event schema references this hierarchy; building anything on top of an unstable hierarchy guarantees rework. See [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md).
 - **Detail:** the `feat/content-domain-hierarchy` branch history + any OpenSpec change for it.
 
@@ -90,7 +111,19 @@ mis-file a framework as a top-level technology. This is the single most importan
 - [ ] Wire taxonomy check into the create-Technology UI (warn / nest-as-framework)
 - [ ] `generate-all` skips review by default; single-lesson generation can run it
 - **Detail / approved plan:** [`plans/ai-content-qa-and-taxonomy-check.md`](plans/ai-content-qa-and-taxonomy-check.md). Tracked as [`project-status.md` §12 Sprint 1](project-status.md).
-- **Exercise-quality note:** the MCQ planner is basic and MCQ-only; add deterministic quality checks before adding new exercise types. Measurement validity (memorized vs understood) is a hard, deferred problem — see [`backlog.md` item 0](backlog.md).
+- [x] **Deterministic exercise validators + exercise answer review (2026-07-24).** The MCQ planner
+  is still basic and MCQ-only, but exercises are no longer the one ungated stage: `services/
+  exercise_validators.py` rejects duplicate/equivalent options, unparseable-Python options and
+  near-duplicate questions at zero token cost, and `llm_service.review_exercises` audits answer
+  correctness once per lesson, regenerating flagged slots. Both run inside generation *and* in the
+  review layer. Found by the FastAPI Path 1 batch review, which caught **13 deterministic defects**
+  plus factually wrong answer keys in shipped content — sections had a scored review loop from day
+  one, exercises had none. Repair tool: `app.scripts.regenerate_flagged_slots` (update-only, never
+  deletes, preserves `slot_key` identity). Tracked in
+  [`curriculum/generator-improvements-backlog.md`](curriculum/generator-improvements-backlog.md) (B6, B7).
+- **Exercise-quality note:** measurement validity (memorized vs understood) is a hard, deferred
+  problem — see [`backlog.md` item 0](backlog.md). Seven generator-quality observations (section
+  overlap, `pip` vs `uv`, recall-heavy MCQs, …) are batched, not yet acted on, in the same backlog.
 
 ### Gate 2 — Generate the v2 curriculum  · Risk: Medium · Beta-blocking: **Yes**
 Production is an empty baseline. Generate a **high-quality Python curriculum** on the v2 hierarchy,
@@ -108,9 +141,11 @@ reviewed for quality (depends on Gate 1's review being available to trust it).
     boundary violations the planner work removed, e.g. "Introduction to Database Basics" under
     File I/O). Taxonomy is frozen: the earlier "path names are too broad" hypothesis was tested
     and **rejected** — the overlap was model capability, not curriculum design.
-  - [~] Sections layer for Python Fundamentals (IN PROGRESS). Per
+  - [x] **Sections + Exercises layers for Python Fundamentals — FROZEN (2026-07-23).** Per
     [ADR 0013](decisions/0013-coverage-principle-four-section-rubric-is-a-pinned-contract.md)
-    this is **coverage mapping, not section planning** — the 4-section rubric is pinned.
+    this was **coverage mapping, not section planning** — the 4-section rubric is pinned. The one
+    remaining `[ ]` below is a deliberately deferred quality idea, **not** unfinished work on this
+    layer — it does not hold the freeze open.
     - [x] **Machinery built and validated on the golden sample** (Function Annotations):
       exclusions are first-class (`PlannedLesson.exclusions` → `raw_content` → parsed into a hard
       directive on the DBOS generate/improve paths), a **sections-only** generation mode
@@ -364,8 +399,32 @@ no cron on the box, `BACKUP_S3_BUCKET` unset, no bucket. DB is on the single roo
 
 ### 5.14 Testing & quality gates · 🟡
 ✅ 50 backend test modules incl. contract tests (exercise identity, LLM-runnable AST ban), migration
-drift check in CI, `tsc` gate on the frontend build.
+drift check in CI, `tsc` gate on the frontend build. Playwright e2e exists (`frontend/e2e`, admin
+specs) but runs locally only.
 - [ ] Frontend has no unit/component tests; e2e doesn't run in CI (see 5.1)
+- [🧊] **E2E automation system — design frozen, not a blocker.** Full blueprint:
+  [`plans/e2e-automation-testing-system.md`](plans/e2e-automation-testing-system.md) (Playwright,
+  placeholder-mode determinism, golden-path smoke, CI gate, post-deploy + scheduled monitoring).
+  It would close "a deploy can go green while login is broken" and feed the synthetic-monitoring gap
+  in §4 — but **nothing above waits on it**; the unchecked `[ ]` items in this row are the real work.
+- [~] **Knowledge System (docs v2) — Phase 1 SHIPPED (2026-07-24); Phases 2–4 still 🧊 frozen.**
+  Blueprint: [`plans/knowledge-system.md`](plans/knowledge-system.md). **This one line covers the
+  whole set** — documentation architecture, knowledge portal, developer handbook, coverage matrix,
+  topic search index, knowledge graph, and the Frozen Design Library are all *components inside* that
+  blueprint, not separate tracked items. Navigation layer over the existing by-kind docs — **no file
+  was moved or renamed** (Phase 1 guardrail).
+  - [x] **Phase 1 — Entry & onboarding (2026-07-24).** [`README.md`](README.md) rewritten as the
+    10-section book index; new [`getting-started/`](getting-started/README.md) +
+    [Developer Handbook](getting-started/handbook.md) (clone → first PR, Day 1/2, the ten gotchas);
+    new [`where-to-look.md`](where-to-look.md) (intent→destination decision tree + lookup table) and
+    [`system-map.md`](system-map.md) (runtime components, each box annotated with its doc). All 5
+    files link-checked, 0 broken links. **Owner decision taken:** section landings are README
+    headings, not `NN-section.md` files — additive, nothing new to rot.
+  - [🧊] Phase 2 — topic hubs, knowledge graph, front-matter pass. Blocked only on the owner
+    decision "`docs/topics/*.md` per topic vs one `topic-index.md`" (blueprint §22).
+  - [🧊] Phase 3 — coverage matrix, doc templates, CI link-checker. *(A link-checker would have to
+    run in CI to be worth anything; today the check is manual.)*
+  - [🧊] Phase 4 — MkDocs Material portal. Readiness only, never a commitment.
 - [ ] No load/performance testing at all
 - [ ] No coverage floor enforced
 
@@ -393,6 +452,7 @@ deferred.** Do **not** implement until the beta gate is passed — then `/opsx:p
 
 - **Vision:** [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md)
 - **Design (development-ready):** [`plans/learner-intelligence-mentor-engine-design.md`](plans/learner-intelligence-mentor-engine-design.md)
+- **🧊 Discovery + Constitution v1.0 + Specification v1.0 — DESIGN COMPLETE (2026-07-24), parked behind the freeze:** [`plans/mentor-os-STATUS.md`](plans/mentor-os-STATUS.md) (single entry point). Constitution (D1–D49, P1–P9) + 9 locked specs (INV-1–64). Remaining before code: ADRs A–I + Phase-A Build Spec; blocker = Content Hierarchy V2 migration.
 - **Full status + locked principles + build order:** [`backlog.md` item 0](backlog.md)
 
 Phase A build order when unfrozen: **Phase 0** skill graph → **Phase 1** mastery engine (BKT × decay)
@@ -407,6 +467,17 @@ Not built yet; do **not** start these before beta. Full tables in [`project-stat
 
 - **Phase 2:** `framework_review_runs`, `learning_objectives`, `lesson_versions` (editorial history/rollback), prompt registry, `notification_preferences`, better search ranking.
 - **Phase 3 (SaaS):** `organizations`/`memberships`/`roles` (multi-tenancy), `plans`/`subscriptions`/`invoices` (billing), cohorts/assignments, recommendation + experimentation events, analytics warehouse export.
+  - [~] **Subscription billing — BUILT BEHIND A FLAG (2026-07-24), ships DISABLED.** Trial-at-registration
+    (app-side, no card) → Razorpay **Subscriptions** (monthly/yearly) → webhook-driven lifecycle → an
+    entitlement gate making curriculum subscriber-only. Implemented via OpenSpec
+    [`add-subscription-billing`](../../openspec/changes/add-subscription-billing/); backend + frontend +
+    18 passing tests. Built on the proven Razorpay checkout spike
+    ([`plans/razorpay-standard-checkout-spike.md`](plans/razorpay-standard-checkout-spike.md)).
+    **`SUBSCRIPTION_ENFORCED` defaults off and the paid surface is forced off in production**, so this
+    changes nothing until deliberately enabled. **Enablement is gated behind the beta gate + Gate 3
+    (observability + verified backups) + live-mode keys/pricing** — do NOT turn on money-handling before
+    failures are visible and the DB is backed up. Remaining before enable: create Plans in the Razorpay
+    dashboard, a test-mode subscribe→webhook→active e2e pass, and the pricing/grace-period decisions.
 
 ---
 

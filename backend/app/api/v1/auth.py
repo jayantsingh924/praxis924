@@ -72,6 +72,16 @@ def register_user(user_in: UserCreate, request: Request, db: Session = Depends(g
     user_data = user_in.model_dump()
     new_user = user_repository.create_user(db, user_in=user_data)
 
+    # Start the free trial. Best-effort: a subscription hiccup must never fail a
+    # signup (the trial is granted lazily on first entitlement check anyway if the
+    # row is missing? no — so we at least try here, and log if it can't be written).
+    try:
+        from app.services import subscription_service
+        subscription_service.start_trial(db, new_user)
+    except Exception as exc:  # pragma: no cover - never block registration
+        db.rollback()
+        logger.warning("Trial start skipped for %s: %s", new_user.id, exc)
+
     token = create_email_verify_token(new_user.id, new_user.email)
     _send_quietly(send_verification_email, new_user.email, token)
 

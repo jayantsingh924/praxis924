@@ -1,0 +1,350 @@
+# Praxis924 — deterministic (zero-token) exercise validators.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+#
+# Backlog B6. `is_valid_exercise_item` (content_generation) answers only "can this
+# be answered at all?" — a non-blank answer that matches an option. That gate
+# passes plenty of broken MCQs: two byte-identical options, four options that are
+# all invalid Python, or two options that are the same answer written two ways
+# (so the learner has no single correct choice). Those are NOT LLM problems and
+# must not be paid for with LLM calls — they are 100% machine-detectable.
+#
+# Two call sites, one module:
+#   1. generation  — `is_clean_exercise_item` gates a freshly generated item, so a
+#      dirty item is rejected and the slot RETRIES (see `_gen_one_valid_slot`).
+#   2. review      — `ExerciseQualityValidator` (lesson_validators) reports the
+#      same findings against already-persisted lessons.
+#
+# Every check is conservative by design: a false positive here burns real LLM
+# retries and can starve a slot to empty, which is worse than the flaw it catches.
+
+import ast
+import re
+
+from app.models.content import ExerciseType
+
+# Word-set (Jaccard) overlap above which two questions are the same question
+# reworded. Deliberately measured on TOKENS, not characters: character similarity
+# rates "which decorator handles GET requests?" and "…handles DELETE requests?" at
+# ~0.89 because only one short word differs — but that word is the entire point of
+# the question. Token overlap scores that pair 0.6 and leaves it alone.
+#
+# 0.8 is a high-precision setting: it catches near-verbatim rewordings only. Looser
+# rewordings are caught by the independent same-answer signal below, so this
+# threshold never has to be lowered into false-positive territory.
+QUESTION_SIMILARITY_THRESHOLD = 0.8
+
+# Filler that varies between rewordings of one question and carries no meaning.
+_QUESTION_FILLER = re.compile(
+    r"\b(in|for|your|the|a|an|of|to|is|are|would|you|use|used|using|which|what|"
+    r"following|correct|correctly|fastapi|application|app)\b"
+)
+
+# Module qualifiers differ by import style (`from uuid import UUID` vs `import uuid`),
+# so `UUID` and `uuid.UUID` are the SAME answer — an MCQ offering both has two
+# correct options. Only stripped for equivalence testing, never for display.
+#
+# DELIBERATELY NARROW, and it must stay that way: a lowercase module name followed
+# by an Uppercase name. Attribute access is NOT a qualifier — `self.year` vs `year`
+# and `self.parent_method()` vs `ChildClass.parent_method()` are exactly the
+# distinctions an OOP lesson exists to teach, and collapsing them flagged a large
+# batch of correct MCQs. That regression came from applying this to casefolded text,
+# which erased the module-vs-class-vs-self distinction the pattern depends on; it is
+# now applied BEFORE casefolding, and `_norm_equivalent` must keep that order.
+_MODULE_QUALIFIER = re.compile(r"\b[a-z_][a-z0-9_]*\.(?=[A-Z])")
+
+# 127.0.0.1 and localhost are the same host; an MCQ offering both as separate
+# choices is ambiguous, not a test of anything.
+_LOCALHOST = re.compile(r"\b(?:127\.0\.0\.1|localhost|0\.0\.0\.0)\b")
+
+# A decorator glued to a def on ONE line is how the model renders a two-line
+# snippet inside a single option string. That is a formatting artifact, not a
+# syntax error, so it is normalized apart before parsing. The `(?<!async)` guard
+# is load-bearing: without it the lookahead also matches the space INSIDE
+# "async def", splitting the keyword pair and manufacturing a syntax error.
+# `[^\S\n]+` (horizontal whitespace only) is load-bearing: with plain `\s+` this
+# also matched the newline + indentation before a NESTED def, flattening a valid
+# multi-line snippet to column 0 and manufacturing a SyntaxError. Every nested
+# function in the variable-scope lessons was condemned that way.
+_INLINE_DEF = re.compile(r"(?<=\S)(?<!async)[^\S\n]+(?=(?:async\s+)?def\s)")
+
+# Only snippets that TRY to be a complete statement are syntax-checked. A bare
+# `@app.get()` is a legitimate option even though it is not standalone Python.
+_STATEMENT_KEYWORD = re.compile(r"(?:^|\s)(?:return|def|async\s+def|yield|raise|import)\b")
+
+
+def _finding(validator: str, severity: str, area: str, note: str) -> dict:
+    """Matches `lesson_validators._finding` so both layers emit one finding shape."""
+    return {"validator": validator, "severity": severity, "area": area, "note": note}
+
+
+def _norm_option(text) -> str:
+    """Display-preserving normalization: case, whitespace, and quote style only."""
+    return re.sub(r"\s+", " ", str(text or "")).strip().strip("`").replace("'", '"').casefold()
+
+
+def _norm_equivalent(text) -> str:
+    """Aggressive normalization for 'are these two options the same answer?'.
+    Strips module qualifiers and collapses equivalent localhost spellings.
+
+    Order matters: the module-qualifier strip runs on ORIGINAL-case text, because
+    it distinguishes a module (`uuid.`) from a class (`Car.`) and from attribute
+    access (`self.`) purely by case. Casefolding first makes all three identical
+    and silently turns this into "strip any dotted prefix"."""
+    value = str(text or "")
+    # In an import statement the dotted path IS the answer — `import abc.ABC` and
+    # `import abc` are different statements (and the first is not even legal), so
+    # the qualifier strip must not touch them.
+    if not re.match(r"^\s*(?:import|from)\s", value):
+        value = _MODULE_QUALIFIER.sub("", value)
+    value = _LOCALHOST.sub("localhost", value)
+    value = _norm_option(value)
+    # Whitespace is insignificant in code (`x=1` == `x = 1`) but SIGNIFICANT in
+    # literal output — an MCQ asking what a program prints may legitimately offer
+    # 'Welcome - Alice' and 'Welcome -Alice' as distinct choices, which is exactly
+    # the precision it is testing. Only collapse runs for prose-looking options.
+    if re.search(r"[()\[\]{}=.:]", value):
+        return re.sub(r"\s+", "", value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _norm_question(text) -> str:
+    """Normalization for near-duplicate question detection: drop punctuation and
+    the filler words that differ between two phrasings of one question."""
+    value = re.sub(r"[^\w\s]", " ", str(text or "").casefold())
+    value = _QUESTION_FILLER.sub(" ", value)
+    return re.sub(r"\s+", " ", value).strip()
+
+
+_COMPOUND_HEADER = re.compile(
+    r"^\s*(?:async\s+)?(?:class|def|if|elif|else|for|while|with|try|except|finally)\b"
+)
+
+
+def _split_header(line: str) -> tuple | None:
+    """Split `class X: def f(): body` into (`class X:`, `def f(): body`).
+
+    The header ends at the first colon OUTSIDE brackets and quotes — a naive
+    search would stop at the colon in `def f(x: int):` or inside `{"a": 1}`.
+    Returns None when the line is not a compound statement with a trailing body."""
+    if not _COMPOUND_HEADER.match(line):
+        return None
+    depth, quote = 0, None
+    for i, ch in enumerate(line):
+        if quote:
+            if ch == quote and line[i - 1] != "\\":
+                quote = None
+        elif ch in "\"'":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == ":" and depth == 0:
+            head, body = line[: i + 1], line[i + 1:].strip()
+            return (head.strip(), body) if body else None
+    return None
+
+
+def _explode_one_liner(text: str) -> str:
+    """Re-indent a compound statement written on one line.
+
+    `class Cat(Animal): def speak(self): return 'Meow!'` is not valid Python as
+    written, but it is a rendering of a valid class, not a malformed one — the
+    same formatting artifact already handled for `@decorator def f():`. Exploding
+    it keeps genuinely broken bodies (`self.a = a self.b = b`, missing separator)
+    flagged while letting correctly-written-but-inlined code through."""
+    lines, indent, rest = [], 0, text.strip()
+    while True:
+        split = _split_header(rest)
+        if not split:
+            break
+        head, rest = split
+        lines.append("    " * indent + head)
+        indent += 1
+    if not lines:
+        return text
+    if rest:
+        lines.append("    " * indent + rest)
+    return "\n".join(lines)
+
+
+def _parses_as_python(snippet: str) -> bool:
+    """True when a code-ish option is plausibly valid Python.
+
+    Bare decorators (`@app.get("/x")`) are accepted by appending a stub body —
+    they are a normal way to write an option. A decorator followed by a `def` on
+    the same line is split first. What remains and still fails to parse is a
+    genuinely malformed snippet (e.g. `@app.get('/p/') return {'k': 'v'}`)."""
+    raw = str(snippet or "").strip()
+    text = _INLINE_DEF.sub("\n", raw)
+    if not text:
+        return True
+    candidates = [raw, text] if raw != text else [text]
+    # A bare signature — `def calculate_area(shape, *dimensions)` with no colon —
+    # is the normal way to quote one in prose, and several MCQs ask the learner to
+    # compare signatures. Complete it rather than calling it malformed.
+    if re.match(r"^\s*(?:async\s+)?def\s+\w+\s*\(", raw) and not raw.rstrip().endswith(":"):
+        candidates.append(f"{raw.rstrip()}:\n    pass")
+    # One-line compound statements, re-indented. Computed from the RAW snippet:
+    # `_INLINE_DEF` would already have moved the `def` in `class X: def f(): …`
+    # onto its own line at column 0, destroying the nesting this reconstructs.
+    exploded = "\n".join(_explode_one_liner(line) for line in raw.split("\n"))
+    if exploded != raw:
+        candidates.append(exploded)
+        if exploded.rstrip().endswith(":"):
+            candidates.append(f"{exploded}\n    pass")
+    # A block header with no body (`async def read_item(x: int):`) is how a
+    # signature is quoted as an option — complete it before parsing.
+    if text.rstrip().endswith(":"):
+        candidates.append(f"{text}\n    pass")
+    # A decorator with no function under it: give it one before parsing.
+    if text.lstrip().startswith("@"):
+        candidates.append(f"{text}\ndef _praxis_stub():\n    pass")
+    for candidate in candidates:
+        try:
+            ast.parse(candidate)
+            return True
+        except SyntaxError:
+            continue
+        except Exception:
+            # Anything ast raises that is not a SyntaxError (e.g. a recursion or
+            # value error on pathological input) is not evidence of bad content.
+            return True
+    return False
+
+
+def _looks_like_code(text: str) -> bool:
+    value = str(text or "")
+    return bool(_STATEMENT_KEYWORD.search(value)) and bool(re.search(r"[(){}\[\]@=]", value))
+
+
+def validate_exercise_item(kind: str, item: dict, *, label: str = "") -> list:
+    """Deterministic checks for ONE exercise. Returns finding dicts (possibly
+    empty). Assumes `is_valid_exercise_item` already passed — this layer catches
+    what answerability cannot see."""
+    findings = []
+    if not isinstance(item, dict) or kind != ExerciseType.mcq.value:
+        return findings
+
+    options = item.get("options")
+    if not isinstance(options, list):
+        return findings
+
+    where = f" ({label})" if label else ""
+    question = str(item.get("question", "") or "")[:100]
+
+    # 1. Byte-identical options — the learner literally sees the same choice twice.
+    seen: dict = {}
+    for option in options:
+        key = _norm_option(option)
+        if not key:
+            continue
+        if key in seen:
+            findings.append(_finding(
+                "exercise_options", "error", "exercises",
+                f"MCQ{where} lists the same option twice ({str(option).strip()[:60]!r}): \"{question}\"",
+            ))
+        seen.setdefault(key, option)
+
+    # 2. Distinct spellings of ONE answer — two correct choices, no right answer.
+    equivalent: dict = {}
+    for option in options:
+        key = _norm_equivalent(option)
+        if not key:
+            continue
+        first = equivalent.get(key)
+        if first is not None and _norm_option(first) != _norm_option(option):
+            findings.append(_finding(
+                "exercise_options", "error", "exercises",
+                f"MCQ{where} has two options that are the same answer written differently "
+                f"({str(first).strip()[:40]!r} / {str(option).strip()[:40]!r}) — "
+                f"there is no single correct choice: \"{question}\"",
+            ))
+        equivalent.setdefault(key, option)
+
+    # 3. The MARKED ANSWER must be parseable when it is code.
+    #
+    # Only the answer — NOT the distractors. A question like "which of these is the
+    # correct way to define a function?" is *supposed* to offer `function def(x, y):`
+    # as a wrong choice; malformed distractors are the pedagogy, not a defect.
+    # Checking every option flagged ~10 sound syntax questions in Python Fundamentals
+    # for doing exactly what they should. What is never acceptable is an answer that
+    # is not valid code, because then the MCQ has no correct choice at all — which is
+    # the defect this check was built for (`@app.get('/path/') return {'key': 'value'}`
+    # shipped as a correct answer).
+    answer = item.get("answer")
+    if _looks_like_code(answer) and not _parses_as_python(answer):
+        findings.append(_finding(
+            "exercise_options", "error", "exercises",
+            f"MCQ{where} has an answer that is not valid Python "
+            f"({str(answer).strip()[:60]!r}): \"{question}\"",
+        ))
+    return findings
+
+
+_CODE_SPAN = re.compile(r"`+([^`]+)`+")
+
+
+def _code_spans(text) -> set:
+    """Inline code literals in a question, normalized for whitespace only.
+
+    These are the PAYLOAD of a code question — `5 % 2` and `5 // 2.0` differ in
+    exactly the characters `_norm_question` strips as punctuation, leaving two
+    questions whose surviving tokens are the identical boilerplate stem. Compared
+    verbatim, they are unmistakably different questions."""
+    return {re.sub(r"\s+", " ", s).strip() for s in _CODE_SPAN.findall(str(text or ""))}
+
+
+def questions_are_duplicates(first: dict, second: dict) -> bool:
+    """True when two exercises ask the same thing. Two independent signals:
+    near-identical wording, OR the same answer for the same learning objective
+    (which catches a genuine reword the text comparison misses — e.g. "which
+    endpoint checks status?" vs "which path does the health check use?")."""
+    # Different embedded code = different question, whatever the stem says. Checked
+    # FIRST so it can veto both similarity signals: "what does `X` evaluate to?"
+    # questions share a stem by design, and a whole lesson of them looks duplicated
+    # to any text measure.
+    code1, code2 = _code_spans(first.get("question")), _code_spans(second.get("question"))
+    if code1 and code2 and code1 != code2:
+        return False
+
+    q1, q2 = _norm_question(first.get("question")), _norm_question(second.get("question"))
+    if q1 and q2:
+        if q1 == q2:
+            return True
+        t1, t2 = set(q1.split()), set(q2.split())
+        union = t1 | t2
+        if union and len(t1 & t2) / len(union) >= QUESTION_SIMILARITY_THRESHOLD:
+            return True
+
+    a1, a2 = _norm_option(first.get("answer")), _norm_option(second.get("answer"))
+    o1, o2 = _norm_question(first.get("objective")), _norm_question(second.get("objective"))
+    return bool(a1 and a1 == a2 and o1 and o1 == o2)
+
+
+def find_duplicate_questions(items: list) -> list:
+    """Pairwise duplicate scan across one lesson's exercises."""
+    findings = []
+    for i, item in enumerate(items):
+        for earlier in items[:i]:
+            if questions_are_duplicates(item, earlier):
+                findings.append(_finding(
+                    "exercise_duplicates", "error", "exercises",
+                    f"Exercise asks the same thing as an earlier one: "
+                    f"\"{str(item.get('question', ''))[:100]}\" duplicates "
+                    f"\"{str(earlier.get('question', ''))[:100]}\"",
+                ))
+                break
+    return findings
+
+
+def is_clean_exercise_item(kind: str, item: dict, *, against: list | None = None) -> bool:
+    """Generation-time accept gate: True when an item has no deterministic defect
+    and duplicates nothing already kept for this lesson. `against` is the list of
+    accepted items so far (dicts with question/answer/objective)."""
+    if validate_exercise_item(kind, item):
+        return False
+    for kept in against or []:
+        if questions_are_duplicates(item, kept):
+            return False
+    return True

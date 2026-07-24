@@ -15,6 +15,7 @@ import re
 from typing import Protocol
 
 from app.services.content_generation import SECTION_PLAN, is_valid_exercise_item
+from app.services.exercise_validators import find_duplicate_questions, validate_exercise_item
 
 # Reading-time sanity bounds (ReadingTimeValidator). A "section" here is one of
 # the four SECTION_PLAN parts; bounds are deliberately loose — this flags only
@@ -146,6 +147,39 @@ class ExerciseAnswerValidator:
         return findings
 
 
+class ExerciseQualityValidator:
+    """Backlog B6 — defects `ExerciseAnswerValidator` cannot see, because an
+    exercise can be perfectly *answerable* and still be broken: two identical
+    options, two options that are one answer written two ways, options that are
+    not parseable Python, or a question already asked earlier in the lesson."""
+
+    name = "exercise_quality"
+
+    def __call__(self, lesson) -> list:
+        findings = []
+        items = []
+        for ex in getattr(lesson, "exercises", []) or []:
+            kind = getattr(getattr(ex, "exercise_type", ""), "value", getattr(ex, "exercise_type", ""))
+            options = getattr(ex, "options", None)
+            if isinstance(options, str):
+                try:
+                    options = json.loads(options)
+                except Exception:
+                    options = None
+            item = {
+                "question": getattr(ex, "question", None),
+                "answer": getattr(ex, "answer", None),
+                "options": options,
+                "objective": getattr(ex, "objective", None),
+            }
+            findings.extend(
+                validate_exercise_item(str(kind), item, label=getattr(ex, "slot_key", "") or "")
+            )
+            items.append(item)
+        findings.extend(find_duplicate_questions(items))
+        return findings
+
+
 class MarkdownStructureValidator:
     """All four SECTION_PLAN sections must exist with non-empty content (gap),
     and long sections must be scannable — sub-headings, lists, or code fences,
@@ -215,6 +249,7 @@ class ReadingTimeValidator:
 VALIDATORS: list = [
     DuplicateContentValidator(),
     ExerciseAnswerValidator(),
+    ExerciseQualityValidator(),
     MarkdownStructureValidator(),
     ReadingTimeValidator(),
 ]

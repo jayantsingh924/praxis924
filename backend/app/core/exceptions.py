@@ -32,6 +32,14 @@ class RateLimitedError(AppException):
         self.retry_after = retry_after
         super().__init__("RATE_LIMITED", message, status_code=429)
 
+class PaymentRequiredError(AppException):
+    """The learner has no active entitlement (trial expired, not subscribed). Carries
+    a distinct 402 + code so the frontend renders a PAYWALL, not a generic error or a
+    login redirect — a lapsed learner is authenticated, they just haven't paid."""
+    def __init__(self, message: str = "An active subscription is required to access this content."):
+        super().__init__("subscription_required", message, status_code=402)
+
+
 class ServiceUnavailableError(AppException):
     """A required upstream (LLM provider, code sandbox) is down or quota-exhausted.
     The operation is safe to retry — nothing was persisted."""

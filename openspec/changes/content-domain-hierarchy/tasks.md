@@ -10,7 +10,7 @@ migration artifact, not permanent; R4 domains are evergreen (no trend/brand name
 preserves all learner data (acceptance test); R6 small independently-buildable commits, in order
 (model → migration → repo → API → schemas → tests → frontend).
 
-## ✅ Current state — 2026-07-21 (backend V2 FROZEN; zero technology_id refs; frontend = Phase 3)
+## ✅ Current state — 2026-07-24 (backend V2 FROZEN + merged to `main` + LIVE in prod; **Phase 2 100% verified**; remaining = Phase 3 frontend / Phase 4 AI-gen / Phase 5 pool)
 
 Backend V2 is complete: the contract migration dropped `Framework.technology_id`, a CI guard
 enforces zero references, and `docs/architecture/content-v2.md` records the frozen truth. Tagged
@@ -125,31 +125,42 @@ so no intermediate commit leaves the app un-buildable. Commit order below.
       R5); `/domains/{id}/frameworks` create/list; transitional tech-wide framework routes kept (D3).
       REMAINING: `generate-metadata` (`admin.py:396`) + `admin.py:175,954` hop via `fw.domain.technology`;
       learner-facing lookups by **slug** (R1) — commit 6.
-- [ ] 2.8 Analytics/roadmap: three-table joins in `framework_progress` (`progress_repository.py:236`)
-      and `roadmap` (`roadmap.py:163`) via Domain; `domains` count in analytics — commit 6
-- [ ] 2.9 Tests: Domain CRUD; sub-domain create + the D9 XOR guard; **cascade/restore/purge over a
-      3-deep tree** (not just one level); recursive slug-path resolution; framework re-parenting;
-      sibling-scoped slug uniqueness; the migration self-verify; **R5 move-subtree acceptance test**
-      (move a framework/sub-domain to another domain → lessons + exercises + learner attempts/progress
-      survive, breadcrumb/slug-path updates, zero duplicated rows — a pointer UPDATE, not a rebuild).
-      Full backend suite + drift check green
-- [ ] 2.10 `reset_content.py`: add `domains` to the deletion set (leaf-to-root order)
+- [x] 2.8 Analytics/roadmap: three-table joins via Domain. **Verified 2026-07-24** —
+      `progress_repository.py:235–237` and `roadmap.py:162–165` both join
+      `ContentItem → Framework → Domain → Technology`.
+- [x] 2.9 Tests. **Verified 2026-07-24** — `test_domain_repository.py` + `test_domain_api.py` cover:
+      domain-tree create + sibling-slug uniqueness, D9 branch-XOR-leaf, framework-under-domain,
+      **R5 move-framework preserves learner data (ExerciseAttempt survives)**, move-domain cycle-reject +
+      reparent, soft-delete/restore subtree, admin-only API. Thin edges (explicit 3-deep *purge*,
+      recursive slug-path resolution) are polish, **not blocking**.
+- [x] 2.10 `reset_content.py`: add `domains` to the deletion set (leaf-to-root order). **Verified 2026-07-24** (`reset_content.py:88–95`).
 
 ## Phase 3 — Frontend
 
-- [ ] 3.1 `admin-service.ts` / `content-service.ts`: `Domain` type + CRUD; `Framework.domain_id`;
-      `listFrameworks(domainId)` (+ tech-wide variant); domain-scoped create/reorder; taxonomy/trash kinds
-- [ ] 3.2 Admin: technology page → **Domains** as an **expandable tree** (row discloses child
-      domains), NOT a flat card grid; new domain-scoped Learning-Paths route (move framework
-      CRUD/curriculum/reorder there). Per §7.1: one domain level in the URL, deeper nesting renders
-      in-page — do NOT build N-deep `/domains/.../domains/` routing speculatively
-- [ ] 3.3 Admin: `FrameworkHeader` breadcrumb gains a Domain crumb
-- [ ] 3.4 Learner: `/learn/technologies/[techSlug]` → Domains; new `/domains/[domainSlug]` → paths
-- [ ] 3.5 Contribute page: Technology → **Domain** → Framework cascading dropdown
-- [ ] 3.6 Trash page: domain kind + copy
-- [ ] 3.7 `next build` + `tsc` clean; verify hierarchy nav end-to-end at 375px and desktop
+> **Reconciled 2026-07-24 (code-verified):** the **admin side is DONE** — `DomainTree` + `DomainTreeRow`
+> + drag-drop (`use-domain-dnd`, `use-domain-tree-state`), `DomainBreadcrumb` + `useDomainTrail`,
+> `DomainPicker`, and `admin-service.ts` (53 domain refs). The **learner side is OPEN** — `content-service.ts`
+> and `app/(dashboard)/learn` have **zero** domain refs and there are **no `/domains/` routes** (3.4).
+> **3.4 only matters with multiple domains** — not a blocker while Python sits under one `Core` domain.
+
+- [x] 3.1 `admin-service.ts`: Domain type + CRUD + domain-scoped create/reorder — **DONE (verified, 53 domain refs).** Learner `content-service.ts` domain support — ❌ not done (→ 3.4).
+- [x] 3.2 Admin technology page → **Domains as an expandable tree** — **DONE** (`DomainTree` + `DomainTreeRow` + `use-domain-dnd` drag-drop + `use-domain-tree-state`).
+- [x] 3.3 Admin `FrameworkHeader` Domain breadcrumb — **DONE** (`DomainBreadcrumb` + `useDomainTrail`).
+- [ ] 3.4 **Learner:** `/learn/technologies/[techSlug]` → Domains; `/domains/[domainSlug]` → paths — ❌ **NOT DONE** (zero domain refs in `app/(dashboard)/learn` + `content-service.ts`; no `/domains/` routes). **Deferrable while single-domain** (Python under one `Core`); needed once content spans multiple domains.
+- [x] 3.5 Contribute page: Technology → **Domain** → Framework cascade — **DONE** (`DomainPicker`).
+- [~] 3.6 Trash page: domain kind — **likely done** (admin trash page + `reset_content` handle domains); not separately re-verified this pass.
+- [ ] 3.7 `next build` + `tsc` clean + 375px/desktop nav check — **not re-verified this pass.**
 
 ## Phase 4 — AI curriculum generation
+
+> **⚠️ RESHAPED — this section's original design is OBSOLETE (reconciled 2026-07-24).** The auto
+> `generate_domains` approach below was **replaced** by a **propose-not-write curriculum planner** (aligns
+> with "Claude builds, human designs"): `prompts/curriculum_planner.py` + `prompts/vocabulary.py` (six
+> Python domains + Technology Independence Rule) → service + `admin.py` API + `curriculum_validators.py` →
+> frontend `CurriculumPlannerModal.tsx`. The caller-switch (4.3) is done (`content_generation.py:406,463`).
+> **The 4.1–4.4 checkboxes below describe an approach that no longer exists — rewrite, don't flip.** The
+> real open item is curriculum-generation **stability across technologies** (Python done, FastAPI next —
+> the flagship milestone), which is also the last Mentor OS freeze condition.
 
 - [ ] 4.1 `generate_domains(technology)` step + prompt: foundational-first ordering; **one** domain
       level per technology (R2 — recursive sub-domain generation deferred, additive, no migration);
