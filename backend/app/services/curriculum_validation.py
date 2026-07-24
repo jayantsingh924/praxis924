@@ -306,4 +306,12 @@ BLUEPRINTS = {
         ccos=["ProfileCard", "StatsCard", "ActionButton", "useState", "props"],
         prev_ref=None, capstone_name="ProfileCard",
     ),
+    # React Path 2 — interactivity: state, controlled forms, lifting state up. Continues the
+    # Path 1 component tree (adds ProfileForm) and pins the interaction handlers onChange/onSubmit.
+    "state-forms-and-lifting-state": PathBlueprint(
+        slug="state-forms-and-lifting-state",
+        expected_persistence_objects=set(),
+        ccos=["App", "ProfileCard", "ProfileForm", "useState", "onChange", "onSubmit"],
+        prev_ref="Path 1", capstone_name="ProfileCard",
+    ),
 }
