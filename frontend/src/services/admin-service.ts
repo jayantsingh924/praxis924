@@ -467,6 +467,12 @@ export const adminService = {
     apiClient.get("/admin/sync/status").then((r) => r.data),
   syncDiff: (scope: string): Promise<SyncDiff> =>
     apiClient.get("/admin/sync/diff", { params: { scope } }).then((r) => r.data),
+  // Slice 3A apply (selected only). Direction comes from the backend's recommended_action;
+  // the caller just dispatches. Both run mandatory inline Verify server-side.
+  syncPull: (scope: string, selected: string[], status = "draft"): Promise<Record<string, unknown>> =>
+    apiClient.post("/admin/sync/pull", { scope, selected, status }).then((r) => r.data),
+  syncPush: (scope: string, selected: string[]): Promise<Record<string, unknown>> =>
+    apiClient.post("/admin/sync/push", { scope, selected }).then((r) => r.data),
 
   // ---------------- Technologies ----------------
   listTechnologies: (): Promise<Technology[]> =>

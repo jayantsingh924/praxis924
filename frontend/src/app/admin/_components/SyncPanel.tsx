@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from "react"
 import { GitBranch, RefreshCw, AlertTriangle } from "lucide-react"
-import { adminService, SyncStatus, SyncDiff, SyncArtifact } from "../../../services/admin-service"
+import { adminService, extractError, SyncStatus, SyncDiff, SyncArtifact } from "../../../services/admin-service"
 
 const STATE_META: Record<string, { label: string; cls: string }> = {
   pool_ahead: { label: "POOL → DB", cls: "text-amber-300 border-amber-400/30 bg-amber-400/10" },
@@ -28,6 +28,8 @@ export default function SyncPanel() {
   const [loading, setLoading] = useState(true)
   const [hideInSync, setHideInSync] = useState(true)
   const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [applying, setApplying] = useState(false)
+  const [applyMsg, setApplyMsg] = useState<string | null>(null)
 
   const load = async () => {
     setLoading(true)
@@ -68,6 +70,35 @@ export default function SyncPanel() {
       else n.add(k)
       return n
     })
+
+  // Dispatch each selected item to pull or push based on the BACKEND's recommended_action.
+  // The UI decides nothing; it groups by scope + direction and calls the endpoints.
+  const apply = async () => {
+    const pull: Record<string, string[]> = {}
+    const push: Record<string, string[]> = {}
+    status!.scopes.forEach((sc) => {
+      const d = diffs[sc.scope]
+      if (!d) return
+      d.artifacts.forEach((a) => {
+        if (!selected.has(keyOf(sc.scope, a))) return
+        const bucket =
+          a.recommended_action === "sync_to_db" ? pull : a.recommended_action === "sync_to_pool" ? push : null
+        if (bucket) (bucket[sc.scope] ||= []).push(`${a.path}/${a.slug}`)
+      })
+    })
+    setApplying(true)
+    setApplyMsg(null)
+    try {
+      for (const [scope, sel] of Object.entries(pull)) await adminService.syncPull(scope, sel)
+      for (const [scope, sel] of Object.entries(push)) await adminService.syncPush(scope, sel)
+      setApplyMsg("Synced and verified ✓")
+      await load()
+    } catch (e) {
+      setApplyMsg(extractError(e, "Sync failed — verification did not pass or push is disabled here."))
+    } finally {
+      setApplying(false)
+    }
+  }
 
   return (
     <div className="rounded-xl border border-[#3a4a40]/30 bg-surface p-5">
@@ -162,15 +193,16 @@ export default function SyncPanel() {
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
-              disabled
-              title="Apply lands in Slice 3"
-              className="px-3 py-1.5 rounded-lg bg-primary/30 text-on-surface text-sm font-semibold opacity-50 cursor-not-allowed"
+              onClick={apply}
+              disabled={applying || selected.size === 0}
+              className="px-3 py-1.5 rounded-lg bg-primary text-on-surface text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Sync Selected ({selected.size})
+              {applying ? "Syncing…" : `Sync Selected (${selected.size})`}
             </button>
             <span className="text-[11px] text-on-surface-variant">
-              Preview only — Apply / Verify arrive in Slice 3.
+              Runs server-side Verify. Push (DB → Pool) is authoring-only.
             </span>
+            {applyMsg && <span className="text-xs text-on-surface">{applyMsg}</span>}
           </div>
         </>
       )}
