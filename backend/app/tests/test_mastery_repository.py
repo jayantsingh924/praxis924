@@ -18,6 +18,7 @@ from app.models.learner_state import LearnerSkillState
 from app.models.user import User, ExperienceLevel
 from app.repositories.skill_repository import skill_repository as skills
 from app.repositories.mastery_repository import mastery_repository as mastery
+from app.repositories.progress_repository import progress_repository as progress
 from app.services import mastery_service as ms
 
 
@@ -126,3 +127,31 @@ def test_only_mastery_repository_assigns_p_known():
             if assign.search(line):
                 offenders.append(f"{py.relative_to(app_root)}:{i}")
     assert not offenders, f".p_known assigned outside mastery_repository (INV-A): {offenders}"
+
+
+# --- live hook: record_attempt -> mastery -----------------------------------
+
+def test_record_attempt_updates_mastery_when_tagged(db_session):
+    fw = _framework(db_session)
+    user = _learner(db_session)
+    skill = skills.create_skill_node(db_session, framework_id=fw.id, name="Hooks", slug="hooks")
+    ex = _exercise(db_session, fw, skill.id)
+    progress.record_attempt(
+        db_session, user_id=user.id, exercise_id=ex.id, lesson_id=ex.lesson_id, is_correct=True, answer="a",
+    )
+    state = (
+        db_session.query(LearnerSkillState)
+        .filter(LearnerSkillState.user_id == user.id, LearnerSkillState.skill_id == skill.id)
+        .first()
+    )
+    assert state is not None and state.attempts == 1
+
+
+def test_record_attempt_noop_when_exercise_untagged(db_session):
+    fw = _framework(db_session)
+    user = _learner(db_session)
+    ex = _exercise(db_session, fw, None)   # skill_id NULL — untagged
+    progress.record_attempt(
+        db_session, user_id=user.id, exercise_id=ex.id, lesson_id=ex.lesson_id, is_correct=True, answer="a",
+    )
+    assert db_session.query(LearnerSkillState).count() == 0   # nothing guessed onto a node (D22/INV-F)
