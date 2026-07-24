@@ -286,4 +286,15 @@ BLUEPRINTS = {
         ccos=["map", "filter", "for...of"],
         prev_ref="Path 1", capstone_name="playground",
     ),
+    # React Path 1 — first UI-thinking course. Continuity artifact is a COMPONENT TREE, so the
+    # CCOs are the pinned component names (must persist + grow) plus React's core objects. The
+    # Python gates find nothing (JSX is not ```python) — presence + continuity are the real teeth.
+    # prev_ref is None: it is the first React path; the map()-from-JS-Path-2 bridge is verified by
+    # hand in review, not via a generic prev_ref count. ProfileCard is the recurring tree anchor.
+    "components-and-rendering": PathBlueprint(
+        slug="components-and-rendering",
+        expected_persistence_objects=set(),
+        ccos=["ProfileCard", "StatsCard", "ActionButton", "useState", "props"],
+        prev_ref=None, capstone_name="ProfileCard",
+    ),
 }
