@@ -77,9 +77,26 @@ before Gate 4.
 
 ### Gate 0 — Content Hierarchy V2  · Risk: High · Beta-blocking: **Yes**
 Re-parent the content model onto a **Domain** layer above Framework (`Technology → Domain →
-Framework → Lesson`). In progress on `feat/content-domain-hierarchy`.
-- [~] Phase 2 — Domain repository, tree ops, schemas, `FrameworkOut` derives domain *(commits landed: `514c341`, `6c42d94`, `e654710`)*
-- [ ] Remaining phases through **Phase 5** (per backlog item 0 resume trigger)
+Framework → Lesson`). **Reconciled 2026-07-24 — the old "in progress on `feat/content-domain-hierarchy`"
+was STALE (branch merged).** Backend V2 is **DONE, merged to `main`, frozen (tag
+`v2-content-architecture`), and LIVE in prod** (Python Fundamentals runs on it).
+- [x] **Phase 1 (design) + Phase 2 (backend) — COMPLETE + code-verified 2026-07-24.** Includes the
+  CONTRACT migration (dropped `technology_id`, `domain_id` NOT NULL, CI guard), and the previously-
+  unchecked tail (2.8 analytics/roadmap joins, 2.9 domain test suites incl. R5 move-subtree, 2.10
+  `reset_content`) all confirmed present in code.
+- [~] **Phase 3 — Frontend: admin DONE, learner browse OPEN** (code-verified 2026-07-24). Admin domain
+  tree + drag-drop, breadcrumb, picker, `admin-service` all done; **learner domain browse (3.4) not done**
+  (`content-service.ts` + `/learn` have zero domain refs, no `/domains/` routes) — **deferrable while
+  Python is single-domain under `Core`**.
+- [~] **Phase 4 — RESHAPED & largely built.** The auto-`generate_domains` design was replaced by a
+  **propose-not-write curriculum planner** (`curriculum_planner.py` + `vocabulary.py` → `admin.py` API +
+  `curriculum_validators.py` → `CurriculumPlannerModal`); caller-switch done. `tasks.md` 4.1–4.4 is
+  obsolete. **The real open item = curriculum-generation _stability across technologies_** (Python done,
+  FastAPI next) — which is also Gate 2 *and* the last Mentor OS freeze condition.
+- [ ] **Phase 5 — Content pool V2** — import worked for Python Fundamentals; V2 `domain.json` format +
+  round-trip + docs **unverified this pass**.
+- **Mentor OS impact:** the schema this blocked is now frozen → Spec 1's `framework_id` skill scope is
+  **VERIFIED**; Mentor OS's remaining gate is curriculum stability + beta, not the hierarchy schema.
 - **Why first:** the Mentor Engine's event schema references this hierarchy; building anything on top of an unstable hierarchy guarantees rework. See [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md).
 - **Detail:** the `feat/content-domain-hierarchy` branch history + any OpenSpec change for it.
 
@@ -435,6 +452,7 @@ deferred.** Do **not** implement until the beta gate is passed — then `/opsx:p
 
 - **Vision:** [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md)
 - **Design (development-ready):** [`plans/learner-intelligence-mentor-engine-design.md`](plans/learner-intelligence-mentor-engine-design.md)
+- **🧊 Discovery + Constitution v1.0 + Specification v1.0 — DESIGN COMPLETE (2026-07-24), parked behind the freeze:** [`plans/mentor-os-STATUS.md`](plans/mentor-os-STATUS.md) (single entry point). Constitution (D1–D49, P1–P9) + 9 locked specs (INV-1–64). Remaining before code: ADRs A–I + Phase-A Build Spec; blocker = Content Hierarchy V2 migration.
 - **Full status + locked principles + build order:** [`backlog.md` item 0](backlog.md)
 
 Phase A build order when unfrozen: **Phase 0** skill graph → **Phase 1** mastery engine (BKT × decay)
