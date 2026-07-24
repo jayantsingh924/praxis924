@@ -165,6 +165,34 @@ which L6 delivered — unlike ASP.NET's `List<string>` (a blueprint↔content co
 patched). "Could be better" ≠ "does not match". In `future-considerations.md`; promote only on
 cross-language evidence.
 
+## JavaScript Fundamentals — "Working with Data" Path 2 — FROZEN (2026-07-24)
+
+The **first path built end-to-end under the Curriculum Engineering Lead workflow** — blueprint →
+generate whole path (6 lessons) → self-review → patch → validate → freeze, with **no intermediate
+approvals**. Objective is React-prerequisite mental model: objects, arrays, `for...of`, `map`/`filter`,
+function composition. Continues `playground.js` from Path 1.
+
+Reviewed in **attack mode** against the same frozen A/B/C rubric, answering the three pinned questions:
+
+- **A. Blueprint Integrity — PASS after patch:** CCOs present (`map` 5+ lessons, `filter`, `for...of`);
+  `var` = 0 (no CCO flip). **One real blueprint violation found & patched:** L5 used `reduce()` inside a
+  `calculateAverage` helper — the blueprint *explicitly* defers `reduce`. Replaced with a `for...of` sum
+  (a path CCO; `let total` is correct — the "let only when reassigned" invariant). The React mentions
+  (L3/L4/L6) are **prose forward-references** ("useful for React components later"), aligned with the
+  North Star — not React code, not a leak.
+- **B. Continuity — PASS after patch.** (1) *playground.js continued?* — Yes: mentioned across all 6
+  lessons (19 total), assembled in L6 (the synthesis). (2) *Path 1 bridge delivered?* — **No, and this
+  was the second patch:** zero lessons referenced Path 1, yet the blueprint literally says "continue the
+  SAME playground.js from Path 1." A blueprint↔content mismatch (same class as ASP.NET `List<string>`,
+  not the JS-P1 "could be better" candidate) → patched a one-line bridge into L1. (3) *data model grows
+  richer?* — Yes (observe-only): user objects → arrays of objects → filtered/mapped derived lists.
+- **C. Educational Quality — PASS:** correct gradient (objects → arrays → iterate → transform → compose →
+  assemble); L6 is a genuine synthesis over an array of objects, the shape a React list render needs.
+
+**Two patches, both blueprint↔content mismatches** (not preference): the `reduce` exclusion and the Path 1
+bridge. Everything else handled without escalation. Engine: **0 gate / 0 warn / 2 advisory / PASS**.
+This is the first path where the Lead workflow replaced per-lesson check-ins — build first, one final report.
+
 ### Three experiments, one result: the methodology never needed a redesign
 
 FastAPI (backend ecosystem) · ASP.NET (second, substantially different backend) · JavaScript
