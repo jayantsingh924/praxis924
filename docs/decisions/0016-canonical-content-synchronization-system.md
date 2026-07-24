@@ -151,6 +151,27 @@ loop. This keeps the everyday sync path incapable of destroying data.
 | `GET` | `/admin/sync/history` | recent sync runs |
 | `GET` | `/admin/pool/export-markdown` | *(kept, relabeled)* lossy DevPedia zip — "share externally", NOT sync |
 
+### Frozen response contract (Slice 1 — additive-only from here)
+
+These shapes are **frozen**; future changes may only ADD keys, never rename/remove (so a future
+mobile admin can rely on them). `test_content_sync.test_response_schema_is_frozen` fails the build if
+they drift.
+
+```jsonc
+// GET /admin/sync/diff?scope=<tech>/<domain>
+{ "scope": "javascript/react",
+  "summary": {"in_sync": 10, "pool_ahead": 2, "db_ahead": 0, "diverged": 0},
+  "pool_revision": "<12-hex>", "db_revision": "<12-hex>",
+  "artifacts": [{"kind": "lesson", "path": "<path-slug>", "slug": "<lesson-slug>", "state": "pool_ahead"}] }
+
+// GET /admin/sync/status
+{ "synced": false,
+  "counts": {"in_sync": 10, "pool_ahead": 2, "db_ahead": 1, "diverged": 0},
+  "last_sync_at": null,                                   // Slice 3: from sync_runs
+  "scopes": [{"scope": "javascript/react", "summary": {…}}] }
+```
+`state` ∈ `in_sync | pool_ahead | db_ahead | diverged`. Only non-`in_sync` lessons appear in `artifacts`.
+
 ## State transitions
 
 ```
