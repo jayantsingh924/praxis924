@@ -15,6 +15,48 @@ revision nudges) — **without ever computing intelligence herself.**
 
 > **Lucy is the face. Mentor OS is the brain.** Every decision comes from Mentor OS; Lucy delivers it.
 
+## The moat clarification (product owner, 2026-07-25)
+
+The product moat is **not** Mentor OS alone and **not** Lucy alone:
+
+- an engine alone is **invisible** — with a basic chatbot surface the learner never perceives the
+  intelligence;
+- a personality alone is **copyable** — without the engine behind it, Lucy is a ChatGPT wrapper.
+
+**The moat is the combination:**
+
+```
+Mentor OS (intelligence) + Lucy (persistent presence) = Personal AI Mentor
+```
+
+North-star framing (the documentation-level identity of the product):
+
+> **Lucy is not a chatbot. Lucy is the visible personality of Mentor OS.**
+> **Mentor OS is the invisible intelligence behind Lucy.**
+
+The learner should continuously feel that a real mentor is accompanying their journey across the
+platform. Presence must always be **useful, never distracting**; every proactive interaction is
+justified by Mentor OS and obeys the Constitution's restraint principle (Article VII — enforced
+below as L9).
+
+**Tone contract — "Lucy notices me, never pesters me":**
+
+- ❌ guilt: *"You missed yesterday."*
+- ✅ value: *"I think a quick 15-minute revision will help today, because your SQLAlchemy retention
+  is starting to drop."*
+
+A message ships with an engine-derived reason (evidence → why → action) or it does not ship.
+
+*Reconciliation with Spec 9 INV-64 / L12 (Lucy replaceable):* no conflict — replaceability is an
+*engineering* invariant (swap the model/delivery layer, engine outputs unchanged), while this
+clarification is a *product* statement: the presence **layer** is pillar-level and product-essential,
+even though any particular implementation behind it stays swappable. Competitors can embed
+ChatGPT/Gemini; an **engine-backed, always-present, restraint-driven** mentor is the hard-to-copy part.
+
+*Roadmap candidates this framing adds* (beyond the event table below — each needs its own proposal
+before build): **Interview Readiness Test · Quarterly Benchmark** (Weekly Review and Monthly
+Assessment already map to `weekly_summary` / `monthly_report` / `assessment_due`).
+
 ## The reconciliation that governs everything: Presence vs Push
 
 The Constitution's Restraint article (D39 silence-default, D43 budget, D44 compete, P7 "the highest form
