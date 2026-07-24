@@ -260,6 +260,15 @@ BLUEPRINTS = {
               "access_token"],
         prev_ref="Path 4", capstone_name="Task",
     ),
+    # Path 6 — per-user ownership: the user_id FK deferred from Path 5. Both tables persist;
+    # the load-bearing new CCOs are the FK (user_id) and the bidirectional relationship
+    # (back_populates), on top of Path 5's auth (get_current_user).
+    "relationships-and-ownership": PathBlueprint(
+        slug="relationships-and-ownership",
+        expected_persistence_objects={"tasks", "users"},
+        ccos=["Task", "User", "user_id", "get_current_user", "TaskRepository", "back_populates"],
+        prev_ref="Path 5", capstone_name="Task",
+    ),
     # First CROSS-FRAMEWORK path (ASP.NET Core, C#). The universal checks run; the
     # Python/SQLAlchemy-specific gates find nothing (no ```python, no Alembic) — that
     # coverage gap IS the experiment. Canonical entity is TodoItem (C# reserves `Task`).
