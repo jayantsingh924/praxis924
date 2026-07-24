@@ -210,11 +210,18 @@ they drift.
 
 ## Rollout slices (in this order; Notification is late by design)
 
-1. **Diff Engine** — the shared `content_hash` util (done) + a per-lesson serializer shared with the
-   exporter; the hash-based diff computing both sides on demand; `GET /sync/status`, `GET /sync/diff`.
-   Backend-only, testable in isolation. **No migration** (hashes are derived/computed).
-2. **Preview UI** — the grouped, checkboxed diff panel.
-3. **Apply** — `POST /sync/pull` + `/sync/push` (selected only) + `sync_runs` history write.
-4. **Verify** — counts → hashes → re-diff, surfaced in the apply result.
-5. **Notification** — repoint the admin badge to `/sync/status` (directional).
-6. **Background status refresh** — keep the badge fresh without blocking page load.
+1. **Diff Engine** — ✅ DONE. shared serializer + hash-based diff computed on demand; `GET /sync/status`,
+   `GET /sync/diff`. Backend-only, tested, **no migration** (hashes derived/computed).
+2. **Preview UI** — ✅ DONE. Pure-renderer diff panel; backend supplies `selectable` + `recommended_action`.
+3A. **Apply + Verify** — `POST /sync/pull` + `/sync/push` (**selected only**). Verify (counts → hashes →
+   re-diff) runs **inline and is mandatory** (Developer Contract §8): the endpoint returns `200` (verified),
+   `409` (conflict / diverged / not converged), or `500` (verify failed), never a bare `200`. End-to-end
+   synchronization, production-ready. **NO history yet.**
+3B. **Sync History** — the `sync_runs` table + audit timeline (run id, actor, direction, started/finished,
+   duration, artifacts, verification, result) + future rollback hooks. History is **infrastructure**, kept
+   **decoupled** from the apply path (do not couple it into 3A).
+4. **Notification** — repoint the admin badge to `/sync/status` (directional).
+5. **Background status refresh** — keep the badge fresh without blocking page load.
+
+**Future (not scheduled):** dry-run applies (`POST /sync/pull?dry_run=true`) — run Apply+Verify against a
+transactional/throwaway copy and return the would-be result without committing. Valuable for enterprise deploys.

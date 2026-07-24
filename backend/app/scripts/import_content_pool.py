@@ -38,7 +38,10 @@ def _raw_content(path_name: str, lesson: dict) -> str:
     )
 
 
-def import_content_pool(db, pool_dir: str, *, status: str = "published") -> dict:
+def import_content_pool(db, pool_dir: str, *, status: str = "published", only_lessons=None) -> dict:
+    """`only_lessons` (a set of (path_slug, lesson_slug)) limits the import to those lessons —
+    the parent tech/domain/framework are still upserted, but other lessons are skipped. None =
+    import everything. Used by CCSS selective pull (ADR 0016)."""
     manifest = _load(pool_dir, "manifest.json")
     paths = _load(pool_dir, "learning-paths.json")["paths"]
     lessons_by_path = _load(pool_dir, "lessons.json")
@@ -99,6 +102,8 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published") -> dict
         db.flush()
 
         for lesson in lessons_by_path.get(p["slug"], []):
+            if only_lessons is not None and (p["slug"], lesson["slug"]) not in only_lessons:
+                continue
             # 4. Lesson (by slug within framework)
             item = db.query(ContentItem).filter(
                 ContentItem.slug == lesson["slug"], ContentItem.framework_id == fw.id

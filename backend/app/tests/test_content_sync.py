@@ -8,6 +8,8 @@
 import json
 import os
 
+import pytest
+
 from app.models.content import (
     ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework,
     GenerationStatus, LessonLevel, LessonSection, SectionType, Technology,
@@ -73,7 +75,8 @@ def _write_pool(tmp, db, fw, lesson_slugs):
     dump("manifest.json", {"schema_version": 2,
                            "technology": {"slug": TECH, "name": "T"},
                            "domain": {"slug": DOM, "name": "D", "kind": "core"}, "counts": {}})
-    dump("learning-paths.json", {"paths": [{"slug": fw.slug, "name": fw.name}]})
+    dump("learning-paths.json", {"paths": [{"slug": fw.slug, "name": fw.name,
+         "learning_level": getattr(fw.learning_level, "value", fw.learning_level)}]})
     dump("lessons.json", lessons_by_path)
     dump("sections.json", sections)
     dump("exercises.json", exercises)
@@ -160,3 +163,55 @@ def test_diverged_is_not_bulk_selectable(db_session, tmp_path):
     d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
     art = next(a for a in d["artifacts"] if a["state"] == "diverged")
     assert art["selectable"] is False and art["recommended_action"] == "manual_review"
+
+
+# ---- Slice 3A: Apply (selected only) + mandatory Verify + authoring guard ----
+
+def test_apply_pull_selected_and_verified(db_session, tmp_path):
+    fw = _seed(db_session)                                   # DB: l1, l2
+    _add_lesson(db_session, fw, "l3", 2)
+    _add_lesson(db_session, fw, "l4", 3)
+    db_session.commit()
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2", "l3", "l4"])
+    for s in ("l3", "l4"):                                   # remove from DB -> both pool_ahead
+        db_session.delete(db_session.query(ContentItem).filter(
+            ContentItem.slug == s, ContentItem.framework_id == fw.id).first())
+    db_session.commit()
+
+    res = content_sync.apply_pull(db_session, f"{TECH}/{DOM}", [f"{PATH}/l3"], pool_dir=str(tmp_path))
+    assert res["ok"] and res["verification"]["ok"] and res["verification"]["converged"] == 1
+    assert db_session.query(ContentItem).filter(       # l3 pulled into the DB
+        ContentItem.slug == "l3", ContentItem.framework_id == fw.id).first() is not None
+    d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
+    assert not any(a["slug"] == "l3" for a in d["artifacts"])                  # l3 now in_sync
+    assert any(a["slug"] == "l4" and a["state"] == "pool_ahead" for a in d["artifacts"])  # l4 untouched
+
+
+def test_apply_push_selected_merges_only_selection(db_session, tmp_path):
+    fw = _seed(db_session)
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])  # pool in sync with l1, l2
+    _add_lesson(db_session, fw, "l5", 5)                      # DB-only -> db_ahead
+    _add_lesson(db_session, fw, "l6", 6)                      # DB-only -> db_ahead
+    db_session.commit()
+
+    res = content_sync.apply_push(db_session, f"{TECH}/{DOM}", [f"{PATH}/l5"], pool_dir=str(tmp_path))
+    assert res["ok"] and res["verification"]["ok"]
+    assert "lessons.json" in res["files_changed"]
+    d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
+    assert not any(a["slug"] == "l5" for a in d["artifacts"])                  # l5 pushed -> in_sync
+    assert any(a["slug"] == "l6" and a["state"] == "db_ahead" for a in d["artifacts"])   # l6 untouched
+
+
+def test_authoring_env_defaults_false():
+    from app.core.config import settings
+    assert settings.CONTENT_AUTHORING_ENV is False   # governance-safe default (Contract §9)
+
+
+def test_push_forbidden_in_production(db_session, monkeypatch):
+    from fastapi import HTTPException
+    from app.api.v1 import admin
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "CONTENT_AUTHORING_ENV", False, raising=False)
+    with pytest.raises(HTTPException) as ei:
+        admin.sync_push({"scope": f"{TECH}/{DOM}"}, db=db_session, _=None)
+    assert ei.value.status_code == 403

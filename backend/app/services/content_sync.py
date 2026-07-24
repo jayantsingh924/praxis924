@@ -143,6 +143,115 @@ def status(db, pool_dir: str | None = None) -> dict:
     return {
         "synced": synced,
         "counts": total,
-        "last_sync_at": None,   # Slice 3: sourced from the sync_runs history table
+        "last_sync_at": None,   # Slice 3B: sourced from the sync_runs history table
         "scopes": scopes,
     }
+
+
+# ---- Slice 3A: Apply (selected only) + mandatory inline Verify (ADR 0016, Contract §8/§9) ----
+
+def _parse_selected(selected) -> set:
+    """Accept [{"path","slug"}] or ["path/slug"] and return {(path_slug, lesson_slug)}."""
+    out = set()
+    for s in selected or []:
+        if isinstance(s, dict) and s.get("path") and s.get("slug"):
+            out.add((s["path"], s["slug"]))
+        elif isinstance(s, str) and "/" in s:
+            p, ls = s.split("/", 1)
+            out.add((p, ls))
+    return out
+
+
+def verify_scope(db, tech: str, dom: str, keys: set, pool_dir: str) -> dict:
+    """Re-diff after an apply; every applied lesson must now be `in_sync` (Contract §8).
+    The re-diff recomputes both hashes, so it is the counts+hashes+re-diff check in one."""
+    d = diff_scope(db, tech, dom, pool_dir)
+    unresolved = {(a["path"], a["slug"]) for a in d["artifacts"]}
+    not_converged = sorted(f"{p}/{ls}" for (p, ls) in keys if (p, ls) in unresolved)
+    return {"selected": len(keys), "converged": len(keys) - len(not_converged),
+            "not_converged": not_converged, "ok": not not_converged}
+
+
+def apply_pull(db, scope: str, selected, *, status: str = "draft", pool_dir: str | None = None) -> dict:
+    """Sync Pool → DB for the SELECTED lessons only, then verify. Allowed in any environment."""
+    from app.scripts.import_content_pool import import_content_pool
+    pool_dir = pool_dir or default_pool_dir()
+    tech, dom = scope.split("/", 1)
+    keys = _parse_selected(selected)
+    import_content_pool(db, os.path.join(pool_dir, tech, dom), status=status, only_lessons=keys)
+    verification = verify_scope(db, tech, dom, keys, pool_dir)
+    return {"direction": "pull", "scope": scope, "applied": len(keys),
+            "verification": verification, "ok": verification["ok"]}
+
+
+def apply_push(db, scope: str, selected, *, pool_dir: str | None = None) -> dict:
+    """Sync DB → Pool (local canonical files) for the SELECTED lessons only, then verify. AUTHORING
+    ONLY — the endpoint gates on CONTENT_AUTHORING_ENV (Contract §9). Writes files; never runs git."""
+    pool_dir = pool_dir or default_pool_dir()
+    tech, dom = scope.split("/", 1)
+    keys = _parse_selected(selected)
+    files = _merge_into_pool(db, tech, dom, keys, pool_dir)
+    verification = verify_scope(db, tech, dom, keys, pool_dir)
+    return {"direction": "push", "scope": scope, "files_changed": files,
+            "verification": verification, "ok": verification["ok"]}
+
+
+def _merge_into_pool(db, tech: str, dom: str, keys: set, pool_dir: str) -> list:
+    """Update ONLY the selected lessons in the scope's pool JSON (v2), from the DB serialization,
+    leaving every other lesson untouched. Recomputes counts. Returns the filenames written."""
+    base = os.path.join(pool_dir, tech, dom)
+    os.makedirs(base, exist_ok=True)
+
+    def load(name, default):
+        p = os.path.join(base, name)
+        return json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else default
+
+    manifest = load("manifest.json", {"schema_version": 2})
+    paths_doc = load("learning-paths.json", {"paths": []})
+    lessons = load("lessons.json", {})
+    sections = load("sections.json", {})
+    exercises = load("exercises.json", {})
+
+    t = db.query(Technology).filter(Technology.slug == tech, Technology.deleted_at.is_(None)).first()
+    d = db.query(Domain).filter(
+        Domain.slug == dom, Domain.technology_id == t.id, Domain.deleted_at.is_(None)).first()
+    known_paths = {p["slug"] for p in paths_doc["paths"]}
+
+    for (path_slug, lesson_slug) in keys:
+        fw = db.query(Framework).filter(Framework.domain_id == d.id, Framework.slug == path_slug).first()
+        lesson = db.query(ContentItem).filter(
+            ContentItem.framework_id == fw.id, ContentItem.slug == lesson_slug).first()
+        ld, secs, exs = serialize_db_lesson(db, lesson)
+        if path_slug not in known_paths:
+            paths_doc["paths"].append({
+                "slug": fw.slug, "name": fw.name, "description": fw.description or "",
+                "learning_outcome": fw.learning_outcome or "",
+                "learning_level": getattr(fw.learning_level, "value", fw.learning_level),
+                "difficulty": fw.difficulty, "path_type": fw.path_type,
+                "estimated_duration": fw.estimated_duration, "order_index": fw.order_index,
+                "display_order": fw.display_order, "icon": fw.icon})
+            known_paths.add(path_slug)
+        merged = [x for x in lessons.get(path_slug, []) if x["slug"] != lesson_slug]
+        merged.append(ld)
+        lessons[path_slug] = sorted(merged, key=lambda x: x.get("order_index", 0))
+        sections.setdefault(path_slug, {})[lesson_slug] = secs
+        exercises.setdefault(path_slug, {})[lesson_slug] = exs
+
+    manifest.update({
+        "schema_version": 2,
+        "technology": {"slug": t.slug, "name": t.name, "description": t.description or "", "icon": t.icon},
+        "domain": {"slug": d.slug, "name": d.name, "kind": getattr(d.kind, "value", d.kind),
+                   "description": d.description or ""},
+    })
+    manifest["counts"] = {
+        "paths": len(paths_doc["paths"]),
+        "lessons": sum(len(v) for v in lessons.values()),
+        "sections": sum(len(v) for path in sections.values() for v in path.values()),
+        "exercises": sum(len(v) for path in exercises.values() for v in path.values()),
+    }
+    out = {"manifest.json": manifest, "learning-paths.json": paths_doc, "lessons.json": lessons,
+           "sections.json": sections, "exercises.json": exercises}
+    for name, data in out.items():
+        with open(os.path.join(base, name), "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=2, ensure_ascii=False)
+    return list(out.keys())

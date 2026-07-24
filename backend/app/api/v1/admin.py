@@ -157,6 +157,39 @@ def sync_diff(scope: str, db: Session = Depends(get_db), _: User = Depends(requi
     return diff_scope(db, tech, dom)
 
 
+@router.post("/sync/pull")
+def sync_pull(payload: dict, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Sync Pool → DB for the SELECTED lessons, with mandatory inline Verify (Contract §8).
+    Body: {scope: 'tech/domain', selected: ['path/slug' | {path, slug}], status?: 'draft'|'published'}.
+    Returns 200 (verified), 409 (not converged)."""
+    from app.services.content_sync import apply_pull
+    scope = payload.get("scope")
+    if not scope or "/" not in scope:
+        raise ValidationError("scope is required as 'tech-slug/domain-slug'")
+    result = apply_pull(db, scope, payload.get("selected") or [], status=payload.get("status", "draft"))
+    if not result["ok"]:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=result)
+    return result
+
+
+@router.post("/sync/push")
+def sync_push(payload: dict, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Sync DB → Pool (local canonical files) for the SELECTED lessons — AUTHORING ONLY (Contract §9),
+    with mandatory inline Verify. Writes files only; a human reviews `git diff` and commits."""
+    from app.core.config import settings
+    if not settings.CONTENT_AUTHORING_ENV:
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Push (DB → canonical pool) is disabled: this is not an authoring environment.")
+    from app.services.content_sync import apply_push
+    scope = payload.get("scope")
+    if not scope or "/" not in scope:
+        raise ValidationError("scope is required as 'tech-slug/domain-slug'")
+    result = apply_push(db, scope, payload.get("selected") or [])
+    if not result["ok"]:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=result)
+    return result
+
+
 @router.post("/pool/import-dir", status_code=status.HTTP_201_CREATED)
 def import_pool_dir(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     """Import the on-disk content_pool folder (the same one /pool/scan reports on).
