@@ -22,7 +22,7 @@ class PathBlueprint:
     """The machine-readable half of a path's blueprint — its Critical Continuity
     Objects as structured data the engine can enforce, not free-text prose."""
     slug: str
-    expected_tables: set = field(default_factory=set)
+    expected_persistence_objects: set = field(default_factory=set)
     ccos: list = field(default_factory=list)          # names that must appear (presence check)
     prev_ref: str | None = None                       # e.g. "Path 3" (continuity advisory)
     capstone_name: str | None = None                  # e.g. "Task"
@@ -109,12 +109,12 @@ def check_exercises(exercises_by_lesson) -> list:
     return out
 
 
-def check_tables(lessons, expected_tables) -> list:
+def check_tables(lessons, expected_persistence_objects) -> list:
     out = []
     for label, content in lessons:
         for t in _table_refs(content):
-            if t not in expected_tables:
-                exp = ", ".join(sorted(expected_tables)) or "(none)"
+            if t not in expected_persistence_objects:
+                exp = ", ".join(sorted(expected_persistence_objects)) or "(none)"
                 out.append(_finding("tables", GATE, label,
                                     f"table '{t}' is not a declared table (expected: {exp})"))
     return out
@@ -193,7 +193,7 @@ def validate(lessons, exercises_by_lesson, blueprint: PathBlueprint) -> list:
     findings += check_syntax(lessons)
     findings += check_fence(lessons)
     findings += check_exercises(exercises_by_lesson)
-    findings += check_tables(lessons, blueprint.expected_tables)
+    findings += check_tables(lessons, blueprint.expected_persistence_objects)
     findings += check_cco_presence(lessons, blueprint.ccos)
     findings += check_server_default(lessons)
     findings += check_patch_optional(lessons)
@@ -230,23 +230,23 @@ def load_path(db, framework_id):
 BLUEPRINTS = {
     "getting-started-with-fastapi": PathBlueprint(
         slug="getting-started-with-fastapi",
-        expected_tables=set(), ccos=[], prev_ref=None, capstone_name="Task",
+        expected_persistence_objects=set(), ccos=[], prev_ref=None, capstone_name="Task",
     ),
     "building-rest-apis-with-fastapi": PathBlueprint(
         slug="building-rest-apis-with-fastapi",
-        expected_tables=set(),
+        expected_persistence_objects=set(),
         ccos=["Task", "TaskCreate", "TaskUpdate"],
         prev_ref="Path 1", capstone_name="Task",
     ),
     "persistence-with-postgresql-and-sqlalchemy": PathBlueprint(
         slug="persistence-with-postgresql-and-sqlalchemy",
-        expected_tables={"tasks"},
+        expected_persistence_objects={"tasks"},
         ccos=["Task", "TaskCreate", "TaskUpdate", "TaskResponse", "TaskRepository", "get_db"],
         prev_ref="Path 2", capstone_name="Task",
     ),
     "database-evolution-with-alembic": PathBlueprint(
         slug="database-evolution-with-alembic",
-        expected_tables={"tasks"},
+        expected_persistence_objects={"tasks"},
         # get_db is a Path 3 CCO; Path 4 is migration-focused and needn't re-mention it.
         ccos=["Task", "TaskCreate", "TaskUpdate", "TaskResponse", "TaskRepository", "priority"],
         prev_ref="Path 3", capstone_name="Task",
@@ -254,10 +254,19 @@ BLUEPRINTS = {
     # Path 5 (not generated yet) — declared ahead so it is its first customer.
     "securing-the-task-api-with-jwt-authentication": PathBlueprint(
         slug="securing-the-task-api-with-jwt-authentication",
-        expected_tables={"tasks", "users"},
+        expected_persistence_objects={"tasks", "users"},
         ccos=["User", "Task", "TaskRepository", "UserRepository", "get_current_user",
               "UserCreate", "UserLogin", "Token", "TokenData", "pwd_context", "oauth2_scheme",
               "access_token"],
         prev_ref="Path 4", capstone_name="Task",
+    ),
+    # First CROSS-FRAMEWORK path (ASP.NET Core, C#). The universal checks run; the
+    # Python/SQLAlchemy-specific gates find nothing (no ```python, no Alembic) — that
+    # coverage gap IS the experiment. Canonical entity is TodoItem (C# reserves `Task`).
+    "getting-started-with-aspnet-core-web-api": PathBlueprint(
+        slug="getting-started-with-aspnet-core-web-api",
+        expected_persistence_objects=set(),
+        ccos=["TodoItem", "TodoItemsController"],
+        prev_ref=None, capstone_name="TodoItem",
     ),
 }

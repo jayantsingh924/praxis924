@@ -10,7 +10,7 @@ from app.services.curriculum_validation import (
 )
 
 BP = PathBlueprint(
-    slug="test", expected_tables={"tasks"},
+    slug="test", expected_persistence_objects={"tasks"},
     ccos=["Task", "TaskRepository"], prev_ref="Path 3", capstone_name="Task",
 )
 

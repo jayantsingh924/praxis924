@@ -25,6 +25,11 @@ compounds; effort spent on prompts evaporates. *(The single most important disco
 4. **Name the Critical Continuity Objects.** An unpinned name drifts; a pinned one does not — controlled
    evidence, not a hunch. Pinning a name is more concrete, and more effective, than a structural
    invariant. *(Path 4: pinned `priority` held; unpinned `tasks` drifted to `task`.)*
+   - **CCOs are conceptual, not lexical.** A CCO's identity is its ROLE, not its spelling. "The canonical
+     domain entity" is `Task` in FastAPI, `TodoItem` in ASP.NET (C#'s `Task` type is reserved), `Todo` in
+     React, `Workflow` in LangGraph — one role, many spellings. Pin the concept per framework; the
+     validator (eventually) compares roles, not literal strings. *(Surfaced authoring ASP.NET, before a
+     single lesson was generated — the methodology forced a name change the framework demanded.)*
 5. **Evolve, never rewrite.** Each unit extends the last; the learner's artifact grows rather than being
    replaced. "Evolution" must be an explicit invariant — narrative alone does not reach the generator.
 
@@ -65,6 +70,13 @@ compounds; effort spent on prompts evaporates. *(The single most important disco
 15. **Capture the deltas, not just the wins.** A successful process is not one that produces good output —
     it is one whose lessons are written down, so the next project starts ahead. Honest retrospectives,
     including the failures, are how the discipline compounds.
+16. **The framework-agnostic litmus test.** A methodology is framework-agnostic if changing frameworks
+    changes only the **domain review** — not the authoring process. FastAPI → ASP.NET changed C#,
+    controllers, `ActionResult`, attributes; it did NOT change the blueprint, the review flow, the freeze
+    rule, the validation philosophy, or the authority model. If moving frameworks forces a change to the
+    *process*, the process was framework-specific and you have not yet found the universal core.
+    *(Confirm this per framework only after a full end-to-end run — freeze + retrospective — not from one
+    lesson.)*
 
 ---
 
