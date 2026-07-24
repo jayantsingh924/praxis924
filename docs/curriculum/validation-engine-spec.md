@@ -21,11 +21,18 @@ never authority ([[llm-reviewers-flag-never-mutate]]).
 
 ## Three severities
 
-| Severity | Meaning | Blocks freeze? |
-|---|---|---|
-| **GATE** | deterministic, correct by construction | yes |
-| **WARN** | high-signal regex heuristic | no — human decides |
-| **ADVISORY** | informational structural summary | no |
+| Severity | Meaning | Authority | Blocks freeze? |
+|---|---|---|---|
+| **GATE** | deterministic, correct by construction | **machine** | yes |
+| **WARN** | high-confidence heuristic | **human** decides | no |
+| **ADVISORY** | educational observation | none | never |
+
+## Anti-feature-creep filter (the load-bearing discipline)
+
+When a new issue appears, the first question is NOT "add it to the validator?" — it is **"is this a
+repeatable pattern that could occur in ANY framework?"**. If no → manual review, leave the engine
+alone. If yes → validator candidate. A validator earns its place by recurring, not by being possible.
+Grow the engine only when a new path *proves* a new repeatable check.
 
 ## v1 checks
 
@@ -76,6 +83,16 @@ non-zero if any GATE fails. Slots into the workflow between generate and structu
 ```
 Blueprint → Generate → Validation Engine (gate/warn/advisory) → Structural Review → Domain Review → Freeze
 ```
+
+## v1.1 candidate checks (observed, NOT yet built — awaiting recurrence)
+
+The evidence pipeline: `observed → repeated → evidence → validator`. A pattern seen ONCE is logged here,
+not added. It graduates to a real check only when a second path (or a different framework) reproduces it.
+
+| Candidate | First observed | Status |
+|---|---|---|
+| **DB-backend drift** — `DATABASE_URL`/engine silently switches backend (e.g. Path 5 L1 used `sqlite:///` after Paths 3–4 established PostgreSQL). Repeatable across any framework. | FastAPI Path 5 L1 (2026-07-24) | **1 occurrence — candidate.** Hand-patched for now; build the check only if it recurs. |
+| **Deprecated-import drift** — e.g. `sqlalchemy.ext.declarative` vs `sqlalchemy.orm`. Seen in Paths 3, 4, 5 but always hand-patched; framework-specific, so weigh whether it belongs in a generic engine or a per-framework rule pack. | Paths 3–5 | watching |
 
 ## Explicit non-goals for v1
 
