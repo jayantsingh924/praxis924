@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, ChevronRight, Boxes, Download, Upload, Inbox, Sparkles, Edit, Trash2, X, GitBranch } from "lucide-react"
 import { defaultDomainId } from "./_components/DomainPicker"
+import SyncPanel from "./_components/SyncPanel"
+import { Modal } from "../../components/ui/modal"
 import { adminService, extractError, Technology, PoolScan, TaxonomyClassifyResult } from "../../services/admin-service"
 
 export default function AdminTechnologiesPage() {
@@ -30,6 +32,7 @@ export default function AdminTechnologiesPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Edit/Delete states
+  const [showCreate, setShowCreate] = useState(false)
   const [editingTech, setEditingTech] = useState<Technology | null>(null)
   const [editName, setEditName] = useState("")
   const [editDescription, setEditDescription] = useState("")
@@ -119,6 +122,7 @@ export default function AdminTechnologiesPage() {
       await adminService.createTechnology({ name: name.trim(), description: description.trim() || undefined })
       setName("")
       setDescription("")
+      setShowCreate(false)
       await load()
     } catch (err) {
       setError(extractError(err, "Failed to create technology"))
@@ -177,6 +181,7 @@ export default function AdminTechnologiesPage() {
       setName("")
       setDescription("")
       setSuggestion(null)
+      setShowCreate(false)
       router.push(`/admin/technologies/${techId}`)
     } catch (err) {
       setError(extractError(err, "Failed to create the framework"))
@@ -229,7 +234,7 @@ export default function AdminTechnologiesPage() {
             Pick a technology to manage its learning paths and learning content.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input ref={fileInputRef} type="file" accept=".zip" className="hidden" onChange={handleImportPool} />
           <button
             onClick={() => fileInputRef.current?.click()}
@@ -247,7 +252,18 @@ export default function AdminTechnologiesPage() {
           >
             <Download className="w-4 h-4" /> {exporting ? "Exporting…" : "Export pool"}
           </button>
+          <button
+            onClick={() => { setShowCreate(true); setError(null) }}
+            className="h-10 px-4 inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all w-fit"
+          >
+            <Plus className="w-4 h-4" /> Add technology
+          </button>
         </div>
+      </div>
+
+      {/* CCSS — Canonical Content Synchronization (ADR 0016), read-only preview */}
+      <div className="mb-4">
+        <SyncPanel />
       </div>
 
       {scan && scan.total_new > 0 && (
@@ -290,10 +306,17 @@ export default function AdminTechnologiesPage() {
         </div>
       )}
 
-      <form
-        onSubmit={handleCreate}
-        className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 flex flex-col md:flex-row gap-3 md:items-end"
-      >
+      {showCreate && (
+        <Modal
+          title="Add technology"
+          icon={<Plus className="w-5 h-5" />}
+          onClose={() => {
+            setShowCreate(false)
+            setSuggestion(null)
+          }}
+          maxWidthClass="max-w-lg"
+        >
+          <form onSubmit={handleCreate} className="space-y-4">
         <div className="flex-1 space-y-1.5">
           <label className="text-xs uppercase tracking-wider text-on-surface-variant">Technology name</label>
           <input
@@ -315,7 +338,7 @@ export default function AdminTechnologiesPage() {
         <button
           type="submit"
           disabled={saving || !name.trim()}
-          className="h-11 px-5 inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60"
+          className="w-full h-11 px-5 inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60"
         >
           <Plus className="w-4 h-4" /> {saving ? "Checking…" : "Add"}
         </button>
@@ -365,7 +388,13 @@ export default function AdminTechnologiesPage() {
         </div>
       )}
 
-      {error && (
+          {error && (
+            <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>
+          )}
+        </Modal>
+      )}
+
+      {error && !showCreate && (
         <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>
       )}
 
@@ -374,7 +403,7 @@ export default function AdminTechnologiesPage() {
       ) : items.length === 0 ? (
         <div className="text-center py-16 text-on-surface-variant">
           <Boxes className="w-10 h-10 mx-auto mb-3 opacity-50" />
-          No technologies yet. Add your first one above.
+          No technologies yet. Use <span className="text-on-surface font-medium">Add technology</span> to create your first one.
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

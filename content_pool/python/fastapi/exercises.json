@@ -89,19 +89,29 @@
         "slot_key": "mcq.std.06",
         "exercise_type": "mcq",
         "order_index": 6,
-        "question": "What keyword is used to define an asynchronous function in a FastAPI application?",
-        "options": [],
-        "answer": "async",
-        "solution": "In FastAPI, the 'async' keyword is used to define an asynchronous function, allowing the application to handle requests without blocking."
+        "question": "Which function is used to define the application instance in a FastAPI application?",
+        "options": [
+          "create_app()",
+          "FastAPI()",
+          "initialize_app()",
+          "start_app()"
+        ],
+        "answer": "FastAPI()",
+        "solution": "In FastAPI, you create an application instance by calling the FastAPI() function, which is the correct way to initialize your FastAPI app."
       },
       {
         "slot_key": "mcq.std.07",
         "exercise_type": "mcq",
         "order_index": 7,
-        "question": "What command should you run to start the FastAPI application using Uvicorn?",
-        "options": [],
+        "question": "What command should you run to enable automatic reloading when starting your FastAPI application with Uvicorn?",
+        "options": [
+          "uvicorn main:app",
+          "uvicorn main:app --reload",
+          "uvicorn main:app --host 0.0.0.0",
+          "uvicorn main:app --port 8000"
+        ],
         "answer": "uvicorn main:app --reload",
-        "solution": "To run the FastAPI application, you need to use the command 'uvicorn main:app --reload'. This command starts the Uvicorn server with the FastAPI app defined in the 'main' module and enables automatic reloading."
+        "solution": "The command 'uvicorn main:app --reload' is used to start the FastAPI application with automatic reloading enabled, which allows changes to the code to be reflected without restarting the server."
       },
       {
         "slot_key": "mcq.std.08",
@@ -121,10 +131,15 @@
         "slot_key": "mcq.std.09",
         "exercise_type": "mcq",
         "order_index": 9,
-        "question": "What command should you run to install FastAPI and Uvicorn in your project?",
-        "options": [],
+        "question": "Which command should be run to install FastAPI and Uvicorn?",
+        "options": [
+          "pip install fastapi uvicorn",
+          "pip install fastapi",
+          "uvicorn install fastapi",
+          "fastapi install uvicorn"
+        ],
         "answer": "pip install fastapi uvicorn",
-        "solution": "The correct command to install both FastAPI and Uvicorn is 'pip install fastapi uvicorn'. This installs the FastAPI framework along with Uvicorn, which is the ASGI server used to run the FastAPI application."
+        "solution": "The command 'pip install fastapi uvicorn' is used to install both FastAPI and Uvicorn, which are required to run a FastAPI application."
       }
     ],
     "routing-and-auto-generated-docs": [
@@ -230,10 +245,15 @@
         "slot_key": "mcq.std.07",
         "exercise_type": "mcq",
         "order_index": 7,
-        "question": "Which statement is true regarding the automatic generation of the OpenAPI schema in FastAPI?",
-        "options": [],
-        "answer": "The OpenAPI schema is generated based on the path operation decorators used in the application.",
-        "solution": "FastAPI automatically generates the OpenAPI schema based on the defined routes and their corresponding decorators. This ensures that the documentation is always in sync with the code."
+        "question": "What ensures that the OpenAPI schema is automatically generated and remains up-to-date with the defined routes in FastAPI?",
+        "options": [
+          "Manual updates to the schema file",
+          "Path operation decorators used in the code",
+          "Static OpenAPI schema files",
+          "External documentation tools"
+        ],
+        "answer": "Path operation decorators used in the code",
+        "solution": "FastAPI automatically generates the OpenAPI schema based on the defined routes and their corresponding path operation decorators. This means that any changes made to the routes in the code will reflect in the OpenAPI schema without the need for manual updates."
       },
       {
         "slot_key": "mcq.std.08",
@@ -269,10 +289,15 @@
         "slot_key": "mcq.std.00",
         "exercise_type": "mcq",
         "order_index": 0,
-        "question": "Which line correctly defines a typed path parameter for a float value named 'price' in FastAPI?",
-        "options": [],
-        "answer": "@app.get('/items/{price}') async def read_item(price: float): ...",
-        "solution": "To declare a typed path parameter for a float value in FastAPI, you must specify 'float' as the type in the function signature, as shown in the correct option."
+        "question": "Which of the following is the correct way to declare a typed path parameter for an integer value named 'item_id' in FastAPI?",
+        "options": [
+          "@app.get('/items/{item_id: int}')",
+          "@app.get('/items/{item_id}') async def read_item(item_id: int):",
+          "@app.get('/items/{item_id}') async def read_item(item_id: 'int'):",
+          "@app.get('/items/{item_id}') async def read_item(item_id: int): return {'item_id': item_id}"
+        ],
+        "answer": "@app.get('/items/{item_id}') async def read_item(item_id: int): return {'item_id': item_id}",
+        "solution": "The correct declaration includes defining the route with the @app.get() decorator and specifying the type of the path parameter in the function signature."
       },
       {
         "slot_key": "mcq.std.01",
@@ -320,10 +345,15 @@
         "slot_key": "mcq.std.04",
         "exercise_type": "mcq",
         "order_index": 4,
-        "question": "Which line correctly declares a typed path parameter for a float value named 'discount' in FastAPI?",
-        "options": [],
-        "answer": "@app.get('/items/{discount}') async def read_discount(discount: float): return {'discount': discount}",
-        "solution": "The correct declaration of a typed path parameter for a float value in FastAPI requires defining the type in the function signature and using the appropriate route decorator."
+        "question": "Which line correctly declares a typed path parameter for a UUID value named 'user_id' in FastAPI?",
+        "options": [
+          "@app.get('/users/{user_id: uuid}')",
+          "@app.get('/users/{user_id}')",
+          "@app.get('/users/{user_id: str}')",
+          "@app.get('/users/{user_id: int}')"
+        ],
+        "answer": "@app.get('/users/{user_id: uuid}')",
+        "solution": "To declare a typed path parameter for a UUID in FastAPI, you need to specify the type in the path. The correct syntax is to use the type hint for UUID, which is not directly shown in the lesson but follows the same pattern as other types. The answer '@app.get('/users/{user_id: uuid}')' is the correct choice."
       },
       {
         "slot_key": "mcq.std.05",
@@ -357,10 +387,15 @@
         "slot_key": "mcq.std.07",
         "exercise_type": "mcq",
         "order_index": 7,
-        "question": "Which line correctly defines a typed path parameter for an integer value named 'user_id' in FastAPI?",
-        "options": [],
-        "answer": "@app.get('/users/{user_id}')\nasync def get_user(user_id: int):",
-        "solution": "To declare a typed path parameter for an integer value, you need to specify the type in the function signature. The correct line defines 'user_id' as an integer."
+        "question": "Which line correctly declares a typed path parameter for a string value named 'order_id' in FastAPI?",
+        "options": [
+          "@app.get('/orders/{order_id}') async def read_order(order_id: str):",
+          "@app.get('/orders/{order_id}') async def read_order(order_id: int):",
+          "@app.get('/orders/{order_id}') async def read_order(order_id: float):",
+          "@app.get('/orders/{order_id}') async def read_order(order_id: bool):"
+        ],
+        "answer": "@app.get('/orders/{order_id}') async def read_order(order_id: str):",
+        "solution": "The correct line declares a typed path parameter 'order_id' of type 'str' in FastAPI, allowing the application to capture string values from the URL."
       },
       {
         "slot_key": "mcq.std.08",
@@ -424,10 +459,15 @@
         "slot_key": "mcq.std.02",
         "exercise_type": "mcq",
         "order_index": 2,
-        "question": "In the FastAPI example provided, which line would you use to set a default value for the 'sort' query parameter?",
-        "options": [],
+        "question": "In the FastAPI example provided, which line correctly defines a query parameter with a default value of 'asc'?",
+        "options": [
+          "limit: int = 10",
+          "sort: str = 'asc'",
+          "skip: int = 0",
+          "sort: str"
+        ],
         "answer": "sort: str = 'asc'",
-        "solution": "The correct line to set a default value for the 'sort' query parameter is 'sort: str = 'asc''. This specifies that if no value is provided for 'sort', it will default to 'asc'."
+        "solution": "The line 'sort: str = 'asc'' correctly defines the 'sort' query parameter with a default value of 'asc'. This means if no value is provided for 'sort', it will automatically use 'asc' as the default."
       },
       {
         "slot_key": "mcq.std.03",
@@ -575,10 +615,15 @@
         "slot_key": "mcq.std.03",
         "exercise_type": "mcq",
         "order_index": 3,
-        "question": "Which of the following code snippets correctly demonstrates how to return a dictionary from a FastAPI endpoint?",
-        "options": [],
+        "question": "Which of the following is the correct way to return a dictionary from a FastAPI endpoint while ensuring it is automatically converted to JSON format?",
+        "options": [
+          "return {'key': 'value'}",
+          "return str({'key': 'value'})",
+          "return json.dumps({'key': 'value'})",
+          "return Response(content={'key': 'value'})"
+        ],
         "answer": "return {'key': 'value'}",
-        "solution": "In FastAPI, you can directly return a dictionary, and it will be automatically converted to JSON format. The other options either do not use FastAPI's automatic conversion or use incorrect methods."
+        "solution": "In FastAPI, returning a dictionary directly (e.g., return {'key': 'value'}) allows FastAPI to automatically convert it to JSON format for the response."
       },
       {
         "slot_key": "mcq.std.04",
@@ -740,10 +785,15 @@
         "slot_key": "mcq.std.05",
         "exercise_type": "mcq",
         "order_index": 5,
-        "question": "Which FastAPI decorator is used to define the health check endpoint in your Task API?",
-        "options": [],
-        "answer": "@app.get('/health')",
-        "solution": "The health check endpoint is defined using the '@app.get('/health')' decorator, which specifies that this endpoint will respond to GET requests at the '/health' path."
+        "question": "What is the return type of the health check function in your Task API?",
+        "options": [
+          "String",
+          "Integer",
+          "Dictionary",
+          "List"
+        ],
+        "answer": "Dictionary",
+        "solution": "The health check function returns a dictionary with the key 'status' and the value 'OK', indicating the API is running."
       },
       {
         "slot_key": "mcq.std.06",
@@ -777,10 +827,15 @@
         "slot_key": "mcq.std.08",
         "exercise_type": "mcq",
         "order_index": 8,
-        "question": "Which function is used to define the endpoint that retrieves a list of tasks in your Task API?",
-        "options": [],
-        "answer": "list_tasks",
-        "solution": "The function 'list_tasks' is specifically defined with the decorator '@app.get(\"/tasks\")' to handle requests to retrieve the list of tasks."
+        "question": "What is the purpose of the line '@app.get(\"/version\")' in your Task API?",
+        "options": [
+          "To define the endpoint for health checks",
+          "To define the endpoint for retrieving the current version of the API",
+          "To initialize the FastAPI application",
+          "To create a sample task list"
+        ],
+        "answer": "To define the endpoint for retrieving the current version of the API",
+        "solution": "The line '@app.get(\"/version\")' specifies a GET endpoint that allows users to retrieve the current version of the Task API when they access '/version'."
       },
       {
         "slot_key": "mcq.std.09",

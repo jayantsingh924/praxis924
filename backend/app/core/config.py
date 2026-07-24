@@ -157,6 +157,11 @@ class Settings(BaseSettings):
     # Leave empty to disable. Mount a pool + set this to seed an instance from files.
     SEED_POOL_DIR: str = ""
 
+    # CCSS (ADR 0016, Developer Contract §9): only AUTHORING environments may write the canonical
+    # content_pool (DB -> pool via /sync/push). Default FALSE = consumer/production: push is rejected
+    # server-side (403); only /sync/pull (Git -> DB) is allowed. Set true ONLY on the authoring machine.
+    CONTENT_AUTHORING_ENV: bool = False
+
     # Admin bootstrap (an admin user is seeded on startup when both are set)
     ADMIN_EMAIL: str = ""
     ADMIN_PASSWORD: str = ""

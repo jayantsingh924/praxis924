@@ -38,7 +38,10 @@ def _raw_content(path_name: str, lesson: dict) -> str:
     )
 
 
-def import_content_pool(db, pool_dir: str, *, status: str = "published") -> dict:
+def import_content_pool(db, pool_dir: str, *, status: str = "published", only_lessons=None) -> dict:
+    """`only_lessons` (a set of (path_slug, lesson_slug)) limits the import to those lessons —
+    the parent tech/domain/framework are still upserted, but other lessons are skipped. None =
+    import everything. Used by CCSS selective pull (ADR 0016)."""
     manifest = _load(pool_dir, "manifest.json")
     paths = _load(pool_dir, "learning-paths.json")["paths"]
     lessons_by_path = _load(pool_dir, "lessons.json")
@@ -99,10 +102,13 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published") -> dict
         db.flush()
 
         for lesson in lessons_by_path.get(p["slug"], []):
+            if only_lessons is not None and (p["slug"], lesson["slug"]) not in only_lessons:
+                continue
             # 4. Lesson (by slug within framework)
             item = db.query(ContentItem).filter(
                 ContentItem.slug == lesson["slug"], ContentItem.framework_id == fw.id
             ).first()
+            is_new = item is None
             if not item:
                 item = ContentItem(slug=lesson["slug"], framework_id=fw.id); db.add(item); counts["lessons"] += 1
             item.title = lesson["title"]; item.topic = lesson.get("topic") or ""
@@ -110,7 +116,11 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published") -> dict
             item.order_index = lesson.get("order_index") or 0
             item.content_format = "text"
             item.raw_content = _raw_content(p["name"], lesson)
-            item.status = content_status
+            # CCSS Developer Contract §5: sync moves CONTENT, never publication state. A NEW lesson
+            # takes the caller's status (default draft); an EXISTING lesson KEEPS its own status, so
+            # re-syncing content can never silently unpublish a published lesson.
+            if is_new:
+                item.status = content_status
             item.generation_status = GenerationStatus.generated
             item.generation_error = None
             item.framework_id = fw.id; item.deleted_at = None

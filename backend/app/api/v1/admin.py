@@ -137,6 +137,91 @@ def scan_pool(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     return scan_pool_dir(db)
 
 
+# ===== CCSS — Canonical Content Synchronization (ADR 0016), read-only Slice 1 =====
+@router.get("/sync/status")
+def sync_status(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Directional sync status between the canonical content_pool (Git) and the DB, across
+    every scope in the pool — the drift-badge source. Hashes are computed on demand."""
+    from app.services.content_sync import status as compute_status
+    return compute_status(db)
+
+
+@router.get("/sync/diff")
+def sync_diff(scope: str, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Full per-lesson directional diff for one scope 'tech-slug/domain-slug'
+    (in_sync / pool_ahead / db_ahead / diverged)."""
+    from app.services.content_sync import diff_scope
+    if "/" not in scope:
+        raise ValidationError("scope must be 'tech-slug/domain-slug'")
+    tech, dom = scope.split("/", 1)
+    return diff_scope(db, tech, dom)
+
+
+@router.get("/sync/capabilities")
+def sync_capabilities(_: User = Depends(require_admin)):
+    """What this environment may do (Contract §9) — the UI reads this instead of assuming the env."""
+    from app.services.content_sync import capabilities
+    return capabilities()
+
+
+@router.get("/sync/history")
+def sync_history(limit: int = 50, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Recent sync runs (Slice 3B), newest first."""
+    from app.services.content_sync import list_sync_runs
+    return list_sync_runs(db, limit=min(max(limit, 1), 200))
+
+
+def _record_sync_history(db, admin, result, selected, started):
+    """Observational (Contract §10): a history-write failure NEVER fails a verified sync."""
+    from app.services.content_sync import record_sync_run, utcnow
+    try:
+        record_sync_run(db, actor_id=admin.id, result=result, selected=selected,
+                        started_at=started, finished_at=utcnow())
+    except Exception:  # noqa: BLE001 - history is off the critical path
+        import logging
+        logging.getLogger(__name__).exception("CCSS: sync-history write failed (non-fatal)")
+        db.rollback()  # the sync itself already succeeded; keep the session usable
+
+
+@router.post("/sync/pull")
+def sync_pull(payload: dict, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Sync Pool → DB for the SELECTED lessons, with mandatory inline Verify (Contract §8).
+    Body: {scope: 'tech/domain', selected: ['path/slug' | {path, slug}], status?: 'draft'|'published'}.
+    Returns 200 (verified), 409 (not converged). Records Sync History (observational)."""
+    from app.services.content_sync import apply_pull, utcnow
+    scope = payload.get("scope")
+    if not scope or "/" not in scope:
+        raise ValidationError("scope is required as 'tech-slug/domain-slug'")
+    selected = payload.get("selected") or []
+    started = utcnow()
+    result = apply_pull(db, scope, selected, status=payload.get("status", "draft"))
+    _record_sync_history(db, admin, result, selected, started)
+    if not result["ok"]:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=result)
+    return result
+
+
+@router.post("/sync/push")
+def sync_push(payload: dict, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Sync DB → Pool (local canonical files) for the SELECTED lessons — AUTHORING ONLY (Contract §9),
+    with mandatory inline Verify. Writes files only; a human reviews `git diff` and commits."""
+    from app.core.config import settings
+    if not settings.CONTENT_AUTHORING_ENV:
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Push (DB → canonical pool) is disabled: this is not an authoring environment.")
+    from app.services.content_sync import apply_push, utcnow
+    scope = payload.get("scope")
+    if not scope or "/" not in scope:
+        raise ValidationError("scope is required as 'tech-slug/domain-slug'")
+    selected = payload.get("selected") or []
+    started = utcnow()
+    result = apply_push(db, scope, selected)
+    _record_sync_history(db, admin, result, selected, started)
+    if not result["ok"]:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=result)
+    return result
+
+
 @router.post("/pool/import-dir", status_code=status.HTTP_201_CREATED)
 def import_pool_dir(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     """Import the on-disk content_pool folder (the same one /pool/scan reports on).

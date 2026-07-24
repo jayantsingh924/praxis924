@@ -3,8 +3,8 @@
   "technology": {
     "slug": "python",
     "name": "Python",
-    "description": "Python as a lifelong knowledge hub — from language fundamentals through web, data, automation, AI and quality engineering.",
-    "icon": "🐍"
+    "description": "Python is a programming language that lets you work quickly and integrate systems more effectively.",
+    "icon": null
   },
   "domain": {
     "slug": "fastapi",

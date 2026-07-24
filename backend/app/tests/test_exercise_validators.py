@@ -341,3 +341,22 @@ def test_is_clean_rejects_a_duplicate_of_an_accepted_item():
     candidate = _item(question="What is the URL path to access the OpenAPI schema?",
                       answer="/openapi.json")
     assert not is_clean_exercise_item(MCQ, candidate, against=[kept])
+
+
+# ---- Release-gate rules: optionless / answerless MCQs are student-facing broken ----
+
+def test_mcq_without_options_is_flagged():
+    """33 optionless MCQs shipped (options column None) — the UI renders zero choice
+    buttons. Every gate must now catch this."""
+    for options in (None, [], ["only-one"]):
+        item = {"question": "Which line is correct?", "options": options, "answer": "x"}
+        notes = [f["note"] for f in validate_exercise_item("mcq", item, label="mcq.std.00")]
+        assert any("unanswerable" in n for n in notes), f"options={options!r} not flagged"
+
+
+def test_mcq_answer_must_be_an_option():
+    item = {"question": "Pick one", "options": ["a", "b", "c", "d"], "answer": "e"}
+    notes = [f["note"] for f in validate_exercise_item("mcq", item)]
+    assert any("not one of its options" in n for n in notes)
+    ok = {"question": "Pick one", "options": ["a", "b", "c", "d"], "answer": " A "}
+    assert not any("not one of its options" in f["note"] for f in validate_exercise_item("mcq", ok))

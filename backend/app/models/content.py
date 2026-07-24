@@ -700,3 +700,27 @@ class CurriculumPlanRun(Base):
     )
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
     approved_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class SyncRun(Base):
+    """CCSS Sync History (ADR 0016, Slice 3B) — one row per Apply. OBSERVATIONAL: written AFTER a
+    verified sync, off the critical path; a failure here never fails the sync (Contract §10). Stores
+    enough to DESCRIBE a rollback (direction, scope, from/to revision, verification) — not perform one."""
+    __tablename__ = "sync_runs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    actor_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    direction = Column(String(8), nullable=False)              # "pull" | "push"
+    scope = Column(String(255), nullable=False, index=True)    # "tech-slug/domain-slug"
+    result = Column(String(16), nullable=False)                # "success" | "failed"
+    selected_count = Column(Integer, nullable=False, default=0)
+    verified_count = Column(Integer, nullable=False, default=0)
+    remaining_count = Column(Integer, nullable=False, default=0)
+    duration_ms = Column(Integer, nullable=True)
+    from_revision = Column(String(32), nullable=True)
+    to_revision = Column(String(32), nullable=True)
+    verification = Column(JSONColumn, nullable=True)           # full verify metadata
+    artifacts = Column(JSONColumn, nullable=False, default=list)  # the selected artifact keys
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
