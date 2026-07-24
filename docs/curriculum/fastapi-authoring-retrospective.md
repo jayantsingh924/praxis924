@@ -98,5 +98,32 @@ lexical** — the canonical entity is `Task` in FastAPI, `TodoItem` in ASP.NET (
 decisive test is still ahead: a **frontend** framework, whose educational topology shares nothing with a
 backend API. Write this retrospective's frontend addendum after that run.
 
-_2026-07-24, after freezing FastAPI Paths 1–5 (the internal-QA and beta-gate milestone) and the first
-cross-framework path (ASP.NET Core Path 1, Preview)._
+## Addendum — first concept-course result (JavaScript Basics)
+
+The third experiment moved from application-centric to **concept-centric** (a language course: no
+evolving application, no API — the artifact is a `playground.js` workspace, the CCOs are language
+concepts). Attack-mode review against a **frozen rubric** (Blueprint Integrity / Continuity / Educational
+Quality). Result: **all three layers pass; no methodology redesign.** The concept-course reframe held —
+"evolve, don't rewrite" applied with the *medium* changed (application → workspace), and L6 demonstrated
+the evolving `playground.js` with a genuine cross-reference (`calculateArea` used `pi`); the reorder and
+necessity tests both confirmed a real learning gradient (L5 functions depend on L3 expressions).
+
+One quality-improvement was *logged, not patched*: per-lesson code examples were fresh rather than the
+literally-accumulating file (continuity shown at the synthesis, not incrementally). This is an **Authoring
+Pattern Candidate**, not a failure — the blueprint promised only "the workspace evolves", which L6
+delivered. Contrast ASP.NET's `List<string>`, which WAS a blueprint↔content contradiction and so was
+patched: "does not match the blueprint" is a bug; "could be even better than the blueprint required" is a
+candidate. Hold the distinction.
+
+Meta-observation (not a principle): during this review my own automated "largest-block" scan gave a false
+signal (that L6 was not a synthesis); reading the lesson corrected it — the **third** time a verifier
+needed verifying. That the review revised its own conclusion mid-flight is quiet evidence the process
+resists confirmation bias.
+
+**Three experiments, one common result — the methodology never needed a redesign:** FastAPI validated it
+in a backend ecosystem; ASP.NET across a second, substantially different backend; JavaScript in a
+concept-centric course. The next move is not more abstraction — it is *use*: apply the methodology to new
+technologies, and promote changes only on repeated evidence.
+
+_2026-07-24, after freezing FastAPI Paths 1–5, ASP.NET Core Path 1 (Preview), and JavaScript Basics — the
+first concept-course._

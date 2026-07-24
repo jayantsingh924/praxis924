@@ -117,6 +117,40 @@ generate-vs-regenerate; **domain review** (framework correctness) drives the han
 structural review and needed only domain patches; Path 3 v1 FAILED structural review → regenerate;
 Path 3 v2 passed → domain patches → freeze.
 
+## JavaScript Basics — "JavaScript Fundamentals" Path 1 — FROZEN (2026-07-24)
+
+The **first concept (language) course** — the biggest methodology test yet: application-centric →
+concept-centric. No evolving application, no API; the learning artifact is a `playground.js` workspace
+and the CCOs are language concepts (Canonical Learning Objects). 6 lessons.
+
+Reviewed in **attack mode** against a **frozen rubric** (locked before the run; ideas that surfaced
+mid-run went to `future-considerations.md`, not the rubric):
+
+- **A. Blueprint Integrity — PASS:** zero scope leak (no DOM / React / import / npm / TypeScript;
+  `var` = 0 — no CCO flip); no methodology redesign.
+- **B. Continuity — PASS (one quality-improvement candidate):** additive concepts; **dependency** (L6's
+  `calculateArea` uses `pi` from the variables step and expressions from L3); **necessity** (remove L5
+  Functions → L6 degrades — L5 is load-bearing); workspace continuity delivered at L6 (the file shown
+  evolving from L1's line). Weakness (logged, not patched): per-lesson examples were fresh rather than the
+  literally-accumulating file.
+- **C. Educational Quality — PASS:** correct gradient; the **reorder test** breaks (L5 functions depend on
+  L3 expressions, so they cannot swap) — a genuine learning gradient, not independent examples.
+
+**Logged, not patched:** an *Authoring Pattern Candidate* — incremental workspace snapshots per lesson may
+strengthen concept courses. NOT a bug/blueprint failure: the blueprint promised "the workspace evolves",
+which L6 delivered — unlike ASP.NET's `List<string>` (a blueprint↔content contradiction, which was
+patched). "Could be better" ≠ "does not match". In `future-considerations.md`; promote only on
+cross-language evidence.
+
+### Three experiments, one result: the methodology never needed a redesign
+
+FastAPI (backend ecosystem) · ASP.NET (second, substantially different backend) · JavaScript
+(concept-centric course). All three: structural review held, only framework/language-level domain nits,
+no change to blueprint structure / review flow / freeze rule / authority model. The next move is **use**,
+not more abstraction — apply to new technologies; promote methodology changes only on repeated evidence.
+(Also: during the JS review the automated scan gave a false signal that reading corrected — the third
+"verifiers need verifying"; the review revising its own conclusion is evidence against confirmation bias.)
+
 ## ASP.NET Core Path 1 — "Getting Started with ASP.NET Core Web API" — FROZEN (2026-07-24)
 
 The **first cross-framework validation** of the methodology. 6 lessons, new Technology (.NET) + Domain

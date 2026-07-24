@@ -32,4 +32,11 @@ course, not a failure. A fresh example is only a failure if it *replaces* the pr
 - **JavaScript / language Framework Adapter** for the Validation Engine (v2) — the Python gates are silent
   on JS; a language adapter would add real coverage. Blocked on cross-framework evidence + "stabilize
   before expanding".
-- *(add items here as they surface during experiments — one line each, with where they were observed)*
+- **Authoring Pattern Candidate — incremental workspace snapshots (concept courses).** *Consider* showing
+  the evolving workspace (`playground.js`) after EACH lesson, rather than synthesizing it only in the
+  final recap. NOT a bug, methodology change, or blueprint failure: the JS Path 1 blueprint promised only
+  "the workspace evolves", and L6 fulfilled that (the file was shown evolving, with a real cross-reference
+  — `calculateArea` used `pi`). This is "better", not "required". *Evidence is one path only — gather it
+  across additional language paths before promoting to the methodology.* (Observed: JavaScript Basics,
+  2026-07-24. Distinct from ASP.NET's `List<string>`, which was a blueprint↔content CONTRADICTION and so
+  was patched — here there is no contradiction, only a stronger pattern.)
