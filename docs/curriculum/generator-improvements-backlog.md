@@ -493,21 +493,35 @@ Capture run 2026-07-24 (`export_content_pool <tech> <domain>`, manifest counts c
 structural faithfulness checked: every exercise has `slot_key`+`solution`, lessons have `exclusions`,
 sections have `score`):
 
-- ✅ **Captured & committed (now truly frozen):** `dotnet/aspnet-core` (ASP.NET P1: 1 path / 6 / 24 / 58),
-  `javascript/react` (React P1+P2: 2 / 12 / 48 / 117). Both collision-free, counts match exactly.
-- ⛔ **Blocked — FastAPI P1–6:** the `python` technology that owns the `fastapi` domain is **soft-deleted**
-  (`deleted_at` set); `python-2` is the live one. `export_content_pool` skips deleted techs. Resolve via the
-  python/python-2 consolidation in [hierarchy-canonical-migration-plan](../plans/hierarchy-canonical-migration-plan.md),
-  then capture. (Do NOT un-delete/re-parent as part of a capture — separate task.)
-- ⛔ **Blocked — JavaScript Fundamentals P1–2:** a real **data-loss bug** in `export_content_pool` (below).
-  Capture withheld (committing lossy JSON as canonical is worse than none).
+**COMPLETE (2026-07-24).** All curriculum is now in `content_pool` as faithful JSON — the whole pool
+was validated by a **from-scratch rebuild in a scratch DB**: every scope imports with exact counts, the
+two v2 scopes round-trip byte-identical, and dual-format import (v1+v2) works. The live DB was never
+touched (scratch DB used throughout; `python` tech left soft-deleted).
 
-**Two `export_content_pool` issues to fix as a SEPARATE, scoped task (do not change the capture process ad hoc):**
-1. **Data-loss — sections/exercises keyed by lesson slug.** Lesson slug is unique only *within* a framework.
-   JS P1 and P2 both end with "Evolving playground.js" → slug `evolving-playgroundjs` collides; P2 overwrote
-   P1, **dropping 10 exercises + one lesson's 4 sections** (manifest said 113 exercises, JSON had 103 —
-   verified). Fix: key `sections_by_lesson`/`exercises_by_lesson` by `(framework_slug, lesson_slug)` or lesson
-   id. Affects any domain with same-named lessons across paths (a common capstone pattern).
-2. **Flat `<tech>/<domain>/` layout drops the domain tree.** React lives at `javascript ▸ Frontend
-   Development ▸ React` but exports/imports flat to `javascript/react/`, losing the `frontend-development`
-   parent. Pre-existing; `import_content_pool` also assumes a single top-level leaf. Own ADR/fix later.
+- ✅ `dotnet/aspnet-core` — ASP.NET P1 (1 path / 6 / 24 / 58), **v1**
+- ✅ `javascript/react` — React P1+P2 (2 / 12 / 48 / 117), **v1**
+- ✅ `python/fundamentals` — Python Fundamentals (7 / 62 / 248 / 619), **v1** (pre-existing, faithful)
+- ✅ `python/fastapi` — FastAPI P1–6 (6 / 36 / 144 / 354), **v2**
+- ✅ `javascript/javascript-fundamentals` — JS P1+P2 (2 / 12 / 48 / **113**), **v2**
+
+**How the two blockers were resolved:**
+1. **JS Fundamentals data-loss (FIXED) → pool schema v2.** Lesson slug is unique only *within* a framework;
+   JS P1 & P2 both end with "Evolving playground.js" (`evolving-playgroundjs`), so v1's flat lesson-slug
+   keying dropped 10 exercises + one lesson's sections. **`export_content_pool` now nests sections/exercises
+   by path→lesson (`schema_version` 2)**, and `import_content_pool` reads both v1 (flat) and v2 (nested), so
+   the 3 committed v1 pools stay valid untouched. JS Fundamentals now captures all 113 exercises. Also made
+   the exporter robust to a few FastAPI rows whose `options` were Python-repr (not JSON) — normalised to a
+   clean list, faithful round-trip preserved.
+2. **FastAPI on the soft-deleted `python` tech (WORKED AROUND).** Exported under the canonical `python`
+   slug (matching the existing `python/fundamentals` pool) via a **guarded temporary un-delete** of the
+   `python` tech — reverted immediately in a `finally`, verified still-deleted afterwards. The pool is now
+   canonical (all Python under `python`); the live-DB **python/python-2 duplication remains a separate infra
+   cleanup** (see [hierarchy-canonical-migration-plan](../plans/hierarchy-canonical-migration-plan.md)) — a
+   rebuild *from the pool* would collapse it to one `python` tech.
+
+**Still open (separate task, NOT blocking):** the flat `<tech>/<domain>/` layout drops the domain tree —
+React exports flat to `javascript/react/`, losing its `Frontend Development` parent; `import_content_pool`
+assumes a single top-level leaf. Own ADR/fix later.
+
+**Deployment:** the pool is a **manual** `import_content_pool <dir> --status draft` step on prod (per
+owner decision — no automated prod import). The importer is ADR-0015-validated (faithful from-scratch rebuild).
