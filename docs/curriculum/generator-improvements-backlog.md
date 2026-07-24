@@ -117,6 +117,39 @@ generate-vs-regenerate; **domain review** (framework correctness) drives the han
 structural review and needed only domain patches; Path 3 v1 FAILED structural review → regenerate;
 Path 3 v2 passed → domain patches → freeze.
 
+## FastAPI Path 4 — "Database Evolution with Alembic" — FROZEN (2026-07-24)
+
+6 lessons, 24 sections, 58 exercises. Blueprint: evolve the Path 3 schema (add a `priority` column)
+via Alembic **without changing the public API** — the first path authored with the invariant-first
+structure (North Star / Invariants / pinned field / Lesson Sequence / Exclusions). Sections 8–9,
+deterministic gate 0 flagged, 0 Python-syntax errors, 58 exercises / 0 orphan attempts.
+
+**Structural review PASSED on the first generation** (schema evolves, API + repository unchanged,
+migrations-only, additive field with default). Then a targeted domain hand-patch (`patch_fastapi_path4`,
+update-only):
+- **`task` → `tasks` table-name drift** (14 refs across L1/L2/L3/L5) — Path 3's model is
+  `__tablename__ = 'tasks'`; the migrations targeted a non-existent `task`. The dominant fix.
+- **Model `default='medium'` → `server_default='medium'`** (L4) — the repo's own CLAUDE.md gotcha
+  (DB-level default must be on the model, not only the migration).
+- **`TaskUpdate.priority` default `'medium'` → `None`** (L4) — a PATCH field omitted means "unchanged".
+- **Repository continuity** (L4) — restored Path 3's `TaskRepository` class (`self.db`) in place of a
+  bare global-`db` function, and made the point that it is *unchanged*.
+
+### This path is the EVIDENCE that Critical Continuity Objects work
+
+The Path 4 seed **pinned the field name `priority`** but NOT the table name `tasks`. Result:
+`priority` had **zero drift** across all six lessons; the unpinned table name **drifted** to `task` in
+four of them (the generator defaulted to the class name). Not an anecdote — a controlled result. So the
+CCO section is **mandatory from Path 5 on**, and the blueprint order is now fixed and evidence-driven:
+
+```
+North Star → Invariants → Critical Continuity Objects → Lesson Sequence → Exclusions
+```
+
+We are not training the generator; we are **engineering constraints**. Path 2 gave the review
+framework, Path 3 gave invariants, Path 4 validated CCOs — a reusable curriculum-authoring methodology
+that will carry to React, ASP.NET Core, LangGraph, and beyond.
+
 ## Blueprint is a first-class engineering artifact (established Path 3→4, 2026-07-24)
 
 Path 4 Lesson 1 passed **structural review on the first generation** — the invariant-first blueprint
