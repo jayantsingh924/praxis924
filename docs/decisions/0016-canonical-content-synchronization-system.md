@@ -1,0 +1,170 @@
+# 0016. Canonical Content Synchronization System (CCSS)
+
+**Status:** ACCEPTED — design frozen 2026-07-24. Implementation proceeds by the rollout slices below.
+**Date:** 2026-07-24
+**Builds on:** [ADR 0015](0015-content-pool-is-the-canonical-faithful-curriculum-store.md) (faithful JSON pool),
+[ADR 0012](0012-approved-curriculum-is-source-of-truth-regeneration-is-exploratory.md),
+[ADR 0014](0014-local-generates-production-receives-frozen-layers.md)
+**Supersedes the sync role of:** [ADR 0005](0005-content-pool-portable-export.md) (Markdown pool → demoted to "share externally")
+
+## Context
+
+Two parallel pool systems have drifted apart: the **Markdown pool** (`pool_service`) has the working sync UI
+(Import/Export buttons, `scan` on admin load, "N new lessons" banner) but is **lossy**; the **canonical JSON
+pool** (ADR 0015) is faithful but has **no UI** (CLI only), and its `scan` (`scan_pool_dir`) detects
+**NEW-only**. Blind CLI imports (as just run to prod) are the anti-pattern this replaces.
+
+**Import and export are *actions*, not the system.** The system is a **Canonical Content Synchronization
+System**: keep the Git-versioned `content_pool` (**source of truth**) and the working **database**
+(**working copy**) in sync, with the admin as **sync controller** — like `git status` / VS Code "N changes."
+
+## Decision
+
+1. **Everything is framed as SYNCHRONIZATION, not import/export.** The two operations are **Sync Pool →
+   Database** and **Sync Database → Pool**. UI labels may read "Sync to Database" / "Sync to Pool"; the
+   internal model, API, and history are *sync*, directional. (`import`/`export` survive only as the low-level
+   apply functions the sync layer calls.)
+2. **Build CCSS on the canonical JSON pool.** **Retire the Markdown sync** (`scan_pool_dir`, `import_pool`
+   from the sync flow). **Keep** `pool_service`'s Markdown *export* as a clearly-separate **"Export for
+   sharing (DevPedia)"** action (ADR 0015 §3) — never part of the canonical round-trip.
+3. **One Diff Engine is the single foundation**, and it is **hash-based** (see Module 1). Notification,
+   Preview, and both Sync directions are thin consumers of one diff.
+4. **Never sync blindly.** Every apply follows **Detect → Preview → Apply (selected only) → Verify.**
+5. **Reuse, don't rewrite.** Repoint the existing admin UI + notification slot onto the new API; the apply
+   layer is the existing `export_content_pool`/`import_content_pool`.
+6. **Publishing is OUT OF SCOPE.** Synchronization (`Git ↔ DB`) and publishing (`draft → published`,
+   learner-visibility) are separate concerns. CCSS never changes `status`.
+
+## Module 1 — Diff Engine (hash-based foundation)
+
+**Every content artifact carries a stored `content_hash`** — a canonical hash of its faithful serialized
+form (lesson = its fields + all sections + all exercises, order-normalised). It is written on every DB
+mutation (generation, patch, sync-in) and embedded in the pool JSON on export. The diff **compares hashes
+first** and only **deep-compares on mismatch** — so a 5,000-lesson pool diffs by comparing 5,000 short
+strings, not by re-serializing everything. (v1 adds `ContentItem.content_hash`; per-section/exercise hashes
+are deferred — the lesson-level roll-up hash is enough for lesson-grain sync.)
+
+**Input:** a scope (`tech/domain`, or all scopes in `content_pool/`) + the DB.
+**Compare by business identity** (slug / slot_key), never UUID.
+
+**Per-artifact state is DIRECTIONAL** (there is no first-class `deleted` state — see §Deletion):
+- **in_sync** — present both sides, hashes equal.
+- **pool_ahead** — in the pool but not the DB (would Sync→DB as new), OR in both with the pool being the
+  changed side.
+- **db_ahead** — in the DB but not the pool (would Sync→Pool), OR in both with the DB being the changed side.
+
+*(v1 decides direction from which side differs from the artifact's last-synced hash baseline when available;
+absent a baseline it presents the difference and the human chooses the direction. True 3-way conflict
+detection — both sides changed since a common baseline — is v2, gated on a stored `synced_hash`.)*
+
+**Output:**
+```json
+{
+  "scope": "javascript/react",
+  "summary": {"in_sync": 10, "pool_ahead": 2, "db_ahead": 0},
+  "artifacts": [
+    {"kind": "lesson", "path": "components-and-rendering", "slug": "your-first-component",
+     "state": "pool_ahead", "reason": "hash_mismatch"},
+    {"kind": "path", "slug": "state-forms-and-lifting-state", "state": "pool_ahead",
+     "reason": "absent_in_db", "lessons": 6}
+  ]
+}
+```
+
+## Module 2 — Notification (directional drift badge)
+
+On every admin page load, `GET /admin/sync/status` → a badge with **direction visible**:
+- 🟢 **Synced**, or
+- 🔴 **Out of sync — Pool → DB: 2 · DB → Pool: 1** → "Review" opens the Preview.
+
+Reuses the current banner slot in `admin/page.tsx`; replaces the NEW-only "N lessons waiting."
+
+## Module 3 — Preview
+
+`GET /admin/sync/diff` → grouped by path, each lesson tagged `POOL-AHEAD / DB-AHEAD / IN-SYNC`, per-item
+**checkboxes** (in-sync rows disabled). Admin only; never learner-facing.
+
+## Module 4 — Apply (selected only)
+
+`POST /admin/sync/pull` (Pool → DB) or `POST /admin/sync/push` (DB → Pool) with the **selected** artifact
+keys + a `status` for pulls (`draft` default). Applies *only* the selection via
+`import_content_pool` / `export_content_pool`, idempotent upsert by slug/slot_key (ADR 0015). Recompacts the
+`content_hash` of every touched artifact. **Records a Sync History row** (Module 6).
+
+## Module 5 — Verify (counts → hashes → diff)
+
+After apply, in order:
+1. **Verify counts** — expected vs actual rows written.
+2. **Verify hashes** — recompute `content_hash` of each touched artifact; must equal the source's hash
+   (catches silent corruption a count check misses).
+3. **Re-diff** the affected scope — must be `in_sync` for the applied items.
+
+```
+Synced 2 frameworks / 18 lessons — counts ✓ hashes ✓ re-diff clean → SYNCED ✅
+```
+Any failure is surfaced, and the Sync History row is marked FAILED, not hidden.
+
+## Module 6 — Sync History (audit + rollback)
+
+A `sync_runs` table records every apply: **when, who (admin user), direction (pull/push), scope, selected
+count, result (success/failed), per-artifact outcomes**. Enables audit, debugging, and future rollback
+("undo last sync"). Written by Module 4, shown as a "Sync History" admin panel.
+
+## Deletion is NOT a sync state
+
+An artifact "in the DB but not in the pool" is `db_ahead`, not "deleted." **CCSS never auto-deletes DB
+content** — learner progress (`LessonProgress`, `ExerciseAttempt`) attaches to it. Removing curriculum is a
+deliberate, guarded **separate maintenance workflow** (soft-delete, explicit confirmation), out of the sync
+loop. This keeps the everyday sync path incapable of destroying data.
+
+## API contract
+
+| Method | Route | Purpose |
+|---|---|---|
+| `GET` | `/admin/sync/status` | directional badge summary `{synced, pool_ahead, db_ahead}` — cheap (hash compare) |
+| `GET` | `/admin/sync/diff?scope=` | full per-artifact directional diff (Preview) |
+| `POST` | `/admin/sync/pull` | apply selected Pool→DB `{scope, selected[], status}` → Verify + History |
+| `POST` | `/admin/sync/push` | apply selected DB→Pool `{scope, selected[]}` → Verify + History |
+| `GET` | `/admin/sync/history` | recent sync runs |
+| `GET` | `/admin/pool/export-markdown` | *(kept, relabeled)* lossy DevPedia zip — "share externally", NOT sync |
+
+## State transitions
+
+```
+        edit content in DB (generate/patch)
+   SYNCED ───────────────────────────────► DB-AHEAD ──[Sync → Pool]──► SYNCED
+      ▲                                                                   │
+      │                                          git pull new pool        │
+      └──[Sync → DB]◄──── POOL-AHEAD ◄──────────────────────────────────────┘
+
+   (v2) both sides changed vs baseline → CONFLICT → human picks direction per artifact → SYNCED
+```
+
+## Reuse vs. retire
+
+- **Reuse/repoint:** `admin/page.tsx` buttons + notification slot; `export_content_pool`/`import_content_pool`
+  as the apply layer.
+- **Upgrade:** `scan_pool_dir` (NEW-only, Markdown) → the hash-based JSON Diff Engine.
+- **Retire from sync:** `pool_service.import_pool` + Markdown `scan`. **Keep** `build_pool_zip` relabeled as
+  "share externally".
+- **New:** `ContentItem.content_hash` column (+ backfill), `sync_runs` table, the Diff Engine service, the
+  `/admin/sync/*` routes, the Preview UI.
+
+## Non-goals / out of scope
+
+- **Publishing / learner-visibility** (`draft → published`) — separate concern; CCSS never flips `status`.
+- **Automated prod sync** (deferred, owner's decision) — CCSS is admin-triggered; CI/cron trigger is later.
+- **True 3-way conflict detection** — v2 (needs a stored `synced_hash` baseline). v1 = directional + human choice.
+- **Per-section/exercise hashes** — v2; v1 uses the lesson roll-up hash.
+- The **flat `<tech>/<domain>/` pool layout** and the **python/python-2 duplication** — pre-existing ADR 0015
+  follow-ups, tracked separately.
+
+## Rollout slices (in this order; Notification is late by design)
+
+1. **Diff Engine** — `content_hash` column + backfill + hash-on-write; the hash-based diff; `GET /sync/status`,
+   `GET /sync/diff`. Testable in isolation.
+2. **Preview UI** — the grouped, checkboxed diff panel.
+3. **Apply** — `POST /sync/pull` + `/sync/push` (selected only) + `sync_runs` history write.
+4. **Verify** — counts → hashes → re-diff, surfaced in the apply result.
+5. **Notification** — repoint the admin badge to `/sync/status` (directional).
+6. **Background status refresh** — keep the badge fresh without blocking page load.
