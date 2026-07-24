@@ -44,6 +44,25 @@ section overlap > pip vs uv > stylistic repetition
 **Still explicitly untouched:** B1, B2, B3, B4, B5, B8, B9. No generator prompt has been
 edited. Those wait for the batch.
 
+## Deferred maintenance — Python Fundamentals content pool (NOT a Path 2 blocker)
+
+Running the validators over the canonical pool (`content_pool/python/fundamentals/`) surfaced
+**23 deterministic findings across 15 of 62 lessons** (12 duplicate questions, 11 option issues).
+These are in *already-frozen* Python Fundamentals content, **not** in the FastAPI work, and they do
+**not** block FastAPI Path 2. Parked here deliberately so chasing them cannot derail curriculum
+development — the whole point of the engine was to stop polishing and start building.
+
+When picked up as its own maintenance pass:
+- Repair at the **pool** layer, not the DB — the pool is canonical, the DB is its projection
+  ([ADR 0015](../decisions/0015-content-pool-is-the-canonical-faithful-curriculum-store.md)). Either
+  add a pool-level repair mode to `regenerate_flagged_slots`, or repair the DB then `export_pool`.
+- Dry-run → regenerate flagged slots only → spot-check a sample → re-freeze.
+
+Separately: **21 `failed` lesson rows** exist in the dev DB (LLM-unavailable during a later re-plan).
+Their pool counts already match the generated counts, so they are **not** missing from production —
+they are residue of a failed expansion whose titles overlap existing frozen lessons. Archive/delete
+them; do **not** regenerate (that would duplicate frozen content). Also not a Path 2 blocker.
+
 ## Authority model (the rule B10 encodes)
 
 ```
