@@ -1,5 +1,11 @@
 # Praxis924 Curriculum Engineering Principles
 
+> **The methodology's true name is the Learning Continuity Methodology.** It is not a framework
+> methodology, nor an application methodology — in every course *something the learner builds evolves
+> rather than being rewritten*; only the evolving artifact changes (see #5). This reframing was forced by
+> moving from framework/application courses (FastAPI, ASP.NET) toward a concept-centric language course
+> (JavaScript), and is to be confirmed by that run.
+>
 > Philosophy, not implementation. These are the durable rules the FastAPI Paths 1–5 work discovered —
 > the *why* behind the methodology, the engine, and the workflow. Expect this to outlast any single
 > curriculum. Each principle carries where it was earned, because a principle without evidence is just
@@ -25,13 +31,30 @@ compounds; effort spent on prompts evaporates. *(The single most important disco
 4. **Name the Critical Continuity Objects.** An unpinned name drifts; a pinned one does not — controlled
    evidence, not a hunch. Pinning a name is more concrete, and more effective, than a structural
    invariant. *(Path 4: pinned `priority` held; unpinned `tasks` drifted to `task`.)*
-   - **CCOs are conceptual, not lexical.** A CCO's identity is its ROLE, not its spelling. "The canonical
-     domain entity" is `Task` in FastAPI, `TodoItem` in ASP.NET (C#'s `Task` type is reserved), `Todo` in
-     React, `Workflow` in LangGraph — one role, many spellings. Pin the concept per framework; the
-     validator (eventually) compares roles, not literal strings. *(Surfaced authoring ASP.NET, before a
-     single lesson was generated — the methodology forced a name change the framework demanded.)*
-5. **Evolve, never rewrite.** Each unit extends the last; the learner's artifact grows rather than being
-   replaced. "Evolution" must be an explicit invariant — narrative alone does not reach the generator.
+   - **CCOs are conceptual, not lexical.** A CCO's identity is its ROLE, not its spelling. *(Surfaced
+     authoring ASP.NET: the entity role is `Task` in FastAPI, `TodoItem` in ASP.NET because C# reserves
+     `Task`.)*
+   - **A CCO is a Canonical Learning Object, not just a domain entity.** In an *application* course it is
+     the entity (`Task`, `TodoItem`); in a *language* course it is a language concept (`variable`,
+     `function`, `object`, `Promise`); in React (`Component`, `Props`, `State`); in Next.js (`Route`,
+     `Page`, `Layout`). Pin the canonical learning objects for the course type. *(Generalized by the
+     JavaScript language course — to be confirmed by its run.)*
+5. **Learning Artifact Continuity ("evolve, never rewrite").** Each unit extends the last; the learner's
+   artifact grows rather than being replaced. This is the ONE universal invariant — but *what* evolves
+   depends on the course type; the principle is constant, the medium is not:
+
+   | Course type | What evolves |
+   |---|---|
+   | FastAPI / ASP.NET (framework) | an **application** (the Task / Todo API) |
+   | JavaScript (language) | a **workspace** (`playground.js`) |
+   | React | a **component tree** |
+   | Next.js | a **project** |
+   | React Native | a **mobile app** |
+
+   The related invariant **Public Interface Stability** generalizes "API contract stability" (which was
+   never truly universal): a framework's API contract, a language's public examples, React's component
+   API, Next.js's project structure. Lift the abstraction; do not force an application-only invariant
+   onto a language course. *(Generalized by the application → language transition.)*
 
 ## Verification
 

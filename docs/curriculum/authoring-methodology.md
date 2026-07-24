@@ -55,12 +55,23 @@ The blueprint honours the framework; only the *process* is shared.
 
 ### Universal vs Framework Invariants (permanent split)
 
-**Universal Invariants** — inherited by every path of every framework; reference, do not restate:
-1. The public contract stays stable ("evolve, don't rewrite").
-2. Change is additive with a safe default (existing consumers keep working).
+**Universal Invariants** — inherited by every path of every course type; reference, do not restate:
+1. **Learning Artifact Continuity** — the learner's artifact EVOLVES, never gets rewritten. *What*
+   evolves depends on the course: an application (framework courses), a `playground` workspace (a
+   language course), a component tree (React), a project (Next.js). See the table in
+   [`engineering-principles.md`](engineering-principles.md) #5.
+2. **Public Interface Stability** — the course's public surface stays stable across lessons: a
+   framework's API contract, a language's public examples, React's component API, Next.js's project
+   structure. (Generalizes the old, app-only "API contract stability" — do NOT force it onto a
+   language course as a literal API.)
 3. Each unit extends, never contradicts, the previous one.
 4. Deterministic rules + humans hold authority; LLMs advise.
 5. The freeze rule: a structural pass ⇒ the rest is hand-patchable.
+
+**Course type matters.** These generalized from framework/application courses toward a concept-centric
+language course; some once-"universal" invariants were actually application-only and had their
+abstraction lifted. The methodology is a **Learning Continuity Methodology**, not a framework or
+application methodology.
 
 **Framework Invariants** — defined locally for the framework's idioms. FastAPI: `Depends(...)`,
 Pydantic request/response models, async routes. ASP.NET: constructor injection, `IActionResult`,

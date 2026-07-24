@@ -269,4 +269,14 @@ BLUEPRINTS = {
         ccos=["TodoItem", "TodoItemsController"],
         prev_ref=None, capstone_name="TodoItem",
     ),
+    # First CONCEPT (language) course. No application, no API — the Canonical Learning
+    # Objects are language concepts and the continuity artifact is playground.js. The
+    # engine is almost incidental here (its Python gates find nothing); the real test is
+    # whether the METHODOLOGY survives a concept-centric course.
+    "javascript-basics": PathBlueprint(
+        slug="javascript-basics",
+        expected_persistence_objects=set(),
+        ccos=["let", "const", "function"],
+        prev_ref=None, capstone_name="playground",
+    ),
 }
