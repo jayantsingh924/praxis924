@@ -108,6 +108,23 @@ def create_subscription(plan: str) -> dict:
     return {"subscription_id": sub["id"], "key_id": settings.RAZORPAY_KEY_ID, "plan": plan}
 
 
+def cancel_subscription(razorpay_subscription_id: str, *, at_cycle_end: bool = True) -> dict:
+    """Cancel a Razorpay Subscription. `at_cycle_end=True` lets the learner keep the
+    access they already paid for until the current period ends (Razorpay stops future
+    charges and fires `subscription.cancelled` at cycle end); False cancels now.
+    Raises ServiceUnavailableError if the gateway call fails (nothing was persisted
+    locally yet, so the caller can surface a retryable error)."""
+    client = _client()
+    try:
+        sub = client.subscription.cancel(
+            razorpay_subscription_id, {"cancel_at_cycle_end": 1 if at_cycle_end else 0}
+        )
+    except Exception as exc:
+        logger.error("Razorpay subscription.cancel failed for %s: %s", razorpay_subscription_id, exc)
+        raise ServiceUnavailableError("Could not cancel the subscription. Please try again.")
+    return {"subscription_id": sub.get("id", razorpay_subscription_id), "status": sub.get("status")}
+
+
 def verify_webhook_signature(raw_body: bytes, signature: str) -> bool:
     """Verify a Razorpay webhook. Razorpay signs the EXACT raw request body with
     HMAC-SHA256 keyed by RAZORPAY_WEBHOOK_SECRET (a different secret from KEY_SECRET,

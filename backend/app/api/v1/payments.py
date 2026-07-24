@@ -124,6 +124,19 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
     return {"status": "ok"}
 
 
+@router.post("/subscription/cancel", response_model=SubscriptionStatusResponse)
+def cancel_my_subscription(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Cancel the current learner's subscription at cycle end. Access is kept until
+    the paid period ends (see is_entitled), so this never instantly revokes time the
+    learner paid for. Returns the refreshed status."""
+    _ensure_subscriptions_enabled()
+    subscription_service.cancel_subscription(db, user)
+    return _status_response(db, user)
+
+
 @router.get("/subscription", response_model=SubscriptionStatusResponse)
 def my_subscription(
     user: User = Depends(get_current_user),
@@ -132,6 +145,10 @@ def my_subscription(
     """The current learner's subscription status — plan, status, trial/period ends,
     the computed `entitled` verdict, and whether enforcement is on (so the client can
     hide billing UI entirely when it's off)."""
+    return _status_response(db, user)
+
+
+def _status_response(db: Session, user: User) -> SubscriptionStatusResponse:
     row = subscription_service.status_for(db, user)
     return SubscriptionStatusResponse(
         plan=row.plan if row else None,
@@ -140,4 +157,6 @@ def my_subscription(
         trial_end=row.trial_end if row else None,
         current_period_end=row.current_period_end if row else None,
         enforced=settings.SUBSCRIPTION_ENFORCED,
+        price_monthly_display=settings.SUBSCRIPTION_PRICE_MONTHLY_DISPLAY,
+        price_yearly_display=settings.SUBSCRIPTION_PRICE_YEARLY_DISPLAY,
     )

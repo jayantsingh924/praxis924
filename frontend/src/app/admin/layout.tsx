@@ -9,7 +9,7 @@ import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
 import {
   ShieldCheck, Layers, Users, BarChart3, LogOut, ArrowLeft, Loader2,
-  MessageCircle, Trash2, MoreHorizontal, X, User,
+  MessageCircle, Trash2, MoreHorizontal, X, User, CreditCard,
 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
@@ -27,6 +27,7 @@ const NAV_ITEMS = [
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/discussions", label: "Discussions", icon: MessageCircle },
+  { href: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard },
   { href: "/admin/trash", label: "Trash", icon: Trash2 },
 ]
 

@@ -59,8 +59,30 @@ export default function BillingPage() {
     }
   }
 
+  const cancel = async () => {
+    if (!window.confirm("Cancel your subscription? You'll keep access until the end of the current billing period.")) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      const next = await subscriptionService.cancel()
+      setStatus(next)
+      setMessage({ kind: "ok", text: "Subscription cancelled — access continues until your paid period ends." })
+    } catch (err) {
+      const resp = (err as { response?: { data?: { error?: { message?: string } } } })?.response
+      setMessage({ kind: "err", text: resp?.data?.error?.message || "Could not cancel. Please try again." })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const isActive = status?.status === "active"
+  const isCancelled = status?.status === "cancelled"
   const trialDays = daysLeft(status?.trial_end ?? null)
+  const periodEnd = status?.current_period_end
+    ? new Date(status.current_period_end).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    : null
+  const priceFor = (p: Plan): string =>
+    p === "monthly" ? status?.price_monthly_display ?? "" : status?.price_yearly_display ?? ""
 
   return (
     <div className="max-w-2xl space-y-6">
@@ -83,6 +105,11 @@ export default function BillingPage() {
             <><Clock className="w-5 h-5 text-amber-300" />
               <span className="text-sm text-on-surface">
                 {trialDays === 0 ? "Your trial has ended." : `Free trial — ${trialDays} day${trialDays === 1 ? "" : "s"} left.`}
+              </span></>
+          ) : isCancelled ? (
+            <><Clock className="w-5 h-5 text-amber-300" />
+              <span className="text-sm text-on-surface">
+                Cancelled{periodEnd ? ` — access until ${periodEnd}` : "."}
               </span></>
           ) : (
             <><Sparkles className="w-5 h-5 text-primary" />
@@ -114,6 +141,9 @@ export default function BillingPage() {
               <span className="font-bold text-on-surface">{p.label}</span>
               {plan === p.id && <CheckCircle2 className="w-4 h-4 text-primary" />}
             </div>
+            {priceFor(p.id) && (
+              <p className="text-sm font-semibold text-primary mt-1">{priceFor(p.id)}</p>
+            )}
             <p className="text-xs text-on-surface-variant mt-1">{p.blurb}</p>
           </button>
         ))}
@@ -128,6 +158,16 @@ export default function BillingPage() {
           : isActive ? "You're subscribed"
           : `Subscribe — ${plan}`}
       </button>
+
+      {isActive && (
+        <button
+          onClick={cancel}
+          disabled={busy}
+          className="w-full rounded-lg border border-[#3a4a40]/30 px-4 py-2 text-sm text-on-surface-variant hover:text-rose-300 hover:border-rose-400/40 disabled:opacity-60 transition-colors"
+        >
+          Cancel subscription
+        </button>
+      )}
 
       {message && (
         <div className={`text-sm ${message.kind === "ok" ? "text-emerald-300" : "text-rose-300"}`}>
