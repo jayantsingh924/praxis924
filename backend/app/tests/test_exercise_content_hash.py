@@ -62,6 +62,8 @@ def test_every_content_bearing_column_on_exercise_is_hashed():
         "slot_key",      # business identity — a revision is content, not identity
         "order_index",   # presentation; reordering must not mint a revision
         "created_at",    # bookkeeping
+        "skill_id",      # classification link (skill graph), not learner-facing content —
+                         # re-tagging a skill must not mint a revision or re-key attempts
     }
     columns = {c.name for c in Exercise.__table__.columns}
     unclassified = columns - NON_CONTENT - set(HASHED_FIELDS)
