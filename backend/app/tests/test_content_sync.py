@@ -202,6 +202,19 @@ def test_apply_push_selected_merges_only_selection(db_session, tmp_path):
     assert any(a["slug"] == "l6" and a["state"] == "db_ahead" for a in d["artifacts"])   # l6 untouched
 
 
+def test_verify_fails_when_apply_cannot_converge(db_session, tmp_path):
+    """A pull of a lesson that isn't in the pool can't sync it — Verify must FAIL (ok=False),
+    which is what drives the endpoint's 409 (Contract §8: never a bare 200)."""
+    fw = _seed(db_session)
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])   # pool has only l1, l2
+    _add_lesson(db_session, fw, "l5", 5)                        # db_ahead, absent from the pool
+    db_session.commit()
+    res = content_sync.apply_pull(db_session, f"{TECH}/{DOM}", [f"{PATH}/l5"], pool_dir=str(tmp_path))
+    assert res["ok"] is False and res["verification"]["verified"] is False
+    assert res["verification"]["remaining_changes"] == 1
+    assert f"{PATH}/l5" in res["verification"]["remaining"]
+
+
 def test_authoring_env_defaults_false():
     from app.core.config import settings
     assert settings.CONTENT_AUTHORING_ENV is False   # governance-safe default (Contract §9)
