@@ -117,6 +117,38 @@ generate-vs-regenerate; **domain review** (framework correctness) drives the han
 structural review and needed only domain patches; Path 3 v1 FAILED structural review → regenerate;
 Path 3 v2 passed → domain patches → freeze.
 
+## FastAPI Path 5 — "Securing the Task API with JWT Authentication" — FROZEN (2026-07-24)
+
+6 lessons, 24 sections, 59 exercises. Auth-only (per-user ownership is Path 6). **The first path taken
+end-to-end through the Curriculum Validation Engine** — its acceptance test.
+
+- **Structural review PASSED** — every invariant honored: task endpoints unchanged except a 401 when
+  unauthenticated; the auth system self-contained and consumed via `get_current_user` (Authentication
+  Boundary); passwords never leaked (only `pwd_context.verify`); stateless JWT via `oauth2_scheme`;
+  canonical Task unchanged, canonical User added; NO ownership/FK.
+- **Validation Engine caught the one GATE automatically** (an `if` whose body was only a comment) —
+  the exact bug previously found by a hand-written `verify_p5.py`. All 9 L1-only `cco_presence` WARNs
+  resolved once the full path was generated (complete CCO coverage, zero drift). Re-verification after
+  the hand-patch was done **by the engine, not a throwaway script** → 0 gate / 0 warn / advisory.
+- **Domain hand-patch** (`patch_fastapi_path5`, update-only): the syntax stub; SQLite → PostgreSQL in
+  L1 (reference-architecture drift); one JWT library across L4 (python-jose); an honest note framing
+  L5's in-memory token-flow demo against the real UserRepository; a Path 4 → Path 5 bridge line.
+
+### Evidence: "Reference Architecture Drift" is now a STRONG candidate (still not built)
+
+Path 5 showed the same class twice — SQLite (L1) and an in-memory `users_db` (L5) — a within-path
+recurrence. Lifecycle: `observed → repeated within a framework (STRONG candidate) → seen in another
+framework (promote to validator)`. Storage drift is a subtype of the broader **Reference Architecture
+Drift** (a path silently switching backend / ORM / JWT lib / DI from the established stack). Held per
+"stabilize before expanding": the engine is proven; use it on Path 6 / React / ASP.NET before adding a
+generic architecture-drift check. Logged in the [validation-engine spec](validation-engine-spec.md).
+
+### The freeze workflow is now canonical
+
+```
+update-only patch → dry-run (assert every edit) → commit → Validation Engine → PASS → freeze
+```
+
 ## FastAPI Path 4 — "Database Evolution with Alembic" — FROZEN (2026-07-24)
 
 6 lessons, 24 sections, 58 exercises. Blueprint: evolve the Path 3 schema (add a `priority` column)
