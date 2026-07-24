@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.exceptions import ResourceNotFoundError
-from app.api.deps import get_current_user, get_optional_user
+from app.api.deps import (
+    get_current_user, get_optional_user, require_entitlement, require_entitlement_optional,
+)
 from app.models.user import User
 from app.models.content import ContentStatus
 from app.repositories.content_repository import content_repository
@@ -83,7 +85,9 @@ def get_framework(fw_id: UUID, db: Session = Depends(get_db), _=Depends(get_opti
 
 
 @router.get("/items/{content_id}", response_model=ContentLearnerOut)
-def get_item(content_id: UUID, db: Session = Depends(get_db), _=Depends(get_optional_user)):
+def get_item(content_id: UUID, db: Session = Depends(get_db), _=Depends(require_entitlement_optional)):
+    # Lesson body — subscriber-only when SUBSCRIPTION_ENFORCED is on; the gate is a
+    # no-op (guest-viewable, as today) when it's off.
     item = content_repository.get_content(db, content_id)
     if not item or item.status != ContentStatus.published:
         raise ResourceNotFoundError("Content not found")
@@ -125,6 +129,7 @@ def get_challenge(
     challenge_id: UUID,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    _ent: User = Depends(require_entitlement),
 ):
     """The full problem for one challenge — generated + persisted on first open,
     a plain DB read afterwards."""
@@ -147,6 +152,7 @@ def grade_challenge(
     payload: ChallengeGradeRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
+    _ent: User = Depends(require_entitlement),
 ):
     """AI-grade a submission against the challenge's full persisted problem. Records the
     attempt; a passing Submit marks the question solved and the lesson's challenge passed."""
@@ -173,7 +179,7 @@ def list_challenge_attempts(
 @router.post("/run-code", response_model=RunCodeResponse)
 def run_code(
     payload: RunCodeRequest,
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_entitlement),
 ):
     """Execute Python code in the isolated Piston sandbox (never on this host) and
     return real stdout/stderr/exit code — honest LeetCode-style "Run" semantics."""
@@ -183,7 +189,7 @@ def run_code(
 @router.post("/explain-code")
 def explain_code(
     payload: ExplainCodeRequest,
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_entitlement),
 ):
     """Stream a concise AI explanation for any code snippet (language-aware)."""
     lang_label = payload.language if payload.language and payload.language not in ("text", "code") else "code"

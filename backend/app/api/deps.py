@@ -71,3 +71,41 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role != UserRole.admin:
         raise AuthorizationError("Admin privileges are required for this operation")
     return current_user
+
+
+def require_entitlement(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    """Gate subscriber-only content behind an active-or-trialing subscription.
+
+    A NO-OP when SUBSCRIPTION_ENFORCED is off (the default) — the platform behaves
+    exactly as before. When on: admins pass; an entitled learner passes; everyone
+    else gets a 402 `subscription_required` (a paywall, not a login redirect).
+    Imported lazily to avoid a config/service import cycle at module load."""
+    from app.core.config import settings
+    if not settings.SUBSCRIPTION_ENFORCED:
+        return current_user
+    from app.core.exceptions import PaymentRequiredError
+    from app.services import subscription_service
+    if not subscription_service.is_entitled(db, current_user):
+        raise PaymentRequiredError()
+    return current_user
+
+
+def require_entitlement_optional(
+    user: Optional[User] = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    """Entitlement gate for routes that are guest-viewable today (they use
+    get_optional_user). Critically a TRUE no-op when SUBSCRIPTION_ENFORCED is off —
+    it must NOT start requiring auth just by being added. When enforcement is on,
+    both guests and unentitled learners get a 402 paywall."""
+    from app.core.config import settings
+    if not settings.SUBSCRIPTION_ENFORCED:
+        return user
+    from app.core.exceptions import PaymentRequiredError
+    from app.services import subscription_service
+    if user is None or not subscription_service.is_entitled(db, user):
+        raise PaymentRequiredError()
+    return user

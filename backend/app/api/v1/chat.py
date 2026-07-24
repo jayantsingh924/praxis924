@@ -16,7 +16,7 @@ from ag_ui.core import (
 from ag_ui.encoder import EventEncoder
 
 from app.core.database import get_db
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_entitlement
 from app.models.user import User
 from app.schemas.chat import ChatSessionCreate, ChatSessionOut, ChatMessageCreate, ChatMessageOut
 from app.repositories.chat_repository import chat_repository
@@ -130,7 +130,8 @@ def send_chat_message(
     session_id: UUID,
     message_in: ChatMessageCreate,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _ent: User = Depends(require_entitlement),
 ):
     """Sends a new prompt and returns the AI's contextual response."""
     session = _get_owned_session_or_404(db, session_id, current_user)
@@ -154,6 +155,7 @@ def stream_chat_message(
     message_in: ChatMessageCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _ent: User = Depends(require_entitlement),
 ):
     """Streaming variant, emitted as an AG-UI event stream.
 

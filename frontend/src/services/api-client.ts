@@ -31,7 +31,19 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config
-    
+
+    // 402 subscription_required → open the app-wide paywall (distinct from a 401
+    // login redirect: the learner IS authenticated, they just aren't subscribed).
+    // Only fires when the backend enforces it; otherwise no 402 is ever returned.
+    if (error.response?.status === 402) {
+      const code = error.response?.data?.error?.code
+      if (code === "subscription_required") {
+        // Lazy import avoids a store/axios import cycle at module load.
+        import("../store/use-paywall-store").then((m) => m.usePaywallStore.getState().show())
+      }
+      return Promise.reject(error)
+    }
+
     // Catch 401 and avoid loops
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true
