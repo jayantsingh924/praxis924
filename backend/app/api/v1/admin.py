@@ -137,6 +137,26 @@ def scan_pool(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     return scan_pool_dir(db)
 
 
+# ===== CCSS — Canonical Content Synchronization (ADR 0016), read-only Slice 1 =====
+@router.get("/sync/status")
+def sync_status(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Directional sync status between the canonical content_pool (Git) and the DB, across
+    every scope in the pool — the drift-badge source. Hashes are computed on demand."""
+    from app.services.content_sync import status as compute_status
+    return compute_status(db)
+
+
+@router.get("/sync/diff")
+def sync_diff(scope: str, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """Full per-lesson directional diff for one scope 'tech-slug/domain-slug'
+    (in_sync / pool_ahead / db_ahead / diverged)."""
+    from app.services.content_sync import diff_scope
+    if "/" not in scope:
+        raise ValidationError("scope must be 'tech-slug/domain-slug'")
+    tech, dom = scope.split("/", 1)
+    return diff_scope(db, tech, dom)
+
+
 @router.post("/pool/import-dir", status_code=status.HTTP_201_CREATED)
 def import_pool_dir(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     """Import the on-disk content_pool folder (the same one /pool/scan reports on).
