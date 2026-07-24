@@ -226,12 +226,29 @@ def validate_exercise_item(kind: str, item: dict, *, label: str = "") -> list:
     if not isinstance(item, dict) or kind != ExerciseType.mcq.value:
         return findings
 
-    options = item.get("options")
-    if not isinstance(options, list):
-        return findings
-
     where = f" ({label})" if label else ""
     question = str(item.get("question", "") or "")[:100]
+
+    options = item.get("options")
+    # 0. An MCQ with no options is unanswerable in the UI: the learner sees the question and
+    #    zero choice buttons (exercise-item.tsx renders `ex.options ? shuffle(...) : []`).
+    #    33 such rows shipped because every gate skipped None/short options — never again.
+    if not isinstance(options, list) or len(options) < 2:
+        n = len(options) if isinstance(options, list) else 0
+        findings.append(_finding(
+            "exercise_options", "error", "exercises",
+            f"MCQ{where} has {n} option(s) — unanswerable in the UI (needs >= 2): \"{question}\"",
+        ))
+        return findings
+
+    # 0b. The stored answer must be one of the options (the UI marks correct by comparing the
+    #     picked option text to `answer`, trimmed + case-insensitive — same rule here).
+    answer = str(item.get("answer", "") or "").strip().lower()
+    if answer and not any(str(o).strip().lower() == answer for o in options):
+        findings.append(_finding(
+            "exercise_options", "error", "exercises",
+            f"MCQ{where} answer is not one of its options — can never be answered correctly: \"{question}\"",
+        ))
 
     # 1. Byte-identical options — the learner literally sees the same choice twice.
     seen: dict = {}

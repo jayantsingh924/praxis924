@@ -22,6 +22,8 @@ def parse_options(raw):
     crash a traversal."""
     if not raw:
         return []
+    if isinstance(raw, list):   # defense: a writer that stored the list itself
+        return raw
     try:
         return json.loads(raw)
     except Exception:

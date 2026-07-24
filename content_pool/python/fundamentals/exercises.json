@@ -259,10 +259,15 @@
         "slot_key": "mcq.std.09",
         "exercise_type": "mcq",
         "order_index": 8,
-        "question": "What will happen if the following code is run? \n\n```python\nx = 5\ny = 10\nif x > 5:\nprint(\"x is greater than 5\")\nelse:\n    print(\"x is less than or equal to 5\")\n```",
-        "options": [],
-        "answer": "The code will raise an IndentationError.",
-        "solution": "The print statement under the 'if' condition is not indented properly, which violates Python's indentation rules, leading to an IndentationError."
+        "question": "Which of the following lines correctly demonstrates the use of a comment in Python?",
+        "options": [
+          "# This is a comment",
+          "x = 5 # This is a comment",
+          "print('Hello World') #",
+          "x = # This is a comment"
+        ],
+        "answer": "# This is a comment",
+        "solution": "In Python, comments start with the hash symbol (#) and can be placed on their own line or at the end of a line of code. The first option is a valid standalone comment."
       }
     ],
     "numbers-and-basic-math": [
@@ -538,10 +543,15 @@
         "slot_key": "mcq.std.06",
         "exercise_type": "mcq",
         "order_index": 9,
-        "question": "Given the string `text = 'Hello, World!'`, which of the following expressions will correctly return the substring 'lo, Wo' using slicing with a step?",
-        "options": [],
-        "answer": "text[3:10:2]",
-        "solution": "The slice `text[3:10:2]` starts at index 3 ('l'), goes up to index 10 ('o'), and takes every 2nd character, resulting in 'lo, Wo'."
+        "question": "Which of the following expressions will correctly return the substring 'ace' from the string 'abcdef' using slicing?",
+        "options": [
+          "abcdef[::2]",
+          "abcdef[1:5:2]",
+          "abcdef[0:5:2]",
+          "abcdef[1::2]"
+        ],
+        "answer": "abcdef[::2]",
+        "solution": "The expression 'abcdef[::2]' uses slicing to select every second character from the string, starting from index 0, which results in 'ace'."
       }
     ],
     "booleans-and-comparison": [
@@ -985,10 +995,15 @@
         "slot_key": "mcq.std.02",
         "exercise_type": "mcq",
         "order_index": 2,
-        "question": "Which line of code correctly uses the 'end' parameter in the print function to display 'Hello, John!' when 'John' is the input for the name?",
-        "options": [],
-        "answer": "print('Hello,', name, end='!')",
-        "solution": "The correct usage of the 'end' parameter to output 'Hello, John!' would be to specify 'end='!' which ensures that '!' is printed at the end instead of a newline."
+        "question": "Which line of code will correctly display 'Hello - John!' when 'John' is the input for the name, using the correct print formatting options with both 'sep' and 'end' parameters?",
+        "options": [
+          "print('Hello', name, sep=' - ', end='!')",
+          "print('Hello', name, sep=' - ')",
+          "print('Hello -', name, end='!')",
+          "print('Hello', name, sep=' ', end='!')"
+        ],
+        "answer": "print('Hello', name, sep=' - ', end='!')",
+        "solution": "The correct line is 'print('Hello', name, sep=' - ', end='!')' as it uses the 'sep' parameter to insert ' - ' between 'Hello' and the user's name, and the 'end' parameter to add '!' at the end of the output."
       },
       {
         "slot_key": "mcq.std.03",
@@ -1403,10 +1418,15 @@
         "slot_key": "mcq.std.02",
         "exercise_type": "mcq",
         "order_index": 2,
-        "question": "Which of the following correctly demonstrates a for loop that uses a variable named 'item' to iterate over a list called 'elements'?",
-        "options": [],
-        "answer": "for item in elements: print(item)",
-        "solution": "The correct syntax for a for loop that iterates over a list requires the 'in' keyword and a colon at the end of the line. 'for item in elements: print(item)' correctly follows this syntax."
+        "question": "Which of the following correctly demonstrates a for loop that iterates over a list named 'numbers' and prints each number squared?",
+        "options": [
+          "for number in numbers: print(number * number)",
+          "for number in numbers: print(square(number))",
+          "for number in numbers: print(number ^ 2)",
+          "for number in numbers: print(number ** 2)"
+        ],
+        "answer": "for number in numbers: print(number ** 2)",
+        "solution": "The correct syntax for squaring a number in Python is to use the exponentiation operator '**'. The option 'for number in numbers: print(number ** 2)' correctly iterates over the list 'numbers' and prints each number squared."
       },
       {
         "slot_key": "mcq.std.03",
@@ -1454,10 +1474,15 @@
         "slot_key": "mcq.std.06",
         "exercise_type": "mcq",
         "order_index": 6,
-        "question": "Which of the following correctly demonstrates a for loop that iterates over a range of numbers from 1 to 5 and prints each number squared?",
-        "options": [],
-        "answer": "for number in range(1, 6): print(number ** 2)",
-        "solution": "The correct syntax to iterate from 1 to 5 using range is range(1, 6). The second option correctly implements this and prints each number squared."
+        "question": "Which of the following correctly demonstrates a for loop that iterates over a list of colors and prints each color in lowercase?",
+        "options": [
+          "for color in colors: print(color.lower())",
+          "for color in colors: print(Color)",
+          "for color in range(colors): print(color)",
+          "for color in colors: print(color.uppercase())"
+        ],
+        "answer": "for color in colors: print(color.lower())",
+        "solution": "The correct syntax to iterate over a list named 'colors' and print each color in lowercase is 'for color in colors: print(color.lower())'. This uses the 'lower()' method to convert each color to lowercase."
       },
       {
         "slot_key": "mcq.std.07",
@@ -1733,10 +1758,15 @@
         "slot_key": "mcq.std.06",
         "exercise_type": "mcq",
         "order_index": 6,
-        "question": "What will happen if the `continue` statement is executed in the following code?",
-        "options": [],
-        "answer": "The current iteration will be skipped, and the loop will continue with the next iteration.",
-        "solution": "The `continue` statement is designed to skip the remaining code in the current iteration and proceed to the next iteration of the loop."
+        "question": "What will happen if the following code is executed?",
+        "options": [
+          "It will print numbers 0, 1, 2, 3, 4.",
+          "It will print numbers 0, 1, 2, skipping 3.",
+          "It will print numbers 0, 1, 2, 3, and then 'Completed'.",
+          "It will print numbers 0, 1, and then stop."
+        ],
+        "answer": "It will print numbers 0, 1, and then stop.",
+        "solution": "The loop will break when i equals 3, so only numbers 0 and 1 will be printed."
       },
       {
         "slot_key": "mcq.std.07",
@@ -1884,10 +1914,15 @@
         "slot_key": "mcq.std.07",
         "exercise_type": "mcq",
         "order_index": 7,
-        "question": "Which of the following correctly represents a function definition that takes three parameters: 'x', 'y', and 'z', and returns their sum?",
-        "options": [],
-        "answer": "def add(x, y, z): return x + y + z",
-        "solution": "The correct syntax for defining a function in Python includes the 'def' keyword, the function name, parameters in parentheses, and a colon. The return statement must also be correctly formatted."
+        "question": "In the function definition `def greet(name, greeting='Hello'):` what will be the output if the function is called as `greet('Alice')`?",
+        "options": [
+          "Hello, Alice!",
+          "Alice!",
+          "greeting, Alice!",
+          "None"
+        ],
+        "answer": "Hello, Alice!",
+        "solution": "The function `greet` is called with the argument 'Alice'. Since no second argument is provided, the default value for `greeting` ('Hello') is used. Therefore, the output will be 'Hello, Alice!'."
       },
       {
         "slot_key": "mcq.std.08",
@@ -2603,10 +2638,15 @@
         "slot_key": "mcq.std.08",
         "exercise_type": "mcq",
         "order_index": 8,
-        "question": "Which line of code is responsible for raising an error when an unknown shape is passed to the calculate_area function?",
-        "options": [],
-        "answer": "raise ValueError('Unknown shape')",
-        "solution": "The line 'raise ValueError('Unknown shape')' is responsible for raising an error when the shape provided does not match any of the expected options ('rectangle' or 'circle'). This ensures that the function can handle unexpected inputs gracefully."
+        "question": "Which line of code in the refactored version allows for the calculation of different shapes based on input parameters?",
+        "options": [
+          "return length * width",
+          "return math.pi * (radius ** 2)",
+          "return calculate_area(shape, *dimensions)",
+          "raise ValueError('Unknown shape')"
+        ],
+        "answer": "return calculate_area(shape, *dimensions)",
+        "solution": "The line 'return calculate_area(shape, *dimensions)' in the refactored code is responsible for determining which shape's area to calculate based on the provided 'shape' parameter and the corresponding dimensions."
       },
       {
         "slot_key": "mcq.std.09",
@@ -2630,10 +2670,15 @@
         "slot_key": "mcq.std.00",
         "exercise_type": "mcq",
         "order_index": 0,
-        "question": "Which line of code correctly defines an instance method named 'start_engine' within the 'Car' class that prints 'Engine started'?",
-        "options": [],
-        "answer": "def start_engine(self): print('Engine started')",
-        "solution": "The correct definition of an instance method includes 'self' as the first parameter, allowing access to instance attributes and methods. The method prints 'Engine started' when called."
+        "question": "Which line of code correctly calls the __init__ method to create an instance of the 'Car' class with the make 'Tesla', model 'Model S', and year 2023?",
+        "options": [
+          "my_car = Car('Tesla', 'Model S', 2023)",
+          "my_car = Car('Tesla', 'Model S')",
+          "my_car = Car('Tesla', 2023)",
+          "my_car = Car('Model S', 'Tesla', 2023)"
+        ],
+        "answer": "my_car = Car('Tesla', 'Model S', 2023)",
+        "solution": "The __init__ method requires three parameters: make, model, and year. The correct instantiation must provide all three in the correct order."
       },
       {
         "slot_key": "mcq.std.01",
@@ -2723,19 +2768,29 @@
         "slot_key": "mcq.std.07",
         "exercise_type": "mcq",
         "order_index": 7,
-        "question": "Which line of code correctly defines a class named 'Animal' with an __init__ method that initializes an attribute 'species'?",
-        "options": [],
-        "answer": "class Animal: def __init__(self, species): self.species = species",
-        "solution": "The correct syntax for defining a class with an __init__ method is 'class Animal: def __init__(self, species): self.species = species'. This initializes the 'species' attribute."
+        "question": "Which line of code correctly creates an instance of the 'Car' class with the make 'BMW', model 'X5', and year 2023?",
+        "options": [
+          "my_car = Car('BMW', 'X5', 2023)",
+          "my_car = Car.make('BMW', 'X5', 2023)",
+          "my_car = Car('X5', 'BMW', 2023)",
+          "my_car = new Car('BMW', 'X5', 2023)"
+        ],
+        "answer": "my_car = Car('BMW', 'X5', 2023)",
+        "solution": "To create an instance of the 'Car' class, you call the class like a function and pass the required arguments in the correct order."
       },
       {
         "slot_key": "mcq.std.08",
         "exercise_type": "mcq",
         "order_index": 8,
-        "question": "Which line of code correctly defines a class named 'Person' with an __init__ method that initializes an attribute 'name'?",
-        "options": [],
-        "answer": "class Person: def __init__(self, name): self.name = name",
-        "solution": "The correct line defines a class named 'Person' and includes an __init__ method that takes 'name' as a parameter and initializes the 'name' attribute using 'self.name'."
+        "question": "Which line of code correctly defines a class named 'Bike' with an __init__ method that initializes an attribute named 'color'?",
+        "options": [
+          "class Bike: def __init__(self, color): self.color = color",
+          "class Bike: def __init__(self): self.color = color",
+          "class Bike: def color(self): pass",
+          "class Bike: color = 'blue'"
+        ],
+        "answer": "class Bike: def __init__(self, color): self.color = color",
+        "solution": "The correct definition of a class with an __init__ method that initializes an attribute is given by the line 'class Bike: def __init__(self, color): self.color = color'. This properly sets up the class and its attribute using the __init__ method."
       },
       {
         "slot_key": "mcq.std.09",
@@ -2841,19 +2896,29 @@
         "slot_key": "mcq.std.06",
         "exercise_type": "mcq",
         "order_index": 6,
-        "question": "Which of the following correctly demonstrates how to define an instance method that modifies an instance attribute named 'author' in a class?",
-        "options": [],
-        "answer": "def set_author(self, author): self.author = author",
-        "solution": "The correct syntax for defining an instance method requires the 'self' parameter as the first argument. The method 'set_author' takes 'self' and 'author', and modifies the instance attribute 'author' using 'self.author'."
+        "question": "Which of the following lines of code correctly accesses an instance attribute named 'author' within an instance method?",
+        "options": [
+          "self.author()",
+          "self.author",
+          "author(self)",
+          "self.get_author()"
+        ],
+        "answer": "self.author",
+        "solution": "You access an instance attribute using 'self.attribute_name'. In this case, 'self.author' correctly accesses the 'author' attribute."
       },
       {
         "slot_key": "mcq.std.07",
         "exercise_type": "mcq",
         "order_index": 7,
         "question": "Which of the following lines of code correctly defines an instance method that accesses an instance attribute named 'name'?",
-        "options": [],
+        "options": [
+          "def get_name(self): return self.name",
+          "def get_name(name): return name",
+          "def get_name(self): return name",
+          "def get_name(self, name): return self.name"
+        ],
         "answer": "def get_name(self): return self.name",
-        "solution": "The correct definition of an instance method must include 'self' as the first parameter to access instance attributes. The correct option uses 'self.name' to access the instance attribute 'name'."
+        "solution": "The correct definition of an instance method that accesses an instance attribute must include 'self' as the first parameter and use 'self.attribute_name' to access the attribute. The option 'def get_name(self): return self.name' adheres to this syntax."
       },
       {
         "slot_key": "mcq.std.08",
@@ -3641,10 +3706,15 @@
         "slot_key": "mcq.std.03",
         "exercise_type": "mcq",
         "order_index": 3,
-        "question": "Which command would you use to print the Method Resolution Order (MRO) of a class named 'Example' that inherits from classes 'Base1' and 'Base2'?",
-        "options": [],
-        "answer": "print(Example.__mro__)",
-        "solution": "To print the MRO of a class in Python, you can use the __mro__ attribute, which gives a tuple of classes in the order they will be searched for methods."
+        "question": "Which of the following correctly uses the mro() method to display the Method Resolution Order of a class named 'MyChild' that inherits from 'Base1' and 'Base2'?",
+        "options": [
+          "MyChild.mro()",
+          "print(MyChild())",
+          "print(mro(MyChild))",
+          "MyChild.__mro__()"
+        ],
+        "answer": "MyChild.mro()",
+        "solution": "The correct way to retrieve and display the Method Resolution Order of a class is by calling the mro() method directly on the class, which returns the MRO as a list."
       },
       {
         "slot_key": "mcq.std.04",
@@ -3706,10 +3776,15 @@
         "slot_key": "mcq.std.08",
         "exercise_type": "mcq",
         "order_index": 8,
-        "question": "Which of the following methods can be used to check the MRO of a derived class named 'Child'?",
-        "options": [],
+        "question": "Which method can be used to directly check the Method Resolution Order of a class named 'Child' that inherits from 'Parent1' and 'Parent2'?",
+        "options": [
+          "Child.get_mro()",
+          "Child.__mro__()",
+          "Child.mro()",
+          "Child.mro"
+        ],
         "answer": "Child.mro()",
-        "solution": "The method 'mro()' can be called on the class 'Child' to retrieve the Method Resolution Order. This method returns a list of classes in the order they will be searched for methods."
+        "solution": "The correct method to check the Method Resolution Order (MRO) of a class in Python is by using the 'mro()' method. Thus, 'Child.mro()' will return the MRO list."
       },
       {
         "slot_key": "mcq.std.09",
@@ -4171,10 +4246,15 @@
         "slot_key": "mcq.std.01",
         "exercise_type": "mcq",
         "order_index": 1,
-        "question": "Which of the following lines of code correctly defines a dataclass named 'Person' with attributes 'name' of type str and 'age' of type int, both having default values of 'John' and 30 respectively?",
-        "options": [],
-        "answer": "@dataclass\nclass Person:\n    name: str = 'John'\n    age: int = 30",
-        "solution": "The correct line uses the @dataclass decorator and properly defines the attributes with their types and default values."
+        "question": "Which of the following lines of code correctly defines a dataclass named 'Box' with an attribute 'length' of type int and a default value of 10?",
+        "options": [
+          "@dataclass\nclass Box:\n    length: int = 10",
+          "@dataclass\nclass Box:\n    length: int = field(default=10)",
+          "@dataclass\nclass Box:\n    length: int\n    def __init__(self, length=10):\n        self.length = length",
+          "@dataclass\nclass Box:\n    length: int\n    def __init__(self):\n        self.length = 10"
+        ],
+        "answer": "@dataclass\nclass Box:\n    length: int = 10",
+        "solution": "The correct definition uses the dataclass decorator and sets a default value directly in the class definition."
       },
       {
         "slot_key": "mcq.std.02",
@@ -4608,10 +4688,15 @@
         "slot_key": "mcq.std.02",
         "exercise_type": "mcq",
         "order_index": 2,
-        "question": "Which of the following statements correctly describes what happens when the `__exit__()` method is called in a context manager?",
-        "options": [],
-        "answer": "It is called after the code block execution to handle cleanup tasks.",
-        "solution": "The `__exit__()` method is invoked after the code block under the `with` statement has executed, and it is responsible for handling cleanup tasks, ensuring that resources are released properly."
+        "question": "Which of the following correctly demonstrates the use of the 'with' statement to ensure a file is opened and closed properly?",
+        "options": [
+          "with open('data.txt', 'r') as f: read(f)",
+          "open('data.txt', 'r') as f: read(f)",
+          "with open('data.txt', 'r') as f: f.read()",
+          "open('data.txt', 'r') as f: f.read()"
+        ],
+        "answer": "with open('data.txt', 'r') as f: f.read()",
+        "solution": "The 'with' statement is used to ensure that the file 'data.txt' is properly opened and closed, even if an error occurs during the read operation."
       },
       {
         "slot_key": "mcq.std.03",
@@ -4631,10 +4716,15 @@
         "slot_key": "mcq.std.04",
         "exercise_type": "mcq",
         "order_index": 4,
-        "question": "Which of the following statements correctly describes the role of the `yield` keyword in a generator-based context manager?",
-        "options": [],
-        "answer": "It allows the context manager to return a value to the block under the 'with' statement.",
-        "solution": "In a generator-based context manager, the `yield` keyword is used to pause the execution of the generator and return control to the block under the 'with' statement, allowing the block to execute while still maintaining the context manager's state."
+        "question": "Which method is called to perform cleanup tasks when exiting a context manager in Python?",
+        "options": [
+          "__init__()",
+          "__exit__()",
+          "__cleanup__()",
+          "__finish__()"
+        ],
+        "answer": "__exit__()",
+        "solution": "The __exit__() method is called to handle cleanup tasks when the execution leaves the context of the 'with' statement."
       },
       {
         "slot_key": "mcq.std.05",
@@ -4740,10 +4830,15 @@
         "slot_key": "mcq.std.02",
         "exercise_type": "mcq",
         "order_index": 2,
-        "question": "Which method is used to deserialize a JSON string into a Python object?",
-        "options": [],
-        "answer": "json.loads()",
-        "solution": "The method json.loads() is specifically designed to deserialize a JSON string into a Python object."
+        "question": "Which method is used to serialize a Python object directly to a JSON file?",
+        "options": [
+          "json.dump()",
+          "json.dumps()",
+          "json.load()",
+          "json.loads()"
+        ],
+        "answer": "json.dump()",
+        "solution": "The method json.dump() is used to serialize a Python object and write it directly to a file in JSON format."
       },
       {
         "slot_key": "mcq.std.03",
@@ -4833,10 +4928,15 @@
         "slot_key": "mcq.std.09",
         "exercise_type": "mcq",
         "order_index": 9,
-        "question": "Which method is used to deserialize a JSON string into a Python object from a file?",
-        "options": [],
-        "answer": "json.load()",
-        "solution": "The method json.load() is specifically used to deserialize a JSON string from a file into a Python object. In contrast, json.loads() is used for deserializing a JSON string that is already in memory."
+        "question": "Which method is used to deserialize a JSON string into a Python object?",
+        "options": [
+          "json.dump()",
+          "json.dumps()",
+          "json.loads()",
+          "json.load()"
+        ],
+        "answer": "json.loads()",
+        "solution": "The method json.loads() is specifically designed to deserialize a JSON string back into a Python object."
       }
     ],
     "csv-data-processing": [
@@ -5612,10 +5712,15 @@
         "slot_key": "mcq.std.04",
         "exercise_type": "mcq",
         "order_index": 4,
-        "question": "Which syntax correctly handles both ValueError and ZeroDivisionError using separate except clauses?",
-        "options": [],
-        "answer": "try:\n    # Code that may raise an exception\nexcept ValueError:\n    # Handle ValueError\nexcept ZeroDivisionError:\n    # Handle ZeroDivisionError",
-        "solution": "The correct syntax uses separate except clauses for each exception type, allowing for specific handling of ValueError and ZeroDivisionError."
+        "question": "Which syntax correctly uses separate except clauses to handle both ValueError and TypeError?",
+        "options": [
+          "try:\n    # Code that may raise an exception\nexcept ValueError:\n    # Handle ValueError\nexcept TypeError:\n    # Handle TypeError",
+          "try:\n    # Code that may raise an exception\nexcept (ValueError, TypeError):\n    # Handle ValueError and TypeError",
+          "try:\n    # Code that may raise an exception\nexcept ValueError:\n    # Handle ValueError\nfinally:\n    # Cleanup code",
+          "try:\n    # Code that may raise an exception\nexcept TypeError:\n    # Handle TypeError\nelse:\n    # Code that runs if no exceptions were raised"
+        ],
+        "answer": "try:\n    # Code that may raise an exception\nexcept ValueError:\n    # Handle ValueError\nexcept TypeError:\n    # Handle TypeError",
+        "solution": "The correct syntax uses separate except clauses to handle different exception types, allowing for tailored responses to each exception."
       },
       {
         "slot_key": "mcq.std.05",
@@ -6203,10 +6308,15 @@
         "slot_key": "mcq.std.06",
         "exercise_type": "mcq",
         "order_index": 6,
-        "question": "Which command in pdb would you use to set a breakpoint in your code using a conditional expression?",
-        "options": [],
-        "answer": "pdb.set_trace() if x > 10 else None",
-        "solution": "The correct command to set a conditional breakpoint in pdb is 'pdb.set_trace() if x > 10 else None', which allows you to only trigger the breakpoint when the condition (x > 10) is met."
+        "question": "Which command in pdb would you use to execute the next line of code without stepping into any function calls?",
+        "options": [
+          "s",
+          "n",
+          "c",
+          "q"
+        ],
+        "answer": "n",
+        "solution": "The 'n' command in pdb is used to execute the next line of code without stepping into any function calls, allowing you to move through your code line by line."
       },
       {
         "slot_key": "mcq.std.07",

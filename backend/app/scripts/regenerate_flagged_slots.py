@@ -153,7 +153,11 @@ def repair_lesson(db, lesson, *, use_audit: bool, trust_audit: bool, dry_run: bo
         exercise.question = str(replacement["question"]).strip()
         exercise.answer = str(replacement["answer"]).strip()
         if isinstance(replacement.get("options"), list):
-            exercise.options = replacement["options"]
+            # options is a TEXT column holding a JSON array STRING. Assigning the raw list
+            # let psycopg adapt it to a Postgres array literal ('{"a","b"}') — unparseable as
+            # JSON, so every reader saw [] and a pool round-trip nulled it. That is exactly
+            # how 33 optionless MCQs shipped. Always serialize.
+            exercise.options = json.dumps(replacement["options"], ensure_ascii=False)
         if replacement.get("solution"):
             exercise.solution = str(replacement["solution"]).strip()
         # Keep the in-memory corpus current so the next repair in this lesson
