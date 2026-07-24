@@ -117,6 +117,33 @@ generate-vs-regenerate; **domain review** (framework correctness) drives the han
 structural review and needed only domain patches; Path 3 v1 FAILED structural review → regenerate;
 Path 3 v2 passed → domain patches → freeze.
 
+## Internal QA — FastAPI Paths 1–3 continuity review (2026-07-24)
+
+A cross-path **learner-journey** audit (NOT a generator/per-path review), run at 18 lessons — the last
+point it is cheap. Verdict: the journey is continuous; the **P2→P3 seam is strong** (built under the
+invariants), the **P1→P2 seam was soft** (P1 predates the invariants). No contradictions; the canonical
+Task `{id,title,description,completed}` and the `/tasks` surface hold from P2 onward.
+
+**Three seam repairs applied** (`patch_fastapi_continuity`, update-only, dry-run→commit):
+1. **P2 opening bridge** — P2 L1 now names the Path 1 read-only Task API it evolves ("the same
+   application, the same `/tasks` endpoints").
+2. **Collection endpoint `/tasks/` → `/tasks`** normalized across P2 (a real FastAPI routing
+   difference). Item URLs like `/tasks/1` are correct and were left untouched (7 preserved).
+3. **P1 last-lesson bridge** — the P1 recap now tells the learner the next path continues *this same*
+   Task API rather than starting a new project.
+
+**Deliberately NOT done** (freeze rule + consistency-over-preference):
+- **No P1 rewrite** — P1's example leans on `/items` before the `/tasks` recap; that is generic
+  pedagogy, not a structural defect, and rewriting a frozen path to chase it is exactly what the freeze
+  rule forbids. The two bridge paragraphs close the mental gap without a rewrite.
+- **No `uv` migration** — the whole curriculum is consistently on `pip`; consistency beats preference.
+  If the ecosystem ever moves to `uv`, migrate all paths at once. (Still tracked as B2.)
+- **No terminology cleanup** — "endpoint"/"route" are used interchangeably; a future *authoring style
+  guide* (canonical: endpoint; secondary: route) will settle it. Not a course patch.
+
+**Milestone: Internal QA gate (Paths 1–3) reached.** Next is Path 4 (blueprint: user; likely Alembic
+migrations per the roadmap Path 4→Auth→Testing→Advanced).
+
 ## Deferred maintenance — Python Fundamentals content pool (NOT a Path 2 blocker)
 
 Running the validators over the canonical pool (`content_pool/python/fundamentals/`) surfaced
