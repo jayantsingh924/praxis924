@@ -127,11 +127,18 @@ Synced 2 frameworks / 18 lessons — counts ✓ hashes ✓ re-diff clean → SYN
 ```
 Any failure is surfaced, and the Sync History row is marked FAILED, not hidden.
 
-## Module 6 — Sync History (audit + rollback)
+## Module 6 — Sync History (audit; Slice 3B)
 
-A `sync_runs` table records every apply: **when, who (admin user), direction (pull/push), scope, selected
-count, result (success/failed), per-artifact outcomes**. Enables audit, debugging, and future rollback
-("undo last sync"). Written by Module 4, shown as a "Sync History" admin panel.
+A `sync_runs` table records every apply: **run id, actor (admin), direction (pull/push), scope, started,
+finished, duration_ms, artifacts (selected + verified + remaining), from/to revision, verification, result**.
+
+**History OBSERVES, never controls (Contract §10).** Order is **Apply → Verify → record**. A history-write
+failure **never fails a verified sync** — it is logged; the sync still returns `200`. History is written in a
+`try/except` off the critical path, never awaited or branched on. (Chosen deliberately: a verified sync is
+done; an audit-log blip must not turn it into a false failure or a DB-changed-but-"failed" state.)
+
+**Rollback is METADATA, not implementation.** History records enough to *describe* an undo (from/to revision,
+direction, artifacts, verify result); the *ability* to undo is a **future feature**, not implied by recording it.
 
 ## Deletion is NOT a sync state
 
@@ -148,7 +155,8 @@ loop. This keeps the everyday sync path incapable of destroying data.
 | `GET` | `/admin/sync/diff?scope=` | full per-artifact directional diff (Preview) |
 | `POST` | `/admin/sync/pull` | apply selected Pool→DB `{scope, selected[], status}` → Verify + History |
 | `POST` | `/admin/sync/push` | apply selected DB→Pool `{scope, selected[]}` → Verify + History |
-| `GET` | `/admin/sync/history` | recent sync runs |
+| `GET` | `/admin/sync/capabilities` | `{can_pull, can_push, environment}` — so the UI never assumes the env |
+| `GET` | `/admin/sync/history` | recent sync runs (Slice 3B) |
 | `GET` | `/admin/pool/export-markdown` | *(kept, relabeled)* lossy DevPedia zip — "share externally", NOT sync |
 
 ### Frozen response contract (Slice 1 — additive-only from here)

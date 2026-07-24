@@ -10,6 +10,8 @@
 import hashlib
 import json
 import os
+import time
+from datetime import datetime, timezone
 
 from app.models.content import ContentItem, Domain, Framework, Technology
 from app.services.content_hash import canonical_lesson_hash
@@ -163,13 +165,15 @@ def _parse_selected(selected) -> set:
 
 
 def verify_scope(db, tech: str, dom: str, keys: set, pool_dir: str) -> dict:
-    """Re-diff after an apply; every applied lesson must now be `in_sync` (Contract §8).
-    The re-diff recomputes both hashes, so it is the counts+hashes+re-diff check in one."""
+    """Re-diff after an apply; every applied lesson must now be `in_sync` (Contract §8). The re-diff
+    recomputes both hashes, so it is the counts+hashes+re-diff check in one. Returns reusable
+    verification metadata (also stored in Sync History)."""
     d = diff_scope(db, tech, dom, pool_dir)
     unresolved = {(a["path"], a["slug"]) for a in d["artifacts"]}
-    not_converged = sorted(f"{p}/{ls}" for (p, ls) in keys if (p, ls) in unresolved)
-    return {"selected": len(keys), "converged": len(keys) - len(not_converged),
-            "not_converged": not_converged, "ok": not not_converged}
+    remaining = sorted(f"{p}/{ls}" for (p, ls) in keys if (p, ls) in unresolved)
+    return {"verified": not remaining, "selected": len(keys),
+            "artifacts_verified": len(keys) - len(remaining),
+            "remaining_changes": len(remaining), "remaining": remaining}
 
 
 def apply_pull(db, scope: str, selected, *, status: str = "draft", pool_dir: str | None = None) -> dict:
@@ -178,10 +182,14 @@ def apply_pull(db, scope: str, selected, *, status: str = "draft", pool_dir: str
     pool_dir = pool_dir or default_pool_dir()
     tech, dom = scope.split("/", 1)
     keys = _parse_selected(selected)
+    from_rev = _revision(_db_hashes(db, tech, dom))
+    t0 = time.monotonic()
     import_content_pool(db, os.path.join(pool_dir, tech, dom), status=status, only_lessons=keys)
     verification = verify_scope(db, tech, dom, keys, pool_dir)
+    verification["duration_ms"] = round((time.monotonic() - t0) * 1000)
     return {"direction": "pull", "scope": scope, "applied": len(keys),
-            "verification": verification, "ok": verification["ok"]}
+            "from_revision": from_rev, "to_revision": _revision(_db_hashes(db, tech, dom)),
+            "verification": verification, "ok": verification["verified"]}
 
 
 def apply_push(db, scope: str, selected, *, pool_dir: str | None = None) -> dict:
@@ -190,10 +198,14 @@ def apply_push(db, scope: str, selected, *, pool_dir: str | None = None) -> dict
     pool_dir = pool_dir or default_pool_dir()
     tech, dom = scope.split("/", 1)
     keys = _parse_selected(selected)
+    from_rev = _revision(_pool_hashes(pool_dir, tech, dom))
+    t0 = time.monotonic()
     files = _merge_into_pool(db, tech, dom, keys, pool_dir)
     verification = verify_scope(db, tech, dom, keys, pool_dir)
+    verification["duration_ms"] = round((time.monotonic() - t0) * 1000)
     return {"direction": "push", "scope": scope, "files_changed": files,
-            "verification": verification, "ok": verification["ok"]}
+            "from_revision": from_rev, "to_revision": _revision(_pool_hashes(pool_dir, tech, dom)),
+            "verification": verification, "ok": verification["verified"]}
 
 
 def _merge_into_pool(db, tech: str, dom: str, keys: set, pool_dir: str) -> list:
@@ -255,3 +267,51 @@ def _merge_into_pool(db, tech: str, dom: str, keys: set, pool_dir: str) -> list:
         with open(os.path.join(base, name), "w", encoding="utf-8") as fh:
             json.dump(data, fh, indent=2, ensure_ascii=False)
     return list(out.keys())
+
+
+# ---- Slice 3B: capabilities + Sync History (observational; Contract §10) ----
+
+def capabilities() -> dict:
+    """What this environment may do (Contract §9). The UI reads this instead of assuming the env."""
+    from app.core.config import settings
+    authoring = bool(settings.CONTENT_AUTHORING_ENV)
+    return {"can_pull": True, "can_push": authoring,
+            "environment": "authoring" if authoring else "production"}
+
+
+def record_sync_run(db, *, actor_id, result: dict, selected, started_at, finished_at) -> None:
+    """Write ONE Sync History row from an apply result. The CALLER wraps this in try/except:
+    a history-write failure never fails a verified sync (Contract §10). Records enough to DESCRIBE
+    a rollback (direction, scope, from/to revision, verification) — not to perform one."""
+    from app.models.content import SyncRun
+    v = result.get("verification") or {}
+    db.add(SyncRun(
+        actor_id=actor_id, direction=result["direction"], scope=result["scope"],
+        result="success" if result.get("ok") else "failed",
+        selected_count=v.get("selected") or 0,
+        verified_count=v.get("artifacts_verified") or 0,
+        remaining_count=v.get("remaining_changes") or 0,
+        duration_ms=v.get("duration_ms"),
+        from_revision=result.get("from_revision"), to_revision=result.get("to_revision"),
+        verification=v, artifacts=[str(s) for s in (selected or [])],
+        started_at=started_at, finished_at=finished_at,
+    ))
+    db.commit()
+
+
+def list_sync_runs(db, limit: int = 50) -> list:
+    """Recent sync runs, newest first — the Sync History panel source."""
+    from app.models.content import SyncRun
+    rows = db.query(SyncRun).order_by(SyncRun.created_at.desc()).limit(limit).all()
+    return [{
+        "id": str(r.id), "direction": r.direction, "scope": r.scope, "result": r.result,
+        "selected": r.selected_count, "verified": r.verified_count, "remaining": r.remaining_count,
+        "duration_ms": r.duration_ms, "from_revision": r.from_revision, "to_revision": r.to_revision,
+        "started_at": r.started_at.isoformat() if r.started_at else None,
+        "finished_at": r.finished_at.isoformat() if r.finished_at else None,
+        "actor_id": str(r.actor_id) if r.actor_id else None,
+    } for r in rows]
+
+
+def utcnow():
+    return datetime.now(timezone.utc)

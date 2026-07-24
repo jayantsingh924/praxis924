@@ -179,7 +179,7 @@ def test_apply_pull_selected_and_verified(db_session, tmp_path):
     db_session.commit()
 
     res = content_sync.apply_pull(db_session, f"{TECH}/{DOM}", [f"{PATH}/l3"], pool_dir=str(tmp_path))
-    assert res["ok"] and res["verification"]["ok"] and res["verification"]["converged"] == 1
+    assert res["ok"] and res["verification"]["verified"] and res["verification"]["artifacts_verified"] == 1
     assert db_session.query(ContentItem).filter(       # l3 pulled into the DB
         ContentItem.slug == "l3", ContentItem.framework_id == fw.id).first() is not None
     d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
@@ -195,7 +195,7 @@ def test_apply_push_selected_merges_only_selection(db_session, tmp_path):
     db_session.commit()
 
     res = content_sync.apply_push(db_session, f"{TECH}/{DOM}", [f"{PATH}/l5"], pool_dir=str(tmp_path))
-    assert res["ok"] and res["verification"]["ok"]
+    assert res["ok"] and res["verification"]["verified"]
     assert "lessons.json" in res["files_changed"]
     d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
     assert not any(a["slug"] == "l5" for a in d["artifacts"])                  # l5 pushed -> in_sync
@@ -213,5 +213,36 @@ def test_push_forbidden_in_production(db_session, monkeypatch):
     from app.core.config import settings
     monkeypatch.setattr(settings, "CONTENT_AUTHORING_ENV", False, raising=False)
     with pytest.raises(HTTPException) as ei:
-        admin.sync_push({"scope": f"{TECH}/{DOM}"}, db=db_session, _=None)
+        admin.sync_push({"scope": f"{TECH}/{DOM}"}, db=db_session, admin=None)
     assert ei.value.status_code == 403
+
+
+# ---- Slice 3B: capabilities + Sync History (observational) ----
+
+def test_capabilities_reflect_environment(monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "CONTENT_AUTHORING_ENV", False, raising=False)
+    assert content_sync.capabilities() == {"can_pull": True, "can_push": False, "environment": "production"}
+    monkeypatch.setattr(settings, "CONTENT_AUTHORING_ENV", True, raising=False)
+    cap = content_sync.capabilities()
+    assert cap["can_push"] is True and cap["environment"] == "authoring"
+
+
+def test_sync_run_recorded_and_listed(db_session, tmp_path):
+    from app.models.content import SyncRun
+    fw = _seed(db_session)
+    _add_lesson(db_session, fw, "l3", 2)
+    db_session.commit()
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2", "l3"])
+    db_session.delete(db_session.query(ContentItem).filter(
+        ContentItem.slug == "l3", ContentItem.framework_id == fw.id).first())
+    db_session.commit()
+
+    res = content_sync.apply_pull(db_session, f"{TECH}/{DOM}", [f"{PATH}/l3"], pool_dir=str(tmp_path))
+    content_sync.record_sync_run(db_session, actor_id=None, result=res, selected=[f"{PATH}/l3"],
+                                 started_at=content_sync.utcnow(), finished_at=content_sync.utcnow())
+    runs = content_sync.list_sync_runs(db_session)
+    assert db_session.query(SyncRun).count() == 1
+    assert runs[0]["direction"] == "pull" and runs[0]["result"] == "success"
+    assert runs[0]["scope"] == f"{TECH}/{DOM}" and runs[0]["verified"] == 1
+    assert runs[0]["from_revision"] and runs[0]["to_revision"]

@@ -29,7 +29,7 @@ from app.models.content import (
     Technology, Domain, Framework, ContentItem, LessonSection, Exercise, ExerciseRevision,
     DataSource, ContentChunk,
     GenerationRun, LessonReviewRun, TaxonomyEntry,
-    CurriculumPlanRun,  # noqa: F401 - create_all needs these
+    CurriculumPlanRun, SyncRun,  # noqa: F401 - create_all needs these
 )
 from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule  # noqa: F401 - create_all needs these
 from app.models.contributions import LessonContribution  # noqa: F401 - create_all needs this
