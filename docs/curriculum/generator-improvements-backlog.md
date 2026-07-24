@@ -255,6 +255,26 @@ Lead workflow with an owner-drafted-then-approved blueprint.
 > content is fine (CASCADE is a valid choice); only the seed's *framing* was corrected. See
 > `[[invariants-vs-implementation-choices]]`.
 
+## React Fundamentals — "Interactive UIs: State, Forms & Lifting State" Path 2 — FROZEN (2026-07-24)
+
+Continues React Path 1's **component tree** and makes it interactive (adds `ProfileForm`). First path whose
+blueprint the owner **refined before approval** — notably adding the fundamental invariant *"UI is a
+function of state"* (placed first) and the *compose → communicate* Path 1 bridge. Invariants are all
+conceptual React truths (applying the [[invariants-vs-implementation-choices]] correction from Path 6).
+
+Self-review:
+- **Invariants honored (read):** controlled inputs `value={name}` + `onChange={handleChange}` (single source
+  of truth); L4 lifts state to `App` (owns the profiles list) with props-down/callbacks-up; L3 form uses
+  `onSubmit` + `preventDefault`; UI-as-function-of-state narrative present. No class components (the two
+  `class` hits are "**avoid** class components" exclusion prose; `extends` = 0).
+- **Continuity:** Path 1 tree persists — `App`/`ProfileCard`/`StatsCard`/`ActionButton` reused, `ProfileForm`
+  added, `App` now owns state; L6 assembles the interactive tree. Zero scope leaks (no `useEffect`/Context/
+  reducer/`useRef`/memo/fetch/router/Next.js/Tailwind/TypeScript/form-libraries).
+
+**One patch:** the owner-added *compose → communicate* **Path 1 bridge** was absent from the generated
+content (`Path 1` = 0, `compose` = 0) — added it to L1 (blueprint↔content gap, same class as the JS-P2→P1
+bridge). Engine: **0 gate / 0 warn / 2 advisory / PASS.**
+
 ### Three experiments, one result: the methodology never needed a redesign
 
 FastAPI (backend ecosystem) · ASP.NET (second, substantially different backend) · JavaScript
