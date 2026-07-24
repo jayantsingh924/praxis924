@@ -1,6 +1,6 @@
 # 0016. Canonical Content Synchronization System (CCSS)
 
-**Status:** ACCEPTED — design frozen 2026-07-24. Implementation proceeds by the rollout slices below.
+**Status:** ACCEPTED · **Version: CCSS v1.0 (Stable)** — design frozen 2026-07-24. Slices 1–3B implemented; see Versioning below.
 **Date:** 2026-07-24
 **Builds on:** [ADR 0015](0015-content-pool-is-the-canonical-faithful-curriculum-store.md) (faithful JSON pool),
 [ADR 0012](0012-approved-curriculum-is-source-of-truth-regeneration-is-exploratory.md),
@@ -233,3 +233,17 @@ they drift.
 
 **Future (not scheduled):** dry-run applies (`POST /sync/pull?dry_run=true`) — run Apply+Verify against a
 transactional/throwaway copy and return the would-be result without committing. Valuable for enterprise deploys.
+
+## Versioning (CCSS is a versioned subsystem)
+
+**CCSS v1.0 — Stable.** The pipeline (Serializer → Hash → Diff → Status → Preview → Apply → Verify → History)
+is complete and **frozen**. After the remaining rollout *cleanup* (repoint the legacy pool badge to
+`/sync/status`, background status refresh, retire the Markdown-sync wiring) and a one-time visual-verification
+pass, v1 is closed. Ongoing changes to v1 are **bug fixes only** — no new behavior, and the response contracts
+stay additive-only (a schema-freeze test enforces this).
+
+**Breaking or fundamentally new capability ships as CCSS v2**, as its own ADR — never as incremental patches
+to this "living" design. v2 candidates already identified: **true 3-way conflict detection** (a stored
+`synced_hash` baseline), **rollback execution** (v1 records rollback *metadata* only), **per-section/exercise
+granularity**, and **distributed authoring**. Treating those as v2 keeps v1 predictable for the clients
+(web/mobile/CLI) that depend on it.

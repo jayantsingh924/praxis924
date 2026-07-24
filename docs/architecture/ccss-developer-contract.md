@@ -19,6 +19,8 @@ these, it is wrong — revisit the design, don't bend the rule.
 
 | 10 | **Sync History OBSERVES, never controls.** The order is always **Apply → Verify → record**, never record-then-verify. History is written *after* a sync has already succeeded and verified, and a **history-write failure never fails a verified sync** — it is logged, the sync still returns `200`. History is never a dependency of the apply path. Rollback is **metadata only** (from/to revision, direction, artifacts, verify result) — the *ability to undo* is a future feature, not implied by recording it. | A verified sync is complete; making it depend on an audit-log write would turn a logging blip into a false failure and could leave the DB changed but the sync "failed". | The apply endpoints record history in a `try/except` that only logs on failure; no apply path awaits or branches on the history write. |
 
+| 11 | **Sync History is APPEND-ONLY / immutable.** `sync_runs` rows are written once and never edited or deleted — it is an audit trail, not mutable state. There is no update/delete path, and none may be added. | An audit trail you can rewrite is not an audit trail. Trust in "what happened" requires the record be tamper-evident. | Only `record_sync_run` (insert) and `list_sync_runs` (read) exist; no endpoint mutates a run. Retention, if ever needed, is a separate archival concern, never in-place edits. |
+
 **Governance boundary (the whole point):** **Git** = canonical record · **Authoring** = creates/updates canonical
 artifacts · **Production** = consumes canonical artifacts only · **Database** = runtime projection · **CCSS** =
 the synchronization mechanism, never a version-control system itself.
