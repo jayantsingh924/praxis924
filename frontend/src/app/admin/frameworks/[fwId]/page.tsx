@@ -183,6 +183,28 @@ export default function AdminContentListPage() {
             </p>
           )}
 
+          {filtered.length > 0 && (
+            <label className="flex items-center gap-2 text-xs text-on-surface-variant cursor-pointer select-none w-fit">
+              <input
+                type="checkbox"
+                ref={(el) => {
+                  if (el)
+                    el.indeterminate =
+                      filtered.some((i) => selected.has(i.id)) && !filtered.every((i) => selected.has(i.id))
+                }}
+                checked={filtered.every((i) => selected.has(i.id))}
+                onChange={(e) =>
+                  setSelected((prev) => {
+                    const n = new Set(prev)
+                    filtered.forEach((i) => (e.target.checked ? n.add(i.id) : n.delete(i.id)))
+                    return n
+                  })
+                }
+              />
+              Select all ({filtered.length})
+            </label>
+          )}
+
           {filtered.length === 0 ? (
             <p className="text-on-surface-variant text-sm py-8 text-center">No lessons match your filters.</p>
           ) : (

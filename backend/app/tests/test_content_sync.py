@@ -215,6 +215,22 @@ def test_verify_fails_when_apply_cannot_converge(db_session, tmp_path):
     assert f"{PATH}/l5" in res["verification"]["remaining"]
 
 
+def test_pull_preserves_existing_publication_status(db_session, tmp_path):
+    """CCSS §5: sync moves content, never publication state. Re-pulling a PUBLISHED lesson (even
+    with status='draft') must keep it published — sync can never silently unpublish."""
+    fw = _seed(db_session)
+    l1 = db_session.query(ContentItem).filter(
+        ContentItem.slug == "l1", ContentItem.framework_id == fw.id).first()
+    l1.status = ContentStatus.published
+    db_session.commit()
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])
+
+    content_sync.apply_pull(db_session, f"{TECH}/{DOM}", [f"{PATH}/l1"], status="draft", pool_dir=str(tmp_path))
+    l1b = db_session.query(ContentItem).filter(
+        ContentItem.slug == "l1", ContentItem.framework_id == fw.id).first()
+    assert l1b.status == ContentStatus.published   # still published, NOT reset to draft
+
+
 def test_authoring_env_defaults_false():
     from app.core.config import settings
     assert settings.CONTENT_AUTHORING_ENV is False   # governance-safe default (Contract §9)
