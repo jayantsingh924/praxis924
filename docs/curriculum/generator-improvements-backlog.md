@@ -193,6 +193,37 @@ Reviewed in **attack mode** against the same frozen A/B/C rubric, answering the 
 bridge. Everything else handled without escalation. Engine: **0 gate / 0 warn / 2 advisory / PASS**.
 This is the first path where the Lead workflow replaced per-lesson check-ins — build first, one final report.
 
+## React Fundamentals — "Components & Rendering" Path 1 — FROZEN (2026-07-24)
+
+The first **UI-thinking** path — subject is neither a language nor a backend but the React
+component model. Continuity artifact is a **COMPONENT TREE** (App → +ProfileCard → +StatsCard →
++ActionButton → +state → +list), not a file or an app. Placed canonically at **JavaScript ▸
+Frontend Development ▸ React** (see `docs/architecture/canonical-product-decisions.md`; it had
+first been mis-created as its own Technology, then re-parented — content untouched, no regen).
+
+Self-review (frozen A/B/C rubric, three pinned questions):
+- **A. Blueprint Integrity — PASS after patch.** Zero scope leak: no `useEffect`/router/Context/
+  fetch/reducer/class-component/Next.js/Tailwind anywhere (the `interface` hits were all "user
+  **interface**" prose, not TypeScript). CCOs present and persisting: App/ProfileCard/StatsCard/
+  ActionButton, `useState`, `props`, `onClick`.
+- **B. Continuity — PASS.** (1) *Component tree grows?* Yes — ProfileCard born L1, reused via props
+  L2, StatsCard added L3, ActionButton+state L4, list of ProfileCards L5, and **L6 assembles the
+  full tree** (diagram shows App → ProfileCard, StatsCard, ActionButton together). (2) *map() bridge
+  to JS Path 2?* — **was missing → patched:** L5 introduced `map()` as "a powerful tool" as if new;
+  the blueprint says use it as JavaScript the learner ALREADY KNOWS and not re-teach it. Added a
+  bridge to JavaScript Path 2 (blueprint↔content mismatch, same class as the JS-P2→P1 bridge). (3)
+  *Same UI, not fresh mini-apps?* Yes — one growing tree, ProfileCard is the recurring anchor (156
+  mentions).
+- **C. Educational Quality — PASS.** Correct gradient Component → Props → Composition → State →
+  Lists → assembly; "thinking in components" framing dominates over JSX-syntax drilling.
+
+**Two patches** (both real defects, not preference): a **GATE** — L6's `main_explanation` was
+wrapped in an outer ```` ```markdown ```` fence (renders as a code block) → unwrapped; and the L5
+map() bridge above. **Logged, not patched:** L4 teaches `useState` on ActionButton fairly in
+isolation (the existing ProfileCard/StatsCard tree isn't re-drawn until L6) — a "could be richer",
+the same focused-example class as JS Path 1's fresh examples, so logged for consistency with the
+freeze rule rather than patched. Engine: **0 gate / 0 warn / 1 advisory / PASS.**
+
 ### Three experiments, one result: the methodology never needed a redesign
 
 FastAPI (backend ecosystem) · ASP.NET (second, substantially different backend) · JavaScript
