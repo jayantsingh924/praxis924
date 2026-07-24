@@ -117,6 +117,30 @@ generate-vs-regenerate; **domain review** (framework correctness) drives the han
 structural review and needed only domain patches; Path 3 v1 FAILED structural review → regenerate;
 Path 3 v2 passed → domain patches → freeze.
 
+## Blueprint is a first-class engineering artifact (established Path 3→4, 2026-07-24)
+
+Path 4 Lesson 1 passed **structural review on the first generation** — the invariant-first blueprint
+worked. This confirmed the causal chain the paths kept demonstrating:
+
+```
+Better architecture → better blueprint → better invariants → better generation
+```
+
+**Prompt tuning is secondary; the blueprint is where quality is decided.** Every path blueprint, from
+Path 5 onward, must be authored in this fixed structure (not planning prose):
+
+1. **North Star** — one sentence.
+2. **Non-negotiable Invariants** — numbered, explicit, testable.
+3. **Critical Continuity Objects** — the exact names the generator must NOT touch or rename, e.g.
+   `Task`, table `tasks`, field `priority`, `TaskResponse`, `TaskRepository`, the `/tasks` routes.
+   (New in Path 4: pinning names is *more concrete* than a structural invariant and prevents the
+   `tasks`→`task` class of continuity bug directly.)
+4. **Lesson Sequence.**
+5. **Explicit Exclusions.**
+
+Structural review then has a single dominant question per path (e.g. Path 4: "did the schema evolve
+without changing the app's public behaviour?"); domain review runs the path's hotspot checklist.
+
 ## Internal QA — FastAPI Paths 1–3 continuity review (2026-07-24)
 
 A cross-path **learner-journey** audit (NOT a generator/per-path review), run at 18 lessons — the last
