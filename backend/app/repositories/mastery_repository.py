@@ -1,0 +1,144 @@
+# Praxis924 — Mentor OS mastery repository: the SINGLE WRITER of learner_skill_state.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+"""ADR 0019 INV-A: `apply_attempt_evidence` is the ONLY code path that writes
+`LearnerSkillState.p_known`. Everything else reads it. This is enforced by a regex/AST
+contract test (test_mastery_repository) that fails the build if any other module assigns
+`.p_known`.
+
+The update is incremental (O(1) per attempt) but MUST equal an in-order replay of the same
+attempts (INV-B) — both use the same pure `mastery_service` primitives, so `rebuild_state`
+(a fold over the stored stream) reproduces the incrementally-written row. Replay is the
+canonical recovery path; the incremental write is the fast path.
+"""
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import List, Optional
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.models.learner_state import LearnerSkillState
+from app.models.progress import ExerciseAttempt
+from app.models.content import Exercise
+from app.services import mastery_service as ms
+
+# The mastery POLICY identity (which params apply to which item type). Distinct from the
+# algorithm identity (mastery_service.ENGINE_VERSION). Bump ⇒ recompute-by-replay (D11).
+MASTERY_RULE_VERSION = "mastery-policy-v1"
+
+
+@dataclass(frozen=True)
+class Observation:
+    """One attempt as the mastery math sees it — the unit `rebuild_state` folds over."""
+    correct: bool
+    at: datetime
+    is_challenge: bool = False
+    is_first_on_item: bool = False
+
+
+def _aware(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def _delta_days(prev_at: Optional[datetime], at: datetime) -> Optional[float]:
+    prev_at, at = _aware(prev_at), _aware(at)
+    if prev_at is None:
+        return None
+    return (at - prev_at).total_seconds() / 86400.0
+
+
+@dataclass
+class _Projection:
+    p_known: float
+    half_life_days: float
+    last_practiced_at: Optional[datetime]
+    attempts: int
+    first_try_correct: int
+    distinct_items: int
+
+
+def _fold(observations: List[Observation]) -> _Projection:
+    """Pure fold of observations (in order) → projected state. The rebuild computation."""
+    proj = _Projection(ms.P_L0, 1.0, None, 0, 0, 0)
+    for obs in observations:
+        params = ms.CHALLENGE_PARAMS if obs.is_challenge else ms.MCQ_PARAMS
+        delta = _delta_days(proj.last_practiced_at, obs.at)
+        proj.p_known = ms.bkt_update(proj.p_known, obs.correct, params)
+        proj.half_life_days = ms.update_half_life(proj.half_life_days, obs.correct, delta)
+        proj.last_practiced_at = _aware(obs.at)
+        proj.attempts += 1
+        if obs.is_first_on_item and obs.correct:
+            proj.first_try_correct += 1
+        if obs.is_first_on_item:
+            proj.distinct_items += 1
+    return proj
+
+
+class MasteryRepository:
+    def apply_attempt_evidence(
+        self, db: Session, *, user_id: UUID, skill_id: UUID, correct: bool, at: datetime,
+        is_challenge: bool = False, is_first_attempt_on_item: bool = False,
+    ) -> LearnerSkillState:
+        """THE single writer of p_known. Incremental update from one attempt (ADR 0019 INV-A).
+
+        The caller resolves `skill_id` from the attempt's exercise and MUST NOT call this when
+        the skill is NULL (an untagged exercise updates no state — D22 / INV-F)."""
+        params = ms.CHALLENGE_PARAMS if is_challenge else ms.MCQ_PARAMS
+        state = (
+            db.query(LearnerSkillState)
+            .filter(LearnerSkillState.user_id == user_id, LearnerSkillState.skill_id == skill_id)
+            .first()
+        )
+        if state is None:
+            prior_p, half_life, delta = ms.P_L0, 1.0, None
+            attempts = first_try = distinct = 0
+            state = LearnerSkillState(user_id=user_id, skill_id=skill_id)
+            db.add(state)
+        else:
+            prior_p, half_life = state.p_known, state.half_life_days
+            delta = _delta_days(state.last_practiced_at, at)
+            attempts, first_try, distinct = state.attempts, state.first_try_correct, state.distinct_items
+
+        state.p_known = ms.bkt_update(prior_p, correct, params)          # <-- the only p_known write
+        state.half_life_days = ms.update_half_life(half_life, correct, delta)
+        state.last_practiced_at = at
+        state.attempts = attempts + 1
+        state.first_try_correct = first_try + (1 if (is_first_attempt_on_item and correct) else 0)
+        state.distinct_items = distinct + (1 if is_first_attempt_on_item else 0)
+        state.engine_version = ms.ENGINE_VERSION
+        state.rule_version = MASTERY_RULE_VERSION
+        db.commit()
+        db.refresh(state)
+        return state
+
+    def _observations_for(self, db: Session, user_id: UUID, skill_id: UUID) -> List[Observation]:
+        """Replay source: the learner's MCQ attempts on this skill, in created_at order.
+
+        Maps attempt -> exercise -> skill via exercises.skill_id. Attempts whose exercise was
+        orphaned (exercise_id NULL) cannot be re-mapped and are absent from a rebuild — a known
+        limitation the incremental path avoided by capturing them when the link was live.
+        (ChallengeAttempt replay is Phase-1-follow-on; MCQ is the Phase-A signal.)"""
+        rows = (
+            db.query(ExerciseAttempt.is_correct, ExerciseAttempt.created_at, ExerciseAttempt.exercise_id)
+            .join(Exercise, Exercise.id == ExerciseAttempt.exercise_id)
+            .filter(ExerciseAttempt.user_id == user_id, Exercise.skill_id == skill_id)
+            .order_by(ExerciseAttempt.created_at.asc())
+            .all()
+        )
+        seen: set = set()
+        obs: List[Observation] = []
+        for is_correct, created_at, exercise_id in rows:
+            first = exercise_id not in seen
+            seen.add(exercise_id)
+            obs.append(Observation(correct=bool(is_correct), at=created_at, is_first_on_item=first))
+        return obs
+
+    def rebuild_state(self, db: Session, user_id: UUID, skill_id: UUID) -> _Projection:
+        """Recompute the projection from the stored attempt stream (INV-B verification / D49
+        recovery). Returns the computed values; does not persist."""
+        return _fold(self._observations_for(db, user_id, skill_id))
+
+
+mastery_repository = MasteryRepository()
