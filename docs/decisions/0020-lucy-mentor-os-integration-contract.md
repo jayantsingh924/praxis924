@@ -1,0 +1,123 @@
+# 0020. Lucy — the Persistent Mentor Delivery Layer (event-driven)
+
+**Status:** PROPOSED (expanded per product-owner direction). Phase 2 deterministic engine complete, unblocking this.
+**Date:** 2026-07-24
+**Builds on:** [Constitution v1.0](../plans/mentor-os-discovery/01-decisions-ledger.md) (D1, D3, D4, D26, D34, D39–D44, P7, P8, north-star #1/#2),
+[Spec 5 — Planner](../plans/mentor-os-specs/05-action-planner.md), [Spec 7 — Intervention/Restraint](../plans/mentor-os-specs/07-intervention-engine.md),
+[Spec 9 — Lucy](../plans/mentor-os-specs/09-lucy-interface-contract.md), [ADR 0019](0019-mentor-os-learner-skill-state.md).
+**Note:** this expansion **initiates Phase B** (the Observe Engine / `learner_events` log). The Constitution anticipated this — proactive turns ON in Phase B (INV-51) — and it is a conscious product-owner phase decision.
+
+## Context
+
+Lucy grows from a chat tool into a **persistent, platform-wide AI mentor**: present on the dashboard,
+learning pages, and progress pages, and *proactively* communicating (reminders, summaries, celebrations,
+revision nudges) — **without ever computing intelligence herself.**
+
+> **Lucy is the face. Mentor OS is the brain.** Every decision comes from Mentor OS; Lucy delivers it.
+
+## The reconciliation that governs everything: Presence vs Push
+
+The Constitution's Restraint article (D39 silence-default, D43 budget, D44 compete, P7 "the highest form
+of mentoring is knowing when not to intervene," P8 "attention is scarce," D3 "optimize learning, not
+engagement") would forbid a naive firehose of daily/weekly/monthly/celebration messages. The resolution:
+
+| Mode | What | Cost model |
+|---|---|---|
+| **Ambient presence** (pull) | Dashboard/learn/progress **cards & widgets** the learner sees when they visit; the daily plan; skill state | **Free & unlimited** — the learner came to us; no interruption |
+| **Proactive push** (interrupt) | Notifications, email, push, reminders, celebrations, inactivity nudges | **Restraint-gated** — each must clear the Intervention Engine (budget, ranking, value>cost); silence is the default |
+
+**Persistent presence is unlimited; every proactive push is earned.** This is the line that makes an
+always-present mentor a mentor and not a nag.
+
+## Governing rules (locked)
+
+1. **Lucy never computes intelligence.** She reads Mentor OS events + outputs and delivers them (D34).
+2. **Mentor OS is UI-agnostic** — it emits **events**, never renders, never picks a channel, never imports a channel/UI module.
+3. **Lucy owns delivery** — channel selection, timing, framing, motivation, conversation.
+4. **Every proactive push passes the Restraint gate** (Spec 7 / D39–D44). Ambient presence does not (nothing to gate — no interruption).
+5. **Everything is an event** (north-star #2): Mentor OS appends to the append-only `learner_events` log.
+6. **One learner model** (north-star #1): events key off `user_id` (+ optional `skill_id`/`lesson_id`), never a parallel store.
+7. **Lucy is replaceable** — swap the delivery layer (or Lucy's model) and no engine behaviour changes.
+
+## Architecture — three layers, one-way flow
+
+```
+┌ Mentor OS engine (UI-agnostic) ┐   emits    ┌ Restraint gate ┐  sanctioned  ┌ Lucy delivery layer ┐   renders   ┌ Channels ┐
+│ mastery · diagnosis · planner  │──events──►│ (Spec 7: budget,│────────────►│ channel select +    │───────────►│ cards·widgets·chat│
+│ (+ Phase-B signal generators)  │  append   │  rank, silence) │   pushes     │ framing (phrases,   │            │ ·notif·email·push │
+└────────────────────────────────┘           └────────────────┘   only       │ never invents D34)  │            └──────────────────┘
+             │ append-only learner_events (Observe log, §9.2) ─ the single source of events
+```
+
+- **Ambient** events (daily_plan_generated, mastery state) bypass the gate → rendered as **presence** (cards/widgets) the learner pulls.
+- **Push** events (revision_due, inactivity, celebration, summaries) go **through** the gate → only survivors become notifications/email/push.
+
+## Event model — `learner_events` (append-only, the Observe log)
+
+```
+learner_events
+  id, user_id (FK), skill_id? , lesson_id? , event_type (String), payload (JSONB),
+  occurred_at (tz), consumed_at? , engine_version
+  -- append-only (immutable, like attempts); indexed (user_id, occurred_at)
+```
+
+| event_type | Producer | Mode | Phase |
+|---|---|---|---|
+| `daily_plan_generated` | Planner (Spec 5, **done**) | ambient | **now** |
+| `mastery_milestone` | Mastery + milestone detector | ambient/push | **now** (detector small) |
+| `revision_due` | forgetting-curve detector (retrievability < τ) | push | Phase B |
+| `assessment_due` | adaptive-assessment selector | push | Phase B/C |
+| `goal_achieved` / goal progress | Goal Engine | push | Phase B |
+| `inactivity_detected` | activity signal (Observe) | push | Phase B |
+| `weekly_summary` / `monthly_report` | scheduled aggregator (DBOS @scheduled) | push | Phase B |
+| `risk_detected` | multi-signal (burnout/consistency) | push | Phase C |
+
+## Delivery mechanism
+
+- **`learner_events` is the single source of truth** for events (append-only). The Lucy delivery layer is a
+  **consumer** of it. This aligns with Constitution §9.2 and reuses proven infra:
+- **Real-time fan-out** reuses the existing **Redis pub/sub backplane** (the messaging pattern) so a card
+  appears live; **scheduled** events (weekly/monthly, revision sweeps) use a **DBOS `@scheduled` job** (the
+  streak-reminder pattern). **Channels reuse** the existing notification service, email service, and PWA push.
+- Mentor OS **only appends events**; it never calls a channel. The delivery layer maps event → channel(s).
+
+## Channel selection (Lucy's job, deterministic rules)
+
+`daily_plan_generated → dashboard card` · `mastery_milestone → in-app celebration card (+ optional notif)` ·
+`revision_due → notification` · `weekly_summary → email` · `inactivity_detected → gentle notification` — all
+push rows first cleared by the Restraint gate. Framing (tone, encouragement) is Lucy's; **facts come from the
+event payload / Mentor OS outputs, never invented** (D34).
+
+## Invariants (extend L1–L6)
+
+| # | Invariant | From |
+|---|---|---|
+| L7 | **Mentor OS emits events but imports no channel/UI module** (build test: engine packages never import notification/email/push/frontend). | D26, "no UI coupling" |
+| L8 | **Lucy owns channel selection**; Mentor OS never names a channel. | separation |
+| L9 | **Every proactive push passes the Restraint gate**; ambient presence needs no gate. | D39–D44, P7, P8, D3 |
+| L10 | **`learner_events` is append-only / immutable.** | north-star #2 |
+| L11 | **One learner model** — events key off `user_id`(+skill/lesson); no parallel store. | north-star #1 |
+| L12 | **Lucy replaceable** — swapping the delivery layer/model changes no engine output. | D1 |
+
+## Phasing (honest — what's buildable when)
+
+- **Now (finishes Phase 2 surface + starts Phase B backbone):** `learner_events` log; emit `daily_plan_generated`
+  (+ a small `mastery_milestone` detector); the delivery layer + Restraint gate; the **ambient in-app card /
+  dashboard widget** channel; persistent Lucy presence on dashboard/learn/progress (frontend reads a
+  mentor-cards API). All Restraint-gated for push, free for presence. **Still dormant in prod until content is
+  skill-tagged** — no events fire for untagged content.
+- **Phase B:** the signal *producers* — inactivity (Observe/activity), revision-due (forgetting detector),
+  goal tracking (Goal Engine), weekly/monthly scheduled aggregators — and the notification/email/push channels
+  for them.
+- **Phase C:** risk/burnout detection, monthly reports, adaptive-assessment invitations.
+
+## Consequences
+
+- Proactive turns **ON** (INV-51 flag flips) but **every push is Restraint-gated** — persistent presence, not spam.
+- Touches live surfaces (dashboard, notifications, email, push) via **existing** services; Mentor OS stays fully
+  decoupled (L7). Lucy becomes a platform-wide layer and **remains replaceable** (L12).
+- The engine (mastery/diagnosis/planner) stays **deterministic**; only Lucy's prose is LLM.
+
+## Out of scope
+
+- Specific frontend widget visual design (Lucy/frontend layer). · Career engine, interview sim (Phase D).
