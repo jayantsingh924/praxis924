@@ -54,7 +54,7 @@
 
 ## 9. Verify & sequence (do NOT enable in prod)
 
-- [ ] 9.1 Rebuild backend; confirm inert with no config (subscribe/webhook 503, no gate) — zero behavior change
-- [ ] 9.2 Test-mode end-to-end: subscribe → webhook `activated` → status `active`; toggle `SUBSCRIPTION_ENFORCED` locally and verify the two-account gate
-- [ ] 9.3 Update `docs/project-plan.md` §7 (Phase 3) — mark billing designed; record the enablement dependency on beta + Gate 3
-- [ ] 9.4 Confirm this stays disabled in production until Gate 3 (observability + verified backups) is closed and live-mode keys/pricing are a separate decision
+- [x] 9.1 Rebuild backend; confirm inert with no config (webhook 503, gate off → content 200) — zero behavior change ✓ verified on the running stack
+- [ ] 9.2 Test-mode end-to-end: subscribe → webhook `activated` → status `active`; toggle `SUBSCRIPTION_ENFORCED` locally and verify the two-account gate  ← **YOU** (needs the dashboard Plans from 3.3)
+- [x] 9.3 Update `docs/project-plan.md` §7 (Phase 3) — mark billing designed; record the enablement dependency on beta + Gate 3
+- [x] 9.4 Confirm this stays disabled in production until Gate 3 (observability + verified backups) is closed and live-mode keys/pricing are a separate decision (forced off by `is_production` in config)
