@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "technology": {
+    "slug": "javascript",
+    "name": "JavaScript",
+    "description": "The language of the web — JavaScript, from fundamentals to modern frameworks.",
+    "icon": "🟨"
+  },
+  "domain": {
+    "slug": "react",
+    "name": "React",
+    "kind": "framework",
+    "description": "Learn React from the ground up — thinking in components."
+  },
+  "counts": {
+    "paths": 2,
+    "lessons": 12,
+    "sections": 48,
+    "exercises": 117
+  }
+}
