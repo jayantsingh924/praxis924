@@ -2,7 +2,15 @@
 
 > **Single entry point for Mentor OS. Read this first. Do not reopen the design.**
 
-## State: 🧊 DESIGN COMPLETE — FROZEN (2026-07-24)
+## State: 🟢 PHASE A IMPLEMENTATION — R&D stream (2026-07-24)
+
+> **Product owner authorized Phase A implementation as a parallel R&D stream with Lucy (2026-07-24).**
+> The **design is still frozen** — Constitution (D1–D49) + the 9 specs are the *contract*, not open for
+> re-debate. "Do not reopen the design" still holds: **implement the frozen design, don't re-litigate it.**
+> Implementation proceeds via ADRs (Constitution → Spec → ADR → Code). First ADR:
+> [0018 — Skill Graph Schema](../../decisions/0018-mentor-os-skill-graph-schema.md).
+
+### (prior state, retained) 🧊 DESIGN COMPLETE — FROZEN (2026-07-24)
 
 | | |
 |---|---|

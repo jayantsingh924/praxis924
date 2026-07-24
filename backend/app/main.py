@@ -46,6 +46,8 @@ from app.models.engagement import (  # noqa: F401 - create_all needs these
 )
 from app.models.contact import ContactMessage  # noqa: F401 - create_all needs this
 from app.models.subscription import Subscription  # noqa: F401 - create_all needs this
+from app.models.subscription_payment import SubscriptionPayment  # noqa: F401 - create_all needs this
+from app.models.skill import SkillNode, SkillEdge, ContentItemSkill  # noqa: F401 - Mentor OS Phase 0 (ADR 0018); create_all needs these
 from app.core.seed import seed_admin
 
 # Construct the DBOS singleton and register the durable generation workflow + its
