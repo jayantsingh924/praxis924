@@ -74,6 +74,27 @@ hire skills, not courses.* Everything the mentor does hangs off a per-learner sk
 > new learner-state table that isn't keyed to `user_id` + (`skill_id` | `lesson_id` | `exercise`) is
 > a red flag — same spirit as the `slot_key` identity contract test.
 
+> ### 🔒 North-star framing #3 — LOCKED 2026-07-25 ([ADR 0020](../decisions/0020-lucy-mentor-os-integration-contract.md))
+>
+> **Lucy is not a chatbot. Lucy is the visible personality of Mentor OS. Mentor OS is the invisible
+> intelligence behind Lucy.** The product moat is neither alone — an engine alone is invisible, a
+> persona alone is copyable — it is the **combination**:
+>
+> ```
+> Mentor OS (intelligence) + Lucy (persistent presence) = Personal AI Mentor
+> ```
+>
+> Lucy has **three layers**: **(1) Chat** (learner asks — live today), **(2) Presence** (ambient on
+> every page: greeting, today's plan, observations — no chat needed; Phase-A UI is Presence v1),
+> **(3) Proactive** (engine-sanctioned outreach — Spec 7, OFF in Phase A, ON in Phase B). Tone
+> contract for every presence/proactive message: **"Lucy notices me, never pesters me"** — value
+> ("a 15-min revision will help today; your SQLAlchemy retention is dropping"), never guilt ("you
+> missed yesterday"). Presence must always be useful, never distracting; every proactive interaction
+> is engine-justified and obeys Article VII restraint.
+>
+> **Future presence capabilities (roadmap candidates — un-specced, Phase B+, each needs its own
+> proposal):** Weekly Review · Monthly Assessment · Interview Readiness Test · Quarterly Benchmark.
+
 > ### 🔒 North-star principle #2 — LOCKED 2026-07-21
 >
 > **Everything is an event; never store current state without its history.** All *learner state* —
@@ -337,3 +358,17 @@ Append dated notes, research, competitor findings, and decisions here as we accu
   projections. Reconciled with Phase A: `ExerciseAttempt`/`ChallengeAttempt` are already the mastery
   event log, so Phase A honors it without pulling the Phase-B `learner_events` log forward. Focus now
   returns to Content Architecture V2 (Phase 2 backend, branch `feat/content-domain-hierarchy`).
+- **2026-07-25** — Vision session with Jayant: **the "always-on mentor" experience declared the
+  product pillar**, and the moat clarified as the **combination** — Mentor OS (intelligence) + Lucy
+  (persistent presence) — locked as **north-star framing #3** (§1) via
+  [ADR 0020](../decisions/0020-lucy-mentor-os-integration-contract.md) (Lucy as the persistent,
+  event-driven mentor delivery layer — which also initiates Phase B: ambient presence free/unlimited,
+  every proactive push Restraint-gated). Lucy framed in three layers (Chat / Presence / Proactive),
+  mapping 1:1 onto the frozen design (`Respond()` / presence cards / Spec 7). Tone contract locked: *"Lucy notices me, never pesters me"* — value-framed, never
+  guilt-framed (consistent with the motivation engine's "never guilt" above and Article VII).
+  Future presence capabilities recorded as un-specced roadmap candidates: Weekly Review, Monthly
+  Assessment, Interview Readiness Test, Quarterly Benchmark. Revised vision statement: *"Praxis924
+  is not an AI course platform — every learner is assigned a personal AI mentor (Lucy) that
+  continuously observes progress, adapts learning, proactively reaches out, conducts assessments,
+  and stays with the learner until they achieve their goal."* No Constitution/Spec change — INV-64
+  (Lucy replaceable) stands; see the ADR's reconciliation note.

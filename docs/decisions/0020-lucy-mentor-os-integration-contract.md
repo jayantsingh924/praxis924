@@ -15,6 +15,48 @@ revision nudges) — **without ever computing intelligence herself.**
 
 > **Lucy is the face. Mentor OS is the brain.** Every decision comes from Mentor OS; Lucy delivers it.
 
+## The moat clarification (product owner, 2026-07-25)
+
+The product moat is **not** Mentor OS alone and **not** Lucy alone:
+
+- an engine alone is **invisible** — with a basic chatbot surface the learner never perceives the
+  intelligence;
+- a personality alone is **copyable** — without the engine behind it, Lucy is a ChatGPT wrapper.
+
+**The moat is the combination:**
+
+```
+Mentor OS (intelligence) + Lucy (persistent presence) = Personal AI Mentor
+```
+
+North-star framing (the documentation-level identity of the product):
+
+> **Lucy is not a chatbot. Lucy is the visible personality of Mentor OS.**
+> **Mentor OS is the invisible intelligence behind Lucy.**
+
+The learner should continuously feel that a real mentor is accompanying their journey across the
+platform. Presence must always be **useful, never distracting**; every proactive interaction is
+justified by Mentor OS and obeys the Constitution's restraint principle (Article VII — enforced
+below as L9).
+
+**Tone contract — "Lucy notices me, never pesters me":**
+
+- ❌ guilt: *"You missed yesterday."*
+- ✅ value: *"I think a quick 15-minute revision will help today, because your SQLAlchemy retention
+  is starting to drop."*
+
+A message ships with an engine-derived reason (evidence → why → action) or it does not ship.
+
+*Reconciliation with Spec 9 INV-64 / L12 (Lucy replaceable):* no conflict — replaceability is an
+*engineering* invariant (swap the model/delivery layer, engine outputs unchanged), while this
+clarification is a *product* statement: the presence **layer** is pillar-level and product-essential,
+even though any particular implementation behind it stays swappable. Competitors can embed
+ChatGPT/Gemini; an **engine-backed, always-present, restraint-driven** mentor is the hard-to-copy part.
+
+*Roadmap candidates this framing adds* (beyond the event table below — each needs its own proposal
+before build): **Interview Readiness Test · Quarterly Benchmark** (Weekly Review and Monthly
+Assessment already map to `weekly_summary` / `monthly_report` / `assessment_due`).
+
 ## The reconciliation that governs everything: Presence vs Push
 
 The Constitution's Restraint article (D39 silence-default, D43 budget, D44 compete, P7 "the highest form
@@ -28,6 +70,27 @@ engagement") would forbid a naive firehose of daily/weekly/monthly/celebration m
 
 **Persistent presence is unlimited; every proactive push is earned.** This is the line that makes an
 always-present mentor a mentor and not a nag.
+
+## Three interaction modes (product owner, 2026-07-25)
+
+**The default state of Lucy is presence, not interruption.** The learner should feel *"I am never
+learning alone"* — an **emotional product goal**, not just a UI goal. Three modes, ascending restraint:
+
+1. **Ambient Presence (default · zero interruption).** Dashboard mentor card, learning-page companion,
+   progress-page insights, daily greeting, current goal, today's focus, encouragement. Always there when
+   the learner looks; never pushes. Free — no gate.
+2. **Contextual Guidance (action-triggered · in-context).** Appears only when the learner *does* something —
+   finishes a lesson, fails an assessment, completes a milestone, returns after a gap. Mentor OS supplies
+   the reasoning (evidence→why→action); Lucy presents it naturally, *in the flow the learner is already in*.
+   Not a push — no notification.
+3. **Proactive Intervention (highest restraint).** The only mode that *interrupts*. Passes the Intervention
+   Engine (Spec 7); fires only when the expected learning benefit justifies the interruption. Channels:
+   email, push, future mobile.
+
+Machinery mapping: **Ambient + Contextual are `mode ∈ {ambient, contextual}`** (rendered as presence /
+in-context cards, **no gate**); **Proactive is `mode='push'`** (through the Restraint gate). Contextual events
+(`lesson_completed`, `assessment_failed`, `returned_after_gap`, `milestone_reached`) carry the Mentor OS
+reasoning and surface in-context — never as a notification.
 
 ## Governing rules (locked)
 

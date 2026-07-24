@@ -22,6 +22,7 @@ from app.models.learner_daily_plan import LearnerDailyPlan
 from app.repositories.mastery_repository import mastery_repository
 from app.services import diagnosis_service as dx
 from app.services import mastery_service as ms
+from app.services import mentor_events
 
 RULE_VERSION = "planner-policy-v1"   # D11
 BUDGET_MINUTES = 25                  # smallest effective plan (D15); tunable
@@ -60,6 +61,20 @@ class PlannerService:
         db.add(plan)
         db.commit()
         db.refresh(plan)
+
+        # Mentor OS emits an event for the Lucy delivery layer (ADR 0020) — AMBIENT (presence,
+        # not a Restraint-gated push), and only for a non-empty plan (dormant otherwise).
+        # Best-effort: a failed emit never costs the plan (the event is re-derivable).
+        if items:
+            try:
+                mentor_events.mentor_events.emit(
+                    db, user_id=user_id, event_type=mentor_events.DAILY_PLAN_GENERATED,
+                    mode=mentor_events.AMBIENT,
+                    payload={"plan_id": str(plan.id), "item_count": len(items), "est_minutes": plan.est_minutes},
+                    engine_version=ms.ENGINE_VERSION,
+                )
+            except Exception:  # noqa: BLE001 - the plan matters; the event can be re-derived
+                db.rollback()
         return plan
 
     def _candidate_skills(self, db: Session, user_id: UUID):
