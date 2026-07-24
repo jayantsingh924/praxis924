@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "technology": {
+    "slug": "javascript",
+    "name": "JavaScript",
+    "description": "The language of the web — JavaScript, from fundamentals to modern frameworks.",
+    "icon": "🟨"
+  },
+  "domain": {
+    "slug": "javascript-fundamentals",
+    "name": "JavaScript Fundamentals",
+    "kind": "core",
+    "description": "Learn the JavaScript language from the ground up."
+  },
+  "counts": {
+    "paths": 2,
+    "lessons": 12,
+    "sections": 48,
+    "exercises": 113
+  }
+}

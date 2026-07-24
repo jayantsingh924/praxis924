@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "technology": {
+    "slug": "python",
+    "name": "Python",
+    "description": "Python as a lifelong knowledge hub — from language fundamentals through web, data, automation, AI and quality engineering.",
+    "icon": "🐍"
+  },
+  "domain": {
+    "slug": "fastapi",
+    "name": "FastAPI",
+    "kind": "core",
+    "description": "Modern Python backend development with FastAPI — from your first app to a production-ready REST API."
+  },
+  "counts": {
+    "paths": 6,
+    "lessons": 36,
+    "sections": 144,
+    "exercises": 354
+  }
+}

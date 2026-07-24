@@ -1,0 +1,30 @@
+{
+  "paths": [
+    {
+      "slug": "javascript-basics",
+      "name": "JavaScript Basics",
+      "description": "Learn JavaScript basics — variables, values, expressions, control flow and functions — by growing one evolving playground.js.",
+      "learning_outcome": "Learner can read and write basic JavaScript (variables, types, operators, control flow, functions) and run it in the browser and Node.",
+      "learning_level": "Foundation",
+      "difficulty": null,
+      "path_type": null,
+      "estimated_duration": null,
+      "order_index": 0,
+      "display_order": 1,
+      "icon": null
+    },
+    {
+      "slug": "working-with-data",
+      "name": "Working with Data",
+      "description": "Work with structured data in JavaScript — objects, arrays, iteration and map/filter — building the mental model React needs.",
+      "learning_outcome": "Learner can model and transform structured data with objects, arrays, for...of, map and filter, ready to start React.",
+      "learning_level": "Foundation",
+      "difficulty": null,
+      "path_type": null,
+      "estimated_duration": null,
+      "order_index": 1,
+      "display_order": 1,
+      "icon": null
+    }
+  ]
+}

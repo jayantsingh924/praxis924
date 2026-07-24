@@ -12,6 +12,7 @@
 #
 # Usage: python -m app.scripts.export_content_pool <technology_slug> <domain_slug> [out_root]
 
+import ast
 import json
 import os
 import sys
@@ -22,8 +23,28 @@ from app.models.content import (
 )
 from app.services.content_generation import _parse_exclusions
 
-SCHEMA_VERSION = 1
+# v2: sections/exercises are nested by path slug THEN lesson slug, because a lesson slug is
+# unique only WITHIN a framework — two paths in one domain can share a lesson slug (e.g. both
+# ending with "Evolving playground.js"), which the flat v1 keying silently dropped. import_content_pool
+# reads both v1 (flat) and v2 (nested).
+SCHEMA_VERSION = 2
 _SECTION_ORDER = ["main_explanation", "practical_explanation", "key_principles", "summary"]
+
+
+def _parse_options(raw):
+    """Options are normally a JSON string, but some older rows stored a Python-repr
+    (single quotes). Normalise to a clean list so one bad row can't crash the whole export;
+    the pool then holds valid JSON that round-trips faithfully."""
+    if not raw:
+        return []
+    try:
+        return json.loads(raw)
+    except Exception:
+        try:
+            v = ast.literal_eval(raw)
+            return v if isinstance(v, list) else []
+        except Exception:
+            return []
 
 
 def _objective_from_raw(raw: str) -> str:
@@ -66,6 +87,8 @@ def export(tech_slug: str, domain_slug: str, out_root: str = "/app/content_pool"
             ).order_by(ContentItem.order_index).all()
 
             lessons_by_path[fw.slug] = []
+            sections_by_lesson[fw.slug] = {}   # v2: nested by path -> lesson (see SCHEMA_VERSION note)
+            exercises_by_lesson[fw.slug] = {}
             for l in items:
                 n_lessons += 1
                 lessons_by_path[fw.slug].append({
@@ -78,7 +101,7 @@ def export(tech_slug: str, domain_slug: str, out_root: str = "/app/content_pool"
                 secs = db.query(LessonSection).filter(
                     LessonSection.lesson_id == l.id
                 ).order_by(LessonSection.order_index).all()
-                sections_by_lesson[l.slug] = [{
+                sections_by_lesson[fw.slug][l.slug] = [{
                     "section_type": s.section_type.value, "order_index": s.order_index,
                     "content": s.content, "score": s.score, "rounds": s.rounds,
                 } for s in secs]
@@ -87,10 +110,10 @@ def export(tech_slug: str, domain_slug: str, out_root: str = "/app/content_pool"
                 exs = db.query(Exercise).filter(
                     Exercise.lesson_id == l.id
                 ).order_by(Exercise.order_index).all()
-                exercises_by_lesson[l.slug] = [{
+                exercises_by_lesson[fw.slug][l.slug] = [{
                     "slot_key": e.slot_key, "exercise_type": e.exercise_type.value,
                     "order_index": e.order_index, "question": e.question,
-                    "options": json.loads(e.options) if e.options else [],
+                    "options": _parse_options(e.options),
                     "answer": e.answer, "solution": e.solution,
                 } for e in exs]
                 n_exercises += len(exs)

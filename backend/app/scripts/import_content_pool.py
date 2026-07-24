@@ -45,6 +45,20 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published") -> dict
     sections_by_lesson = _load(pool_dir, "sections.json")
     exercises_by_lesson = _load(pool_dir, "exercises.json")
 
+    # v2 nests sections/exercises by path slug THEN lesson slug (lesson slugs collide across paths);
+    # v1 keyed them flat by lesson slug. Read whichever this pool is.
+    schema_version = manifest.get("schema_version", 1)
+
+    def _secs_for(path_slug, lesson_slug):
+        if schema_version >= 2:
+            return sections_by_lesson.get(path_slug, {}).get(lesson_slug, [])
+        return sections_by_lesson.get(lesson_slug, [])
+
+    def _exs_for(path_slug, lesson_slug):
+        if schema_version >= 2:
+            return exercises_by_lesson.get(path_slug, {}).get(lesson_slug, [])
+        return exercises_by_lesson.get(lesson_slug, [])
+
     content_status = ContentStatus(status)
     counts = {"technologies": 0, "domains": 0, "frameworks": 0, "lessons": 0, "sections": 0, "exercises": 0}
 
@@ -103,7 +117,7 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published") -> dict
             db.flush()
 
             # 5. Sections (by lesson + section_type)
-            for s in sections_by_lesson.get(lesson["slug"], []):
+            for s in _secs_for(p["slug"], lesson["slug"]):
                 st = SectionType(s["section_type"])
                 sec = db.query(LessonSection).filter(
                     LessonSection.lesson_id == item.id, LessonSection.section_type == st
@@ -117,7 +131,7 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published") -> dict
             db.flush()
 
             # 6. Exercises (by lesson + slot_key)
-            for e in exercises_by_lesson.get(lesson["slug"], []):
+            for e in _exs_for(p["slug"], lesson["slug"]):
                 ex = db.query(Exercise).filter(
                     Exercise.lesson_id == item.id, Exercise.slot_key == e["slot_key"]
                 ).first()
