@@ -117,6 +117,29 @@ generate-vs-regenerate; **domain review** (framework correctness) drives the han
 structural review and needed only domain patches; Path 3 v1 FAILED structural review → regenerate;
 Path 3 v2 passed → domain patches → freeze.
 
+## 🏁 MILESTONE — Curriculum Engineering v1 Stabilization Complete (2026-07-24)
+
+State marker, not a methodology change. After three materially different experiment classes:
+
+- ✅ Principles stable (16) · Methodology v1 stable · Validation Engine v1 frozen · Review discipline stable
+- ✅ Three independent experiment classes completed — FastAPI (backend ecosystem), ASP.NET
+  (cross-framework backend), JavaScript (concept-centric course)
+- ✅ Future methodology changes require **repeated** evidence, not intuition
+
+**Careful conclusion (not "proven"):** *the current methodology completed three materially different
+curriculum-generation experiments without requiring structural redesign.* "Completed" (observed) +
+"without requiring structural redesign" (specific) — no overclaim. The methodology's identity is the
+**current best explanation of observed evidence** — guard against methodology-worship.
+
+### 🚫 METHODOLOGY MORATORIUM (in force until after JavaScript Path 2 + React Path 1)
+
+Do NOT touch the methodology / principles / engineering docs — no abstraction, no new principles, no
+renaming, no refactoring. **Only bug fixes and wording fixes.** New ideas → `future-considerations.md`.
+The center of gravity has shifted from *building* the methodology to *operating* it: the priority is now
+**using the methodology to build curriculum**, not designing more methodology. Roadmap: JavaScript Path 2
+(momentum) → React Path 1 (a product experiment: CCO = Component/Props/State, continuity medium likely a
+component tree) → FastAPI Path 6.
+
 ## JavaScript Basics — "JavaScript Fundamentals" Path 1 — FROZEN (2026-07-24)
 
 The **first concept (language) course** — the biggest methodology test yet: application-centric →
