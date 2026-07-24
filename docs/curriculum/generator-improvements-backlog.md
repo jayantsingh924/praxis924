@@ -481,3 +481,33 @@ does not earn mutation rights. Only measured reliability does.
 
 _Last updated: FastAPI Path 1 — full batch review (6 lessons, 24 sections, 60 exercises),
 then B6 + B7 implemented._
+
+## content_pool capture (ADR 0015) — status & blockers (2026-07-24)
+
+**Correction to "freeze":** per [ADR 0015](../decisions/0015-content-pool-is-the-canonical-faithful-curriculum-store.md)
+a path is only truly *frozen* once captured into `content_pool` as faithful JSON (the pool is the record,
+the DB is a projection). Earlier "FROZEN" records above were premature — the content lived only in the DB +
+these docs, never in the pool. `export_content_pool` (not the lossy `pool_service`) is the canonical exporter.
+
+Capture run 2026-07-24 (`export_content_pool <tech> <domain>`, manifest counts cross-checked vs DB, JSON
+structural faithfulness checked: every exercise has `slot_key`+`solution`, lessons have `exclusions`,
+sections have `score`):
+
+- ✅ **Captured & committed (now truly frozen):** `dotnet/aspnet-core` (ASP.NET P1: 1 path / 6 / 24 / 58),
+  `javascript/react` (React P1+P2: 2 / 12 / 48 / 117). Both collision-free, counts match exactly.
+- ⛔ **Blocked — FastAPI P1–6:** the `python` technology that owns the `fastapi` domain is **soft-deleted**
+  (`deleted_at` set); `python-2` is the live one. `export_content_pool` skips deleted techs. Resolve via the
+  python/python-2 consolidation in [hierarchy-canonical-migration-plan](../plans/hierarchy-canonical-migration-plan.md),
+  then capture. (Do NOT un-delete/re-parent as part of a capture — separate task.)
+- ⛔ **Blocked — JavaScript Fundamentals P1–2:** a real **data-loss bug** in `export_content_pool` (below).
+  Capture withheld (committing lossy JSON as canonical is worse than none).
+
+**Two `export_content_pool` issues to fix as a SEPARATE, scoped task (do not change the capture process ad hoc):**
+1. **Data-loss — sections/exercises keyed by lesson slug.** Lesson slug is unique only *within* a framework.
+   JS P1 and P2 both end with "Evolving playground.js" → slug `evolving-playgroundjs` collides; P2 overwrote
+   P1, **dropping 10 exercises + one lesson's 4 sections** (manifest said 113 exercises, JSON had 103 —
+   verified). Fix: key `sections_by_lesson`/`exercises_by_lesson` by `(framework_slug, lesson_slug)` or lesson
+   id. Affects any domain with same-named lessons across paths (a common capstone pattern).
+2. **Flat `<tech>/<domain>/` layout drops the domain tree.** React lives at `javascript ▸ Frontend
+   Development ▸ React` but exports/imports flat to `javascript/react/`, losing the `frontend-development`
+   parent. Pre-existing; `import_content_pool` also assumes a single top-level leaf. Own ADR/fix later.

@@ -1,0 +1,118 @@
+{
+  "getting-started-with-aspnet-core-web-api": [
+    {
+      "slug": "your-first-web-api-controller",
+      "title": "Your First Web API & Controller",
+      "topic": "What ASP.NET Core Web API is; creating the project with `dotnet new webapi`; the role of Program.cs; writing a first `[ApiController]` (TodoItemsController) with a GET action that returns data; running it with `dotnet run`.",
+      "level": "basic",
+      "objective": "Create and run an ASP.NET Core Web API project and write a first TodoItemsController with a GET action that returns data.",
+      "exclusions": [
+        "Entity Framework Core",
+        "databases and persistence",
+        "POST/PUT/DELETE (creating/updating/deleting — a later path)",
+        "a separate service layer or repository",
+        "dependency injection of services beyond what a controller needs",
+        "authentication",
+        "middleware",
+        "action filters",
+        "and minimal APIs"
+      ],
+      "order_index": 0
+    },
+    {
+      "slug": "attribute-routing",
+      "title": "Attribute Routing",
+      "topic": "Attribute routing on controllers and actions: `[Route(\"api/[controller]\")]`, `[HttpGet]`, how the route `api/todoitems` is formed, and the auto-generated Swagger/OpenAPI UI.",
+      "level": "basic",
+      "objective": "Route requests to controller actions with attribute routing and explore the auto-generated Swagger UI, keeping the route api/todoitems.",
+      "exclusions": [
+        "Entity Framework Core",
+        "databases and persistence",
+        "POST/PUT/DELETE (creating/updating/deleting — a later path)",
+        "a separate service layer or repository",
+        "dependency injection of services beyond what a controller needs",
+        "authentication",
+        "middleware",
+        "action filters",
+        "and minimal APIs"
+      ],
+      "order_index": 1
+    },
+    {
+      "slug": "action-results-status-codes",
+      "title": "Action Results & Status Codes",
+      "topic": "Returning data and status codes idiomatically: `ActionResult<T>` and `IActionResult`, `Ok()` for 200 and `NotFound()` for 404, and why these result types are as fundamental in ASP.NET as routing.",
+      "level": "basic",
+      "objective": "Return data and status codes from actions using ActionResult<T>, Ok() and NotFound().",
+      "exclusions": [
+        "Entity Framework Core",
+        "databases and persistence",
+        "POST/PUT/DELETE (creating/updating/deleting — a later path)",
+        "a separate service layer or repository",
+        "dependency injection of services beyond what a controller needs",
+        "authentication",
+        "middleware",
+        "action filters",
+        "and minimal APIs"
+      ],
+      "order_index": 2
+    },
+    {
+      "slug": "route-query-parameters",
+      "title": "Route & Query Parameters",
+      "topic": "Binding a route parameter (`[HttpGet(\"{id}\")]`, `GetTodoItem(int id)`) and query-string parameters into action-method arguments, returning NotFound() when an id does not exist.",
+      "level": "basic",
+      "objective": "Bind route parameters (/api/todoitems/{id}) and query parameters into action arguments, returning 404 for a missing TodoItem.",
+      "exclusions": [
+        "Entity Framework Core",
+        "databases and persistence",
+        "POST/PUT/DELETE (creating/updating/deleting — a later path)",
+        "a separate service layer or repository",
+        "dependency injection of services beyond what a controller needs",
+        "authentication",
+        "middleware",
+        "action filters",
+        "and minimal APIs"
+      ],
+      "order_index": 3
+    },
+    {
+      "slug": "dtos-model-binding",
+      "title": "DTOs & Model Binding",
+      "topic": "Shaping responses with a plain C# model/record (a read-only TodoItem DTO) and how ASP.NET model binding maps request data to method parameters and models — without a database.",
+      "level": "intermediate",
+      "objective": "Define a TodoItem model/DTO and rely on model binding to shape read-only responses, with storage still an in-memory List<TodoItem>.",
+      "exclusions": [
+        "Entity Framework Core",
+        "databases and persistence",
+        "POST/PUT/DELETE (creating/updating/deleting — a later path)",
+        "a separate service layer or repository",
+        "dependency injection of services beyond what a controller needs",
+        "authentication",
+        "middleware",
+        "action filters",
+        "and minimal APIs"
+      ],
+      "order_index": 4
+    },
+    {
+      "slug": "complete-read-only-todo-api",
+      "title": "Complete Read-only Todo API",
+      "topic": "Assembling the read-only Todo API: a TodoItemsController over an in-memory List<TodoItem>, GET api/todoitems (all) and GET api/todoitems/{id} (one, with 404), correct ActionResult<T> results throughout — the foundation later paths make writable and persis",
+      "level": "intermediate",
+      "objective": "Assemble the complete read-only Todo API (GET all, GET by id with 404) on an in-memory List<TodoItem> with idiomatic ActionResult<T> results.",
+      "exclusions": [
+        "Entity Framework Core",
+        "databases and persistence",
+        "POST/PUT/DELETE (creating/updating/deleting — a later path)",
+        "a separate service layer or repository",
+        "dependency injection of services beyond what a controller needs",
+        "authentication",
+        "middleware",
+        "action filters",
+        "and minimal APIs"
+      ],
+      "order_index": 5
+    }
+  ]
+}

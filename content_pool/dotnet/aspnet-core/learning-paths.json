@@ -1,0 +1,17 @@
+{
+  "paths": [
+    {
+      "slug": "getting-started-with-aspnet-core-web-api",
+      "name": "Getting Started with ASP.NET Core Web API",
+      "description": "Build a first read-only ASP.NET Core Web API with controllers, attribute routing and action results.",
+      "learning_outcome": "Learner can build and run a read-only ASP.NET Core Web API using controllers, attribute routing and ActionResult<T>.",
+      "learning_level": "Foundation",
+      "difficulty": null,
+      "path_type": null,
+      "estimated_duration": null,
+      "order_index": 0,
+      "display_order": 1,
+      "icon": null
+    }
+  ]
+}
