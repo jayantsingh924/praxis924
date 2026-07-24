@@ -1,0 +1,420 @@
+{
+ "python-basics/variables-and-basic-syntax/mcq.std.09": {
+  "before": {
+   "question": "Which of the following variable names is NOT valid according to Python's naming rules?",
+   "options": [
+    "1variable",
+    "variable_1",
+    "_variable",
+    "variable1"
+   ],
+   "answer": "1variable",
+   "solution": "In Python, variable names must start with a letter or an underscore. '1variable' starts with a number, making it invalid."
+  },
+  "after": {
+   "question": "What will happen if the following code is run? \n\n```python\nx = 5\ny = 10\nif x > 5:\nprint(\"x is greater than 5\")\nelse:\n    print(\"x is less than or equal to 5\")\n```",
+   "options": [],
+   "answer": "The code will raise an IndentationError.",
+   "solution": "The print statement under the 'if' condition is not indented properly, which violates Python's indentation rules, leading to an IndentationError."
+  }
+ },
+ "python-basics/strings-and-text-manipulation/mcq.std.06": {
+  "before": {
+   "question": "Given the string `text = 'Hello, World!'`, which of the following expressions will correctly return the substring 'lo, Wo' using slicing?",
+   "options": [
+    "text[3:8]",
+    "text[2:7]",
+    "text[2:9]",
+    "text[3:10]"
+   ],
+   "answer": "text[2:9]",
+   "solution": "The substring 'lo, Wo' starts from index 2 ('l') and ends just before index 9 ('W'), which gives us 'lo, Wo'."
+  },
+  "after": {
+   "question": "Given the string `text = 'Hello, World!'`, which of the following expressions will correctly return the substring 'lo, Wo' using slicing with a step?",
+   "options": [],
+   "answer": "text[3:10:2]",
+   "solution": "The slice `text[3:10:2]` starts at index 3 ('l'), goes up to index 10 ('o'), and takes every 2nd character, resulting in 'lo, Wo'."
+  }
+ },
+ "python-basics/basic-input-and-output/mcq.std.02": {
+  "before": {
+   "question": "Which of the following lines of code will display 'Hello - John!' when 'John' is the input for the name, using the correct formatting options?",
+   "options": [
+    "print('Hello', name, sep=' - ')",
+    "print('Hello -', name)",
+    "print('Hello', name, end='!')",
+    "print('Hello', name, sep=' ', end='!')"
+   ],
+   "answer": "print('Hello', name, sep=' - ')",
+   "solution": "The correct option is 'print('Hello', name, sep=' - ')', as it uses the 'sep' parameter to format the output with ' - ' between 'Hello' and the user's name."
+  },
+  "after": {
+   "question": "Which line of code correctly uses the 'end' parameter in the print function to display 'Hello, John!' when 'John' is the input for the name?",
+   "options": [],
+   "answer": "print('Hello,', name, end='!')",
+   "solution": "The correct usage of the 'end' parameter to output 'Hello, John!' would be to specify 'end='!' which ensures that '!' is printed at the end instead of a newline."
+  }
+ },
+ "control-structures-and-functions/for-loops/mcq.std.02": {
+  "before": {
+   "question": "What will be the output of the following code? \n\n```python\nword = 'python'\nfor letter in word:\n    print(letter)\n```",
+   "options": [
+    "p\ny\nt\nh\no\nn",
+    "python",
+    "p y t h o n",
+    "None of the above"
+   ],
+   "answer": "p\ny\nt\nh\no\nn",
+   "solution": "The code iterates over each character in the string 'python' and prints them on separate lines."
+  },
+  "after": {
+   "question": "Which of the following correctly demonstrates a for loop that uses a variable named 'item' to iterate over a list called 'elements'?",
+   "options": [],
+   "answer": "for item in elements: print(item)",
+   "solution": "The correct syntax for a for loop that iterates over a list requires the 'in' keyword and a colon at the end of the line. 'for item in elements: print(item)' correctly follows this syntax."
+  }
+ },
+ "control-structures-and-functions/for-loops/mcq.std.06": {
+  "before": {
+   "question": "What will be the output of the following code?\n\n```python\nsentence = 'Hello World'\nfor char in sentence:\n    print(char, end='')\n```",
+   "options": [
+    "Hello World",
+    "HelloWorld",
+    "Hello World\n",
+    "Hello\nWorld"
+   ],
+   "answer": "Hello World",
+   "solution": "The code iterates over each character in the string 'Hello World' and prints each character without adding a new line after each one, due to the `end=''` argument in the print function."
+  },
+  "after": {
+   "question": "Which of the following correctly demonstrates a for loop that iterates over a range of numbers from 1 to 5 and prints each number squared?",
+   "options": [],
+   "answer": "for number in range(1, 6): print(number ** 2)",
+   "solution": "The correct syntax to iterate from 1 to 5 using range is range(1, 6). The second option correctly implements this and prints each number squared."
+  }
+ },
+ "control-structures-and-functions/loop-control/mcq.std.06": {
+  "before": {
+   "question": "What will be the output of the following code? \n\nfor i in range(5):\n    if i == 4:\n        break\n    print(i)\nelse:\n    print('Done')",
+   "options": [
+    "0\n1\n2\n3\nDone",
+    "0\n1\n2\n3",
+    "0\n1\n2\n3\nDone",
+    "Done"
+   ],
+   "answer": "0\n1\n2\n3",
+   "solution": "The loop prints numbers 0 to 3. When i equals 4, the `break` statement is executed, which exits the loop. Therefore, the `else` clause does not run, and 'Done' is not printed."
+  },
+  "after": {
+   "question": "What will happen if the `continue` statement is executed in the following code?",
+   "options": [],
+   "answer": "The current iteration will be skipped, and the loop will continue with the next iteration.",
+   "solution": "The `continue` statement is designed to skip the remaining code in the current iteration and proceed to the next iteration of the loop."
+  }
+ },
+ "control-structures-and-functions/defining-functions/mcq.std.07": {
+  "before": {
+   "question": "Which of the following statements correctly describes a benefit of using functions in programming?",
+   "options": [
+    "Functions can only be used once.",
+    "Functions make code less organized.",
+    "Functions allow for code reusability and better organization.",
+    "Functions increase the complexity of the code."
+   ],
+   "answer": "Functions allow for code reusability and better organization.",
+   "solution": "Functions encapsulate code that can be reused multiple times throughout a program, making it easier to organize and maintain the code. This allows for a more structured approach to programming."
+  },
+  "after": {
+   "question": "Which of the following correctly represents a function definition that takes three parameters: 'x', 'y', and 'z', and returns their sum?",
+   "options": [],
+   "answer": "def add(x, y, z): return x + y + z",
+   "solution": "The correct syntax for defining a function in Python includes the 'def' keyword, the function name, parameters in parentheses, and a colon. The return statement must also be correctly formatted."
+  }
+ },
+ "control-structures-and-functions/organizing-code-with-functions/mcq.std.08": {
+  "before": {
+   "question": "Which of the following code snippets best applies the DRY principle by centralizing the logic for calculating areas of shapes into a single function?",
+   "options": [
+    "def calculate_rectangle_area(length, width): return length * width",
+    "def calculate_circle_area(radius): import math; return math.pi * (radius ** 2)",
+    "def calculate_area(shape, *dimensions): if shape == 'rectangle': return calculate_rectangle_area(*dimensions) elif shape == 'circle': return calculate_circle_area(*dimensions)",
+    "def calculate_area_rectangle(length, width): return length * width"
+   ],
+   "answer": "def calculate_area(shape, *dimensions): if shape == 'rectangle': return calculate_rectangle_area(*dimensions) elif shape == 'circle': return calculate_circle_area(*dimensions)",
+   "solution": "This snippet consolidates the area calculation logic for both rectangles and circles into one function, reducing duplication and adhering to the DRY principle."
+  },
+  "after": {
+   "question": "Which line of code is responsible for raising an error when an unknown shape is passed to the calculate_area function?",
+   "options": [],
+   "answer": "raise ValueError('Unknown shape')",
+   "solution": "The line 'raise ValueError('Unknown shape')' is responsible for raising an error when the shape provided does not match any of the expected options ('rectangle' or 'circle'). This ensures that the function can handle unexpected inputs gracefully."
+  }
+ },
+ "object-oriented-programming/classes-and-objects/mcq.std.00": {
+  "before": {
+   "question": "Which of the following correctly defines a class named 'Bike' in Python?",
+   "options": [
+    "class bike:",
+    "class Bike:",
+    "def Bike():",
+    "create class Bike:"
+   ],
+   "answer": "class Bike:",
+   "solution": "In Python, a class is defined using the 'class' keyword followed by the class name, which should start with an uppercase letter. Therefore, 'class Bike:' is the correct syntax."
+  },
+  "after": {
+   "question": "Which line of code correctly defines an instance method named 'start_engine' within the 'Car' class that prints 'Engine started'?",
+   "options": [],
+   "answer": "def start_engine(self): print('Engine started')",
+   "solution": "The correct definition of an instance method includes 'self' as the first parameter, allowing access to instance attributes and methods. The method prints 'Engine started' when called."
+  }
+ },
+ "object-oriented-programming/classes-and-objects/mcq.std.07": {
+  "before": {
+   "question": "Which line of code correctly accesses the 'make' attribute of an instance named 'my_car' created from the 'Car' class?",
+   "options": [
+    "my_car.make",
+    "my_car['make']",
+    "Car.make(my_car)",
+    "make(my_car)"
+   ],
+   "answer": "my_car.make",
+   "solution": "To access an attribute of an instance in Python, use the dot notation. In this case, 'my_car.make' correctly accesses the 'make' attribute of the 'my_car' instance."
+  },
+  "after": {
+   "question": "Which line of code correctly defines a class named 'Animal' with an __init__ method that initializes an attribute 'species'?",
+   "options": [],
+   "answer": "class Animal: def __init__(self, species): self.species = species",
+   "solution": "The correct syntax for defining a class with an __init__ method is 'class Animal: def __init__(self, species): self.species = species'. This initializes the 'species' attribute."
+  }
+ },
+ "object-oriented-programming/classes-and-objects/mcq.std.08": {
+  "before": {
+   "question": "Which line of code correctly defines a class named 'Vehicle' with an __init__ method that takes two parameters: 'type' and 'color'?",
+   "options": [
+    "class Vehicle: def __init__(self, type, color): self.type = type self.color = color",
+    "class Vehicle: __init__(self, type, color): self.type = type self.color = color",
+    "class Vehicle: def __init__(self, type, color): self.type = type; self.color = color",
+    "class Vehicle: def __init__(self, type, color): self.type = type, self.color = color"
+   ],
+   "answer": "class Vehicle: def __init__(self, type, color): self.type = type self.color = color",
+   "solution": "The correct syntax for defining a class with an __init__ method is to use 'def __init__(self, parameters):' followed by 'self.attribute = parameter'. The other options contain syntax errors."
+  },
+  "after": {
+   "question": "Which line of code correctly defines a class named 'Person' with an __init__ method that initializes an attribute 'name'?",
+   "options": [],
+   "answer": "class Person: def __init__(self, name): self.name = name",
+   "solution": "The correct line defines a class named 'Person' and includes an __init__ method that takes 'name' as a parameter and initializes the 'name' attribute using 'self.name'."
+  }
+ },
+ "object-oriented-programming/instance-methods-and-attributes/mcq.std.06": {
+  "before": {
+   "question": "Which of the following lines of code correctly modifies an instance attribute named 'model' within an instance method?",
+   "options": [
+    "self.model = new_model",
+    "model = new_model",
+    "self.new_model = model",
+    "new_model = self.model"
+   ],
+   "answer": "self.model = new_model",
+   "solution": "To modify an instance attribute named 'model' within an instance method, you must use 'self' to refer to the instance and then assign the new value. The correct syntax is 'self.model = new_model'."
+  },
+  "after": {
+   "question": "Which of the following correctly demonstrates how to define an instance method that modifies an instance attribute named 'author' in a class?",
+   "options": [],
+   "answer": "def set_author(self, author): self.author = author",
+   "solution": "The correct syntax for defining an instance method requires the 'self' parameter as the first argument. The method 'set_author' takes 'self' and 'author', and modifies the instance attribute 'author' using 'self.author'."
+  }
+ },
+ "object-oriented-programming/instance-methods-and-attributes/mcq.std.07": {
+  "before": {
+   "question": "Which of the following lines of code correctly defines an instance method that modifies an instance attribute named 'title' in a class?",
+   "options": [
+    "def update_title(self, new_title): self.title = new_title",
+    "def change_title(new_title): self.title = new_title",
+    "def update_title(self): self.title = new_title",
+    "def change_title(self, title): title = new_title"
+   ],
+   "answer": "def update_title(self, new_title): self.title = new_title",
+   "solution": "The correct definition of an instance method must include 'self' as the first parameter and should properly modify the instance attribute using 'self.attribute_name'. The correct option shows this syntax."
+  },
+  "after": {
+   "question": "Which of the following lines of code correctly defines an instance method that accesses an instance attribute named 'name'?",
+   "options": [],
+   "answer": "def get_name(self): return self.name",
+   "solution": "The correct definition of an instance method must include 'self' as the first parameter to access instance attributes. The correct option uses 'self.name' to access the instance attribute 'name'."
+  }
+ },
+ "object-oriented-programming/multiple-inheritance-and-mro/mcq.std.03": {
+  "before": {
+   "question": "Which of the following commands would you use to retrieve the Method Resolution Order (MRO) of a class named 'Child'?",
+   "options": [
+    "Child.mro()",
+    "Child.get_mro()",
+    "Child.__mro__()",
+    "Child.MRO()"
+   ],
+   "answer": "Child.mro()",
+   "solution": "The correct command to retrieve the MRO of a class in Python is 'Child.mro()'. This method returns a list of classes that are searched when executing methods."
+  },
+  "after": {
+   "question": "Which command would you use to print the Method Resolution Order (MRO) of a class named 'Example' that inherits from classes 'Base1' and 'Base2'?",
+   "options": [],
+   "answer": "print(Example.__mro__)",
+   "solution": "To print the MRO of a class in Python, you can use the __mro__ attribute, which gives a tuple of classes in the order they will be searched for methods."
+  }
+ },
+ "object-oriented-programming/multiple-inheritance-and-mro/mcq.std.08": {
+  "before": {
+   "question": "Which of the following statements correctly describes the MRO when a class inherits from multiple parent classes using C3 linearization?",
+   "options": [
+    "MRO is determined by the order of class definitions only.",
+    "MRO follows a depth-first search and resolves classes from left to right.",
+    "MRO only considers the first parent class defined.",
+    "MRO is the same as the order of method definitions in the parent classes."
+   ],
+   "answer": "MRO follows a depth-first search and resolves classes from left to right.",
+   "solution": "In multiple inheritance, Python uses C3 linearization to determine the MRO, which follows a depth-first search approach and resolves classes from left to right when multiple classes are found at the same depth."
+  },
+  "after": {
+   "question": "Which of the following methods can be used to check the MRO of a derived class named 'Child'?",
+   "options": [],
+   "answer": "Child.mro()",
+   "solution": "The method 'mro()' can be called on the class 'Child' to retrieve the Method Resolution Order. This method returns a list of classes in the order they will be searched for methods."
+  }
+ },
+ "object-oriented-programming/dataclasses/mcq.std.01": {
+  "before": {
+   "question": "Which of the following lines of code correctly applies the @dataclass decorator to a class named 'Circle' with a default radius of 1.0?",
+   "options": [
+    "@dataclass Circle(radius: float = 1.0):",
+    "@dataclass\nclass Circle:\n    radius: float = 1.0",
+    "Circle(@dataclass)\n    radius: float = 1.0",
+    "@dataclass\nCircle(radius: float = 1.0):"
+   ],
+   "answer": "@dataclass\nclass Circle:\n    radius: float = 1.0",
+   "solution": "The correct syntax for applying the @dataclass decorator involves placing it above the class definition, followed by 'class Circle:' and the field definition."
+  },
+  "after": {
+   "question": "Which of the following lines of code correctly defines a dataclass named 'Person' with attributes 'name' of type str and 'age' of type int, both having default values of 'John' and 30 respectively?",
+   "options": [],
+   "answer": "@dataclass\nclass Person:\n    name: str = 'John'\n    age: int = 30",
+   "solution": "The correct line uses the @dataclass decorator and properly defines the attributes with their types and default values."
+  }
+ },
+ "file-input-output-and-persistence/context-managers-for-safe-file-handling/mcq.std.02": {
+  "before": {
+   "question": "Which of the following lines correctly demonstrates the creation of a custom context manager using a class?",
+   "options": [
+    "class MyContextManager: def __enter__(self): return self def __exit__(self, exc_type, exc_value, traceback): pass",
+    "class MyContextManager: def enter(self): return self def exit(self): pass",
+    "class MyContextManager: def __start__(self): return self def __end__(self): pass",
+    "def my_context(): yield"
+   ],
+   "answer": "class MyContextManager: def __enter__(self): return self def __exit__(self, exc_type, exc_value, traceback): pass",
+   "solution": "The correct line demonstrates the proper syntax for creating a custom context manager using a class, including the required __enter__ and __exit__ methods."
+  },
+  "after": {
+   "question": "Which of the following statements correctly describes what happens when the `__exit__()` method is called in a context manager?",
+   "options": [],
+   "answer": "It is called after the code block execution to handle cleanup tasks.",
+   "solution": "The `__exit__()` method is invoked after the code block under the `with` statement has executed, and it is responsible for handling cleanup tasks, ensuring that resources are released properly."
+  }
+ },
+ "file-input-output-and-persistence/context-managers-for-safe-file-handling/mcq.std.04": {
+  "before": {
+   "question": "Which of the following statements correctly demonstrates how to handle exceptions when using a context manager with a file operation?",
+   "options": [
+    "with open('file.txt', 'r') as file: file.read()",
+    "with open('file.txt', 'r') as file: file.read() except Exception as e: print(e)",
+    "with open('file.txt', 'r') as file: file.read() finally: file.close()",
+    "with open('file.txt', 'r') as file: file.read()"
+   ],
+   "answer": "with open('file.txt', 'r') as file: file.read()",
+   "solution": "The 'with' statement automatically handles exceptions and ensures the file is closed after the block execution, so no explicit exception handling is necessary."
+  },
+  "after": {
+   "question": "Which of the following statements correctly describes the role of the `yield` keyword in a generator-based context manager?",
+   "options": [],
+   "answer": "It allows the context manager to return a value to the block under the 'with' statement.",
+   "solution": "In a generator-based context manager, the `yield` keyword is used to pause the execution of the generator and return control to the block under the 'with' statement, allowing the block to execute while still maintaining the context manager's state."
+  }
+ },
+ "file-input-output-and-persistence/json-serialization-and-deserialization/mcq.std.02": {
+  "before": {
+   "question": "Which function is used to convert a JSON string back into a Python object?",
+   "options": [
+    "json.dumps()",
+    "json.loads()",
+    "json.dump()",
+    "json.load()"
+   ],
+   "answer": "json.loads()",
+   "solution": "The function 'json.loads()' is specifically designed to deserialize a JSON string back into a Python object. It takes a JSON string as input and returns the corresponding Python representation."
+  },
+  "after": {
+   "question": "Which method is used to deserialize a JSON string into a Python object?",
+   "options": [],
+   "answer": "json.loads()",
+   "solution": "The method json.loads() is specifically designed to deserialize a JSON string into a Python object."
+  }
+ },
+ "file-input-output-and-persistence/json-serialization-and-deserialization/mcq.std.09": {
+  "before": {
+   "question": "Which function is used to serialize a Python object to a JSON string?",
+   "options": [
+    "json.dump()",
+    "json.dumps()",
+    "json.load()",
+    "json.loads()"
+   ],
+   "answer": "json.dumps()",
+   "solution": "The function json.dumps() is specifically designed to convert a Python object into a JSON string."
+  },
+  "after": {
+   "question": "Which method is used to deserialize a JSON string into a Python object from a file?",
+   "options": [],
+   "answer": "json.load()",
+   "solution": "The method json.load() is specifically used to deserialize a JSON string from a file into a Python object. In contrast, json.loads() is used for deserializing a JSON string that is already in memory."
+  }
+ },
+ "error-handling-and-debugging/handling-multiple-exception-types-and-using-else-finally/mcq.std.04": {
+  "before": {
+   "question": "Which syntax correctly handles both TypeError and ValueError using a single except clause?",
+   "options": [
+    "except TypeError or ValueError:",
+    "except (TypeError, ValueError):",
+    "except TypeError, ValueError:",
+    "except [TypeError, ValueError]:"
+   ],
+   "answer": "except (TypeError, ValueError):",
+   "solution": "The correct syntax for handling multiple exceptions in a single except clause is to use a tuple, which is denoted by parentheses. The correct form is 'except (TypeError, ValueError):'."
+  },
+  "after": {
+   "question": "Which syntax correctly handles both ValueError and ZeroDivisionError using separate except clauses?",
+   "options": [],
+   "answer": "try:\n    # Code that may raise an exception\nexcept ValueError:\n    # Handle ValueError\nexcept ZeroDivisionError:\n    # Handle ZeroDivisionError",
+   "solution": "The correct syntax uses separate except clauses for each exception type, allowing for specific handling of ValueError and ZeroDivisionError."
+  }
+ },
+ "error-handling-and-debugging/interactive-debugging-with-pdb/mcq.std.06": {
+  "before": {
+   "question": "Which command in pdb would you use to evaluate the expression 'x - y' while in the interactive console?",
+   "options": [
+    "eval x - y",
+    "p x - y",
+    "print x - y",
+    "e x - y"
+   ],
+   "answer": "p x - y",
+   "solution": "In pdb, the command 'p' is used to print the value of an expression. Therefore, to evaluate 'x - y', you would use 'p x - y'."
+  },
+  "after": {
+   "question": "Which command in pdb would you use to set a breakpoint in your code using a conditional expression?",
+   "options": [],
+   "answer": "pdb.set_trace() if x > 10 else None",
+   "solution": "The correct command to set a conditional breakpoint in pdb is 'pdb.set_trace() if x > 10 else None', which allows you to only trigger the breakpoint when the condition (x > 10) is met."
+  }
+ }
+}
