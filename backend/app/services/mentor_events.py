@@ -25,7 +25,15 @@ GOAL_ACHIEVED = "goal_achieved"                    # push (Phase B)
 WEEKLY_SUMMARY = "weekly_summary"                  # push (Phase B)
 RISK_DETECTED = "risk_detected"                    # push (Phase C)
 
+# Contextual event types (mode='contextual' — action-triggered, in-context, no gate).
+LESSON_COMPLETED = "lesson_completed"
+ASSESSMENT_FAILED = "assessment_failed"
+RETURNED_AFTER_GAP = "returned_after_gap"
+MILESTONE_REACHED = "milestone_reached"
+
+# Modes (ADR 0020): ambient + contextual are presence (free); push is Restraint-gated.
 AMBIENT = "ambient"
+CONTEXTUAL = "contextual"
 PUSH = "push"
 
 

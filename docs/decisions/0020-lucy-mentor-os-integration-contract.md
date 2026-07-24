@@ -71,6 +71,27 @@ engagement") would forbid a naive firehose of daily/weekly/monthly/celebration m
 **Persistent presence is unlimited; every proactive push is earned.** This is the line that makes an
 always-present mentor a mentor and not a nag.
 
+## Three interaction modes (product owner, 2026-07-25)
+
+**The default state of Lucy is presence, not interruption.** The learner should feel *"I am never
+learning alone"* — an **emotional product goal**, not just a UI goal. Three modes, ascending restraint:
+
+1. **Ambient Presence (default · zero interruption).** Dashboard mentor card, learning-page companion,
+   progress-page insights, daily greeting, current goal, today's focus, encouragement. Always there when
+   the learner looks; never pushes. Free — no gate.
+2. **Contextual Guidance (action-triggered · in-context).** Appears only when the learner *does* something —
+   finishes a lesson, fails an assessment, completes a milestone, returns after a gap. Mentor OS supplies
+   the reasoning (evidence→why→action); Lucy presents it naturally, *in the flow the learner is already in*.
+   Not a push — no notification.
+3. **Proactive Intervention (highest restraint).** The only mode that *interrupts*. Passes the Intervention
+   Engine (Spec 7); fires only when the expected learning benefit justifies the interruption. Channels:
+   email, push, future mobile.
+
+Machinery mapping: **Ambient + Contextual are `mode ∈ {ambient, contextual}`** (rendered as presence /
+in-context cards, **no gate**); **Proactive is `mode='push'`** (through the Restraint gate). Contextual events
+(`lesson_completed`, `assessment_failed`, `returned_after_gap`, `milestone_reached`) carry the Mentor OS
+reasoning and surface in-context — never as a notification.
+
 ## Governing rules (locked)
 
 1. **Lucy never computes intelligence.** She reads Mentor OS events + outputs and delivers them (D34).
