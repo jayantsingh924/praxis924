@@ -23,9 +23,13 @@ from app.models import (  # noqa: F401
     contributions,
     engagement,
     follow,
+    learner_daily_plan,
+    learner_event,
+    learner_state,
     messaging,
     notification,
     progress,
     push_subscription,
+    skill,
     user,
 )
