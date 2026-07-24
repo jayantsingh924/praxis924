@@ -185,9 +185,11 @@ The DB (learner progress + generated lessons) is the crown jewels. Stop and thin
 > model change. Key frozen facts, so they are never re-pattern-matched: a **Technology is a
 > language/platform only** (Python, JavaScript, .NET) — a **library/framework is NEVER a
 > Technology**. React/Next.js/React Native are **Frameworks** under **JavaScript ▸ Frontend
-> Development**; FastAPI/ASP.NET Core under **Web Development**. In the schema, a conceptual
-> Framework (React) = a **leaf `Domain`**, and a **Learning Path = the schema `Framework`
-> entity** (one syllabus of lessons). Open gaps tracked in
+> Development**; FastAPI/ASP.NET Core under **Web Development**. The current schema has only 4
+> levels and cannot represent the 5-level model exactly — a **known gap, not a mapping to
+> invent**: today a library is *stored* in a leaf `Domain` and a path in a `Framework` row as a
+> temporary storage workaround (React is still conceptually a Framework), pending a future schema
+> change. Never invent conceptual equivalences to bridge it. Gaps tracked in
 > [`docs/plans/hierarchy-canonical-migration-plan.md`](docs/plans/hierarchy-canonical-migration-plan.md).
 
 **A Technology does NOT own Frameworks — a Domain does.** `Framework.technology_id` was

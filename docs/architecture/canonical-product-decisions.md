@@ -59,29 +59,31 @@ Rules that follow from this and are **not** re-decided per task:
   domain that groups *libraries* (Web Development, Frontend Development) is a **branch** whose
   leaves are the frameworks.
 
-## 3. How the conceptual model maps onto the DB schema
+## 3. Canonical model vs. current schema — a known gap, NOT a new mapping
 
-The schema is `Technology → Domain (tree) → Framework → ContentItem(lesson)` — it has **four**
-stored levels, while the conceptual model has **five**. The mapping (forced by the schema, in
-which a `Framework` row owns a syllabus of lessons) is:
+The canonical model in §1 is the source of truth. The database schema is only **one
+implementation** of it and today cannot represent it exactly. **Do not treat the schema's
+storage shape as architecture, and do not invent conceptual equivalences** (e.g. "a Framework
+*is* a leaf Domain") to bridge the gap — such invented equivalences silently become accidental
+architecture. State the gap in three explicit parts:
 
-| Conceptual level | Stored as |
-|------------------|-----------|
-| Technology | `Technology` |
-| Domain (area) | `Domain` — **branch** (has `parent_domain_id` children) |
-| Framework (React, FastAPI) | `Domain` — **leaf** (child of the area branch) |
-| Learning Path (Path 1) | `Framework` (the schema entity — one syllabus of lessons) |
-| Lesson | `ContentItem` |
+**Canonical model (source of truth).** Five levels: Technology → Domain (area) → Framework
+(library) → Learning Path → Lesson.
 
-So **the schema `Framework` entity = a Learning Path**, and **a conceptual Framework (React) =
-a leaf `Domain`**. A conceptual framework is a *leaf domain* precisely because it will hold
-**several** learning paths over time (React: Components & Rendering, then Hooks & Effects, then
-State Management …), and each path is its own schema-`Framework` with its own syllabus.
+**Current schema representation (temporary).** The schema stores only four levels —
+`Technology → Domain (tree) → Framework → ContentItem` — and has **no distinct entity** for the
+Framework (library) and Learning Path levels. As a stopgap the data is *stored* by placing the
+library (e.g. React) in a leaf `Domain` and each learning path in a `Framework` row. This is an
+**implementation workaround for storage only**: React is still conceptually a **Framework**, not
+a Domain — it is merely *stored* in a domain row until the schema changes. Nothing here
+redefines the canonical model.
 
-> If a future product decision needs a conceptual Framework to be a single first-class entity
-> (so "React" is one row with paths beneath it), that is a **schema change** introducing a
-> distinct `LearningPath` level — it must be proposed explicitly (OpenSpec change), never
-> assumed. Until then, the leaf-domain mapping above is canonical.
+**Required future schema change.** Introduce first-class entities for the Framework (library)
+and Learning Path levels so the schema represents §1 directly (proposed via an OpenSpec change,
+never assumed). Tracked in [`docs/plans/hierarchy-canonical-migration-plan.md`](../plans/hierarchy-canonical-migration-plan.md).
+
+Until that change lands, place new content using the current storage representation, but always
+reason and describe placement in **canonical** terms.
 
 ## 4. Naming rules
 
