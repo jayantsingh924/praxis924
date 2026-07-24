@@ -94,6 +94,30 @@ not added. It graduates to a real check only when a second path (or a different 
 | **DB-backend drift** — `DATABASE_URL`/engine silently switches backend (e.g. Path 5 L1 used `sqlite:///` after Paths 3–4 established PostgreSQL). Repeatable across any framework. | FastAPI Path 5 L1 (2026-07-24) | **1 occurrence — candidate.** Hand-patched for now; build the check only if it recurs. |
 | **Deprecated-import drift** — e.g. `sqlalchemy.ext.declarative` vs `sqlalchemy.orm`. Seen in Paths 3, 4, 5 but always hand-patched; framework-specific, so weigh whether it belongs in a generic engine or a per-framework rule pack. | Paths 3–5 | watching |
 
+## v2 architecture direction (design ONLY after cross-framework evidence — NOT built)
+
+v1 is deliberately frozen (bugfix-only) until at least one non-Python framework runs through it. When
+that evidence exists, the intended shape is **Universal Core + Framework Adapters**, NOT per-framework
+validators:
+
+```
+Validation Engine
+├── Universal Core        (fence, exercise validity, CCO presence/drift, table/name consistency —
+│                          framework-agnostic; already the bulk of v1)
+├── Framework Adapter     (exposes a framework's semantics to the core, one per framework)
+│     ├── FastAPI         (python-syntax via ast, SQLAlchemy/Pydantic patterns — the parts of v1
+│     │                    that are Python-specific move HERE)
+│     ├── ASP.NET         (C#/EF Core/attribute semantics)
+│     └── …
+└── Advisory Layer
+```
+
+"Adapter", not "rule-pack": the engine stays one engine; an adapter merely teaches the core how to read
+a framework. The cross-framework run (ASP.NET Core, Controllers) is the experiment that produces the
+evidence for this split — its measurable success criteria: universal gates still useful · framework
+gaps correctly identified as gaps (not false positives) · false-positive rate very low · methodology
+survives. Do not design v2 before that data exists (stabilize before expanding).
+
 ## Explicit non-goals for v1
 
 No LLM judging. No "dozens of checks." No new domains beyond what Paths 1–4 exercised. No auto-fixing

@@ -21,21 +21,51 @@ decided.** The generator drafts ~95% of correct content; a human owns the framew
 | 3 | architectural expectations must be **explicit invariants**, not narrative |
 | 4 | **names themselves are architecture** — Critical Continuity Objects (an unpinned name drifts; a pinned one does not — controlled evidence) |
 
-## 1. The blueprint template (frozen, evidence-driven order)
+## 1. The blueprint template (evidence-driven order)
 
-Every path blueprint — for any framework — is authored in exactly this order. Do not add sections
-without future evidence forcing it.
+Every path blueprint is authored in this order. Add a section only when a new framework's evidence
+forces it — sections 2 and the invariant split below were forced by moving beyond FastAPI.
 
 ```
 1. North Star                 — one sentence: what the learner achieves.
-2. Non-negotiable Invariants  — numbered, explicit, testable. What must NOT change.
-3. Critical Continuity Objects — the exact names the generator must not invent or rename.
-4. Lesson Sequence            — the ordered lessons, each with an outcome.
-5. Explicit Exclusions        — what belongs to later paths.
+2. Framework Philosophy       — (new-framework paths) the framework's design "feel", so the blueprint
+                                respects its idioms instead of cloning another framework's architecture.
+3. Invariants                 — split into two:
+     • Universal Invariants   — inherited automatically (see the list in §7); do not restate, reference.
+     • Framework Invariants   — defined locally for THIS framework's idioms.
+4. Critical Continuity Objects — the exact names the generator must not invent or rename.
+5. Lesson Sequence            — the ordered lessons, each with an outcome.
+6. Explicit Exclusions        — what belongs to later paths.
 ```
 
 The human designs the blueprint; the generator builds from it. (See
 [[curriculum-claude-builds-human-designs]].)
+
+### Framework Philosophy — respect the framework, don't clone architecture
+
+**The methodology is universal; the architecture is NOT.** A dangerous temptation is to force every
+framework into the first framework's shape (e.g. FastAPI's `router → service → repository`). Do not.
+State the framework's own philosophy up front so the generator aligns to its idioms:
+
+- **FastAPI** — thin async API, explicit dependencies, Pydantic-first.
+- **ASP.NET Core** — convention-based MVC, attribute routing, constructor DI-first, EF Core, strongly
+  typed C# ecosystem.
+
+The blueprint honours the framework; only the *process* is shared.
+
+### Universal vs Framework Invariants (permanent split)
+
+**Universal Invariants** — inherited by every path of every framework; reference, do not restate:
+1. The public contract stays stable ("evolve, don't rewrite").
+2. Change is additive with a safe default (existing consumers keep working).
+3. Each unit extends, never contradicts, the previous one.
+4. Deterministic rules + humans hold authority; LLMs advise.
+5. The freeze rule: a structural pass ⇒ the rest is hand-patchable.
+
+**Framework Invariants** — defined locally for the framework's idioms. FastAPI: `Depends(...)`,
+Pydantic request/response models, async routes. ASP.NET: constructor injection, `IActionResult`,
+`ModelState` validation, attribute routing. A new framework inherits the universal list and authors
+only its own.
 
 ### Critical Continuity Objects (CCOs) — why they are their own section
 
