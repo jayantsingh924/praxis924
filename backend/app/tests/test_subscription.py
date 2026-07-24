@@ -12,8 +12,9 @@ from app.core.config import settings
 from app.core.exceptions import PaymentRequiredError
 from app.models.user import User, UserRole
 from app.models.subscription import (
-    STATUS_TRIALING, STATUS_ACTIVE, STATUS_PAST_DUE,
+    STATUS_TRIALING, STATUS_ACTIVE, STATUS_PAST_DUE, STATUS_CANCELLED,
 )
+from app.models.subscription_payment import SubscriptionPayment
 from app.repositories.subscription_repository import subscription_repository
 from app.repositories.user_repository import user_repository
 from app.services import subscription_service
@@ -68,6 +69,53 @@ def test_no_row_is_grandfathered_entitled(db_session):
     # A pre-existing account has no row → treated as entitled (also fail-open).
     assert subscription_repository.get_by_user(db_session, u.id) is None
     assert subscription_service.is_entitled(db_session, u) is True
+
+
+# ── 8.1a cancellation keeps paid-for time ────────────────────────────────────
+
+def test_cancelled_within_period_is_entitled(db_session):
+    """Cancel-at-cycle-end: the learner keeps access until current_period_end."""
+    u = _make_user(db_session, "sub-cancel-live@t.com")
+    row = subscription_repository.create_trial(db_session, user_id=u.id, status=STATUS_TRIALING, trial_end=None)
+    subscription_repository.update(db_session, row, {
+        "status": STATUS_CANCELLED, "current_period_end": _now() + timedelta(days=10),
+    })
+    assert subscription_service.is_entitled(db_session, u) is True
+
+
+def test_cancelled_after_period_not_entitled(db_session):
+    u = _make_user(db_session, "sub-cancel-past@t.com")
+    row = subscription_repository.create_trial(db_session, user_id=u.id, status=STATUS_TRIALING, trial_end=None)
+    subscription_repository.update(db_session, row, {
+        "status": STATUS_CANCELLED, "current_period_end": _now() - timedelta(days=1),
+    })
+    assert subscription_service.is_entitled(db_session, u) is False
+
+
+def test_cancel_subscription_calls_gateway_and_marks_cancelled(db_session, monkeypatch):
+    u = _make_user(db_session, "sub-cancel-call@t.com")
+    row = subscription_repository.create_trial(db_session, user_id=u.id, status=STATUS_ACTIVE, trial_end=None)
+    subscription_repository.update(db_session, row, {"razorpay_subscription_id": "sub_C", "status": STATUS_ACTIVE})
+    called = {}
+    from app.services import payments_razorpay
+    monkeypatch.setattr(payments_razorpay, "cancel_subscription",
+                        lambda sid, **kw: called.update(sid=sid, kw=kw) or {"status": "cancelled"})
+    subscription_service.cancel_subscription(db_session, u)
+    db_session.refresh(row)
+    assert called["sid"] == "sub_C"
+    assert called["kw"].get("at_cycle_end") is True
+    assert row.status == STATUS_CANCELLED
+
+
+def test_cancel_without_razorpay_id_is_local_only(db_session, monkeypatch):
+    """A still-trialing learner (no Razorpay object yet) cancels locally, no gateway call."""
+    u = _make_user(db_session, "sub-cancel-trial@t.com")
+    subscription_repository.create_trial(db_session, user_id=u.id, status=STATUS_TRIALING, trial_end=_now() + timedelta(days=3))
+    from app.services import payments_razorpay
+    monkeypatch.setattr(payments_razorpay, "cancel_subscription",
+                        lambda *a, **k: pytest.fail("gateway must not be called without a razorpay id"))
+    updated = subscription_service.cancel_subscription(db_session, u)
+    assert updated.status == STATUS_CANCELLED
 
 
 # ── 8.1b trial lifecycle ─────────────────────────────────────────────────────
@@ -141,6 +189,40 @@ def test_apply_webhook_is_idempotent(db_session):
 def test_webhook_unknown_subscription_is_ignored(db_session):
     # No row for this id — must not raise.
     subscription_service.apply_webhook_event(db_session, _event("subscription.activated", "sub_MISSING"))
+
+
+def _charged_event(sub_id, payment_id, amount, current_end=None):
+    ev = _event("subscription.charged", sub_id, current_end)
+    ev["payload"]["payment"] = {"entity": {
+        "id": payment_id, "amount": amount, "currency": "INR", "status": "captured",
+    }}
+    return ev
+
+
+def test_charged_webhook_records_payment_idempotently(db_session):
+    u = _make_user(db_session, "wh-pay@t.com")
+    row = subscription_repository.create_trial(db_session, user_id=u.id, status=STATUS_TRIALING, trial_end=None)
+    subscription_repository.update(db_session, row, {"razorpay_subscription_id": "sub_P", "plan": "monthly"})
+    end = int((_now() + timedelta(days=30)).timestamp())
+    ev = _charged_event("sub_P", "pay_1", 49900, end)
+    subscription_service.apply_webhook_event(db_session, ev)
+    subscription_service.apply_webhook_event(db_session, ev)   # redelivery must not double-count
+    rows = subscription_repository.list_payments_for_user(db_session, u.id)
+    assert len(rows) == 1
+    assert rows[0].amount == 49900
+    assert rows[0].status == "captured"
+    assert subscription_repository.total_revenue_paise(db_session) >= 49900
+
+
+def test_charged_webhook_without_payment_entity_is_safe(db_session):
+    """A charged event lacking a payment entity must not raise (status still updates)."""
+    u = _make_user(db_session, "wh-nopay@t.com")
+    row = subscription_repository.create_trial(db_session, user_id=u.id, status=STATUS_TRIALING, trial_end=None)
+    subscription_repository.update(db_session, row, {"razorpay_subscription_id": "sub_NP"})
+    subscription_service.apply_webhook_event(db_session, _event("subscription.charged", "sub_NP"))
+    db_session.refresh(row)
+    assert row.status == STATUS_ACTIVE
+    assert subscription_repository.list_payments_for_user(db_session, u.id) == []
 
 
 # ── 8.4 gate dependency ──────────────────────────────────────────────────────

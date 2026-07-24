@@ -467,17 +467,25 @@ Not built yet; do **not** start these before beta. Full tables in [`project-stat
 
 - **Phase 2:** `framework_review_runs`, `learning_objectives`, `lesson_versions` (editorial history/rollback), prompt registry, `notification_preferences`, better search ranking.
 - **Phase 3 (SaaS):** `organizations`/`memberships`/`roles` (multi-tenancy), `plans`/`subscriptions`/`invoices` (billing), cohorts/assignments, recommendation + experimentation events, analytics warehouse export.
-  - [~] **Subscription billing — BUILT BEHIND A FLAG (2026-07-24), ships DISABLED.** Trial-at-registration
-    (app-side, no card) → Razorpay **Subscriptions** (monthly/yearly) → webhook-driven lifecycle → an
-    entitlement gate making curriculum subscriber-only. Implemented via OpenSpec
-    [`add-subscription-billing`](../../openspec/changes/add-subscription-billing/); backend + frontend +
-    18 passing tests. Built on the proven Razorpay checkout spike
+  - [~] **Subscription billing — BUILT BEHIND A FLAG, ships DISABLED. Go-live pieces completed 2026-07-25.**
+    Trial-at-registration (app-side, no card) → Razorpay **Subscriptions** (monthly/yearly) →
+    webhook-driven lifecycle → an entitlement gate making curriculum subscriber-only. Implemented via
+    OpenSpec [`add-subscription-billing`](../../openspec/changes/add-subscription-billing/); backend +
+    frontend + **24 passing subscription tests**. Built on the proven Razorpay checkout spike
     ([`plans/razorpay-standard-checkout-spike.md`](plans/razorpay-standard-checkout-spike.md)).
-    **`SUBSCRIPTION_ENFORCED` defaults off and the paid surface is forced off in production**, so this
-    changes nothing until deliberately enabled. **Enablement is gated behind the beta gate + Gate 3
-    (observability + verified backups) + live-mode keys/pricing** — do NOT turn on money-handling before
-    failures are visible and the DB is backed up. Remaining before enable: create Plans in the Razorpay
-    dashboard, a test-mode subscribe→webhook→active e2e pass, and the pricing/grace-period decisions.
+    **2026-07-25 — the remaining go-live work landed (still OFF):** learner **cancel** (at cycle end;
+    access kept until period end), **transaction/revenue history** (`subscription_payments`, recorded from
+    `subscription.charged`), an **admin Subscriptions console** (status counts, captured revenue, subscriber
+    table + per-learner transactions), display-only price strings, and a **deliberate prod go-live switch**
+    `SUBSCRIPTION_ALLOW_PRODUCTION` (default off) that lifts the "never charge in prod" guard separately
+    from the `SUBSCRIPTION_ENFORCED` paywall. Runbook: [`ops/razorpay-subscriptions-go-live-runbook.md`](ops/razorpay-subscriptions-go-live-runbook.md).
+    **`SUBSCRIPTION_ENFORCED` defaults off and the paid surface is forced off in production** (now unless
+    `SUBSCRIPTION_ALLOW_PRODUCTION` is explicitly set), so this changes nothing until deliberately enabled.
+    **Enablement still gated behind the beta gate + Gate 3 (observability + verified backups)** — do NOT
+    turn on money-handling before failures are visible and the DB is backed up. Remaining before enable is
+    now purely operational (owner + live KYC): create the two live Plans in the Razorpay dashboard, live
+    keys + webhook, a test-mode subscribe→webhook→active e2e pass, and the pricing decision — all per the
+    go-live runbook.
 
 ---
 

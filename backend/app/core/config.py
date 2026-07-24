@@ -215,11 +215,25 @@ class Settings(BaseSettings):
     # Phase-3 feature (project-plan §7) that must stay disabled in production until
     # the security/hardening gate (observability + verified backups) is closed and
     # live-mode keys + pricing are a separate, deliberate decision.
+    #
+    # SUBSCRIPTION_ALLOW_PRODUCTION is the DELIBERATE go-live switch. Availability
+    # (`subscription_billing_enabled`) is force-OFF in production by default so a
+    # stray live key can never start charging before we mean it. Setting this true in
+    # the prod .env is the explicit, reviewed act of turning billing on in production;
+    # it does NOT by itself block anyone (that is still SUBSCRIPTION_ENFORCED) — it
+    # only lifts the "never in prod" guard on the paid surface. Keep the two separate:
+    # one makes the paid surface reachable, the other enforces the paywall.
     RAZORPAY_PLAN_ID_MONTHLY: str = ""
     RAZORPAY_PLAN_ID_YEARLY: str = ""
     RAZORPAY_WEBHOOK_SECRET: str = ""
     SUBSCRIPTION_TRIAL_DAYS: int = 7
     SUBSCRIPTION_ENFORCED: bool = False
+    SUBSCRIPTION_ALLOW_PRODUCTION: bool = False
+    # Display-only price strings for the billing UI (the real amount lives in the
+    # Razorpay Plan). Purely cosmetic — never used to charge; Razorpay Checkout shows
+    # the authoritative amount. Blank hides the price line.
+    SUBSCRIPTION_PRICE_MONTHLY_DISPLAY: str = ""
+    SUBSCRIPTION_PRICE_YEARLY_DISPLAY: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -243,16 +257,18 @@ class Settings(BaseSettings):
 
     @property
     def subscription_billing_enabled(self) -> bool:
-        """Recurring subscriptions serve only when fully configured AND outside
-        production. Same guardrail as the spike: keys/plan-ids present + not prod,
-        so an accidental prod config can't start charging before Gate 3. Note this
-        is availability of the PAID surface — the access GATE is governed separately
-        by SUBSCRIPTION_ENFORCED so it can be toggled without touching Razorpay."""
+        """Recurring subscriptions serve only when fully configured, and in
+        production ONLY when SUBSCRIPTION_ALLOW_PRODUCTION is explicitly set. Keys +
+        plan-ids + webhook secret must all be present; the prod opt-in is the
+        deliberate go-live switch so an accidental prod config can't start charging
+        before we mean it. Note this is availability of the PAID surface — the access
+        GATE is governed separately by SUBSCRIPTION_ENFORCED so it can be toggled
+        without touching Razorpay."""
         return (
             bool(self.RAZORPAY_KEY_ID and self.RAZORPAY_KEY_SECRET)
             and bool(self.RAZORPAY_PLAN_ID_MONTHLY and self.RAZORPAY_PLAN_ID_YEARLY)
             and bool(self.RAZORPAY_WEBHOOK_SECRET)
-            and not self.is_production
+            and (not self.is_production or self.SUBSCRIPTION_ALLOW_PRODUCTION)
         )
 
     @model_validator(mode="after")

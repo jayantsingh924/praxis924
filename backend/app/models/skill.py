@@ -1,0 +1,99 @@
+# Praxis924 — Mentor OS skill graph models (SkillNode / SkillEdge / ContentItemSkill).
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+"""Phase 0 of the Mentor OS Learner Model (Spec 1, ADR 0018).
+
+The skill graph is the Truth-layer *structure* content is measured against (Constitution
+D4/D26) — NOT learner state. It is content-catalog data: `slug` is the business identity
+(`source='admin'` nodes are regeneration-protected, mirroring the `slot_key` contract of
+ADR 0010), and nodes carry provenance, not assertion-versioning (D10/D11 govern
+`learner_skill_state`, a later ADR — do not add engine/rule_version here).
+
+Scope is `framework_id` — verified after Content Hierarchy V2 froze (`Framework` is the
+content-owning leaf). The `skill_edges` set is a prerequisite DAG; cycle rejection lives
+in the repository (a query does topological unlocking in Spec 4/5).
+"""
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    Column, String, Text, Integer, DateTime, ForeignKey, UniqueConstraint, func,
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
+
+from app.core.database import Base
+
+
+class SkillNode(Base):
+    """A concept-skill within a framework — a vertex of the skill graph.
+
+    e.g. "Dependency Injection", "REST APIs". NOT a pedagogical category — those
+    ("conceptual"/"procedural"/...) are a different, unrelated field on the generator.
+    """
+    __tablename__ = "skill_nodes"
+    __table_args__ = (UniqueConstraint("framework_id", "slug", name="uq_skill_framework_slug"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    framework_id = Column(
+        UUID(as_uuid=True), ForeignKey("frameworks.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    name = Column(String(120), nullable=False)
+    slug = Column(String(120), nullable=False, index=True)   # business identity within the framework
+    description = Column(Text, nullable=True)
+    order_index = Column(Integer, nullable=False, default=0)
+    # 'ai' | 'admin'. Admin-authored nodes are NEVER overwritten by regeneration
+    # (ADR 0018 §6, mirrors slot_key IS NULL admin-authored exercises, ADR 0010).
+    source = Column(String(20), nullable=False, default="ai", server_default="ai")
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
+
+    framework = relationship("Framework")
+    # Outgoing prerequisite edges: this skill's own prerequisites.
+    prerequisite_edges = relationship(
+        "SkillEdge",
+        foreign_keys="SkillEdge.skill_id",
+        back_populates="skill",
+        cascade="all, delete-orphan",
+    )
+
+
+class SkillEdge(Base):
+    """A prerequisite edge: `prerequisite_id` must be learned before `skill_id`.
+
+    The edge set forms a DAG — cycle-creating inserts are rejected in the repository
+    layer (ADR 0018 §8); the planner relies on the DAG for topological unlocking.
+    """
+    __tablename__ = "skill_edges"
+    __table_args__ = (UniqueConstraint("skill_id", "prerequisite_id", name="uq_skill_edge"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    skill_id = Column(
+        UUID(as_uuid=True), ForeignKey("skill_nodes.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    prerequisite_id = Column(
+        UUID(as_uuid=True), ForeignKey("skill_nodes.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+
+    skill = relationship("SkillNode", foreign_keys=[skill_id], back_populates="prerequisite_edges")
+    prerequisite = relationship("SkillNode", foreign_keys=[prerequisite_id])
+
+
+class ContentItemSkill(Base):
+    """Association: a lesson (ContentItem) teaches a SkillNode. Many-to-many.
+
+    Drives "what to study" recommendations. A lesson legitimately teaches several skills;
+    the load-bearing *assessed* edge is `exercises.skill_id` (where the graded signal is).
+    """
+    __tablename__ = "content_item_skills"
+
+    content_item_id = Column(
+        UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"), primary_key=True,
+    )
+    skill_id = Column(
+        UUID(as_uuid=True), ForeignKey("skill_nodes.id", ondelete="CASCADE"), primary_key=True,
+    )
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())

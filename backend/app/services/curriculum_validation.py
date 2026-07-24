@@ -306,6 +306,23 @@ BLUEPRINTS = {
         ccos=["ProfileCard", "StatsCard", "ActionButton", "useState", "props"],
         prev_ref=None, capstone_name="ProfileCard",
     ),
+    # FastAPI Path 7 — testing the owned Task API. The suite grows on the SAME project; CCOs are
+    # the testing objects (fixtures, overrides) plus the continuing entities they prove.
+    "testing-the-task-api": PathBlueprint(
+        slug="testing-the-task-api",
+        expected_persistence_objects={"tasks", "users"},
+        ccos=["TestClient", "conftest", "dependency_overrides", "get_db", "auth_headers",
+              "create_task", "Task"],
+        prev_ref="Path 6", capstone_name="Task",
+    ),
+    # FastAPI Path 8 — production patterns on the same tested API. CCOs are the cross-cutting
+    # objects; contract stability + green-suite invariants are verified in review (not regex-able).
+    "advanced-fastapi-production-patterns": PathBlueprint(
+        slug="advanced-fastapi-production-patterns",
+        expected_persistence_objects={"tasks", "users"},
+        ccos=["settings", "middleware", "BackgroundTasks", "UploadFile", "lifespan", "Task"],
+        prev_ref="Path 7", capstone_name="Task",
+    ),
     # React Path 2 — interactivity: state, controlled forms, lifting state up. Continues the
     # Path 1 component tree (adds ProfileForm) and pins the interaction handlers onChange/onSubmit.
     "state-forms-and-lifting-state": PathBlueprint(

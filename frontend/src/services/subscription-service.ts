@@ -18,6 +18,8 @@ export interface SubscriptionStatus {
   trial_end: string | null
   current_period_end: string | null
   enforced: boolean
+  price_monthly_display: string
+  price_yearly_display: string
 }
 
 export interface CreateSubscriptionResponse {
@@ -32,6 +34,11 @@ export const subscriptionService = {
 
   createSubscription: (plan: Plan): Promise<CreateSubscriptionResponse> =>
     apiClient.post("/payments/create-subscription", { plan }).then((r) => r.data),
+
+  /** Cancel at cycle end — access is kept until current_period_end. Returns the
+   *  refreshed status. */
+  cancel: (): Promise<SubscriptionStatus> =>
+    apiClient.post("/payments/subscription/cancel").then((r) => r.data),
 
   /** Load Checkout, create the subscription, open the modal, resolve when the
    *  sheet closes. Resolves `true` if the user completed checkout (status should

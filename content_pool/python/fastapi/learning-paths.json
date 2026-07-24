@@ -77,6 +77,32 @@
       "order_index": 5,
       "display_order": 1,
       "icon": null
+    },
+    {
+      "slug": "testing-the-task-api",
+      "name": "Testing the Task API",
+      "description": "Prove the owned Task API with pytest: isolated tests, a swapped test database, and executable proof of CRUD, auth and ownership.",
+      "learning_outcome": "Learner can write an isolated pytest suite (TestClient, fixtures, dependency overrides) that proves an API's contract.",
+      "learning_level": "Foundation",
+      "difficulty": null,
+      "path_type": null,
+      "estimated_duration": null,
+      "order_index": 6,
+      "display_order": 1,
+      "icon": null
+    },
+    {
+      "slug": "advanced-fastapi-production-patterns",
+      "name": "Advanced FastAPI: Production Patterns",
+      "description": "Make the tested Task API production-grade: configuration, middleware, error handling, logging, background tasks, uploads and lifespan — with the test suite green throughout.",
+      "learning_outcome": "Learner can add production cross-cutting concerns (config, middleware, errors, logging, background work, uploads, lifespan) to an existing API without breaking its contract or its tests.",
+      "learning_level": "Foundation",
+      "difficulty": null,
+      "path_type": null,
+      "estimated_duration": null,
+      "order_index": 7,
+      "display_order": 1,
+      "icon": null
     }
   ]
 }

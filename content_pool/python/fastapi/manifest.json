@@ -13,9 +13,9 @@
     "description": "Modern Python backend development with FastAPI — from your first app to a production-ready REST API."
   },
   "counts": {
-    "paths": 6,
-    "lessons": 36,
-    "sections": 144,
-    "exercises": 354
+    "paths": 8,
+    "lessons": 48,
+    "sections": 192,
+    "exercises": 470
   }
 }

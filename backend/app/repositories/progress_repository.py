@@ -108,7 +108,37 @@ class ProgressRepository:
         db.add(att)
         db.commit()
         db.refresh(att)
+
+        # Mentor OS (ADR 0019): update skill mastery from this attempt. Best-effort and
+        # isolated — learner_skill_state is a rebuildable projection, so a failure never
+        # costs the attempt (already committed) and reconciles later by replay. No-op while
+        # exercises are untagged (skill_id NULL → nothing written; ADR 0019 INV-F / D22).
+        try:
+            self._update_mastery(db, att)
+        except Exception:  # noqa: BLE001 - the attempt is the source of truth; state rebuilds
+            logger.exception("Mastery update failed for attempt %s (reconciles on replay)", att.id)
+            db.rollback()
         return att
+
+    def _update_mastery(self, db: Session, att: ExerciseAttempt) -> None:
+        """Single-writer hook (ADR 0019 INV-A): resolve the attempt's skill and apply BKT
+        evidence. An untagged exercise (skill_id NULL) updates no state (D22 / INV-F)."""
+        from app.models.content import Exercise
+        from app.repositories.mastery_repository import mastery_repository
+        if att.exercise_id is None:
+            return
+        skill_id = db.query(Exercise.skill_id).filter(Exercise.id == att.exercise_id).scalar()
+        if skill_id is None:
+            return
+        prior = (
+            db.query(func.count(ExerciseAttempt.id))
+            .filter(ExerciseAttempt.user_id == att.user_id, ExerciseAttempt.exercise_id == att.exercise_id)
+            .scalar() or 0
+        )
+        mastery_repository.apply_attempt_evidence(
+            db, user_id=att.user_id, skill_id=skill_id, correct=att.is_correct,
+            at=att.created_at, is_challenge=False, is_first_attempt_on_item=(prior <= 1),
+        )
 
     def summary(self, db: Session, user_id: UUID) -> dict:
         completed = (

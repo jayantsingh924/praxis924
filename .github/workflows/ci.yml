@@ -52,6 +52,15 @@ jobs:
       - name: Run tests
         run: uv run python -m pytest -q
 
+      # Permanent content quality gate: build a FRESH DB from the canonical content_pool this PR
+      # ships, then run CCSS round-trip + integrity + course audit + B6 gates. A PR with defective
+      # or structurally-broken canonical content cannot merge. (Interim inline integrity rules —
+      # ADR 0017's validator subsystem will take this over.)
+      - name: Content gate (canonical pool → fresh DB → audits)
+        env:
+          DATABASE_URL: sqlite:///./ci_gate.db
+        run: uv run python -m app.scripts.ci_content_gate ../content_pool
+
       - name: Check for model/migration drift
         run: uv run bash ../scripts/check_migration_drift.sh "origin/${{ github.event.pull_request.base.ref || 'main' }}"
         env:

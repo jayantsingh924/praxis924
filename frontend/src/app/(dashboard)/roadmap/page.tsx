@@ -288,8 +288,15 @@ export default function RoadmapPage() {
                           : week.status === "active" ? <Play className="w-5 h-5 fill-current" />
                           : <Lock className="w-5 h-5" />}
                       </div>
-                      <div className="text-left">
-                        <span className="text-xs font-bold text-primary tracking-wider uppercase">{week.title}</span>
+                      {/* min-w-0 so the clamp works inside flex; line-clamp guards old saved
+                          roadmaps whose week.title still holds a whole topic paragraph. */}
+                      <div className="text-left min-w-0 flex-1">
+                        <span
+                          className="block text-xs font-bold text-primary tracking-wider uppercase line-clamp-2"
+                          title={week.title}
+                        >
+                          {week.title}
+                        </span>
                         <h4 className="text-title-md font-bold text-white">{week.subtitle}</h4>
                         <div className="flex items-center gap-3 mt-0.5 text-xs text-on-surface-variant">
                           <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" /> {eta}</span>

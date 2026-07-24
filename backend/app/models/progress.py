@@ -62,6 +62,11 @@ class ExerciseAttempt(Base):
     lesson_id = Column(UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"), nullable=True, index=True)
     is_correct = Column(Boolean, nullable=False, default=False)
     answer = Column(Text, nullable=True)
+    # Mentor OS Phase 1 (ADR 0019 §9): instrumentation for the memorize-vs-understood
+    # detector. Nullable + unused until the Phase-3 client wiring — present now so that
+    # sharper detector needs no later schema change. Never inferred; NULL is expected.
+    hint_count = Column(Integer, nullable=True)
+    duration_ms = Column(Integer, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), index=True)
 
 

@@ -5037,5 +5037,1655 @@
         "solution": "The line 'task.user_id = current_user.id' sets the user_id field of the Task instance to the current user's ID, ensuring that the task is owned by the user making the request."
       }
     ]
+  },
+  "testing-the-task-api": {
+    "why-test-your-first-test": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "What does a green test suite indicate in automated testing?",
+        "options": [
+          "There are no tests written",
+          "All tests have passed successfully",
+          "Some tests have failed",
+          "The application is in production"
+        ],
+        "answer": "All tests have passed successfully",
+        "solution": "A green test suite means that all tests have passed, indicating that the code behaves as expected and it is safe to deploy."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "What command is used to install pytest in your project directory?",
+        "options": [
+          "pip install pytest",
+          "install pytest",
+          "pytest install",
+          "pip pytest"
+        ],
+        "answer": "pip install pytest",
+        "solution": "To install pytest, you need to run the command 'pip install pytest' in your terminal while in your project directory."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which command is used to create an instance of TestClient in your test file?",
+        "options": [
+          "client = TestClient()",
+          "client = TestClient(app)",
+          "TestClient(app) = client",
+          "TestClient = client(app)"
+        ],
+        "answer": "client = TestClient(app)",
+        "solution": "To create an instance of TestClient, you need to pass your FastAPI app instance to it. The correct syntax is 'client = TestClient(app)'."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "What is the correct structure for writing a test function using pytest to test an endpoint, following the Arrange -> Act -> Assert pattern?",
+        "options": [
+          "def test_function_name():",
+          "def test_function_name(client):",
+          "def test_function_name(client) -> None:",
+          "def test_function_name(client) -> str:"
+        ],
+        "answer": "def test_function_name(client):",
+        "solution": "The correct structure for writing a test function using pytest to test an endpoint involves defining the function with a parameter for the TestClient instance, which allows you to simulate requests. The standard format is 'def test_function_name(client):'."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "What mindset does a failing test represent in automated testing?",
+        "options": [
+          "A setback that indicates a need for immediate fixes",
+          "An opportunity to improve your code",
+          "A confirmation that the code is functioning correctly",
+          "A sign to ignore the test and move on"
+        ],
+        "answer": "An opportunity to improve your code",
+        "solution": "In the Red -> Green confidence mindset, a failing test is not seen as a setback but rather as valuable information that highlights areas of the code that need improvement."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which command is used to simulate API requests in your tests?",
+        "options": [
+          "pytest",
+          "TestClient",
+          "app",
+          "client"
+        ],
+        "answer": "TestClient",
+        "solution": "TestClient is the class from the FastAPI framework that allows you to simulate requests to your API endpoints in your tests."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which of the following is the correct way to write a test function that uses pytest to test an API endpoint following the Arrange -> Act -> Assert pattern?",
+        "options": [
+          "def test_read_task(client):\n    task_id = 1\n    response = client.get(f'/tasks/{task_id}')\n    assert response.status_code == 200",
+          "def test_read_task():\n    response = client.get('/tasks/1')\n    assert response.json() == {'id': 1, 'title': 'Sample Task', 'completed': False}",
+          "def test_read_task(client):\n    task_id = 1\n    assert response.status_code == 200\n    response = client.get(f'/tasks/{task_id}')",
+          "def test_read_task(client):\n    response = client.get('/tasks/1')\n    task_id = 1\n    assert response.status_code == 200"
+        ],
+        "answer": "def test_read_task(client):\n    task_id = 1\n    response = client.get(f'/tasks/{task_id}')\n    assert response.status_code == 200",
+        "solution": "The correct structure follows the Arrange -> Act -> Assert pattern, where the test function first arranges the necessary conditions (setting up task_id), then acts by executing the request (client.get), and finally asserts the expected outcome (assert response.status_code)."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "What does a failing test provide in the context of automated testing?",
+        "options": [
+          "A reason to abandon the code",
+          "Valuable information about what went wrong",
+          "An indication that the code is ready to ship",
+          "A signal to rewrite the entire test suite"
+        ],
+        "answer": "Valuable information about what went wrong",
+        "solution": "A failing test should not be seen as a setback but as an opportunity to understand the issues in the code and improve it."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "What is the first step you need to take before writing tests using pytest?",
+        "options": [
+          "Create a test file",
+          "Open your terminal",
+          "Write your test function",
+          "Import TestClient"
+        ],
+        "answer": "Open your terminal",
+        "solution": "The first step to prepare for writing tests using pytest is to open your terminal and ensure you are in your project directory."
+      }
+    ],
+    "the-test-database": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which command is used to override the database dependency for tests in the setup of a test database?",
+        "options": [
+          "app.override_dependency[get_db]",
+          "app.dependency_overrides[get_db]",
+          "app.set_dependency[get_db]",
+          "app.inject_dependency[get_db]"
+        ],
+        "answer": "app.dependency_overrides[get_db]",
+        "solution": "In the setup of a test database, the command 'app.dependency_overrides[get_db]' is used to replace the real database connection with a test database connection, ensuring that tests do not interact with the real database."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "What is the purpose of using `app.dependency_overrides[get_db]` in the `client` fixture?",
+        "options": [
+          "To create a connection to the production database",
+          "To ensure tests use the SQLite test database instead of the real database",
+          "To define the database schema for the application",
+          "To manage user authentication during tests"
+        ],
+        "answer": "To ensure tests use the SQLite test database instead of the real database",
+        "solution": "`app.dependency_overrides[get_db]` is used to override the default database connection, allowing the tests to interact with a test database instead of the real production database, thereby maintaining data integrity and isolation."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "What is the purpose of the `db_session` fixture in the `conftest.py` file?",
+        "options": [
+          "To create a connection to the real production database.",
+          "To yield a session for interacting with the SQLite test database.",
+          "To initialize the FastAPI application.",
+          "To override the default database dependency."
+        ],
+        "answer": "To yield a session for interacting with the SQLite test database.",
+        "solution": "The `db_session` fixture is responsible for setting up an isolated SQLite test database for each test run, ensuring that tests do not interfere with the real database."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "What is the correct way to define a fixture for the SQLite test database in the `conftest.py` file?",
+        "options": [
+          "@pytest.fixture(scope='function')\ndef db_session():\n    ...",
+          "@pytest.fixture(scope='session')\ndef db_session():\n    ...",
+          "@pytest.fixture()\ndef db_session():\n    ...",
+          "@pytest.fixture(scope='module')\ndef db_session():\n    ..."
+        ],
+        "answer": "@pytest.fixture(scope='session')\ndef db_session():\n    ...",
+        "solution": "The `db_session` fixture is defined with the scope set to 'session', which ensures that the SQLite test database is created once per test session, allowing for isolation across tests."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "What is the primary reason for using a SQLite test database instead of the real database during testing?",
+        "options": [
+          "To improve performance for real users",
+          "To ensure tests do not modify or delete important data",
+          "To allow for more complex queries",
+          "To enhance the application's security"
+        ],
+        "answer": "To ensure tests do not modify or delete important data",
+        "solution": "Using a SQLite test database ensures that tests run in isolation and do not interfere with the actual application data, preventing accidental data corruption or loss."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which line in the `db_session` fixture is responsible for creating the SQLite database tables?",
+        "options": [
+          "yield TestingSessionLocal()",
+          "Base.metadata.create_all(bind=engine)",
+          "TestingSessionLocal().close()",
+          "from your_app import app, get_db"
+        ],
+        "answer": "Base.metadata.create_all(bind=engine)",
+        "solution": "The line 'Base.metadata.create_all(bind=engine)' is responsible for creating the SQLite database tables during the setup of the test database in the `db_session` fixture."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "What is the purpose of the line 'SQLALCHEMY_DATABASE_URL = \"sqlite:///./test.db\"' in the conftest.py file?",
+        "options": [
+          "To specify the location of the production database",
+          "To create a connection string for the SQLite test database",
+          "To initialize the TestClient for API requests",
+          "To define the session scope for the db_session fixture"
+        ],
+        "answer": "To create a connection string for the SQLite test database",
+        "solution": "The line 'SQLALCHEMY_DATABASE_URL = \"sqlite:///./test.db\"' specifies the connection string used to create the SQLite test database, ensuring that tests run against an isolated database."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "What is the correct fixture scope to ensure that the `db_session` fixture sets up an isolated SQLite database for the entire test session?",
+        "options": [
+          "function",
+          "class",
+          "module",
+          "session"
+        ],
+        "answer": "session",
+        "solution": "The `db_session` fixture is defined with a scope of 'session', meaning it will be created once per test session and shared among all tests, ensuring that the SQLite database is isolated and consistent throughout the testing process."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "What is the main advantage of using a test database like SQLite during testing?",
+        "options": [
+          "It allows for faster query execution.",
+          "It ensures tests do not interfere with real application data.",
+          "It provides a more complex testing environment.",
+          "It allows for testing with production data."
+        ],
+        "answer": "It ensures tests do not interfere with real application data.",
+        "solution": "Using a test database like SQLite ensures that tests are isolated from the real application data, preventing any accidental data corruption or state dependencies that could affect the reliability of the tests."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which line in the `client` fixture is responsible for swapping the database dependency to the SQLite test database?",
+        "options": [
+          "yield TestingSessionLocal()",
+          "app.dependency_overrides[get_db] = lambda: db_session",
+          "with TestClient(app) as client:",
+          "from your_app.models import Base"
+        ],
+        "answer": "app.dependency_overrides[get_db] = lambda: db_session",
+        "solution": "The line 'app.dependency_overrides[get_db] = lambda: db_session' in the `client` fixture is responsible for overriding the database dependency to ensure that the tests use the SQLite test database instead of the real database."
+      }
+    ],
+    "testing-crud": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which HTTP status code should be asserted when a new task is successfully created using the `/tasks` endpoint?",
+        "options": [
+          "200 OK",
+          "201 Created",
+          "204 No Content",
+          "404 Not Found"
+        ],
+        "answer": "201 Created",
+        "solution": "The status code 201 Created is returned when a new resource, such as a task, is successfully created using the `/tasks` endpoint."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "What HTTP status code should be asserted when a request is made to update a task successfully using the `/tasks` endpoint?",
+        "options": [
+          "201 Created",
+          "200 OK",
+          "204 No Content",
+          "404 Not Found"
+        ],
+        "answer": "200 OK",
+        "solution": "When a task is successfully updated, the API should return a 200 OK status code, indicating that the request was processed successfully and the resource was modified."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which assertion should be used to verify the 'completed' field in the response body after creating a task with the /tasks endpoint?",
+        "options": [
+          "assert response.completed == expected_completed",
+          "assert response.json()['completed'] == expected_completed",
+          "assert response.body.completed == expected_completed",
+          "assert response.get('completed') == expected_completed"
+        ],
+        "answer": "assert response.json()['completed'] == expected_completed",
+        "solution": "The correct way to access the response body in a JSON format is by using response.json(). The assertion checks if the 'completed' field in the response matches the expected value."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "In the Arrange -> Act -> Assert pattern, which part is responsible for sending a request to the `/tasks` endpoint to create a new task?",
+        "options": [
+          "Arrange",
+          "Act",
+          "Assert"
+        ],
+        "answer": "Act",
+        "solution": "In the Arrange -> Act -> Assert pattern, the 'Act' part is where the action is performed, such as sending a request to create a new task at the `/tasks` endpoint."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "What should be asserted to verify that the `title` field is present in the response body after successfully creating a task using the `/tasks` endpoint?",
+        "options": [
+          "response.json()['title'] is None",
+          "response.json().get('title') is not None",
+          "response.json()['title'] == ''",
+          "response.json()['title'] == 'New Task'"
+        ],
+        "answer": "response.json().get('title') is not None",
+        "solution": "To ensure that the 'title' field is present in the response body after creating a task, you should check that the value returned by response.json().get('title') is not None, indicating that it exists."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "What HTTP status code should be asserted when a request is made to retrieve a task that does not exist using the `/tasks` endpoint?",
+        "options": [
+          "200 OK",
+          "404 Not Found",
+          "422 Unprocessable Entity",
+          "204 No Content"
+        ],
+        "answer": "404 Not Found",
+        "solution": "When trying to retrieve a task that does not exist, the API should respond with a 404 Not Found status code to indicate that the requested resource is not available."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which assertion should be used to verify the 'priority' field in the response body after a task is created with the /tasks endpoint?",
+        "options": [
+          "assert response.status_code == 201",
+          "assert response.json()['priority'] == task_data['priority']",
+          "assert 'priority' in response.json()",
+          "assert response.json()['priority'] is not None"
+        ],
+        "answer": "assert response.json()['priority'] == task_data['priority']",
+        "solution": "To verify the 'priority' field in the response body after creating a task, you should check that the value in the response matches the value sent in the request. This is done using the assertion 'assert response.json()['priority'] == task_data['priority']'."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "In the Arrange -> Act -> Assert pattern, which part is responsible for checking that the response body contains the expected 'completed' field after a task is updated?",
+        "options": [
+          "Arrange",
+          "Act",
+          "Assert"
+        ],
+        "answer": "Assert",
+        "solution": "The 'Assert' part of the Arrange -> Act -> Assert pattern is where you verify that the response body contains the expected fields, such as 'completed', after performing the action."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "Which HTTP status code should be asserted when a request is made to update a task with an invalid body using the /tasks endpoint?",
+        "options": [
+          "200 OK",
+          "201 Created",
+          "404 Not Found",
+          "422 Unprocessable Entity"
+        ],
+        "answer": "422 Unprocessable Entity",
+        "solution": "The 422 Unprocessable Entity status code should be asserted when the request body is invalid, as it indicates that the server understands the content type of the request entity, but was unable to process the contained instructions."
+      }
+    ],
+    "testing-authentication": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "What is the purpose of the `auth_headers` fixture in the testing authentication process?",
+        "options": [
+          "To define the database schema",
+          "To automate the registration and login process for obtaining a token",
+          "To handle the teardown of tests",
+          "To mock the HTTP requests"
+        ],
+        "answer": "To automate the registration and login process for obtaining a token",
+        "solution": "The `auth_headers` fixture simplifies the process of adding authentication headers to requests by automating the steps of registering a user and logging them in to retrieve a token, which is then used in subsequent requests."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which command is used to install the necessary dependencies for testing authentication with pytest?",
+        "options": [
+          "pip install pytest",
+          "pip install auth_headers",
+          "pip install TestClient",
+          "pip install sqlite"
+        ],
+        "answer": "pip install pytest",
+        "solution": "The command 'pip install pytest' is used to install pytest and any necessary testing libraries required for authentication testing."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "What is the expected status code when accessing a protected route without a valid token?",
+        "options": [
+          "200",
+          "401",
+          "403",
+          "404"
+        ],
+        "answer": "401",
+        "solution": "Requests without a valid token should return a 401 Unauthorized status, indicating that authentication is required."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "What is the first step in the token flow for API authentication as described in the lesson?",
+        "options": [
+          "Login",
+          "Register",
+          "Bearer Token",
+          "None of the above"
+        ],
+        "answer": "Register",
+        "solution": "The first step in the token flow for API authentication is 'Register', where the user creates an account."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "Which function is used to define the `auth_headers` fixture in the testing authentication process?",
+        "options": [
+          "@pytest.fixture",
+          "@auth_headers.fixture",
+          "@fixture",
+          "@pytest.auth_headers"
+        ],
+        "answer": "@pytest.fixture",
+        "solution": "The `auth_headers` fixture is defined using the `@pytest.fixture` decorator, which allows it to be used in tests to provide authentication headers."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which pytest method is used to test access to a protected route with a valid token?",
+        "options": [
+          "pytest.mark.access_with_token",
+          "client.get",
+          "auth_headers.get",
+          "client.post"
+        ],
+        "answer": "client.get",
+        "solution": "The method used to test access to a protected route with a valid token is 'client.get', which sends a GET request to the specified route while including the `auth_headers` fixture for authentication."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which assertion verifies that the response status is 401 when attempting to access a protected route without a valid token?",
+        "options": [
+          "assert response.status_code == 200",
+          "assert response.status_code == 401",
+          "assert response.status_code == 403",
+          "assert response.status_code == 404"
+        ],
+        "answer": "assert response.status_code == 401",
+        "solution": "The correct assertion to verify that an unauthorized request returns a 401 status code is 'assert response.status_code == 401'. This checks that the API correctly denies access when no valid token is provided."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which command is used to run the tests defined in a pytest testing environment for API authentication?",
+        "options": [
+          "pytest run",
+          "pytest",
+          "pytest test",
+          "pytest --run"
+        ],
+        "answer": "pytest",
+        "solution": "The command 'pytest' is used to discover and run tests in the pytest testing environment."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "Which step in the token flow is responsible for providing the user with a token after successful authentication?",
+        "options": [
+          "Register",
+          "Login",
+          "Bearer Token",
+          "Access Protected Resource"
+        ],
+        "answer": "Login",
+        "solution": "The 'Login' step is responsible for authenticating the user and providing them with a token, which is then used in subsequent requests."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which assertion is used to verify that an unauthorized request returns a 401 status code?",
+        "options": [
+          "assert response.status_code == 200",
+          "assert response.status_code == 403",
+          "assert response.status_code == 401",
+          "assert response.status_code == 500"
+        ],
+        "answer": "assert response.status_code == 401",
+        "solution": "The correct assertion to verify that an unauthorized request returns a 401 status code is 'assert response.status_code == 401'. This checks that the API correctly responds with 'Unauthorized' when a valid token is not provided."
+      }
+    ],
+    "testing-ownership": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which test verifies that a non-owner receives a 404 error when trying to list tasks created by another user?",
+        "options": [
+          "test_non_owner_cannot_access_task",
+          "test_owner_can_list_own_tasks",
+          "test_non_owner_cannot_list_own_tasks",
+          "test_owner_can_access_own_task"
+        ],
+        "answer": "test_non_owner_cannot_list_own_tasks",
+        "solution": "The test_non_owner_cannot_list_own_tasks verifies that a non-owner does not see tasks that they do not own, which would result in a 404 error for the tasks they attempt to list."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which assertion should be used to verify that a non-owner receives a 404 status code when trying to update a task they do not own?",
+        "options": [
+          "assert response.status_code == 200",
+          "assert response.status_code == 404",
+          "assert response.status_code == 403",
+          "assert response.status_code == 500"
+        ],
+        "answer": "assert response.status_code == 404",
+        "solution": "To verify that a non-owner receives a 404 status code when trying to update a task they do not own, the test should assert that the response's status code is 404, indicating that the resource was not found."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which assertion is used to verify that the owner can successfully list their tasks?",
+        "options": [
+          "assert response.status_code == 404",
+          "assert len(response.json()) == 0",
+          "assert response.status_code == 200",
+          "assert response.json() == {'tasks': []}"
+        ],
+        "answer": "assert response.status_code == 200",
+        "solution": "The assertion 'assert response.status_code == 200' verifies that the owner receives a successful response (200 OK) when listing their tasks, which indicates the request was processed correctly."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "Which command is used to assert that a non-owner receives a 404 status code when attempting to delete a task they do not own?",
+        "options": [
+          "assert response.status_code == 200",
+          "assert response.status_code == 403",
+          "assert response.status_code == 404",
+          "assert response.status_code == 401"
+        ],
+        "answer": "assert response.status_code == 404",
+        "solution": "To verify that a non-owner receives a 404 status code when attempting to delete a task they do not own, the correct assertion command is 'assert response.status_code == 404'. This checks that the API correctly returns a 404 error for unauthorized delete requests."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "Which command is used to test that the owner can successfully update their own task?",
+        "options": [
+          "client.put",
+          "client.post",
+          "client.get",
+          "client.delete"
+        ],
+        "answer": "client.put",
+        "solution": "The 'client.put' command is used to send a PUT request to update an existing resource, which in this case is the owner's task."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which command is used to verify that a non-owner receives a 404 status code when trying to access a task they do not own?",
+        "options": [
+          "client.get",
+          "client.post",
+          "client.put",
+          "client.delete"
+        ],
+        "answer": "client.get",
+        "solution": "The 'client.get' command is used to make a GET request to the task endpoint to verify access rights, specifically checking that a non-owner receives a 404 status code."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which fixture is used to create a task for the owner in the tests?",
+        "options": [
+          "client",
+          "db_session",
+          "auth_headers",
+          "create_task"
+        ],
+        "answer": "create_task",
+        "solution": "The 'create_task' fixture is specifically designed to facilitate the creation of tasks for the owner in the tests, allowing for easy setup of test scenarios."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which command is used to verify that a non-owner receives a 404 status code when trying to list tasks?",
+        "options": [
+          "client.get('/tasks', headers=auth_headers_non_owner)",
+          "client.get('/tasks', headers=auth_headers)",
+          "client.post('/tasks', headers=auth_headers_non_owner)",
+          "client.delete('/tasks/{task.id}', headers=auth_headers_non_owner)"
+        ],
+        "answer": "client.get('/tasks', headers=auth_headers_non_owner)",
+        "solution": "The command 'client.get('/tasks', headers=auth_headers_non_owner)' is used to attempt to list tasks for a non-owner, which should return a 404 status code if the ownership rules are properly enforced."
+      }
+    ],
+    "the-tested-task-api": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "What command do you use to run the complete test suite for the Task API?",
+        "options": [
+          "pytest run tests/",
+          "pytest tests/",
+          "run pytest tests/",
+          "python -m pytest tests/"
+        ],
+        "answer": "pytest tests/",
+        "solution": "The correct command to run the complete test suite for the Task API is 'pytest tests/'. This command executes all the tests located in the 'tests/' directory."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "What should you do first when fixing a bug in the Task API according to the regression mindset?",
+        "options": [
+          "Modify the API to fix the bug",
+          "Write a test that captures the bug",
+          "Run the test suite to see if it passes",
+          "Ignore the existing tests"
+        ],
+        "answer": "Write a test that captures the bug",
+        "solution": "According to the regression mindset, a bug fix should always begin with a failing test that captures the bug before any modifications are made to the API."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "When intentionally breaking the API to demonstrate the regression mindset, which step should be taken after modifying the endpoint?",
+        "options": [
+          "Revert the changes made to the endpoint",
+          "Run the test suite using `pytest tests/`",
+          "Check the database for inconsistencies",
+          "Update the test cases to reflect the changes"
+        ],
+        "answer": "Run the test suite using `pytest tests/`",
+        "solution": "After modifying the API to return an incorrect field, the next step is to run the test suite using `pytest tests/` to observe which test fails due to the modification. This confirms that your tests are validating the API's behavior."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "What should you do to the endpoint when intentionally breaking the API to demonstrate regression protection?",
+        "options": [
+          "Return a correct field",
+          "Add a new endpoint",
+          "Return an unexpected field",
+          "Remove the endpoint"
+        ],
+        "answer": "Return an unexpected field",
+        "solution": "To intentionally break the API, you should modify the endpoint to return an unexpected field, which will cause a test to fail when the test suite is run."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "What is the significance of having a green test suite in the context of the Task API?",
+        "options": [
+          "It indicates that all tests have been skipped.",
+          "It shows that the API is functioning as intended and is safe to ship.",
+          "It means that some tests have failed.",
+          "It suggests that no tests have been written."
+        ],
+        "answer": "It shows that the API is functioning as intended and is safe to ship.",
+        "solution": "A green test suite confirms that all tests pass successfully, indicating that the API behaves as expected and can be deployed without fear of introducing bugs."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "What is the purpose of modifying an endpoint to return an incorrect field during the capstone exercise?",
+        "options": [
+          "To test the API's performance under load.",
+          "To demonstrate that tests can catch regressions.",
+          "To improve the API's functionality.",
+          "To validate the authentication process."
+        ],
+        "answer": "To demonstrate that tests can catch regressions.",
+        "solution": "Modifying the endpoint to return an incorrect field shows how the tests are designed to validate the API's behavior. When the test fails due to this intentional change, it confirms that the tests are effectively catching regressions."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "When applying the regression mindset after fixing a bug in the Task API, what should you do to ensure that the bug does not reappear in the future?",
+        "options": [
+          "Run the test suite without writing any new tests.",
+          "Write a new test that captures the bug before fixing it.",
+          "Modify existing tests to accommodate the bug fix.",
+          "Ignore the tests if they are passing."
+        ],
+        "answer": "Write a new test that captures the bug before fixing it.",
+        "solution": "According to the regression mindset, a bug fix should always begin with writing a test that captures the bug. This ensures that the bug is documented and can be tested against in the future, preventing it from resurfacing."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which command is used to check if the API is functioning correctly after modifying an endpoint to intentionally break it?",
+        "options": [
+          "pytest tests/",
+          "run_tests.py",
+          "test_api.sh",
+          "check_suite.py"
+        ],
+        "answer": "pytest tests/",
+        "solution": "The command 'pytest tests/' is used to run the complete test suite for the Task API, allowing you to check if the API is functioning correctly after any modifications."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "What is the primary benefit of maintaining a green test suite for the Task API?",
+        "options": [
+          "It allows for faster API development.",
+          "It ensures that the API meets its specifications and prevents regressions.",
+          "It simplifies the debugging process.",
+          "It provides a complete documentation of the API."
+        ],
+        "answer": "It ensures that the API meets its specifications and prevents regressions.",
+        "solution": "A green test suite indicates that all tests are passing, which confirms that the API is functioning as expected and protects against the reintroduction of old bugs."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which command should you use to run the test suite specifically for the Task API?",
+        "options": [
+          "pytest tests/",
+          "run_tests.py",
+          "test_api.sh",
+          "execute_tests.py"
+        ],
+        "answer": "pytest tests/",
+        "solution": "The command 'pytest tests/' is specifically mentioned as the command to execute the complete test suite for the Task API."
+      }
+    ]
+  },
+  "advanced-fastapi-production-patterns": {
+    "configuration-settings": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "What is a major drawback of hardcoded values in applications as discussed in the lesson?",
+        "options": [
+          "They improve flexibility and maintainability.",
+          "They require modifying source code and redeploying for changes.",
+          "They are easier to read and understand.",
+          "They enhance security by keeping sensitive information in code."
+        ],
+        "answer": "They require modifying source code and redeploying for changes.",
+        "solution": "Hardcoded values reduce flexibility and complicate maintenance, as any change necessitates code modifications and redeployment, leading to potential errors and downtime."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which method allows you to load configuration values from a .env file in a pydantic-settings BaseSettings class?",
+        "options": [
+          "load_env()",
+          "Config()",
+          "env_file()",
+          "settings()"
+        ],
+        "answer": "Config()",
+        "solution": "In the pydantic-settings BaseSettings class, the Config inner class is used to specify that values can be loaded from a .env file using the env_file attribute."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which line of code is used to declare a setting variable in a pydantic-settings BaseSettings class?",
+        "options": [
+          "class Settings(BaseSettings):",
+          "app_name: str",
+          "class Config:",
+          "def __init__(self):"
+        ],
+        "answer": "app_name: str",
+        "solution": "In a pydantic-settings BaseSettings class, you declare setting variables as class attributes with their type annotations, such as 'app_name: str'. This defines 'app_name' as a string setting."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "Which line of code is used to inject the settings object as a dependency in a FastAPI route?",
+        "options": [
+          "app.include_router(settings)",
+          "Depends(settings)",
+          "settings = Settings()",
+          "app.add_route(settings)"
+        ],
+        "answer": "Depends(settings)",
+        "solution": "In FastAPI, you use the Depends function to inject dependencies, including the settings object, into your route handlers. The correct syntax is `Depends(settings)`."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "What is a consequence of using hardcoded values in applications as discussed in the lesson?",
+        "options": [
+          "Increased flexibility in deployments",
+          "Simplified maintenance",
+          "Complicated maintenance and increased downtime",
+          "Easier access to sensitive information"
+        ],
+        "answer": "Complicated maintenance and increased downtime",
+        "solution": "Hardcoded values reduce flexibility and complicate maintenance, as changing them requires modifying the source code and redeploying the application, which can lead to errors and downtime."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which command is used to retrieve a configuration value from the settings object in a FastAPI route?",
+        "options": [
+          "settings.get('app_name')",
+          "settings.app_name",
+          "settings['app_name']",
+          "settings.get_app_name()"
+        ],
+        "answer": "settings.app_name",
+        "solution": "In a FastAPI route, you can access a configuration value defined in the settings object directly as an attribute. For example, 'settings.app_name' retrieves the 'app_name' setting."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which attribute in a pydantic-settings BaseSettings class is used to specify the app's name?",
+        "options": [
+          "app_name",
+          "name",
+          "config_name",
+          "application"
+        ],
+        "answer": "app_name",
+        "solution": "The 'app_name' attribute is defined in the pydantic-settings BaseSettings class to specify the application's name."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which line of code is used to create an instance of the settings object in a FastAPI application?",
+        "options": [
+          "app = FastAPI()",
+          "settings = Settings()",
+          "config = Config()",
+          "env = Environment()"
+        ],
+        "answer": "settings = Settings()",
+        "solution": "To create an instance of the settings object in a FastAPI application, you use the line 'settings = Settings()' after defining your Settings class that inherits from pydantic-settings BaseSettings."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "What is a key reason hardcoded values complicate application maintenance?",
+        "options": [
+          "They can be easily modified without redeploying.",
+          "They require modifying the source code and redeploying the application.",
+          "They are more secure than environment variables.",
+          "They simplify the application configuration."
+        ],
+        "answer": "They require modifying the source code and redeploying the application.",
+        "solution": "Hardcoded values reduce flexibility because any change necessitates a source code modification and redeployment, which can lead to errors and downtime."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which command is used to create a settings object instance for accessing environment variables in a FastAPI application?",
+        "options": [
+          "settings = Settings()",
+          "app = FastAPI()",
+          "config = BaseSettings()",
+          "env = load_env()"
+        ],
+        "answer": "settings = Settings()",
+        "solution": "To create an instance of the settings object that allows access to environment variables, you use 'settings = Settings()'. This initializes the BaseSettings class defined in the pydantic-settings module."
+      }
+    ],
+    "middleware": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which decorator is used to create middleware in FastAPI for HTTP requests?",
+        "options": [
+          "@app.middleware('http')",
+          "@app.route()",
+          "@app.exception_handler",
+          "@app.middleware('web')"
+        ],
+        "answer": "@app.middleware('http')",
+        "solution": "The correct decorator to create middleware in FastAPI for handling HTTP requests is @app.middleware('http'). This allows the defined function to execute for every HTTP request."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which line of code would you add to the timing middleware to record the start time of the request processing?",
+        "options": [
+          "start_time = time.time()",
+          "start_time = request.time()",
+          "start_time = datetime.now()",
+          "start_time = clock()"
+        ],
+        "answer": "start_time = time.time()",
+        "solution": "The correct line to record the start time is 'start_time = time.time()' as it captures the current time in seconds since the epoch, which will be used to calculate the duration of the request processing."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which line of code would you include in your middleware to attach a unique REQUEST-ID to each incoming request?",
+        "options": [
+          "request.state.request_id = str(uuid.uuid4())",
+          "request.headers['X-Request-ID'] = str(uuid.uuid4())",
+          "response.headers['X-Request-ID'] = request_id",
+          "request_id = uuid.uuid4()"
+        ],
+        "answer": "request.state.request_id = str(uuid.uuid4())",
+        "solution": "To attach a unique REQUEST-ID to each incoming request, you would use 'request.state.request_id = str(uuid.uuid4())' to generate and store the ID in the request's state."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "In the context of middleware, how can you attach a REQUEST-ID to an incoming request in FastAPI?",
+        "options": [
+          "By using request.headers['X-Request-ID']",
+          "By generating a UUID and assigning it to request.state.request_id",
+          "By adding a global variable for REQUEST-ID",
+          "By including a middleware that does not modify the request"
+        ],
+        "answer": "By generating a UUID and assigning it to request.state.request_id",
+        "solution": "To attach a REQUEST-ID to an incoming request, you generate a unique identifier using UUID and assign it to request.state.request_id within the middleware. This allows you to reference the request ID later in your logging."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "What is the purpose of the REQUEST-ID in middleware?",
+        "options": [
+          "To identify the user making the request",
+          "To attach a unique identifier to each request for better log correlation",
+          "To measure the time taken for request processing",
+          "To manage cross-origin requests"
+        ],
+        "answer": "To attach a unique identifier to each request for better log correlation",
+        "solution": "The REQUEST-ID is used to generate a unique identifier for each incoming request, allowing developers to correlate logs related to that specific request, making it easier to debug and track application behavior."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which line of code would you add in your middleware to set the X-Request-ID header in the response?",
+        "options": [
+          "response.headers['X-Request-ID'] = request_id",
+          "request.headers['X-Request-ID'] = request_id",
+          "request.state.request_id = request_id",
+          "response.state.request_id = request_id"
+        ],
+        "answer": "response.headers['X-Request-ID'] = request_id",
+        "solution": "To attach the REQUEST-ID to the response, you set the header in the response object using 'response.headers['X-Request-ID'] = request_id'. This allows the client to see the unique identifier associated with their request."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which line of code would you add in your middleware to log the request ID for debugging purposes?",
+        "options": [
+          "print(request.state.request_id)",
+          "logger.info(request.state.request_id)",
+          "log(request.state.request_id)",
+          "debug(request.state.request_id)"
+        ],
+        "answer": "logger.info(request.state.request_id)",
+        "solution": "To log the request ID for debugging purposes, you should use the logger with the info level: logger.info(request.state.request_id). This ensures that the request ID is recorded in the logs for each request."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "How can you retrieve the REQUEST-ID that was attached to the request in FastAPI middleware?",
+        "options": [
+          "request.headers['X-Request-ID']",
+          "request.state.request_id",
+          "request.id",
+          "request.get('request_id')"
+        ],
+        "answer": "request.state.request_id",
+        "solution": "In FastAPI middleware, the REQUEST-ID is stored in the request's state, which can be accessed using 'request.state.request_id'."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "Which of the following lines of code is used to create a timing middleware in FastAPI?",
+        "options": [
+          "@app.middleware('http') async def timing_middleware(request, call_next):",
+          "app.middleware('http') async def timing_middleware(request, call_next):",
+          "def timing_middleware(request, call_next):",
+          "@app.middleware('http') def timing_middleware(request, call_next):"
+        ],
+        "answer": "@app.middleware('http') async def timing_middleware(request, call_next):",
+        "solution": "The correct line uses the @app.middleware('http') decorator along with an async function definition for the timing middleware."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which line of code is necessary to attach a unique REQUEST-ID to the request's state in FastAPI middleware?",
+        "options": [
+          "request.state.request_id = str(uuid.uuid4())",
+          "request.headers['REQUEST-ID'] = str(uuid.uuid4())",
+          "request_id = str(uuid.uuid4())",
+          "request.state['request_id'] = str(uuid.uuid4())"
+        ],
+        "answer": "request.state.request_id = str(uuid.uuid4())",
+        "solution": "To attach a unique REQUEST-ID to the request's state, you must assign a generated UUID to 'request.state.request_id'. This allows you to access the REQUEST-ID later in the middleware or route handlers."
+      }
+    ],
+    "error-handling-logging": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which decorator is used to create a custom exception handler in FastAPI?",
+        "options": [
+          "@app.error_handler",
+          "@app.exception_handler",
+          "@app.custom_handler",
+          "@app.route_handler"
+        ],
+        "answer": "@app.exception_handler",
+        "solution": "The @app.exception_handler decorator is specifically designed for creating custom exception handlers in FastAPI, allowing you to define how to respond to various exceptions."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which of the following is a key component of maintaining a consistent JSON error shape in FastAPI?",
+        "options": [
+          "Returning detailed stack traces",
+          "Using a uniform structure for error responses",
+          "Logging errors with print statements",
+          "Providing SQL query details in responses"
+        ],
+        "answer": "Using a uniform structure for error responses",
+        "solution": "Maintaining a consistent JSON error shape requires using a uniform structure for error responses, which includes fields like status, message, and error. This ensures that clients receive predictable error messages, while implementation details are kept secure."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Why is it important to avoid leaking implementation details in error responses?",
+        "options": [
+          "To provide users with detailed technical information.",
+          "To ensure sensitive information is not exposed to clients.",
+          "To make error messages more complex.",
+          "To reduce the number of errors logged."
+        ],
+        "answer": "To ensure sensitive information is not exposed to clients.",
+        "solution": "Leaking implementation details can expose vulnerabilities and sensitive information, which could be exploited. Therefore, it's crucial to provide generic error messages while logging full context on the server side."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "Which method should be used to transition from print statements to structured logging in a FastAPI application?",
+        "options": [
+          "Using print() for logging",
+          "Using logger from the standard library",
+          "Using FastAPI's built-in logging",
+          "Using a third-party logging library"
+        ],
+        "answer": "Using logger from the standard library",
+        "solution": "In FastAPI, it is recommended to use the standard library's logger for structured logging instead of print() statements. This allows for better control over log levels and structured messages."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "What is the correct way to define a custom exception handler for a custom exception in FastAPI?",
+        "options": [
+          "@app.exception_handler(MyCustomException)",
+          "app.exception_handler(MyCustomException)",
+          "@app.custom_exception_handler(MyCustomException)",
+          "app.custom_exception_handler(MyCustomException)"
+        ],
+        "answer": "@app.exception_handler(MyCustomException)",
+        "solution": "In FastAPI, the correct syntax to define a custom exception handler is to use the @app.exception_handler decorator followed by the custom exception class, in this case, MyCustomException."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which key component should be included in a consistent JSON error shape to ensure clients receive predictable error messages?",
+        "options": [
+          "traceback",
+          "status",
+          "SQL query",
+          "file path"
+        ],
+        "answer": "status",
+        "solution": "The 'status' key is crucial in a consistent JSON error shape as it provides the HTTP status code, ensuring clients can understand the nature of the error."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "What should be included in the server logs when an internal error occurs to avoid leaking implementation details?",
+        "options": [
+          "Tracebacks and SQL queries",
+          "User-friendly error messages",
+          "Full context of the error",
+          "Only HTTP status codes"
+        ],
+        "answer": "Full context of the error",
+        "solution": "When an internal error occurs, the server logs should contain the full context of the error to help developers troubleshoot issues effectively while ensuring that the actual error responses sent to clients do not leak any implementation details."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which method allows you to transition from using print statements to structured logging in a FastAPI application?",
+        "options": [
+          "Using print() for logging",
+          "Using logging.getLogger() from the standard library",
+          "Using fastapi.logger for logging",
+          "Using logging.basicConfig() for configuration"
+        ],
+        "answer": "Using logging.getLogger() from the standard library",
+        "solution": "To transition from print statements to structured logging, you should use 'logging.getLogger()' from the standard library, which allows you to create a logger instance that can log messages at different severity levels."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "What must be done to create a custom exception handler for a specific exception in FastAPI?",
+        "options": [
+          "Define a function with the same name as the exception",
+          "Use the @app.exception_handler decorator with the custom exception as an argument",
+          "Create a new class that inherits from FastAPI",
+          "Return a JSONResponse directly without using a function"
+        ],
+        "answer": "Use the @app.exception_handler decorator with the custom exception as an argument",
+        "solution": "To create a custom exception handler in FastAPI, you must use the @app.exception_handler decorator and pass your custom exception class as the argument. This allows you to define how FastAPI should respond when that specific exception is raised."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "What key elements should be included in a consistent JSON error shape to ensure clarity and predictability for clients?",
+        "options": [
+          "status, message, error",
+          "code, detail, info",
+          "statusCode, errorMessage, trace",
+          "status, errorCode, debug"
+        ],
+        "answer": "status, message, error",
+        "solution": "A consistent JSON error shape should include 'status' for the HTTP status code, 'message' for a user-friendly error message, and 'error' for any technical details that are necessary but should not include sensitive implementation details."
+      }
+    ],
+    "background-tasks": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which command is used to import BackgroundTasks in FastAPI?",
+        "options": [
+          "from fastapi import BackgroundTasks",
+          "import BackgroundTasks from fastapi",
+          "from BackgroundTasks import fastapi",
+          "import fastapi.BackgroundTasks"
+        ],
+        "answer": "from fastapi import BackgroundTasks",
+        "solution": "The correct command to import BackgroundTasks in FastAPI is 'from fastapi import BackgroundTasks'. This allows you to use the BackgroundTasks feature in your FastAPI application."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which of the following scenarios is an appropriate use case for BackgroundTasks in FastAPI?",
+        "options": [
+          "Generating a comprehensive 20-minute report",
+          "Sending an email notification after a user signs up",
+          "Processing large datasets in the background",
+          "Fetching data from an external API before sending a response"
+        ],
+        "answer": "Sending an email notification after a user signs up",
+        "solution": "BackgroundTasks is designed for non-blocking operations that enhance user experience without delaying the response. Sending an email notification is a quick task suitable for BackgroundTasks, whereas generating a lengthy report or processing large datasets would require a job queue."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which method is used to add a background task in a FastAPI route?",
+        "options": [
+          "add_task()",
+          "enqueue_task()",
+          "schedule_task()",
+          "run_background_task()"
+        ],
+        "answer": "add_task()",
+        "solution": "In FastAPI, to add a background task, you use the method 'add_task()' on the BackgroundTasks instance, allowing you to specify the function to run in the background."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "Which of the following statements accurately describes the behavior of BackgroundTasks in FastAPI?",
+        "options": [
+          "BackgroundTasks can be used for long-running jobs without any issues.",
+          "BackgroundTasks execute tasks before the response is sent to the client.",
+          "BackgroundTasks are designed to execute non-blocking tasks after the response has been sent.",
+          "BackgroundTasks require the use of a job queue to function properly."
+        ],
+        "answer": "BackgroundTasks are designed to execute non-blocking tasks after the response has been sent.",
+        "solution": "BackgroundTasks in FastAPI are specifically intended for non-blocking operations that run after the response is sent, improving user experience by not delaying the response."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "Which of the following tasks is NOT suitable for BackgroundTasks in FastAPI?",
+        "options": [
+          "Sending an email notification",
+          "Logging an audit entry",
+          "Generating a 20-minute report",
+          "Performing a quick database update"
+        ],
+        "answer": "Generating a 20-minute report",
+        "solution": "BackgroundTasks is designed for non-blocking tasks that can be performed after a response is sent. Long-running tasks, such as generating reports, should use a job queue instead."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which function signature is used to define a background task in FastAPI?",
+        "options": [
+          "def background_task()",
+          "def write_log(message: str)",
+          "def send_notification(email: str, background_tasks: BackgroundTasks)",
+          "def log_message()"
+        ],
+        "answer": "def write_log(message: str)",
+        "solution": "The function signature 'def write_log(message: str)' is used to define a background task function in FastAPI, which can be called with parameters when adding it to the BackgroundTasks."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which of the following statements is true about the use of BackgroundTasks in FastAPI?",
+        "options": [
+          "BackgroundTasks can be used for long-running tasks that require immediate completion.",
+          "BackgroundTasks should be used for tasks that do not block the response sent to the client.",
+          "BackgroundTasks are a substitute for job queues.",
+          "BackgroundTasks must be defined within the route handler function."
+        ],
+        "answer": "BackgroundTasks should be used for tasks that do not block the response sent to the client.",
+        "solution": "BackgroundTasks is designed to perform non-blocking tasks after a response is sent, ensuring that the user experience is improved by minimizing response time."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which of the following scenarios would be inappropriate for using BackgroundTasks in FastAPI?",
+        "options": [
+          "Logging an audit entry after a response is sent",
+          "Sending an email notification after processing a request",
+          "Generating a detailed report that takes several minutes to complete",
+          "Performing a quick update to a database record"
+        ],
+        "answer": "Generating a detailed report that takes several minutes to complete",
+        "solution": "BackgroundTasks are designed for non-blocking tasks that do not require immediate feedback. Long-running tasks, such as generating a detailed report, should utilize a job queue instead of BackgroundTasks."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "What is the correct way to add a background task to a FastAPI route?",
+        "options": [
+          "background_tasks.add_task(write_log, message)",
+          "add_task(background_tasks, write_log, message)",
+          "write_log.add_task(background_tasks, message)",
+          "background_tasks.add_task(message, write_log)"
+        ],
+        "answer": "background_tasks.add_task(write_log, message)",
+        "solution": "In FastAPI, you use 'background_tasks.add_task(function, *args)' to add a background task. The correct syntax requires the function to be called first, followed by the arguments."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which of the following is a key characteristic of BackgroundTasks in FastAPI?",
+        "options": [
+          "They block the response until completion.",
+          "They are suitable for long-running jobs.",
+          "They execute after the response is sent.",
+          "They require guaranteed completion before response."
+        ],
+        "answer": "They execute after the response is sent.",
+        "solution": "BackgroundTasks are designed to perform non-blocking tasks that execute after the response to the client is sent, thus improving the response time."
+      }
+    ],
+    "file-uploads": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which class is used in FastAPI to handle file uploads in an API endpoint?",
+        "options": [
+          "FileUpload",
+          "UploadFile",
+          "FileHandler",
+          "FileUploadHandler"
+        ],
+        "answer": "UploadFile",
+        "solution": "The UploadFile class is specifically provided by FastAPI for managing file uploads, allowing efficient handling of file attachments in API endpoints."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which line of code is used to validate the file size in a FastAPI endpoint using UploadFile?",
+        "options": [
+          "if file.size > 2 * 1024 * 1024:",
+          "if file.size < 2 * 1024 * 1024:",
+          "if file.size == 2 * 1024 * 1024:",
+          "if file.size != 2 * 1024 * 1024:"
+        ],
+        "answer": "if file.size > 2 * 1024 * 1024:",
+        "solution": "The correct line to validate the file size checks if the uploaded file's size exceeds 2 MB, which is done using 'if file.size > 2 * 1024 * 1024:'."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which method is recommended for sanitizing filenames when handling file uploads in FastAPI?",
+        "options": [
+          "os.path.join",
+          "re.sub",
+          "str.replace",
+          "str.strip"
+        ],
+        "answer": "re.sub",
+        "solution": "Using 're.sub' allows for the removal or replacement of unwanted characters in filenames, which is essential for sanitizing them and preventing security issues."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "What is the first step to implement disk storage for uploaded files in FastAPI?",
+        "options": [
+          "Validate the file size",
+          "Create a directory for uploads",
+          "Use the UploadFile methods to save the file",
+          "Sanitize the filename"
+        ],
+        "answer": "Create a directory for uploads",
+        "solution": "The first step is to ensure that a directory exists where uploaded files will be stored. This is necessary before handling any file uploads."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "Which method of the UploadFile class is used to read the content of the uploaded file in FastAPI?",
+        "options": [
+          "read()",
+          "save()",
+          "upload()",
+          "fetch()"
+        ],
+        "answer": "read()",
+        "solution": "The read() method of the UploadFile class is used to read the content of the uploaded file in FastAPI."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which line of code is used to validate the content type of an uploaded file in a FastAPI endpoint?",
+        "options": [
+          "if file.size > 2 * 1024 * 1024:",
+          "if file.content_type not in ['image/png', 'application/pdf']:",
+          "if not os.path.exists(UPLOAD_DIRECTORY):",
+          "if file.filename:"
+        ],
+        "answer": "if file.content_type not in ['image/png', 'application/pdf']:",
+        "solution": "This line checks if the uploaded file's content type does not match the allowed MIME types, which is a validation step for ensuring that only specific file types are accepted."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which method should be used to sanitize a filename before saving an uploaded file in FastAPI?",
+        "options": [
+          "strip_special_chars()",
+          "sanitize_filename()",
+          "safe_filename()",
+          "os.path.join()"
+        ],
+        "answer": "sanitize_filename()",
+        "solution": "The recommended method for sanitizing filenames in FastAPI is 'sanitize_filename()' to ensure security and prevent issues like directory traversal."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which line of code is used to create a directory for storing uploaded files in FastAPI?",
+        "options": [
+          "os.makedirs(UPLOAD_DIRECTORY)",
+          "os.mkdir(UPLOAD_DIRECTORY)",
+          "os.create_directory(UPLOAD_DIRECTORY)",
+          "os.make_directory(UPLOAD_DIRECTORY)"
+        ],
+        "answer": "os.makedirs(UPLOAD_DIRECTORY)",
+        "solution": "The 'os.makedirs()' function is used to create a directory, including any necessary parent directories, if they do not exist."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "Which method of the UploadFile class is used to save the uploaded file to a specified directory in FastAPI?",
+        "options": [
+          "write()",
+          "save()",
+          "store()",
+          "copy()"
+        ],
+        "answer": "write()",
+        "solution": "The 'write()' method of the UploadFile class is used to write the content of the uploaded file to a specified location on disk."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which conditional operator is used to check if the uploaded file's content type is allowed in a FastAPI endpoint?",
+        "options": [
+          "==",
+          "!=",
+          "in",
+          "not in"
+        ],
+        "answer": "in",
+        "solution": "The 'in' operator is used to check if the file's content type is present in the list of allowed types, ensuring that only valid file types are accepted."
+      }
+    ],
+    "the-production-ready-task-api": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which event in FastAPI should be used to load configuration settings from the environment?",
+        "options": [
+          "Shutdown Event",
+          "Startup Event",
+          "Middleware Event",
+          "Background Task Event"
+        ],
+        "answer": "Startup Event",
+        "solution": "The Startup Event is the appropriate place to load configuration settings from the environment using the `settings` object, as it occurs when the application is starting up."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which decorator is used to define a shutdown event in FastAPI for cleaning up resources?",
+        "options": [
+          "@app.on_event('shutdown')",
+          "@app.startup_event()",
+          "@app.middleware('http')",
+          "@app.exception_handler"
+        ],
+        "answer": "@app.on_event('shutdown')",
+        "solution": "The @app.on_event('shutdown') decorator is used in FastAPI to define a shutdown event, which is crucial for cleaning up resources such as closing database connections and releasing file handles."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which concept should be avoided to enhance performance when retrieving related data from a database in a production environment?",
+        "options": [
+          "Using asynchronous operations",
+          "Implementing caching mechanisms",
+          "N+1 query problem",
+          "Loading configurations from the environment"
+        ],
+        "answer": "N+1 query problem",
+        "solution": "The N+1 query problem leads to multiple database queries being executed unnecessarily, which can degrade performance. Instead, it is better to retrieve all necessary data in a single query whenever possible."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "Which step should be taken to ensure sensitive information is not hardcoded in a FastAPI application?",
+        "options": [
+          "Use environment variables with the settings object",
+          "Store secrets in a .env file",
+          "Hardcode values in the application code",
+          "Use a database to store sensitive information"
+        ],
+        "answer": "Use environment variables with the settings object",
+        "solution": "To ensure sensitive information is not hardcoded, it is essential to load all configuration settings from environment variables using the settings object. This approach keeps sensitive data secure and follows best practices for production readiness."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "Which function should be utilized to define a startup event in FastAPI for warming caches and loading configurations?",
+        "options": [
+          "@app.on_event('startup')",
+          "@app.startup_event",
+          "@app.event('startup')",
+          "@app.on_startup"
+        ],
+        "answer": "@app.on_event('startup')",
+        "solution": "In FastAPI, the decorator @app.on_event('startup') is used to define a startup event, allowing you to execute code for tasks such as warming caches and loading configurations when the application starts."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "What is the purpose of the startup event in FastAPI?",
+        "options": [
+          "To handle errors in the application",
+          "To load configuration settings, warm caches, and open resources",
+          "To define middleware for logging",
+          "To clean up resources before shutting down"
+        ],
+        "answer": "To load configuration settings, warm caches, and open resources",
+        "solution": "The startup event is specifically designed to perform actions such as loading configuration settings, warming caches, and establishing connections to necessary resources when the FastAPI application starts."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "What is a crucial performance consideration when handling I/O-bound tasks in a FastAPI production environment?",
+        "options": [
+          "Use sync functions to ensure sequential processing",
+          "Implement async functions to prevent blocking",
+          "Retrieve data synchronously to maintain order",
+          "Execute all tasks in the main thread"
+        ],
+        "answer": "Implement async functions to prevent blocking",
+        "solution": "In a production environment, using async functions for I/O-bound tasks allows the event loop to handle other requests concurrently, improving overall performance and responsiveness of the application."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which step should be included in the production-readiness checklist to ensure consistent error handling in FastAPI applications?",
+        "options": [
+          "Implement middleware for logging",
+          "Use @app.exception_handler to define error responses",
+          "Ensure all settings are loaded from environment variables",
+          "Offload long-running tasks to background processes"
+        ],
+        "answer": "Use @app.exception_handler to define error responses",
+        "solution": "Using @app.exception_handler allows you to define a consistent error response format, ensuring that no internal details are exposed to the user, which is a crucial step in maintaining security and user experience."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "Which event in FastAPI is specifically used to open resources such as database connections during application startup?",
+        "options": [
+          "shutdown",
+          "startup",
+          "lifespan",
+          "middleware"
+        ],
+        "answer": "startup",
+        "solution": "The startup event in FastAPI is designed to execute code when the application starts, making it the appropriate place to open resources like database connections."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which function is used in FastAPI to define a shutdown event for cleaning up resources?",
+        "options": [
+          "startup_event",
+          "shutdown_event",
+          "on_shutdown",
+          "on_startup"
+        ],
+        "answer": "shutdown_event",
+        "solution": "In FastAPI, the @app.on_event('shutdown') decorator is used to define a shutdown event, which is responsible for cleaning up resources such as closing database connections."
+      }
+    ]
   }
 }

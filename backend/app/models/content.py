@@ -480,6 +480,15 @@ class Exercise(Base):
     answer = Column(Text, nullable=True)
     solution = Column(Text, nullable=True)   # explanation / calculation steps
     order_index = Column(Integer, nullable=False, default=0)
+    # Mentor OS (ADR 0018): the skill this exercise measures — the load-bearing
+    # *assessed* edge of the skill graph. SET NULL so re-deriving the skill graph
+    # never destroys the exercise or its attempt history (same reasoning as slot_key
+    # / exercise_attempts.exercise_id, ADR 0010). Queries MUST tolerate skill_id IS
+    # NULL (Constitution D22 — an untagged exercise is never guessed onto a node).
+    skill_id = Column(
+        UUID(as_uuid=True), ForeignKey("skill_nodes.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
 
     lesson = relationship("ContentItem", back_populates="exercises")

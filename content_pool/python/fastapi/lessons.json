@@ -760,5 +760,273 @@
       ],
       "order_index": 5
     }
+  ],
+  "testing-the-task-api": [
+    {
+      "slug": "why-test-your-first-test",
+      "title": "Why Test? Your First Test",
+      "topic": "Why automated tests exist (a green suite means safe to ship); the Red -> Green confidence mindset (a failing test is information, green is proven behaviour — NOT TDD philosophy); installing pytest; TestClient(app); the first test against an existing read ",
+      "level": "basic",
+      "objective": "Write and run a first pytest test against the Task API with TestClient using Arrange-Act-Assert, and explain Red -> Green confidence.",
+      "exclusions": [
+        "async test clients (httpx.AsyncClient)",
+        "mocking and unittest.mock in depth",
+        "coverage tooling (pytest-cov)",
+        "CI pipelines",
+        "load/performance testing",
+        "property-based testing (hypothesis)",
+        "browser/E2E testing",
+        "TDD as a philosophy (mention it",
+        "do not teach it)",
+        "advanced parametrization",
+        "and any change to the Task API's public contract outside the capstone's deliberate break-and-fix"
+      ],
+      "order_index": 0
+    },
+    {
+      "slug": "the-test-database",
+      "title": "The Test Database",
+      "topic": "Why tests must never touch the real database; swapping the DB with app.dependency_overrides[get_db] (the payoff of dependency injection); a SQLite test database framed explicitly as a learning implementation choice, not a production recommendation; tests/",
+      "level": "basic",
+      "objective": "Build conftest.py with client and db_session fixtures that override get_db onto an isolated SQLite test database (an explicit implementation choice).",
+      "exclusions": [
+        "async test clients (httpx.AsyncClient)",
+        "mocking and unittest.mock in depth",
+        "coverage tooling (pytest-cov)",
+        "CI pipelines",
+        "load/performance testing",
+        "property-based testing (hypothesis)",
+        "browser/E2E testing",
+        "TDD as a philosophy (mention it",
+        "do not teach it)",
+        "advanced parametrization",
+        "and any change to the Task API's public contract outside the capstone's deliberate break-and-fix"
+      ],
+      "order_index": 1
+    },
+    {
+      "slug": "testing-crud",
+      "title": "Testing CRUD",
+      "topic": "Testing create/read/update/delete on /tasks: status codes AND response-body assertions (contract fields like title/completed/priority), 404 for a missing task, 422 for invalid bodies; introducing the create_task factory fixture so arranging stays readable",
+      "level": "intermediate",
+      "objective": "Test every Task CRUD behaviour with status-code and response-body assertions, using a create_task factory fixture, one behaviour per test.",
+      "exclusions": [
+        "async test clients (httpx.AsyncClient)",
+        "mocking and unittest.mock in depth",
+        "coverage tooling (pytest-cov)",
+        "CI pipelines",
+        "load/performance testing",
+        "property-based testing (hypothesis)",
+        "browser/E2E testing",
+        "TDD as a philosophy (mention it",
+        "do not teach it)",
+        "advanced parametrization",
+        "and any change to the Task API's public contract outside the capstone's deliberate break-and-fix"
+      ],
+      "order_index": 2
+    },
+    {
+      "slug": "testing-authentication",
+      "title": "Testing Authentication",
+      "topic": "Registering and logging in inside tests; the auth_headers fixture; proving BOTH sides of the rule: requests without/with-invalid tokens get 401 AND the authenticated request succeeds; the token flow (register -> login -> Bearer) as an executable test.",
+      "level": "intermediate",
+      "objective": "Prove the authentication contract in tests: 401 without a valid token and success with one, via an auth_headers fixture.",
+      "exclusions": [
+        "async test clients (httpx.AsyncClient)",
+        "mocking and unittest.mock in depth",
+        "coverage tooling (pytest-cov)",
+        "CI pipelines",
+        "load/performance testing",
+        "property-based testing (hypothesis)",
+        "browser/E2E testing",
+        "TDD as a philosophy (mention it",
+        "do not teach it)",
+        "advanced parametrization",
+        "and any change to the Task API's public contract outside the capstone's deliberate break-and-fix"
+      ],
+      "order_index": 3
+    },
+    {
+      "slug": "testing-ownership",
+      "title": "Testing Ownership",
+      "topic": "Two users in one test; proving Path 6's ownership rules: another user's task returns 404 (existence hidden) while the owner's request succeeds; list endpoints return only the caller's tasks; ownership on writes (update/delete) proven the same way.",
+      "level": "intermediate",
+      "objective": "Prove the ownership contract with two-user tests: cross-user 404s, owner success, and owner-scoped lists.",
+      "exclusions": [
+        "async test clients (httpx.AsyncClient)",
+        "mocking and unittest.mock in depth",
+        "coverage tooling (pytest-cov)",
+        "CI pipelines",
+        "load/performance testing",
+        "property-based testing (hypothesis)",
+        "browser/E2E testing",
+        "TDD as a philosophy (mention it",
+        "do not teach it)",
+        "advanced parametrization",
+        "and any change to the Task API's public contract outside the capstone's deliberate break-and-fix"
+      ],
+      "order_index": 4
+    },
+    {
+      "slug": "the-tested-task-api",
+      "title": "The Tested Task API",
+      "topic": "Assembling the full green suite (it has grown every lesson); the regression mindset (a bug fix starts with a failing test); the capstone proof: intentionally break the API (return a wrong field from one endpoint), run the suite, watch the right test fail,",
+      "level": "intermediate",
+      "objective": "Run the full suite, then break the API deliberately, watch the correct test fail, fix it, and restore green — demonstrating regression protection.",
+      "exclusions": [
+        "async test clients (httpx.AsyncClient)",
+        "mocking and unittest.mock in depth",
+        "coverage tooling (pytest-cov)",
+        "CI pipelines",
+        "load/performance testing",
+        "property-based testing (hypothesis)",
+        "browser/E2E testing",
+        "TDD as a philosophy (mention it",
+        "do not teach it)",
+        "advanced parametrization",
+        "and any change to the Task API's public contract outside the capstone's deliberate break-and-fix"
+      ],
+      "order_index": 5
+    }
+  ],
+  "advanced-fastapi-production-patterns": [
+    {
+      "slug": "configuration-settings",
+      "title": "Configuration & Settings",
+      "topic": "Why hardcoded values break real deployments; the layering Settings object -> application configuration -> environment variables; pydantic-settings BaseSettings; .env as a development convenience while the ENVIRONMENT stays the source of truth; settings as",
+      "level": "intermediate",
+      "objective": "Move configuration into a pydantic-settings object sourced from the environment (.env as dev convenience) and consume it as a dependency.",
+      "exclusions": [
+        "WebSockets",
+        "GraphQL",
+        "caching and Redis",
+        "Celery or any job queue",
+        "rate limiting",
+        "Docker and deployment",
+        "async SQLAlchemy",
+        "monitoring/APM tooling",
+        "API versioning",
+        "changes to the auth flow",
+        "logging-configuration deep dives",
+        "real object storage (S3)",
+        "and any change to the public task API contract"
+      ],
+      "order_index": 0
+    },
+    {
+      "slug": "middleware",
+      "title": "Middleware",
+      "topic": "Cross-cutting concerns in the request/response cycle; @app.middleware('http'); a timing middleware; the REQUEST-ID concept (attach an id per request so later logs are readable — concept, not heavy implementation); what CORS middleware actually does.",
+      "level": "intermediate",
+      "objective": "Add timing and request-id middleware and explain which concerns belong in middleware rather than routes.",
+      "exclusions": [
+        "WebSockets",
+        "GraphQL",
+        "caching and Redis",
+        "Celery or any job queue",
+        "rate limiting",
+        "Docker and deployment",
+        "async SQLAlchemy",
+        "monitoring/APM tooling",
+        "API versioning",
+        "changes to the auth flow",
+        "logging-configuration deep dives",
+        "real object storage (S3)",
+        "and any change to the public task API contract"
+      ],
+      "order_index": 1
+    },
+    {
+      "slug": "error-handling-logging",
+      "title": "Error Handling & Logging",
+      "topic": "Custom exception handlers (@app.exception_handler); ONE consistent JSON error shape; internal errors never leak implementation details (no tracebacks/SQL in responses — generic detail out, full context into the server log); from print() to the stdlib logg",
+      "level": "intermediate",
+      "objective": "Return one consistent error shape that never leaks internals, and log failures server-side with the stdlib logger (levels + structured messages).",
+      "exclusions": [
+        "WebSockets",
+        "GraphQL",
+        "caching and Redis",
+        "Celery or any job queue",
+        "rate limiting",
+        "Docker and deployment",
+        "async SQLAlchemy",
+        "monitoring/APM tooling",
+        "API versioning",
+        "changes to the auth flow",
+        "logging-configuration deep dives",
+        "real object storage (S3)",
+        "and any change to the public task API contract"
+      ],
+      "order_index": 2
+    },
+    {
+      "slug": "background-tasks",
+      "title": "Background Tasks",
+      "topic": "Work that should not block the response; BackgroundTasks for after-response work (a task-completed audit entry / notification stub); BackgroundTasks is NOT a job queue — fine for an email stub or audit line, wrong for a 20-minute report (real queues are a",
+      "level": "intermediate",
+      "objective": "Run after-response work with BackgroundTasks and articulate the BackgroundTasks vs job-queue boundary.",
+      "exclusions": [
+        "WebSockets",
+        "GraphQL",
+        "caching and Redis",
+        "Celery or any job queue",
+        "rate limiting",
+        "Docker and deployment",
+        "async SQLAlchemy",
+        "monitoring/APM tooling",
+        "API versioning",
+        "changes to the auth flow",
+        "logging-configuration deep dives",
+        "real object storage (S3)",
+        "and any change to the public task API contract"
+      ],
+      "order_index": 3
+    },
+    {
+      "slug": "file-uploads",
+      "title": "File Uploads",
+      "topic": "UploadFile for task attachments; validating size and content type; safe filenames and storage basics; DISK storage as an explicit learning implementation choice — simple for the learning environment, with S3-style object storage named as the production ro",
+      "level": "intermediate",
+      "objective": "Accept a validated task-attachment upload with UploadFile and store it safely on disk (a stated learning choice; object storage comes later).",
+      "exclusions": [
+        "WebSockets",
+        "GraphQL",
+        "caching and Redis",
+        "Celery or any job queue",
+        "rate limiting",
+        "Docker and deployment",
+        "async SQLAlchemy",
+        "monitoring/APM tooling",
+        "API versioning",
+        "changes to the auth flow",
+        "logging-configuration deep dives",
+        "real object storage (S3)",
+        "and any change to the public task API contract"
+      ],
+      "order_index": 4
+    },
+    {
+      "slug": "the-production-ready-task-api",
+      "title": "The Production-Ready Task API",
+      "topic": "Lifespan events and WHY startup exists (load configuration, warm caches conceptually, open resources) and shutdown cleans up; performance AWARENESS (async where it helps, the N+1 idea) without optimisation exercises; the production-readiness checklist wal",
+      "level": "advanced",
+      "objective": "Wire lifespan startup/shutdown, walk the production-readiness checklist, and prove the whole path with a green Path 7 suite run.",
+      "exclusions": [
+        "WebSockets",
+        "GraphQL",
+        "caching and Redis",
+        "Celery or any job queue",
+        "rate limiting",
+        "Docker and deployment",
+        "async SQLAlchemy",
+        "monitoring/APM tooling",
+        "API versioning",
+        "changes to the auth flow",
+        "logging-configuration deep dives",
+        "real object storage (S3)",
+        "and any change to the public task API contract"
+      ],
+      "order_index": 5
+    }
   ]
 }

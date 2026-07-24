@@ -30,3 +30,6 @@ class SubscriptionStatusResponse(BaseModel):
     current_period_end: Optional[datetime] = None
     # False when SUBSCRIPTION_ENFORCED is off — the client can hide billing UI entirely.
     enforced: bool
+    # Display-only price strings (from config; the Razorpay Plan holds the real amount).
+    price_monthly_display: str = ""
+    price_yearly_display: str = ""

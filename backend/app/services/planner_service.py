@@ -1,0 +1,141 @@
+# Praxis924 — Mentor OS Action Planner (Spec 5). Deterministic; the LLM writes only prose (later).
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+"""Article III, part 2. Takes diagnoses (Spec 4) and produces the daily plan — ordered,
+bounded, momentum-preserving. Selection is PURE deterministic code (D6/Spec 5 INV-30); no
+LLM here. Objective: expected next-attempt improvement, subject to coverage/prerequisite
+constraints (D14) — never lessons-completed or time-spent.
+
+The plan is cached per UTC day (`learner_daily_plan`) and STABLE within the day (INV-36):
+`get_or_build_plan` returns the cached row on repeat calls. Each item carries a
+`recommendation_id` (D35 — the effectiveness-loop join key) and a `prediction` (D17).
+"""
+import uuid
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.models.skill import SkillNode
+from app.models.learner_state import LearnerSkillState
+from app.models.learner_daily_plan import LearnerDailyPlan
+from app.repositories.mastery_repository import mastery_repository
+from app.services import diagnosis_service as dx
+from app.services import mastery_service as ms
+
+RULE_VERSION = "planner-policy-v1"   # D11
+BUDGET_MINUTES = 25                  # smallest effective plan (D15); tunable
+
+# diagnosis type -> (action kind, bucket)
+_ACTION = {
+    dx.DECAYING:              ("review", "review_due"),
+    dx.WEAK_PREREQUISITE:     ("fix_prerequisite", "weak_unlocked"),
+    dx.LOOKS_MEMORIZED:       ("varied_practice", "weak_unlocked"),
+    dx.LOW_MASTERY_LOW_VOLUME:("practice", "weak_unlocked"),
+    dx.NEVER_ATTEMPTED:       ("teach", "frontier"),
+    # ON_TRACK -> no action (skip)
+}
+_EST_MINUTES = {"review": 5, "practice": 8, "varied_practice": 8, "fix_prerequisite": 10, "teach": 12}
+_BUCKET_PRIORITY = {"review_due": 0, "weak_unlocked": 1, "frontier": 2}
+
+
+class PlannerService:
+    def get_or_build_plan(self, db: Session, user_id: UUID, now: datetime) -> LearnerDailyPlan:
+        """Lazily build (once) and cache the plan for today's UTC day; stable within the day."""
+        today = now.date()
+        existing = (
+            db.query(LearnerDailyPlan)
+            .filter(LearnerDailyPlan.user_id == user_id, LearnerDailyPlan.plan_date == today)
+            .first()
+        )
+        if existing is not None:
+            return existing   # INV-36: no churn within the day
+
+        items = self._build_items(db, user_id, now)
+        plan = LearnerDailyPlan(
+            user_id=user_id, plan_date=today, items=items,
+            est_minutes=sum(i["est_minutes"] for i in items),
+            engine_version=ms.ENGINE_VERSION, rule_version=RULE_VERSION,
+        )
+        db.add(plan)
+        db.commit()
+        db.refresh(plan)
+        return plan
+
+    def _candidate_skills(self, db: Session, user_id: UUID):
+        """Skills in the frameworks the learner has touched (has ≥1 state row). Ordered by
+        slug for a deterministic tie-break."""
+        fw_ids = [
+            r[0] for r in (
+                db.query(SkillNode.framework_id)
+                .join(LearnerSkillState, LearnerSkillState.skill_id == SkillNode.id)
+                .filter(LearnerSkillState.user_id == user_id)
+                .distinct()
+                .all()
+            )
+        ]
+        if not fw_ids:
+            return []
+        return (
+            db.query(SkillNode)
+            .filter(SkillNode.framework_id.in_(fw_ids))
+            .order_by(SkillNode.slug)
+            .all()
+        )
+
+    def _build_items(self, db: Session, user_id: UUID, now: datetime) -> list:
+        scored = []
+        for sk in self._candidate_skills(db, user_id):
+            diag = dx.diagnosis_service.diagnose(db, user_id, sk.id, now)
+            action = _ACTION.get(diag.primary_type)
+            if action is None:
+                continue   # on-track — no Learning Opportunity today
+            kind, bucket = action
+            view = mastery_repository.get_state_view(db, user_id, sk.id, now)
+            scored.append({
+                "skill_id": str(sk.id),
+                "skill_slug": sk.slug,             # internal, for deterministic sort (stripped)
+                "bucket": bucket,                  # internal (stripped)
+                "effective_mastery": view.effective_mastery,   # internal (stripped)
+                "kind": kind,
+                "diagnosis": diag.primary_type,
+                "reason": diag.reason,
+                "est_minutes": _EST_MINUTES[kind],
+                "recommendation_id": str(uuid.uuid4()),   # D35 join key
+                "prediction": {"expects": "next relevant attempt more likely correct", "basis": diag.primary_type},
+            })
+
+        # Deterministic priority: review-due -> weak-unlocked -> frontier; lowest mastery first;
+        # slug tie-break. No randomness, no now() in ordering (INV-36).
+        scored.sort(key=lambda i: (_BUCKET_PRIORITY[i["bucket"]], i["effective_mastery"], i["skill_slug"]))
+        scored = self._preserve_momentum(scored)
+
+        # Smallest effective (D15): fill up to the minute budget.
+        selected, total = [], 0
+        for it in scored:
+            if selected and total + it["est_minutes"] > BUDGET_MINUTES:
+                break
+            selected.append(it)
+            total += it["est_minutes"]
+
+        for it in selected:   # drop internal sort fields
+            it.pop("skill_slug", None)
+            it.pop("bucket", None)
+            it.pop("effective_mastery", None)
+        return selected
+
+    def _preserve_momentum(self, scored: list) -> list:
+        """D24/D25: never a wall of pure remediation. If the plan has remediation
+        (weak-unlocked) and a frontier 'win' is available, interleave one real forward
+        step early so the learner feels progress."""
+        has_remediation = any(i["bucket"] == "weak_unlocked" for i in scored)
+        frontier = [i for i in scored if i["bucket"] == "frontier"]
+        if has_remediation and frontier:
+            win = frontier[0]
+            rest = [i for i in scored if i is not win]
+            if rest and rest[0]["bucket"] == "weak_unlocked":
+                return [rest[0], win] + rest[1:]   # remediate once, then a win
+        return scored
+
+
+planner_service = PlannerService()

@@ -216,7 +216,9 @@ def _build_roadmap_from_lessons(lessons: list[ContentItem], weeks_target: int, g
             })
         weeks.append({
             "id": f"week-{wi + 1}",
-            "title": f"Week {wi + 1:02d}: {chunk[0].topic or chunk[0].title}",
+            # Lesson TITLE, not topic: topic is a multi-sentence syllabus paragraph and week.title
+            # renders as a compact uppercase heading — a paragraph there swallows the card on mobile.
+            "title": f"Week {wi + 1:02d}: {chunk[0].title or chunk[0].topic}",
             "subtitle": f"{len(chunk)} lesson{'s' if len(chunk) > 1 else ''} to master",
             "status": "locked",
             "tasks": tasks,
