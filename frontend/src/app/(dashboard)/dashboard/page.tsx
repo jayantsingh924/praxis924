@@ -43,6 +43,7 @@ import { extractError } from "../../../services/admin-service"
 import { AchievementGrid } from "../../../components/achievement-badge"
 import { timeAgo } from "../../../components/chat-avatar"
 import { InstallPromptBanner } from "../../../components/install-prompt-banner"
+import { LucyPresence } from "../../../components/lucy-presence"
 
 // Skeleton counts must match these, or the page reflows as it settles.
 const TECH_PREVIEW = 4
@@ -221,6 +222,10 @@ export default function DashboardPage() {
       {coreError && <ErrorNotice message={coreError} onRetry={() => setCoreReload((k) => k + 1)} />}
 
       <InstallPromptBanner />
+
+      {/* Lucy's home — her persistent, evolving presence. Ambient (no push):
+          honest "warming up" today, guidance once Mentor OS has a plan. */}
+      <LucyPresence surface="dashboard" />
 
       {/* Primary action — the one thing this page wants you to do */}
       <section
