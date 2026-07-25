@@ -5,8 +5,15 @@
 > performance, rollback, documentation — see the CHANGELOG and commit history around that date).
 > **Further work is evolution only — no architecture redesign without a demonstrated limitation.**
 > Every future curriculum (React, .NET, Laravel, Spring, Django, …) *uses* Mentor OS; it does not
-> redesign it (see the [onboarding runbook](../../ops/mentor-os-curriculum-onboarding.md)). Next
-> focus: beta shipping, real learners, and evolving **Lucy Experience** from real usage — not specs.
+> redesign it (see the [onboarding runbook](../../ops/mentor-os-curriculum-onboarding.md)).
+>
+> **⚠️ Scope of "complete" — read precisely.** This closes the **engine + reference
+> implementation** (this doc's scope: skill graph, mastery, diagnosis, planner, events, Lucy's
+> presence/delivery layer). It does **not** mean the Praxis924 *AI Mentor experience* is done —
+> that's the whole next chapter (Journey View, weekly/monthly reviews, interview readiness,
+> push/email, mobile, richer Lucy phrasing — see "Deferred" below, all product/UX work that
+> *builds on* this closed engine). Next focus: beta shipping, real learners, and evolving
+> **Lucy Experience** from real usage — not specs.
 
 **Status:** v1.0 COMPLETE — reference implementation live (dev DB, `Building REST APIs with FastAPI`) ·
 **ADRs:** [0018](../../decisions/0018-mentor-os-skill-graph-schema.md) (skill graph + Amendment 1: canonical
