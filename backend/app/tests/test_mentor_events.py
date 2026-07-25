@@ -8,11 +8,13 @@ import re
 import uuid
 from datetime import datetime, timezone
 
-from app.models.content import Technology, Domain, Framework
+from app.models.content import Technology, Domain, Framework, ContentItem
 from app.models.learner_state import LearnerSkillState
 from app.models.learner_event import LearnerEvent
 from app.models.user import User, ExperienceLevel
 from app.repositories.skill_repository import skill_repository as skills
+from app.repositories.mastery_repository import mastery_repository as mastery
+from app.repositories.progress_repository import progress_repository as progress
 from app.services import mentor_events as me
 from app.services import planner_service as pl
 from app.services import mastery_service as ms
@@ -88,3 +90,21 @@ def test_planner_silent_when_plan_empty(db_session):
     plan = pl.planner_service.get_or_build_plan(db_session, user.id, NOW)
     assert plan.items == []
     assert me.mentor_events.recent(db_session, user.id) == []   # dormant — no event
+
+
+def test_mastery_milestone_emitted_on_crossing(db_session):
+    fw = _framework(db_session); user = _learner(db_session)
+    sk = skills.create_skill_node(db_session, framework_id=fw.id, name="DI", slug="di")
+    # A passed coding challenge jumps p_known 0.25 -> ~0.88, crossing the 0.8 milestone.
+    mastery.apply_attempt_evidence(db_session, user_id=user.id, skill_id=sk.id, correct=True, at=NOW, is_challenge=True)
+    events = me.mentor_events.recent(db_session, user.id, event_type=me.MASTERY_MILESTONE)
+    assert len(events) == 1 and events[0].mode == "contextual"
+
+
+def test_lesson_completed_emitted(db_session):
+    fw = _framework(db_session); user = _learner(db_session)
+    lesson = ContentItem(framework_id=fw.id, title="L", slug=f"l-{_sfx()}")
+    db_session.add(lesson); db_session.commit(); db_session.refresh(lesson)
+    progress.set_lesson_complete(db_session, user.id, lesson.id, completed=True)
+    events = me.mentor_events.recent(db_session, user.id, event_type=me.LESSON_COMPLETED)
+    assert len(events) == 1 and events[0].mode == "contextual"

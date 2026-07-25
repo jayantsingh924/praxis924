@@ -41,6 +41,15 @@ class ProgressRepository:
         # Auto-schedule the first spaced-repetition review when completing a lesson.
         if completed:
             self._ensure_review_schedule(db, user_id, lesson_id, reset=False)
+            # Mentor OS emits a contextual event — the learner just finished a lesson. Best-effort.
+            try:
+                from app.services import mentor_events
+                mentor_events.mentor_events.emit(
+                    db, user_id=user_id, event_type=mentor_events.LESSON_COMPLETED,
+                    mode=mentor_events.CONTEXTUAL, lesson_id=lesson_id, payload={},
+                )
+            except Exception:  # noqa: BLE001 - completion is the source of truth
+                db.rollback()
         return row
 
     def _ensure_review_schedule(self, db: Session, user_id: UUID, lesson_id: UUID, reset: bool = False):

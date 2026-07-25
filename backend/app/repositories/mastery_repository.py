@@ -22,10 +22,12 @@ from app.models.progress import ExerciseAttempt
 from app.models.content import Exercise
 from app.services import mastery_service as ms
 from app.services import assertion_service as asrt
+from app.services import mentor_events
 
 # The mastery POLICY identity (which params apply to which item type). Distinct from the
 # algorithm identity (mastery_service.ENGINE_VERSION). Bump ⇒ recompute-by-replay (D11).
 MASTERY_RULE_VERSION = "mastery-policy-v1"
+MILESTONE_P_KNOWN = 0.8   # crossing this from below emits a mastery_milestone event
 
 
 @dataclass(frozen=True)
@@ -148,6 +150,18 @@ class MasteryRepository:
         state.rule_version = MASTERY_RULE_VERSION
         db.commit()
         db.refresh(state)
+
+        # Mentor OS emits a milestone event when p_known first crosses the mastery threshold —
+        # contextual (the learner just achieved something). Best-effort; never break the write.
+        if prior_p < MILESTONE_P_KNOWN <= state.p_known:
+            try:
+                mentor_events.mentor_events.emit(
+                    db, user_id=user_id, event_type=mentor_events.MASTERY_MILESTONE,
+                    mode=mentor_events.CONTEXTUAL, skill_id=skill_id,
+                    payload={"p_known": state.p_known}, engine_version=ms.ENGINE_VERSION,
+                )
+            except Exception:  # noqa: BLE001 - a milestone is a nicety; the write is the source of truth
+                db.rollback()
         return state
 
     def _observations_for(self, db: Session, user_id: UUID, skill_id: UUID) -> List[Observation]:
