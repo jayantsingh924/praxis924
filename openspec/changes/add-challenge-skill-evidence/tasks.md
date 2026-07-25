@@ -32,6 +32,31 @@
 > - **Commit 3 — Mentor integration, backfill, tests, close-out:** §5 + §6 + §7 + §8 + §9.
 >
 > Do not squash across these boundaries.
+>
+> ---
+>
+> **Handoff contract (owner, 2026-07-26).** The architecture discussion behind this change is
+> **closed**. Implement it exactly as specified:
+> - **Do not reopen design decisions** unless implementation exposes a *real* limitation — the
+>   repo's standing rule (`project-plan.md` §6: "no architecture redesign without a demonstrated
+>   limitation"). If one appears, stop and report it; do not design around it silently.
+> - **Do not expand scope.** The non-goals in `proposal.md` are binding: no Practice UI, no Topic
+>   Practice, no Interview Mode, no leaderboard/contests/XP, no deterministic judge, no richer
+>   per-signal evidence, no variant generation.
+> - **Do not redesign** the skill-attribution approach (D2), the evidence-emission point (D4), or
+>   the assertion wiring (D5) — each has its alternatives and rationale recorded in `design.md`.
+>
+> **Report back when implementation is complete** (the work is not finished without this):
+> 1. Every file changed, grouped by the three commits.
+> 2. Migration details — what the Alembic revision does, and the result of running it.
+> 3. Test results, including the new evidence-path tests (§6) and confirmation of §9.4 (zero
+>    regression in quiz evidence).
+> 4. Task completion status against this file.
+> 5. **Any deviation from the approved spec**, with the reason — a silent deviation is worse than
+>    a flagged one.
+> 6. **Any limitation discovered** during implementation, especially anything that invalidates a
+>    `design.md` decision.
+> 7. Attribution coverage from §7.3, and an explicit production-readiness recommendation.
 
 ## 1. Schema
 
