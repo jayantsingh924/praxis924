@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-07-25
+**Last reconciled:** 2026-07-26
 
 ---
 
@@ -230,8 +230,16 @@ ONLY — curriculum, canonical model, admin hierarchy untouched.
   scenarios × full journey) — **14/14 green**. Found + fixed 3 more learner-visible defects
   (caught-up dashboard card was unreachable; caught-up progress collapsed to platform %; empty
   paths shown as unlocked). Report: [`product/lx-walkthrough-verification.md`](product/lx-walkthrough-verification.md).
+- [~] **Learner Architecture — production completion** (owner-directed 2026-07-26, priority OVER
+  React P3): ship the post-V1 fixes (flat learner endpoint removed, full search ancestry chain,
+  learner library hides zero-published technologies), then run the **prod hierarchy re-parent**
+  (`app.scripts.reparent_fastapi_webdev`, verified backup first) + before/after learner-data
+  invariance proof + full prod walkthrough. Dev DB migrated + cleaned (python-2, e2e-* purged)
+  2026-07-26; prod data migration pending SSH access for the backup.
 - [ ] **React P3 release** (CCSS sync → publish → production verification) — GATED on CI green +
-  a verified prod backup (production-safety operation; not run autonomously).
+  a verified prod backup (production-safety operation; not run autonomously). **Sequenced AFTER
+  the learner-architecture production completion above (owner decision 2026-07-26)** — same for
+  React P4 / Next.js and all future curricula, which then inherit the correct hierarchy for free.
 - **Subsumes:** Gate 0 Phase 3.4 (learner domain browse). **Does not touch:** hierarchy placement
   fixes ([`plans/hierarchy-canonical-migration-plan.md`](plans/hierarchy-canonical-migration-plan.md)),
   Mentor OS recommendations (frozen).
@@ -498,7 +506,7 @@ retention purge, no checkpointer (deliberately, to avoid a 4th uncovered store o
 
 ## 6. Mentor OS (Learner Intelligence & Mentor Engine) · ✅ v1 COMPLETE & CLOSED
 
-*(Last reconciled 2026-07-25.)* **Mentor OS v1 — the engine + reference implementation — is
+*(Last reconciled 2026-07-26.)* **Mentor OS v1 — the engine + reference implementation — is
 officially complete and closed** (product-owner-declared, after a dedicated final audit: dead
 code, security, performance, rollback, documentation). Shipped: skill graph as a **two-level
 canonical/framework model** (ADR 0018 + Amendment 1) → mastery engine (ADR 0019) → deterministic
@@ -523,6 +531,43 @@ This closes the *engine*, not the Praxis924 AI Mentor *experience* — see §7 b
 **Not yet built (Phase B+, not started, tracked in the dashboard):** proactive push producers +
 `PROACTIVE_ENABLED` flag-ON, Spec 6 Justification Object, Spec 8 Measurement, Spec 9 Lucy chat
 tools. None of these block calling v1 complete — they were never in its scope.
+
+### 6.1 Approved, queued — `add-challenge-skill-evidence` (next infrastructure change)
+
+- [ ] **Wire coding-challenge outcomes into the evidence pipeline** — owner-approved 2026-07-26,
+  **implementation starts after LX sign-off** (Gate LX stays Priority #1; this must not silently
+  reorder it). Change: [`openspec/changes/add-challenge-skill-evidence/`](../openspec/changes/add-challenge-skill-evidence/)
+  (proposal + design + 2 delta specs + tasks; `openspec validate --strict` green).
+
+**This is infrastructure debt removal, not Practice Engine feature work** — the distinction is
+load-bearing. It ships **no new product surface** (no Topic Practice page, no Interview Mode, no
+contests/leaderboard/XP, no deterministic judge). It connects three pieces that were built for
+each other and never joined:
+
+- `mastery_service.CHALLENGE_PARAMS` (`p_g=0.05`) — defined, referenced **only by tests**.
+- `mastery_repository.apply_attempt_evidence(is_challenge=…)` — accepts the flag, never `True`
+  in production (the sole production caller is the quiz path, hard-coded `False`).
+- `assertion_service.classify(has_non_mcq_evidence=…)` — **no production caller ever passes
+  `True`**, so INV-17 caps *every* learner on *every* skill at the **Firm** rung permanently and
+  every assertion is emitted `provisional=True`.
+
+The demonstrated limitation §6 requires for further work is therefore already on the page: the
+Mastery rung is unreachable by construction today. Blocker is attribution — `lesson_challenges`
+has no link to `skill_nodes`, only free-text LLM `topics`.
+
+- **Scope:** nullable `lesson_challenges.skill_id` (derived from the lesson's *modal assessed
+  exercise skill* — `content_item_skills` has no primary/weight column, so the assessed edge is
+  the only honest source) + `learner_skill_state.non_mcq_attempts` + evidence emission on a
+  passing Submit only + mentor may recommend a published, already-generated challenge.
+- **Two Alembic ALTERs** (not new tables) — CD pre-flight stamp check applies.
+- **Ships behind a coverage gate:** attribution coverage is measured before completion; **< 60%
+  ⇒ pause and escalate**, because the wire can be technically correct and still deliver ~zero
+  learner impact while curriculum skill-tagging covers one framework's five lessons.
+- **Deliberately NOT fixed here:** `challenge_attempts` still cascade-delete when an admin
+  regenerates a lesson's challenge list (ADR 0010-class defect). Deriving attribution makes
+  regeneration preserve the *skill link*, which must not be misread as making regeneration safe.
+- **Also adds this subsystem's first direct tests** — challenges/`code_runner` have **zero**
+  today.
 
 ---
 

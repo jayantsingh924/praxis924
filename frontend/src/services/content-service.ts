@@ -5,7 +5,6 @@
 import { apiClient } from "./api-client"
 import type {
   Technology,
-  Framework,
   ContentSummary,
   LessonSection,
   Exercise,
@@ -189,8 +188,8 @@ export const contentService = {
     apiClient.get(`/content/frameworks/${fwId}/resolve`).then((r) => r.data),
   listTechnologies: (): Promise<Technology[]> =>
     apiClient.get("/content/technologies").then((r) => r.data),
-  listFrameworks: (techSlug: string): Promise<Framework[]> =>
-    apiClient.get(`/content/technologies/${techSlug}/frameworks`).then((r) => r.data),
+  // listFrameworks (flat tech-wide list, /technologies/{slug}/frameworks) is REMOVED —
+  // it skipped the Domain tier; Browse/Search/Resume all read the projection endpoints.
   listLessons: (fwId: string): Promise<ContentSummary[]> =>
     apiClient.get(`/content/frameworks/${fwId}/items`).then((r) => r.data),
   getLesson: (lessonId: string): Promise<LearnerLesson> =>
