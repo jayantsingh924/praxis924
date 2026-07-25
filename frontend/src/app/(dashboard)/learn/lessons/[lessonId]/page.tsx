@@ -25,10 +25,10 @@ import {
   Sparkles,
   BadgeCheck,
 } from "lucide-react"
-import { contentService, LearnerLesson, LAST_LESSON_KEY } from "../../../../../services/content-service"
+import { contentService, LearnerLesson } from "../../../../../services/content-service"
 import { SECTION_LABELS, extractError, Citation, ContentSummary } from "../../../../../services/admin-service"
 import { Markdown } from "../../../../../components/markdown"
-import { LessonChapters, sortChapters } from "../../../../../components/lesson-chapters"
+import { LessonChapters } from "../../../../../components/lesson-chapters"
 import { InstagramShare } from "../../../../../components/instagram-share"
 import { LessonEngagementBar } from "../../../../../components/lesson-engagement-bar"
 import { LessonNotes } from "../../../../../components/lesson-notes"
@@ -158,6 +158,7 @@ export default function LessonViewerPage() {
   // here instead of duplicating the same listLessons request itself).
   const [siblingChapters, setSiblingChapters] = useState<ContentSummary[]>([])
   const [siblingLoading, setSiblingLoading] = useState(true)
+  const [neighbors, setNeighbors] = useState<{ prev: { id: string; title: string } | null; next: { id: string; title: string } | null }>({ prev: null, next: null })
 
   // Chapter nav (docs-style table of contents). Persistent rail on desktop; drawer on mobile.
   const [showChapters, setShowChapters] = useState(true)
@@ -211,7 +212,6 @@ export default function LessonViewerPage() {
   useEffect(() => {
     if (!lesson) return
     try {
-      localStorage.setItem(LAST_LESSON_KEY, JSON.stringify({ id: lesson.id, title: lesson.title }))
     } catch {
       /* ignore */
     }
@@ -252,13 +252,19 @@ export default function LessonViewerPage() {
     if (!lesson) return
     let active = true
     setSiblingLoading(true)
+    // Server-ordered path lessons + SERVER-computed neighbors (ADR 0021): the client no
+    // longer sorts or index-derives navigation.
     contentService
-      .listLessons(lesson.framework_id)
-      .then((data) => { if (active) setSiblingChapters(sortChapters(data)) })
+      .getLessonContext(lessonId)
+      .then((ctx) => {
+        if (!active) return
+        setSiblingChapters(ctx.lessons as unknown as ContentSummary[])
+        setNeighbors({ prev: ctx.prev, next: ctx.next })
+      })
       .catch(() => {})
       .finally(() => { if (active) setSiblingLoading(false) })
     return () => { active = false }
-  }, [lesson?.framework_id])
+  }, [lesson?.framework_id, lessonId])
 
   const glossaryHighlights = useMemo(
     () => (lesson ? computeGlossaryHighlights(lesson.glossary, lesson.sections) : {}),
@@ -266,10 +272,8 @@ export default function LessonViewerPage() {
   )
   const readMinutes = useMemo(() => (lesson ? estimateReadMinutes(lesson) : 0), [lesson])
 
-  const chapterIndex = siblingChapters.findIndex((c) => c.id === lessonId)
-  const prevChapter = chapterIndex > 0 ? siblingChapters[chapterIndex - 1] : null
-  const nextChapter = chapterIndex >= 0 && chapterIndex < siblingChapters.length - 1
-    ? siblingChapters[chapterIndex + 1] : null
+  const prevChapter = neighbors.prev
+  const nextChapter = neighbors.next
 
   if (loading) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
   if (!lesson) return <p className="text-red-400 text-sm">{error || "Lesson not found"}</p>

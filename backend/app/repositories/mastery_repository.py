@@ -10,6 +10,7 @@ attempts (INV-B) — both use the same pure `mastery_service` primitives, so `re
 (a fold over the stored stream) reproduces the incrementally-written row. Replay is the
 canonical recovery path; the incremental write is the fast path.
 """
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -22,10 +23,14 @@ from app.models.progress import ExerciseAttempt
 from app.models.content import Exercise
 from app.services import mastery_service as ms
 from app.services import assertion_service as asrt
+from app.services import mentor_events
+
+logger = logging.getLogger("Praxis924.Mentor")
 
 # The mastery POLICY identity (which params apply to which item type). Distinct from the
 # algorithm identity (mastery_service.ENGINE_VERSION). Bump ⇒ recompute-by-replay (D11).
 MASTERY_RULE_VERSION = "mastery-policy-v1"
+MILESTONE_P_KNOWN = 0.8   # crossing this from below emits a mastery_milestone event
 
 
 @dataclass(frozen=True)
@@ -148,6 +153,19 @@ class MasteryRepository:
         state.rule_version = MASTERY_RULE_VERSION
         db.commit()
         db.refresh(state)
+
+        # Mentor OS emits a milestone event when p_known first crosses the mastery threshold —
+        # contextual (the learner just achieved something). Best-effort; never break the write.
+        if prior_p < MILESTONE_P_KNOWN <= state.p_known:
+            try:
+                mentor_events.mentor_events.emit(
+                    db, user_id=user_id, event_type=mentor_events.MASTERY_MILESTONE,
+                    mode=mentor_events.CONTEXTUAL, skill_id=skill_id,
+                    payload={"p_known": state.p_known}, engine_version=ms.ENGINE_VERSION,
+                )
+            except Exception:  # noqa: BLE001 - a milestone is a nicety; the write is the source of truth
+                logger.exception("mastery_milestone emit failed for user=%s skill=%s", user_id, skill_id)
+                db.rollback()
         return state
 
     def _observations_for(self, db: Session, user_id: UUID, skill_id: UUID) -> List[Observation]:
@@ -176,6 +194,38 @@ class MasteryRepository:
         """Recompute the projection from the stored attempt stream (INV-B verification / D49
         recovery). Returns the computed values; does not persist."""
         return _fold(self._observations_for(db, user_id, skill_id))
+
+    def rebuild_and_persist(self, db: Session, user_id: UUID, skill_id: UUID) -> int:
+        """Replay the immutable attempt stream and OVERWRITE the projection row — the canonical
+        recovery/backfill path (INV-B / D49). Returns attempts replayed (0 ⇒ no row written).
+
+        Idempotent: recomputing from the same immutable attempts always yields the same row, so
+        re-running is a no-op. Deliberately does NOT go through `apply_attempt_evidence`, so replay
+        does not re-emit milestone events — state is reconstructed, the event timeline is not
+        fabricated. Writes `p_known` here, inside the single-writer module (INV-A holds)."""
+        obs = self._observations_for(db, user_id, skill_id)
+        if not obs:
+            return 0
+        proj = _fold(obs)
+        state = (
+            db.query(LearnerSkillState)
+            .filter(LearnerSkillState.user_id == user_id, LearnerSkillState.skill_id == skill_id)
+            .first()
+        )
+        if state is None:
+            state = LearnerSkillState(user_id=user_id, skill_id=skill_id)
+            db.add(state)
+        state.p_known = proj.p_known                                     # single-writer module
+        state.half_life_days = proj.half_life_days
+        state.last_practiced_at = proj.last_practiced_at
+        state.attempts = proj.attempts
+        state.first_try_correct = proj.first_try_correct
+        state.distinct_items = proj.distinct_items
+        state.engine_version = ms.ENGINE_VERSION
+        state.rule_version = MASTERY_RULE_VERSION
+        db.commit()
+        db.refresh(state)
+        return len(obs)
 
 
 mastery_repository = MasteryRepository()

@@ -11,25 +11,18 @@ import {
   Trophy, ArrowRight,
 } from "lucide-react"
 import { progressService, ProgressSummary, Achievement } from "../../../services/progress-service"
+import { learnerService, LearnerState } from "../../../services/learner-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { GuestWall } from "../../../components/guest-wall"
 import { AchievementGrid } from "../../../components/achievement-badge"
 
-const LEVEL_TITLES = ["Novice", "Explorer", "Apprentice", "Practitioner", "Specialist", "Expert", "Master", "Grandmaster"]
-const XP_PER_LEVEL = 300
-
-function levelInfo(xp: number) {
-  const level = Math.floor(xp / XP_PER_LEVEL) + 1
-  const inLevel = xp % XP_PER_LEVEL
-  const title = LEVEL_TITLES[Math.min(level - 1, LEVEL_TITLES.length - 1)]
-  return { level, inLevel, pct: Math.round((inLevel / XP_PER_LEVEL) * 100), title }
-}
 
 export default function ProgressPage() {
   const router = useRouter()
   const user = useAuthStore((s) => s.user)
   const token = useAuthStore((s) => s.token)
   const [summary, setSummary] = useState<ProgressSummary | null>(null)
+  const [lstate, setLstate] = useState<LearnerState | null>(null)
   const [achievements, setAchievements] = useState<Achievement[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -48,10 +41,11 @@ export default function ProgressPage() {
       setLoading(false)
       return
     }
-    Promise.all([progressService.summary(), progressService.getAchievements()])
-      .then(([s, a]) => {
+    Promise.all([progressService.summary(), progressService.getAchievements(), learnerService.getState()])
+      .then(([s, a, ls]) => {
         setSummary(s)
         setAchievements(a)
+        setLstate(ls)
       })
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -85,9 +79,15 @@ export default function ProgressPage() {
   const s = summary
   const noActivity = s.lessons_completed === 0 && s.exercises_attempted === 0
 
-  // Derived XP / level (purely from real activity).
-  const xp = s.lessons_completed * 100 + s.exercises_correct * 25
-  const lvl = levelInfo(xp)
+  // SERVER-owned XP/level (ADR 0021) — the client renders, never computes.
+  const xp = lstate?.xp.xp ?? 0
+  const lvl = {
+    level: lstate?.xp.level ?? 1,
+    title: lstate?.xp.title ?? "Newcomer",
+    inLevel: lstate?.xp.in_level ?? 0,
+    pct: lstate?.xp.level_pct ?? 0,
+  }
+  const XP_PER_LEVEL = lstate ? lstate.xp.next_level_at - (lstate.xp.xp - lstate.xp.in_level) : 300
   const firstName = (user?.full_name || "").split(" ")[0] || "Learner"
 
   // Motivational line
@@ -212,7 +212,13 @@ export default function ProgressPage() {
 
       {/* Continue CTA */}
       {!noActivity && s.completion_pct < 100 && (
-        <button onClick={() => router.push("/roadmap")}
+        <button onClick={async () => {
+          // Canonical Resume decides where "Keep learning" goes (ADR 0021); /learn as fallback.
+          try {
+            const r = await learnerService.getResume()
+            router.push(r.current_lesson ? `/learn/lessons/${r.current_lesson.lesson.id}` : "/learn")
+          } catch { router.push("/learn") }
+        }}
           className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary text-[#04261b] font-bold px-6 py-3 rounded-xl shadow-[0_4px_16px_rgba(16,224,160,0.3)] hover:opacity-90 active:scale-95 transition-all">
           Keep learning <ArrowRight className="w-4 h-4" />
         </button>

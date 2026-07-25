@@ -17,9 +17,79 @@ export interface GlossaryEntry {
   definition: string
 }
 
-/** localStorage key for the last lesson opened — powers the "Continue" shortcut
- * on the Library home page. Just a `{id, title}` pointer, not real progress data. */
-export const LAST_LESSON_KEY = "learn.lastLesson"
+// ---- Learner Projection (frozen contract, learner-projection.md §1): the server projects the
+// canonical hierarchy; these types render it verbatim — the client never groups. ----
+export interface ProjPathSummary {
+  id: string
+  slug: string
+  name: string
+  description: string
+  learning_outcome: string
+  learning_level: string | null
+  lesson_count: number
+  completed_count: number
+  pct: number
+}
+export interface ProjDomainNode {
+  slug: string
+  name: string
+  kind: string | null
+  icon: string | null
+  children: ProjDomainNode[]
+  paths: ProjPathSummary[]
+  lesson_count: number
+}
+export interface Crumb {
+  level?: string
+  slug: string
+  name: string
+}
+export interface ProjDomainTree {
+  technology: { slug: string; name: string; icon: string | null }
+  domains: ProjDomainNode[]
+  breadcrumb: Crumb[]
+}
+export interface ProjDomain {
+  slug: string
+  name: string
+  kind: string | null
+  is_leaf: boolean
+  children: ProjDomainNode[]
+  paths: ProjPathSummary[]
+  breadcrumb: Crumb[]
+}
+export interface ProjLessonRef {
+  id: string
+  slug: string
+  title: string
+  level: string
+  order_index: number
+  completed: boolean
+}
+export interface ProjPath extends ProjPathSummary {
+  lessons: ProjLessonRef[]
+  breadcrumb: Crumb[]
+}
+export interface LessonContext {
+  ancestry: {
+    technology: Crumb | null
+    domain: Crumb | null
+    framework: Crumb | null
+    path: Crumb | null
+    lesson: { slug: string; name: string; id: string }
+  }
+  lessons: { id: string; slug: string; title: string; completed: boolean }[]
+  prev: { id: string; slug: string; title: string; completed: boolean } | null
+  next: { id: string; slug: string; title: string; completed: boolean } | null
+}
+export interface SearchResult extends ContentSummary {
+  breadcrumb: Crumb[]
+}
+export interface ResolvedFramework {
+  tech_slug: string
+  domain_path: string
+  path_slug: string
+}
 
 export interface LearnerLesson extends ContentSummary {
   sections: LessonSection[]
@@ -104,14 +174,23 @@ export interface InterviewTurn {
 }
 
 export const contentService = {
-  search: (q: string): Promise<ContentSummary[]> =>
+  search: (q: string): Promise<SearchResult[]> =>
     apiClient.get("/content/search", { params: { q } }).then((r) => r.data),
+  // Learner Projection (canonical hierarchy, server-projected)
+  getDomainTree: (techSlug: string): Promise<ProjDomainTree> =>
+    apiClient.get(`/content/technologies/${techSlug}/domains`).then((r) => r.data),
+  getDomain: (techSlug: string, domainPath: string): Promise<ProjDomain> =>
+    apiClient.get(`/content/domains/${techSlug}/${domainPath}`).then((r) => r.data),
+  getPath: (techSlug: string, fullPath: string): Promise<ProjPath> =>
+    apiClient.get(`/content/paths/${techSlug}/${fullPath}`).then((r) => r.data),
+  getLessonContext: (lessonId: string): Promise<LessonContext> =>
+    apiClient.get(`/content/lessons/${lessonId}/context`).then((r) => r.data),
+  resolveFramework: (fwId: string): Promise<ResolvedFramework> =>
+    apiClient.get(`/content/frameworks/${fwId}/resolve`).then((r) => r.data),
   listTechnologies: (): Promise<Technology[]> =>
     apiClient.get("/content/technologies").then((r) => r.data),
   listFrameworks: (techSlug: string): Promise<Framework[]> =>
     apiClient.get(`/content/technologies/${techSlug}/frameworks`).then((r) => r.data),
-  getFramework: (fwId: string): Promise<Framework> =>
-    apiClient.get(`/content/frameworks/${fwId}`).then((r) => r.data),
   listLessons: (fwId: string): Promise<ContentSummary[]> =>
     apiClient.get(`/content/frameworks/${fwId}/items`).then((r) => r.data),
   getLesson: (lessonId: string): Promise<LearnerLesson> =>

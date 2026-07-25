@@ -1,0 +1,326 @@
+# Praxis924 — the Learning State Model service (ADR 0021, LSM v1).
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+#
+# THE ONLY place learner state is computed (ADR 0021 §3): Track, Position, the canonical Resume
+# object, scoped Progress rollups, server XP, streak, daily goal, Unlocks and Recommendations are
+# all pure functions of stored activity — derive, don't cache. No page, component or feature
+# endpoint may re-derive any of these; clients render projections of this state.
+#
+# Slice-1 note (frozen ADR, no schema change): Track's structured form
+# {technology, domain_path, framework} arrives with the Onboarding surface migration; until then
+# the legacy technology-slug `User.learning_track` is read and the deeper levels come from the
+# learner's actual Position ancestry.
+
+from datetime import date, datetime, timezone
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
+from app.models.progress import LessonProgress, ReviewSchedule
+from app.models.activity import LessonTimeSpent
+
+# ---- versioned server constants (ADR 0021: a client computing XP is a defect) ----
+LSM_VERSION = 1
+XP_PER_LESSON = 100
+XP_PER_CORRECT = 25
+XP_PER_LEVEL = 300
+LEVEL_TITLES = ["Newcomer", "Explorer", "Learner", "Practitioner", "Builder", "Achiever", "Expert", "Master"]
+
+RESUME_REASONS = ("continue_lesson", "next_in_path", "next_path", "review_due", "track_start", "all_caught_up")
+
+
+# ---- ancestry: THE resolver (shared vocabulary with the Learner Projection) ----
+
+def ancestry(db: Session, lesson: ContentItem) -> dict:
+    """lesson -> {technology, domain, framework(path-level parent naming per canonical model), path, lesson}
+    as {slug, name} nodes. Storage note: canonical Framework(library) = leaf Domain row; canonical
+    Learning Path = schema Framework row (canonical-product-decisions §3)."""
+    path = db.query(Framework).filter(Framework.id == lesson.framework_id).first()
+    leaf = db.query(Domain).filter(Domain.id == path.domain_id).first() if path else None
+    tech = db.query(Technology).filter(Technology.id == leaf.technology_id).first() if leaf else None
+    parent = (db.query(Domain).filter(Domain.id == leaf.parent_domain_id).first()
+              if leaf is not None and leaf.parent_domain_id else None)
+    node = lambda x: {"slug": x.slug, "name": x.name} if x else None  # noqa: E731
+    return {
+        "technology": node(tech),
+        "domain": node(parent) or node(leaf),   # specialization branch when nested, else the leaf itself
+        "framework": node(leaf),                # canonical framework/library (leaf domain)
+        "path": node(path),
+        "lesson": {"slug": lesson.slug, "name": lesson.title, "id": str(lesson.id)},
+    }
+
+
+# ---- internals ----
+
+def _published(db, fw_id):
+    return (db.query(ContentItem)
+            .filter(ContentItem.framework_id == fw_id,
+                    ContentItem.status == ContentStatus.published,
+                    ContentItem.deleted_at.is_(None))
+            .order_by(ContentItem.order_index).all())
+
+
+def _completed_ids(db, user_id) -> set:
+    rows = db.query(LessonProgress.lesson_id).filter(
+        LessonProgress.user_id == user_id, LessonProgress.completed.is_(True)).all()
+    return {r[0] for r in rows}
+
+
+def _latest_activity_lesson(db, user_id):
+    """The learner's most recently touched published lesson + when (opens beat completions on tie)."""
+    opened = (db.query(LessonTimeSpent)
+              .filter(LessonTimeSpent.user_id == user_id)
+              .order_by(LessonTimeSpent.last_heartbeat_at.desc()).first())
+    completed = (db.query(LessonProgress)
+                 .filter(LessonProgress.user_id == user_id, LessonProgress.completed_at.isnot(None))
+                 .order_by(LessonProgress.completed_at.desc()).first())
+    t_open = opened.last_heartbeat_at if opened else None
+    t_done = completed.completed_at if completed else None
+    lesson_id = None
+    if t_open and (not t_done or t_open >= t_done):
+        lesson_id = opened.lesson_id
+    elif completed:
+        lesson_id = completed.lesson_id
+    lesson = (db.query(ContentItem).filter(ContentItem.id == lesson_id,
+                                           ContentItem.deleted_at.is_(None)).first()
+              if lesson_id else None)
+    return lesson, t_open, t_done
+
+
+def _paths_in_leaf(db, leaf_id):
+    return (db.query(Framework)
+            .filter(Framework.domain_id == leaf_id, Framework.deleted_at.is_(None))
+            .order_by(Framework.order_index).all())
+
+
+def _pct(done: int, total: int) -> int:
+    return round(100 * done / total) if total else 0
+
+
+# ---- the state components (each a pure function) ----
+
+def resume(db: Session, user_id) -> dict:
+    """The CANONICAL Resume object (frozen shape, ADR 0021): every surface consumes THIS."""
+    last, t_open, t_done = _latest_activity_lesson(db, user_id)
+    completed = _completed_ids(db, user_id)
+    out = {"last_opened": None, "last_completed": None, "current_lesson": None,
+           "last_activity": None, "resume_reason": "track_start"}
+    if t_open:
+        opened = db.query(LessonTimeSpent).filter(
+            LessonTimeSpent.user_id == user_id).order_by(
+            LessonTimeSpent.last_heartbeat_at.desc()).first()
+        ol = db.query(ContentItem).filter(ContentItem.id == opened.lesson_id).first()
+        if ol:
+            out["last_opened"] = ancestry(db, ol)
+    if t_done:
+        lc = (db.query(LessonProgress).filter(LessonProgress.user_id == user_id,
+                                              LessonProgress.completed_at.isnot(None))
+              .order_by(LessonProgress.completed_at.desc()).first())
+        cl = db.query(ContentItem).filter(ContentItem.id == lc.lesson_id).first()
+        if cl:
+            out["last_completed"] = ancestry(db, cl)
+    times = [t for t in (t_open, t_done) if t]
+    out["last_activity"] = max(times).isoformat() if times else None
+    if not last:
+        return out  # brand new learner: track_start
+    # current lesson: the touched lesson if incomplete, else next incomplete in its path,
+    # else the next path in the same leaf (unlock rule), else review queue.
+    if last.id not in completed:
+        out["current_lesson"] = ancestry(db, last)
+        out["resume_reason"] = "continue_lesson"
+        return out
+    siblings = _published(db, last.framework_id)
+    nxt = next((s for s in siblings if s.id not in completed), None)
+    if nxt is not None:
+        out["current_lesson"] = ancestry(db, nxt)
+        out["resume_reason"] = "next_in_path"
+        return out
+    path = db.query(Framework).filter(Framework.id == last.framework_id).first()
+    for p in _paths_in_leaf(db, path.domain_id):
+        if p.order_index <= path.order_index:
+            continue
+        first = next((s for s in _published(db, p.id) if s.id not in completed), None)
+        if first is not None:
+            out["current_lesson"] = ancestry(db, first)
+            out["resume_reason"] = "next_path"
+            return out
+    due = (db.query(ReviewSchedule)
+           .filter(ReviewSchedule.user_id == user_id,
+                   ReviewSchedule.next_review_date <= date.today()).first())
+    if due:
+        rl = db.query(ContentItem).filter(ContentItem.id == due.lesson_id).first()
+        if rl:
+            out["current_lesson"] = ancestry(db, rl)
+            out["resume_reason"] = "review_due"
+            return out
+    # verification finding (scenario C): a learner who finished everything available must not
+    # read as a brand-new learner — terminal state, additive reason.
+    out["resume_reason"] = "all_caught_up"
+    return out
+
+
+def _first_published_in_technology(db, tech_slug) -> ContentItem | None:
+    """The first published lesson under a technology in canonical order (top domains by
+    order_index → paths → lessons, recursing into sub-domains). Used only as a SCOPE anchor
+    for a learner who has a track but no activity yet — never as a navigation position."""
+    tech = db.query(Technology).filter(Technology.slug == tech_slug,
+                                       Technology.deleted_at.is_(None)).first()
+    if tech is None:
+        return None
+
+    def walk(domain_id):
+        for p in (db.query(Framework).filter(Framework.domain_id == domain_id,
+                  Framework.deleted_at.is_(None)).order_by(Framework.order_index).all()):
+            ls = _published(db, p.id)
+            if ls:
+                return ls[0]
+        for child in (db.query(Domain).filter(Domain.parent_domain_id == domain_id,
+                      Domain.deleted_at.is_(None)).order_by(Domain.order_index).all()):
+            found = walk(child.id)
+            if found:
+                return found
+        return None
+
+    for top in (db.query(Domain).filter(Domain.technology_id == tech.id,
+                Domain.parent_domain_id.is_(None), Domain.deleted_at.is_(None))
+                .order_by(Domain.order_index).all()):
+        found = walk(top.id)
+        if found:
+            return found
+    return None
+
+
+def _scope_anchor(db, user, resume_obj: dict) -> ContentItem | None:
+    """THE lesson progress/unlocks hang their ancestry on. Distinct from the navigation Position
+    (which is legitimately empty for a caught-up learner) — a learner who has finished everything
+    must still see their TRACK-scoped progress, never a demotivating platform-global % (ADR 0021:
+    platform is never primary). Falls back: current → last completed → last opened → track's first
+    lesson."""
+    import uuid as _uuid
+    for key in ("current_lesson", "last_completed", "last_opened"):
+        node = resume_obj.get(key)
+        if node:
+            lesson = db.query(ContentItem).filter(
+                ContentItem.id == _uuid.UUID(node["lesson"]["id"]),
+                ContentItem.deleted_at.is_(None)).first()
+            if lesson is not None:
+                return lesson
+    if user.learning_track:
+        return _first_published_in_technology(db, user.learning_track)
+    return None
+
+
+def progress_scopes(db: Session, user_id, position_lesson: ContentItem | None) -> list:
+    """Scoped progress (ADR 0021: progress NEVER exists unscoped). Rollups along the learner's
+    position ancestry + the platform scope LAST (one more scope, never the primary)."""
+    completed = _completed_ids(db, user_id)
+    scopes = []
+    if position_lesson is not None:
+        path = db.query(Framework).filter(Framework.id == position_lesson.framework_id).first()
+        leaf = db.query(Domain).filter(Domain.id == path.domain_id).first()
+        tech = db.query(Technology).filter(Technology.id == leaf.technology_id).first()
+        path_lessons = _published(db, path.id)
+        done = sum(1 for l in path_lessons if l.id in completed)
+        scopes.append({"scope": "path", "slug": path.slug, "name": path.name,
+                       "completed": done, "total": len(path_lessons),
+                       "pct": _pct(done, len(path_lessons))})
+        fw_total = fw_done = 0
+        for p in _paths_in_leaf(db, leaf.id):
+            ls = _published(db, p.id)
+            fw_total += len(ls)
+            fw_done += sum(1 for l in ls if l.id in completed)
+        scopes.append({"scope": "framework", "slug": leaf.slug, "name": leaf.name,
+                       "completed": fw_done, "total": fw_total, "pct": _pct(fw_done, fw_total)})
+        t_total = t_done = 0
+        for d in db.query(Domain).filter(Domain.technology_id == tech.id,
+                                         Domain.deleted_at.is_(None)).all():
+            for p in _paths_in_leaf(db, d.id):
+                ls = _published(db, p.id)
+                t_total += len(ls)
+                t_done += sum(1 for l in ls if l.id in completed)
+        scopes.append({"scope": "technology", "slug": tech.slug, "name": tech.name,
+                       "completed": t_done, "total": t_total, "pct": _pct(t_done, t_total)})
+    total = (db.query(func.count(ContentItem.id))
+             .filter(ContentItem.status == ContentStatus.published,
+                     ContentItem.deleted_at.is_(None)).scalar() or 0)
+    scopes.append({"scope": "platform", "slug": None, "name": "All curriculum",
+                   "completed": len(completed), "total": total, "pct": _pct(len(completed), total)})
+    return scopes
+
+
+def xp(db: Session, user_id) -> dict:
+    """Server XP (versioned formula; parity with the retired client numbers so nothing jumps)."""
+    from app.models.progress import ExerciseAttempt
+    lessons = len(_completed_ids(db, user_id))
+    correct = (db.query(func.count(ExerciseAttempt.id))
+               .filter(ExerciseAttempt.user_id == user_id,
+                       ExerciseAttempt.is_correct.is_(True)).scalar() or 0)
+    points = lessons * XP_PER_LESSON + correct * XP_PER_CORRECT
+    level = points // XP_PER_LEVEL + 1
+    title = LEVEL_TITLES[min(level - 1, len(LEVEL_TITLES) - 1)]
+    return {"xp": points, "level": level, "title": title,
+            "next_level_at": level * XP_PER_LEVEL,
+            "in_level": points % XP_PER_LEVEL,
+            "level_pct": round(100 * (points % XP_PER_LEVEL) / XP_PER_LEVEL),
+            "formula_version": LSM_VERSION}
+
+
+def unlocks(db: Session, user_id, position_lesson: ContentItem | None) -> list:
+    """Path unlocks in the learner's current leaf: completed_path -> unlock next path. The UI
+    renders `unlocked` — it never calculates a lock (ADR 0021)."""
+    if position_lesson is None:
+        return []
+    completed = _completed_ids(db, user_id)
+    path = db.query(Framework).filter(Framework.id == position_lesson.framework_id).first()
+    out, prev_complete = [], True
+    for p in _paths_in_leaf(db, path.domain_id):
+        ls = _published(db, p.id)
+        if not ls:
+            continue   # published-pruned (same invariant as the projection): an empty path is
+                       # not a real destination, so it never appears as an unlocked next step.
+        done = sum(1 for l in ls if l.id in completed)
+        complete = done == len(ls)
+        out.append({"path": p.slug, "name": p.name, "unlocked": prev_complete,
+                    "completed": complete})
+        prev_complete = complete
+    return out
+
+
+def recommendations(db: Session, user_id, resume_obj: dict) -> list:
+    """v1 (ADR 0021): Learning State -> Recommendation service -> cards. Continue-Position first,
+    then due reviews. Mentor OS feeds this slot later; nothing bypasses it."""
+    cards = []
+    if resume_obj.get("current_lesson"):
+        cards.append({"kind": "continue", "reason": resume_obj["resume_reason"],
+                      "target": resume_obj["current_lesson"]})
+    due = (db.query(func.count(ReviewSchedule.id))
+           .filter(ReviewSchedule.user_id == user_id,
+                   ReviewSchedule.next_review_date <= date.today()).scalar() or 0)
+    if due:
+        cards.append({"kind": "review", "reason": "review_due", "count": due})
+    return cards
+
+
+def state(db: Session, user) -> dict:
+    """GET /learner/state — the one composite. Everything above, computed once, coherently."""
+    r = resume(db, user.id)
+    # Navigation Position = where the learner would continue (empty when caught up). The SCOPE
+    # anchor is separate: progress/unlocks stay track-scoped even for a caught-up learner.
+    anchor = _scope_anchor(db, user, r)
+    from app.repositories.progress_repository import progress_repository
+    summary = progress_repository.summary(db, user.id)  # streak/accuracy/active_days (already server)
+    return {
+        "version": LSM_VERSION,
+        "track": {"technology": user.learning_track,  # legacy slug; structured track ships with Onboarding
+                  "position": r.get("current_lesson")},
+        "resume": r,
+        "progress": progress_scopes(db, user.id, anchor),
+        "xp": xp(db, user.id),
+        "streak": {"days": summary.get("streak_days", 0),
+                   "active_days": summary.get("active_days", 0)},
+        "accuracy_pct": summary.get("accuracy_pct", 0),
+        "unlocks": unlocks(db, user.id, anchor),
+        "recommendations": recommendations(db, user.id, r),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }

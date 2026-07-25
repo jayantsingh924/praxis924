@@ -8,15 +8,20 @@ D4/D26) — NOT learner state. It is content-catalog data: `slug` is the busines
 ADR 0010), and nodes carry provenance, not assertion-versioning (D10/D11 govern
 `learner_skill_state`, a later ADR — do not add engine/rule_version here).
 
-Scope is `framework_id` — verified after Content Hierarchy V2 froze (`Framework` is the
-content-owning leaf). The `skill_edges` set is a prerequisite DAG; cycle rejection lives
-in the repository (a query does topological unlocking in Spec 4/5).
+Scope is TWO-LEVEL (ADR 0018 Amendment 1, 2026-07-25): a skill is a **transferable competency**,
+not a framework. A **canonical** node is global (`framework_id IS NULL`, identity = `slug` alone)
+and accumulates evidence across every framework, so mastery transfers by construction. A
+**framework-specific** node (`framework_id` set, identity `(framework_id, slug)`) stays local and
+may point at the canonical concept it specialises via `canonical_skill_id` (grouping only — NOT a
+mastery conduit; INV-SK3). `kind` is *derived* from `framework_id` nullability, never stored. The
+`skill_edges` set is a canonical→canonical prerequisite DAG (INV-SK4); cycle rejection lives in the
+repository (a query does topological unlocking in Spec 4/5).
 """
 import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    Column, String, Text, Integer, DateTime, ForeignKey, UniqueConstraint, func,
+    Column, String, Text, Integer, DateTime, ForeignKey, UniqueConstraint, Index, func, text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -25,21 +30,46 @@ from app.core.database import Base
 
 
 class SkillNode(Base):
-    """A concept-skill within a framework — a vertex of the skill graph.
+    """A skill-graph vertex — a **transferable competency** (ADR 0018 Amendment 1).
 
-    e.g. "Dependency Injection", "REST APIs". NOT a pedagogical category — those
-    ("conceptual"/"procedural"/...) are a different, unrelated field on the generator.
+    e.g. canonical "HTTP API Design", "Input Modeling", "Dependency Injection". NOT a lesson
+    action ("Creating Resources (POST)") and NOT a pedagogical category ("conceptual"/... — a
+    different, unrelated field on the generator).
+
+    Two levels:
+      • **canonical** — `framework_id IS NULL`; identity = `slug` alone (global, transferable).
+      • **framework-specific** — `framework_id` set; identity `(framework_id, slug)`; local; may
+        point at its canonical concept via `canonical_skill_id` (grouping only, INV-SK3).
+    `kind` is DERIVED (`is_canonical` below), never stored — one source of truth.
     """
     __tablename__ = "skill_nodes"
-    __table_args__ = (UniqueConstraint("framework_id", "slug", name="uq_skill_framework_slug"),)
+    __table_args__ = (
+        # Framework-specific nodes: unique per framework.
+        UniqueConstraint("framework_id", "slug", name="uq_skill_framework_slug"),
+        # Canonical nodes: `slug` alone is the global identity. A partial unique index is
+        # required because SQL treats NULL framework_id as distinct, so the composite above
+        # would NOT dedupe two canonical rows with the same slug. (Portable across pg + sqlite.)
+        Index(
+            "uq_skill_canonical_slug", "slug", unique=True,
+            postgresql_where=text("framework_id IS NULL"),
+            sqlite_where=text("framework_id IS NULL"),
+        ),
+    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # NULL ⇒ canonical (global, transferable); set ⇒ framework-specific (local). Amendment 1.
     framework_id = Column(
         UUID(as_uuid=True), ForeignKey("frameworks.id", ondelete="CASCADE"),
-        nullable=False, index=True,
+        nullable=True, index=True,
+    )
+    # A framework-specific skill MAY specialise a canonical concept (grouping/navigation only —
+    # mastery NEVER rolls up through this link, INV-SK3). Canonical skills leave it NULL.
+    canonical_skill_id = Column(
+        UUID(as_uuid=True), ForeignKey("skill_nodes.id", ondelete="SET NULL"),
+        nullable=True, index=True,
     )
     name = Column(String(120), nullable=False)
-    slug = Column(String(120), nullable=False, index=True)   # business identity within the framework
+    slug = Column(String(120), nullable=False, index=True)   # business identity (see __table_args__)
     description = Column(Text, nullable=True)
     order_index = Column(Integer, nullable=False, default=0)
     # 'ai' | 'admin'. Admin-authored nodes are NEVER overwritten by regeneration
@@ -49,6 +79,8 @@ class SkillNode(Base):
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
     framework = relationship("Framework")
+    # The canonical concept this framework-specific skill specialises (self-referential).
+    canonical_skill = relationship("SkillNode", remote_side=[id], foreign_keys=[canonical_skill_id])
     # Outgoing prerequisite edges: this skill's own prerequisites.
     prerequisite_edges = relationship(
         "SkillEdge",
@@ -56,6 +88,11 @@ class SkillNode(Base):
         back_populates="skill",
         cascade="all, delete-orphan",
     )
+
+    @property
+    def is_canonical(self) -> bool:
+        """Derived `kind`: canonical ⟺ not bound to a framework (Amendment 1)."""
+        return self.framework_id is None
 
 
 class SkillEdge(Base):

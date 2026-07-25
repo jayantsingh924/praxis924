@@ -1,0 +1,216 @@
+/*
+ * Praxis924 — learner Browse: canonical hierarchy via the Learner Projection (surface 4).
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ *
+ * ONE slug-path route renders the whole chain (learner-projection.md):
+ *   /learn/{tech}                     → specialization tree
+ *   /learn/{tech}/{...domain-path}    → branch (children) or library leaf (its learning paths)
+ *   /learn/{tech}/{...}/{path-slug}   → the path's ordered lessons
+ * PURE RENDERER: the server projects (grouping, ordering, pruning, completion); this page paints.
+ */
+"use client"
+
+import { use, useEffect, useState } from "react"
+import Link from "next/link"
+import { BookOpen, ChevronRight, FolderTree, Loader2, Swords } from "lucide-react"
+import {
+  contentService, ProjDomainTree, ProjDomain, ProjPath, ProjDomainNode, ProjPathSummary, Crumb,
+} from "../../../../../services/content-service"
+
+type View =
+  | { kind: "tree"; data: ProjDomainTree }
+  | { kind: "domain"; data: ProjDomain }
+  | { kind: "path"; data: ProjPath }
+
+function Breadcrumbs({ crumbs, techSlug }: { crumbs: Crumb[]; techSlug: string }) {
+  // Each crumb links to its slug-path prefix; the technology crumb is /learn/{tech}.
+  const parts: { href: string; name: string }[] = []
+  let acc = `/learn/${techSlug}`
+  crumbs.forEach((c, i) => {
+    if (i === 0) parts.push({ href: acc, name: c.name })
+    else if (c.level === "domain") {
+      acc += `/${c.slug}`
+      parts.push({ href: acc, name: c.name })
+    } else parts.push({ href: "", name: c.name })
+  })
+  return (
+    <nav className="flex flex-wrap items-center gap-1 text-xs text-on-surface-variant mb-4">
+      <Link href="/learn" className="hover:text-on-surface">Library</Link>
+      {parts.map((p, i) => (
+        <span key={i} className="flex items-center gap-1 min-w-0">
+          <ChevronRight className="w-3 h-3 shrink-0" />
+          {p.href && i < parts.length - 1 ? (
+            <Link href={p.href} className="hover:text-on-surface truncate">{p.name}</Link>
+          ) : (
+            <span className="text-on-surface truncate">{p.name}</span>
+          )}
+        </span>
+      ))}
+    </nav>
+  )
+}
+
+function PathCard({ p, base }: { p: ProjPathSummary; base: string }) {
+  return (
+    <Link
+      href={`${base}/${p.slug}`}
+      className="block rounded-xl bg-[#18221d] border border-[#3a4a40]/20 p-5 hover:border-primary/40 hover:bg-[#1d2a23] transition-all"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="font-bold text-on-surface truncate">{p.name}</h3>
+        {p.pct > 0 && <span className="text-xs text-primary font-bold shrink-0">{p.pct}%</span>}
+      </div>
+      {p.learning_outcome && (
+        <p className="text-sm text-on-surface-variant mt-1 line-clamp-2">{p.learning_outcome}</p>
+      )}
+      <p className="text-xs text-on-surface-variant/70 mt-2">
+        {p.lesson_count} lesson{p.lesson_count === 1 ? "" : "s"}
+        {p.completed_count > 0 && ` · ${p.completed_count} done`}
+      </p>
+    </Link>
+  )
+}
+
+function DomainCard({ d, base }: { d: ProjDomainNode; base: string }) {
+  return (
+    <Link
+      href={`${base}/${d.slug}`}
+      className="block rounded-xl bg-[#18221d] border border-[#3a4a40]/20 p-5 hover:border-primary/40 hover:bg-[#1d2a23] transition-all"
+    >
+      <div className="flex items-center gap-2">
+        {d.icon ? <span className="text-lg">{d.icon}</span> : <FolderTree className="w-4 h-4 text-primary" />}
+        <h3 className="font-bold text-on-surface truncate">{d.name}</h3>
+      </div>
+      <p className="text-xs text-on-surface-variant/70 mt-2">{d.lesson_count} lessons</p>
+    </Link>
+  )
+}
+
+export default function BrowsePage({
+  params,
+}: {
+  params: Promise<{ techSlug: string; slugPath?: string[] }>
+}) {
+  const { techSlug, slugPath } = use(params)
+  const joined = (slugPath || []).join("/")
+  const [view, setView] = useState<View | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      setView(null)
+      setError(null)
+      try {
+        if (!joined) {
+          const data = await contentService.getDomainTree(techSlug)
+          if (!cancelled) setView({ kind: "tree", data })
+          return
+        }
+        try {
+          const data = await contentService.getDomain(techSlug, joined)
+          if (!cancelled) setView({ kind: "domain", data })
+        } catch {
+          // last segment may be a learning path under the leaf
+          const data = await contentService.getPath(techSlug, joined)
+          if (!cancelled) setView({ kind: "path", data })
+        }
+      } catch {
+        if (!cancelled) setError("Not found — this content may not be published yet.")
+      }
+    })()
+    return () => { cancelled = true }
+  }, [techSlug, joined])
+
+  if (error)
+    return <div className="max-w-3xl mx-auto py-16 text-center text-on-surface-variant">{error}</div>
+  if (!view)
+    return (
+      <div className="flex justify-center py-20">
+        <Loader2 className="w-6 h-6 animate-spin text-primary" />
+      </div>
+    )
+
+  const base = `/learn/${techSlug}${joined ? `/${joined}` : ""}`
+
+  if (view.kind === "tree") {
+    const t = view.data
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <Breadcrumbs crumbs={t.breadcrumb} techSlug={techSlug} />
+        <h1 className="text-2xl font-bold text-on-surface">{t.technology.name}</h1>
+        {t.domains.map((d) => (
+          <section key={d.slug}>
+            <h2 className="text-sm font-bold uppercase tracking-wider text-on-surface-variant mb-3">
+              {d.name}
+            </h2>
+            {d.paths.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {d.paths.map((p) => <PathCard key={p.slug} p={p} base={`${base}/${d.slug}`} />)}
+              </div>
+            )}
+            {d.children.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2 mt-3">
+                {d.children.map((c) => <DomainCard key={c.slug} d={c} base={`${base}/${d.slug}`} />)}
+              </div>
+            )}
+          </section>
+        ))}
+      </div>
+    )
+  }
+
+  if (view.kind === "domain") {
+    const d = view.data
+    return (
+      <div className="max-w-4xl mx-auto space-y-6">
+        <Breadcrumbs crumbs={d.breadcrumb} techSlug={techSlug} />
+        <h1 className="text-2xl font-bold text-on-surface">{d.name}</h1>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {d.is_leaf
+            ? d.paths.map((p) => <PathCard key={p.slug} p={p} base={base} />)
+            : d.children.map((c) => <DomainCard key={c.slug} d={c} base={base} />)}
+        </div>
+      </div>
+    )
+  }
+
+  const p = view.data
+  return (
+    <div className="max-w-3xl mx-auto space-y-5">
+      <Breadcrumbs crumbs={p.breadcrumb} techSlug={techSlug} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-on-surface">{p.name}</h1>
+        <Link
+          href={`/learn/frameworks/${p.id}/interview`}
+          className="inline-flex items-center gap-2 text-sm text-on-surface-variant hover:text-on-surface border border-[#3a4a40]/30 rounded-lg px-3 py-1.5"
+        >
+          <Swords className="w-4 h-4" /> Mock interview
+        </Link>
+      </div>
+      {p.learning_outcome && <p className="text-sm text-on-surface-variant">{p.learning_outcome}</p>}
+      <p className="text-xs text-on-surface-variant/70">
+        {p.completed_count}/{p.lesson_count} completed · {p.pct}%
+      </p>
+      <ol className="space-y-2">
+        {p.lessons.map((l, i) => (
+          <li key={l.id}>
+            <Link
+              href={`/learn/lessons/${l.id}`}
+              className={`flex items-center gap-3 rounded-xl border px-4 py-3 transition-all ${
+                l.completed
+                  ? "border-primary/40 bg-primary/5"
+                  : "border-[#3a4a40]/20 bg-[#18221d] hover:border-primary/40 hover:bg-[#1d2a23]"
+              }`}
+            >
+              <span className="w-6 text-center text-xs text-on-surface-variant shrink-0">{i + 1}</span>
+              <BookOpen className={`w-4 h-4 shrink-0 ${l.completed ? "text-primary" : "text-on-surface-variant"}`} />
+              <span className="text-sm text-on-surface truncate">{l.title}</span>
+              {l.completed && <span className="ml-auto text-[10px] font-bold text-primary shrink-0">DONE</span>}
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}

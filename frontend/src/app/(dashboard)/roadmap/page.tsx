@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { roadmapService, RoadmapWeek as Week } from "../../../services/roadmap-service"
+import { learnerService, ResumeState } from "../../../services/learner-service"
 import { authService } from "../../../services/auth-service"
 import { contentService } from "../../../services/content-service"
 import { Technology } from "../../../services/admin-service"
@@ -149,8 +150,15 @@ export default function RoadmapPage() {
   const completedTasks = weeks.reduce((s, w) => s + w.tasks.filter((t) => t.status === "completed").length, 0)
   const progressPercent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
 
-  // Continue CTA: first not-completed lesson task
-  const nextLesson = weeks.flatMap((w) => w.tasks).find((t) => t.lesson_id && t.status !== "completed")
+  // Continue CTA: the canonical server Resume (ADR 0021) — the roadmap no longer derives its
+  // own "next" from task flags (that feature-local mechanism is deleted).
+  const [resume, setResume] = useState<ResumeState | null>(null)
+  useEffect(() => {
+    learnerService.getResume().then(setResume).catch(() => setResume(null))
+  }, [])
+  const nextLesson = resume?.current_lesson
+    ? { lesson_id: resume.current_lesson.lesson.id, title: resume.current_lesson.lesson.name }
+    : null
 
   // Target completion date from the chosen timeline
   const targetDate = user?.target_timeline_weeks

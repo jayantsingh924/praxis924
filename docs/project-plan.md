@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-07-24
+**Last reconciled:** 2026-07-25
 
 ---
 
@@ -40,7 +40,7 @@
 | Production-ready (Phase 1) | ~55–65% |
 | Production data state | **Python Fundamentals LIVE (2026-07-23)** — 1 technology, 7 learning paths, 62 lessons, 248 sections, 619 exercises, all published. Imported from the canonical `content_pool` via `import_content_pool`, verified end-to-end (see [migration runbook](ops/python-fundamentals-production-migration-runbook.md)). Pre-migration `pg_dump` retained on the box. |
 | Active branch | `feat/python-fundamentals-content-pool` (merged to `main`, deployed) |
-| Biggest product gap | No AI content quality gate / taxonomy validation (Gate 1) |
+| Biggest product gap | **Learner Experience (Gate LX)** — the canonical hierarchy never reaches the learner; owner-declared top priority 2026-07-25. (AI quality gate, Gate 1, remains the content-trust gap.) |
 | Biggest engineering gap | **Security & production hardening** — monitoring, backups, rate limiting, secrets, auth-token storage (Gate 3 / §4) |
 
 **Plain-language status:** the *feature surface* is broad and mostly built (auth, admin authoring,
@@ -86,8 +86,9 @@ was STALE (branch merged).** Backend V2 is **DONE, merged to `main`, frozen (tag
   `reset_content`) all confirmed present in code.
 - [~] **Phase 3 — Frontend: admin DONE, learner browse OPEN** (code-verified 2026-07-24). Admin domain
   tree + drag-drop, breadcrumb, picker, `admin-service` all done; **learner domain browse (3.4) not done**
-  (`content-service.ts` + `/learn` have zero domain refs, no `/domains/` routes) — **deferrable while
-  Python is single-domain under `Core`**.
+  (`content-service.ts` + `/learn` have zero domain refs, no `/domains/` routes) — ~~deferrable while
+  Python is single-domain under `Core`~~ **deferral EXPIRED 2026-07-25** (Fundamentals + FastAPI +
+  React all live). Item 3.4 is now **subsumed by Gate LX** below — track it there.
 - [~] **Phase 4 — RESHAPED & largely built.** The auto-`generate_domains` design was replaced by a
   **propose-not-write curriculum planner** (`curriculum_planner.py` + `vocabulary.py` → `admin.py` API +
   `curriculum_validators.py` → `CurriculumPlannerModal`); caller-switch done. `tasks.md` 4.1–4.4 is
@@ -197,13 +198,64 @@ reviewed for quality (depends on Gate 1's review being available to trust it).
 - [ ] **Disarm the destructive reset** so a re-run can't wipe the new curriculum — [`backlog.md` item 5c](backlog.md) (`reset_content.py` kill-switch)
 - **Detail:** [`postmortems/2026-07-21-v2-baseline-migration.md`](postmortems/2026-07-21-v2-baseline-migration.md); [`content-verification/2026-07-21-python-curriculum-sample.md`](content-verification/2026-07-21-python-curriculum-sample.md).
 
+### Gate LX — Learner Experience  · Risk: Medium · Beta-blocking: **Yes (owner-declared top priority, 2026-07-25)**
+**Owner decision 2026-07-25: curriculum authoring is PAUSED** (React Path 3 held mid-stream; Gate 2's
+"other 5 Python domains" also on hold) **until the learner experience is stabilized.** The pipeline is
+proven (140 published lessons live) but every learner surface flattens the canonical hierarchy —
+Domain never reaches the learner (backend: no learner domain endpoint; frontend: zero domain refs),
+and the roadmap concatenates lessons across frameworks/domains into one stream. Admin hierarchy ≠
+learner hierarchy: the learner needs a **journey**, not the entity model. Scope: presentation layer
+ONLY — curriculum, canonical model, admin hierarchy untouched.
+- [x] **UX gap report (2026-07-25)** — full screen-by-screen + API audit with root causes, reuse
+  inventory, and prod data-shape caveats: [`product/lx-gap-report.md`](product/lx-gap-report.md)
+- [x] **Design freeze — owner-approved 2026-07-25** (CCSS-style: freeze before code). Three artifacts:
+  the **Learner Projection** ([`architecture/learner-projection.md`](architecture/learner-projection.md),
+  server projects the canonical hierarchy; client-side grouping BANNED), **ADR 0021 — the Learning
+  State Model** ([`decisions/0021-learning-state-model.md`](decisions/0021-learning-state-model.md),
+  one server-owned state; no feature computes its own progression/XP/resume/unlock), and the required
+  **Learner State Inventory** ([`architecture/learner-state-inventory.md`](architecture/learner-state-inventory.md),
+  all 28 state sources classified Canonical/Derived/Remove). *(ADR renumbered 0018→0021 on 2026-07-25 —
+  collided with the Mentor OS skill-graph ADR 0018.)*
+- [x] **Learner State Service + Projection APIs** — `services/learner_state.py` (sole state computer),
+  `services/content_projection.py`, `GET /learner/state`, `/learner/resume`, and the projection routes
+  (`/content/technologies/{tech}/domains`, `/content/domains/…`, `/content/paths/…`,
+  `/content/lessons/{id}/context`). Contract-frozen with schema-freeze tests.
+- [x] **Surfaces migrated** (each: consume LSM/Projection only, delete legacy in same PR, verify 4
+  learner scenarios) — **Dashboard**, **Continue Learning**, **Roadmap** (path-aligned weeks),
+  **Browse** (canonical slug-path route + legacy routes → redirects), **Search** (ancestry breadcrumbs),
+  **Notifications** (verified clean, no migration needed). Verification reports in `product/*-migration-verification.md`.
+- [x] **Learner Architecture V1 — acceptance** (Execution Mode): consolidated report at
+  [`product/learner-architecture-v1-acceptance.md`](product/learner-architecture-v1-acceptance.md).
+- [x] **End-to-end learner walkthrough** (real browser, desktop + mobile 375px; 5 seeded learner
+  scenarios × full journey) — **14/14 green**. Found + fixed 3 more learner-visible defects
+  (caught-up dashboard card was unreachable; caught-up progress collapsed to platform %; empty
+  paths shown as unlocked). Report: [`product/lx-walkthrough-verification.md`](product/lx-walkthrough-verification.md).
+- [ ] **React P3 release** (CCSS sync → publish → production verification) — GATED on CI green +
+  a verified prod backup (production-safety operation; not run autonomously).
+- **Subsumes:** Gate 0 Phase 3.4 (learner domain browse). **Does not touch:** hierarchy placement
+  fixes ([`plans/hierarchy-canonical-migration-plan.md`](plans/hierarchy-canonical-migration-plan.md)),
+  Mentor OS recommendations (frozen).
+
 ### Gate 3 — Security & production hardening  · Risk: High · Beta-blocking: **Yes (critical items)**
 **This is the "bade cheez still nahi complete huye" gate.** Full breakdown in **§4** below — it is
 its own tracker because it is cross-cutting and the most incomplete area. Beta cannot open until the
 **Critical** rows in §4 are done.
 
-### Gate 4 — Beta launch checklist  · Risk: Medium · Beta-blocking: **Yes (this *is* the gate)**
+### Gate 4 — Beta launch checklist / Beta Release Candidate (RC1)  · Risk: Medium · Beta-blocking: **Yes (this *is* the gate)**
 The final "are we safe to let real learners in?" pass. Do **not** open beta until every box is checked.
+This is **RC1** — the milestone name for "everything below is done":
+```
+Milestone: Beta Release Candidate (RC1)
+Dependencies:
+  ✅ Curriculum Engine
+  ✅ Content Pool
+  ✅ Mentor OS v1 (engine + reference implementation — closed 2026-07-25, §6; dormant-safe,
+     does NOT block beta launch on its own)
+  ✅ Lucy ↔ Mentor OS Integration
+  🚧 Learner Experience — Gate LX above (in progress; blocks beta)
+  ⏳ Security validation — Gate 3 / §4 Critical rows
+  ⏳ Production deployment verification — the checklist items below
+```
 - [ ] Gates 0–3 complete (hierarchy stable, content trustworthy, security §4 Critical closed)
 - [ ] CI green on the release branch; deploy verified via **Actions → Deploy → Run workflow**
 - [ ] A published, quality-reviewed curriculum exists in prod
@@ -444,20 +496,33 @@ retention purge, no checkpointer (deliberately, to avoid a 4th uncovered store o
 
 ---
 
-## 6. Post-beta — Learner Intelligence & Mentor Engine  · 🧊 ARCHITECTURE FROZEN
+## 6. Mentor OS (Learner Intelligence & Mentor Engine) · ✅ v1 COMPLETE & CLOSED
 
-The intended **next major subsystem**: a per-learner **skill graph** + daily mentor loop where
-`Skill` is a shared core entity (not lesson/course). **Design ✅ · Review ✅ · Implementation ⏸
-deferred.** Do **not** implement until the beta gate is passed — then `/opsx:propose` Phase 0 + Phase 1.
+*(Last reconciled 2026-07-25.)* **Mentor OS v1 — the engine + reference implementation — is
+officially complete and closed** (product-owner-declared, after a dedicated final audit: dead
+code, security, performance, rollback, documentation). Shipped: skill graph as a **two-level
+canonical/framework model** (ADR 0018 + Amendment 1) → mastery engine (ADR 0019) → deterministic
+engine (assertion/diagnosis/planner, Specs 3–5) → **Phase B backbone + Lucy presence** (ADR 0020:
+`learner_events` Observe log, delivery layer, `GET /mentor/presence`, Restraint Gate with
+`PROACTIVE_ENABLED=False`) → **activated end-to-end on `Building REST APIs with FastAPI`** (5
+canonical skills, 60 exercises, browser-verified) → an idempotent mastery-backfill rollout tool.
+**Further work is evolution only — no architecture redesign without a demonstrated limitation.**
+This closes the *engine*, not the Praxis924 AI Mentor *experience* — see §7 below for what's next.
 
-- **Vision:** [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md)
-- **Design (development-ready):** [`plans/learner-intelligence-mentor-engine-design.md`](plans/learner-intelligence-mentor-engine-design.md)
-- **🧊 Discovery + Constitution v1.0 + Specification v1.0 — DESIGN COMPLETE (2026-07-24), parked behind the freeze:** [`plans/mentor-os-STATUS.md`](plans/mentor-os-STATUS.md) (single entry point). Constitution (D1–D49, P1–P9) + 9 locked specs (INV-1–64). Remaining before code: ADRs A–I + Phase-A Build Spec; blocker = Content Hierarchy V2 migration.
+- [x] **Mentor OS v1 (Phase A + B backbone + reference activation)** — ✅ complete; per-component
+  truth lives in the **📊 Readiness Dashboard** in [`plans/mentor-os-STATUS.md`](plans/mentor-os-STATUS.md)
+  (single source of truth — what's implemented / prod-ready / dormant; do not duplicate it here).
+- **Current orientation:** [`architecture/subsystems/mentor-os.md`](architecture/subsystems/mentor-os.md) ·
+  **Onboarding a new curriculum:** [`ops/mentor-os-curriculum-onboarding.md`](ops/mentor-os-curriculum-onboarding.md) ·
+  **Vision (historical):** [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md) ·
+  **ADRs:** [0018](decisions/0018-mentor-os-skill-graph-schema.md) (+Amendment 1) ·
+  [0019](decisions/0019-mentor-os-learner-skill-state.md) ·
+  [0020](decisions/0020-lucy-mentor-os-integration-contract.md)
 - **Full status + locked principles + build order:** [`backlog.md` item 0](backlog.md)
 
-Phase A build order when unfrozen: **Phase 0** skill graph → **Phase 1** mastery engine (BKT × decay)
-→ **Phase 2** daily plan + Lucy greeting. Longer arc (Phases B–D): signals & goals, adaptivity &
-memory, career mentor.
+**Not yet built (Phase B+, not started, tracked in the dashboard):** proactive push producers +
+`PROACTIVE_ENABLED` flag-ON, Spec 6 Justification Object, Spec 8 Measurement, Spec 9 Lucy chat
+tools. None of these block calling v1 complete — they were never in its scope.
 
 ---
 

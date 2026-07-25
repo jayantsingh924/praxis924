@@ -18,11 +18,18 @@ import { usePathname, useRouter } from "next/navigation"
 import { MessageSquare } from "lucide-react"
 
 import { useChatDockStore } from "../store/use-chat-dock-store"
+import { useMentorPresence } from "../services/use-mentor-presence"
 
 export function LucyLauncher() {
   const router = useRouter()
   const pathname = usePathname()
   const dockConversation = useChatDockStore((s) => s.activeConversation)
+  // Ambient presence, not a push: a single quiet dot when Lucy actually has
+  // today's focus for this learner (never for a warming-up/dormant learner, and
+  // no pulsing/count that would nag). Article VII — presence is free, pushes are
+  // earned. Read-only; the hook stays silent on any failure.
+  const presence = useMentorPresence("dashboard")
+  const hasFocus = !!presence && !presence.warming_up && presence.today_focus.length > 0
 
   // Never float this over another chat's composer — its bottom-right corner is
   // exactly where every send button lives. That's Lucy's own page, /messages
@@ -44,8 +51,12 @@ export function LucyLauncher() {
       className="fixed bottom-24 right-6 md:bottom-10 md:right-10 w-14 h-14 md:w-16 md:h-16 bg-primary rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.4)] flex items-center justify-center text-[#04261b] z-50 hover:scale-110 active:scale-90 transition-transform group border border-primary/20"
     >
       <MessageSquare className="w-6 h-6 fill-current" />
+      {/* Ambient "Lucy has something for you today" — a quiet ring dot, not a badge. */}
+      {hasFocus && (
+        <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-[#0f1714]" />
+      )}
       <span className="absolute right-20 bg-[#18221d] px-4 py-2 rounded-lg text-sm border border-[#3a4a40]/30 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none text-white hidden md:block">
-        Ask Lucy
+        {hasFocus ? "Lucy has today's focus" : "Ask Lucy"}
       </span>
     </button>
   )

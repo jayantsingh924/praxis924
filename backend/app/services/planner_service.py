@@ -9,6 +9,7 @@ The plan is cached per UTC day (`learner_daily_plan`) and STABLE within the day 
 `get_or_build_plan` returns the cached row on repeat calls. Each item carries a
 `recommendation_id` (D35 — the effectiveness-loop join key) and a `prediction` (D17).
 """
+import logging
 import uuid
 
 from datetime import datetime
@@ -16,13 +17,15 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.models.skill import SkillNode
+from app.models.skill import SkillNode, SkillEdge
 from app.models.learner_state import LearnerSkillState
 from app.models.learner_daily_plan import LearnerDailyPlan
 from app.repositories.mastery_repository import mastery_repository
 from app.services import diagnosis_service as dx
 from app.services import mastery_service as ms
 from app.services import mentor_events
+
+logger = logging.getLogger("Praxis924.Mentor")
 
 RULE_VERSION = "planner-policy-v1"   # D11
 BUDGET_MINUTES = 25                  # smallest effective plan (D15); tunable
@@ -74,52 +77,107 @@ class PlannerService:
                     engine_version=ms.ENGINE_VERSION,
                 )
             except Exception:  # noqa: BLE001 - the plan matters; the event can be re-derived
+                logger.exception("daily_plan_generated emit failed for plan %s (event is re-derivable)", plan.id)
                 db.rollback()
         return plan
 
     def _candidate_skills(self, db: Session, user_id: UUID):
-        """Skills in the frameworks the learner has touched (has ≥1 state row). Ordered by
-        slug for a deterministic tie-break."""
-        fw_ids = [
-            r[0] for r in (
-                db.query(SkillNode.framework_id)
-                .join(LearnerSkillState, LearnerSkillState.skill_id == SkillNode.id)
-                .filter(LearnerSkillState.user_id == user_id)
-                .distinct()
-                .all()
-            )
-        ]
-        if not fw_ids:
+        """The skills relevant to plan for today, from those the learner has touched (≥1 state
+        row). Two-level (ADR 0018 Amendment 1):
+
+          * framework-specific touched skills → all skills in those frameworks (as before);
+          * canonical touched skills → the connected DAG component of canonical skills (the
+            transferable analogue of "same framework"), so not-yet-attempted dependents surface
+            as the frontier.
+
+        `framework_id IS NULL` for canonical skills, so the old `IN (framework_ids)` query alone
+        would silently drop every canonical skill (`IN (NULL)` matches nothing). Ordered by slug
+        for a deterministic tie-break.
+        """
+        touched = (
+            db.query(SkillNode)
+            .join(LearnerSkillState, LearnerSkillState.skill_id == SkillNode.id)
+            .filter(LearnerSkillState.user_id == user_id)
+            .all()
+        )
+        if not touched:
             return []
+
+        result: dict = {}
+        fw_ids = {n.framework_id for n in touched if n.framework_id is not None}
+        if fw_ids:
+            for sk in db.query(SkillNode).filter(SkillNode.framework_id.in_(fw_ids)).all():
+                result[sk.id] = sk
+        canonical_seed = [n.id for n in touched if n.framework_id is None]
+        for sk in self._canonical_component(db, canonical_seed):
+            result[sk.id] = sk
+        return sorted(result.values(), key=lambda s: s.slug)
+
+    def _canonical_component(self, db: Session, seed_ids: list):
+        """All canonical skills connected (undirected, via prerequisite edges) to any seed skill.
+        Includes not-yet-attempted dependents so the frontier (NEVER_ATTEMPTED) can surface."""
+        if not seed_ids:
+            return []
+        seen: set = set()
+        stack = list(seed_ids)
+        while stack:
+            cur = stack.pop()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            ups = db.query(SkillEdge.prerequisite_id).filter(SkillEdge.skill_id == cur).all()
+            downs = db.query(SkillEdge.skill_id).filter(SkillEdge.prerequisite_id == cur).all()
+            for (nid,) in ups + downs:
+                if nid not in seen:
+                    stack.append(nid)
         return (
             db.query(SkillNode)
-            .filter(SkillNode.framework_id.in_(fw_ids))
-            .order_by(SkillNode.slug)
+            .filter(SkillNode.id.in_(seen), SkillNode.framework_id.is_(None))
             .all()
         )
 
     def _build_items(self, db: Session, user_id: UUID, now: datetime) -> list:
-        scored = []
-        for sk in self._candidate_skills(db, user_id):
+        candidates = self._candidate_skills(db, user_id)
+        by_id = {sk.id: sk for sk in candidates}
+        # Keyed by the ACTIONABLE skill so redundant items collapse (dedupe). A WEAK_PREREQUISITE
+        # is redirected to the deepest unmet prerequisite the learner should actually practice —
+        # not the blocked symptom skill (prerequisite-first, D13 ⭐). Several blocked skills that
+        # share one weak root therefore become ONE action, and a DIRECT diagnosis of that root
+        # (its own weakness) always wins over a redirect pointing at it.
+        chosen: dict = {}   # actionable_skill_id -> (is_direct, item)
+        for sk in candidates:
             diag = dx.diagnosis_service.diagnose(db, user_id, sk.id, now)
             action = _ACTION.get(diag.primary_type)
             if action is None:
                 continue   # on-track — no Learning Opportunity today
             kind, bucket = action
-            view = mastery_repository.get_state_view(db, user_id, sk.id, now)
-            scored.append({
-                "skill_id": str(sk.id),
-                "skill_slug": sk.slug,             # internal, for deterministic sort (stripped)
+            is_direct = not (diag.primary_type == dx.WEAK_PREREQUISITE and diag.prerequisite_target)
+            target_id = sk.id if is_direct else diag.prerequisite_target
+            if target_id in chosen and (chosen[target_id][0] or not is_direct):
+                continue   # keep a direct item; ignore extra redirects to it
+            target = by_id.get(target_id)
+            name = target.name if target is not None else "this skill"
+            slug = target.slug if target is not None else ""
+            view = mastery_repository.get_state_view(db, user_id, target_id, now)
+            item_kind = kind if is_direct else "fix_prerequisite"
+            reason = diag.reason if is_direct else (
+                "This is the foundation the next skills build on — strengthen it first."
+            )
+            chosen[target_id] = (is_direct, {
+                "skill_id": str(target_id),
+                "skill_name": name,                # learner-facing (a focus item must name the skill)
+                "skill_slug": slug,                # internal, for deterministic sort (stripped)
                 "bucket": bucket,                  # internal (stripped)
                 "effective_mastery": view.effective_mastery,   # internal (stripped)
-                "kind": kind,
+                "kind": item_kind,
                 "diagnosis": diag.primary_type,
-                "reason": diag.reason,
-                "est_minutes": _EST_MINUTES[kind],
+                "reason": reason,
+                "est_minutes": _EST_MINUTES[item_kind],
                 "recommendation_id": str(uuid.uuid4()),   # D35 join key
                 "prediction": {"expects": "next relevant attempt more likely correct", "basis": diag.primary_type},
             })
 
+        scored = [item for _, item in chosen.values()]
         # Deterministic priority: review-due -> weak-unlocked -> frontier; lowest mastery first;
         # slug tie-break. No randomness, no now() in ordering (INV-36).
         scored.sort(key=lambda i: (_BUCKET_PRIORITY[i["bucket"]], i["effective_mastery"], i["skill_slug"]))

@@ -92,6 +92,37 @@ in-context cards, **no gate**); **Proactive is `mode='push'`** (through the Rest
 (`lesson_completed`, `assessment_failed`, `returned_after_gap`, `milestone_reached`) carry the Mentor OS
 reasoning and surface in-context — never as a notification.
 
+## Continuity — longitudinal, not session-based (product owner, 2026-07-25)
+
+Lucy should feel **alive**, not like a notification feed — the learner is *continuing a relationship*,
+not starting a new chat each day. Every presence card carries **continuity**: yesterday's plan, last
+week's struggle, past achievements (*"Yesterday we planned Dependency Injection — you're halfway";*
+*"Last week SQLAlchemy was hard; ready to retry";* *"You reached your first mastery milestone."*).
+
+**Crucially, Lucy stores no memory of its own.** Continuity is *derived* from Mentor OS's longitudinal
+record — the append-only `learner_events` log, the daily-plan history, and the mastery state/trend —
+read at presence time. This upholds north-star #1 (**one learner model, no parallel store**): "Lucy
+remembers" means "Lucy reads the spine and narrates the evolving story." Mentor OS is the source of
+truth; Lucy only communicates it. (This is the Phase-C **Mentor Memory** capability; its *foundation* —
+reading the longitudinal record — is buildable now.)
+
+## One Lucy — a single evolving identity, not many widgets (product owner, 2026-07-25)
+
+The mentor card is **not a widget** — it is **Lucy's home inside the app.** Across every surface
+(dashboard, learn, progress, assessment) the learner meets the **same Lucy**, whose content evolves with
+Mentor OS state: greeting → today's focus → current mission → progress → encouragement → warnings →
+celebrations → weekly recap → monthly growth → interview readiness → revision reminders. **One component,
+continuously changing** — not a proliferation of separate UI pieces. The learner never thinks "a dashboard
+widget"; they think **"this is Lucy."**
+
+Backend expression: the presence contract carries a single **`lead`** — the facet Lucy surfaces now
+(`warming_up` / `celebration` / `focus` / `warning` / `recap`) — chosen deterministically from Mentor OS
+state + events. The frontend renders **one** Lucy component driven by `lead` + content.
+
+**Roadmap (noted, NOT yet built): a permanent floating Lucy avatar** on every page (companion-character
+style) — never intrusive, always present; click → chat, current mission, today's plan, last conversation,
+progress, quick help. A candidate signature UI for Praxis924; needs its own proposal before build.
+
 ## Governing rules (locked)
 
 1. **Lucy never computes intelligence.** She reads Mentor OS events + outputs and delivers them (D34).
@@ -118,16 +149,22 @@ reasoning and surface in-context — never as a notification.
 ## Event model — `learner_events` (append-only, the Observe log)
 
 ```
-learner_events
-  id, user_id (FK), skill_id? , lesson_id? , event_type (String), payload (JSONB),
-  occurred_at (tz), consumed_at? , engine_version
-  -- append-only (immutable, like attempts); indexed (user_id, occurred_at)
+learner_events   (implemented — models/learner_event.py, 2026-07-25)
+  id, user_id (FK CASCADE), skill_id?, lesson_id? (plain UUIDs, NO FK — an event is a
+  historical record and must outlive the content it references),
+  event_type (String), mode ('ambient' | 'contextual' | 'push'; default 'push' = fail-closed,
+  an unlabelled event lands on the gated side), payload (JSONB), engine_version, occurred_at (tz)
+  -- append-only (immutable); single writer = mentor_events.emit (AST-guarded, like p_known)
+  -- `consumed_at` from the original sketch is DEFERRED to push delivery (Phase B): presence is
+  --  pull-based, so there is nothing to mark consumed yet
 ```
 
 | event_type | Producer | Mode | Phase |
 |---|---|---|---|
-| `daily_plan_generated` | Planner (Spec 5, **done**) | ambient | **now** |
-| `mastery_milestone` | Mastery + milestone detector | ambient/push | **now** (detector small) |
+| `daily_plan_generated` | Planner (Spec 5, **done**) | ambient | ✅ **implemented** |
+| `mastery_milestone` | Mastery single-writer, on first `p_known` threshold crossing (**done**) | contextual | ✅ **implemented** |
+| `lesson_completed` | progress repo, on completion (**done**; best-effort, never breaks the write) | contextual | ✅ **implemented** |
+| `assessment_failed` / `returned_after_gap` / `milestone_reached` | registered contextual types | contextual | producers pending |
 | `revision_due` | forgetting-curve detector (retrievability < τ) | push | Phase B |
 | `assessment_due` | adaptive-assessment selector | push | Phase B/C |
 | `goal_achieved` / goal progress | Goal Engine | push | Phase B |

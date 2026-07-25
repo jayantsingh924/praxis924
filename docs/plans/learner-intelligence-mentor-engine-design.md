@@ -1,6 +1,17 @@
 # Learner Intelligence & Mentor Engine — development-ready design (Phase 0–2)
 
-> # 🧊 ARCHITECTURE FROZEN — do not implement yet
+> # ✅ SUPERSEDED — Phase 0-2 SHIPPED, this doc is now historical
+>
+> Mentor OS v1 was built; the product owner declared it complete on 2026-07-25. For current status
+> and architecture, go to [`docs/architecture/subsystems/mentor-os.md`](../architecture/subsystems/mentor-os.md)
+> and [`docs/backlog.md` → item 0](../backlog.md). The route shipped as `GET /mentor/presence` (not
+> `/mentor/today` below), and the skill taxonomy shipped as a two-level canonical/framework model
+> (ADR 0018 Amendment 1), not the single hybrid-LLM taxonomy described here. Read on for the original
+> design rationale, not current status.
+>
+> ---
+>
+> # 🧊 ARCHITECTURE FROZEN — do not implement yet *(historical — see above)*
 > Implementation is **deferred until Content Hierarchy V2 is fully deployed, its prod migration is
 > complete, and curriculum generation is stable** (see the freeze banner in the
 > [vision doc](../product/mentor-engine-vision.md)). This is design-of-record, not a build ticket;

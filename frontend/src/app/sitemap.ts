@@ -22,7 +22,9 @@ export const revalidate = 3600
 const INTERNAL_API = `${(process.env.BACKEND_INTERNAL_URL || "http://backend:8000").replace(/\/+$/, "")}/api/v1`
 
 type Technology = { id: string; slug: string }
-type Framework = { id: string }
+type DomainPathSummary = { id: string; slug: string }
+type DomainNode = { slug: string; children: DomainNode[]; paths: DomainPathSummary[] }
+type DomainTree = { domains: DomainNode[] }
 type Lesson = { id: string; updated_at?: string | null }
 
 /** Fetch JSON, or null on any failure. The sitemap must degrade to its static
@@ -39,6 +41,18 @@ async function fetchJson<T>(path: string): Promise<T | null> {
   } catch {
     return null
   }
+}
+
+/** Walk a published-pruned domain tree (already server-projected) collecting each learning
+ *  path's slug-path — the same shape the canonical Browse route (`/learn/[tech]/[...slugPath]`)
+ *  and the Learner Projection resolve. Never re-derives grouping; only flattens what the server
+ *  already grouped. */
+function collectPaths(nodes: DomainNode[], prefix: string[]): { domainPath: string; pathSlug: string; pathId: string }[] {
+  return nodes.flatMap((d) => {
+    const here = [...prefix, d.slug]
+    const own = d.paths.map((p) => ({ domainPath: here.join("/"), pathSlug: p.slug, pathId: p.id }))
+    return [...own, ...collectPaths(d.children, here)]
+  })
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -59,29 +73,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!technologies?.length) return staticRoutes
 
   const techRoutes: MetadataRoute.Sitemap = technologies.map((t) => ({
-    url: absoluteUrl(`/learn/technologies/${t.slug}`),
+    url: absoluteUrl(`/learn/${t.slug}`),
     lastModified: now,
     changeFrequency: "weekly",
     priority: 0.8,
   }))
 
-  // Fan out per technology, then per framework. The catalogue is small (tens of
-  // rows) and this only runs once an hour, so the request count is a non-issue —
-  // but it is why every leg is individually failure-tolerant.
-  const frameworkGroups = await Promise.all(
-    technologies.map((t) => fetchJson<Framework[]>(`/content/technologies/${t.slug}/frameworks`)),
+  // Fan out per technology, walking the same published-pruned domain tree the Browse route
+  // renders (Learner Projection) — no re-derived grouping, and dead paths with zero published
+  // lessons are already excluded. The catalogue is small (tens of rows) and this only runs once
+  // an hour, so the request count is a non-issue — but it is why every leg is failure-tolerant.
+  const treeByTech = await Promise.all(
+    technologies.map((t) => fetchJson<DomainTree>(`/content/technologies/${t.slug}/domains`)),
   )
-  const frameworks = frameworkGroups.flatMap((g) => g ?? [])
-
-  const frameworkRoutes: MetadataRoute.Sitemap = frameworks.map((f) => ({
-    url: absoluteUrl(`/learn/frameworks/${f.id}`),
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.7,
+  const pathsByTech = technologies.map((t, i) => ({
+    tech: t,
+    paths: collectPaths(treeByTech[i]?.domains ?? [], []),
   }))
 
+  const frameworkRoutes: MetadataRoute.Sitemap = pathsByTech.flatMap(({ tech, paths }) =>
+    paths.map((p) => ({
+      url: absoluteUrl(`/learn/${tech.slug}/${p.domainPath}/${p.pathSlug}`),
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
+  )
+
+  const allPaths = pathsByTech.flatMap(({ paths }) => paths)
   const lessonGroups = await Promise.all(
-    frameworks.map((f) => fetchJson<Lesson[]>(`/content/frameworks/${f.id}/items`)),
+    allPaths.map((p) => fetchJson<Lesson[]>(`/content/frameworks/${p.pathId}/items`)),
   )
   const lessonRoutes: MetadataRoute.Sitemap = lessonGroups.flatMap((g) => g ?? []).map((l) => ({
     url: absoluteUrl(`/learn/lessons/${l.id}`),
