@@ -16,7 +16,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.models.skill import SkillNode
+from app.models.skill import SkillNode, SkillEdge
 from app.models.learner_state import LearnerSkillState
 from app.models.learner_daily_plan import LearnerDailyPlan
 from app.repositories.mastery_repository import mastery_repository
@@ -78,23 +78,57 @@ class PlannerService:
         return plan
 
     def _candidate_skills(self, db: Session, user_id: UUID):
-        """Skills in the frameworks the learner has touched (has ≥1 state row). Ordered by
-        slug for a deterministic tie-break."""
-        fw_ids = [
-            r[0] for r in (
-                db.query(SkillNode.framework_id)
-                .join(LearnerSkillState, LearnerSkillState.skill_id == SkillNode.id)
-                .filter(LearnerSkillState.user_id == user_id)
-                .distinct()
-                .all()
-            )
-        ]
-        if not fw_ids:
+        """The skills relevant to plan for today, from those the learner has touched (≥1 state
+        row). Two-level (ADR 0018 Amendment 1):
+
+          * framework-specific touched skills → all skills in those frameworks (as before);
+          * canonical touched skills → the connected DAG component of canonical skills (the
+            transferable analogue of "same framework"), so not-yet-attempted dependents surface
+            as the frontier.
+
+        `framework_id IS NULL` for canonical skills, so the old `IN (framework_ids)` query alone
+        would silently drop every canonical skill (`IN (NULL)` matches nothing). Ordered by slug
+        for a deterministic tie-break.
+        """
+        touched = (
+            db.query(SkillNode)
+            .join(LearnerSkillState, LearnerSkillState.skill_id == SkillNode.id)
+            .filter(LearnerSkillState.user_id == user_id)
+            .all()
+        )
+        if not touched:
             return []
+
+        result: dict = {}
+        fw_ids = {n.framework_id for n in touched if n.framework_id is not None}
+        if fw_ids:
+            for sk in db.query(SkillNode).filter(SkillNode.framework_id.in_(fw_ids)).all():
+                result[sk.id] = sk
+        canonical_seed = [n.id for n in touched if n.framework_id is None]
+        for sk in self._canonical_component(db, canonical_seed):
+            result[sk.id] = sk
+        return sorted(result.values(), key=lambda s: s.slug)
+
+    def _canonical_component(self, db: Session, seed_ids: list):
+        """All canonical skills connected (undirected, via prerequisite edges) to any seed skill.
+        Includes not-yet-attempted dependents so the frontier (NEVER_ATTEMPTED) can surface."""
+        if not seed_ids:
+            return []
+        seen: set = set()
+        stack = list(seed_ids)
+        while stack:
+            cur = stack.pop()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            ups = db.query(SkillEdge.prerequisite_id).filter(SkillEdge.skill_id == cur).all()
+            downs = db.query(SkillEdge.skill_id).filter(SkillEdge.prerequisite_id == cur).all()
+            for (nid,) in ups + downs:
+                if nid not in seen:
+                    stack.append(nid)
         return (
             db.query(SkillNode)
-            .filter(SkillNode.framework_id.in_(fw_ids))
-            .order_by(SkillNode.slug)
+            .filter(SkillNode.id.in_(seen), SkillNode.framework_id.is_(None))
             .all()
         )
 

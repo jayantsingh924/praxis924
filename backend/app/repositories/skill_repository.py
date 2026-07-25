@@ -26,12 +26,20 @@ class SkillRepository:
     # ---- nodes -----------------------------------------------------------------
 
     def create_skill_node(
-        self, db: Session, *, framework_id: UUID, name: str, slug: str,
+        self, db: Session, *, framework_id: Optional[UUID] = None, name: str, slug: str,
         description: Optional[str] = None, order_index: int = 0, source: str = "ai",
+        canonical_skill_id: Optional[UUID] = None,
     ) -> SkillNode:
+        """Create a node. `framework_id=None` ⇒ a **canonical** (global, transferable) skill
+        (Amendment 1); a value ⇒ a framework-specific skill. `canonical_skill_id` groups a
+        framework-specific skill under its canonical concept (grouping only, INV-SK3) and must
+        be None for a canonical node (a canonical never specialises another)."""
+        if framework_id is None and canonical_skill_id is not None:
+            raise ValidationError("A canonical skill cannot specialise another skill (INV-SK3).")
         node = SkillNode(
             framework_id=framework_id, name=name, slug=slug,
             description=description, order_index=order_index, source=source,
+            canonical_skill_id=canonical_skill_id,
         )
         db.add(node)
         db.commit()
@@ -43,6 +51,29 @@ class SkillRepository:
             db.query(SkillNode)
             .filter(SkillNode.framework_id == framework_id, SkillNode.slug == slug)
             .first()
+        )
+
+    def get_canonical_by_slug(self, db: Session, slug: str) -> Optional[SkillNode]:
+        """Canonical skills are keyed by `slug` alone (framework_id IS NULL) — Amendment 1."""
+        return (
+            db.query(SkillNode)
+            .filter(SkillNode.framework_id.is_(None), SkillNode.slug == slug)
+            .first()
+        )
+
+    def upsert_canonical_skill(
+        self, db: Session, *, name: str, slug: str,
+        description: Optional[str] = None, order_index: int = 0, source: str = "admin",
+    ) -> SkillNode:
+        """Idempotently create/return a canonical skill by its global slug. Defaults to
+        `source='admin'` — canonical skills are authored deliberately and are extremely stable
+        (INV-SK1), so they carry the regeneration-protected provenance by default."""
+        existing = self.get_canonical_by_slug(db, slug)
+        if existing is not None:
+            return existing
+        return self.create_skill_node(
+            db, framework_id=None, name=name, slug=slug,
+            description=description, order_index=order_index, source=source,
         )
 
     def list_for_framework(self, db: Session, framework_id: UUID) -> List[SkillNode]:
@@ -102,6 +133,10 @@ class SkillRepository:
         close a cycle, keeping the graph a DAG (ADR 0018 §8). Idempotent on an existing edge."""
         if skill_id == prerequisite_id:
             raise ValidationError("A skill cannot be its own prerequisite.")
+        # INV-SK4 — real skill graphs wire the prerequisite DAG canonical→canonical (the transferable
+        # structure the planner walks); the seed follows this by construction. It is an AUTHORING
+        # convention, not a repository-enforced constraint: framework-scoped edges remain valid (the
+        # engine is skill-agnostic), so we do not reject them here — only self-loops and cycles.
         # A cycle forms iff the new prerequisite can already reach the skill via prerequisites.
         if self._reaches(db, prerequisite_id, skill_id):
             raise ValidationError("This prerequisite would create a cycle in the skill graph.")
