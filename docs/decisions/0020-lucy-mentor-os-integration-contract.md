@@ -149,16 +149,22 @@ progress, quick help. A candidate signature UI for Praxis924; needs its own prop
 ## Event model — `learner_events` (append-only, the Observe log)
 
 ```
-learner_events
-  id, user_id (FK), skill_id? , lesson_id? , event_type (String), payload (JSONB),
-  occurred_at (tz), consumed_at? , engine_version
-  -- append-only (immutable, like attempts); indexed (user_id, occurred_at)
+learner_events   (implemented — models/learner_event.py, 2026-07-25)
+  id, user_id (FK CASCADE), skill_id?, lesson_id? (plain UUIDs, NO FK — an event is a
+  historical record and must outlive the content it references),
+  event_type (String), mode ('ambient' | 'contextual' | 'push'; default 'push' = fail-closed,
+  an unlabelled event lands on the gated side), payload (JSONB), engine_version, occurred_at (tz)
+  -- append-only (immutable); single writer = mentor_events.emit (AST-guarded, like p_known)
+  -- `consumed_at` from the original sketch is DEFERRED to push delivery (Phase B): presence is
+  --  pull-based, so there is nothing to mark consumed yet
 ```
 
 | event_type | Producer | Mode | Phase |
 |---|---|---|---|
-| `daily_plan_generated` | Planner (Spec 5, **done**) | ambient | **now** |
-| `mastery_milestone` | Mastery + milestone detector | ambient/push | **now** (detector small) |
+| `daily_plan_generated` | Planner (Spec 5, **done**) | ambient | ✅ **implemented** |
+| `mastery_milestone` | Mastery single-writer, on first `p_known` threshold crossing (**done**) | contextual | ✅ **implemented** |
+| `lesson_completed` | progress repo, on completion (**done**; best-effort, never breaks the write) | contextual | ✅ **implemented** |
+| `assessment_failed` / `returned_after_gap` / `milestone_reached` | registered contextual types | contextual | producers pending |
 | `revision_due` | forgetting-curve detector (retrievability < τ) | push | Phase B |
 | `assessment_due` | adaptive-assessment selector | push | Phase B/C |
 | `goal_achieved` / goal progress | Goal Engine | push | Phase B |
