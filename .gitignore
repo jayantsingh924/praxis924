@@ -231,4 +231,4 @@ override.tf.json
 
 # SQLite database files
 backend/test.db
-
+praxis924.pem

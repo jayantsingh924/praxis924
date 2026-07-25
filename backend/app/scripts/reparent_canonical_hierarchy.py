@@ -23,6 +23,8 @@ from app.core.database import SessionLocal
 ITEMS = [
     ("python", "fastapi", "web-development", "Web Development"),
     ("javascript", "react", "frontend-development", "Frontend Development"),
+    # Item 2 — prod ships 6 published ASP.NET lessons, so the flat leaf is learner-visible there:
+    ("dotnet", "aspnet-core", "web-development", "Web Development"),
 ]
 
 
@@ -64,8 +66,9 @@ def _migrate(db, tech_slug: str, leaf_slug: str, branch_slug: str, branch_name: 
     if branch is None:
         branch_id = db.execute(text("""
             INSERT INTO domains (id, technology_id, parent_domain_id, name, slug, kind,
-                                 order_index, created_at, updated_at)
-            SELECT gen_random_uuid(), t.id, NULL, :name, :slug, 'specialization', 1, now(), now()
+                                 order_index, is_active, created_at, updated_at)
+            SELECT gen_random_uuid(), t.id, NULL, :name, :slug, 'specialization', 1, true,
+                   now(), now()
             FROM technologies t WHERE t.slug = :tech
             RETURNING id"""), {"name": branch_name, "slug": branch_slug,
                                "tech": tech_slug}).scalar()
