@@ -290,6 +290,7 @@ export default function DashboardPage() {
                   : lstate.resume.resume_reason === "next_in_path" ? "Up next in your path"
                   : lstate.resume.resume_reason === "next_path" ? "Start your next path"
                   : lstate.resume.resume_reason === "review_due" ? "Review is due"
+                  : lstate.resume.resume_reason === "all_caught_up" ? "You're all caught up"
                   : "Start your track"}
               </p>
               <p className="text-sm text-on-surface-variant truncate">

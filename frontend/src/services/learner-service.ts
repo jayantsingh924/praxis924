@@ -22,7 +22,7 @@ export interface AncestryRef {
   path: HierarchyNode | null
   lesson: LessonRef
 }
-export type ResumeReason = "continue_lesson" | "next_in_path" | "next_path" | "review_due" | "track_start"
+export type ResumeReason = "continue_lesson" | "next_in_path" | "next_path" | "review_due" | "track_start" | "all_caught_up"
 export interface ResumeState {
   last_opened: AncestryRef | null
   last_completed: AncestryRef | null

@@ -27,7 +27,7 @@ XP_PER_CORRECT = 25
 XP_PER_LEVEL = 300
 LEVEL_TITLES = ["Newcomer", "Explorer", "Learner", "Practitioner", "Builder", "Achiever", "Expert", "Master"]
 
-RESUME_REASONS = ("continue_lesson", "next_in_path", "next_path", "review_due", "track_start")
+RESUME_REASONS = ("continue_lesson", "next_in_path", "next_path", "review_due", "track_start", "all_caught_up")
 
 
 # ---- ancestry: THE resolver (shared vocabulary with the Learner Projection) ----
@@ -154,6 +154,9 @@ def resume(db: Session, user_id) -> dict:
             out["current_lesson"] = ancestry(db, rl)
             out["resume_reason"] = "review_due"
             return out
+    # verification finding (scenario C): a learner who finished everything available must not
+    # read as a brand-new learner — terminal state, additive reason.
+    out["resume_reason"] = "all_caught_up"
     return out
 
 
