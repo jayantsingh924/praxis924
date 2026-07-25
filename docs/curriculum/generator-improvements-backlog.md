@@ -525,3 +525,14 @@ assumes a single top-level leaf. Own ADR/fix later.
 
 **Deployment:** the pool is a **manual** `import_content_pool <dir> --status draft` step on prod (per
 owner decision — no automated prod import). The importer is ADR-0015-validated (faithful from-scratch rebuild).
+
+## 📋 Deferred: FastAPI V1 authoring-pipeline retrospective (documentation task, not urgent)
+
+Owner decision 2026-07-25: FastAPI V1 is frozen (`fastapi-v1`, releases.md); the retrospective is
+deliberately DEFERRED so execution shifts to curriculum authoring while the pipeline is warm. When
+picked up (fine in ~2 weeks), cover: what worked in the authoring pipeline; where manual intervention
+was needed (bridges ×3, slot repairs, concurrent-session CI collisions); automation candidates
+(bridge-presence as an engine WARN, gen-status poll tooling, scripted release sequence); candidate new
+B6/audit rules; generation quality stats. Until then: methodology/CCSS untouched absent repeated evidence.
+Active workstream: React → Next.js → React Native → Docker → Kubernetes → AWS, each via
+authoring-lifecycle.md unchanged.
