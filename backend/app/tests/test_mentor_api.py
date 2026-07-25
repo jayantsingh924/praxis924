@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from app.core.security import get_password_hash
 from app.models.user import User, ExperienceLevel
-from app.models.content import Technology, Domain, Framework, ContentItem, LessonLevel
+from app.models.content import Technology, Domain, Framework, ContentItem, LessonLevel, ContentStatus
 from app.models.learner_state import LearnerSkillState
 from app.repositories.skill_repository import skill_repository as skills
 from app.services import mastery_service as ms
@@ -54,7 +54,10 @@ def test_presence_live_named_and_actionable(client, db_session):
     d = Domain(technology_id=t.id, name=f"W-{s}", slug=f"w-{s}", kind="specialization")
     db.add(d); db.commit(); db.refresh(d)
     fw = Framework(domain_id=d.id, name="R", slug=f"r-{s}"); db.add(fw); db.commit(); db.refresh(fw)
-    lesson = ContentItem(framework_id=fw.id, title="Response Models Lesson", slug=f"l-{s}", level=LessonLevel.basic)
+    # Must be PUBLISHED: _attach_lessons only surfaces published lessons (the draft-leak fix,
+    # commit 8d02823) — a draft here leaves lesson_id empty and the "actionable" assert fails.
+    lesson = ContentItem(framework_id=fw.id, title="Response Models Lesson", slug=f"l-{s}",
+                         level=LessonLevel.basic, status=ContentStatus.published)
     db.add(lesson); db.commit(); db.refresh(lesson)
     skill = skills.upsert_canonical_skill(db, name="Response Modeling", slug=f"resp-{s}")
     skills.tag_lesson_skill(db, content_item_id=lesson.id, skill_id=skill.id)

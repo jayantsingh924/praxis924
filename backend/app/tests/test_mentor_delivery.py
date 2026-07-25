@@ -93,6 +93,8 @@ def test_continuity_from_yesterdays_plan(db_session):
 
 def test_continuity_from_milestone_event(db_session):
     user = _learner(db_session)
-    me.mentor_events.emit(db_session, user_id=user.id, event_type=me.MILESTONE_REACHED, mode=me.CONTEXTUAL, payload={})
+    # MASTERY_MILESTONE is the milestone type get_continuity actually queries — MILESTONE_REACHED
+    # has no producer and was dropped from that query (dead-query fix, commit 8d02823).
+    me.mentor_events.emit(db_session, user_id=user.id, event_type=me.MASTERY_MILESTONE, payload={})
     p = mentor_delivery.get_presence(db_session, user.id, DASHBOARD, NOW)
     assert "milestone" in [c.kind for c in p.continuity]       # narrated from the longitudinal record
