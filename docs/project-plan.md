@@ -198,7 +198,7 @@ reviewed for quality (depends on Gate 1's review being available to trust it).
 - [ ] **Disarm the destructive reset** so a re-run can't wipe the new curriculum — [`backlog.md` item 5c](backlog.md) (`reset_content.py` kill-switch)
 - **Detail:** [`postmortems/2026-07-21-v2-baseline-migration.md`](postmortems/2026-07-21-v2-baseline-migration.md); [`content-verification/2026-07-21-python-curriculum-sample.md`](content-verification/2026-07-21-python-curriculum-sample.md).
 
-### Gate LX — Learner Experience  · Risk: Medium · Beta-blocking: **Yes (owner-declared top priority, 2026-07-25)**
+### Gate LX — Learner Experience  · **CLOSED 2026-07-26** (was: owner-declared top priority 2026-07-25)
 **Owner decision 2026-07-25: curriculum authoring is PAUSED** (React Path 3 held mid-stream; Gate 2's
 "other 5 Python domains" also on hold) **until the learner experience is stabilized.** The pipeline is
 proven (140 published lessons live) but every learner surface flattens the canonical hierarchy —
@@ -230,12 +230,18 @@ ONLY — curriculum, canonical model, admin hierarchy untouched.
   scenarios × full journey) — **14/14 green**. Found + fixed 3 more learner-visible defects
   (caught-up dashboard card was unreachable; caught-up progress collapsed to platform %; empty
   paths shown as unlocked). Report: [`product/lx-walkthrough-verification.md`](product/lx-walkthrough-verification.md).
-- [~] **Learner Architecture — production completion** (owner-directed 2026-07-26, priority OVER
-  React P3): ship the post-V1 fixes (flat learner endpoint removed, full search ancestry chain,
-  learner library hides zero-published technologies), then run the **prod hierarchy re-parent**
-  (`app.scripts.reparent_fastapi_webdev`, verified backup first) + before/after learner-data
-  invariance proof + full prod walkthrough. Dev DB migrated + cleaned (python-2, e2e-* purged)
-  2026-07-26; prod data migration pending SSH access for the backup.
+- [x] **Learner Architecture — production completion — DONE 2026-07-26 ⇒ Gate LX CLOSED.**
+  Code half (PR #25): flat learner endpoint removed, full search ancestry chain, learner library
+  hides zero-published technologies, both path-pickers migrated off the flat endpoint. Data half:
+  all three canonical re-parents (FastAPI, React, ASP.NET Core) applied on **production** via
+  `app.scripts.reparent_canonical_hierarchy` after a restore-verified backup
+  (`practiceai-20260725T203843Z.dump`); learner-data invariance proven — before/after snapshot
+  diff EMPTY (users, progress, attempts, bookmarks, notes, notifications, chat). Validators green
+  on prod (curriculum gates, pool, quality audit: 140 lessons / 1377 exercises / 0 issues). Prod
+  acceptance walkthrough **12/12** desktop+mobile (`frontend/e2e/prod-acceptance.spec.ts`):
+  Python ▸ Web Development ▸ FastAPI, JavaScript ▸ Frontend Development ▸ React, .NET ▸ Web
+  Development ▸ ASP.NET Core, search full-chain, legacy redirects, register → onboarding →
+  dashboard → lesson → roadmap → progress. Dev DB migrated + cleaned (python-2, e2e-* purged).
 - [ ] **React P3 release** (CCSS sync → publish → production verification) — GATED on CI green +
   a verified prod backup (production-safety operation; not run autonomously). **Sequenced AFTER
   the learner-architecture production completion above (owner decision 2026-07-26)** — same for
@@ -260,7 +266,8 @@ Dependencies:
   ✅ Mentor OS v1 (engine + reference implementation — closed 2026-07-25, §6; dormant-safe,
      does NOT block beta launch on its own)
   ✅ Lucy ↔ Mentor OS Integration
-  🚧 Learner Experience — Gate LX above (in progress; blocks beta)
+  ✅ Learner Experience — Gate LX **CLOSED 2026-07-26** (canonical hierarchy live in production,
+     acceptance walkthrough 12/12; see the production-completion item in Gate LX)
   ⏳ Security validation — Gate 3 / §4 Critical rows
   ⏳ Production deployment verification — the checklist items below
 ```
