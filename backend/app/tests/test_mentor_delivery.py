@@ -50,6 +50,7 @@ def test_presence_is_warming_up_when_dormant(db_session):
     user = _learner(db_session)
     p = mentor_delivery.get_presence(db_session, user.id, DASHBOARD, NOW)
     assert p.warming_up is True
+    assert p.lead == "warming_up"
     assert p.today_focus == []
     assert p.est_minutes == 0
     assert p.greeting_seed                      # still present — Lucy is there, honestly
@@ -60,6 +61,7 @@ def test_presence_reflects_the_plan(db_session):
     _weak(db_session, user, skills.create_skill_node(db_session, framework_id=fw.id, name="Closures", slug="closures"))
     p = mentor_delivery.get_presence(db_session, user.id, DASHBOARD, NOW)
     assert p.warming_up is False
+    assert p.lead == "focus"
     assert len(p.today_focus) >= 1
     assert p.est_minutes > 0
     assert p.today_focus[0].reason              # engine-derived reason carried verbatim (D34)

@@ -106,6 +106,23 @@ remembers" means "Lucy reads the spine and narrates the evolving story." Mentor 
 truth; Lucy only communicates it. (This is the Phase-C **Mentor Memory** capability; its *foundation* —
 reading the longitudinal record — is buildable now.)
 
+## One Lucy — a single evolving identity, not many widgets (product owner, 2026-07-25)
+
+The mentor card is **not a widget** — it is **Lucy's home inside the app.** Across every surface
+(dashboard, learn, progress, assessment) the learner meets the **same Lucy**, whose content evolves with
+Mentor OS state: greeting → today's focus → current mission → progress → encouragement → warnings →
+celebrations → weekly recap → monthly growth → interview readiness → revision reminders. **One component,
+continuously changing** — not a proliferation of separate UI pieces. The learner never thinks "a dashboard
+widget"; they think **"this is Lucy."**
+
+Backend expression: the presence contract carries a single **`lead`** — the facet Lucy surfaces now
+(`warming_up` / `celebration` / `focus` / `warning` / `recap`) — chosen deterministically from Mentor OS
+state + events. The frontend renders **one** Lucy component driven by `lead` + content.
+
+**Roadmap (noted, NOT yet built): a permanent floating Lucy avatar** on every page (companion-character
+style) — never intrusive, always present; click → chat, current mission, today's plan, last conversation,
+progress, quick help. A candidate signature UI for Praxis924; needs its own proposal before build.
+
 ## Governing rules (locked)
 
 1. **Lucy never computes intelligence.** She reads Mentor OS events + outputs and delivers them (D34).

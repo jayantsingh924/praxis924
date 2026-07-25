@@ -47,6 +47,7 @@ class ContinuityNote:
 @dataclass
 class MentorPresence:
     surface: str
+    lead: str            # the one facet Lucy surfaces now: warming_up|celebration|focus|warning|recap
     warming_up: bool
     greeting_seed: str
     today_focus: List[PresenceItem] = field(default_factory=list)
@@ -97,7 +98,7 @@ class MentorDelivery:
             # Cold-start / dormant: honest warming-up (D8) — but continuity (a past milestone,
             # yesterday's thread) can still make Lucy feel present even with no plan today.
             return MentorPresence(
-                surface=surface, warming_up=True,
+                surface=surface, lead="warming_up", warming_up=True,
                 greeting_seed="I'm still learning how you learn — do a few lessons and I'll start guiding you.",
                 continuity=continuity,
             )
@@ -106,8 +107,11 @@ class MentorDelivery:
             PresenceItem(skill_id=i["skill_id"], kind=i["kind"], reason=i["reason"], est_minutes=i["est_minutes"])
             for i in plan.items
         ]
+        # The one facet Lucy leads with — a delivery decision (what to present), chosen
+        # deterministically from Mentor OS state/events. A fresh milestone → celebrate; else focus.
+        lead = "celebration" if any(c.kind == "milestone" for c in continuity) else "focus"
         return MentorPresence(
-            surface=surface, warming_up=False,
+            surface=surface, lead=lead, warming_up=False,
             greeting_seed="Here's what will help you most today.",
             today_focus=focus,
             est_minutes=plan.est_minutes,
