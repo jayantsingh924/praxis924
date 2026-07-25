@@ -562,7 +562,9 @@ function ChatPageContent() {
                         Lucy is in {(STYLE_LABELS[m.style_used] || m.style_used).toLowerCase()}
                       </span>
                     )}
-                    <div className={`relative max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                    {/* 90% on phones / 75% on desktop: an answer spanning the full pane reads
+                        as a document, not a conversation — the visible margin is the bubble. */}
+                    <div className={`relative max-w-[90%] md:max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                       m.sender === "user"
                         ? "bg-primary text-[#04261b] font-medium"
                         : m.isNotice
@@ -584,7 +586,7 @@ function ChatPageContent() {
                         already-resolved grounding scope, never from the model, so the
                         links always point at something real. */}
                     {m.sender === "ai" && !!m.references?.length && (
-                      <div className="mt-1.5 flex flex-wrap gap-1.5 max-w-[80%]">
+                      <div className="mt-1.5 flex flex-wrap gap-1.5 max-w-[90%] md:max-w-[75%]">
                         {m.references.map((r) => (
                           <button
                             key={r.id}

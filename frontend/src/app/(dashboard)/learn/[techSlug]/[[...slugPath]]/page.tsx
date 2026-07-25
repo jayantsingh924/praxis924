@@ -12,7 +12,7 @@
 
 import { use, useEffect, useState } from "react"
 import Link from "next/link"
-import { BookOpen, ChevronRight, FolderTree, Loader2, Swords } from "lucide-react"
+import { BookOpen, ChevronRight, Clock3, FolderTree, Loader2, Swords } from "lucide-react"
 import {
   contentService, ProjDomainTree, ProjDomain, ProjPath, ProjDomainNode, ProjPathSummary, Crumb,
 } from "../../../../../services/content-service"
@@ -50,24 +50,104 @@ function Breadcrumbs({ crumbs, techSlug }: { crumbs: Crumb[]; techSlug: string }
   )
 }
 
+const LEVEL_DOTS: Record<string, string> = {
+  Foundation: "bg-emerald-400",
+  Intermediate: "bg-amber-400",
+  Professional: "bg-rose-400",
+}
+
+/** "6 lessons · ⏱ ~2–3 hrs · ● Foundation" — the scannable card meta row. */
+function PathMeta({ p }: { p: ProjPathSummary }) {
+  // ~20-30 min per lesson (read + practice) → a low–high hour range, floor 1h.
+  const lo = Math.max(1, Math.round((p.lesson_count * 20) / 60))
+  const hi = Math.max(lo, Math.round((p.lesson_count * 30) / 60))
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-on-surface-variant/80 mt-3">
+      <span>{p.lesson_count} lesson{p.lesson_count === 1 ? "" : "s"}</span>
+      <span className="inline-flex items-center gap-1">
+        <Clock3 className="w-3 h-3" /> ~{lo === hi ? lo : `${lo}–${hi}`} hr{hi === 1 ? "" : "s"}
+      </span>
+      {p.learning_level && (
+        <span className="inline-flex items-center gap-1.5">
+          <span className={`w-1.5 h-1.5 rounded-full ${LEVEL_DOTS[p.learning_level] || "bg-on-surface-variant"}`} />
+          {p.learning_level}
+        </span>
+      )}
+      {p.completed_count > 0 && <span className="text-primary">{p.completed_count} done</span>}
+    </p>
+  )
+}
+
 function PathCard({ p, base }: { p: ProjPathSummary; base: string }) {
   return (
     <Link
       href={`${base}/${p.slug}`}
-      className="block rounded-xl bg-[#18221d] border border-[#3a4a40]/20 p-5 hover:border-primary/40 hover:bg-[#1d2a23] transition-all"
+      className="block rounded-xl bg-[#18221d] border border-[#3a4a40]/25 p-5 shadow-sm shadow-black/20 hover:border-primary/40 hover:bg-[#1d2a23] transition-all"
     >
       <div className="flex items-center justify-between gap-3">
         <h3 className="font-bold text-on-surface truncate">{p.name}</h3>
         {p.pct > 0 && <span className="text-xs text-primary font-bold shrink-0">{p.pct}%</span>}
       </div>
       {p.learning_outcome && (
-        <p className="text-sm text-on-surface-variant mt-1 line-clamp-2">{p.learning_outcome}</p>
+        <p className="text-sm text-on-surface-variant mt-1.5 line-clamp-2">{p.learning_outcome}</p>
       )}
-      <p className="text-xs text-on-surface-variant/70 mt-2">
-        {p.lesson_count} lesson{p.lesson_count === 1 ? "" : "s"}
-        {p.completed_count > 0 && ` · ${p.completed_count} done`}
-      </p>
+      <PathMeta p={p} />
     </Link>
+  )
+}
+
+/** Leaf (library) page: the paths ARE the journey, so they render as a numbered
+ * roadmap — position chip, outcome, per-path progress — under one aggregate bar,
+ * not as an unordered card grid that hides the intended sequence. */
+function PathRoadmap({ paths, base }: { paths: ProjPathSummary[]; base: string }) {
+  const total = paths.reduce((n, p) => n + p.lesson_count, 0)
+  const done = paths.reduce((n, p) => n + p.completed_count, 0)
+  const pct = total > 0 ? Math.round((100 * done) / total) : 0
+  return (
+    <div className="space-y-4">
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="font-bold text-on-surface">
+            {paths.length} learning path{paths.length === 1 ? "" : "s"}
+          </span>
+          <span className="text-on-surface-variant">
+            {done > 0 ? `Progress ${pct}% · ${done}/${total} lessons` : `${total} lessons`}
+          </span>
+        </div>
+        <div className="mt-2 h-1.5 rounded-full bg-[#233029] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-primary to-[#10c98c] transition-[width]"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      </div>
+      <ol className="space-y-2.5">
+        {paths.map((p, i) => (
+          <li key={p.slug}>
+            <Link
+              href={`${base}/${p.slug}`}
+              className="flex items-start gap-3.5 rounded-xl bg-[#18221d] border border-[#3a4a40]/25 p-4 sm:p-5 shadow-sm shadow-black/20 hover:border-primary/40 hover:bg-[#1d2a23] transition-all"
+            >
+              <span className={`mt-0.5 w-7 h-7 rounded-full grid place-items-center text-xs font-bold shrink-0 ${
+                p.pct >= 100 ? "bg-primary text-[#04261b]" : p.pct > 0 ? "bg-primary/15 text-primary border border-primary/40" : "bg-[#233029] text-on-surface-variant"
+              }`}>
+                {p.pct >= 100 ? "✓" : i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center justify-between gap-3">
+                  <h3 className="font-bold text-on-surface truncate">{p.name}</h3>
+                  {p.pct > 0 && <span className="text-xs text-primary font-bold shrink-0">{p.pct}%</span>}
+                </span>
+                {p.learning_outcome && (
+                  <p className="text-sm text-on-surface-variant mt-1 line-clamp-2">{p.learning_outcome}</p>
+                )}
+                <PathMeta p={p} />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 
@@ -166,11 +246,13 @@ export default function BrowsePage({
       <div className="max-w-4xl mx-auto space-y-6">
         <Breadcrumbs crumbs={d.breadcrumb} techSlug={techSlug} />
         <h1 className="text-2xl font-bold text-on-surface">{d.name}</h1>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {d.is_leaf
-            ? d.paths.map((p) => <PathCard key={p.slug} p={p} base={base} />)
-            : d.children.map((c) => <DomainCard key={c.slug} d={c} base={base} />)}
-        </div>
+        {d.is_leaf ? (
+          <PathRoadmap paths={d.paths} base={base} />
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {d.children.map((c) => <DomainCard key={c.slug} d={c} base={base} />)}
+          </div>
+        )}
       </div>
     )
   }

@@ -35,7 +35,7 @@ export function ChatDock() {
 
   if (minimized) {
     return (
-      <div className="fixed z-50 right-4 bottom-24 md:bottom-4 flex items-center gap-1 rounded-full bg-[#18221d] border border-[#3a4a40]/40 shadow-2xl pl-1.5 pr-1 py-1">
+      <div className="fixed z-50 right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-4 flex items-center gap-1 rounded-full bg-[#18221d] border border-[#3a4a40]/40 shadow-2xl pl-1.5 pr-1 py-1">
         <button onClick={() => setMinimized(false)} className="flex items-center gap-2 pr-1" title="Open chat" aria-label={`Open chat with ${title}`}>
           <ChatAvatar name={title} url={active.is_group ? null : other?.avatar_url} size={32} />
           <span className="text-sm font-semibold max-w-[140px] truncate">{title}</span>
@@ -49,7 +49,7 @@ export function ChatDock() {
   }
 
   return (
-    <div className="fixed z-50 right-4 bottom-24 md:bottom-4 w-[min(92vw,360px)] h-[min(480px,65dvh)] rounded-xl border border-[#3a4a40]/40 bg-[#0f1714] shadow-2xl overflow-hidden flex">
+    <div className="fixed z-50 right-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-4 w-[min(92vw,360px)] h-[min(480px,65dvh)] rounded-xl border border-[#3a4a40]/40 bg-[#0f1714] shadow-2xl overflow-hidden flex">
       <ConversationThread
         conversation={active}
         compact

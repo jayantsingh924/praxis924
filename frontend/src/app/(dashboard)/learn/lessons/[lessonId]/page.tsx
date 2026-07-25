@@ -275,6 +275,15 @@ export default function LessonViewerPage() {
   const prevChapter = neighbors.prev
   const nextChapter = neighbors.next
 
+  // Position within the path ("Lesson 3 of 6") + whether THIS lesson is already
+  // completed — both come from the server lesson-context (ADR 0021), which the
+  // chapters rail already fetches; `completed` rides along on each entry.
+  const lessonIndex = siblingChapters.findIndex((c) => c.id === lessonId)
+  const lessonNumber = lessonIndex >= 0 ? lessonIndex + 1 : null
+  const lessonCompleted = lessonIndex >= 0
+    ? Boolean((siblingChapters[lessonIndex] as unknown as { completed?: boolean }).completed)
+    : false
+
   if (loading) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
   if (!lesson) return <p className="text-red-400 text-sm">{error || "Lesson not found"}</p>
 
@@ -333,7 +342,9 @@ export default function LessonViewerPage() {
         {/* Reading measure: fills the available width rather than capping to a
             fixed narrow measure — hugs the chapters rail when it's open (no
             dead gap), widens + centres when collapsed. */}
-        <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl px-4 lg:px-2" : "mx-auto max-w-[96rem] px-4 lg:px-8"}`}>
+        {/* pb-24 (mobile): the floating Lucy launcher parks bottom-right — without this
+            clearance it sits ON the Discussion composer / practice CTA at the page end. */}
+        <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 pb-24 lg:pb-8 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl px-4 lg:px-2" : "mx-auto max-w-[96rem] px-4 lg:px-8"}`}>
           {/* Sticky top bar: reading progress + actions. Mobile scrolls the PAGE
               (not this column), so sticking to top-0 buries this bar under the
               layout's h-14 sticky header — offset by top-14 there. Desktop (lg)
@@ -382,7 +393,7 @@ export default function LessonViewerPage() {
                   <a
                     href={`/chat?lesson_id=${lessonId}`}
                     title="Ask Lucy about this lesson"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 text-xs font-bold min-h-11 md:min-h-0 px-2.5 py-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors"
                   >
                     <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">Ask Lucy</span>
                   </a>
@@ -409,17 +420,24 @@ export default function LessonViewerPage() {
           </div>
 
           <div ref={articleRef} className="space-y-8">
-            {/* Lesson header */}
+            {/* Lesson header — position, level, and read time up top; the long topic string
+                moves into a "What you'll learn" card below the title instead of overflowing
+                the meta row (it used to render inline there and wrapped into a wall of text). */}
             <div>
               <div className="flex items-center gap-2 flex-wrap">
+                {lessonNumber !== null && siblingChapters.length > 0 && (
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded bg-[#233029] text-on-surface-variant">
+                    Lesson {lessonNumber} of {siblingChapters.length}
+                  </span>
+                )}
                 <span className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded ${LEVEL_STYLES[lesson.level] || ""}`}>{lesson.level}</span>
-                {lesson.topic && <span className="text-xs text-on-surface-variant">{lesson.topic}</span>}
                 <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
                   <Clock className="w-3.5 h-3.5" /> ~{readMinutes} min read
                 </span>
               </div>
               <h1 className="text-3xl font-extrabold mt-2 tracking-tight bg-gradient-to-r from-[#10e0a0] via-[#5eead4] to-[#10c98c] bg-clip-text text-transparent animate-gradient-x bg-[length:200%_auto]">{lesson.title}</h1>
               {lesson.summary && <p className="text-on-surface-variant mt-2 leading-7">{lesson.summary}</p>}
+              {lesson.topic && <LessonObjectives topic={lesson.topic} />}
             </div>
 
             {/* Sections — clean article flow (no heavy card chrome, comfortable rhythm) */}
@@ -458,33 +476,37 @@ export default function LessonViewerPage() {
 
             {/* Practice — opens the focused full-screen workspace (quiz + Monaco + AI grader) */}
             {!focusMode && (
-              <PracticeCallout lessonId={lessonId} exerciseCount={exerciseCount} loggedIn={isAuthed} />
+              <PracticeCallout lessonId={lessonId} exerciseCount={exerciseCount} loggedIn={isAuthed} completed={lessonCompleted} />
             )}
 
             {/* Previous/Next chapter nav — same order as the chapters rail (basics→advanced,
                 order_index). Deliberately BELOW the practice callout: moving on to the next
                 chapter is the step after practising this one, so the callout shouldn't sit
                 past the control that takes you away from the lesson. */}
+            {/* Next is the primary action of the whole page bottom — a real CTA card, not a
+                muted stub that reads as disabled. Previous stays quiet. Stacks on phones. */}
             {!focusMode && (prevChapter || nextChapter) && (
-              <div className="flex items-stretch gap-3 border-t border-[#3a4a40]/20 pt-6">
+              <div className="flex flex-col sm:flex-row items-stretch gap-3 border-t border-[#3a4a40]/20 pt-6">
                 {prevChapter ? (
                   <button
                     onClick={() => router.push(`/learn/lessons/${prevChapter.id}`)}
-                    className="flex-1 min-w-0 text-left px-4 py-3 rounded-xl border border-[#3a4a40]/30 hover:bg-[#233029] transition-colors"
+                    className="sm:flex-1 min-w-0 text-left px-4 py-3.5 rounded-xl border border-[#3a4a40]/30 hover:bg-[#233029] transition-colors"
                   >
                     <p className="text-[10px] uppercase tracking-wider text-on-surface-variant/70">← Previous</p>
-                    <p className="text-sm font-semibold text-on-surface truncate mt-0.5">{prevChapter.title}</p>
+                    <p className="text-sm font-semibold text-on-surface-variant truncate mt-1">{prevChapter.title}</p>
                   </button>
                 ) : (
-                  <div className="flex-1" />
+                  <div className="hidden sm:block sm:flex-1" />
                 )}
                 {nextChapter && (
                   <button
                     onClick={() => router.push(`/learn/lessons/${nextChapter.id}`)}
-                    className="flex-1 min-w-0 text-right px-4 py-3 rounded-xl border border-[#3a4a40]/30 hover:bg-[#233029] transition-colors"
+                    className="group sm:flex-1 min-w-0 text-left sm:text-right px-4 py-3.5 rounded-xl border border-primary/40 bg-primary/[0.07] hover:bg-primary/15 transition-colors"
                   >
-                    <p className="text-[10px] uppercase tracking-wider text-on-surface-variant/70">Next →</p>
-                    <p className="text-sm font-semibold text-on-surface truncate mt-0.5">{nextChapter.title}</p>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-primary inline-flex items-center gap-1 sm:flex-row-reverse">
+                      Next Lesson <span className="transition-transform group-hover:translate-x-0.5">→</span>
+                    </p>
+                    <p className="text-[15px] font-bold text-on-surface mt-1 leading-snug">{nextChapter.title}</p>
                   </button>
                 )}
               </div>
@@ -523,6 +545,29 @@ export default function LessonViewerPage() {
           sectionId={suggestSectionId}
           onClose={() => setSuggestSectionId(null)}
         />
+      )}
+    </div>
+  )
+}
+
+/** "What you'll learn" — the lesson's topic string as scannable objectives. Generated
+ * topics separate objectives with ";" — bullet those; anything else renders as one line. */
+function LessonObjectives({ topic }: { topic: string }) {
+  const parts = topic.split(";").map((s) => s.trim()).filter(Boolean)
+  return (
+    <div className="mt-4 rounded-xl border border-[#3a4a40]/25 bg-[#18221d] px-4 py-3.5">
+      <p className="text-[11px] font-bold uppercase tracking-wider text-primary mb-1.5">What you&apos;ll learn</p>
+      {parts.length > 1 ? (
+        <ul className="space-y-1">
+          {parts.map((p, i) => (
+            <li key={i} className="flex items-start gap-2 text-sm text-on-surface-variant leading-6">
+              <BadgeCheck className="w-3.5 h-3.5 text-primary/70 mt-1 shrink-0" />
+              <span>{p.charAt(0).toUpperCase() + p.slice(1)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-on-surface-variant leading-6">{topic}</p>
       )}
     </div>
   )
@@ -599,7 +644,9 @@ function PrincipleCards({
   )
 }
 
-function PracticeCallout({ lessonId, exerciseCount, loggedIn }: { lessonId: string; exerciseCount: number; loggedIn: boolean }) {
+function PracticeCallout({
+  lessonId, exerciseCount, loggedIn, completed,
+}: { lessonId: string; exerciseCount: number; loggedIn: boolean; completed?: boolean }) {
   return (
     <section className="bg-gradient-to-br from-[#18221d] to-[#13201a] border border-primary/20 rounded-2xl p-6">
       <div className="flex items-start gap-4">
@@ -617,7 +664,7 @@ function PracticeCallout({ lessonId, exerciseCount, loggedIn }: { lessonId: stri
                 href={`/practice/${lessonId}`}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-primary-container text-on-primary-container hover:bg-primary transition-all active:scale-[0.99]"
               >
-                Open practice <ArrowUpRight className="w-4 h-4" />
+                {completed ? "Practice again" : "Start practice"} <ArrowUpRight className="w-4 h-4" />
               </a>
             ) : (
               <a

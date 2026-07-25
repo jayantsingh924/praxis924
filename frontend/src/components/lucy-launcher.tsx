@@ -18,12 +18,18 @@ import { usePathname, useRouter } from "next/navigation"
 import { MessageSquare } from "lucide-react"
 
 import { useChatDockStore } from "../store/use-chat-dock-store"
+import { useUIStore } from "../store/use-ui-store"
 import { useMentorPresence } from "../services/use-mentor-presence"
 
 export function LucyLauncher() {
   const router = useRouter()
   const pathname = usePathname()
   const dockConversation = useChatDockStore((s) => s.activeConversation)
+  // While a lesson is open, launching Lucy carries that lesson as her grounding
+  // scope (/chat?lesson_id=…) — the same wiring as the lesson viewer's "Ask
+  // Lucy" button, so the floating entry point stops opening a generic chat and
+  // Lucy answers "in your current lesson…" like a mentor who was in the room.
+  const activeLessonId = useUIStore((s) => s.activeLessonId)
   // Ambient presence, not a push: a single quiet dot when Lucy actually has
   // today's focus for this learner (never for a warming-up/dormant learner, and
   // no pulsing/count that would nag). Article VII — presence is free, pushes are
@@ -45,10 +51,10 @@ export function LucyLauncher() {
 
   return (
     <button
-      onClick={() => router.push("/chat")}
+      onClick={() => router.push(activeLessonId ? `/chat?lesson_id=${activeLessonId}` : "/chat")}
       aria-label="Ask Lucy"
       title="Ask Lucy"
-      className="fixed bottom-24 right-6 md:bottom-10 md:right-10 w-14 h-14 md:w-16 md:h-16 bg-primary rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.4)] flex items-center justify-center text-[#04261b] z-50 hover:scale-110 active:scale-90 transition-transform group border border-primary/20"
+      className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 md:bottom-10 md:right-10 w-14 h-14 md:w-16 md:h-16 bg-primary rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.4)] flex items-center justify-center text-[#04261b] z-50 hover:scale-110 active:scale-90 transition-transform group border border-primary/20"
     >
       <MessageSquare className="w-6 h-6 fill-current" />
       {/* Ambient "Lucy has something for you today" — a quiet ring dot, not a badge. */}

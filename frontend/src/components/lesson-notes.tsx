@@ -82,7 +82,7 @@ export function LessonNotes({ lessonId }: { lessonId: string }) {
       <button
         onClick={() => setOpen((v) => !v)}
         title="My notes"
-        className="relative inline-flex items-center justify-center w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
+        className="relative inline-flex items-center justify-center w-11 h-11 md:w-8 md:h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"
       >
         <NotebookPen className="w-4 h-4" />
         {notes.length > 0 && (

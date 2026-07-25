@@ -56,18 +56,21 @@ export function LessonDiscussion({ lessonId, canPost }: { lessonId: string; canP
       </h2>
 
       {canPost && (
-        <div className="flex gap-2 mb-6">
+        // Stacks on phones: a side-by-side input+button row overflowed at 375px
+        // and pushed Post on top of the textbox. w-full input, right-aligned
+        // 44px-tall button below it; side-by-side returns at sm:.
+        <div className="flex flex-col sm:flex-row gap-2 mb-6">
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && post(draft)}
             placeholder="Ask a question or share a thought…"
-            className="flex-1 bg-[#0f1714] border border-[#3a4a40]/30 rounded-xl px-3 py-2 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+            className="w-full sm:flex-1 min-w-0 bg-[#0f1714] border border-[#3a4a40]/30 rounded-xl px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
           />
           <button
             onClick={() => post(draft)}
             disabled={posting || !draft.trim()}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-primary text-[#04261b] disabled:opacity-50 transition-all"
+            className="self-end sm:self-auto min-h-11 px-5 rounded-xl text-xs font-bold bg-primary text-[#04261b] disabled:opacity-50 transition-all"
           >
             Post
           </button>
@@ -82,19 +85,19 @@ export function LessonDiscussion({ lessonId, canPost }: { lessonId: string; canP
             <div key={c.id} className="space-y-2">
               <CommentRow comment={c} onReport={report} onReply={() => setReplyTo(c.id)} canPost={canPost} />
               {replyTo === c.id && (
-                <div className="ml-8 flex gap-2">
+                <div className="ml-4 sm:ml-8 flex flex-col sm:flex-row gap-2">
                   <input
                     value={replyDraft}
                     onChange={(e) => setReplyDraft(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && post(replyDraft, c.id)}
                     placeholder="Write a reply…"
-                    className="flex-1 bg-[#0f1714] border border-[#3a4a40]/30 rounded-xl px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    className="w-full sm:flex-1 min-w-0 bg-[#0f1714] border border-[#3a4a40]/30 rounded-xl px-3 py-2 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
                     autoFocus
                   />
                   <button
                     onClick={() => post(replyDraft, c.id)}
                     disabled={posting || !replyDraft.trim()}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary text-[#04261b] disabled:opacity-50"
+                    className="self-end sm:self-auto min-h-10 px-4 rounded-lg text-xs font-bold bg-primary text-[#04261b] disabled:opacity-50"
                   >
                     Reply
                   </button>
