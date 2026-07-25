@@ -75,10 +75,14 @@ class MentorDelivery:
                 1 for it in yplan.items
                 if mastery_repository.get_state_view(db, user_id, UUID(it["skill_id"]), now).state in _PROGRESSED
             )
-            notes.append(ContinuityNote(
-                "plan_followup",
-                f"Yesterday we planned {total} focus item(s); you've moved {progressed} forward.",
-            ))
+            noun = "focus item" if total == 1 else "focus items"
+            if progressed == 0:
+                text = f"Yesterday's plan had {total} {noun} — let's keep that momentum going today."
+            elif progressed == total:
+                text = f"Yesterday we planned {total} {noun}, and you've moved every one forward — strong work."
+            else:
+                text = f"Yesterday we planned {total} {noun}; you've moved {progressed} forward already."
+            notes.append(ContinuityNote("plan_followup", text))
 
         # A recent milestone → celebrate the achievement (from the event log).
         milestones = (
