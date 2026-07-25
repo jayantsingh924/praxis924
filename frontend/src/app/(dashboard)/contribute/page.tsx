@@ -8,7 +8,7 @@ import { useEffect, useState } from "react"
 import { PenLine, Send, Loader2, CheckCircle2, AlertCircle, ChevronDown } from "lucide-react"
 import { contributionService, ContributionOut } from "../../../services/contribution-service"
 import { contentService } from "../../../services/content-service"
-import type { Framework, Technology } from "../../../services/admin-service"
+import type { Technology } from "../../../services/admin-service"
 
 const LEVELS = ["basic", "intermediate", "advanced"]
 
@@ -23,7 +23,7 @@ export default function ContributePage() {
   const [submitted, setSubmitted] = useState<ContributionOut | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [techs, setTechs] = useState<Technology[]>([])
-  const [frameworks, setFrameworks] = useState<Framework[]>([])
+  const [frameworks, setFrameworks] = useState<{ id: string; name: string }[]>([])
   const [selectedTech, setSelectedTech] = useState("")
   const [mySubmissions, setMySubmissions] = useState<ContributionOut[]>([])
 
@@ -34,7 +34,8 @@ export default function ContributePage() {
 
   useEffect(() => {
     if (!selectedTech) { setFrameworks([]); setFrameworkId(""); return }
-    contentService.listFrameworks(selectedTech).then(setFrameworks).catch(() => {})
+    // Flattened from the Learner Projection tree — the flat frameworks endpoint is retired.
+    contentService.listLearnerPaths(selectedTech).then(setFrameworks).catch(() => {})
   }, [selectedTech])
 
   const handleSubmit = async (e: React.FormEvent) => {

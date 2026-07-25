@@ -108,11 +108,8 @@ def test_learner_framework_reads_derive_breadcrumb_fields(client, db_session):
 
     # Learner routes are unauthenticated-friendly and were never covered by
     # from_framework — Phase 3b learner browse depends on these fields.
-    r = client.get(f"{CONTENT_API}/technologies/{tech['slug']}/frameworks")
-    assert r.status_code == 200, r.text
-    assert len(r.json()) == 1
-    _assert_derived(r.json()[0], **expect)
-
+    # (The flat GET /technologies/{slug}/frameworks was retired 2026-07-26 — it skipped the
+    # Domain tier; the remaining learner read of FrameworkOut is the by-id route below.)
     r = client.get(f"{CONTENT_API}/frameworks/{fw['id']}")
     assert r.status_code == 200, r.text
     _assert_derived(r.json(), **expect)
