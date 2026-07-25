@@ -1,6 +1,14 @@
 # Subsystem: Mentor OS + Lucy (the persistent AI mentor)
 
-**Status:** v1.0 — reference implementation live (dev DB, `Building REST APIs with FastAPI`) ·
+> ## 🟢 Mentor OS v1 — COMPLETE & CLOSED
+> **Product-owner-declared, 2026-07-25**, after a dedicated final audit (dead code, security,
+> performance, rollback, documentation — see the CHANGELOG and commit history around that date).
+> **Further work is evolution only — no architecture redesign without a demonstrated limitation.**
+> Every future curriculum (React, .NET, Laravel, Spring, Django, …) *uses* Mentor OS; it does not
+> redesign it (see the [onboarding runbook](../../ops/mentor-os-curriculum-onboarding.md)). Next
+> focus: beta shipping, real learners, and evolving **Lucy Experience** from real usage — not specs.
+
+**Status:** v1.0 COMPLETE — reference implementation live (dev DB, `Building REST APIs with FastAPI`) ·
 **ADRs:** [0018](../../decisions/0018-mentor-os-skill-graph-schema.md) (skill graph + Amendment 1: canonical
 vs framework skills) · [0019](../../decisions/0019-mentor-os-learner-skill-state.md) (learner model contract) ·
 [0020](../../decisions/0020-lucy-mentor-os-integration-contract.md) (Lucy delivery layer) ·
