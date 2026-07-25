@@ -59,6 +59,8 @@ def list_technologies(db: Session = Depends(get_db), _=Depends(get_optional_user
 
 @router.get("/technologies/{tech_slug}/frameworks", response_model=list[FrameworkOut])
 def list_frameworks(tech_slug: str, db: Session = Depends(get_db), _=Depends(get_optional_user)):
+    # TRANSITIONAL (learner-projection.md): flat technology-wide list, superseded by the
+    # projection endpoints below; retired once every surface has migrated.
     tech = content_repository.get_technology_by_slug(db, tech_slug)
     if not tech or not tech.is_active:
         raise ResourceNotFoundError("Technology not found")
@@ -66,6 +68,45 @@ def list_frameworks(tech_slug: str, db: Session = Depends(get_db), _=Depends(get
         FrameworkOut.from_framework(fw)
         for fw in content_repository.list_frameworks(db, tech.id, active_only=True)
     ]
+
+
+# ===== Learner Projection (frozen contract — learner-projection.md §1, ADR 0018 companion) =====
+# The server projects the canonical hierarchy; clients only render. Slug-path addressed,
+# published-pruned, every response carries its ancestry breadcrumb. Additive-only contracts.
+
+@router.get("/technologies/{tech_slug}/domains")
+def projection_domain_tree(tech_slug: str, db: Session = Depends(get_db),
+                           user=Depends(get_optional_user)):
+    from app.services import content_projection
+    out = content_projection.domain_tree(db, tech_slug, user.id if user else None)
+    if out is None:
+        raise ResourceNotFoundError("Technology not found")
+    return out
+
+
+@router.get("/domains/{tech_slug}/{domain_path:path}")
+def projection_domain(tech_slug: str, domain_path: str, db: Session = Depends(get_db),
+                      user=Depends(get_optional_user)):
+    from app.services import content_projection
+    out = content_projection.domain(db, tech_slug, domain_path, user.id if user else None)
+    if out is None:
+        raise ResourceNotFoundError("Specialization not found")
+    return out
+
+
+@router.get("/paths/{tech_slug}/{rest:path}")
+def projection_path(tech_slug: str, rest: str, db: Session = Depends(get_db),
+                    user=Depends(get_optional_user)):
+    """{rest} = '<domain-path...>/<path-slug>' — the last segment is the learning path."""
+    from app.services import content_projection
+    parts = [s for s in rest.split("/") if s]
+    if len(parts) < 2:
+        raise ResourceNotFoundError("Learning path not found")
+    out = content_projection.path(db, tech_slug, "/".join(parts[:-1]), parts[-1],
+                                  user.id if user else None)
+    if out is None:
+        raise ResourceNotFoundError("Learning path not found")
+    return out
 
 
 @router.get("/frameworks/{fw_id}/items", response_model=list[ContentSummaryOut])
