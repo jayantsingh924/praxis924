@@ -19,7 +19,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.models.learner_daily_plan import LearnerDailyPlan
-from app.models.content import ContentItem
+from app.models.content import ContentItem, ContentStatus
 from app.models.skill import ContentItemSkill
 from app.repositories.mastery_repository import mastery_repository
 from app.services.planner_service import planner_service
@@ -88,10 +88,14 @@ class MentorDelivery:
                 text = f"Yesterday we planned {total} {noun}; you've moved {progressed} forward already."
             notes.append(ContinuityNote("plan_followup", text))
 
-        # A recent milestone → celebrate the achievement (from the event log).
-        milestones = (
-            mentor_events.mentor_events.recent(db, user_id, event_type=mentor_events.MILESTONE_REACHED, limit=1)
-            or mentor_events.mentor_events.recent(db, user_id, event_type=mentor_events.MASTERY_MILESTONE, limit=1)
+        # A recent milestone → celebrate the achievement (from the event log). MASTERY_MILESTONE
+        # (mastery_repository) is the only producer that exists today. MILESTONE_REACHED is
+        # reserved for a broader future milestone (e.g. framework/path completion, Phase B) with
+        # no producer yet — querying it here would be a permanently-empty DB call on every
+        # presence fetch (this endpoint's hot path). Re-add it to this OR-chain once a real
+        # emitter lands; do not query an event type nothing emits.
+        milestones = mentor_events.mentor_events.recent(
+            db, user_id, event_type=mentor_events.MASTERY_MILESTONE, limit=1
         )
         if milestones:
             notes.append(ContinuityNote("milestone", "You just reached a mastery milestone — nice work."))
@@ -99,16 +103,19 @@ class MentorDelivery:
         return notes
 
     def _attach_lessons(self, db: Session, focus: List[PresenceItem]) -> None:
-        """Make each focus item actionable: resolve a lesson that teaches its skill (one batched
-        query, not N+1), so the learner can open it and practice. A skill with no lesson tagged
-        yet leaves the link empty — the card degrades to text, never a dead link (D22 spirit)."""
+        """Make each focus item actionable: resolve a PUBLISHED lesson that teaches its skill (one
+        batched query, not N+1), so the learner can open it and practice. A skill with no eligible
+        lesson tagged yet leaves the link empty — the card degrades to text, never a dead link
+        (D22 spirit). `status == published` mirrors the gate every learner-facing lesson route
+        already enforces (`api/v1/content.py`) — tagging is admin-driven and can happen before
+        publish, so this must not surface a draft lesson id to a learner."""
         if not focus:
             return
         skill_ids = {UUID(i.skill_id) for i in focus}
         rows = (
             db.query(ContentItemSkill.skill_id, ContentItem.id, ContentItem.title)
             .join(ContentItem, ContentItem.id == ContentItemSkill.content_item_id)
-            .filter(ContentItemSkill.skill_id.in_(skill_ids))
+            .filter(ContentItemSkill.skill_id.in_(skill_ids), ContentItem.status == ContentStatus.published)
             .order_by(ContentItem.title)   # deterministic pick when several lessons teach a skill
             .all()
         )
