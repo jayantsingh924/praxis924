@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "technology": {
     "slug": "javascript",
     "name": "JavaScript",
@@ -13,9 +13,9 @@
     "description": "Learn React from the ground up — thinking in components."
   },
   "counts": {
-    "paths": 2,
-    "lessons": 12,
-    "sections": 48,
-    "exercises": 117
+    "paths": 3,
+    "lessons": 18,
+    "sections": 72,
+    "exercises": 173
   }
 }

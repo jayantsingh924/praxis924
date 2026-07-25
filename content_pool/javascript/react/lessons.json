@@ -302,5 +302,157 @@
       ],
       "order_index": 5
     }
+  ],
+  "effects-and-data-fetching": [
+    {
+      "slug": "what-effects-are-for",
+      "title": "What Effects Are For",
+      "topic": "The synchronization mental model: effects connect a component to things OUTSIDE React. First example: syncing document.title with state (immediately visible 'outside render'); second: a simple timer. The anti-pattern box: deriving fullName from firstName ",
+      "level": "intermediate",
+      "objective": "Explain what useEffect is for (synchronizing with the outside world), sync document.title with state, and identify when an effect is NOT needed.",
+      "exclusions": [
+        "the Context API",
+        "reducers and useReducer",
+        "custom hooks",
+        "React Query",
+        "SWR",
+        "axios",
+        "AbortController beyond a mention",
+        "routing",
+        "Next.js",
+        "Suspense and Server Components",
+        "TypeScript",
+        "POST/mutations (this path is fetch-only reads)",
+        "authentication",
+        "WebSockets",
+        "and styling frameworks"
+      ],
+      "order_index": 0
+    },
+    {
+      "slug": "the-dependency-array",
+      "title": "The Dependency Array",
+      "topic": "What the dependency array declares: [] means 'this effect depends on NOTHING' (never taught as 'runs once'); [dep] re-synchronizes when dep changes; omitting the array; honest dependencies and the stale-value bugs a lying array causes.",
+      "level": "intermediate",
+      "objective": "Use the dependency array correctly — [] as 'depends on nothing', [dep] as re-synchronize on change — with honest dependencies.",
+      "exclusions": [
+        "the Context API",
+        "reducers and useReducer",
+        "custom hooks",
+        "React Query",
+        "SWR",
+        "axios",
+        "AbortController beyond a mention",
+        "routing",
+        "Next.js",
+        "Suspense and Server Components",
+        "TypeScript",
+        "POST/mutations (this path is fetch-only reads)",
+        "authentication",
+        "WebSockets",
+        "and styling frameworks"
+      ],
+      "order_index": 1
+    },
+    {
+      "slug": "cleanup",
+      "title": "Cleanup",
+      "topic": "Whatever an effect starts, its cleanup stops: return a cleanup function; a concrete interval timer cleaned up properly; a tiny subscription example as a concept; when cleanup runs; a brief StrictMode awareness note (dev may run effects twice to surface bu",
+      "level": "intermediate",
+      "objective": "Write effects with cleanup functions (timer cleared, subscription concept) and explain when cleanup runs.",
+      "exclusions": [
+        "the Context API",
+        "reducers and useReducer",
+        "custom hooks",
+        "React Query",
+        "SWR",
+        "axios",
+        "AbortController beyond a mention",
+        "routing",
+        "Next.js",
+        "Suspense and Server Components",
+        "TypeScript",
+        "POST/mutations (this path is fetch-only reads)",
+        "authentication",
+        "WebSockets",
+        "and styling frameworks"
+      ],
+      "order_index": 2
+    },
+    {
+      "slug": "fetching-data",
+      "title": "Fetching Data",
+      "topic": "fetch inside an effect with [] (depends on nothing — fetch on mount); response.json() into state; JSONPlaceholder /users as a PRACTICE API; the real-API mapping: transform the API's User shape into our Profile shape so the SAME ProfileCard list renders li",
+      "level": "intermediate",
+      "objective": "Fetch users from the practice API in an effect, transform them to the Profile shape, and render them with the existing ProfileCard list.",
+      "exclusions": [
+        "the Context API",
+        "reducers and useReducer",
+        "custom hooks",
+        "React Query",
+        "SWR",
+        "axios",
+        "AbortController beyond a mention",
+        "routing",
+        "Next.js",
+        "Suspense and Server Components",
+        "TypeScript",
+        "POST/mutations (this path is fetch-only reads)",
+        "authentication",
+        "WebSockets",
+        "and styling frameworks"
+      ],
+      "order_index": 3
+    },
+    {
+      "slug": "loading-error-states",
+      "title": "Loading & Error States",
+      "topic": "The three MUTUALLY EXCLUSIVE render states — loading, error, success — never 'Loading...' and data together; modelling them with state; conditional rendering (Path 2 skill) for spinner text, an error message with retry-by-refresh framing, and the empty st",
+      "level": "intermediate",
+      "objective": "Render mutually exclusive loading/error/success (+ empty) states for the fetched profile list.",
+      "exclusions": [
+        "the Context API",
+        "reducers and useReducer",
+        "custom hooks",
+        "React Query",
+        "SWR",
+        "axios",
+        "AbortController beyond a mention",
+        "routing",
+        "Next.js",
+        "Suspense and Server Components",
+        "TypeScript",
+        "POST/mutations (this path is fetch-only reads)",
+        "authentication",
+        "WebSockets",
+        "and styling frameworks"
+      ],
+      "order_index": 4
+    },
+    {
+      "slug": "the-connected-component-tree",
+      "title": "The Connected Component Tree",
+      "topic": "Assembling the path: App fetches on mount, transforms Users -> Profiles, holds them in state, renders the three exclusive states, and the same tree from Paths 1-2 (ProfileCard, StatsCard, ActionButton, ProfileForm) now runs on live data end-to-end.",
+      "level": "intermediate",
+      "objective": "Assemble fetch + transform + exclusive states into the same component tree, rendering live data end-to-end.",
+      "exclusions": [
+        "the Context API",
+        "reducers and useReducer",
+        "custom hooks",
+        "React Query",
+        "SWR",
+        "axios",
+        "AbortController beyond a mention",
+        "routing",
+        "Next.js",
+        "Suspense and Server Components",
+        "TypeScript",
+        "POST/mutations (this path is fetch-only reads)",
+        "authentication",
+        "WebSockets",
+        "and styling frameworks"
+      ],
+      "order_index": 5
+    }
   ]
 }

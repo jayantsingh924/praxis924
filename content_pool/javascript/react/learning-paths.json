@@ -25,6 +25,19 @@
       "order_index": 1,
       "display_order": 1,
       "icon": null
+    },
+    {
+      "slug": "effects-and-data-fetching",
+      "name": "Effects & Data Fetching",
+      "description": "Connect the component tree to the outside world — useEffect done right, data fetching, and professional loading/error/success UI.",
+      "learning_outcome": "Learner can synchronize components with the outside world via useEffect (honest dependencies, cleanup) and render fetched data with mutually exclusive loading/error/success states.",
+      "learning_level": "Foundation",
+      "difficulty": null,
+      "path_type": null,
+      "estimated_duration": null,
+      "order_index": 2,
+      "display_order": 1,
+      "icon": null
     }
   ]
 }
