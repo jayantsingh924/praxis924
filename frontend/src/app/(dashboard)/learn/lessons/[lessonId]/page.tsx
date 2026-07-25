@@ -25,7 +25,7 @@ import {
   Sparkles,
   BadgeCheck,
 } from "lucide-react"
-import { contentService, LearnerLesson, LAST_LESSON_KEY } from "../../../../../services/content-service"
+import { contentService, LearnerLesson } from "../../../../../services/content-service"
 import { SECTION_LABELS, extractError, Citation, ContentSummary } from "../../../../../services/admin-service"
 import { Markdown } from "../../../../../components/markdown"
 import { LessonChapters, sortChapters } from "../../../../../components/lesson-chapters"
@@ -211,7 +211,6 @@ export default function LessonViewerPage() {
   useEffect(() => {
     if (!lesson) return
     try {
-      localStorage.setItem(LAST_LESSON_KEY, JSON.stringify({ id: lesson.id, title: lesson.title }))
     } catch {
       /* ignore */
     }

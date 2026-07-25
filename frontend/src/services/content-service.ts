@@ -19,7 +19,6 @@ export interface GlossaryEntry {
 
 /** localStorage key for the last lesson opened — powers the "Continue" shortcut
  * on the Library home page. Just a `{id, title}` pointer, not real progress data. */
-export const LAST_LESSON_KEY = "learn.lastLesson"
 
 export interface LearnerLesson extends ContentSummary {
   sections: LessonSection[]

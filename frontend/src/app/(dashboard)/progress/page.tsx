@@ -10,6 +10,7 @@ import {
   Loader2, CheckCircle2, Target, Flame, CalendarDays, BookOpen,
   Trophy, ArrowRight,
 } from "lucide-react"
+import { learnerService } from "../../../services/learner-service"
 import { progressService, ProgressSummary, Achievement } from "../../../services/progress-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { GuestWall } from "../../../components/guest-wall"
@@ -212,7 +213,13 @@ export default function ProgressPage() {
 
       {/* Continue CTA */}
       {!noActivity && s.completion_pct < 100 && (
-        <button onClick={() => router.push("/roadmap")}
+        <button onClick={async () => {
+          // Canonical Resume decides where "Keep learning" goes (ADR 0018); /learn as fallback.
+          try {
+            const r = await learnerService.getResume()
+            router.push(r.current_lesson ? `/learn/lessons/${r.current_lesson.lesson.id}` : "/learn")
+          } catch { router.push("/learn") }
+        }}
           className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary text-[#04261b] font-bold px-6 py-3 rounded-xl shadow-[0_4px_16px_rgba(16,224,160,0.3)] hover:opacity-90 active:scale-95 transition-all">
           Keep learning <ArrowRight className="w-4 h-4" />
         </button>

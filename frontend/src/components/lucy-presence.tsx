@@ -82,11 +82,17 @@ export function LucyPresence({
                 return (
                   <li
                     key={it.skill_id}
-                    className="flex items-center gap-2.5 text-sm text-on-surface-variant"
+                    className="flex items-start gap-2.5 text-sm"
                   >
-                    <Icon className="w-4 h-4 text-primary shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">{it.reason}</span>
-                    <span className="shrink-0 text-xs tabular-nums text-on-surface-variant/70">
+                    <Icon className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <span className="min-w-0 flex-1">
+                      {it.skill_name && (
+                        <span className="font-semibold text-on-surface">{it.skill_name}</span>
+                      )}
+                      {it.skill_name && <span className="text-on-surface-variant"> — </span>}
+                      <span className="text-on-surface-variant">{it.reason}</span>
+                    </span>
+                    <span className="shrink-0 text-xs tabular-nums text-on-surface-variant/70 mt-0.5">
                       {it.est_minutes}m
                     </span>
                   </li>

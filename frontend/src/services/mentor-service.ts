@@ -9,6 +9,7 @@ import { apiClient } from "./api-client"
 
 export interface PresenceItem {
   skill_id: string
+  skill_name: string
   kind: string
   reason: string
   est_minutes: number
