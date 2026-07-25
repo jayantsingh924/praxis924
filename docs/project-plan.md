@@ -444,20 +444,28 @@ retention purge, no checkpointer (deliberately, to avoid a 4th uncovered store o
 
 ---
 
-## 6. Post-beta — Learner Intelligence & Mentor Engine  · 🧊 ARCHITECTURE FROZEN
+## 6. Mentor OS (Learner Intelligence & Mentor Engine) · 🟢 R&D IMPLEMENTATION IN PROGRESS
 
-The intended **next major subsystem**: a per-learner **skill graph** + daily mentor loop where
-`Skill` is a shared core entity (not lesson/course). **Design ✅ · Review ✅ · Implementation ⏸
-deferred.** Do **not** implement until the beta gate is passed — then `/opsx:propose` Phase 0 + Phase 1.
+*(Last reconciled 2026-07-25.)* The **design stays frozen** (Constitution v1.0 + 9 locked specs —
+implement, don't re-litigate), but the owner authorized **Phase A implementation as a parallel R&D
+stream (2026-07-24)** and it is well underway: skill graph (ADR 0018) → mastery engine (ADR 0019) →
+deterministic Phase 2 engine (assertion/diagnosis/planner, Specs 3–5) → **Phase B backbone + Lucy
+presence** (ADR 0020: `learner_events` Observe log, delivery layer, `GET /mentor/presence`,
+Restraint Gate with `PROACTIVE_ENABLED=False`). Everything **deploys dormant** until content is
+skill-tagged. Product framing locked: **moat = Mentor OS (intelligence) + Lucy (persistent
+presence)**; "Lucy notices, never pesters" (vision north-star #3).
 
-- **Vision:** [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md)
-- **Design (development-ready):** [`plans/learner-intelligence-mentor-engine-design.md`](plans/learner-intelligence-mentor-engine-design.md)
-- **🧊 Discovery + Constitution v1.0 + Specification v1.0 — DESIGN COMPLETE (2026-07-24), parked behind the freeze:** [`plans/mentor-os-STATUS.md`](plans/mentor-os-STATUS.md) (single entry point). Constitution (D1–D49, P1–P9) + 9 locked specs (INV-1–64). Remaining before code: ADRs A–I + Phase-A Build Spec; blocker = Content Hierarchy V2 migration.
+- [~] **Mentor OS Phase A + B backbone** — 🟢 in progress; per-component truth lives in the
+  **📊 Readiness Dashboard** in [`plans/mentor-os-STATUS.md`](plans/mentor-os-STATUS.md) (single
+  source of truth — what's implemented / prod-ready / dormant / blocked; do not duplicate it here).
+- **Vision:** [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md) ·
+  **Design:** [`plans/learner-intelligence-mentor-engine-design.md`](plans/learner-intelligence-mentor-engine-design.md) ·
+  **ADRs:** [0018](decisions/0018-mentor-os-skill-graph-schema.md) ·
+  [0019](decisions/0019-mentor-os-learner-skill-state.md) ·
+  [0020](decisions/0020-lucy-mentor-os-integration-contract.md)
 - **Full status + locked principles + build order:** [`backlog.md` item 0](backlog.md)
 
-Phase A build order when unfrozen: **Phase 0** skill graph → **Phase 1** mastery engine (BKT × decay)
-→ **Phase 2** daily plan + Lucy greeting. Longer arc (Phases B–D): signals & goals, adaptivity &
-memory, career mentor.
+Longer arc (Phases B–D): signals & goals, adaptivity & memory, career mentor — per the vision doc.
 
 ---
 

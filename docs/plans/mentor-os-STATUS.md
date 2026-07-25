@@ -1,6 +1,8 @@
 # Mentor OS — STATUS
 
 > **Single entry point for Mentor OS. Read this first. Do not reopen the design.**
+> For *progress* questions (what's implemented / prod-ready / dormant / blocked), the
+> **📊 Readiness Dashboard below is the single source of truth.**
 
 ## State: 🟢 PHASE A IMPLEMENTATION + PHASE B BACKBONE — R&D stream (2026-07-25)
 
@@ -20,31 +22,64 @@
 | **ADRs** | 🟢 In progress — [0018](../decisions/0018-mentor-os-skill-graph-schema.md) (skill graph), [0019](../decisions/0019-mentor-os-learner-skill-state.md) (learner state), [0020](../decisions/0020-lucy-mentor-os-integration-contract.md) (Lucy delivery layer + moat) |
 | **Implementation** | 🟢 In progress — see the 2026-07-25 progress block below |
 
-### Implementation progress (reconciled 2026-07-25)
+## 📊 Mentor OS Readiness Dashboard
 
-Built and committed, in Constitution → Spec → ADR → code order:
+> **The living, single source of truth for Mentor OS progress** (product-owner mandate,
+> 2026-07-25). Maintained by the **Architecture & Documentation stream**; reconciled after every
+> Builder milestone. **Last reconciled: 2026-07-25** (through `fd83913`, Restraint Gate).
 
-- **Phase 0/1:** skill graph (ADR 0018) · `learner_skill_state` + BKT×decay mastery, single-writer
-  (ADR 0019, Specs 1–2 substrate).
-- **Phase 2 (deterministic engine):** Assertion Policy (Spec 3, `assertion_service`) · Diagnosis
-  Engine (Spec 4, `diagnosis_service`) · Action Planner + `learner_daily_plan` (Spec 5,
-  `planner_service`).
-- **Phase B backbone + Lucy presence (ADR 0020):** append-only `learner_events` Observe log +
-  single-writer emitter (`mentor_events`) · ambient/contextual event producers (daily plan,
-  mastery milestone, lesson completed) · Lucy delivery layer (`mentor_delivery` — presence,
-  continuity, single evolving `lead`) · learner-scoped **`GET /mentor/presence`** API.
-- **Product framing locked:** the moat = Mentor OS (intelligence) + Lucy (persistent presence);
-  three interaction modes (ambient / contextual / push); "Lucy notices, never pesters"
-  (ADR 0020 + [vision north-star #3](../product/mentor-engine-vision.md)).
+### At a glance
 
-**Not yet built:** the Restraint gate (Spec 7 `evaluate_interventions`) — **must land before the
-first `mode='push'` producer** (L9/INV-47; today no push producer exists, so nothing bypasses it) ·
-Spec 6 Justification Object · Spec 8 Measurement · push channels (notification/email) · the
-frontend Lucy component. Dormant in prod until content is skill-tagged (no events fire).
+| Question | Answer |
+|---|---|
+| Engine (truth → diagnosis → plan) | ✅ **Implemented** (Specs 1–5, deterministic, tested) |
+| Delivery (Lucy presence) | ✅ Backend implemented · 🟡 **frontend in progress** (Builder) |
+| Proactive (push) | 🟡 Restraint Gate built, **flag OFF** — producers/channels pending |
+| Production state | **Deploys dormant** — code ships safely; nothing fires for untagged content |
+| The single activation switch | **Content skill-tagging** (`exercises.skill_id` exists, content not yet tagged) |
 
-**Working mode:** two parallel sessions — a Builder (implementation) and an Architect/Docs owner
-(ADRs, vision, drift review). Docs may momentarily trail the code; this block is reconciled by the
-Architect stream.
+### Component matrix — what is implemented?
+
+| Component | Contract | Code | Status | Prod state | Activates when |
+|---|---|---|---|---|---|
+| Skill graph (`skill_nodes/edges`, content tagging) | Spec 1 · ADR 0018 | `models/skill.py` | ✅ | dormant | content is skill-tagged |
+| Learner state + mastery (BKT×decay, single-writer) | Specs 1–2 · ADR 0019 | `mastery_service` / `mastery_repository` | ✅ | dormant | tagged attempts start flowing |
+| Assertion Policy (state + rung gating) | Spec 3 | `assertion_service` | ✅ (pure) | dormant | consumers receive real state |
+| Diagnosis Engine (prerequisite-first) | Spec 4 | `diagnosis_service` | ✅ | dormant | same |
+| Action Planner + `learner_daily_plan` | Spec 5 | `planner_service` | ✅ | dormant (plans empty) | same |
+| Observe log + single-writer emitter | ADR 0020 | `learner_event` / `mentor_events` | ✅ | **live** (`lesson_completed` fires already — no tagging needed) | now / tagging for the rest |
+| Contextual producers | ADR 0020 | daily plan ✅ · mastery milestone ✅ · lesson completed ✅ · `assessment_failed`, `returned_after_gap` ⬜ | 🟡 | partial | remaining producers |
+| Lucy delivery layer (presence, continuity, `lead`) | ADR 0020 | `mentor_delivery` | ✅ | live, answers `warming_up` | non-empty plans |
+| `GET /mentor/presence` (learner-scoped, read-only) | ADR 0020 | `api/v1/mentor.py` | ✅ | **live** | — |
+| Restraint Gate (silence-default, budget, safety bypass) | Spec 7 · ADR 0020 | `restraint_gate` | ✅ core, **`PROACTIVE_ENABLED=False`** | flag OFF | flag-ON checklist below |
+| Frontend Lucy component (one evolving identity) | ADR 0020 | `mentor-service.ts` (in flight) | 🟡 **Builder active** | — | lands with Builder milestone |
+| Justification Object | Spec 6 | — | ⬜ | — | next engine slice |
+| Measurement Engine (did it work?) | Spec 8 | — | ⬜ | — | Phase B |
+| Lucy chat tools (`todays_plan()`, `skill_state()`) | Spec 9 · ADR-I | — (not in `lucy_tools`) | ⬜ | — | after presence UI |
+| Push producers + channels (notif/email) | ADR 0020 | — | ⬜ | — | Phase B, gate ON |
+
+### Flag-ON checklist — before `PROACTIVE_ENABLED=True` (all required)
+
+1. ≥1 push producer built **and validated** (revision-due is the natural first).
+2. **Justification wiring (INV-48):** every sanctioned push carries a JustificationObject +
+   `recommendation_id` → **Spec 6 is a hard prerequisite of flag-ON**, not just a nicety.
+3. **Outcome recording (INV-49):** accepted / dismissed / ignored persisted, Unknown-preserved.
+4. Per-day sent-count persistence (the budget needs real state, not a caller-supplied int).
+5. Channel delivery reuses the existing notification/email services (L8 — Lucy picks the channel).
+
+### What still blocks the complete Mentor experience? (ordered)
+
+1. **Content skill-tagging** — the single activation switch for the entire engine chain.
+2. **Frontend Lucy component** — Builder in progress; presence becomes visible here.
+3. **Spec 6 Justification Object** — learner-facing "why" + flag-ON prerequisite.
+4. **Push producers + flag-ON checklist** → first earned proactive push.
+5. **Spec 8 Measurement** — closes the loop (north-star metric: next-attempt-improved).
+6. **Spec 9 Lucy chat tools** — chat joins the same spine (`todays_plan()`, `skill_state()`).
+
+**Working mode (permanent, owner-mandated 2026-07-25):** two parallel sessions — **Builder**
+(implementation: backend, frontend, APIs, tests, migrations) and **Architecture & Documentation**
+(ADRs, vision, Constitution consistency, design reviews, this dashboard, drift detection). Docs may
+momentarily trail the code; this dashboard is the reconciliation point.
 
 ## Current blocker
 
