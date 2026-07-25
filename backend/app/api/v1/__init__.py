@@ -20,6 +20,7 @@ from app.api.v1.push import router as push_router
 from app.api.v1.contact import router as contact_router
 from app.api.v1.payments import router as payments_router
 from app.api.v1.mentor import router as mentor_router
+from app.api.v1.learner import router as learner_router
 
 api_router = APIRouter()
 api_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
@@ -33,6 +34,7 @@ api_router.include_router(admin_subscriptions_router, prefix="/admin/subscriptio
 api_router.include_router(content_router, prefix="/content", tags=["Content"])
 api_router.include_router(interview_router, prefix="/interview", tags=["Interview"])
 api_router.include_router(progress_router, prefix="/progress", tags=["Progress"])
+api_router.include_router(learner_router, prefix="/learner", tags=["Learner State"])
 api_router.include_router(contributions_router, prefix="/contributions", tags=["Contributions"])
 api_router.include_router(activity_router, prefix="/activity", tags=["Activity"])
 api_router.include_router(social_router, prefix="/social", tags=["Social"])
