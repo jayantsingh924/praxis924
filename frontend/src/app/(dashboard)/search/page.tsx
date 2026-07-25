@@ -9,7 +9,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { Search, Loader2, BookOpen, ChevronRight, AlertCircle, ArrowLeft, Home } from "lucide-react"
 import { contentService } from "../../../services/content-service"
 import { useUIStore } from "../../../store/use-ui-store"
-import type { ContentSummary } from "../../../services/admin-service"
+import type { SearchResult } from "../../../services/content-service"
 
 const LEVEL_COLORS: Record<string, string> = {
   basic: "bg-emerald-500/10 text-emerald-300",
@@ -21,7 +21,7 @@ function SearchContent() {
   const router = useRouter()
   const params = useSearchParams()
   const [query, setQuery] = useState(params.get("q") || "")
-  const [results, setResults] = useState<ContentSummary[]>([])
+  const [results, setResults] = useState<SearchResult[]>([])
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -159,6 +159,13 @@ function SearchContent() {
               <div className="flex items-start gap-3 min-w-0">
                 <BookOpen className="w-5 h-5 text-primary shrink-0 mt-0.5" />
                 <div className="min-w-0">
+                  {/* Ancestry breadcrumb — server-provided (learner-projection.md): the learner
+                      sees WHICH path a look-alike result belongs to. */}
+                  {lesson.breadcrumb && lesson.breadcrumb.length > 0 && (
+                    <p className="text-[11px] text-primary/80 truncate mb-0.5">
+                      {lesson.breadcrumb.map((b) => b.name).join(" ▸ ")}
+                    </p>
+                  )}
                   <h3 className="font-bold text-on-surface truncate">{lesson.title}</h3>
                   {lesson.topic && (
                     <p className="text-xs text-on-surface-variant mt-0.5 truncate">{lesson.topic}</p>

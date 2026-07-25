@@ -150,7 +150,7 @@ export default function RoadmapPage() {
   const completedTasks = weeks.reduce((s, w) => s + w.tasks.filter((t) => t.status === "completed").length, 0)
   const progressPercent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
 
-  // Continue CTA: the canonical server Resume (ADR 0018) — the roadmap no longer derives its
+  // Continue CTA: the canonical server Resume (ADR 0021) — the roadmap no longer derives its
   // own "next" from task flags (that feature-local mechanism is deleted).
   const [resume, setResume] = useState<ResumeState | null>(null)
   useEffect(() => {

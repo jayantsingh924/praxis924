@@ -21,7 +21,7 @@ Greps confirm: no `summary()`, no XP math, no completion math, no localStorage r
 
 ## 2. Scenario verification (server truth, 4 learner profiles, local DB)
 
-| Scenario | Expected (ADR 0018) | Result |
+| Scenario | Expected (ADR 0021) | Result |
 |---|---|---|
 | A — new learner (no activity) | `track_start`, no continue card, platform-only scope, XP 0 | ✅ |
 | B — in-progress (opened lesson, 1 correct attempt) | `continue_lesson`, breadcrumb `python ▸ fundamentals ▸ python-basics ▸ getting-started…`, full scope chain [path, framework, technology, platform], XP 25, sequential unlocks (next path locked) | ✅ |

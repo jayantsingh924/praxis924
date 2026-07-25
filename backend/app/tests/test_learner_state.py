@@ -1,4 +1,4 @@
-# Praxis924 — Learning State Model regression suite (ADR 0018, LSM v1).
+# Praxis924 — Learning State Model regression suite (ADR 0021, LSM v1).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 #
 # Proves the state components and FREEZES the composite contract (additive-only).
@@ -104,6 +104,33 @@ def test_unlocks_sequential_by_path_completion(db_session):
     assert u[0]["completed"] is True and u[1]["unlocked"] is True    # completed_path -> unlock next
 
 
+def test_unlocks_prune_empty_paths(db_session):
+    """A path with zero published lessons is not a real destination — it must never appear as an
+    unlocked next step (same published-pruning invariant as the projection)."""
+    _, leaf, paths, lessons, user = _seed(db_session)
+    empty = Framework(domain_id=leaf.id, name="Empty", slug="empty-path-lsm", order_index=99)
+    db_session.add(empty); db_session.commit()
+    slugs = [u["path"] for u in learner_state.unlocks(db_session, user.id, lessons[0])]
+    assert "empty-path-lsm" not in slugs
+
+
+def test_caught_up_learner_stays_track_scoped(db_session):
+    """The defect the walkthrough caught: a learner who finished everything has no navigation
+    Position, but their progress must STILL be track-scoped — never a demotivating platform-global
+    % as the primary (ADR 0021: platform is never primary)."""
+    _, _, paths, lessons, user = _seed(db_session)
+    for l in lessons:
+        _complete(db_session, user, l)
+    s = learner_state.state(db_session, user)
+    assert s["resume"]["resume_reason"] == "all_caught_up"
+    assert s["resume"]["current_lesson"] is None            # nowhere to continue — correct
+    assert s["track"]["position"] is None                   # navigation Position empty, as it should be
+    assert s["progress"][0]["scope"] == "path"              # but SCOPE survives: primary is NOT platform
+    assert s["progress"][0]["pct"] == 100
+    assert s["progress"][-1]["scope"] == "platform"         # platform present, but last
+    assert all(u["completed"] for u in s["unlocks"])        # every path done
+
+
 def test_recommendations_flow_only_from_state(db_session):
     _, _, _, lessons, user = _seed(db_session)
     db_session.add(LessonTimeSpent(user_id=user.id, lesson_id=lessons[0].id,
@@ -115,7 +142,7 @@ def test_recommendations_flow_only_from_state(db_session):
 
 
 def test_state_contract_is_frozen(db_session):
-    """Composite contract (ADR 0018): additive-only. Renaming/removing a key fails on purpose."""
+    """Composite contract (ADR 0021): additive-only. Renaming/removing a key fails on purpose."""
     _, _, _, lessons, user = _seed(db_session)
     _complete(db_session, user, lessons[0])
     s = learner_state.state(db_session, user)
@@ -125,5 +152,5 @@ def test_state_contract_is_frozen(db_session):
                                 "last_activity", "resume_reason"}
     assert s["resume"]["resume_reason"] in learner_state.RESUME_REASONS
     assert {sc["scope"] for sc in s["progress"]} >= {"path", "platform"}
-    assert set(s["xp"]) == {"xp", "level", "title", "next_level_at", "formula_version"}
+    assert set(s["xp"]) == {"xp", "level", "title", "next_level_at", "in_level", "level_pct", "formula_version"}
     assert s["version"] == 1

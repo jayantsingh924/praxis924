@@ -1,7 +1,13 @@
-# 0018. The Learning State Model (LSM)
+# 0021. The Learning State Model (LSM)
 
-**Status:** PROPOSED — for owner freeze alongside [learner-projection.md](../architecture/learner-projection.md).
+**Status:** FROZEN — owner-approved 2026-07-25 alongside [learner-projection.md](../architecture/learner-projection.md)
+and the [Learner State Inventory](../architecture/learner-state-inventory.md); implementation underway
+under the Execution Mode Directive.
 **Date:** 2026-07-25
+**Note:** originally drafted as ADR 0018; renumbered to 0021 on 2026-07-25 after a numbering collision
+with [0018-mentor-os-skill-graph-schema.md](0018-mentor-os-skill-graph-schema.md) was discovered during
+Learner Architecture verification (two unrelated ADRs had independently claimed "0018"). No content
+changed — this is a filename/identifier fix only.
 **Relationship:** Learner Projection defines *how the curriculum is shaped for learners* (navigation).
 The LSM defines *where the learner is and how far they've come* (state). Every learner surface consumes
 both; neither may be re-derived feature-locally.
@@ -26,7 +32,7 @@ navigation. Clients only render projections of this state.**
 |---|---|---|
 | **Track** | chosen (stored) | `{technology, domain_path, framework}` — the learner's declared direction (onboarding/customize). Legacy technology-only values remain readable. |
 | **Position** | derived, canonical shape | the learner's location on the FULL hierarchy: `{technology, domain, framework, path, lesson}`. "Current Track" shown anywhere = Track + Position concatenated (e.g. Python ▸ Web Development ▸ FastAPI ▸ Relationships & Ownership ▸ Lesson 4). |
-| **Resume** | derived, **canonical object** | a first-class frozen shape every surface consumes: `{last_opened, last_completed, current_lesson, last_activity, resume_reason}` (`resume_reason` ∈ continue_lesson · next_in_path · next_path · review_due · track_start). Computed server-side from stored activity; the SHAPE is contract, not an ad-hoc derivation per surface. |
+| **Resume** | derived, **canonical object** | a first-class frozen shape every surface consumes: `{last_opened, last_completed, current_lesson, last_activity, resume_reason}` (`resume_reason` ∈ continue_lesson · next_in_path · next_path · review_due · track_start · all_caught_up). Computed server-side from stored activity; the SHAPE is contract, not an ad-hoc derivation per surface. |
 | **Progress** | derived, **always scoped** | progress NEVER exists as a single number. Every value carries its scope: lesson → path → framework → domain → technology → platform. The platform aggregate is just one more scope, never the primary ring (primary = the learner's track scope). |
 | **XP / level** | derived, **server-only** | one server formula (versioned constant), returned in state; a client computing XP is a defect. |
 | **Streak / active days** | derived | as today (date-based) — already state-shaped. |
@@ -86,7 +92,7 @@ surviving the migration.
 ## Implementation order (owner-set)
 
 ```
-1. Freeze ADR 0018 (+ inventory sign-off)
+1. Freeze ADR 0021 (+ inventory sign-off)
 2. Learner State Service          (services/learner_state.py — the only computer of state)
 3. Resume API                     (canonical Resume object)
 4. Projection APIs                (learner-projection.md §1)

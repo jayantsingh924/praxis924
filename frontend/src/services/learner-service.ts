@@ -1,5 +1,5 @@
 /*
- * Praxis924 — Learning State Model client (ADR 0018).
+ * Praxis924 — Learning State Model client (ADR 0021).
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  *
  * PURE CLIENT of the frozen LSM contracts. The server owns learner state; surfaces render these
@@ -43,6 +43,8 @@ export interface XpState {
   level: number
   title: string
   next_level_at: number
+  in_level: number
+  level_pct: number
   formula_version: number
 }
 export interface LearnerState {

@@ -278,9 +278,39 @@ export default function DashboardPage() {
         <Skeleton className="h-[185px] sm:h-[92px]" />
       ) : lstate ? (
         <>
-          {/* Continue your track — renders the canonical Resume object verbatim (ADR 0018).
-              The server decides where the learner resumes; this card only paints it. */}
-          {lstate.resume.current_lesson && (
+          {/* Continue your track — renders the canonical Resume object verbatim (ADR 0021).
+              The server decides where the learner resumes; this card only paints it. Two shapes:
+              a lesson to continue, OR the terminal all_caught_up state (no lesson, but it must
+              still be acknowledged — the learner who finished everything gets a card, not silence). */}
+          {lstate.resume.resume_reason === "all_caught_up" ? (
+            <section
+              className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
+              style={{ animationDelay: "90ms" }}
+            >
+              <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5">
+                🎉 You&apos;re all caught up
+              </p>
+              <p className="text-sm text-on-surface-variant">
+                {lstate.resume.last_completed
+                  ? `You've finished everything available in ${lstate.resume.last_completed.technology?.name ?? "your track"}. Explore more or review what you've learned.`
+                  : "You've completed everything available. Explore more or review what you've learned."}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link
+                  href="/learn"
+                  className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors"
+                >
+                  Explore more
+                </Link>
+                <Link
+                  href="/progress"
+                  className="px-4 py-2 rounded-lg border border-[#3a4a40]/30 text-on-surface-variant font-bold text-sm hover:text-primary transition-colors"
+                >
+                  Review progress
+                </Link>
+              </div>
+            </section>
+          ) : lstate.resume.current_lesson ? (
             <section
               className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
               style={{ animationDelay: "90ms" }}
@@ -290,7 +320,6 @@ export default function DashboardPage() {
                   : lstate.resume.resume_reason === "next_in_path" ? "Up next in your path"
                   : lstate.resume.resume_reason === "next_path" ? "Start your next path"
                   : lstate.resume.resume_reason === "review_due" ? "Review is due"
-                  : lstate.resume.resume_reason === "all_caught_up" ? "You're all caught up"
                   : "Start your track"}
               </p>
               <p className="text-sm text-on-surface-variant truncate">
@@ -312,7 +341,7 @@ export default function DashboardPage() {
                 </Link>
               </div>
             </section>
-          )}
+          ) : null}
           <section
             className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden animate-rise"
             style={{ animationDelay: "120ms" }}
@@ -376,7 +405,7 @@ export default function DashboardPage() {
             {techs.map((t) => (
               <button
                 key={t.id}
-                onClick={() => router.push(`/learn/technologies/${t.slug}`)}
+                onClick={() => router.push(`/learn/${t.slug}`)}
                 // `lift` (globals.css) is the app's card-hover idiom, used by
                 // /progress and /roadmap. It owns the transition property, so it
                 // replaces transition-all rather than stacking with it.

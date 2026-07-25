@@ -105,6 +105,16 @@ def test_contracts_are_frozen(db_session):
     leaf = proj.domain(db_session, "js-proj", "frontend-development/react")
     assert set(leaf) == {"slug", "name", "kind", "is_leaf", "children", "paths", "breadcrumb"}
     p = proj.path(db_session, "js-proj", "frontend-development/react", "p1")
-    assert set(p) == {"slug", "name", "description", "learning_outcome", "learning_level",
+    assert set(p) == {"id", "slug", "name", "description", "learning_outcome", "learning_level",
                       "lesson_count", "completed_count", "pct", "lessons", "breadcrumb"}
     assert set(p["lessons"][0]) == {"id", "slug", "title", "level", "order_index", "completed"}
+
+
+def test_lesson_context_server_computes_neighbors(db_session):
+    _, p1_lessons, user = _seed(db_session)
+    ctx = proj.lesson_context(db_session, p1_lessons[0].id, user_id=user.id)
+    assert ctx["prev"] is None and ctx["next"]["slug"] == "p1-l2"
+    ctx2 = proj.lesson_context(db_session, p1_lessons[1].id)
+    assert ctx2["prev"]["slug"] == "p1-l1" and ctx2["next"] is None
+    assert ctx2["ancestry"]["path"]["slug"] == "p1"
+    assert set(ctx2) == {"ancestry", "lessons", "prev", "next"}

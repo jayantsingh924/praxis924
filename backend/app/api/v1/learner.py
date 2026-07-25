@@ -1,4 +1,4 @@
-# Praxis924 — learner-state API (ADR 0018): projections of the Learning State Model.
+# Praxis924 — learner-state API (ADR 0021): projections of the Learning State Model.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 #
 # Thin by design: ALL computation lives in services/learner_state.py; these endpoints only

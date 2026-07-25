@@ -1,6 +1,6 @@
 # Learner State Inventory — every current source, classified
 
-**Purpose:** ADR 0018's required final design artifact. Implementation of the Learning State Model does
+**Purpose:** ADR 0021's required final design artifact. Implementation of the Learning State Model does
 not begin until **every** row here has an owner and a migration destination — so no parallel state
 system survives the migration. Classifications: **CANONICAL** (a stored source of truth — stays),
 **DERIVED** (recomputable — after migration computed ONLY by the LSM service), **REMOVE** (deleted in
@@ -58,5 +58,5 @@ the same PR that flips its surface).
 
 Every row above has a classification and destination. **Open product calls surfaced for the freeze
 review:** (1) leaderboard scope (C3); (2) roadmap blob as cache vs fully derived (A8 — v1 keeps cache).
-On owner sign-off of this inventory + ADR 0018, implementation begins at step 2 of the ADR's order
+On owner sign-off of this inventory + ADR 0021, implementation begins at step 2 of the ADR's order
 (Learner State Service).

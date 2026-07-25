@@ -23,7 +23,6 @@ import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
-import { sortChapters } from "../../../components/lesson-chapters"
 
 type Tab = "quiz" | "challenge" | "about"
 type BottomTab = "output" | "result" | "attempts"
@@ -44,6 +43,7 @@ export default function PracticePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [siblingChapters, setSiblingChapters] = useState<ContentSummary[]>([])
+  const [neighbors, setNeighbors] = useState<{ prev: { id: string; title: string } | null; next: { id: string; title: string } | null }>({ prev: null, next: null })
 
   // Challenge flow: question list first (lazy, on first tab open) → pick one → split editor.
   // Questions and problems are persisted server-side; the client cache only avoids
@@ -119,11 +119,15 @@ export default function PracticePage() {
     if (!lesson?.framework_id) return
     let active = true
     contentService
-      .listLessons(lesson.framework_id)
-      .then((d) => active && setSiblingChapters(sortChapters(d)))
+      .getLessonContext(lessonId)
+      .then((ctx) => {
+        if (!active) return
+        setSiblingChapters(ctx.lessons as unknown as ContentSummary[])
+        setNeighbors({ prev: ctx.prev, next: ctx.next })
+      })
       .catch(() => {})
     return () => { active = false }
-  }, [lesson?.framework_id])
+  }, [lesson?.framework_id, lessonId])
 
   // Load the persisted question list the first time the tab is opened. Server generates
   // it once per lesson; afterwards this is a plain DB read.
@@ -321,14 +325,10 @@ export default function PracticePage() {
   const citationCount = lesson.citations.length
   const glossaryCount = lesson.glossary?.length ?? 0
 
-  // -1 until siblingChapters loads, which leaves both neighbours null — the
+  // SERVER-computed neighbours (ADR 0021); null until the context loads, so the
   // what's-next block simply isn't rendered rather than flashing a wrong one.
-  const chapterIndex = siblingChapters.findIndex((c) => c.id === lessonId)
-  const prevChapter = chapterIndex > 0 ? siblingChapters[chapterIndex - 1] : null
-  const nextChapter =
-    chapterIndex >= 0 && chapterIndex < siblingChapters.length - 1
-      ? siblingChapters[chapterIndex + 1]
-      : null
+  const prevChapter = neighbors.prev
+  const nextChapter = neighbors.next
   const canGrade = !!challenge && !!code.trim() && busy === null
 
   return (

@@ -32,7 +32,7 @@ export default function LearnHomePage() {
     setMounted(true)
   }, [])
 
-  // The SERVER decides where the learner resumes (ADR 0018: the canonical Resume object) —
+  // The SERVER decides where the learner resumes (ADR 0021: the canonical Resume object) —
   // cross-device, one source. The old device-local localStorage mechanism is deleted.
   useEffect(() => {
     if (!user) return
@@ -65,7 +65,7 @@ export default function LearnHomePage() {
         </div>
       )}
 
-      {/* Resume shortcut — the canonical server Resume (cross-device, ADR 0018). */}
+      {/* Resume shortcut — the canonical server Resume (cross-device, ADR 0021). */}
       {mounted && resume?.current_lesson && (
         <button
           onClick={() => router.push(`/learn/lessons/${resume.current_lesson!.lesson.id}`)}
@@ -107,7 +107,7 @@ export default function LearnHomePage() {
           {items.map((t) => (
             <button
               key={t.id}
-              onClick={() => router.push(`/learn/technologies/${t.slug}`)}
+              onClick={() => router.push(`/learn/${t.slug}`)}
               className="text-left bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 hover:border-primary/40 hover:bg-[#1d2a23] transition-all group"
             >
               <div className="flex items-center justify-between">

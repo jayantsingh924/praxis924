@@ -40,12 +40,20 @@ def _sse(gen):
 
 # ── Search ────────────────────────────────────────────────────────────────────
 
-@router.get("/search", response_model=list[ContentSummaryOut])
+@router.get("/search")
 def search(q: str = "", db: Session = Depends(get_db), _=Depends(get_optional_user)):
-    """Full-text + semantic search across published lessons."""
+    """Full-text + semantic search across published lessons. Each result carries its ancestry
+    breadcrumb (learner-projection.md: search shows Technology > Specialization > Path)."""
     if not q or len(q.strip()) < 2:
         return []
-    return _search_lessons(db, q.strip())
+    from app.services.learner_state import ancestry
+    out = []
+    for item in _search_lessons(db, q.strip()):
+        row = ContentSummaryOut.model_validate(item).model_dump()
+        a = ancestry(db, item)
+        row["breadcrumb"] = [n for n in (a["technology"], a["domain"], a["path"]) if n]
+        out.append(row)
+    return out
 
 
 # ── Public browse endpoints (no login required) ───────────────────────────────
@@ -70,7 +78,7 @@ def list_frameworks(tech_slug: str, db: Session = Depends(get_db), _=Depends(get
     ]
 
 
-# ===== Learner Projection (frozen contract — learner-projection.md §1, ADR 0018 companion) =====
+# ===== Learner Projection (frozen contract — learner-projection.md §1, ADR 0021 companion) =====
 # The server projects the canonical hierarchy; clients only render. Slug-path addressed,
 # published-pruned, every response carries its ancestry breadcrumb. Additive-only contracts.
 
@@ -106,6 +114,29 @@ def projection_path(tech_slug: str, rest: str, db: Session = Depends(get_db),
                                   user.id if user else None)
     if out is None:
         raise ResourceNotFoundError("Learning path not found")
+    return out
+
+
+@router.get("/frameworks/{fw_id}/resolve")
+def projection_resolve_framework(fw_id: UUID, db: Session = Depends(get_db),
+                                 _=Depends(get_optional_user)):
+    """Legacy fwId-only links (sitemap, old bookmarks) → the canonical Browse slug-path."""
+    from app.services import content_projection
+    out = content_projection.resolve_framework(db, fw_id)
+    if out is None:
+        raise ResourceNotFoundError("Framework not found")
+    return out
+
+
+@router.get("/lessons/{lesson_id}/context")
+def projection_lesson_context(lesson_id: UUID, db: Session = Depends(get_db),
+                              user=Depends(get_optional_user)):
+    """Ancestry breadcrumb + the path's ordered lessons + SERVER-computed prev/next —
+    clients must not derive navigation (ADR 0021)."""
+    from app.services import content_projection
+    out = content_projection.lesson_context(db, lesson_id, user.id if user else None)
+    if out is None:
+        raise ResourceNotFoundError("Lesson not found")
     return out
 
 

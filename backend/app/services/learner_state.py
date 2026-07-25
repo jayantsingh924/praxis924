@@ -1,7 +1,7 @@
-# Praxis924 — the Learning State Model service (ADR 0018, LSM v1).
+# Praxis924 — the Learning State Model service (ADR 0021, LSM v1).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 #
-# THE ONLY place learner state is computed (ADR 0018 §3): Track, Position, the canonical Resume
+# THE ONLY place learner state is computed (ADR 0021 §3): Track, Position, the canonical Resume
 # object, scoped Progress rollups, server XP, streak, daily goal, Unlocks and Recommendations are
 # all pure functions of stored activity — derive, don't cache. No page, component or feature
 # endpoint may re-derive any of these; clients render projections of this state.
@@ -20,7 +20,7 @@ from app.models.content import ContentItem, ContentStatus, Domain, Framework, Te
 from app.models.progress import LessonProgress, ReviewSchedule
 from app.models.activity import LessonTimeSpent
 
-# ---- versioned server constants (ADR 0018: a client computing XP is a defect) ----
+# ---- versioned server constants (ADR 0021: a client computing XP is a defect) ----
 LSM_VERSION = 1
 XP_PER_LESSON = 100
 XP_PER_CORRECT = 25
@@ -101,7 +101,7 @@ def _pct(done: int, total: int) -> int:
 # ---- the state components (each a pure function) ----
 
 def resume(db: Session, user_id) -> dict:
-    """The CANONICAL Resume object (frozen shape, ADR 0018): every surface consumes THIS."""
+    """The CANONICAL Resume object (frozen shape, ADR 0021): every surface consumes THIS."""
     last, t_open, t_done = _latest_activity_lesson(db, user_id)
     completed = _completed_ids(db, user_id)
     out = {"last_opened": None, "last_completed": None, "current_lesson": None,
@@ -160,8 +160,59 @@ def resume(db: Session, user_id) -> dict:
     return out
 
 
+def _first_published_in_technology(db, tech_slug) -> ContentItem | None:
+    """The first published lesson under a technology in canonical order (top domains by
+    order_index → paths → lessons, recursing into sub-domains). Used only as a SCOPE anchor
+    for a learner who has a track but no activity yet — never as a navigation position."""
+    tech = db.query(Technology).filter(Technology.slug == tech_slug,
+                                       Technology.deleted_at.is_(None)).first()
+    if tech is None:
+        return None
+
+    def walk(domain_id):
+        for p in (db.query(Framework).filter(Framework.domain_id == domain_id,
+                  Framework.deleted_at.is_(None)).order_by(Framework.order_index).all()):
+            ls = _published(db, p.id)
+            if ls:
+                return ls[0]
+        for child in (db.query(Domain).filter(Domain.parent_domain_id == domain_id,
+                      Domain.deleted_at.is_(None)).order_by(Domain.order_index).all()):
+            found = walk(child.id)
+            if found:
+                return found
+        return None
+
+    for top in (db.query(Domain).filter(Domain.technology_id == tech.id,
+                Domain.parent_domain_id.is_(None), Domain.deleted_at.is_(None))
+                .order_by(Domain.order_index).all()):
+        found = walk(top.id)
+        if found:
+            return found
+    return None
+
+
+def _scope_anchor(db, user, resume_obj: dict) -> ContentItem | None:
+    """THE lesson progress/unlocks hang their ancestry on. Distinct from the navigation Position
+    (which is legitimately empty for a caught-up learner) — a learner who has finished everything
+    must still see their TRACK-scoped progress, never a demotivating platform-global % (ADR 0021:
+    platform is never primary). Falls back: current → last completed → last opened → track's first
+    lesson."""
+    import uuid as _uuid
+    for key in ("current_lesson", "last_completed", "last_opened"):
+        node = resume_obj.get(key)
+        if node:
+            lesson = db.query(ContentItem).filter(
+                ContentItem.id == _uuid.UUID(node["lesson"]["id"]),
+                ContentItem.deleted_at.is_(None)).first()
+            if lesson is not None:
+                return lesson
+    if user.learning_track:
+        return _first_published_in_technology(db, user.learning_track)
+    return None
+
+
 def progress_scopes(db: Session, user_id, position_lesson: ContentItem | None) -> list:
-    """Scoped progress (ADR 0018: progress NEVER exists unscoped). Rollups along the learner's
+    """Scoped progress (ADR 0021: progress NEVER exists unscoped). Rollups along the learner's
     position ancestry + the platform scope LAST (one more scope, never the primary)."""
     completed = _completed_ids(db, user_id)
     scopes = []
@@ -209,12 +260,15 @@ def xp(db: Session, user_id) -> dict:
     level = points // XP_PER_LEVEL + 1
     title = LEVEL_TITLES[min(level - 1, len(LEVEL_TITLES) - 1)]
     return {"xp": points, "level": level, "title": title,
-            "next_level_at": level * XP_PER_LEVEL, "formula_version": LSM_VERSION}
+            "next_level_at": level * XP_PER_LEVEL,
+            "in_level": points % XP_PER_LEVEL,
+            "level_pct": round(100 * (points % XP_PER_LEVEL) / XP_PER_LEVEL),
+            "formula_version": LSM_VERSION}
 
 
 def unlocks(db: Session, user_id, position_lesson: ContentItem | None) -> list:
     """Path unlocks in the learner's current leaf: completed_path -> unlock next path. The UI
-    renders `unlocked` — it never calculates a lock (ADR 0018)."""
+    renders `unlocked` — it never calculates a lock (ADR 0021)."""
     if position_lesson is None:
         return []
     completed = _completed_ids(db, user_id)
@@ -222,8 +276,11 @@ def unlocks(db: Session, user_id, position_lesson: ContentItem | None) -> list:
     out, prev_complete = [], True
     for p in _paths_in_leaf(db, path.domain_id):
         ls = _published(db, p.id)
+        if not ls:
+            continue   # published-pruned (same invariant as the projection): an empty path is
+                       # not a real destination, so it never appears as an unlocked next step.
         done = sum(1 for l in ls if l.id in completed)
-        complete = bool(ls) and done == len(ls)
+        complete = done == len(ls)
         out.append({"path": p.slug, "name": p.name, "unlocked": prev_complete,
                     "completed": complete})
         prev_complete = complete
@@ -231,7 +288,7 @@ def unlocks(db: Session, user_id, position_lesson: ContentItem | None) -> list:
 
 
 def recommendations(db: Session, user_id, resume_obj: dict) -> list:
-    """v1 (ADR 0018): Learning State -> Recommendation service -> cards. Continue-Position first,
+    """v1 (ADR 0021): Learning State -> Recommendation service -> cards. Continue-Position first,
     then due reviews. Mentor OS feeds this slot later; nothing bypasses it."""
     cards = []
     if resume_obj.get("current_lesson"):
@@ -248,11 +305,9 @@ def recommendations(db: Session, user_id, resume_obj: dict) -> list:
 def state(db: Session, user) -> dict:
     """GET /learner/state — the one composite. Everything above, computed once, coherently."""
     r = resume(db, user.id)
-    pos_lesson = None
-    if r.get("current_lesson"):
-        import uuid as _uuid
-        pos_lesson = db.query(ContentItem).filter(
-            ContentItem.id == _uuid.UUID(r["current_lesson"]["lesson"]["id"])).first()
+    # Navigation Position = where the learner would continue (empty when caught up). The SCOPE
+    # anchor is separate: progress/unlocks stay track-scoped even for a caught-up learner.
+    anchor = _scope_anchor(db, user, r)
     from app.repositories.progress_repository import progress_repository
     summary = progress_repository.summary(db, user.id)  # streak/accuracy/active_days (already server)
     return {
@@ -260,12 +315,12 @@ def state(db: Session, user) -> dict:
         "track": {"technology": user.learning_track,  # legacy slug; structured track ships with Onboarding
                   "position": r.get("current_lesson")},
         "resume": r,
-        "progress": progress_scopes(db, user.id, pos_lesson),
+        "progress": progress_scopes(db, user.id, anchor),
         "xp": xp(db, user.id),
         "streak": {"days": summary.get("streak_days", 0),
                    "active_days": summary.get("active_days", 0)},
         "accuracy_pct": summary.get("accuracy_pct", 0),
-        "unlocks": unlocks(db, user.id, pos_lesson),
+        "unlocks": unlocks(db, user.id, anchor),
         "recommendations": recommendations(db, user.id, r),
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }

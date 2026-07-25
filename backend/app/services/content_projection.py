@@ -53,6 +53,7 @@ def _path_summary(db, p, completed: set) -> dict:
     lessons = _published_lessons(db, p.id)
     done = sum(1 for l in lessons if l.id in completed)
     return {
+        "id": str(p.id),
         "slug": p.slug, "name": p.name, "description": p.description or "",
         "learning_outcome": p.learning_outcome or "",
         "learning_level": getattr(p.learning_level, "value", p.learning_level),
@@ -163,4 +164,50 @@ def path(db: Session, tech_slug: str, domain_path: str, path_slug: str, user_id=
                      "order_index": l.order_index,
                      "completed": l.id in completed} for l in lessons],
         "breadcrumb": _breadcrumb(tech, chain, p),
+    }
+
+
+def resolve_framework(db: Session, fw_id) -> dict | None:
+    """Legacy `fwId`-only surfaces (sitemap, old bookmarks) → the canonical Browse slug-path,
+    so they can redirect instead of duplicating projection/grouping logic (inventory item B4)."""
+    import uuid as _uuid
+    fid = _uuid.UUID(str(fw_id))
+    fw = db.query(Framework).filter(Framework.id == fid, Framework.deleted_at.is_(None)).first()
+    if fw is None:
+        return None
+    chain = []
+    d = fw.domain
+    while d is not None:
+        chain.append(d)
+        d = d.parent
+    chain.reverse()
+    tech = chain[0].technology if chain else None
+    if tech is None:
+        return None
+    return {"tech_slug": tech.slug,
+            "domain_path": "/".join(d.slug for d in chain),
+            "path_slug": fw.slug}
+
+
+def lesson_context(db: Session, lesson_id, user_id=None) -> dict | None:
+    """GET /content/lessons/{id}/context — the lesson's ancestry breadcrumb, its path's ordered
+    published lessons, and SERVER-computed prev/next (clients must not derive navigation)."""
+    import uuid as _uuid
+    from app.services.learner_state import ancestry
+    lid = _uuid.UUID(str(lesson_id))
+    lesson = (db.query(ContentItem)
+              .filter(ContentItem.id == lid, ContentItem.deleted_at.is_(None)).first())
+    if lesson is None:
+        return None
+    siblings = _published_lessons(db, lesson.framework_id)
+    completed = _completed_ids(db, user_id)
+    idx = next((i for i, s in enumerate(siblings) if s.id == lesson.id), None)
+    ref = lambda l: {"id": str(l.id), "slug": l.slug, "title": l.title,  # noqa: E731
+                     "level": getattr(l.level, "value", l.level), "order_index": l.order_index,
+                     "completed": l.id in completed}
+    return {
+        "ancestry": ancestry(db, lesson),
+        "lessons": [ref(l) for l in siblings],
+        "prev": ref(siblings[idx - 1]) if idx not in (None, 0) else None,
+        "next": ref(siblings[idx + 1]) if idx is not None and idx + 1 < len(siblings) else None,
     }
