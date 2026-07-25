@@ -92,6 +92,20 @@ in-context cards, **no gate**); **Proactive is `mode='push'`** (through the Rest
 (`lesson_completed`, `assessment_failed`, `returned_after_gap`, `milestone_reached`) carry the Mentor OS
 reasoning and surface in-context — never as a notification.
 
+## Continuity — longitudinal, not session-based (product owner, 2026-07-25)
+
+Lucy should feel **alive**, not like a notification feed — the learner is *continuing a relationship*,
+not starting a new chat each day. Every presence card carries **continuity**: yesterday's plan, last
+week's struggle, past achievements (*"Yesterday we planned Dependency Injection — you're halfway";*
+*"Last week SQLAlchemy was hard; ready to retry";* *"You reached your first mastery milestone."*).
+
+**Crucially, Lucy stores no memory of its own.** Continuity is *derived* from Mentor OS's longitudinal
+record — the append-only `learner_events` log, the daily-plan history, and the mastery state/trend —
+read at presence time. This upholds north-star #1 (**one learner model, no parallel store**): "Lucy
+remembers" means "Lucy reads the spine and narrates the evolving story." Mentor OS is the source of
+truth; Lucy only communicates it. (This is the Phase-C **Mentor Memory** capability; its *foundation* —
+reading the longitudinal record — is buildable now.)
+
 ## Governing rules (locked)
 
 1. **Lucy never computes intelligence.** She reads Mentor OS events + outputs and delivers them (D34).
