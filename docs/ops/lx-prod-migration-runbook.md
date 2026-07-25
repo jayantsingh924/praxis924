@@ -1,7 +1,9 @@
 # Runbook — Learner Architecture production data migration (hierarchy Item 1)
 
-**What:** re-parent `Python ▸ fastapi` under `Python ▸ Web Development` on **production**, with a
-verified backup first and a learner-data invariance proof after. Code half already deployed
+**What:** re-parent `Python ▸ fastapi` under `Python ▸ Web Development` **and** `JavaScript ▸
+react` under `JavaScript ▸ Frontend Development` on **production** (probed 2026-07-26: BOTH sit
+flat on prod — the 2026-07-24 React re-parent ran on dev only), with a verified backup first and
+a learner-data invariance proof after. Code half already deployed
 (PR #25); this is the data half. Owner-approved 2026-07-26; sequenced **before** React P3.
 
 **Where:** on the EC2 box (`ssh -i ~/.ssh/praxis924.pem ubuntu@13.49.14.173`), from the repo dir.
@@ -42,14 +44,14 @@ ORDER BY 1;" | tee /tmp/lx-before.txt
 ## 3. Migration (idempotent; dry-run first, always)
 
 ```bash
-docker compose exec -T backend python -m app.scripts.reparent_fastapi_webdev            # dry run
-docker compose exec -T backend python -m app.scripts.reparent_fastapi_webdev --commit
+docker compose exec -T backend python -m app.scripts.reparent_canonical_hierarchy        # dry run
+docker compose exec -T backend python -m app.scripts.reparent_canonical_hierarchy --commit
 ```
 The script refuses unexpected states (fastapi soft-deleted, branch holding paths, foreign parent)
 and restores/creates the `web-development` branch — a soft-deleted leftover branch silently hides
 the whole subtree from the projection (bitten on dev, 2026-07-26).
-Rollback (single row): `UPDATE domains SET parent_domain_id = NULL WHERE slug='fastapi' AND
-technology_id = (SELECT id FROM technologies WHERE slug='python');`
+Rollback (one row per item; the script prints the exact statement per leaf):
+`UPDATE domains SET parent_domain_id = NULL WHERE id = '<leaf-id>';`
 
 ## 4. After-snapshot + invariance proof
 
