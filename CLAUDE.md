@@ -206,9 +206,11 @@ admin UI everywhere a path can be placed — tree buttons, drag targets, and the
 picker — so it is a system invariant, not a UI nicety. Business identity is the slug path,
 never the UUID.
 
-The only technology-scoped framework surfaces that remain are **transitional reads** kept
-for convenience (`GET /admin/technologies/{id}/frameworks`, the learner
-`/content/technologies/{slug}/frameworks`), which resolve *through* Domain. Creating a
+The only technology-scoped framework surface that remains is the **admin transitional read**
+(`GET /admin/technologies/{id}/frameworks`), which resolves *through* Domain. The learner
+`/content/technologies/{slug}/frameworks` flat list is **removed** (2026-07-26) — it skipped the
+Domain tier and is exactly the shape that rendered FastAPI and Fundamentals as siblings; every
+learner surface reads the Learner Projection endpoints. Creating a
 learning path is domain-scoped only (`POST /admin/domains/{id}/frameworks`); the legacy
 technology-scoped create route still exists server-side but **has no frontend callers** and
 is slated for removal in the next backend window.

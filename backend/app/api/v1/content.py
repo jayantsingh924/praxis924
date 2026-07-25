@@ -51,7 +51,11 @@ def search(q: str = "", db: Session = Depends(get_db), _=Depends(get_optional_us
     for item in _search_lessons(db, q.strip()):
         row = ContentSummaryOut.model_validate(item).model_dump()
         a = ancestry(db, item)
-        row["breadcrumb"] = [n for n in (a["technology"], a["domain"], a["path"]) if n]
+        # Full chain per learner-projection.md §2 ("Python ▸ Web Development ▸ FastAPI ▸ Path").
+        # When the leaf sits flat (no area branch), domain == framework — emit it once.
+        chain = (a["technology"], a["domain"], a["framework"], a["path"])
+        row["breadcrumb"] = [n for i, n in enumerate(chain)
+                             if n and (i == 0 or n != chain[i - 1])]
         out.append(row)
     return out
 
@@ -62,20 +66,18 @@ def search(q: str = "", db: Session = Depends(get_db), _=Depends(get_optional_us
 
 @router.get("/technologies", response_model=list[TechnologyOut])
 def list_technologies(db: Session = Depends(get_db), _=Depends(get_optional_user)):
-    return content_repository.list_technologies(db, active_only=True)
+    # Learners never see an empty technology: active AND ≥1 published lesson beneath it.
+    # Admin listings (admin.py) are unfiltered — that's where unreleased tracks live.
+    return content_repository.list_technologies(
+        db, active_only=True, with_published_content=True
+    )
 
 
-@router.get("/technologies/{tech_slug}/frameworks", response_model=list[FrameworkOut])
-def list_frameworks(tech_slug: str, db: Session = Depends(get_db), _=Depends(get_optional_user)):
-    # TRANSITIONAL (learner-projection.md): flat technology-wide list, superseded by the
-    # projection endpoints below; retired once every surface has migrated.
-    tech = content_repository.get_technology_by_slug(db, tech_slug)
-    if not tech or not tech.is_active:
-        raise ResourceNotFoundError("Technology not found")
-    return [
-        FrameworkOut.from_framework(fw)
-        for fw in content_repository.list_frameworks(db, tech.id, active_only=True)
-    ]
+# NOTE: the transitional flat `GET /technologies/{tech_slug}/frameworks` (a technology-wide
+# framework list that skipped the Domain tier) is REMOVED. Every learner surface now reads the
+# projection endpoints below; a flat technology-wide list cannot express the canonical
+# Technology → Domain → Framework → Path chain and is the shape that let FastAPI and
+# Fundamentals render as siblings. Admin keeps its own tech-scoped read in admin.py.
 
 
 # ===== Learner Projection (frozen contract — learner-projection.md §1, ADR 0021 companion) =====

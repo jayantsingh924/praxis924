@@ -48,7 +48,14 @@ frameworks) can be reused as the branch or deleted first — check before creati
 
 ## Status
 
-- [x] React → JavaScript ▸ Frontend Development ▸ React (2026-07-24)
-- [ ] Item 1 — FastAPI → Python ▸ Web Development ▸ FastAPI (awaiting owner OK)
+- [x] React → JavaScript ▸ Frontend Development ▸ React (2026-07-24, **dev only** — probed prod
+      2026-07-26: still flat there; prod runs `app.scripts.reparent_canonical_hierarchy`, which
+      covers React + FastAPI in one idempotent pass)
+- [x] Item 1 — FastAPI → Python ▸ Web Development ▸ FastAPI (**dev DB 2026-07-26**, owner-directed
+      after the flat rendering was reported. Single re-parent + **undelete** of the leftover
+      `web-development` branch (it was soft-deleted 2026-07-22 — a reused branch must have
+      `deleted_at IS NULL` or the whole subtree vanishes from the projection; add that to the
+      preconditions when running this on prod). Slug unchanged; 8 paths verified on the leaf,
+      0 on the branch (D9). **Prod still pending** — same script, plus the undelete guard.)
 - [ ] Item 2 — ASP.NET Core → .NET ▸ Web Development ▸ ASP.NET Core (awaiting owner OK)
 - [ ] Item 3 — optional `javascript-fundamentals` slug tidy (low priority)

@@ -118,3 +118,27 @@ def test_lesson_context_server_computes_neighbors(db_session):
     assert ctx2["prev"]["slug"] == "p1-l1" and ctx2["next"] is None
     assert ctx2["ancestry"]["path"]["slug"] == "p1"
     assert set(ctx2) == {"ancestry", "lessons", "prev", "next"}
+
+
+def test_learner_technology_listing_hides_empty_technologies(client, db_session):
+    """Owner rule (2026-07-26): the learner library never shows a technology with zero
+    published lessons — active-but-unreleased tracks (e.g. .NET pre-publish) stay admin-only."""
+    _seed(db_session)  # js-proj: has published lessons
+    empty = Technology(name="DotNet", slug="dotnet-empty")          # active, no domains at all
+    unreleased = Technology(name="Go", slug="go-unreleased")        # active, paths but 0 published
+    db_session.add_all([empty, unreleased]); db_session.flush()
+    dom = Domain(technology_id=unreleased.id, name="Fund", slug="fundamentals", kind="core",
+                 order_index=0)
+    db_session.add(dom); db_session.flush()
+    fw = Framework(domain_id=dom.id, name="GO-P1", slug="go-p1", order_index=0)
+    db_session.add(fw); db_session.flush()
+    db_session.add(ContentItem(framework_id=fw.id, title="draft", slug="draft", topic="t",
+                               level=LessonLevel.basic, order_index=0, content_format="text",
+                               raw_content="x", status=ContentStatus.draft,
+                               generation_status=GenerationStatus.generated))
+    db_session.commit()
+
+    slugs = [t["slug"] for t in client.get("/api/v1/content/technologies").json()]
+    assert "js-proj" in slugs
+    assert "dotnet-empty" not in slugs, "technology with no content leaked to the learner"
+    assert "go-unreleased" not in slugs, "technology with only draft lessons leaked to the learner"

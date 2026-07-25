@@ -54,10 +54,30 @@ def _unique_slug(db: Session, model, base: str, *, filters: dict = None) -> str:
 
 class ContentRepository:
     # --------------------------- Technology ---------------------------
-    def list_technologies(self, db: Session, *, active_only: bool = False) -> List[Technology]:
+    def list_technologies(
+        self, db: Session, *, active_only: bool = False, with_published_content: bool = False
+    ) -> List[Technology]:
         q = db.query(Technology).filter(Technology.deleted_at.is_(None))
         if active_only:
             q = q.filter(Technology.is_active.is_(True))
+        if with_published_content:
+            # Learner rule (owner decision 2026-07-26): a technology is learner-visible only
+            # when at least one published lesson lives beneath it — an empty technology card
+            # leading to a blank tree is the same defect class the projection's
+            # published-pruning exists to prevent (learner-projection.md invariant 4).
+            q = q.filter(
+                db.query(ContentItem.id)
+                .join(Framework, ContentItem.framework_id == Framework.id)
+                .join(Domain, Framework.domain_id == Domain.id)
+                .filter(
+                    Domain.technology_id == Technology.id,
+                    ContentItem.status == ContentStatus.published,
+                    ContentItem.deleted_at.is_(None),
+                    Framework.deleted_at.is_(None),
+                    Domain.deleted_at.is_(None),
+                )
+                .exists()
+            )
         return q.order_by(Technology.order_index, Technology.name).all()
 
     def get_technology(self, db: Session, tech_id: UUID, *, include_deleted: bool = False) -> Optional[Technology]:

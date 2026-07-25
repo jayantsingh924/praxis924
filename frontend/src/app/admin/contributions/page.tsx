@@ -7,7 +7,9 @@
 import { useEffect, useState } from "react"
 import { CheckCircle2, XCircle, Loader2, Eye, EyeOff, ChevronDown, AlertCircle } from "lucide-react"
 import { contributionService, ContributionDetailOut } from "../../../services/contribution-service"
-import { contentService } from "../../../services/content-service"
+// Admin surface → admin endpoints only: the learner listing now hides technologies with no
+// published lessons, which would wrongly hide valid unpublished approval targets here.
+import { adminService } from "../../../services/admin-service"
 import type { Technology, Framework } from "../../../services/admin-service"
 
 const STATUS_TABS = ["pending", "approved", "rejected", "all"] as const
@@ -40,13 +42,13 @@ export default function AdminContributionsPage() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [tab])
-  useEffect(() => { contentService.listTechnologies().then(setTechs).catch(() => {}) }, [])
+  useEffect(() => { adminService.listTechnologies().then(setTechs).catch(() => {}) }, [])
 
-  const loadFrameworks = async (techSlug: string, id: string) => {
+  const loadFrameworks = async (techId: string, id: string) => {
     // Changing technology invalidates the previously chosen framework.
-    setTechFilter((prev) => ({ ...prev, [id]: techSlug }))
+    setTechFilter((prev) => ({ ...prev, [id]: techId }))
     setApproveTarget((prev) => ({ ...prev, [id]: "" }))
-    const fws = await contentService.listFrameworks(techSlug).catch(() => [] as Framework[])
+    const fws = await adminService.listFrameworks(techId).catch(() => [] as Framework[])
     setFrameworks((prev) => ({ ...prev, [id]: fws }))
   }
 
@@ -166,7 +168,7 @@ export default function AdminContributionsPage() {
                             className="appearance-none bg-[#1a2820] border border-[#3a4a40]/30 rounded-lg px-3 py-1.5 pr-7 text-sm text-on-surface focus:outline-none focus:border-primary/60 transition-colors"
                           >
                             <option value="">Technology…</option>
-                            {techs.map((t) => <option key={t.id} value={t.slug}>{t.name}</option>)}
+                            {techs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                           </select>
                           <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-on-surface-variant pointer-events-none" />
                         </div>
