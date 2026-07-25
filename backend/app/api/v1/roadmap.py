@@ -8,7 +8,6 @@ from app.models.user import User
 from app.models.content import Technology, Domain, Framework, ContentItem, ContentStatus
 from app.models.progress import LessonProgress
 from app.services.llm_service import llm_service
-from app.repositories.content_repository import LEARNING_LEVEL_ORDER
 
 router = APIRouter()
 logger = logging.getLogger("Praxis924.Roadmap")
@@ -149,29 +148,48 @@ def _create_fallback_roadmap(role: str, experience: str, skills: str) -> list:
 
 # ── Roadmap built from the real curriculum (content pool) ────────────────────
 
-def _published_lessons_for_track(db: Session, track_slug: str) -> list[ContentItem]:
-    """All published lessons for a technology slug, in curriculum order — Frameworks
-    ordered the same way `content_repository.list_frameworks` orders them
-    (learning_level, then display_order, then created_at as a tiebreaker), not by
-    the vestigial `order_index` column, which the admin UI's "Arrange Order" no
-    longer writes."""
+def _published_paths_for_track(db: Session, track_slug: str) -> list:
+    """[(path, [published lessons])] in CANONICAL order (learner-projection.md): the technology's
+    domain tree by order_index (a top-level leaf lists its paths; a branch walks its leaf children),
+    then paths by order_index, then lessons by order_index. Replaces the retired technology-wide
+    flatten (learning_level sort + count-chunking) that interleaved unrelated paths — the
+    "Python Basics + FastAPI in one stream" defect."""
     if not track_slug:
         return []
-    rows = (
-        db.query(ContentItem, Framework)
-        .join(Framework, ContentItem.framework_id == Framework.id)
-        .join(Domain, Framework.domain_id == Domain.id)
-        .join(Technology, Domain.technology_id == Technology.id)
-        .filter(Technology.slug == track_slug)
-        .filter(ContentItem.status == ContentStatus.published)
-        .filter(ContentItem.deleted_at.is_(None), Framework.deleted_at.is_(None))
-        .all()
-    )
-    rows.sort(key=lambda r: (
-        LEARNING_LEVEL_ORDER.get(r[1].learning_level, 99), r[1].display_order, r[1].created_at,
-        r[0].order_index,
-    ))
-    return [item for item, _framework in rows]
+    tech = db.query(Technology).filter(Technology.slug == track_slug,
+                                       Technology.deleted_at.is_(None)).first()
+    if tech is None:
+        return []
+
+    def lessons_of(fw):
+        return (db.query(ContentItem)
+                .filter(ContentItem.framework_id == fw.id,
+                        ContentItem.status == ContentStatus.published,
+                        ContentItem.deleted_at.is_(None))
+                .order_by(ContentItem.order_index).all())
+
+    def paths_of(leaf):
+        out = []
+        for fw in (db.query(Framework)
+                   .filter(Framework.domain_id == leaf.id, Framework.deleted_at.is_(None))
+                   .order_by(Framework.order_index).all()):
+            ls = lessons_of(fw)
+            if ls:
+                out.append((fw, ls))
+        return out
+
+    result = []
+    tops = (db.query(Domain)
+            .filter(Domain.technology_id == tech.id, Domain.parent_domain_id.is_(None),
+                    Domain.deleted_at.is_(None))
+            .order_by(Domain.order_index).all())
+    for d in tops:
+        result.extend(paths_of(d))                       # top-level leaf: its paths directly
+        for child in (db.query(Domain)
+                      .filter(Domain.parent_domain_id == d.id, Domain.deleted_at.is_(None))
+                      .order_by(Domain.order_index).all()):
+            result.extend(paths_of(child))               # branch: each library leaf's paths
+    return result
 
 
 # Goal-aware end-of-week checkpoint tasks (no lesson; routed by `action`).
@@ -181,48 +199,52 @@ _CHECKPOINTS = {
 }
 
 
-def _build_roadmap_from_lessons(lessons: list[ContentItem], weeks_target: int, goal: str = "") -> list:
-    """Group real lessons into weeks; each task carries its lesson_id so the
-    learner can jump straight into the lesson viewer and progress stays in sync.
-    For interview/certification goals, append a checkpoint task per week."""
-    n = len(lessons)
-    weeks_target = max(1, min(weeks_target or 4, n))
-    per_week = max(1, -(-n // weeks_target))  # ceil division
+_MAX_LESSONS_PER_WEEK = 5   # frozen design call (learner-projection.md): a long path may SPAN
+                            # weeks, but two paths NEVER share one.
+
+
+def _build_roadmap_from_paths(path_lessons: list, goal: str = "") -> list:
+    """PATH-ALIGNED weeks (learner-projection.md §2): each week belongs to exactly ONE learning
+    path; long paths split into parts of <= _MAX_LESSONS_PER_WEEK. Week headers carry the path
+    name, so the roadmap reads as the curriculum's own structure, not arbitrary chunks. Replaces
+    the retired count-based ceil-division chunking."""
     checkpoint = _CHECKPOINTS.get(goal)
     weeks: list = []
-    for wi in range(weeks_target):
-        chunk = lessons[wi * per_week:(wi + 1) * per_week]
-        if not chunk:
-            break
-        tasks = [
-            {
-                "id": f"w{wi + 1}-t{ti + 1}",
-                "title": item.title,
-                "type": "Lesson",
-                "status": "pending",
-                "tag": getattr(item.level, "value", str(item.level)),
-                "lesson_id": str(item.id),
-            }
-            for ti, item in enumerate(chunk)
-        ]
-        if checkpoint:
-            tasks.append({
-                "id": f"w{wi + 1}-chk",
-                "title": f"{checkpoint['title']}: Week {wi + 1}",
-                "type": checkpoint["type"],
-                "status": "pending",
-                "tag": checkpoint["tag"],
-                "action": checkpoint["action"],
+    wi = 0
+    for fw, lessons in path_lessons:
+        n_parts = -(-len(lessons) // _MAX_LESSONS_PER_WEEK)  # ceil
+        for part in range(n_parts):
+            chunk = lessons[part * _MAX_LESSONS_PER_WEEK:(part + 1) * _MAX_LESSONS_PER_WEEK]
+            wi += 1
+            tasks = [
+                {
+                    "id": f"w{wi}-t{ti + 1}",
+                    "title": item.title,
+                    "type": "Lesson",
+                    "status": "pending",
+                    "tag": getattr(item.level, "value", str(item.level)),
+                    "lesson_id": str(item.id),
+                }
+                for ti, item in enumerate(chunk)
+            ]
+            if checkpoint:
+                tasks.append({
+                    "id": f"w{wi}-chk",
+                    "title": f"{checkpoint['title']}: Week {wi}",
+                    "type": checkpoint["type"],
+                    "status": "pending",
+                    "tag": checkpoint["tag"],
+                    "action": checkpoint["action"],
+                })
+            part_label = f" · part {part + 1}" if n_parts > 1 else ""
+            weeks.append({
+                "id": f"week-{wi}",
+                "title": f"Week {wi:02d}: {fw.name}{part_label}",
+                "subtitle": f"{len(chunk)} lesson{'s' if len(chunk) > 1 else ''} to master",
+                "status": "locked",
+                "path_slug": fw.slug,
+                "tasks": tasks,
             })
-        weeks.append({
-            "id": f"week-{wi + 1}",
-            # Lesson TITLE, not topic: topic is a multi-sentence syllabus paragraph and week.title
-            # renders as a compact uppercase heading — a paragraph there swallows the card on mobile.
-            "title": f"Week {wi + 1:02d}: {chunk[0].title or chunk[0].topic}",
-            "subtitle": f"{len(chunk)} lesson{'s' if len(chunk) > 1 else ''} to master",
-            "status": "locked",
-            "tasks": tasks,
-        })
     return weeks
 
 
@@ -296,9 +318,9 @@ def _sync_lesson_progress(weeks: list, db: Session, user: User) -> None:
 
 def _build_and_save_roadmap(user: User, db: Session) -> list:
     """Prefer a curriculum-linked roadmap for the chosen track; else LLM topical."""
-    lessons = _published_lessons_for_track(db, user.learning_track)
-    if lessons:
-        weeks = _build_roadmap_from_lessons(lessons, user.target_timeline_weeks or 4, user.goal or "")
+    path_lessons = _published_paths_for_track(db, user.learning_track)
+    if path_lessons:
+        weeks = _build_roadmap_from_paths(path_lessons, user.goal or "")
     else:
         weeks = _generate_llm_roadmap(user)
     _sync_lesson_progress(weeks, db, user)
@@ -330,7 +352,7 @@ def get_roadmap(
     # A topical/fallback roadmap was cached before real lessons existed for this
     # track (or the track changed) — upgrade to the real curriculum the moment
     # it becomes available instead of showing the generic version forever.
-    if not _is_lesson_based(weeks) and _published_lessons_for_track(db, current_user.learning_track):
+    if not _is_lesson_based(weeks) and _published_paths_for_track(db, current_user.learning_track):
         return _build_and_save_roadmap(current_user, db)
     # Keep lesson-linked tasks and unlock state in sync with real progress.
     _sync_lesson_progress(weeks, db, current_user)
