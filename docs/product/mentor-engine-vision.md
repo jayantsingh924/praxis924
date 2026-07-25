@@ -1,6 +1,18 @@
 # Learner Intelligence & Mentor Engine — vision & information-gathering
 
-> # 🧊 STATUS — ARCHITECTURE FROZEN
+> # ✅ SUPERSEDED — v1 SHIPPED, this doc is now historical
+>
+> The freeze below described a state that no longer holds: **Mentor OS v1 was built and the
+> product owner declared it complete on 2026-07-25.** Read this doc for the original thesis and
+> reasoning, but for **current status, architecture, and what's actually live**, go to
+> [`docs/architecture/subsystems/mentor-os.md`](../architecture/subsystems/mentor-os.md) and
+> [`docs/backlog.md` → item 0](../backlog.md). Several specific decisions below were revised during
+> implementation (see ADR 0018 Amendment 1 for the skill-taxonomy change) — this document was not
+> updated to match; treat it as the pre-implementation *why*, not the current *what*.
+>
+> ---
+>
+> # 🧊 STATUS — ARCHITECTURE FROZEN *(historical — see above)*
 >
 > **Architecture: Approved ✅ · Implementation: FROZEN ⏸ · Priority: after Content V2 Phase 5 (+ beta).**
 >
