@@ -10,6 +10,7 @@ attempts (INV-B) — both use the same pure `mastery_service` primitives, so `re
 (a fold over the stored stream) reproduces the incrementally-written row. Replay is the
 canonical recovery path; the incremental write is the fast path.
 """
+import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -23,6 +24,8 @@ from app.models.content import Exercise
 from app.services import mastery_service as ms
 from app.services import assertion_service as asrt
 from app.services import mentor_events
+
+logger = logging.getLogger("Praxis924.Mentor")
 
 # The mastery POLICY identity (which params apply to which item type). Distinct from the
 # algorithm identity (mastery_service.ENGINE_VERSION). Bump ⇒ recompute-by-replay (D11).
@@ -161,6 +164,7 @@ class MasteryRepository:
                     payload={"p_known": state.p_known}, engine_version=ms.ENGINE_VERSION,
                 )
             except Exception:  # noqa: BLE001 - a milestone is a nicety; the write is the source of truth
+                logger.exception("mastery_milestone emit failed for user=%s skill=%s", user_id, skill_id)
                 db.rollback()
         return state
 

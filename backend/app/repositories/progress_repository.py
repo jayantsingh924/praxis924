@@ -49,6 +49,7 @@ class ProgressRepository:
                     mode=mentor_events.CONTEXTUAL, lesson_id=lesson_id, payload={},
                 )
             except Exception:  # noqa: BLE001 - completion is the source of truth
+                logger.exception("lesson_completed emit failed for user=%s lesson=%s", user_id, lesson_id)
                 db.rollback()
         return row
 

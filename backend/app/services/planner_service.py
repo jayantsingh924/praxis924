@@ -9,6 +9,7 @@ The plan is cached per UTC day (`learner_daily_plan`) and STABLE within the day 
 `get_or_build_plan` returns the cached row on repeat calls. Each item carries a
 `recommendation_id` (D35 — the effectiveness-loop join key) and a `prediction` (D17).
 """
+import logging
 import uuid
 
 from datetime import datetime
@@ -23,6 +24,8 @@ from app.repositories.mastery_repository import mastery_repository
 from app.services import diagnosis_service as dx
 from app.services import mastery_service as ms
 from app.services import mentor_events
+
+logger = logging.getLogger("Praxis924.Mentor")
 
 RULE_VERSION = "planner-policy-v1"   # D11
 BUDGET_MINUTES = 25                  # smallest effective plan (D15); tunable
@@ -74,6 +77,7 @@ class PlannerService:
                     engine_version=ms.ENGINE_VERSION,
                 )
             except Exception:  # noqa: BLE001 - the plan matters; the event can be re-derived
+                logger.exception("daily_plan_generated emit failed for plan %s (event is re-derivable)", plan.id)
                 db.rollback()
         return plan
 
