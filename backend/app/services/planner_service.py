@@ -133,27 +133,47 @@ class PlannerService:
         )
 
     def _build_items(self, db: Session, user_id: UUID, now: datetime) -> list:
-        scored = []
-        for sk in self._candidate_skills(db, user_id):
+        candidates = self._candidate_skills(db, user_id)
+        by_id = {sk.id: sk for sk in candidates}
+        # Keyed by the ACTIONABLE skill so redundant items collapse (dedupe). A WEAK_PREREQUISITE
+        # is redirected to the deepest unmet prerequisite the learner should actually practice —
+        # not the blocked symptom skill (prerequisite-first, D13 ⭐). Several blocked skills that
+        # share one weak root therefore become ONE action, and a DIRECT diagnosis of that root
+        # (its own weakness) always wins over a redirect pointing at it.
+        chosen: dict = {}   # actionable_skill_id -> (is_direct, item)
+        for sk in candidates:
             diag = dx.diagnosis_service.diagnose(db, user_id, sk.id, now)
             action = _ACTION.get(diag.primary_type)
             if action is None:
                 continue   # on-track — no Learning Opportunity today
             kind, bucket = action
-            view = mastery_repository.get_state_view(db, user_id, sk.id, now)
-            scored.append({
-                "skill_id": str(sk.id),
-                "skill_slug": sk.slug,             # internal, for deterministic sort (stripped)
+            is_direct = not (diag.primary_type == dx.WEAK_PREREQUISITE and diag.prerequisite_target)
+            target_id = sk.id if is_direct else diag.prerequisite_target
+            if target_id in chosen and (chosen[target_id][0] or not is_direct):
+                continue   # keep a direct item; ignore extra redirects to it
+            target = by_id.get(target_id)
+            name = target.name if target is not None else "this skill"
+            slug = target.slug if target is not None else ""
+            view = mastery_repository.get_state_view(db, user_id, target_id, now)
+            item_kind = kind if is_direct else "fix_prerequisite"
+            reason = diag.reason if is_direct else (
+                "This is the foundation the next skills build on — strengthen it first."
+            )
+            chosen[target_id] = (is_direct, {
+                "skill_id": str(target_id),
+                "skill_name": name,                # learner-facing (a focus item must name the skill)
+                "skill_slug": slug,                # internal, for deterministic sort (stripped)
                 "bucket": bucket,                  # internal (stripped)
                 "effective_mastery": view.effective_mastery,   # internal (stripped)
-                "kind": kind,
+                "kind": item_kind,
                 "diagnosis": diag.primary_type,
-                "reason": diag.reason,
-                "est_minutes": _EST_MINUTES[kind],
+                "reason": reason,
+                "est_minutes": _EST_MINUTES[item_kind],
                 "recommendation_id": str(uuid.uuid4()),   # D35 join key
                 "prediction": {"expects": "next relevant attempt more likely correct", "basis": diag.primary_type},
             })
 
+        scored = [item for _, item in chosen.values()]
         # Deterministic priority: review-due -> weak-unlocked -> frontier; lowest mastery first;
         # slug tie-break. No randomness, no now() in ordering (INV-36).
         scored.sort(key=lambda i: (_BUCKET_PRIORITY[i["bucket"]], i["effective_mastery"], i["skill_slug"]))

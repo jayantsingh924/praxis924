@@ -31,6 +31,7 @@ _PROGRESSED = (asrt.DEVELOPING, asrt.STRONG)
 @dataclass
 class PresenceItem:
     skill_id: str
+    skill_name: str
     kind: str
     reason: str
     est_minutes: int
@@ -104,7 +105,10 @@ class MentorDelivery:
             )
 
         focus = [
-            PresenceItem(skill_id=i["skill_id"], kind=i["kind"], reason=i["reason"], est_minutes=i["est_minutes"])
+            PresenceItem(
+                skill_id=i["skill_id"], skill_name=i.get("skill_name", ""),
+                kind=i["kind"], reason=i["reason"], est_minutes=i["est_minutes"],
+            )
             for i in plan.items
         ]
         # The one facet Lucy leads with — a delivery decision (what to present), chosen

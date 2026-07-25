@@ -24,6 +24,7 @@ _SURFACES = {DASHBOARD, LEARN, PROGRESS}
 
 class PresenceItemOut(BaseModel):
     skill_id: str
+    skill_name: str
     kind: str
     reason: str
     est_minutes: int
