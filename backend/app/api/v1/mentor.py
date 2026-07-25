@@ -28,6 +28,8 @@ class PresenceItemOut(BaseModel):
     kind: str
     reason: str
     est_minutes: int
+    lesson_id: str = ""
+    lesson_title: str = ""
 
 
 class ContinuityNoteOut(BaseModel):

@@ -14,7 +14,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { Sparkles, ArrowRight, Target, RotateCw, Compass } from "lucide-react"
+import { Sparkles, ArrowRight, Target, RotateCw, Compass, ChevronRight } from "lucide-react"
 
 import { useMentorPresence } from "../services/use-mentor-presence"
 
@@ -80,21 +80,31 @@ export function LucyPresence({
               {presence.today_focus.map((it) => {
                 const Icon = KIND_ICON[it.kind] || Target
                 return (
-                  <li
-                    key={it.skill_id}
-                    className="flex items-start gap-2.5 text-sm"
-                  >
-                    <Icon className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                    <span className="min-w-0 flex-1">
-                      {it.skill_name && (
-                        <span className="font-semibold text-on-surface">{it.skill_name}</span>
+                  <li key={it.skill_id}>
+                    <button
+                      type="button"
+                      disabled={!it.lesson_id}
+                      onClick={() => it.lesson_id && router.push(`/learn/lessons/${it.lesson_id}`)}
+                      title={it.lesson_id ? `Open ${it.lesson_title}` : undefined}
+                      className={`w-full flex items-start gap-2.5 text-sm text-left rounded-lg -mx-1.5 px-1.5 py-1 transition-colors ${
+                        it.lesson_id ? "hover:bg-[#233029]/60 cursor-pointer" : "cursor-default"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <span className="min-w-0 flex-1">
+                        {it.skill_name && (
+                          <span className="font-semibold text-on-surface">{it.skill_name}</span>
+                        )}
+                        {it.skill_name && <span className="text-on-surface-variant"> — </span>}
+                        <span className="text-on-surface-variant">{it.reason}</span>
+                      </span>
+                      <span className="shrink-0 text-xs tabular-nums text-on-surface-variant/70 mt-0.5">
+                        {it.est_minutes}m
+                      </span>
+                      {it.lesson_id && (
+                        <ChevronRight className="w-4 h-4 text-on-surface-variant/60 shrink-0 mt-0.5" />
                       )}
-                      {it.skill_name && <span className="text-on-surface-variant"> — </span>}
-                      <span className="text-on-surface-variant">{it.reason}</span>
-                    </span>
-                    <span className="shrink-0 text-xs tabular-nums text-on-surface-variant/70 mt-0.5">
-                      {it.est_minutes}m
-                    </span>
+                    </button>
                   </li>
                 )
               })}

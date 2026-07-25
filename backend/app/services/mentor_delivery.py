@@ -19,6 +19,8 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.models.learner_daily_plan import LearnerDailyPlan
+from app.models.content import ContentItem
+from app.models.skill import ContentItemSkill
 from app.repositories.mastery_repository import mastery_repository
 from app.services.planner_service import planner_service
 from app.services import mentor_events
@@ -35,6 +37,8 @@ class PresenceItem:
     kind: str
     reason: str
     est_minutes: int
+    lesson_id: str = ""      # a lesson that teaches this skill — the "act on it" link (may be "")
+    lesson_title: str = ""
 
 
 @dataclass
@@ -94,6 +98,28 @@ class MentorDelivery:
 
         return notes
 
+    def _attach_lessons(self, db: Session, focus: List[PresenceItem]) -> None:
+        """Make each focus item actionable: resolve a lesson that teaches its skill (one batched
+        query, not N+1), so the learner can open it and practice. A skill with no lesson tagged
+        yet leaves the link empty — the card degrades to text, never a dead link (D22 spirit)."""
+        if not focus:
+            return
+        skill_ids = {UUID(i.skill_id) for i in focus}
+        rows = (
+            db.query(ContentItemSkill.skill_id, ContentItem.id, ContentItem.title)
+            .join(ContentItem, ContentItem.id == ContentItemSkill.content_item_id)
+            .filter(ContentItemSkill.skill_id.in_(skill_ids))
+            .order_by(ContentItem.title)   # deterministic pick when several lessons teach a skill
+            .all()
+        )
+        lesson_by_skill: dict = {}
+        for sk_id, lid, title in rows:
+            lesson_by_skill.setdefault(sk_id, (str(lid), title))
+        for i in focus:
+            hit = lesson_by_skill.get(UUID(i.skill_id))
+            if hit:
+                i.lesson_id, i.lesson_title = hit
+
     def get_presence(self, db: Session, user_id: UUID, surface: str, now: datetime) -> MentorPresence:
         """Assemble the ambient presence for a surface — today's focus + the ongoing story."""
         plan = planner_service.get_or_build_plan(db, user_id, now)
@@ -115,6 +141,7 @@ class MentorDelivery:
             )
             for i in plan.items
         ]
+        self._attach_lessons(db, focus)
         # The one facet Lucy leads with — a delivery decision (what to present), chosen
         # deterministically from Mentor OS state/events. A fresh milestone → celebrate; else focus.
         lead = "celebration" if any(c.kind == "milestone" for c in continuity) else "focus"

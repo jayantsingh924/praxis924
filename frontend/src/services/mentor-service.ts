@@ -13,6 +13,8 @@ export interface PresenceItem {
   kind: string
   reason: string
   est_minutes: number
+  lesson_id: string
+  lesson_title: string
 }
 
 export interface ContinuityNote {
