@@ -241,8 +241,21 @@ ONLY — curriculum, canonical model, admin hierarchy untouched.
 its own tracker because it is cross-cutting and the most incomplete area. Beta cannot open until the
 **Critical** rows in §4 are done.
 
-### Gate 4 — Beta launch checklist  · Risk: Medium · Beta-blocking: **Yes (this *is* the gate)**
+### Gate 4 — Beta launch checklist / Beta Release Candidate (RC1)  · Risk: Medium · Beta-blocking: **Yes (this *is* the gate)**
 The final "are we safe to let real learners in?" pass. Do **not** open beta until every box is checked.
+This is **RC1** — the milestone name for "everything below is done":
+```
+Milestone: Beta Release Candidate (RC1)
+Dependencies:
+  ✅ Curriculum Engine
+  ✅ Content Pool
+  ✅ Mentor OS v1 (engine + reference implementation — closed 2026-07-25, §6; dormant-safe,
+     does NOT block beta launch on its own)
+  ✅ Lucy ↔ Mentor OS Integration
+  🚧 Learner Experience — Gate LX above (in progress; blocks beta)
+  ⏳ Security validation — Gate 3 / §4 Critical rows
+  ⏳ Production deployment verification — the checklist items below
+```
 - [ ] Gates 0–3 complete (hierarchy stable, content trustworthy, security §4 Critical closed)
 - [ ] CI green on the release branch; deploy verified via **Actions → Deploy → Run workflow**
 - [ ] A published, quality-reviewed curriculum exists in prod
@@ -483,28 +496,33 @@ retention purge, no checkpointer (deliberately, to avoid a 4th uncovered store o
 
 ---
 
-## 6. Mentor OS (Learner Intelligence & Mentor Engine) · 🟢 R&D IMPLEMENTATION IN PROGRESS
+## 6. Mentor OS (Learner Intelligence & Mentor Engine) · ✅ v1 COMPLETE & CLOSED
 
-*(Last reconciled 2026-07-25.)* The **design stays frozen** (Constitution v1.0 + 9 locked specs —
-implement, don't re-litigate), but the owner authorized **Phase A implementation as a parallel R&D
-stream (2026-07-24)** and it is well underway: skill graph (ADR 0018) → mastery engine (ADR 0019) →
-deterministic Phase 2 engine (assertion/diagnosis/planner, Specs 3–5) → **Phase B backbone + Lucy
-presence** (ADR 0020: `learner_events` Observe log, delivery layer, `GET /mentor/presence`,
-Restraint Gate with `PROACTIVE_ENABLED=False`). Everything **deploys dormant** until content is
-skill-tagged. Product framing locked: **moat = Mentor OS (intelligence) + Lucy (persistent
-presence)**; "Lucy notices, never pesters" (vision north-star #3).
+*(Last reconciled 2026-07-25.)* **Mentor OS v1 — the engine + reference implementation — is
+officially complete and closed** (product-owner-declared, after a dedicated final audit: dead
+code, security, performance, rollback, documentation). Shipped: skill graph as a **two-level
+canonical/framework model** (ADR 0018 + Amendment 1) → mastery engine (ADR 0019) → deterministic
+engine (assertion/diagnosis/planner, Specs 3–5) → **Phase B backbone + Lucy presence** (ADR 0020:
+`learner_events` Observe log, delivery layer, `GET /mentor/presence`, Restraint Gate with
+`PROACTIVE_ENABLED=False`) → **activated end-to-end on `Building REST APIs with FastAPI`** (5
+canonical skills, 60 exercises, browser-verified) → an idempotent mastery-backfill rollout tool.
+**Further work is evolution only — no architecture redesign without a demonstrated limitation.**
+This closes the *engine*, not the Praxis924 AI Mentor *experience* — see §7 below for what's next.
 
-- [~] **Mentor OS Phase A + B backbone** — 🟢 in progress; per-component truth lives in the
-  **📊 Readiness Dashboard** in [`plans/mentor-os-STATUS.md`](plans/mentor-os-STATUS.md) (single
-  source of truth — what's implemented / prod-ready / dormant / blocked; do not duplicate it here).
-- **Vision:** [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md) ·
-  **Design:** [`plans/learner-intelligence-mentor-engine-design.md`](plans/learner-intelligence-mentor-engine-design.md) ·
-  **ADRs:** [0018](decisions/0018-mentor-os-skill-graph-schema.md) ·
+- [x] **Mentor OS v1 (Phase A + B backbone + reference activation)** — ✅ complete; per-component
+  truth lives in the **📊 Readiness Dashboard** in [`plans/mentor-os-STATUS.md`](plans/mentor-os-STATUS.md)
+  (single source of truth — what's implemented / prod-ready / dormant; do not duplicate it here).
+- **Current orientation:** [`architecture/subsystems/mentor-os.md`](architecture/subsystems/mentor-os.md) ·
+  **Onboarding a new curriculum:** [`ops/mentor-os-curriculum-onboarding.md`](ops/mentor-os-curriculum-onboarding.md) ·
+  **Vision (historical):** [`product/mentor-engine-vision.md`](product/mentor-engine-vision.md) ·
+  **ADRs:** [0018](decisions/0018-mentor-os-skill-graph-schema.md) (+Amendment 1) ·
   [0019](decisions/0019-mentor-os-learner-skill-state.md) ·
   [0020](decisions/0020-lucy-mentor-os-integration-contract.md)
 - **Full status + locked principles + build order:** [`backlog.md` item 0](backlog.md)
 
-Longer arc (Phases B–D): signals & goals, adaptivity & memory, career mentor — per the vision doc.
+**Not yet built (Phase B+, not started, tracked in the dashboard):** proactive push producers +
+`PROACTIVE_ENABLED` flag-ON, Spec 6 Justification Object, Spec 8 Measurement, Spec 9 Lucy chat
+tools. None of these block calling v1 complete — they were never in its scope.
 
 ---
 
