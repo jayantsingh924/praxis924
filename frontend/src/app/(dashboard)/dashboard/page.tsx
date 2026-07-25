@@ -13,6 +13,7 @@
  */
 "use client"
 
+import Link from "next/link"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -36,7 +37,8 @@ import {
 } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { contentService } from "../../../services/content-service"
-import { progressService, ProgressSummary, Achievement } from "../../../services/progress-service"
+import { progressService, Achievement } from "../../../services/progress-service"
+import { learnerService, LearnerState } from "../../../services/learner-service"
 import { socialService, LeaderboardEntry, FeedItem } from "../../../services/social-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
@@ -147,7 +149,7 @@ export default function DashboardPage() {
 
   const [techs, setTechs] = useState<Technology[]>([])
   const [techsTotal, setTechsTotal] = useState(0)
-  const [summary, setSummary] = useState<ProgressSummary | null>(null)
+  const [lstate, setLstate] = useState<LearnerState | null>(null)
   const [coreLoading, setCoreLoading] = useState(true)
   const [coreError, setCoreError] = useState<string | null>(null)
   const [coreReload, setCoreReload] = useState(0)
@@ -166,14 +168,14 @@ export default function DashboardPage() {
       setCoreLoading(true)
       setCoreError(null)
       try {
-        const [techList, progressSummary] = await Promise.all([
+        const [techList, learnerState] = await Promise.all([
           contentService.listTechnologies(),
-          progressService.summary(),
+          learnerService.getState(),
         ])
         if (cancelled) return
         setTechs(techList.slice(0, TECH_PREVIEW))
         setTechsTotal(techList.length)
-        setSummary(progressSummary)
+        setLstate(learnerState)
       } catch (e) {
         if (!cancelled) setCoreError(extractError(e, "Failed to load your progress"))
       } finally {
@@ -274,40 +276,74 @@ export default function DashboardPage() {
         // a flat h-[92px] matches the desktop strip but collapses to half height
         // on a phone, so the page jumps as it settles.
         <Skeleton className="h-[185px] sm:h-[92px]" />
-      ) : summary ? (
-        // gap-px over a background colour draws the separators, rather than
-        // divide-x/divide-y — those key off child order, so at the 2-col mobile
-        // breakpoint the first cell of the second row gets a stray left border.
-        <section
-          className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden animate-rise"
-          style={{ animationDelay: "120ms" }}
-        >
-          <Stat
-            icon={<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
-            label="Lessons"
-            value={`${summary.lessons_completed}/${summary.lessons_total}`}
-            colorClass="text-emerald-400"
-          />
-          <Stat
-            icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
-            label="Completion"
-            value={`${summary.completion_pct}%`}
-            colorClass="text-primary"
-          />
-          <Stat
-            icon={<Target className="w-4 h-4 text-amber-400 shrink-0" />}
-            label="Accuracy"
-            value={summary.exercises_attempted ? `${summary.accuracy_pct}%` : "—"}
-            colorClass="text-amber-400"
-            hint={summary.exercises_attempted ? undefined : "Complete an exercise to see your accuracy"}
-          />
-          <Stat
-            icon={<Flame className="w-4 h-4 text-orange-400 shrink-0" />}
-            label="Streak"
-            value={`${summary.streak_days}`}
-            colorClass="text-orange-400"
-          />
-        </section>
+      ) : lstate ? (
+        <>
+          {/* Continue your track — renders the canonical Resume object verbatim (ADR 0018).
+              The server decides where the learner resumes; this card only paints it. */}
+          {lstate.resume.current_lesson && (
+            <section
+              className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
+              style={{ animationDelay: "90ms" }}
+            >
+              <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5">
+                {lstate.resume.resume_reason === "continue_lesson" ? "Continue where you left off"
+                  : lstate.resume.resume_reason === "next_in_path" ? "Up next in your path"
+                  : lstate.resume.resume_reason === "next_path" ? "Start your next path"
+                  : lstate.resume.resume_reason === "review_due" ? "Review is due"
+                  : "Start your track"}
+              </p>
+              <p className="text-sm text-on-surface-variant truncate">
+                {[lstate.resume.current_lesson.technology?.name,
+                  lstate.resume.current_lesson.domain?.name,
+                  lstate.resume.current_lesson.path?.name]
+                  .filter(Boolean)
+                  .join(" ▸ ")}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-bold text-on-surface text-title-md truncate">
+                  {lstate.resume.current_lesson.lesson.name}
+                </h3>
+                <Link
+                  href={`/learn/lessons/${lstate.resume.current_lesson.lesson.id}`}
+                  className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors shrink-0"
+                >
+                  Continue
+                </Link>
+              </div>
+            </section>
+          )}
+          <section
+            className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden animate-rise"
+            style={{ animationDelay: "120ms" }}
+          >
+            {/* Primary progress = the learner's TRACK scope (server-ordered first), never platform. */}
+            <Stat
+              icon={<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+              label={lstate.progress[0]?.scope === "platform" ? "Lessons" : lstate.progress[0].name}
+              value={`${lstate.progress[0]?.completed ?? 0}/${lstate.progress[0]?.total ?? 0}`}
+              colorClass="text-emerald-400"
+            />
+            <Stat
+              icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
+              label="Completion"
+              value={`${lstate.progress[0]?.pct ?? 0}%`}
+              colorClass="text-primary"
+            />
+            <Stat
+              icon={<Target className="w-4 h-4 text-amber-400 shrink-0" />}
+              label={`Level ${lstate.xp.level}`}
+              value={`${lstate.xp.xp} XP`}
+              colorClass="text-amber-400"
+              hint={lstate.xp.title}
+            />
+            <Stat
+              icon={<Flame className="w-4 h-4 text-orange-400 shrink-0" />}
+              label="Streak"
+              value={`${lstate.streak.days}`}
+              colorClass="text-orange-400"
+            />
+          </section>
+        </>
       ) : null}
 
       {/* Library */}
