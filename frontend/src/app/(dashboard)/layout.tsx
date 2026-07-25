@@ -65,16 +65,18 @@ const ACCOUNT_MENU_ITEMS = [
   { label: "Progress", href: "/progress", icon: BarChart3 },
 ]
 
-/** Build a clean breadcrumb from the path, dropping UUID / numeric id segments. */
-function pageTitle(pathname: string | null): string {
+/** Clean title segments from the path, dropping UUID / numeric id segments.
+ * The header shows the FULL chain only on desktop; on mobile just the current
+ * page name — pages that need real ancestry (Browse, lesson viewer) render
+ * their own server-derived breadcrumb, so a second truncated copy up here was
+ * pure noise on a 375px screen (and the two competed for the same row). */
+function pageTitleSegments(pathname: string | null): string[] {
   const segments = (pathname || "").split("/").filter(Boolean)
   const clean = segments.filter(
     (s) => !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s) && !/^\d+$/.test(s)
   )
-  if (clean.length === 0) return "Dashboard"
-  return clean
-    .map((s) => s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()))
-    .join(" › ")
+  if (clean.length === 0) return ["Dashboard"]
+  return clean.map((s) => s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()))
 }
 
 export default function DashboardLayout({
@@ -256,7 +258,7 @@ export default function DashboardLayout({
           conversation is open (mobileImmersive): a nav bar pinned across the
           bottom of a chat competes with the composer and eats mis-taps. */}
       {!mobileImmersive && (
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[#18221d]/80 backdrop-blur-xl border-t border-[#3a4a40]/10 flex items-center justify-around px-2 z-50">
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] bg-[#18221d]/80 backdrop-blur-xl border-t border-[#3a4a40]/10 flex items-center justify-around px-2 z-50">
           {MOBILE_NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href
             const Icon = item.icon
@@ -287,7 +289,7 @@ export default function DashboardLayout({
 
       {/* Main Content Area. The pb-20 reserves room for the fixed bottom nav —
           drop it when that nav is hidden, or the chat pane ends 5rem short. */}
-      <div className={`min-h-screen flex flex-col ${mobileImmersive ? "pb-0" : "pb-20"} md:pb-0 transition-[margin] duration-200 ${collapsed ? "md:ml-20" : "md:ml-72"}`}>
+      <div className={`min-h-screen flex flex-col ${mobileImmersive ? "pb-0" : "pb-[calc(5rem+env(safe-area-inset-bottom))]"} md:pb-0 transition-[margin] duration-200 ${collapsed ? "md:ml-20" : "md:ml-72"}`}>
         <header className="w-full sticky top-0 bg-[#0f1714]/60 backdrop-blur-xl border-b border-[#3a4a40]/10 flex items-center justify-between px-gutter h-14 z-40">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
@@ -306,7 +308,8 @@ export default function DashboardLayout({
                 the room — without it, a long breadcrumb (e.g. a nested technology/
                 framework/lesson title) pushed the header past 375px on mobile. */}
             <h2 className="font-headline-lg text-title-md text-on-surface truncate min-w-0 max-w-[45vw] sm:max-w-[60vw]">
-              {pageTitle(pathname)}
+              <span className="md:hidden">{pageTitleSegments(pathname).at(-1)}</span>
+              <span className="hidden md:inline">{pageTitleSegments(pathname).join(" › ")}</span>
             </h2>
           </div>
           {/* mounted-gated: renders nothing until after hydration so the

@@ -236,16 +236,19 @@ export function Markdown({
       : null
 
   return (
-    <div className="text-[15px] leading-7 text-on-surface space-y-4">
+    // Reading scale 18/16/15: section headings 18px, body 16px, captions/callouts 15px.
+    // Body copy sits at on-surface/85 — the flat on-surface-variant read as washed-out
+    // against long articles; captions keep the variant tone for contrast hierarchy.
+    <div className="text-base leading-[1.75] text-on-surface space-y-4">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
           h1: (p) => <h1 className="text-xl font-bold text-on-surface mt-6 mb-3" {...p} />,
           h2: (p) => <h2 className="text-lg font-bold text-on-surface mt-6 mb-3" {...p} />,
-          h3: (p) => <h3 className="text-base font-bold text-primary mt-4 mb-1.5" {...p} />,
-          p: (p) => <p className="text-on-surface-variant leading-7 mb-3 last:mb-0 break-words" {...p} />,
-          ul: (p) => <ul className="list-disc pl-5 space-y-1.5 text-on-surface-variant marker:text-primary/50" {...p} />,
-          ol: (p) => <ol className="list-decimal pl-5 space-y-1.5 text-on-surface-variant marker:text-primary/50 marker:font-semibold" {...p} />,
+          h3: (p) => <h3 className="text-lg font-bold text-primary mt-4 mb-1.5" {...p} />,
+          p: (p) => <p className="text-on-surface/85 leading-[1.75] mb-3 last:mb-0 break-words" {...p} />,
+          ul: (p) => <ul className="list-disc pl-5 space-y-1.5 text-on-surface/85 marker:text-primary/50" {...p} />,
+          ol: (p) => <ol className="list-decimal pl-5 space-y-1.5 text-on-surface/85 marker:text-primary/50 marker:font-semibold" {...p} />,
           li: (p) => <li className="leading-7 pl-1" {...p} />,
           strong: (p) => {
             const key = nodeToText(p.children).trim().toLowerCase()
@@ -271,9 +274,9 @@ export function Markdown({
             if (kind) {
               const { icon: Icon, box, icon_cls } = CALLOUT_STYLES[kind]
               return (
-                <div className={`flex items-start gap-3 rounded-lg border ${box} px-4 py-3 my-4`}>
-                  <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${icon_cls}`} />
-                  <div className="text-sm text-on-surface-variant leading-6 [&>p]:m-0 [&_strong]:text-on-surface">
+                <div className={`flex items-start gap-3 rounded-xl border ${box} px-4 py-4 my-4`}>
+                  <Icon className={`w-4 h-4 mt-1 shrink-0 ${icon_cls}`} />
+                  <div className="text-[15px] text-on-surface-variant leading-7 [&>p]:m-0 [&>p+p]:mt-2 [&_strong]:text-on-surface">
                     {p.children}
                   </div>
                 </div>

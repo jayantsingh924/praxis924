@@ -55,10 +55,11 @@ export function LessonEngagementBar({ lessonId }: { lessonId: string }) {
 
   return (
     <>
+      {/* 44px tap targets on touch screens (h-11/w-11 below md); compact 32px on desktop. */}
       <button
         onClick={onLike}
         title={liked ? "Unlike" : "Like this lesson"}
-        className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs transition-colors ${
+        className={`inline-flex items-center justify-center gap-1.5 h-11 min-w-11 md:h-8 md:min-w-0 px-2.5 rounded-lg text-xs transition-colors ${
           liked ? "text-rose-300 bg-rose-500/10" : "text-on-surface-variant hover:text-on-surface hover:bg-[#233029]"
         }`}
       >
@@ -68,7 +69,7 @@ export function LessonEngagementBar({ lessonId }: { lessonId: string }) {
       <button
         onClick={onBookmark}
         title={bookmarked ? "Remove from saved" : "Save for later"}
-        className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
+        className={`inline-flex items-center justify-center w-11 h-11 md:w-8 md:h-8 rounded-lg transition-colors ${
           bookmarked ? "text-primary bg-primary/10" : "text-on-surface-variant hover:text-on-surface hover:bg-[#233029]"
         }`}
       >
