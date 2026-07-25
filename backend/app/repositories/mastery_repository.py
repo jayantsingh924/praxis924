@@ -191,5 +191,37 @@ class MasteryRepository:
         recovery). Returns the computed values; does not persist."""
         return _fold(self._observations_for(db, user_id, skill_id))
 
+    def rebuild_and_persist(self, db: Session, user_id: UUID, skill_id: UUID) -> int:
+        """Replay the immutable attempt stream and OVERWRITE the projection row — the canonical
+        recovery/backfill path (INV-B / D49). Returns attempts replayed (0 ⇒ no row written).
+
+        Idempotent: recomputing from the same immutable attempts always yields the same row, so
+        re-running is a no-op. Deliberately does NOT go through `apply_attempt_evidence`, so replay
+        does not re-emit milestone events — state is reconstructed, the event timeline is not
+        fabricated. Writes `p_known` here, inside the single-writer module (INV-A holds)."""
+        obs = self._observations_for(db, user_id, skill_id)
+        if not obs:
+            return 0
+        proj = _fold(obs)
+        state = (
+            db.query(LearnerSkillState)
+            .filter(LearnerSkillState.user_id == user_id, LearnerSkillState.skill_id == skill_id)
+            .first()
+        )
+        if state is None:
+            state = LearnerSkillState(user_id=user_id, skill_id=skill_id)
+            db.add(state)
+        state.p_known = proj.p_known                                     # single-writer module
+        state.half_life_days = proj.half_life_days
+        state.last_practiced_at = proj.last_practiced_at
+        state.attempts = proj.attempts
+        state.first_try_correct = proj.first_try_correct
+        state.distinct_items = proj.distinct_items
+        state.engine_version = ms.ENGINE_VERSION
+        state.rule_version = MASTERY_RULE_VERSION
+        db.commit()
+        db.refresh(state)
+        return len(obs)
+
 
 mastery_repository = MasteryRepository()
