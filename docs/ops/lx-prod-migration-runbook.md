@@ -36,10 +36,15 @@ UNION ALL SELECT 'exercise_attempts_orphaned', count(*) FROM exercise_attempts W
 UNION ALL SELECT 'content_items', count(*) FROM content_items
 UNION ALL SELECT 'content_published', count(*) FROM content_items WHERE status='published'
 UNION ALL SELECT 'exercises', count(*) FROM exercises
+UNION ALL SELECT 'lesson_bookmarks', count(*) FROM lesson_bookmarks
+UNION ALL SELECT 'lesson_notes', count(*) FROM lesson_notes
 UNION ALL SELECT 'notifications', count(*) FROM notifications
 UNION ALL SELECT 'chat_messages', count(*) FROM chat_messages
 ORDER BY 1;" | tee /tmp/lx-before.txt
 ```
+XP / streaks / unlocks / recommendations / resume / roadmap are all **derived** from these base
+tables by the Learning State Model (ADR 0021) — base-table invariance covers them. Spot-check
+one real learner's `GET /learner/state` before and after anyway (same JSON expected).
 
 ## 3. Migration (idempotent; dry-run first, always)
 
