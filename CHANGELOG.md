@@ -56,6 +56,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   back is what made the endpoint an enumeration oracle. The only consumer discarded the body already.
 
 ### Added
+- **Mentor OS — a persistent, evidence-based mentor engine — shipped its v1 reference implementation.**
+  See `docs/architecture/subsystems/mentor-os.md` for the full pipeline and ownership map; ADRs 0018
+  (+ Amendment 1), 0019, 0020. Turns exercise attempts into a durable, per-skill mastery model, diagnoses
+  *why* a skill is weak (prerequisite-first — the one move a generic chatbot can't make, because it has
+  no prerequisite graph), plans the smallest useful next action, and lets Lucy present it as an ongoing
+  relationship instead of a stateless reply. Dormant by default: with no skill-tagged content, Lucy is
+  honestly "warming up."
+  - **The engine**: BKT × exponential-decay mastery (`mastery_service`, single writer
+    `mastery_repository.apply_attempt_evidence` — AST-enforced, INV-A), prerequisite-first diagnosis
+    (`diagnosis_service`), a deterministic daily planner cached per UTC day (`planner_service`), an
+    append-only Observe log (`mentor_events`), and a silence-default Restraint Gate for future proactive
+    pushes (built, feature-flagged off pending a real producer).
+  - **The skill graph is a two-level model** (ADR 0018 Amendment 1): a skill is a *transferable
+    competency*, not a framework or a lesson action. Canonical skills are global and accumulate evidence
+    from every framework, so mastery transfers by construction; framework-specific skills stay local.
+    Canonical skills are deliberately kept extremely stable — a new framework contributes evidence to
+    existing nodes, almost never a new one.
+  - **Lucy's presence** (`GET /mentor/presence`, `LucyPresence` on the dashboard + an app-wide floating
+    indicator) renders Mentor OS output only — she computes no intelligence. A focus item names the
+    weak skill, explains why, and links to a real lesson to act on it; a blocked skill redirects to the
+    deepest unmet prerequisite instead of surfacing its symptom.
+  - **Activated end-to-end on `Building REST APIs with FastAPI`** (dev): 5 canonical skills, 60 exercises
+    tagged as evidence, browser-verified — a real learner's attempts produce a real plan, a milestone
+    celebration, and a clickable path back into the lesson that needs it.
+  - **`backfill_mastery_state`**: an idempotent, replay-only rollout tool — reconstructs
+    `learner_skill_state` from attempt history predating a curriculum's skill-tagging, so existing
+    learners get meaningful state immediately instead of restarting cold. Never modifies attempts.
+  - Deferred by decision: proactive push producers + flipping the Restraint Gate on (Phase B), the LLM
+    prose layer over Lucy's (currently deterministic) copy, and the presence card on `/learn` +
+    `/progress` (the floating indicator already covers them; coordinated with the LX redesign in flight).
 - **Lucy became an agent.** `openspec/changes/upgrade-lucy-agentic`, phases 0-4. An audit against the
   intended 8-step roadmap found roughly half unbuilt — and the missing half was the half that made
   Lucy an agent rather than a prompt wrapper. Shipped in dependency order so every LangGraph-independent
