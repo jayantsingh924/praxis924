@@ -25,14 +25,15 @@ navigation. Clients only render projections of this state.**
 | Component | Kind | Definition |
 |---|---|---|
 | **Track** | chosen (stored) | `{technology, domain_path, framework}` — the learner's declared direction (onboarding/customize). Legacy technology-only values remain readable. |
-| **Position** | derived | `{technology, domain, framework, path, lesson}` — the resume point: latest lesson activity → next incomplete lesson in that path → next path in the leaf → track default. Never stored redundantly; derived from `LessonProgress` / activity (derive-don't-cache). |
-| **Progress** | derived | completion rolled up the hierarchy: per-path %, per-framework %, per-domain %, per-track % — plus the platform aggregate as a secondary stat. The *primary* ring is track-scoped. |
-| **XP / level** | derived, server | one server formula (versioned constant), returned in state; clients never compute it. |
+| **Position** | derived, canonical shape | the learner's location on the FULL hierarchy: `{technology, domain, framework, path, lesson}`. "Current Track" shown anywhere = Track + Position concatenated (e.g. Python ▸ Web Development ▸ FastAPI ▸ Relationships & Ownership ▸ Lesson 4). |
+| **Resume** | derived, **canonical object** | a first-class frozen shape every surface consumes: `{last_opened, last_completed, current_lesson, last_activity, resume_reason}` (`resume_reason` ∈ continue_lesson · next_in_path · next_path · review_due · track_start). Computed server-side from stored activity; the SHAPE is contract, not an ad-hoc derivation per surface. |
+| **Progress** | derived, **always scoped** | progress NEVER exists as a single number. Every value carries its scope: lesson → path → framework → domain → technology → platform. The platform aggregate is just one more scope, never the primary ring (primary = the learner's track scope). |
+| **XP / level** | derived, **server-only** | one server formula (versioned constant), returned in state; a client computing XP is a defect. |
 | **Streak / active days** | derived | as today (date-based) — already state-shaped. |
 | **Daily goal** | derived | today's target vs activity (heartbeat-fed). |
-| **Review queue** | stored schedule, projected | `ReviewSchedule` as today, surfaced with ancestry breadcrumbs. |
-| **Unlocks** | derived | sequential position within the track's path order (roadmap weeks align to paths per the Projection); no feature-local lock logic. |
-| **Recommendations** | derived (v1: trivial) | v1 = "continue Position; then review queue." Anything smarter is the Mentor OS's job — it *feeds* recommendations into this slot, it does not bypass the model. |
+| **Unlocks** | derived, **part of the state** | `completed_path → unlock next path`; sequential within the track's path order. The UI NEVER calculates a lock — it renders `unlocked: bool` from state. Roadmap week-unlock is a projection of this same rule. |
+| **Review queue** | stored schedule, projected through LSM | `ReviewSchedule` as today, surfaced with ancestry breadcrumbs — same service, so future spaced-repetition upgrades slot in without a parallel system. |
+| **Recommendations** | derived (v1: trivial), **service-only** | the ONLY pipeline is `Learning State → Recommendation service → cards`. A dashboard (or any surface) computing its own recommendation is a defect. v1 = "continue Position; then review queue." Mentor OS later *feeds* this slot; it never bypasses it. |
 
 ### 2. The service and API
 
@@ -67,8 +68,30 @@ unlock logic inside a page/component or a feature-local endpoint is wrong by con
 Mentor OS intelligence (BKT/skill mastery feeds recommendations *through* the model later) · per-track
 achievements · offline sync · notification redesign.
 
-## Rollout (after freeze, within the Learner Projection sequence)
+## Versioning (same discipline as CCSS)
 
-LSM service + `/learner/state` + resume land in the same "backend APIs first" step as the Projection
-endpoints; each surface then migrates to consuming them (Dashboard → Roadmap → Browse → Search →
-Continue), with the old feature-local computations deleted as each surface flips.
+The LSM is a **foundational subsystem**: on completion it is **LSM v1 — Frozen**. Changes to v1 are bug
+fixes + additive-only contracts (schema-freeze tests). A breaking change or fundamentally new capability
+ships as **LSM v2 via its own ADR** — never incremental patches to a frozen design.
+
+## Required final design artifact before ANY implementation
+
+**The Learner State Inventory** ([learner-state-inventory.md](../architecture/learner-state-inventory.md)):
+every current source of learner state in the system (DB tables, localStorage, API responses, client-side
+calculations, cached values, progress/XP/resume/unlock/recommendation/notification logic) classified as
+**Canonical / Derived / To Be Removed**, each with an owner and a migration destination. Implementation
+does not begin until every source has a destination — this is what prevents parallel state systems from
+surviving the migration.
+
+## Implementation order (owner-set)
+
+```
+1. Freeze ADR 0018 (+ inventory sign-off)
+2. Learner State Service          (services/learner_state.py — the only computer of state)
+3. Resume API                     (canonical Resume object)
+4. Projection APIs                (learner-projection.md §1)
+5. Dashboard   6. Continue Learning   7. Roadmap   8. Browse   9. Search   10. Notifications
+11. React P3 release (then P4 → React complete → Next.js)
+```
+As each surface flips, its old feature-local computation is **deleted in the same PR** (inventory's
+"To Be Removed" column is the checklist).
