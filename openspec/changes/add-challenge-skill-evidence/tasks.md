@@ -6,6 +6,22 @@
 >    concurrent streams on those files will conflict.
 > 3. Branch from `main`, not from `docs/knowledge-system` (merged in PR #24).
 >
+> **Run this checklist immediately before `/opsx:apply`** (owner, 2026-07-26) — it exists to stop
+> hidden drift between the approved spec and the code it lands on:
+> - `git status` clean, or only intentionally-modified files present.
+> - `git diff` on `backend/app/api/v1/content.py` and
+>   `frontend/src/services/content-service.ts` shows no unrelated pending change — both were
+>   actively edited by the LX stream and are where this change lands.
+> - The working branch is rebased/merged onto the latest `main`, so the spec is applied against
+>   shipped LX behaviour, not a pre-LX snapshot.
+> - Re-read this change's `design.md` D2 before writing the resolver — if LX or curriculum work
+>   changed how lessons map to skills, the modal-assessed-skill assumption must be re-checked,
+>   not assumed.
+>
+> The last bullet matters more than it looks: semantic drift is the real risk here, not merge
+> conflicts. A clean merge that lands D2's assumption on a changed skill-tagging model would be
+> silently wrong.
+>
 > **Ship as THREE commits, not one** (one OpenSpec change, three reviewable units — easier
 > review, and each is independently revertable):
 > - **Commit 1 — Schema + migrations:** §1. Both columns are inert on deploy; nothing behaves
