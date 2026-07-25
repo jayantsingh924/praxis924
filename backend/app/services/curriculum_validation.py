@@ -323,6 +323,14 @@ BLUEPRINTS = {
         ccos=["settings", "middleware", "BackgroundTasks", "UploadFile", "lifespan", "Task"],
         prev_ref="Path 7", capstone_name="Task",
     ),
+    # React Path 3 — effects & data fetching. Same tree, now on live data; CCOs are the effect
+    # objects plus the anchor component the fetched data renders through.
+    "effects-and-data-fetching": PathBlueprint(
+        slug="effects-and-data-fetching",
+        expected_persistence_objects=set(),
+        ccos=["useEffect", "cleanup", "fetch", "loading", "ProfileCard"],
+        prev_ref="Path 2", capstone_name="ProfileCard",
+    ),
     # React Path 2 — interactivity: state, controlled forms, lifting state up. Continues the
     # Path 1 component tree (adds ProfileForm) and pins the interaction handlers onChange/onSubmit.
     "state-forms-and-lifting-state": PathBlueprint(
