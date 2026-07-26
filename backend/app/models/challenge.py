@@ -30,6 +30,15 @@ class LessonChallenge(Base):
         nullable=False, index=True,
     )
     order_index = Column(Integer, nullable=False, default=0)
+    # Mentor OS: the canonical skill this challenge is evidence for — derived from the
+    # lesson's modal assessed skill (exercises.skill_id) at creation, mirroring
+    # Exercise.skill_id. SET NULL so re-deriving the skill graph never destroys the
+    # challenge. Queries MUST tolerate skill_id IS NULL (ADR 0019 INV-F / D22 — an
+    # untagged challenge grades normally but emits no learner-model evidence).
+    skill_id = Column(
+        UUID(as_uuid=True), ForeignKey("skill_nodes.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
 
     # Summary (list view) — always present.
     title = Column(String(300), nullable=False)
