@@ -1,4 +1,4 @@
-> **Before starting (owner-set preconditions, 2026-07-26):**
+﻿> **Before starting (owner-set preconditions, 2026-07-26):**
 > 1. Gate LX signed off — this change is queued *behind* LX, which stays Priority #1.
 > 2. The parallel Builder session's work is merged/closed and the working tree is clean.
 >    `backend/app/api/v1/content.py` and `frontend/src/services/content-service.ts` were both
@@ -60,55 +60,55 @@
 
 ## 1. Schema
 
-- [ ] 1.1 Add `skill_id` to `LessonChallenge` in `app/models/challenge.py` — nullable UUID FK → `skill_nodes.id`, `ondelete="SET NULL"`, `index=True`, mirroring `Exercise.skill_id`
-- [ ] 1.2 Add `non_mcq_attempts` to `LearnerSkillState` in `app/models/learner_state.py` — Integer, `nullable=False`, `default=0` **and** `server_default="0"` (both, so `create_all` and Alembic build the same schema per CLAUDE.md)
-- [ ] 1.3 Generate the Alembic revision for both ALTERs (`alembic revision --autogenerate`), review the generated SQL, and confirm it contains no unintended drops
-- [ ] 1.4 Apply the migration locally and verify `alembic upgrade head` is a clean no-op on re-run
+- [x] 1.1 Add `skill_id` to `LessonChallenge` in `app/models/challenge.py` — nullable UUID FK → `skill_nodes.id`, `ondelete="SET NULL"`, `index=True`, mirroring `Exercise.skill_id`
+- [x] 1.2 Add `non_mcq_attempts` to `LearnerSkillState` in `app/models/learner_state.py` — Integer, `nullable=False`, `default=0` **and** `server_default="0"` (both, so `create_all` and Alembic build the same schema per CLAUDE.md)
+- [x] 1.3 Generate the Alembic revision for both ALTERs (`alembic revision --autogenerate`), review the generated SQL, and confirm it contains no unintended drops
+- [x] 1.4 Apply the migration locally and verify `alembic upgrade head` is a clean no-op on re-run
 
 ## 2. Skill resolution
 
-- [ ] 2.1 Add a skill-resolution helper (modal non-NULL `exercises.skill_id` for a lesson, ties broken by lowest `order_index`, returns `None` when the lesson has no tagged exercises) — one query, not N+1
-- [ ] 2.2 Unit-test the resolver: single skill, multiple skills (modal wins), tie (deterministic), no tagged exercises → `None`
-- [ ] 2.3 Populate `skill_id` in `challenge_repository.create_many` so both first-time generation and `regenerate_challenges` attribute identically
-- [ ] 2.4 Test that regenerating a lesson's challenge list re-derives the same `skill_id` on the new rows
+- [x] 2.1 Add a skill-resolution helper (modal non-NULL `exercises.skill_id` for a lesson, ties broken by lowest `order_index`, returns `None` when the lesson has no tagged exercises) — one query, not N+1
+- [x] 2.2 Unit-test the resolver: single skill, multiple skills (modal wins), tie (deterministic), no tagged exercises → `None`
+- [x] 2.3 Populate `skill_id` in `challenge_repository.create_many` so both first-time generation and `regenerate_challenges` attribute identically
+- [x] 2.4 Test that regenerating a lesson's challenge list re-derives the same `skill_id` on the new rows
 
 ## 3. Evidence emission
 
-- [ ] 3.1 In `challenge_service.grade_attempt`, when `is_submit and result["passed"]` and the challenge has a `skill_id`, call `mastery_repository.apply_attempt_evidence(..., is_challenge=True, correct=True)`
-- [ ] 3.2 Wrap the call in try/except with `db.rollback()` and `logger.exception`, mirroring `progress_repository.record_attempt`'s mastery hook — the attempt is already committed and must survive
-- [ ] 3.3 Increment `non_mcq_attempts` inside `apply_attempt_evidence` when `is_challenge=True`
-- [ ] 3.4 Verify `CHALLENGE_PARAMS` is the parameter set actually used on this path (it is selected by `is_challenge`; today only tests reach it)
+- [x] 3.1 In `challenge_service.grade_attempt`, when `is_submit and result["passed"]` and the challenge has a `skill_id`, call `mastery_repository.apply_attempt_evidence(..., is_challenge=True, correct=True)`
+- [x] 3.2 Wrap the call in try/except with `db.rollback()` and `logger.exception`, mirroring `progress_repository.record_attempt`'s mastery hook — the attempt is already committed and must survive
+- [x] 3.3 Increment `non_mcq_attempts` inside `apply_attempt_evidence` when `is_challenge=True`
+- [x] 3.4 Verify `CHALLENGE_PARAMS` is the parameter set actually used on this path (it is selected by `is_challenge`; today only tests reach it)
 
 ## 4. Assertion policy wiring
 
-- [ ] 4.1 Derive `has_non_mcq_evidence` from `state.non_mcq_attempts > 0` at every `assertion_service.classify` call site — no change to `classify` itself
-- [ ] 4.2 Test the cap: MCQ-only evidence never reaches the Mastery rung and stays `provisional=True`
-- [ ] 4.3 Test the lift: with challenge evidence plus thresholds satisfied, the Mastery rung is reachable and `provisional` is `False`
+- [x] 4.1 Derive `has_non_mcq_evidence` from `state.non_mcq_attempts > 0` at every `assertion_service.classify` call site — no change to `classify` itself
+- [x] 4.2 Test the cap: MCQ-only evidence never reaches the Mastery rung and stays `provisional=True`
+- [x] 4.3 Test the lift: with challenge evidence plus thresholds satisfied, the Mastery rung is reachable and `provisional` is `False`
 
 ## 5. Mentor recommendation
 
-- [ ] 5.1 Extend focus-item resolution in `mentor_delivery` to optionally attach a challenge for the focus skill, filtered to `ContentItem.status == published` **and** `is_generated == True`, ordered deterministically, batched like `_attach_lessons` (no N+1)
-- [ ] 5.2 Add the optional challenge reference to the presence response schema
-- [ ] 5.3 Test that a draft-lesson challenge and an ungenerated challenge are both excluded, and the focus item still carries its lesson link
+- [x] 5.1 Extend focus-item resolution in `mentor_delivery` to optionally attach a challenge for the focus skill, filtered to `ContentItem.status == published` **and** `is_generated == True`, ordered deterministically, batched like `_attach_lessons` (no N+1)
+- [x] 5.2 Add the optional challenge reference to the presence response schema
+- [x] 5.3 Test that a draft-lesson challenge and an ungenerated challenge are both excluded, and the focus item still carries its lesson link
 
 ## 6. Tests for the previously untested path
 
-- [ ] 6.1 Create `app/tests/test_challenge_evidence.py` — this subsystem has no direct test coverage today; these are its first
-- [ ] 6.2 Test: passing Submit on a skill-linked challenge moves `learner_skill_state` and increments `non_mcq_attempts`
-- [ ] 6.3 Test: passing Submit on an **unlinked** challenge writes no state and raises nothing (the `NULL`-tolerance contract)
-- [ ] 6.4 Test: failing Submit records the attempt but applies no evidence, positive or negative
-- [ ] 6.5 Test: a Run records no attempt and applies no evidence
-- [ ] 6.6 Test: an exception inside evidence application still returns the verdict and leaves the attempt committed
-- [ ] 6.7 Run the full backend suite and confirm no regression in existing mastery/mentor tests
+- [x] 6.1 Create `app/tests/test_challenge_evidence.py` — this subsystem has no direct test coverage today; these are its first
+- [x] 6.2 Test: passing Submit on a skill-linked challenge moves `learner_skill_state` and increments `non_mcq_attempts`
+- [x] 6.3 Test: passing Submit on an **unlinked** challenge writes no state and raises nothing (the `NULL`-tolerance contract)
+- [x] 6.4 Test: failing Submit records the attempt but applies no evidence, positive or negative
+- [x] 6.5 Test: a Run records no attempt and applies no evidence
+- [x] 6.6 Test: an exception inside evidence application still returns the verdict and leaves the attempt committed
+- [x] 6.7 Run the full backend suite and confirm no regression in existing mastery/mentor tests
 
 ## 7. Backfill and verification
 
-- [ ] 7.1 Extend `app/scripts/seed_rest_api_skills.py` to backfill `skill_id` on existing `lesson_challenges` using the §2 resolver, keeping the script idempotent as it already is
-- [ ] 7.2 Run the backfill against a local DB restored from a production-shaped dump; record how many challenges got attributed and how many stayed `NULL`
+- [x] 7.1 Extend `app/scripts/seed_rest_api_skills.py` to backfill `skill_id` on existing `lesson_challenges` using the §2 resolver, keeping the script idempotent as it already is
+- [x] 7.2 Run the backfill against a local DB restored from a production-shaped dump; record how many challenges got attributed and how many stayed `NULL`
 
 ### ⛔ Coverage gate — STOP here and report before continuing
 
-- [ ] 7.3 Compute attribution coverage (`attributed / total lesson_challenges`) and report the raw numbers, not just the ratio
+- [x] 7.3 Compute attribution coverage (`attributed / total lesson_challenges`) and report the raw numbers, not just the ratio
 - [ ] 7.4 **Decision point — this is a product gate, not an engineering one.** The wire can be technically correct and still deliver ~zero learner impact if almost nothing is tagged.
   - **≥ 60% coverage** → proceed to 7.5
   - **< 60% coverage** → PAUSE and escalate to the owner. The blocker is skill-tagging coverage of the curriculum, not this change. Shipping is still defensible (the code is inert where untagged), but it must be an explicit owner decision, not a silent one
