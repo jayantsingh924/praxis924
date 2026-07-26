@@ -7,10 +7,32 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.challenge import LessonChallenge, ChallengeAttempt
+from app.models.content import Exercise
 
 
 class ChallengeRepository:
     # ── Challenges ─────────────────────────────────────────────────────────
+
+    def resolve_lesson_skill(self, db: Session, lesson_id: UUID) -> UUID | None:
+        """The canonical skill a lesson's challenges are evidence for: the modal non-NULL
+        `exercises.skill_id` among the lesson's exercises (the *assessed* edge — a challenge
+        is an assessed artifact, so it attributes where the graded signal already lives, not
+        via `content_item_skills`). Ties break deterministically: lowest exercise
+        `order_index` first, then skill id. One aggregate query, no N+1. Returns None when
+        the lesson has no skill-tagged exercises — the challenge then stays untagged and
+        emits no evidence (ADR 0019 INV-F / D22)."""
+        row = (
+            db.query(Exercise.skill_id)
+            .filter(Exercise.lesson_id == lesson_id, Exercise.skill_id.isnot(None))
+            .group_by(Exercise.skill_id)
+            .order_by(
+                func.count(Exercise.id).desc(),
+                func.min(Exercise.order_index).asc(),
+                Exercise.skill_id.asc(),
+            )
+            .first()
+        )
+        return row[0] if row else None
 
     def list_for_lesson(self, db: Session, lesson_id: UUID) -> list[LessonChallenge]:
         return (
@@ -24,6 +46,10 @@ class ChallengeRepository:
         return db.query(LessonChallenge).filter(LessonChallenge.id == challenge_id).first()
 
     def create_many(self, db: Session, lesson_id: UUID, summaries: list[dict]) -> list[LessonChallenge]:
+        # Derived here (not passed in) so first-time generation and regenerate_challenges
+        # attribute identically — regeneration re-derives the same skill by construction,
+        # which is what makes lesson-derived attribution regeneration-stable (design D3).
+        skill_id = self.resolve_lesson_skill(db, lesson_id)
         rows = [
             LessonChallenge(
                 lesson_id=lesson_id,
@@ -32,6 +58,7 @@ class ChallengeRepository:
                 difficulty=s.get("difficulty", "Easy"),
                 topics=s.get("topics", []),
                 blurb=s.get("blurb", ""),
+                skill_id=skill_id,
             )
             for i, s in enumerate(summaries)
         ]

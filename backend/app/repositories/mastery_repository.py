@@ -96,6 +96,12 @@ class StateView:
     attempts: int
     distinct_items: int
     state: str   # assertion_service state class
+    # Full Assertion Policy outputs (Spec 3). `has_non_mcq_evidence` is derived here —
+    # `non_mcq_attempts > 0`, an O(1) read off the row (design D5) — so this is the
+    # production call site of assertion_service.classify. MCQ-only evidence caps at
+    # Firm and stays provisional (INV-17).
+    rung: str = "silent"
+    provisional: bool = True
 
 
 class MasteryRepository:
@@ -114,10 +120,15 @@ class MasteryRepository:
         eff = row.p_known * r
         ftr = (row.first_try_correct / row.attempts) if row.attempts else 0.0
         cert = ms.certainty(row.attempts, row.half_life_days, delta)
-        state = asrt.classify_state(
-            effective_mastery=eff, first_try_rate=ftr, attempts=row.attempts, certainty=cert,
+        assertion = asrt.classify(
+            effective_mastery=eff, certainty=cert, first_try_rate=ftr,
+            attempts=row.attempts, distinct_items=row.distinct_items, retrievability=r,
+            has_non_mcq_evidence=(row.non_mcq_attempts or 0) > 0,
         )
-        return StateView(skill_id, True, row.p_known, eff, cert, ftr, r, row.attempts, row.distinct_items, state)
+        return StateView(
+            skill_id, True, row.p_known, eff, cert, ftr, r, row.attempts, row.distinct_items,
+            assertion.state, assertion.rung, assertion.provisional,
+        )
 
     def apply_attempt_evidence(
         self, db: Session, *, user_id: UUID, skill_id: UUID, correct: bool, at: datetime,
@@ -135,13 +146,14 @@ class MasteryRepository:
         )
         if state is None:
             prior_p, half_life, delta = ms.P_L0, 1.0, None
-            attempts = first_try = distinct = 0
+            attempts = first_try = distinct = non_mcq = 0
             state = LearnerSkillState(user_id=user_id, skill_id=skill_id)
             db.add(state)
         else:
             prior_p, half_life = state.p_known, state.half_life_days
             delta = _delta_days(state.last_practiced_at, at)
             attempts, first_try, distinct = state.attempts, state.first_try_correct, state.distinct_items
+            non_mcq = state.non_mcq_attempts or 0
 
         state.p_known = ms.bkt_update(prior_p, correct, params)          # <-- the only p_known write
         state.half_life_days = ms.update_half_life(half_life, correct, delta)
@@ -149,6 +161,9 @@ class MasteryRepository:
         state.attempts = attempts + 1
         state.first_try_correct = first_try + (1 if (is_first_attempt_on_item and correct) else 0)
         state.distinct_items = distinct + (1 if is_first_attempt_on_item else 0)
+        # Non-MCQ (challenge) observation counter — `> 0` is the signal that unlocks the
+        # Mastery rung (INV-17); derived as has_non_mcq_evidence in get_state_view.
+        state.non_mcq_attempts = non_mcq + (1 if is_challenge else 0)
         state.engine_version = ms.ENGINE_VERSION
         state.rule_version = MASTERY_RULE_VERSION
         db.commit()

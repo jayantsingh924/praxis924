@@ -8,18 +8,22 @@
 #
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+import logging
+from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ResourceNotFoundError, ServiceUnavailableError
-from app.models.challenge import LessonChallenge
+from app.models.challenge import ChallengeAttempt, LessonChallenge
 from app.models.content import ContentItem
 from app.models.user import User
 from app.repositories.challenge_repository import challenge_repository
 from app.repositories.progress_repository import progress_repository
 from app.services.llm_service import llm_service
+
+logger = logging.getLogger("Praxis924.Challenges")
 
 
 def _advisory_lock(db: Session, key: str) -> None:
@@ -159,6 +163,45 @@ def grade_attempt(
     )
     if is_submit and result["passed"]:
         progress_repository.set_challenge_passed(db, user.id, item.id)
+        # Mentor OS: a passing Submit on a skill-linked challenge is non-MCQ mastery
+        # evidence (the signal INV-17 needs). Only passes are emitted in Phase A — the LLM
+        # judge's failing verdict is noisier and CHALLENGE_PARAMS is calibrated for the
+        # confidence of a pass (design D4). Untagged challenge ⇒ no evidence (INV-F / D22).
+        # Best-effort, mirroring progress_repository.record_attempt's mastery hook: the
+        # attempt above is already committed and is the source of truth; learner_skill_state
+        # is a rebuildable projection, so a failure here must never cost the submission.
+        if row.skill_id is not None:
+            try:
+                _emit_mastery_evidence(db, user_id=user.id, row=row)
+            except Exception:  # noqa: BLE001 - the attempt is the source of truth; state rebuilds
+                logger.exception(
+                    "Challenge mastery evidence failed for user=%s challenge=%s (reconciles on replay)",
+                    user.id, row.id,
+                )
+                db.rollback()
 
     solved = (is_submit and result["passed"]) or challenge_repository.has_solved(db, user.id, row.id)
     return {**result, "solved": solved}
+
+
+def _emit_mastery_evidence(db: Session, *, user_id: UUID, row: LessonChallenge) -> None:
+    """Apply one passing Submit as challenge-grade evidence through the single sanctioned
+    writer (ADR 0019 INV-A). `is_first_attempt_on_item` mirrors the exercise hook's
+    semantics: prior <= 1 because the just-recorded attempt is already counted. Runs are
+    excluded — only a Submit is a graded observation (matches has_solved)."""
+    from app.repositories.mastery_repository import mastery_repository
+
+    prior_submits = (
+        db.query(ChallengeAttempt)
+        .filter(
+            ChallengeAttempt.user_id == user_id,
+            ChallengeAttempt.challenge_id == row.id,
+            ChallengeAttempt.is_submit.is_(True),
+        )
+        .count()
+    )
+    mastery_repository.apply_attempt_evidence(
+        db, user_id=user_id, skill_id=row.skill_id, correct=True,
+        at=datetime.now(timezone.utc), is_challenge=True,
+        is_first_attempt_on_item=(prior_submits <= 1),
+    )
