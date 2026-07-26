@@ -107,6 +107,15 @@ this is correct, not a failure).
    **Do not create test users or submit attempts on prod.**
 4. One real learner's `GET /learner/state` before/after (same JSON expected).
 
+## ⚠️ Standing caution after this window ships
+
+**Do NOT run `app/scripts/backfill_mastery_state.py` until the mixed-evidence rebuild gap is
+resolved** (`docs/backlog.md`, "Mixed-evidence rebuild gap"): its MCQ-only replay would
+overwrite any learner state that now contains real challenge evidence and leave
+`non_mcq_attempts` stale. This window never invokes it — `seed_rest_api_skills` (Phase E)
+tags content only and is safe — but the *next* arc (skill-tagging expansion) is that script's
+documented trigger, so the gap must be closed (owner call on Open Question #2) first.
+
 ## Phase G — Close-out (after the window)
 
 1. Acceptance report in `docs/ops/` (FastAPI-V1 format), including the §7.3 attribution

@@ -1,4 +1,4 @@
-﻿> **Before starting (owner-set preconditions, 2026-07-26):**
+> **Before starting (owner-set preconditions, 2026-07-26):**
 > 1. Gate LX signed off — this change is queued *behind* LX, which stays Priority #1.
 > 2. The parallel Builder session's work is merged/closed and the working tree is clean.
 >    `backend/app/api/v1/content.py` and `frontend/src/services/content-service.ts` were both
@@ -173,6 +173,16 @@ not asserted.
   regeneration safe for attempt history. Do not mistake this change for having resolved it.
 - **Historical `challenge_attempts` are NOT replayed** into mastery state — evidence begins
   at the wire-up (proposal, stated deliberately).
+- **Post-implementation self-review (2026-07-27, adversarial reviewer over the full diff):**
+  pipeline verified clean (failure isolation, resolver determinism, no N+1, NULL tolerance,
+  single-writer intact, migration downgrade order, additive-only shapes). One real finding,
+  **outside this change's scope and deliberately not patched here**: the **mixed-evidence
+  rebuild gap** — `rebuild_and_persist` replays MCQ attempts only, so running
+  `backfill_mastery_state.py` on a learner with real challenge evidence would overwrite it
+  and leave `non_mcq_attempts` stale (INV-B violation for the case this wire activates).
+  Tracked as a High blocker in `docs/backlog.md`; entangled with Open Question #2 (owner
+  call). The release window itself never runs that script. Optional follow-up noted: a
+  schema-freeze test for `PresenceItemOut` (house-convention consistency, not required).
 - **Deviation log:** `assertion_service.classify` had zero production call sites, so the
   derivation landed in `mastery_repository.get_state_view` (per proposal's Impact list),
   which now exposes `rung`/`provisional` on `StateView`; §7.2 ran against the CCSS-synced
