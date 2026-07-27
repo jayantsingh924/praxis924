@@ -16,5 +16,5 @@
 
 ## 3. Close-out
 
-- [ ] 3.1 `openspec validate fix-mixed-evidence-rebuild --strict` green; PR; CI green; merge (merge commit); archive after deploy confirms
-- [ ] 3.2 Update `docs/backlog.md` mixed-evidence entry → resolved; note in `skill-tagging-expansion-engineering-plan.md` that step 1 is done
+- [x] 3.1 `openspec validate fix-mixed-evidence-rebuild --strict` green; PR; CI green; merge (merge commit); archive after deploy confirms
+- [x] 3.2 Update `docs/backlog.md` mixed-evidence entry → resolved; note in `skill-tagging-expansion-engineering-plan.md` that step 1 is done

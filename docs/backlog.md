@@ -49,22 +49,16 @@ envisioned components, design constraints, first slice.
   (not `/mentor/today` as originally planned); Lucy's dashboard presence card + an app-wide floating
   indicator. A progress-page skill view is **not** built yet (tracked below).
 
-- [ ] **Mixed-evidence rebuild gap** (High · **blocker for the next tagging-expansion rollout**,
-  found in the PR #28 self-review, 2026-07-27): `mastery_repository._observations_for` replays
-  **only MCQ `ExerciseAttempt` rows** — challenge replay was explicitly deferred. Now that
-  `add-challenge-skill-evidence` emits real `is_challenge=True` evidence, running
-  `app/scripts/backfill_mastery_state.py` (whose documented trigger is "after a curriculum is
-  tagged") on a learner who holds a genuine challenge pass will **overwrite their state from an
-  MCQ-only replay** (discarding the challenge's BKT contribution) while leaving
-  `non_mcq_attempts` stale — breaking INV-B (incremental == replay) for exactly the case the
-  wire activates. **The 2026-07 release window is unaffected** (it runs only
-  `seed_rest_api_skills`, which tags content and never rebuilds state). Fix is entangled with
-  the change's Open Question #2 (replaying historical `challenge_attempts` = retroactive
-  credit — an owner call): either extend the replay source to passing `ChallengeAttempt` rows
-  via `lesson_challenges.skill_id` (decides OQ#2 as "yes"), or guard
-  `rebuild_and_persist`/the backfill script to skip-and-warn on rows with
-  `non_mcq_attempts > 0` (defers OQ#2). Deliberately NOT patched inside PR #28 — out of its
-  approved scope. **Resolve before any `backfill_mastery_state.py` run post-deploy.**
+- [x] **Mixed-evidence rebuild gap — ✅ RESOLVED 2026-07-27** (found in the PR #28
+  self-review; owner ruled **OQ#2 Option A: historical challenge replay is first-class**,
+  decision analysis in [`plans/oq2-mixed-evidence-rebuild-decision.md`](plans/oq2-mixed-evidence-rebuild-decision.md)).
+  Shipped as OpenSpec `fix-mixed-evidence-rebuild` (PR #29, merge `fcaac98`, archived):
+  `_observations_for` now merges passing challenge Submits with MCQ attempts (live-path
+  parity incl. first-Submit semantics), the fold reconstructs `non_mcq_attempts`, and
+  `rebuild_and_persist` writes it — INV-B holds for mixed evidence, pinned by parity tests.
+  Decided while prod challenge history was a null set (zero retroactive effect).
+  **`backfill_mastery_state.py` is now safe on mixed-evidence learners** — the Skill
+  Tagging Expansion rollout is unblocked (taxonomy review is the only remaining gate).
 
 **Longer arc — the mentor "heart" (vision doc §9, the 5-engine loop Observe→Understand→Decide→Coach→Measure):**
 - **Phase B — Signals & goals:** Observe Engine's **event log itself ships** (`learner_events`,
