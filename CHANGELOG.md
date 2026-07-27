@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Coding-challenge passes now feed the learner model** (`add-challenge-skill-evidence`).
+  A challenge carries a canonical skill (`lesson_challenges.skill_id`, derived from its lesson's
+  modal assessed exercise skill and re-derived identically on regeneration), and a **passing
+  Submit** emits mastery evidence through the single sanctioned writer with challenge-grade
+  parameters — making the Mastery rung reachable (INV-17) and assertions non-provisional once a
+  learner has demonstrated a skill in code. Lucy's "today focus" may now recommend a practice
+  challenge (published + already-generated lessons only) alongside the lesson link. The wire is
+  NULL-safe: an untagged challenge grades exactly as before and writes no learner state. Two
+  Alembic ALTERs (`fa7bd293c9c0`); backfill via `seed_rest_api_skills.backfill_challenge_skills`.
+  **Historical `challenge_attempts` are NOT replayed into mastery state** — evidence begins at
+  the wire-up, deliberately. Visible impact is bounded by curriculum skill-tagging coverage
+  (6/146 lessons at ship time); the owner-ruled decision is ship-inert, with tagging expansion
+  tracked as a separate deliverable.
+
 ### Security
 - **Auth hardening pass.** A review of `auth.py`, `deps.py`, `config.py` and the nginx config found the
   contact form well defended and login essentially undefended. Eight findings, closed here. Regression

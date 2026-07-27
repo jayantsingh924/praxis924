@@ -77,8 +77,10 @@ shapes are **additive-only** once frozen (schema-freeze test, same as CCSS).
 3. Dashboard   4. Roadmap   5. Browse   6. Search   7. Continue Learning
 8. Resume curriculum: React P3 freeze/ship, then P4 → React complete → Next.js
 ```
-React P3 is **generated and held locally** (not frozen, not exported, not shipped) so no learner sees
-new content through the flat navigation.
+React P3 is **generated and captured to the canonical pool at STOP** (commit `db0aed7`; validated by
+CI's content gate) but **not synced to production and not published**, so no learner sees new content
+through the flat navigation. Release runbook:
+[`ops/release-window-react-p3-challenge-evidence.md`](../ops/release-window-react-p3-challenge-evidence.md).
 
 ## Open design calls for the freeze review
 

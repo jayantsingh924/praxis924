@@ -18,6 +18,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
+from app.models.challenge import LessonChallenge
 from app.models.learner_daily_plan import LearnerDailyPlan
 from app.models.content import ContentItem, ContentStatus
 from app.models.skill import ContentItemSkill
@@ -39,6 +40,12 @@ class PresenceItem:
     est_minutes: int
     lesson_id: str = ""      # a lesson that teaches this skill — the "act on it" link (may be "")
     lesson_title: str = ""
+    # A practice challenge for this skill — "Recommended today" can point at practice, not
+    # just reading. Empty when no published+generated challenge exists (degrade, never
+    # dead-link — D22 spirit); the lesson link above is unaffected either way.
+    challenge_id: str = ""
+    challenge_title: str = ""
+    challenge_lesson_id: str = ""   # the lesson the challenge belongs to (the practice route needs it)
 
 
 @dataclass
@@ -127,6 +134,37 @@ class MentorDelivery:
             if hit:
                 i.lesson_id, i.lesson_title = hit
 
+    def _attach_challenges(self, db: Session, focus: List[PresenceItem]) -> None:
+        """Optionally attach one practice challenge per focus skill (one batched query, like
+        `_attach_lessons` — no N+1). Two non-negotiable filters: the challenge's lesson must
+        be PUBLISHED (mirrors the draft-leak gate in `_attach_lessons`), and the challenge
+        must already be GENERATED — an ungenerated one triggers first-open generation, which
+        503s when the provider is down; recommending "practice this today" and handing the
+        learner a 503 is worse than recommending nothing. A skill with no eligible challenge
+        leaves the reference empty and the card degrades to its lesson link (D22 spirit)."""
+        if not focus:
+            return
+        skill_ids = {UUID(i.skill_id) for i in focus}
+        rows = (
+            db.query(LessonChallenge.skill_id, LessonChallenge.id, LessonChallenge.title, LessonChallenge.lesson_id)
+            .join(ContentItem, ContentItem.id == LessonChallenge.lesson_id)
+            .filter(
+                LessonChallenge.skill_id.in_(skill_ids),
+                LessonChallenge.is_generated.is_(True),
+                ContentItem.status == ContentStatus.published,
+            )
+            # Deterministic pick when several challenges match a skill.
+            .order_by(LessonChallenge.title, LessonChallenge.order_index, LessonChallenge.id)
+            .all()
+        )
+        challenge_by_skill: dict = {}
+        for sk_id, cid, title, lid in rows:
+            challenge_by_skill.setdefault(sk_id, (str(cid), title, str(lid)))
+        for i in focus:
+            hit = challenge_by_skill.get(UUID(i.skill_id))
+            if hit:
+                i.challenge_id, i.challenge_title, i.challenge_lesson_id = hit
+
     def get_presence(self, db: Session, user_id: UUID, surface: str, now: datetime) -> MentorPresence:
         """Assemble the ambient presence for a surface — today's focus + the ongoing story."""
         plan = planner_service.get_or_build_plan(db, user_id, now)
@@ -149,6 +187,7 @@ class MentorDelivery:
             for i in plan.items
         ]
         self._attach_lessons(db, focus)
+        self._attach_challenges(db, focus)
         # The one facet Lucy leads with — a delivery decision (what to present), chosen
         # deterministically from Mentor OS state/events. A fresh milestone → celebrate; else focus.
         lead = "celebration" if any(c.kind == "milestone" for c in continuity) else "focus"

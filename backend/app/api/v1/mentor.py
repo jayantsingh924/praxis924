@@ -30,6 +30,11 @@ class PresenceItemOut(BaseModel):
     est_minutes: int
     lesson_id: str = ""
     lesson_title: str = ""
+    # Optional practice challenge for this skill (add-challenge-skill-evidence). Empty when
+    # no published + generated challenge exists — the card degrades to the lesson link.
+    challenge_id: str = ""
+    challenge_title: str = ""
+    challenge_lesson_id: str = ""
 
 
 class ContinuityNoteOut(BaseModel):

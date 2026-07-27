@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-07-26
+**Last reconciled:** 2026-07-27
 
 ---
 
@@ -539,11 +539,17 @@ This closes the *engine*, not the Praxis924 AI Mentor *experience* — see §7 b
 `PROACTIVE_ENABLED` flag-ON, Spec 6 Justification Object, Spec 8 Measurement, Spec 9 Lucy chat
 tools. None of these block calling v1 complete — they were never in its scope.
 
-### 6.1 Approved, queued — `add-challenge-skill-evidence` (next infrastructure change)
+### 6.1 Implemented, awaiting deploy — `add-challenge-skill-evidence`
 
-- [ ] **Wire coding-challenge outcomes into the evidence pipeline** — owner-approved 2026-07-26,
-  **implementation starts after LX sign-off** (Gate LX stays Priority #1; this must not silently
-  reorder it). Change: [`openspec/changes/add-challenge-skill-evidence/`](../openspec/changes/add-challenge-skill-evidence/)
+- [x] **Wire coding-challenge outcomes into the evidence pipeline** — owner-approved 2026-07-26,
+  **implemented 2026-07-27** on `feat/challenge-skill-evidence` (PR #28, CI green; three commits:
+  schema+migration `fa7bd293c9c0` → evidence pipeline → mentor integration+backfill+tests, 15 new
+  tests, zero regressions). The tasks.md §7.4 coverage gate fired as designed (attribution
+  coverage far below 60%: 0/0 challenges locally, tagging bound 6/146 lessons) and the owner
+  ruled **ship inert** (2026-07-27): the code is a NULL-safe no-op wherever content is untagged
+  and lights up as skill-tagging coverage grows — tagging expansion is a separate deliverable,
+  deliberately NOT folded into this change. **Deploy sequenced AFTER the React P3 release.**
+  Change: [`openspec/changes/add-challenge-skill-evidence/`](../openspec/changes/add-challenge-skill-evidence/)
   (proposal + design + 2 delta specs + tasks; `openspec validate --strict` green).
 
 **This is infrastructure debt removal, not Practice Engine feature work** — the distinction is

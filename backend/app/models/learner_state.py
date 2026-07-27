@@ -38,6 +38,10 @@ class LearnerSkillState(Base):
     attempts = Column(Integer, nullable=False, default=0, server_default="0")              # denormalized, rebuildable
     first_try_correct = Column(Integer, nullable=False, default=0, server_default="0")     # memorize/guess proxy
     distinct_items = Column(Integer, nullable=False, default=0, server_default="0")        # D7 "≥2 distinct items"
+    # Count of non-MCQ (challenge) observations applied to this row. has_non_mcq_evidence
+    # is derived as `non_mcq_attempts > 0` (O(1), no extra query) — the signal INV-17 needs
+    # to unlock the Mastery rung. Denormalized like `attempts`, rebuildable by replay.
+    non_mcq_attempts = Column(Integer, nullable=False, default=0, server_default="0")
     engine_version = Column(String(40), nullable=False)   # D11 — algorithm identity
     rule_version = Column(String(40), nullable=False)     # D11 — params/thresholds identity
     evidence_hash = Column(String(64), nullable=True)     # D10 — contributing-attempts fingerprint

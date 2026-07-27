@@ -14,12 +14,14 @@ Run against a DB that already has the path's content imported:
 
     uv run python -m app.scripts.seed_rest_api_skills
 """
-from typing import Dict
+from typing import Dict, Tuple
 
 from sqlalchemy.orm import Session
 
+from app.models.challenge import LessonChallenge
 from app.models.content import ContentItem, Exercise, Framework
 from app.models.skill import SkillNode
+from app.repositories.challenge_repository import challenge_repository
 from app.repositories.skill_repository import skill_repository
 
 FRAMEWORK_SLUG = "building-rest-apis-with-fastapi"
@@ -110,6 +112,26 @@ def seed(db: Session, framework: Framework) -> Dict[str, SkillNode]:
     return nodes
 
 
+def backfill_challenge_skills(db: Session) -> Tuple[int, int]:
+    """Backfill `lesson_challenges.skill_id` platform-wide using the same derivation
+    `challenge_repository.create_many` applies to new rows (modal assessed exercise skill —
+    OpenSpec add-challenge-skill-evidence D2). Idempotent: re-running re-derives the same
+    values; a lesson with no skill-tagged exercises resolves to None and its challenges stay
+    untagged, emitting no evidence (INV-F / D22). Returns (attributed, total challenges)."""
+    lesson_ids = [lid for (lid,) in db.query(LessonChallenge.lesson_id).distinct().all()]
+    attributed = total = 0
+    for lesson_id in lesson_ids:
+        skill_id = challenge_repository.resolve_lesson_skill(db, lesson_id)
+        rows = db.query(LessonChallenge).filter(LessonChallenge.lesson_id == lesson_id).all()
+        for row in rows:
+            row.skill_id = skill_id
+            total += 1
+            if skill_id is not None:
+                attributed += 1
+    db.commit()
+    return attributed, total
+
+
 def main() -> None:  # pragma: no cover - CLI entry
     from app.core.database import SessionLocal
 
@@ -125,6 +147,9 @@ def main() -> None:  # pragma: no cover - CLI entry
             db.query(ContentItem.id).filter(ContentItem.framework_id == framework.id)
         )).count()
         print(f"Seeded {len(nodes)} canonical skills; {tagged} exercises tagged for '{FRAMEWORK_SLUG}'.")
+        attributed, total = backfill_challenge_skills(db)
+        pct = (100.0 * attributed / total) if total else 0.0
+        print(f"Challenge attribution: {attributed}/{total} lesson_challenges tagged ({pct:.1f}%).")
     finally:
         db.close()
 
