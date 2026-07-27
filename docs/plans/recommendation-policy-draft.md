@@ -1,12 +1,23 @@
-# Recommendation Policy — DRAFT for the Practice Engine V2 review
+# Recommendation Policy — **RATIFIED** (Practice Engine V2 constitution)
 
-**Status: DRAFT — the entry artifact of Practice Engine V2 (owner-directed 2026-07-27:
-policy before any UI).** Structure is the owner's five sections. Method per the design
-mantra (*Truth → Evidence → Policy → Presentation*): §0 states what is ALREADY policy in
-shipped, tested code — the review must not accidentally re-litigate it; each section then
-composes those primitives and isolates the **genuinely new decisions**, collected in §6.
-Guiding question throughout: *"Is learner ko ye recommendation dene ke liye hamare paas
-kaafi evidence hai?"*
+**Status: ✅ RATIFIED by the owner, 2026-07-27 — all nine decisions approved as proposed
+(rulings recorded in §6), plus one owner-added principle (Recommendation Conservatism,
+§5 R6).** This document is to Practice Engine V2 what ADR 0022 is to the Skill Graph:
+policy first, presentation later. Guiding question for every future recommendation
+feature: *"Is learner ko ye recommendation dene ke liye hamare paas kaafi evidence hai?"*
+If the answer is no: improve the evidence model first, or stay silent.
+
+## The Recommendation Constitution (owner, 2026-07-27)
+
+1. **Claim strength ≤ evidence strength.**
+2. **Recommendations are deterministic, not LLM-generated.**
+3. **Recommendations optimize learning, not engagement.**
+4. **When uncertain, recommend less — not more.**
+5. **Recommendations explain themselves whenever possible.**
+
+Method note: §0 states what was ALREADY policy in shipped, tested code (ratified as-is —
+never re-litigate casually); §1–§5 compose those primitives; §6 records the nine new
+rulings.
 
 ## 0. The policy that already ships (baseline — ratify, don't reinvent)
 
@@ -97,21 +108,28 @@ Verified against `planner_service.py` / `diagnosis_service.py` / `assertion_serv
   (derived at read from attempts — no new state, per the V2 draft) and is not replaced
   intra-day (the day's plan is done when it's done; more practice is learner-initiated via
   Topic Practice).
+- **R6 — Recommendation Conservatism (owner-added at ratification):**
+  **under-recommend > over-recommend.** When any gate in this document is ambiguous for a
+  given learner state, the resolution is silence, not a guess. A missed recommendation
+  costs a session; a wrong one costs trust.
 
-## 6. Decisions needed at the review (the whole ask)
+## 6. Rulings — all nine APPROVED as proposed (owner, 2026-07-27)
 
-| # | Decision | Proposal on the table |
-|---|---|---|
-| D-1 | Weakness-framing evidence floor | Rung < soft ⇒ exploratory copy, not diagnostic |
-| D-2 | Solved-challenge return | Decay-only, once per episode |
-| D-3 | Provisional copy + nudge | Qualified claim + challenge prioritized |
-| D-4 | Readiness formula + update cadence | Weighted rungs × retrievability; rung-transition updates |
-| D-5 | Challenge-vs-lesson per diagnosis | Mapping in S2 |
-| D-6 | Failed-challenge repeat gate | New positive evidence since failure, not a timer |
-| D-7 | Lesson-page surface scope | Contextual-only, no cross-selling |
-| D-8 | Staleness rule | Vary + demote at N=3, never guilt |
-| D-9 | Completion feedback | Derived same-day ticks; no intra-day refill |
+| # | Decision | Ruling | Owner note (recorded) |
+|---|---|---|---|
+| D-1 | Weakness-framing evidence floor | ✅ | One attempt never declares "weak". ❌ *"You are weak at State Management"* → ✅ *"We'd like a little more evidence before drawing conclusions — try another exercise or challenge."* |
+| D-2 | Solved-challenge return | ✅ | Decay-only; daily repeats would feel like punishment |
+| D-3 | Provisional copy + nudge | ✅ | Lucy must not act certainty: "early signal… initial evidence… let's confirm" |
+| D-4 | Readiness formula + cadence | ✅ | The % must not continuously move — only on meaningful evidence change (rung transitions) |
+| D-5 | Challenge-vs-lesson per diagnosis | ✅ | Never-attempted → lesson; knows-concept → challenge. Reduces learner frustration |
+| D-6 | Failed-challenge repeat gate | ✅ | Timer-based repetition rejected; positive evidence first |
+| D-7 | Lesson-page surface scope | ✅ strong | "Lesson page is a learning surface, not a marketplace" |
+| D-8 | Staleness rule | ✅ | Never guilt; Lucy is not a nagging system |
+| D-9 | Completion feedback | ✅ | Same-day visible progress; no artificial refill |
 
-Everything not in this table is ratification of shipped behavior. Output after rulings:
-this document finalized + an OpenSpec change per implementation slice (Topic Practice
-first, per the V2 build order).
+Owner-flagged strategic asset: every item's `recommendation_id` + `prediction` (D35/D17)
+make the loop measurable — *recommendation → accepted/ignored → solved → mastery moved* —
+so the engine's effectiveness is auditable, and improvable, without guessing.
+
+**Next per the ratified build order:** OpenSpec `add-topic-practice` → implementation →
+Guided Practice → Interview Track. Each slice honors this constitution.
