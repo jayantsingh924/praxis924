@@ -39,7 +39,27 @@ def _fixture(db):
 
 def _snap(row):
     return (round(row.p_known, 6), round(row.half_life_days, 6), row.attempts,
-            row.first_try_correct, row.distinct_items)
+            row.first_try_correct, row.distinct_items, row.non_mcq_attempts)
+
+
+def _challenge(db, lesson, skill_id):
+    from app.models.challenge import LessonChallenge
+    row = LessonChallenge(lesson_id=lesson.id, order_index=0, title=f"C-{_sfx()}",
+                          skill_id=skill_id, is_generated=True, description="Do it.")
+    db.add(row); db.commit(); db.refresh(row)
+    return row
+
+
+def _grade(db, monkeypatch, *, user, lesson, challenge_id, passed, is_submit=True):
+    """Drive the LIVE emission path with the judge stubbed — parity is against this."""
+    from app.services import challenge_service
+    monkeypatch.setattr(
+        challenge_service.llm_service, "grade_code",
+        lambda **kw: {"passed": passed, "feedback": "stub", "scores": None},
+    )
+    return challenge_service.grade_attempt(
+        db, user=user, item=lesson, challenge_id=challenge_id, code="x", is_submit=is_submit,
+    )
 
 
 def test_backfill_matches_incremental_and_is_idempotent(db_session):
@@ -73,3 +93,73 @@ def test_backfill_noop_when_no_tagged_attempts(db_session):
     u, lesson, skill, exs = _fixture(db)
     assert mastery.rebuild_and_persist(db, u.id, skill.id) == 0
     assert db.query(LearnerSkillState).filter_by(user_id=u.id, skill_id=skill.id).first() is None
+
+
+# --- fix-mixed-evidence-rebuild: challenge replay parity (INV-B restored) ----
+
+def _row(db, u, skill):
+    return db.query(LearnerSkillState).filter_by(user_id=u.id, skill_id=skill.id).first()
+
+
+def test_mixed_evidence_rebuild_matches_incremental(db_session, monkeypatch):
+    """§2.1 — MCQ + passing challenge Submit: rebuilt row == incremental row field for
+    field, including non_mcq_attempts; idempotent on re-run."""
+    db = db_session
+    u, lesson, skill, exs = _fixture(db)
+    ch = _challenge(db, lesson, skill.id)
+
+    progress.record_attempt(db, user_id=u.id, exercise_id=exs[0].id, lesson_id=lesson.id, is_correct=True, answer="a")
+    progress.record_attempt(db, user_id=u.id, exercise_id=exs[1].id, lesson_id=lesson.id, is_correct=False, answer="a")
+    _grade(db, monkeypatch, user=u, lesson=lesson, challenge_id=ch.id, passed=True)
+
+    incremental = _snap(_row(db, u, skill))
+    assert incremental[5] == 1                       # non_mcq_attempts written live
+
+    n = mastery.rebuild_and_persist(db, u.id, skill.id)
+    assert n == 3                                    # 2 MCQ + 1 challenge observation
+    rebuilt = _snap(_row(db, u, skill))
+    assert rebuilt == incremental                    # INV-B holds for the mixed stream
+
+    mastery.rebuild_and_persist(db, u.id, skill.id)  # idempotent
+    assert _snap(_row(db, u, skill)) == rebuilt
+
+
+def test_replay_excludes_runs_and_failing_submits(db_session, monkeypatch):
+    """§2.2 — Runs and failing Submits never become observations; a fail-then-pass
+    challenge keeps is_first=False parity (distinct_items matches the live path)."""
+    db = db_session
+    u, lesson, skill, exs = _fixture(db)
+    ch = _challenge(db, lesson, skill.id)
+
+    _grade(db, monkeypatch, user=u, lesson=lesson, challenge_id=ch.id, passed=True, is_submit=False)  # Run
+    _grade(db, monkeypatch, user=u, lesson=lesson, challenge_id=ch.id, passed=False)                  # failing Submit
+    _grade(db, monkeypatch, user=u, lesson=lesson, challenge_id=ch.id, passed=True)                   # the pass
+
+    incremental = _snap(_row(db, u, skill))
+    assert incremental[2] == 1                       # exactly one observation applied live
+    assert incremental[4] == 0                       # pass wasn't the first Submit → no distinct_item
+    assert incremental[5] == 1
+
+    n = mastery.rebuild_and_persist(db, u.id, skill.id)
+    assert n == 1                                    # replay emits only the pass
+    assert _snap(_row(db, u, skill)) == incremental
+
+
+def test_replay_tolerates_deleted_challenge_history(db_session, monkeypatch):
+    """§2.3 — history whose challenge is gone is a documented replay shadow: the rebuild
+    completes, omitting what can no longer be attributed (never an error)."""
+    db = db_session
+    u, lesson, skill, exs = _fixture(db)
+    ch = _challenge(db, lesson, skill.id)
+
+    progress.record_attempt(db, user_id=u.id, exercise_id=exs[0].id, lesson_id=lesson.id, is_correct=True, answer="a")
+    _grade(db, monkeypatch, user=u, lesson=lesson, challenge_id=ch.id, passed=True)
+    assert _snap(_row(db, u, skill))[5] == 1
+
+    from app.repositories.challenge_repository import challenge_repository
+    challenge_repository.delete_for_lesson(db, lesson.id)   # regeneration-style hard delete
+
+    n = mastery.rebuild_and_persist(db, u.id, skill.id)     # must not raise
+    assert n == 1                                           # only the MCQ observation remains
+    rebuilt = _snap(_row(db, u, skill))
+    assert rebuilt[2] == 1 and rebuilt[5] == 0              # challenge evidence unattributable now

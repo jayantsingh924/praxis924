@@ -63,11 +63,12 @@ class _Projection:
     attempts: int
     first_try_correct: int
     distinct_items: int
+    non_mcq: int = 0   # challenge observations — rebuilds learner_skill_state.non_mcq_attempts
 
 
 def _fold(observations: List[Observation]) -> _Projection:
     """Pure fold of observations (in order) → projected state. The rebuild computation."""
-    proj = _Projection(ms.P_L0, 1.0, None, 0, 0, 0)
+    proj = _Projection(ms.P_L0, 1.0, None, 0, 0, 0, 0)
     for obs in observations:
         params = ms.CHALLENGE_PARAMS if obs.is_challenge else ms.MCQ_PARAMS
         delta = _delta_days(proj.last_practiced_at, obs.at)
@@ -79,6 +80,8 @@ def _fold(observations: List[Observation]) -> _Projection:
             proj.first_try_correct += 1
         if obs.is_first_on_item:
             proj.distinct_items += 1
+        if obs.is_challenge:
+            proj.non_mcq += 1
     return proj
 
 
@@ -184,12 +187,21 @@ class MasteryRepository:
         return state
 
     def _observations_for(self, db: Session, user_id: UUID, skill_id: UUID) -> List[Observation]:
-        """Replay source: the learner's MCQ attempts on this skill, in created_at order.
+        """Replay source: the learner's MCQ attempts AND passing challenge Submits on this
+        skill, merged in created_at order (fix-mixed-evidence-rebuild, owner-approved
+        Option A — challenge history replays first-class, mirroring the live emission).
 
-        Maps attempt -> exercise -> skill via exercises.skill_id. Attempts whose exercise was
-        orphaned (exercise_id NULL) cannot be re-mapped and are absent from a rebuild — a known
-        limitation the incremental path avoided by capturing them when the link was live.
-        (ChallengeAttempt replay is Phase-1-follow-on; MCQ is the Phase-A signal.)"""
+        MCQ half maps attempt -> exercise -> skill via exercises.skill_id. Challenge half
+        maps attempt -> lesson_challenges.skill_id; ALL Submits (pass or fail) establish
+        per-challenge first-Submit ordering — the live path judges is_first against every
+        prior Submit — but ONLY passes emit observations (D4: Runs and failing Submits are
+        never evidence). Ties on created_at order MCQ before challenge, deterministically.
+
+        Known replay shadows (both sides, same class, accepted): history whose exercise was
+        orphaned (exercise_id NULL) or whose challenge was cascade-deleted/re-attributed
+        cannot be re-mapped — the incremental path captured it when the link was live."""
+        from app.models.challenge import ChallengeAttempt, LessonChallenge
+
         rows = (
             db.query(ExerciseAttempt.is_correct, ExerciseAttempt.created_at, ExerciseAttempt.exercise_id)
             .join(Exercise, Exercise.id == ExerciseAttempt.exercise_id)
@@ -198,12 +210,35 @@ class MasteryRepository:
             .all()
         )
         seen: set = set()
-        obs: List[Observation] = []
+        merged: list = []   # (aware_at, source_rank, Observation) — source_rank 0=MCQ, 1=challenge
         for is_correct, created_at, exercise_id in rows:
             first = exercise_id not in seen
             seen.add(exercise_id)
-            obs.append(Observation(correct=bool(is_correct), at=created_at, is_first_on_item=first))
-        return obs
+            merged.append((_aware(created_at), 0,
+                           Observation(correct=bool(is_correct), at=created_at, is_first_on_item=first)))
+
+        submits = (
+            db.query(ChallengeAttempt.passed, ChallengeAttempt.created_at, ChallengeAttempt.challenge_id)
+            .join(LessonChallenge, LessonChallenge.id == ChallengeAttempt.challenge_id)
+            .filter(
+                ChallengeAttempt.user_id == user_id,
+                ChallengeAttempt.is_submit.is_(True),
+                LessonChallenge.skill_id == skill_id,
+            )
+            .order_by(ChallengeAttempt.created_at.asc())
+            .all()
+        )
+        seen_ch: set = set()
+        for passed, created_at, challenge_id in submits:
+            first = challenge_id not in seen_ch
+            seen_ch.add(challenge_id)
+            if passed:
+                merged.append((_aware(created_at), 1,
+                               Observation(correct=True, at=created_at, is_challenge=True,
+                                           is_first_on_item=first)))
+
+        merged.sort(key=lambda t: (t[0], t[1]))
+        return [o for _, _, o in merged]
 
     def rebuild_state(self, db: Session, user_id: UUID, skill_id: UUID) -> _Projection:
         """Recompute the projection from the stored attempt stream (INV-B verification / D49
@@ -236,6 +271,7 @@ class MasteryRepository:
         state.attempts = proj.attempts
         state.first_try_correct = proj.first_try_correct
         state.distinct_items = proj.distinct_items
+        state.non_mcq_attempts = proj.non_mcq   # rebuilt, not preserved — INV-B parity
         state.engine_version = ms.ENGINE_VERSION
         state.rule_version = MASTERY_RULE_VERSION
         db.commit()
