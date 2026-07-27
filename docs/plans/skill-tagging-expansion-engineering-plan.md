@@ -6,14 +6,15 @@ land, everything below is mechanical. No schema changes anywhere in this plan.
 ## Execution order (strict)
 
 ```
-1. OQ#2 fix (Option A recommended)          — code, ~0.5 day, own OpenSpec change
-2. Taxonomy approval                        — owner, review of react-skill-taxonomy-draft.md
+1. OQ#2 fix (Option A)                      — ✅ DONE 2026-07-27 (PR #29 deployed, archived)
+2. Taxonomy approval                        — owner, review of react-skill-taxonomy-draft.md  ← THE gate
 3. seed_react_skills.py + tests             — code, ~0.5 day
 4. Dev rehearsal                            — run seed + mastery backfill on dev, record numbers
 5. Prod rollout window                      — owner-gated, ~1 hour, runbook §4 below
 ```
-Step 1 MUST precede step 5 — `backfill_mastery_state.py` is part of the rollout and is
-destructive to mixed-evidence rows until fixed.
+Step 1 shipped: challenge history now replays first-class (INV-B parity-tested), so
+`backfill_mastery_state.py` is safe on mixed-evidence learners. Taxonomy review is the only
+remaining gate.
 
 ## 1. Seed script — `app/scripts/seed_react_skills.py`
 
