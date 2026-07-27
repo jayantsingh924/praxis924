@@ -6,15 +6,16 @@ land, everything below is mechanical. No schema changes anywhere in this plan.
 ## Execution order (strict)
 
 ```
-1. OQ#2 fix (Option A)                      — ✅ DONE 2026-07-27 (PR #29 deployed, archived)
-2. Taxonomy approval                        — owner, review of react-skill-taxonomy-draft.md  ← THE gate
-3. seed_react_skills.py + tests             — code, ~0.5 day
-4. Dev rehearsal                            — run seed + mastery backfill on dev, record numbers
-5. Prod rollout window                      — owner-gated, ~1 hour, runbook §4 below
+1. OQ#2 fix (Option A)                      — ✅ DONE (PR #29 deployed, archived)
+2. Taxonomy approval                        — ✅ RATIFIED 2026-07-27 (6 rulings, one rename)
+3. seed_react_skills.py + tests             — ✅ DONE (7-test contract, PR #30)
+4. Dev rehearsal                            — ✅ DONE (173 tagged, 6/12, backfill clean)
+5. Prod rollout window                      — ✅ EXECUTED 2026-07-27
 ```
-Step 1 shipped: challenge history now replays first-class (INV-B parity-tested), so
-`backfill_mastery_state.py` is safe on mixed-evidence learners. Taxonomy review is the only
-remaining gate.
+**ARC COMPLETE.** Acceptance:
+[`../ops/production-acceptance-2026-07-27-react-skill-graph.md`](../ops/production-acceptance-2026-07-27-react-skill-graph.md)
+— prod: 233 tagged exercises, attribution 6/12, 11 canonical nodes, 9 edges, invariance
+clean. Next frameworks (Vue/.NET/Angular/…) follow this same plan as pure adapter mappings.
 
 ## 1. Seed script — `app/scripts/seed_react_skills.py`
 
