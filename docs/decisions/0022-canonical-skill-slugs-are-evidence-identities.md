@@ -1,8 +1,9 @@
 # ADR 0022 — Canonical skill slugs are evidence identities
 
-**Status: PROPOSED** — drafted 2026-07-27 at the owner's direction; to be ratified (or
-amended) at the React taxonomy review, whose approved vocabulary becomes this ADR's first
-governed set. Extends ADR 0018 (+ Amendment 1) and ADR 0019.
+**Status: ACCEPTED — ratified at the React taxonomy review, 2026-07-27**, with one owner
+amendment (the fourth admission gate, the Teaching Test). Its first governed vocabulary is
+**React Skill Graph V1** (`docs/curriculum/react-skill-taxonomy-draft.md` §7 — six nodes,
+one rename applied at review). Extends ADR 0018 (+ Amendment 1) and ADR 0019.
 
 ## Context
 
@@ -32,20 +33,30 @@ one level up, with years-long blast radius instead of one lesson's.
    deliberate loss) — never a drive-by seed-script change. Contract tests
    (`test_*_skill_taxonomy_contract.py`, one per approved curriculum vocabulary) make
    drive-by changes fail the build.
-3. **Admission is gated by three tests, applied at taxonomy review.** A proposed canonical
-   node enters the vocabulary only if it passes all three:
+3. **Admission is gated by four tests, applied at taxonomy review.** A proposed canonical
+   node enters the vocabulary only if it passes all four:
    - **Transfer test** — the competency exists outside the framework that proposes it;
      another ecosystem's lessons could honestly attach to it (Amendment 1's promise:
-     mastery transfers by construction).
+     mastery transfers by construction). *(First applied catch: `controlled-input-handling`
+     failed — "controlled" is React idiom — and shipped as `form-input-handling`.)*
    - **Decade test** — the name describes the competency, not a framework-era artifact;
      it will still be the right word in ten years.
    - **Evidence test** — its graded signal is genuinely distinguishable from every
      existing node's; two nodes that one attempt cannot tell apart are one node
      (fragmented evidence makes the skill graph a confident-looking lie).
+   - **Teaching test** *(owner amendment, 2026-07-27)* — the competency can be
+     **intentionally taught**, not merely observed as an outcome. "Form input handling"
+     is teachable; "production readiness" is an outcome of many competencies and
+     "clean architecture" is advanced synthesis — neither is a Foundation-tier node.
 4. **The review question is fixed.** A curriculum taxonomy review asks *"which
    transferable engineering competencies does this framework assess?"* — never *"how do we
    teach this framework?"* Frameworks generate evidence; the knowledge graph represents
    the learner.
+5. **Attribution principle (owner-quoted at ratification):**
+   > **"Assessed edge = demonstrated competency, not ingredients used."**
+   A capstone that *uses* state, effects, and rendering does not assess all three equally —
+   its assessed edge is the competency the learner actually demonstrated by completing it.
+   Future reviewers apply this whenever a lesson's ingredients and its proof diverge.
 
 ## Consequences
 
