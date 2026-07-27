@@ -121,8 +121,8 @@
 - [x] 8.1 Update `docs/project-plan.md` — flip this item's checkbox and bump its "Last reconciled" date, per the repo's maintenance rule
 - [x] 8.2 Add a CHANGELOG entry describing the wire-up and stating plainly that historical `challenge_attempts` are not replayed
 - [x] 8.3 Note in the change record that regeneration still cascade-deletes learner attempts (ADR 0010-class defect, deliberately NOT fixed here) so it is not mistaken for resolved
-- [ ] 8.4 Run `openspec validate add-challenge-skill-evidence --strict` and archive via `/opsx:archive` once deployed
-  *(validate --strict: green, 2026-07-27; archive deliberately open — deploy is sequenced after the React P3 release)*
+- [x] 8.4 Run `openspec validate add-challenge-skill-evidence --strict` and archive via `/opsx:archive` once deployed
+  *(validate --strict: green; DEPLOYED 2026-07-27 — merge `7f531a2`, migration `fa7bd293c9c0` at head, prod backfill run (0/12 attributed, ship-inert as ruled), acceptance: `docs/ops/production-acceptance-2026-07-27.md`; archived same day)*
 
 ## 9. Success criteria
 

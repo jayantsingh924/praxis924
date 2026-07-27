@@ -242,10 +242,13 @@ ONLY — curriculum, canonical model, admin hierarchy untouched.
   Python ▸ Web Development ▸ FastAPI, JavaScript ▸ Frontend Development ▸ React, .NET ▸ Web
   Development ▸ ASP.NET Core, search full-chain, legacy redirects, register → onboarding →
   dashboard → lesson → roadmap → progress. Dev DB migrated + cleaned (python-2, e2e-* purged).
-- [ ] **React P3 release** (CCSS sync → publish → production verification) — GATED on CI green +
-  a verified prod backup (production-safety operation; not run autonomously). **Sequenced AFTER
-  the learner-architecture production completion above (owner decision 2026-07-26)** — same for
-  React P4 / Next.js and all future curricula, which then inherit the correct hierarchy for free.
+- [x] **React P3 release — SHIPPED 2026-07-27.** CCSS selected pull 6/6 verified (revision
+  `1b3f6c5a52f2`), published, validators PASS, platform audit **146 lessons / 1,433 exercises /
+  0 issues**, learner-data invariance proven (diff = content deltas only), live on prod
+  (browse + search + sitemap), tag `react-p3`. Backup `practiceai-20260727T040722Z.dump`
+  restore-verified first. Report:
+  [`ops/production-acceptance-2026-07-27.md`](ops/production-acceptance-2026-07-27.md).
+  React P4 / Next.js and all future curricula inherit the canonical hierarchy for free.
 - **Subsumes:** Gate 0 Phase 3.4 (learner domain browse). **Does not touch:** hierarchy placement
   fixes ([`plans/hierarchy-canonical-migration-plan.md`](plans/hierarchy-canonical-migration-plan.md)),
   Mentor OS recommendations (frozen).
@@ -539,7 +542,16 @@ This closes the *engine*, not the Praxis924 AI Mentor *experience* — see §7 b
 `PROACTIVE_ENABLED` flag-ON, Spec 6 Justification Object, Spec 8 Measurement, Spec 9 Lucy chat
 tools. None of these block calling v1 complete — they were never in its scope.
 
-### 6.1 Implemented, awaiting deploy — `add-challenge-skill-evidence`
+### 6.1 SHIPPED — `add-challenge-skill-evidence` (deployed + archived 2026-07-27)
+
+**Deployed 2026-07-27** in the combined window after the React P3 release: merge `7f531a2`,
+migration `fa7bd293c9c0` at head, prod backfill run (attribution **0/12 = 0.0%**, the exact
+ship-inert outcome — none of prod's 12 persisted challenges belong to a skill-tagged lesson),
+learner-data invariance proven, change **archived** (`openspec/changes/archive/2026-07-27-add-challenge-skill-evidence`,
+delta specs merged into `openspec/specs/`). Acceptance:
+[`ops/production-acceptance-2026-07-27.md`](ops/production-acceptance-2026-07-27.md).
+**⚠️ Standing blocker for the next arc:** resolve the mixed-evidence rebuild gap
+(`docs/backlog.md`) before any `backfill_mastery_state.py` run.
 
 - [x] **Wire coding-challenge outcomes into the evidence pipeline** — owner-approved 2026-07-26,
   **implemented 2026-07-27** on `feat/challenge-skill-evidence` (PR #28, CI green; three commits:
