@@ -14,9 +14,11 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { Sparkles, ArrowRight, Target, RotateCw, Compass, ChevronRight } from "lucide-react"
+import { Sparkles, ArrowRight, Target, RotateCw, Compass, ChevronRight, BookOpen } from "lucide-react"
 
 import { useMentorPresence } from "../services/use-mentor-presence"
+import { useAuthStore } from "../store/use-auth-store"
+import { LUCY_STARTING_FRAME, prettyTrack } from "../lib/lucy-voice"
 
 // The planner's three buckets (planner_service._build_items) → a glanceable icon.
 const KIND_ICON: Record<string, typeof Target> = {
@@ -115,6 +117,12 @@ export function LucyPresence({
             <p className="text-xs text-on-surface-variant mt-3">{presence.encouragement}</p>
           )}
 
+          {/* S1-4 (ADR 0023, prime directive): the zero-evidence starting frame. Lucy
+              knows the CURRICULUM (catalogue data) — she does not know the LEARNER yet,
+              and the copy separates those knowledge kinds explicitly. Navigation voiced
+              by Lucy; never a mastery claim. */}
+          {presence.warming_up && <StartingFrame onNavigate={(p) => router.push(p)} />}
+
           {/* The ongoing thread — Lucy narrating the longitudinal record ("yesterday
               we planned…", "you hit a milestone"). This is what makes her feel present. */}
           {presence.continuity.length > 0 && (
@@ -128,6 +136,7 @@ export function LucyPresence({
           )}
 
           {/* One quiet way in — talk to Lucy. Read-only; never a mutating action. */}
+          {/* (kept below the starting frame so "start learning" stays the primary path) */}
           <button
             onClick={() => router.push("/chat")}
             className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
@@ -138,5 +147,27 @@ export function LucyPresence({
         </div>
       </div>
     </section>
+  )
+}
+
+function StartingFrame({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const user = useAuthStore((s) => s.user)
+  const track = user?.learning_track || ""
+  const label = track ? prettyTrack(track) : ""
+  return (
+    <div className="mt-3 rounded-xl bg-[#101b16]/70 border border-primary/10 p-3 space-y-2">
+      <p className="text-sm text-on-surface">
+        {track ? LUCY_STARTING_FRAME.known(label) : "I know this curriculum inside out. What I don't know yet is you."}
+      </p>
+      <p className="text-xs text-on-surface-variant">{LUCY_STARTING_FRAME.promise}</p>
+      <button
+        type="button"
+        onClick={() => onNavigate(track ? `/learn/${track}` : "/learn")}
+        className="inline-flex items-center gap-1.5 text-sm font-bold bg-primary-container text-on-primary-container px-4 py-2 rounded-lg hover:bg-primary transition-all active:scale-[0.99]"
+      >
+        <BookOpen className="w-4 h-4" />
+        {track ? LUCY_STARTING_FRAME.cta(label) : LUCY_STARTING_FRAME.ctaGeneric}
+      </button>
+    </div>
   )
 }

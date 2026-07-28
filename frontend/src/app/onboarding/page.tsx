@@ -11,6 +11,10 @@ import {
   Target, Wrench, Repeat, Award, ArrowRight, ArrowLeft, CheckCircle2,
   User as UserIcon, Loader2, Sparkles,
 } from "lucide-react"
+import {
+  LUCY_WELCOME, LUCY_STEP_PROMPTS, LUCY_ACK_GOAL, LUCY_ACK_EXPERIENCE,
+  lucyAckTrack, lucyAckFocus, lucyAckTimeline, LUCY_COMPLETION,
+} from "../../lib/lucy-voice"
 
 const TOTAL_STEPS = 6
 
@@ -49,6 +53,9 @@ export default function OnboardingPage() {
   const user = useAuthStore((s) => s.user)
 
   const [step, setStep] = useState(1)
+  // Lucy's welcome beat (ADR 0023 / S1-3): a skippable step 0 rendered before the wizard.
+  // Purely presentational — the wizard's state machine below is untouched.
+  const [metLucy, setMetLucy] = useState(false)
   const [goal, setGoal] = useState("")
   const [fullName, setFullName] = useState("")
   const [experience, setExperience] = useState("")
@@ -151,7 +158,33 @@ export default function OnboardingPage() {
 
       <main className="flex-grow flex items-center justify-center p-margin-mobile md:p-stack-lg">
         <div className="max-w-2xl w-full">
-          {!isCompleted ? (
+          {!isCompleted && !metLucy ? (
+            /* Step 0 — Lucy's welcome (skippable; Article V honesty, no mastery claims). */
+            <div className="glass-card rounded-2xl p-stack-md md:p-stack-lg shadow-2xl relative overflow-hidden animate-fade">
+              <div className="relative z-10 space-y-5">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-6 h-6 text-primary" />
+                  </div>
+                  <h1 className="font-headline-lg text-2xl font-bold text-on-surface">{LUCY_WELCOME.title}</h1>
+                </div>
+                {LUCY_WELCOME.lines.map((line) => (
+                  <p key={line} className="font-body-base text-on-surface-variant">{line}</p>
+                ))}
+                <div className="flex items-center justify-between pt-2 flex-wrap gap-3">
+                  <button type="button" onClick={() => setMetLucy(true)}
+                    className="font-body-sm text-on-surface-variant hover:text-on-surface transition-colors">
+                    {LUCY_WELCOME.skip}
+                  </button>
+                  <button type="button" onClick={() => setMetLucy(true)}
+                    className="bg-primary text-[#04261b] px-8 py-3 rounded-lg font-bold shadow-[0_4px_16px_rgba(16,224,160,0.3)] hover:opacity-90 active:scale-95 transition-all flex items-center gap-2">
+                    {LUCY_WELCOME.cta} <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/20 blur-[80px] rounded-full pointer-events-none" />
+            </div>
+          ) : !isCompleted ? (
             <>
               {/* Progress */}
               <div className="mb-stack-lg">
@@ -175,7 +208,7 @@ export default function OnboardingPage() {
                   {/* Step 1: Goal */}
                   {step === 1 && (
                     <div className="space-y-6">
-                      <Heading title="Why are you here?" sub="This shapes your roadmap and what we highlight across the app." />
+                      <Heading title={LUCY_STEP_PROMPTS[1].prompt} sub={LUCY_STEP_PROMPTS[1].sub} />
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {GOALS.map((g) => {
                           const Icon = g.icon
@@ -190,13 +223,14 @@ export default function OnboardingPage() {
                           )
                         })}
                       </div>
+                      {goal && LUCY_ACK_GOAL[goal] && <LucyAck text={LUCY_ACK_GOAL[goal]} />}
                     </div>
                   )}
 
                   {/* Step 2: Personal */}
                   {step === 2 && (
                     <div className="space-y-6">
-                      <Heading title="Tell us about you" sub="So we can pitch the difficulty just right." />
+                      <Heading title={LUCY_STEP_PROMPTS[2].prompt} sub={LUCY_STEP_PROMPTS[2].sub} />
                       <div>
                         <label className="block font-body-sm text-on-surface-variant mb-2">Full Name</label>
                         <input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Alex Rivera"
@@ -212,6 +246,9 @@ export default function OnboardingPage() {
                             </button>
                           ))}
                         </div>
+                        {experience && LUCY_ACK_EXPERIENCE[experience] && (
+                          <div className="mt-3"><LucyAck text={LUCY_ACK_EXPERIENCE[experience]} /></div>
+                        )}
                       </div>
                     </div>
                   )}
@@ -219,7 +256,7 @@ export default function OnboardingPage() {
                   {/* Step 3: Track */}
                   {step === 3 && (
                     <div className="space-y-6">
-                      <Heading title="Pick your track" sub="The main technology your roadmap will be built around." />
+                      <Heading title={LUCY_STEP_PROMPTS[3].prompt} sub={LUCY_STEP_PROMPTS[3].sub} />
                       {technologies.length === 0 ? (
                         <p className="text-on-surface-variant text-sm">No technologies available yet. You can still continue and pick later.</p>
                       ) : (
@@ -245,13 +282,14 @@ export default function OnboardingPage() {
                           ))}
                         </div>
                       </div>
+                      {track && <LucyAck text={lucyAckTrack(trackName)} />}
                     </div>
                   )}
 
                   {/* Step 4: Focus */}
                   {step === 4 && (
                     <div className="space-y-6">
-                      <Heading title="What should we prioritize?" sub="Pick the areas that matter most for your goal." />
+                      <Heading title={LUCY_STEP_PROMPTS[4].prompt} sub={LUCY_STEP_PROMPTS[4].sub} />
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {focusOptions.map((f) => (
                           <button key={f} type="button" onClick={() => toggle(focus, f, setFocus)}
@@ -263,13 +301,14 @@ export default function OnboardingPage() {
                           </button>
                         ))}
                       </div>
+                      {focus.length > 0 && <LucyAck text={lucyAckFocus(focus.length)} />}
                     </div>
                   )}
 
                   {/* Step 5: Timeline */}
                   {step === 5 && (
                     <div className="space-y-6">
-                      <Heading title="Your timeline" sub="How long do you want your plan to run? We'll size the weeks accordingly." />
+                      <Heading title={LUCY_STEP_PROMPTS[5].prompt} sub={LUCY_STEP_PROMPTS[5].sub} />
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         {TIMELINES.map((t) => (
                           <button key={t.weeks} type="button" onClick={() => setTimelineWeeks(t.weeks)}
@@ -280,13 +319,14 @@ export default function OnboardingPage() {
                           </button>
                         ))}
                       </div>
+                      {timelineWeeks > 0 && <LucyAck text={lucyAckTimeline(timelineWeeks)} />}
                     </div>
                   )}
 
                   {/* Step 6: Review */}
                   {step === 6 && (
                     <div className="space-y-6">
-                      <Heading title="Review & launch" sub="Confirm your setup — we'll generate your personalized roadmap." />
+                      <Heading title={LUCY_STEP_PROMPTS[6].prompt} sub={LUCY_STEP_PROMPTS[6].sub} />
                       <div className="space-y-2">
                         <Row label="Goal" value={GOALS.find((g) => g.id === goal)?.title || "—"} />
                         <Row label="Name" value={fullName || "—"} />
@@ -327,13 +367,13 @@ export default function OnboardingPage() {
               <div className="w-20 h-20 bg-primary/20 text-primary rounded-full flex items-center justify-center mx-auto mb-6">
                 <CheckCircle2 className="w-12 h-12" />
               </div>
-              <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">You're all set!</h2>
+              <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">{LUCY_COMPLETION.title}</h2>
               <p className="font-body-base text-on-surface-variant mb-stack-lg max-w-sm mx-auto">
-                Your personalized roadmap is ready. Let's start leveling up.
+                {LUCY_COMPLETION.body}
               </p>
-              <button type="button" onClick={() => router.push("/roadmap")}
+              <button type="button" onClick={() => router.push("/dashboard")}
                 className="bg-primary text-[#04261b] px-10 py-4 rounded-xl font-bold shadow-[0_8px_24px_rgba(16,224,160,0.4)] active:scale-95 transition-all">
-                View My Roadmap
+                {LUCY_COMPLETION.cta}
               </button>
             </div>
           )}
@@ -343,12 +383,29 @@ export default function OnboardingPage() {
   )
 }
 
+/* Lucy asks; the wizard collects (S1-1: skin only). The mark matches lucy-presence.tsx
+   so she is recognisably the same mentor on every surface. */
 function Heading({ title, sub }: { title: string; sub: string }) {
   return (
-    <div>
-      <h1 className="font-headline-lg text-2xl font-bold text-on-surface mb-1">{title}</h1>
-      <p className="font-body-base text-on-surface-variant">{sub}</p>
+    <div className="flex items-start gap-3">
+      <div className="shrink-0 w-9 h-9 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center mt-0.5">
+        <Sparkles className="w-4 h-4 text-primary" />
+      </div>
+      <div>
+        <h1 className="font-headline-lg text-2xl font-bold text-on-surface mb-1">{title}</h1>
+        <p className="font-body-base text-on-surface-variant">{sub}</p>
+      </div>
     </div>
+  )
+}
+
+/* Lucy's one-line acknowledgment of a selection — deterministic, keyed on the value. */
+function LucyAck({ text }: { text: string }) {
+  return (
+    <p className="flex items-start gap-2 text-sm text-primary/90 bg-primary/5 border border-primary/15 rounded-lg px-3 py-2 animate-fade">
+      <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+      <span>{text}</span>
+    </p>
   )
 }
 
