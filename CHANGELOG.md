@@ -12,6 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > understand each learner and guide deliberate practice.
 
 ### Added
+- **Lucy is continuously present** (Lucy Everywhere Sprint 4, `add-lucy-presence-s4`).
+  The mentor no longer disappears between moments. A **mentor timeline** narrates the
+  relationship's visible history — lesson completions, mastery milestones, first-time
+  challenge solves, readiness updates — composed exclusively from records Mentor OS
+  already stores (a re-solve is practice, not a milestone; a deleted referent degrades
+  gracefully; a fresh learner gets no fabricated past). A **compact mentor card** follows
+  the learner across learn, practice, and progress with today's plan effort and how much
+  has already moved; presence greetings are now **framed per surface** (next-lesson on
+  learn, evidence on practice, interpretation on progress) from the same unchanged plan;
+  and navigation anchors **Lucy by name** with a live badge of today's remaining items.
+  Read-only end to end, zero LLM calls; browser-verified on desktop and 375px.
 - **The dashboard is now a Mentor Dashboard** (Lucy Everywhere Sprint 3,
   `add-lucy-presence-s3`). Login opens on Lucy, not statistics: a time-of-day greeting
   ("Good morning. Here's today's plan.") over the full daily plan, each item deep-linked

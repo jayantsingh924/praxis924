@@ -22,9 +22,9 @@
 
 - [x] 3.1 Backend suite + `next build` green (29 mentor-area tests incl. 9 new)
 - [x] 3.2 e2e `lucy-continuity.spec.ts`: evidence learner ⇒ timeline entries earned via real API + compact cards + nav badge; fresh learner ⇒ empty timeline, honest card; desktop + 375px; overflow + runtime guards; SWs blocked (4/4 passed)
-- [ ] 3.3 Removal + Presence Test answers per surface in the PR
+- [x] 3.3 Removal + Presence Test answers per surface in the PR (#35)
 
 ## 4. Close-out
 
-- [ ] 4.1 validate --strict · PR · CI · merge · deploy · archive
-- [ ] 4.2 plan/CHANGELOG close-out; Sprint 5 (launch QA) next
+- [x] 4.1 validate --strict · PR #35 · CI green · merged 032a732 · archived after deploy
+- [x] 4.2 plan/CHANGELOG close-out; Sprint 5 (launch QA) next
