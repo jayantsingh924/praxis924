@@ -15,6 +15,9 @@ export interface PresenceItem {
   est_minutes: number
   lesson_id: string
   lesson_title: string
+  challenge_id: string
+  challenge_title: string
+  challenge_lesson_id: string
 }
 
 export interface ContinuityNote {
@@ -54,9 +57,37 @@ export interface LessonContext {
   challenge: { challenge_id: string; title: string } | null
 }
 
+export interface NarrativeAdvanced {
+  skill_id: string
+  name: string
+  correct_attempts: number
+}
+
+export interface NarrativeNeeds {
+  skill_id: string
+  name: string
+  state: string
+  reason_codes: ReasonCode[]
+}
+
+export interface MentorHome {
+  policy_version: string
+  generated_at: string
+  narrative: { advanced: NarrativeAdvanced[]; needs_evidence: NarrativeNeeds[] }
+  readiness: { technology: string; value: number; skill_count: number } | null
+  digest: {
+    attempts: number
+    correct: number
+    challenges_passed: number
+    skills_practiced: number
+    active_days: number
+  } | null
+}
+
 export const mentorService = {
   presence: (surface: "dashboard" | "learn" | "progress" = "dashboard"): Promise<MentorPresence> =>
     apiClient.get("/mentor/presence", { params: { surface } }).then((r) => r.data),
   lessonContext: (lessonId: string): Promise<LessonContext> =>
     apiClient.get(`/mentor/lesson-context/${lessonId}`).then((r) => r.data),
+  home: (): Promise<MentorHome> => apiClient.get("/mentor/home").then((r) => r.data),
 }

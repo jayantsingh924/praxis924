@@ -46,6 +46,7 @@ import { AchievementGrid } from "../../../components/achievement-badge"
 import { timeAgo } from "../../../components/chat-avatar"
 import { InstallPromptBanner } from "../../../components/install-prompt-banner"
 import { LucyPresence } from "../../../components/lucy-presence"
+import { LucyMentorHome } from "../../../components/lucy-mentor-home"
 
 // Skeleton counts must match these, or the page reflows as it settles.
 const TECH_PREVIEW = 4
@@ -200,10 +201,9 @@ export default function DashboardPage() {
   const board = useLazySection<LeaderboardEntry[]>(socialService.leaderboard, ready && opened.includes("leaderboard"))
   const badges = useLazySection<Achievement[]>(progressService.getAchievements, ready && opened.includes("badges"))
 
-  const firstName = mounted ? ((user?.full_name || "").split(" ")[0] || "there") : "there"
-  // Same hydration-mismatch guard as firstName above: user.goal is only known
-  // after mount (localStorage), so the server/first-paint render must use the
-  // same DEFAULT_GOAL the server would, not branch on `user` before it's gated.
+  // Hydration-mismatch guard (React #418): user.goal is only known after mount
+  // (localStorage), so the server/first-paint render must use the same
+  // DEFAULT_GOAL the server would, not branch on `user` before it's gated.
   const cfg = (mounted && user?.goal && GOAL_CONFIG[user.goal]) || DEFAULT_GOAL
   const primary = LINKS[cfg.primary]
   const PrimaryIcon = primary.icon
@@ -213,21 +213,18 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      {/* Greeting */}
-      <div className="min-w-0">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-on-surface tracking-tight truncate">
-          Welcome back, {firstName}
-        </h1>
-        <p className="text-on-surface-variant text-sm mt-1">{cfg.line}</p>
-      </div>
+      {/* S3-1: Lucy leads the page — the Mentor Dashboard opens with her greeting and
+          today's plan (the owner's Dashboard Test: this alone answers "what do I do
+          today"). The old name-greeting folded into her hero line. */}
+      <LucyPresence surface="dashboard" hero />
 
       {coreError && <ErrorNotice message={coreError} onRetry={() => setCoreReload((k) => k + 1)} />}
 
       <InstallPromptBanner />
 
-      {/* Lucy's home — her persistent, evolving presence. Ambient (no push):
-          honest "warming up" today, guidance once Mentor OS has a plan. */}
-      <LucyPresence surface="dashboard" />
+      {/* S3-2/3/4: the week narrated from evidence, technology readiness (D-4), and
+          the deterministic weekly digest. Each card is honestly absent without data. */}
+      <LucyMentorHome />
 
       {/* Primary action — the one thing this page wants you to do */}
       <section
