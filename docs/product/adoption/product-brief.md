@@ -105,6 +105,28 @@ learning — is the product.
 | Topic Practice | Skill-first practice discovery with evidence-honest framing, self-explaining recommendations, and reproducible response snapshots |
 | Engineering discipline | Spec-driven changes, CI content-quality gates, browser-tested surfaces (desktop + 375px), invariance-proofed production migrations |
 
+## The founder's story — ⟨OWNER'S VOICE — placeholder, not final copy⟩
+
+> **Storytelling rule (owner-set): sell the transformation, not the technology.** Not
+> "humne Skill Graph banaya" — but "learners ko aur content nahi chahiye tha; unhe koi
+> chahiye tha jo unhe samjhe." The architecture is the story's *proof*, never its subject.
+
+*Owner's skeleton (to be rewritten in first person, with real incidents):*
+
+> "Maine pehle socha tha ki hume ek aur coding practice platform banana hai. Lekin product
+> build karte waqt ek baat baar-baar saamne aayi — problem content ki nahi thi, problem
+> understanding ki thi. Learners courses complete kar rahe the, lekin system unhe samajh
+> nahi raha tha. Wahi point tha jahan Praxis ka vision badal gaya. Humne decide kiya ki
+> hum ek aur LMS nahi banayenge. Hum ek AI Mentor banayenge."
+
+*Slots to fill with actual moments (2–3 of these, briefly):* the day the challenge module
+question flipped into the evidence question · why "claim strength ≤ evidence strength"
+became a hard rule · the first time Lucy said "I'm still learning how you learn" and it
+felt right, not empty.
+
+⟨THIS SECTION SHIPS ONLY AFTER THE OWNER WRITES IT — remove these markers then. It also
+feeds deck slide 24 and LinkedIn post 1.⟩
+
 ## Competitive positioning
 
 | | Course platforms | Challenge sites | **Praxis924** |
