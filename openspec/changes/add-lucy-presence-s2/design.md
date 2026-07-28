@@ -63,6 +63,37 @@ no cards (presence pattern), lesson renders exactly as today. The intro renders 
 after data arrives — no skeleton flash (ambient presence doesn't shout).
 [Article I; the shipped `useMentorPresence` discipline]
 
+## Owner refinements at approval (2026-07-28 — binding)
+
+### S2-6 — Intro connects Past → Current → Next Milestone
+
+The intro is a three-beat arc, all composed from data the viewer already holds (previous
+sibling lesson + its completion state, this lesson, next sibling / path progress):
+*"Tumne {prev} samajh liya → aaj {current} → iske baad {next milestone}."* When the
+previous lesson isn't completed, the past beat softens honestly (never claims completion
+that didn't happen). Zero backend additions — sibling/progress data is already fetched.
+
+### S2-7 — Outro always offers up to THREE explained choices
+
+Continue the path (next lesson) · Try the challenge (when eligible) · **Review a weak
+skill** — shown ONLY when a taught skill's reason codes include `WEAK_SKILL` or
+`DECAY_REVIEW` (links to its Topic Practice page). Lucy explains each choice in one line;
+she never forces one. Fewer than three render when data doesn't support them — options
+are earned by evidence, not padded.
+
+### S2-8 — Every verdict follows What happened → Why it matters → What next
+
+The frame's fixed skeleton: WHAT (verdict, judge's words untouched) → WHY (evidence
+meaning for the tagged skill; NULL-honest when untagged) → NEXT (one composed action).
+Maintained for pass and fail alike (fail's WHY = the judge's notes are the value; no
+guilt).
+
+### The Lucy Presence Test (owner, global for S2–S5)
+
+Every surface must answer YES to all three, and the PR review note records the answers:
+**Is it truthful? Is it useful? Is it actionable?** A surface that is only motivational
+gets removed.
+
 ## Risks / Trade-offs
 
 - Lesson viewer is the highest-traffic page — one added fetch, silent-absent on failure,

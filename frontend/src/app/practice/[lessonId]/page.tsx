@@ -21,6 +21,8 @@ import { progressService } from "../../../services/progress-service"
 import { Citation, ContentSummary, extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
+import { useLessonContext } from "../../../components/lucy-lesson-frame"
+import { verdictWhy, verdictNext } from "../../../lib/lucy-voice"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
 
@@ -38,6 +40,10 @@ export default function PracticePage() {
   const params = useParams()
   const lessonId = params.lessonId as string
   const token = useAuthStore((s) => s.token)
+  // Auth is read from localStorage synchronously, so the first client render must match the
+  // token-less server render (CLAUDE.md: React #418) — gate everything behind mounted.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
 
   const [lesson, setLesson] = useState<LearnerLesson | null>(null)
   const [loading, setLoading] = useState(true)
@@ -58,6 +64,10 @@ export default function PracticePage() {
   const [challengeError, setChallengeError] = useState<string | null>(null)
   const challengeCache = useRef<Map<string, CodingChallenge>>(new Map())
   const selectedIdRef = useRef<string | null>(null)
+
+  // Lucy's lesson context for the verdict's WHY beat (S2-8) — silent-absent on failure.
+  const lucyCtx = useLessonContext(token ? lessonId : "")
+  const lucySkillName = lucyCtx?.skills[0]?.name ?? null
 
   const [tab, setTab] = useState<Tab>("quiz")
   // Topic Practice deep-link: /practice/{lessonId}?challenge={id} lands on the Challenge
@@ -324,7 +334,7 @@ export default function PracticePage() {
     }
   }
 
-  if (!token) return null // redirecting to /login
+  if (!mounted || !token) return null // pre-hydration, or redirecting to /login
 
   if (loading) {
     return (
@@ -386,6 +396,7 @@ export default function PracticePage() {
               <button
                 onClick={submitCode}
                 disabled={!canGrade}
+                aria-label="Submit"
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-bold bg-primary-container text-on-primary-container hover:bg-primary disabled:opacity-40 transition-all"
               >
                 {busy === "submit" ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />} <span className="hidden sm:inline">Submit</span>
@@ -712,11 +723,20 @@ export default function PracticePage() {
                         <div className="flex items-center gap-2 text-on-surface-variant"><Loader2 className="w-4 h-4 animate-spin text-primary" /> AI grader reviewing your code…</div>
                       ) : result ? (
                         <div className="space-y-3">
+                          {/* S2-8: WHAT (the judge's verdict, untouched) … */}
                           <div className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded ${result.passed ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>
                             {result.passed ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />} {result.passed ? "Accepted" : "Needs work"}
                           </div>
+                          {/* … WHY (Lucy: the evidence meaning — deterministic, Article III:
+                              the judge is never re-run) … */}
+                          <p className="flex items-start gap-2 text-sm text-primary/90 bg-primary/5 border border-primary/15 rounded-lg px-3 py-2">
+                            <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            <span>{verdictWhy(result.passed, lucySkillName)}</span>
+                          </p>
                           {result.scores && <ScoreBars scores={result.scores} />}
                           <div className="text-on-surface-variant text-sm"><Markdown>{result.feedback}</Markdown></div>
+                          {/* … NEXT (one composed action). */}
+                          <p className="text-xs text-on-surface-variant">{verdictNext(result.passed, Boolean(neighbors.next))}</p>
                         </div>
                       ) : (
                         <p className="text-xs text-on-surface-variant">Submit your code to see the AI grader's verdict — correctness, complexity, and style, scored like a real debrief.</p>

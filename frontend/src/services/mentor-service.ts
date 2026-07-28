@@ -33,7 +33,30 @@ export interface MentorPresence {
   continuity: ContinuityNote[]
 }
 
+import type { ReasonCode } from "./practice-service"
+
+export interface LessonContextSkill {
+  skill_id: string
+  slug: string
+  name: string
+  state: "unknown" | "weak" | "developing" | "strong"
+  rung: "silent" | "soft" | "firm" | "mastery"
+  provisional: boolean
+  attempts: number
+  reason_codes: ReasonCode[]
+}
+
+export interface LessonContext {
+  policy_version: string
+  generated_at: string
+  lesson_id: string
+  skills: LessonContextSkill[]
+  challenge: { challenge_id: string; title: string } | null
+}
+
 export const mentorService = {
   presence: (surface: "dashboard" | "learn" | "progress" = "dashboard"): Promise<MentorPresence> =>
     apiClient.get("/mentor/presence", { params: { surface } }).then((r) => r.data),
+  lessonContext: (lessonId: string): Promise<LessonContext> =>
+    apiClient.get(`/mentor/lesson-context/${lessonId}`).then((r) => r.data),
 }

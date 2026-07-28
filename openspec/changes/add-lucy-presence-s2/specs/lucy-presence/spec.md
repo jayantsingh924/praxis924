@@ -16,6 +16,14 @@ renders today — never an error surface.
   framed within their evidence (exploratory below the floor, decay-honest, provisional as
   an early signal)
 
+#### Scenario: Intro is a past → current → next arc
+
+- **GIVEN** a learner opens a lesson that has a previous and a next sibling
+- **WHEN** the intro renders
+- **THEN** it connects what came before, what this lesson teaches, and the next milestone
+- **AND** when the previous lesson was not completed, the past beat softens honestly and
+  never claims a completion that did not happen
+
 #### Scenario: New ground stays honest
 
 - **GIVEN** a learner opens a lesson on skills they have never attempted
@@ -24,27 +32,39 @@ renders today — never an error surface.
 
 ### Requirement: Completion earns direction
 
-When a learner has completed a lesson, the system SHALL present an acknowledgment and one
-composed next action — the lesson's own eligible challenge first, else the next lesson —
-without introducing any new cross-lesson selection logic.
+When a learner has completed a lesson, the system SHALL present an acknowledgment and up
+to three explained choices — the lesson's own eligible challenge, the next lesson, and a
+weak-skill review when a taught skill's evidence calls for one — each explained in one
+line and none forced, without introducing any new cross-lesson selection logic. Choices
+the data does not support SHALL be omitted, never padded.
 
 #### Scenario: Outro nudges toward code evidence
 
 - **GIVEN** a completed lesson with an eligible challenge
 - **WHEN** the outro renders
-- **THEN** the next action is that challenge, framed as confirming the learning in code
+- **THEN** the challenge is offered as a choice, framed as confirming the learning in code
 
 #### Scenario: Outro without a challenge still directs
 
 - **GIVEN** a completed lesson with no eligible challenge
 - **WHEN** the outro renders
-- **THEN** the next action is the next lesson (or the lesson list), never a dead end
+- **THEN** the next lesson (or the lesson list) is offered, never a dead end
+
+#### Scenario: A weak-skill review is earned by evidence
+
+- **GIVEN** a completed lesson where a taught skill's reason codes include a weak or
+  decay-review signal
+- **WHEN** the outro renders
+- **THEN** a review choice for that skill is offered, linked to its practice page
+- **AND** the choice is absent when no taught skill carries such a signal
 
 ### Requirement: The verdict explains its evidence meaning
 
-A challenge verdict SHALL be presented in the mentor's frame: the judge's existing output
-unchanged, plus a deterministic line stating what the result means for the learner's
-evidence — and nothing SHALL re-evaluate the submission.
+A challenge verdict SHALL be presented in the mentor's frame following a fixed
+What happened → Why it matters → What next skeleton: the judge's existing output unchanged
+(WHAT), a deterministic line stating what the result means for the learner's evidence
+(WHY), and one composed action (NEXT) — maintained for pass and fail alike, and nothing
+SHALL re-evaluate the submission.
 
 #### Scenario: A pass is framed as evidence
 
