@@ -185,6 +185,26 @@ export function narrativeNeeds(name: string): string {
   return `${name} still needs more evidence — a short practice session will move it.`
 }
 
+/* ──────────────────────── Continuous presence (Lucy Everywhere S4) ────────────────────────
+   S4-1 timeline group labels, S4-2 compact-card lines. Timeline entry text itself is
+   server-seeded (`title_seed`) so history never drifts between consumers. */
+
+export const LUCY_TIMELINE = {
+  heading: "Your journey with Lucy",
+  recentHeading: "Recently",
+  groups: { today: "Today", yesterday: "Yesterday", week: "This week", earlier: "Earlier" },
+} as const
+
+export const LUCY_COMPACT = {
+  working: (trackLabel: string) => `You're working on ${trackLabel}.`,
+  workingGeneric: "Your mentor is watching your evidence.",
+  items: (n: number, minutes: number) =>
+    `${n} focus item${n === 1 ? "" : "s"} today (~${minutes} min).`,
+  moved: (k: number) => `${k} moved forward already.`,
+  warmingUp: "Still getting to know you — every answer teaches me more.",
+  cta: "See today's plan",
+} as const
+
 export const MENTOR_HOME = {
   narrativeHeading: "Your week, as I measured it",
   readinessBasis: (count: number) => `Based on ${count} measured skill${count === 1 ? "" : "s"}.`,

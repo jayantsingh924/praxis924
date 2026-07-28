@@ -15,7 +15,7 @@ import { useAuthStore } from "../store/use-auth-store"
 import { mentorService, MentorPresence } from "./mentor-service"
 
 export function useMentorPresence(
-  surface: "dashboard" | "learn" | "progress" = "dashboard",
+  surface: "dashboard" | "learn" | "progress" | "practice" = "dashboard",
 ): MentorPresence | null {
   const token = useAuthStore((s) => s.token)
   const [presence, setPresence] = useState<MentorPresence | null>(null)

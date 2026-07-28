@@ -18,6 +18,21 @@ export interface PresenceItem {
   challenge_id: string
   challenge_title: string
   challenge_lesson_id: string
+  progressed: boolean
+}
+
+export interface TimelineEntry {
+  kind: "lesson_completed" | "mastery_milestone" | "challenge_solved" | "readiness_updated"
+  occurred_at: string
+  title_seed: string
+  skill_id: string
+  lesson_id: string
+}
+
+export interface MentorTimeline {
+  policy_version: string
+  generated_at: string
+  entries: TimelineEntry[]
 }
 
 export interface ContinuityNote {
@@ -85,8 +100,10 @@ export interface MentorHome {
 }
 
 export const mentorService = {
-  presence: (surface: "dashboard" | "learn" | "progress" = "dashboard"): Promise<MentorPresence> =>
+  presence: (surface: "dashboard" | "learn" | "progress" | "practice" = "dashboard"): Promise<MentorPresence> =>
     apiClient.get("/mentor/presence", { params: { surface } }).then((r) => r.data),
+  timeline: (): Promise<MentorTimeline> =>
+    apiClient.get("/mentor/timeline").then((r) => r.data),
   lessonContext: (lessonId: string): Promise<LessonContext> =>
     apiClient.get(`/mentor/lesson-context/${lessonId}`).then((r) => r.data),
   home: (): Promise<MentorHome> => apiClient.get("/mentor/home").then((r) => r.data),
