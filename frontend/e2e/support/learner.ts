@@ -86,6 +86,9 @@ export function attachRuntimeGuard(page: Page) {
     /access control checks/i,
     /Load failed/i,
     /Failed to load resource/i,
+    // Dev-server HMR chunk — does not exist in production builds; loading it can flake
+    // mid-navigation under rapid route sweeps and cascades one axios abort with it.
+    /noop-turbopack-hmr/i,
   ]
   const keep = (text: string) => !IGNORE.some((re) => re.test(text))
   page.on("pageerror", (err) => {
