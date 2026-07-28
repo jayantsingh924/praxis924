@@ -138,6 +138,86 @@ class ChallengeRepository:
             .all()
         )
 
+    # ── Topic Practice (read-only discovery; add-topic-practice) ───────────
+
+    def eligible_counts_by_skill(self, db: Session) -> dict[UUID, int]:
+        """{skill_id: eligible challenge count} across the platform. Eligible ≡ the D6
+        gates: lesson published AND problem generated. Untagged (skill_id NULL) rows are
+        excluded by the grouping filter — NULL-tolerance by construction."""
+        from app.models.content import ContentItem, ContentStatus
+        rows = (
+            db.query(LessonChallenge.skill_id, func.count(LessonChallenge.id))
+            .join(ContentItem, ContentItem.id == LessonChallenge.lesson_id)
+            .filter(
+                LessonChallenge.skill_id.isnot(None),
+                LessonChallenge.is_generated.is_(True),
+                ContentItem.status == ContentStatus.published,
+            )
+            .group_by(LessonChallenge.skill_id)
+            .all()
+        )
+        return {skill_id: count for skill_id, count in rows}
+
+    def eligible_for_skill(self, db: Session, skill_id: UUID) -> list[tuple]:
+        """The skill's eligible challenges with their lesson identity, base-ordered
+        deterministically; per-caller S4 ordering happens in the service."""
+        from app.models.content import ContentItem, ContentStatus
+        return (
+            db.query(LessonChallenge, ContentItem.id, ContentItem.title)
+            .join(ContentItem, ContentItem.id == LessonChallenge.lesson_id)
+            .filter(
+                LessonChallenge.skill_id == skill_id,
+                LessonChallenge.is_generated.is_(True),
+                ContentItem.status == ContentStatus.published,
+            )
+            .order_by(ContentItem.id, LessonChallenge.order_index, LessonChallenge.id)
+            .all()
+        )
+
+    def stats_for_user_by_challenges(
+        self, db: Session, user_id: UUID, challenge_ids: list[UUID],
+    ) -> dict[UUID, dict]:
+        """Bulk per-caller stats across arbitrary challenges (the cross-lesson analogue of
+        stats_for_user): {challenge_id: {attempts, solved}}. One query, no N+1."""
+        if not challenge_ids:
+            return {}
+        from sqlalchemy import case
+        # `case`, not bool_or: unit tests run on SQLite, which lacks bool_or (the older
+        # stats_for_user predates that constraint and is Postgres-only in practice).
+        solved_expr = func.max(
+            case((ChallengeAttempt.passed.is_(True) & ChallengeAttempt.is_submit.is_(True), 1), else_=0)
+        )
+        rows = (
+            db.query(ChallengeAttempt.challenge_id, func.count(ChallengeAttempt.id), solved_expr)
+            .filter(
+                ChallengeAttempt.user_id == user_id,
+                ChallengeAttempt.challenge_id.in_(challenge_ids),
+            )
+            .group_by(ChallengeAttempt.challenge_id)
+            .all()
+        )
+        return {cid: {"attempts": count, "solved": bool(solved)} for cid, count, solved in rows}
+
+    def solved_counts_by_skill(self, db: Session, user_id: UUID) -> dict[UUID, int]:
+        """{skill_id: distinct eligible challenges the caller has solved} — one query."""
+        from app.models.content import ContentItem, ContentStatus
+        rows = (
+            db.query(LessonChallenge.skill_id, func.count(func.distinct(LessonChallenge.id)))
+            .join(ChallengeAttempt, ChallengeAttempt.challenge_id == LessonChallenge.id)
+            .join(ContentItem, ContentItem.id == LessonChallenge.lesson_id)
+            .filter(
+                LessonChallenge.skill_id.isnot(None),
+                LessonChallenge.is_generated.is_(True),
+                ContentItem.status == ContentStatus.published,
+                ChallengeAttempt.user_id == user_id,
+                ChallengeAttempt.passed.is_(True),
+                ChallengeAttempt.is_submit.is_(True),
+            )
+            .group_by(LessonChallenge.skill_id)
+            .all()
+        )
+        return {skill_id: count for skill_id, count in rows}
+
     def has_solved(self, db: Session, user_id: UUID, challenge_id: UUID) -> bool:
         return db.query(
             db.query(ChallengeAttempt)
