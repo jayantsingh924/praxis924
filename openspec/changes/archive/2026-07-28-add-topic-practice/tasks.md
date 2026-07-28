@@ -35,5 +35,5 @@
 
 ## 5. Close-out
 
-- [ ] 5.1 `openspec validate add-topic-practice --strict`; PR; CI green; owner merge decision
-- [ ] 5.2 docs: project-plan V2 arc row + CHANGELOG entry; archive after deploy confirms
+- [x] 5.1 `openspec validate add-topic-practice --strict`; PR; CI green; owner merge decision
+- [x] 5.2 docs: project-plan V2 arc row + CHANGELOG entry; archive after deploy confirms

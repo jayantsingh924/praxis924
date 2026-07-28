@@ -561,8 +561,23 @@ delta specs merged into `openspec/specs/`). Acceptance:
   ruled **ship inert** (2026-07-27): the code is a NULL-safe no-op wherever content is untagged
   and lights up as skill-tagging coverage grows — tagging expansion is a separate deliverable,
   deliberately NOT folded into this change. **Deploy sequenced AFTER the React P3 release.**
-  Change: [`openspec/changes/add-challenge-skill-evidence/`](../openspec/changes/add-challenge-skill-evidence/)
+  Change: `openspec/changes/archive/2026-07-27-add-challenge-skill-evidence/`
   (proposal + design + 2 delta specs + tasks; `openspec validate --strict` green).
+
+### 6.2 Practice Engine V2 — arc OPEN · slice 1 SHIPPED 2026-07-28
+
+- [x] **Recommendation Policy — RATIFIED** (the arc's constitution;
+  [`plans/recommendation-policy-draft.md`](plans/recommendation-policy-draft.md)): 5
+  principles + 9 owner rulings + R6 Conservatism. Policy before presentation, by rule.
+- [x] **Topic Practice — SHIPPED** (PR #31, merge `6a02bbf`, archived as
+  `2026-07-28-add-topic-practice`): read-only skill-first discovery at `/practice` with
+  reason codes, response snapshots, explore-not-blank empty state; owner-gated browser
+  walkthrough (desktop + 375px) green pre-merge and now permanent e2e infra. No schema
+  change; evidence wire untouched.
+- [ ] **Guided Practice** (next slice — policy D-5/D-9 govern; own OpenSpec + review)
+- [ ] **Interview Track** (later — needs its own schema conversation per V2 drafts)
+- Follow-up (small, presentation): `/practice` nav entry point — deliberately left out of
+  slice 1.
 
 **This is infrastructure debt removal, not Practice Engine feature work** — the distinction is
 load-bearing. It ships **no new product surface** (no Topic Practice page, no Interview Mode, no

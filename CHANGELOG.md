@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Topic Practice — Practice Engine V2's first learner surface** (`add-topic-practice`).
+  Skill-first practice discovery at `/practice`: every canonical skill with eligible
+  challenges (published lesson + generated problem, non-negotiable), annotated with the
+  learner's evidence state and machine-readable reason codes, ordered unsolved-first →
+  difficulty → deterministic. Ships under the ratified **Recommendation Policy** (its
+  first implementation): copy derives from evidence rungs in one frontend module — a
+  learner is never called "weak" below the Firm rung, provisional evidence reads as an
+  early signal, every card answers "why am I seeing this?", and a zero-evidence learner
+  gets the full explore catalogue, never a blank screen. Every response carries
+  `policy_version` + `generated_at` for reproducibility. Read-only end to end — evidence
+  still flows only through the existing challenge workspace (deep-linkable now via
+  `?challenge=`). Verified by the subsystem's first browser walkthrough (desktop + 375px,
+  now permanent e2e infra).
 - **Coding-challenge passes now feed the learner model** (`add-challenge-skill-evidence`).
   A challenge carries a canonical skill (`lesson_challenges.skill_id`, derived from its lesson's
   modal assessed exercise skill and re-derived identically on regeneration), and a **passing
