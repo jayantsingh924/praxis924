@@ -7,6 +7,7 @@ no Restraint gate (presence, not a push).
 """
 from datetime import datetime, timezone
 from typing import List
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -51,6 +52,42 @@ class MentorPresenceOut(BaseModel):
     est_minutes: int
     encouragement: str
     continuity: List[ContinuityNoteOut]
+
+
+class LessonContextSkillOut(BaseModel):
+    skill_id: str
+    slug: str
+    name: str
+    state: str
+    rung: str
+    provisional: bool
+    attempts: int
+    reason_codes: List[str]
+
+
+class LessonContextChallengeOut(BaseModel):
+    challenge_id: str
+    title: str
+
+
+class LessonContextOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    lesson_id: str
+    skills: List[LessonContextSkillOut]
+    challenge: LessonContextChallengeOut | None = None
+
+
+@router.get("/lesson-context/{lesson_id}", response_model=LessonContextOut)
+def lesson_context(
+    lesson_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Lucy's lesson-surface context (Lucy Everywhere S2): the lesson's taught skills with
+    the caller's evidence state + the lesson's first practicable challenge. Read-only."""
+    from app.services import practice_service
+    return practice_service.lesson_context(db, user.id, lesson_id)
 
 
 @router.get("/presence", response_model=MentorPresenceOut)

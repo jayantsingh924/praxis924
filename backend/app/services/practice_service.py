@@ -103,6 +103,63 @@ def skills_index(db: Session, user_id: UUID) -> dict:
     }
 
 
+def lesson_context(db: Session, user_id: UUID, lesson_id: UUID) -> dict:
+    """Lucy's lesson-surface context (Lucy Everywhere S2-1): the lesson's taught skills
+    annotated with the caller's evidence (bulk, TP-7 codes) + the lesson's first
+    practicable challenge. Read-only; three queries; published-lesson gated like every
+    learner lesson route. An untagged lesson returns empty skills honestly (never an
+    error) — the frontend renders the 'unwired' copy, not a hidden mentor."""
+    from app.models.challenge import LessonChallenge
+    from app.models.content import ContentItem, ContentStatus
+    from app.models.skill import ContentItemSkill
+
+    now = datetime.now(timezone.utc)
+    lesson = (
+        db.query(ContentItem)
+        .filter(ContentItem.id == lesson_id, ContentItem.status == ContentStatus.published)
+        .first()
+    )
+    if lesson is None:
+        raise ResourceNotFoundError("Lesson not found")
+
+    skills = (
+        db.query(SkillNode)
+        .join(ContentItemSkill, ContentItemSkill.skill_id == SkillNode.id)
+        .filter(ContentItemSkill.content_item_id == lesson_id)
+        .order_by(SkillNode.order_index, SkillNode.slug)
+        .all()
+    )
+    views = mastery_repository.get_state_views(db, user_id, [s.id for s in skills], now)
+
+    challenge = (
+        db.query(LessonChallenge)
+        .filter(LessonChallenge.lesson_id == lesson_id, LessonChallenge.is_generated.is_(True))
+        .order_by(LessonChallenge.order_index, LessonChallenge.id)
+        .first()
+    )
+    return {
+        "policy_version": POLICY_VERSION,
+        "generated_at": now,
+        "lesson_id": str(lesson_id),
+        "skills": [
+            {
+                "skill_id": str(sk.id),
+                "slug": sk.slug,
+                "name": sk.name,
+                "state": views[sk.id].state,
+                "rung": views[sk.id].rung,
+                "provisional": views[sk.id].provisional,
+                "attempts": views[sk.id].attempts,
+                "reason_codes": reason_codes(views[sk.id]),
+            }
+            for sk in skills
+        ],
+        "challenge": (
+            {"challenge_id": str(challenge.id), "title": challenge.title} if challenge else None
+        ),
+    }
+
+
 def topic_detail(db: Session, user_id: UUID, skill_id: UUID) -> dict:
     """The skill's eligible challenges in ratified S4 order, caller-annotated."""
     now = datetime.now(timezone.utc)

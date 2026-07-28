@@ -85,6 +85,80 @@ export const LUCY_STARTING_FRAME = {
   ctaGeneric: "Browse the curriculum",
 } as const
 
+/* ───────────────────────── Lesson surface (Lucy Everywhere S2) ─────────────────────────
+   S2-6 intro arc (past → current → next), S2-7 explained outro choices, S2-8 verdict
+   skeleton (what → why → next). All deterministic; framing tiers mirror practice-framing
+   so Lucy can never say something on a lesson she wouldn't say on /practice. */
+
+import type { PracticeSkill, ReasonCode } from "../services/practice-service"
+
+type LessonSkill = Pick<PracticeSkill, "name" | "state" | "rung" | "provisional" | "attempts"> & {
+  reason_codes: ReasonCode[]
+}
+
+/** S2-6 — the past beat, honest about what actually happened. */
+export function lessonIntroPast(prevTitle: string | null, prevCompleted: boolean): string | null {
+  if (!prevTitle) return null
+  return prevCompleted
+    ? `You've completed “${prevTitle}” — that's the ground we're standing on.`
+    : `This builds on “${prevTitle}” — if it feels shaky later, that's the place to look back.`
+}
+
+/** S2-6 — the current beat: taught skills + the learner's evidence position. */
+export function lessonIntroCurrent(skills: LessonSkill[]): string {
+  if (skills.length === 0)
+    return "This lesson isn't wired into my skill map yet — I can't track evidence here, but the learning still counts."
+  const names = skills.map((s) => s.name).join(" and ")
+  const s = skills[0]
+  if (s.reason_codes.includes("NO_EVIDENCE"))
+    return `Today: ${names}. New ground for you — I have no evidence here yet, so let's make some.`
+  if (s.reason_codes.includes("DECAY_REVIEW"))
+    return `Today: ${names}. You learned this before and it's fading — this pass will restore it.`
+  if (s.reason_codes.includes("WEAK_SKILL"))
+    return `Today: ${names}. Your evidence says this needs work — good, that's exactly why we're here.`
+  if (s.reason_codes.includes("NO_CHALLENGE_EVIDENCE"))
+    return `Today: ${names}. Your quiz evidence looks strong — this is a chance to push toward confirming it in code.`
+  if (s.reason_codes.includes("BUILDING_EVIDENCE"))
+    return `Today: ${names}. You've started here — every answer sharpens what I know about you.`
+  return `Today: ${names}. Your evidence here is solid — this pass keeps it that way.`
+}
+
+/** S2-6 — the future beat. */
+export function lessonIntroFuture(nextTitle: string | null): string {
+  return nextTitle
+    ? `After this, “${nextTitle}” is one step closer.`
+    : "This is the last lesson of the path — finishing it closes the loop."
+}
+
+/** S2-7 — outro choices, each explained, none forced. */
+export const LESSON_OUTRO = {
+  heading: "Done — nicely. Where next is your call:",
+  challenge: (title: string) =>
+    `Try “${title}” — solving it in code is the strongest evidence you can give me.`,
+  nextLesson: (title: string) => `Continue to “${title}” — keep the path's momentum.`,
+  reviewWeak: (skillName: string) =>
+    `Or shore up ${skillName} first — your evidence says it needs attention.`,
+  fallback: "Head back to the path and pick your next step.",
+} as const
+
+/** S2-8 — the verdict skeleton: WHY beat (WHAT is the judge's card; NEXT is composed). */
+export function verdictWhy(passed: boolean, skillName: string | null): string {
+  if (passed) {
+    return skillName
+      ? `This counts as code evidence toward ${skillName} — the strongest kind there is.`
+      : "This lesson isn't wired into my skill map yet, so no evidence moves — but the practice is real."
+  }
+  return "No evidence moves on a miss — a failed attempt is information, not a verdict on you. The judge's notes below are the useful part."
+}
+
+export function verdictNext(passed: boolean, hasNextLesson: boolean): string {
+  if (passed)
+    return hasNextLesson
+      ? "Next: carry this into the following lesson while it's fresh."
+      : "Next: this path is nearly done — finish it out."
+  return "Next: read the notes, adjust, and submit again — evidence comes from the retry."
+}
+
 /** Prettify a technology slug for copy when only the slug is at hand (hot path — no fetch). */
 export function prettyTrack(slug: string): string {
   const KNOWN: Record<string, string> = {

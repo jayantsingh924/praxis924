@@ -34,6 +34,7 @@ import { LessonEngagementBar } from "../../../../../components/lesson-engagement
 import { LessonNotes } from "../../../../../components/lesson-notes"
 import { LessonDiscussion } from "../../../../../components/lesson-discussion"
 import { SuggestEditModal } from "../../../../../components/suggest-edit-modal"
+import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../../components/lucy-lesson-frame"
 import { useUIStore } from "../../../../../store/use-ui-store"
 import { useAuthStore } from "../../../../../store/use-auth-store"
 
@@ -275,6 +276,12 @@ export default function LessonViewerPage() {
   const prevChapter = neighbors.prev
   const nextChapter = neighbors.next
 
+  // Lucy's lesson context (Lucy Everywhere S2) — silent-absent on failure (S2-5).
+  const lucyCtx = useLessonContext(isAuthed ? lessonId : "")
+  const prevCompleted = prevChapter
+    ? Boolean((siblingChapters.find((c) => c.id === prevChapter.id) as unknown as { completed?: boolean })?.completed)
+    : false
+
   // Position within the path ("Lesson 3 of 6") + whether THIS lesson is already
   // completed — both come from the server lesson-context (ADR 0021), which the
   // chapters rail already fetches; `completed` rides along on each entry.
@@ -440,6 +447,16 @@ export default function LessonViewerPage() {
               {lesson.topic && <LessonObjectives topic={lesson.topic} />}
             </div>
 
+            {/* Lucy's intro (S2-6): past → current → next milestone, from evidence. */}
+            {!focusMode && (
+              <LucyLessonIntro
+                ctx={lucyCtx}
+                prevTitle={prevChapter?.title ?? null}
+                prevCompleted={prevCompleted}
+                nextTitle={nextChapter?.title ?? null}
+              />
+            )}
+
             {/* Sections — clean article flow (no heavy card chrome, comfortable rhythm) */}
             <div className="space-y-8">
               {lesson.sections.map((s, i) => (
@@ -473,6 +490,12 @@ export default function LessonViewerPage() {
                 </section>
               ))}
             </div>
+
+            {/* Lucy's outro (S2-7): on completion, up to three explained choices —
+                challenge / next lesson / weak-skill review. Never forces one. */}
+            {!focusMode && lessonCompleted && (
+              <LucyLessonOutro ctx={lucyCtx} lessonId={lessonId} nextLesson={nextChapter} />
+            )}
 
             {/* Practice — opens the focused full-screen workspace (quiz + Monaco + AI grader) */}
             {!focusMode && (
