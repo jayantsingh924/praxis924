@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+> Praxis924 is no longer a course platform with AI features. It is an AI Mentor Platform
+> where curriculum, evidence, a governed skill graph, Mentor OS, and Lucy work together to
+> understand each learner and guide deliberate practice.
+
 ### Added
+- **Lucy owns the entry journey** (Lucy Everywhere Sprint 1, governed by the new
+  ADR 0023 Presence Constitution). A skippable Lucy welcome introduces the mentor honestly
+  ("I don't know you yet — that changes the moment you start"); the onboarding wizard is
+  re-presented as a scripted Lucy conversation (same steps, same data, zero LLM calls),
+  with a deterministic acknowledgment for every selection; and the first dashboard visit
+  carries her starting frame, separating what she knows (the curriculum) from what she
+  doesn't (the learner) — the prime directive in copy form: *Lucy never invents guidance;
+  she only presents what Mentor OS already knows.* Onboarding's PATCH contract is frozen
+  by a browser test; the entry journey is walkthrough-verified on desktop and 375px.
 - **Topic Practice — Practice Engine V2's first learner surface** (`add-topic-practice`).
   Skill-first practice discovery at `/practice`: every canonical skill with eligible
   challenges (published lesson + generated problem, non-negotiable), annotated with the

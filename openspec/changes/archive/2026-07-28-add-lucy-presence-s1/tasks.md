@@ -27,5 +27,5 @@
 
 ## 5. Close-out
 
-- [ ] 5.1 validate --strict · PR · CI · owner merge call · archive after deploy
-- [ ] 5.2 plan/CHANGELOG close-out; Sprint 2 OpenSpec follows the same pattern
+- [x] 5.1 validate --strict · PR · CI · owner merge call · archive after deploy
+- [x] 5.2 plan/CHANGELOG close-out; Sprint 2 OpenSpec follows the same pattern

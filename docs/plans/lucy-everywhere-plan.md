@@ -23,6 +23,10 @@ must think *"Lucy meri mentor hai; main uske saath padh raha hoon."*
 
 ## Sprint map — every item → its existing primitive
 
+> **Progress:** Sprint 0 ✅ (ADR 0023 ACCEPTED) · **Sprint 1 ✅ SHIPPED 2026-07-28**
+> (PR #32, archived `2026-07-28-add-lucy-presence-s1`; browser-verified both viewports;
+> PATCH contract frozen by test) · Sprint 2 next.
+
 ### Sprint 1 — Complete Lucy Presence
 | Item | Composes from | New? |
 |---|---|---|
