@@ -18,7 +18,7 @@ import { Sparkles, ArrowRight, Target, RotateCw, Compass, ChevronRight, BookOpen
 
 import { useMentorPresence } from "../services/use-mentor-presence"
 import { useAuthStore } from "../store/use-auth-store"
-import { LUCY_STARTING_FRAME, prettyTrack } from "../lib/lucy-voice"
+import { LUCY_STARTING_FRAME, lucyDailyGreeting, prettyTrack } from "../lib/lucy-voice"
 
 // The planner's three buckets (planner_service._build_items) → a glanceable icon.
 const KIND_ICON: Record<string, typeof Target> = {
@@ -27,21 +27,50 @@ const KIND_ICON: Record<string, typeof Target> = {
   frontier: Compass,
 }
 
+// D-5 spirit, no new selection logic: the planner's item `kind` decides which of the
+// item's EXISTING attachments is the primary action — practice kinds lead with the
+// challenge (when one is attached), learning kinds lead with the lesson.
+const CHALLENGE_FIRST = new Set(["practice", "varied_practice"])
+
+function primaryPath(it: {
+  kind: string
+  lesson_id: string
+  challenge_id: string
+  challenge_lesson_id: string
+}): string {
+  if (CHALLENGE_FIRST.has(it.kind) && it.challenge_id && it.challenge_lesson_id)
+    return `/practice/${it.challenge_lesson_id}?challenge=${it.challenge_id}`
+  if (it.lesson_id) return `/learn/lessons/${it.lesson_id}`
+  if (it.challenge_id && it.challenge_lesson_id)
+    return `/practice/${it.challenge_lesson_id}?challenge=${it.challenge_id}`
+  return ""
+}
+
 export function LucyPresence({
   surface = "dashboard",
+  hero = false,
   className = "",
 }: {
   surface?: "dashboard" | "learn" | "progress"
+  /** S3-1: the dashboard-hero variant — time-of-day greeting, Lucy leads the page. */
+  hero?: boolean
   className?: string
 }) {
   const router = useRouter()
   const presence = useMentorPresence(surface)
+  const user = useAuthStore((s) => s.user)
 
   // Guests, pre-hydration, or before Lucy has loaded: render nothing. No skeleton
   // (an ambient presence shouldn't flash a loader) and no SSR/first-paint mismatch.
+  // (Client-only data ⇒ the greeting below never SSRs, so reading the clock is safe.)
   if (!presence) return null
 
   const celebrating = presence.lead === "celebration"
+  const firstName = (user?.full_name || "").split(" ")[0] || undefined
+  const greeting =
+    hero && !presence.warming_up
+      ? lucyDailyGreeting(new Date().getHours(), firstName)
+      : presence.greeting_seed
 
   return (
     <section
@@ -74,22 +103,26 @@ export function LucyPresence({
             </span>
           </div>
 
-          <p className="text-sm text-on-surface mt-1">{presence.greeting_seed}</p>
+          <p className={`text-on-surface mt-1 ${hero ? "text-base sm:text-lg font-semibold" : "text-sm"}`}>
+            {greeting}
+          </p>
 
-          {/* Today's focus — a read-only rendering of the daily plan. */}
+          {/* Today's focus — a read-only rendering of the daily plan. The primary link
+              follows the planner's item kind (challenge-first for practice kinds). */}
           {presence.today_focus.length > 0 && (
             <ul className="mt-3 space-y-1.5">
               {presence.today_focus.map((it) => {
                 const Icon = KIND_ICON[it.kind] || Target
+                const path = primaryPath(it)
                 return (
-                  <li key={it.skill_id}>
+                  <li key={it.skill_id} data-testid="lucy-plan-item">
                     <button
                       type="button"
-                      disabled={!it.lesson_id}
-                      onClick={() => it.lesson_id && router.push(`/learn/lessons/${it.lesson_id}`)}
-                      title={it.lesson_id ? `Open ${it.lesson_title}` : undefined}
+                      disabled={!path}
+                      onClick={() => path && router.push(path)}
+                      title={path ? `Open ${it.lesson_title || it.challenge_title}` : undefined}
                       className={`w-full flex items-start gap-2.5 text-sm text-left rounded-lg -mx-1.5 px-1.5 py-1 transition-colors ${
-                        it.lesson_id ? "hover:bg-[#233029]/60 cursor-pointer" : "cursor-default"
+                        path ? "hover:bg-[#233029]/60 cursor-pointer" : "cursor-default"
                       }`}
                     >
                       <Icon className="w-4 h-4 text-primary shrink-0 mt-0.5" />
@@ -103,7 +136,7 @@ export function LucyPresence({
                       <span className="shrink-0 text-xs tabular-nums text-on-surface-variant/70 mt-0.5">
                         {it.est_minutes}m
                       </span>
-                      {it.lesson_id && (
+                      {path && (
                         <ChevronRight className="w-4 h-4 text-on-surface-variant/60 shrink-0 mt-0.5" />
                       )}
                     </button>

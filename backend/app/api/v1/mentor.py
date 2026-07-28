@@ -90,6 +90,58 @@ def lesson_context(
     return practice_service.lesson_context(db, user.id, lesson_id)
 
 
+class NarrativeAdvancedOut(BaseModel):
+    skill_id: str
+    name: str
+    correct_attempts: int
+
+
+class NarrativeNeedsOut(BaseModel):
+    skill_id: str
+    name: str
+    state: str
+    reason_codes: List[str]
+
+
+class NarrativeOut(BaseModel):
+    advanced: List[NarrativeAdvancedOut]
+    needs_evidence: List[NarrativeNeedsOut]
+
+
+class ReadinessOut(BaseModel):
+    technology: str
+    value: float
+    skill_count: int
+
+
+class DigestOut(BaseModel):
+    attempts: int
+    correct: int
+    challenges_passed: int
+    skills_practiced: int
+    active_days: int
+
+
+class MentorHomeOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    narrative: NarrativeOut
+    readiness: ReadinessOut | None = None
+    digest: DigestOut | None = None
+
+
+@router.get("/home", response_model=MentorHomeOut)
+def mentor_home(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The Mentor Dashboard payload (Lucy Everywhere S3): weekly narrative facts, D-4
+    technology readiness, deterministic weekly digest. Read-only composition; the only
+    write is the re-derivable readiness cache row."""
+    from app.services import mentor_home as mh
+    return mh.home(db, user, datetime.now(timezone.utc))
+
+
 @router.get("/presence", response_model=MentorPresenceOut)
 def get_presence(
     surface: str = Query(DASHBOARD),

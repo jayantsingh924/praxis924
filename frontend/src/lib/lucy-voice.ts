@@ -159,6 +159,40 @@ export function verdictNext(passed: boolean, hasNextLesson: boolean): string {
   return "Next: read the notes, adjust, and submit again — evidence comes from the retry."
 }
 
+/* ──────────────────────── Mentor Dashboard (Lucy Everywhere S3) ────────────────────────
+   S3-1 daily-plan home greeting, S3-2 narrative phrasing (measured activity + current
+   standing, NEVER a delta the engine didn't measure), S3-3 readiness basis line, S3-4
+   digest copy. All deterministic (F1/F5). */
+
+/** S3-1 — time-of-day greeting for the plan hero. Hour is the CLIENT's local hour. */
+export function lucyDailyGreeting(hour: number, firstName?: string): string {
+  const who = firstName ? `, ${firstName}` : ""
+  if (hour < 5) return `Late night${who}. Here's today's plan.`
+  if (hour < 12) return `Good morning${who}. Here's today's plan.`
+  if (hour < 17) return `Good afternoon${who}. Here's today's plan.`
+  return `Good evening${who}. Here's today's plan.`
+}
+
+/** S3-2 — a fact about sustained correct evidence this week. Activity, not a trend. */
+export function narrativeAdvanced(name: string, correctAttempts: number): string {
+  return `This week you put real evidence behind ${name} — ${correctAttempts} correct ${
+    correctAttempts === 1 ? "answer" : "answers"
+  }.`
+}
+
+/** S3-2 — the one skill still below the assertion floor. Direction, never guilt. */
+export function narrativeNeeds(name: string): string {
+  return `${name} still needs more evidence — a short practice session will move it.`
+}
+
+export const MENTOR_HOME = {
+  narrativeHeading: "Your week, as I measured it",
+  readinessBasis: (count: number) => `Based on ${count} measured skill${count === 1 ? "" : "s"}.`,
+  readinessTitle: (technology: string) => `${technology} readiness`,
+  digestHeading: "Your week with Lucy",
+  practiceCta: "Practice it now",
+} as const
+
 /** Prettify a technology slug for copy when only the slug is at hand (hot path — no fetch). */
 export function prettyTrack(slug: string): string {
   const KNOWN: Record<string, string> = {
