@@ -111,6 +111,12 @@ learning — is the product.
 > "humne Skill Graph banaya" — but "learners ko aur content nahi chahiye tha; unhe koi
 > chahiye tha jo unhe samjhe." The architecture is the story's *proof*, never its subject.
 
+**Opening line (owner-written, LOCKED — the section builds from here):**
+
+> *"Praxis wasn't born because we wanted to build another learning platform. It was born
+> when we realised that learners don't fail because they lack content — they fail because
+> no system truly understands what they know."*
+
 *Owner's skeleton (to be rewritten in first person, with real incidents):*
 
 > "Maine pehle socha tha ki hume ek aur coding practice platform banana hai. Lekin product

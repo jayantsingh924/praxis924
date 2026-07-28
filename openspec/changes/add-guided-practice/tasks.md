@@ -1,3 +1,10 @@
+> **⏸ PARKED (owner verdict, 2026-07-28): implementation DELAYED until first closed-beta
+> feedback** — "sabse valuable evidence ab code se nahi, users se aayega." Beta learners'
+> real Topic Practice behaviour (clicks, confusion points, recommendation follow/ignore)
+> feeds back into this design before any code. Unpark trigger: explicit owner call after
+> Phase-2 observation (or a strong business reason). The proposal below stays review-ready;
+> do NOT implement on any autonomous pass.
+>
 > **Gate: owner proposal review required — NOTHING here is implemented** (prepared under
 > the 2026-07-28 directive: Track B delivers the proposal only). Binding: Recommendation
 > Policy (D-5/D-6/D-9, R6), design GP-1…GP-5. No planner changes, no schema, no writes,
