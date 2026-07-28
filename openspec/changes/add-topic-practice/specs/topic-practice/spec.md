@@ -53,3 +53,40 @@ established mastery.
 - **WHEN** requests complete
 - **THEN** no learner state, progress, or evidence has been written — practice attempts
   flow only through the existing challenge workspace and its shipped evidence wire
+
+### Requirement: Recommendations explain themselves
+
+Every skill entry SHALL carry deterministic reason codes derived from the learner's
+evidence state, and the interface SHALL be able to answer "why am I seeing this?" from
+those codes alone. The API never ships prose reasons.
+
+#### Scenario: Reason codes accompany every entry
+
+- **GIVEN** a learner viewing the practice surface
+- **WHEN** any skill entry is rendered
+- **THEN** it carries machine-readable reason codes (e.g., no evidence, building evidence,
+  evidence-backed weakness, no challenge evidence, decay review)
+- **AND** the displayed explanation is derived from those codes, not API prose
+
+### Requirement: Responses are reproducible snapshots
+
+Every discovery response SHALL carry the policy version and generation timestamp, such
+that a past response is explainable by replaying the learner's state at that time.
+
+#### Scenario: Debugging yesterday's recommendation
+
+- **GIVEN** a learner reports seeing a different ordering yesterday
+- **WHEN** the team inspects any captured response
+- **THEN** its policy version and timestamp identify exactly which rules produced it
+
+### Requirement: The empty state is discovery
+
+A learner with no evidence SHALL never see a blank practice surface: the full topic
+catalogue renders in exploratory framing with an invitation to start building evidence.
+
+#### Scenario: Brand-new learner opens practice
+
+- **GIVEN** a learner with zero attempts anywhere
+- **WHEN** they open the practice index
+- **THEN** every available topic is visible in exploratory framing
+- **AND** the surface invites exploration ("start building evidence") and claims nothing

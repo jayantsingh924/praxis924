@@ -108,14 +108,10 @@ class StateView:
 
 
 class MasteryRepository:
-    def get_state_view(self, db: Session, user_id: UUID, skill_id: UUID, now: datetime) -> StateView:
-        """Read a learner's skill state and derive its view (effective mastery, certainty,
-        state class) at `now`. No row ⇒ an `unknown`, never-attempted view (D22 spirit)."""
-        row = (
-            db.query(LearnerSkillState)
-            .filter(LearnerSkillState.user_id == user_id, LearnerSkillState.skill_id == skill_id)
-            .first()
-        )
+    def _view_from(self, row, skill_id: UUID, now: datetime) -> StateView:
+        """THE single derivation of a StateView from a state row (or its absence). Every
+        read path — single or bulk — must come through here so decay/assertion math has
+        exactly one home."""
         if row is None:
             return StateView(skill_id, False, ms.P_L0, 0.0, 0.0, 0.0, 1.0, 0, 0, asrt.UNKNOWN)
         delta = _delta_days(row.last_practiced_at, now)
@@ -132,6 +128,28 @@ class MasteryRepository:
             skill_id, True, row.p_known, eff, cert, ftr, r, row.attempts, row.distinct_items,
             assertion.state, assertion.rung, assertion.provisional,
         )
+
+    def get_state_view(self, db: Session, user_id: UUID, skill_id: UUID, now: datetime) -> StateView:
+        """Read a learner's skill state and derive its view (effective mastery, certainty,
+        state class) at `now`. No row ⇒ an `unknown`, never-attempted view (D22 spirit)."""
+        row = (
+            db.query(LearnerSkillState)
+            .filter(LearnerSkillState.user_id == user_id, LearnerSkillState.skill_id == skill_id)
+            .first()
+        )
+        return self._view_from(row, skill_id, now)
+
+    def get_state_views(self, db: Session, user_id: UUID, skill_ids: List[UUID], now: datetime) -> dict:
+        """Bulk read: {skill_id: StateView} for many skills in ONE query (request-path
+        surfaces like practice discovery must not fan out per skill — TP-5). Missing rows
+        derive the same unknown view as get_state_view."""
+        rows = (
+            db.query(LearnerSkillState)
+            .filter(LearnerSkillState.user_id == user_id, LearnerSkillState.skill_id.in_(skill_ids))
+            .all()
+        ) if skill_ids else []
+        by_skill = {r.skill_id: r for r in rows}
+        return {sid: self._view_from(by_skill.get(sid), sid, now) for sid in skill_ids}
 
     def apply_attempt_evidence(
         self, db: Session, *, user_id: UUID, skill_id: UUID, correct: bool, at: datetime,

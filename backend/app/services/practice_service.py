@@ -1,0 +1,149 @@
+# Praxis924 — Topic Practice discovery (Practice Engine V2, slice 1). Read-only.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+"""Skill-first practice discovery under the RATIFIED Recommendation Policy
+(`docs/plans/recommendation-policy-draft.md`) — this module composes shipped primitives
+and adds NO new intelligence:
+
+  * eligibility  = the D6 gates, in SQL (published lesson AND generated problem);
+  * ordering     = ratified S4 (unsolved-first → difficulty → deterministic tie), TP-3;
+  * annotation   = StateView (bulk, one query — TP-5) + deterministic reason codes (TP-7);
+  * snapshot     = policy_version + generated_at on every response (TP-8);
+  * framing      = NOT here — the API ships facts, the frontend owns copy (TP-4).
+
+Read-only by construction: no session.commit anywhere; writes stay in the challenge
+workspace's shipped evidence wire. Conservatism (R6): ambiguity in any gate resolves to
+omission, never a guess.
+"""
+from datetime import datetime, timezone
+from typing import Optional
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.core.exceptions import ResourceNotFoundError
+from app.models.skill import SkillNode
+from app.repositories.challenge_repository import challenge_repository
+from app.repositories.mastery_repository import StateView, mastery_repository
+from app.services import assertion_service as asrt
+
+# TP-8: the ratified policy identity stamped on every response. Bump ONLY when the
+# ratified Recommendation Policy document changes in a way that alters output.
+POLICY_VERSION = "recommendation-policy-v1"
+
+# TP-7 reason-code vocabulary (additive-only; schema-freeze-tested).
+NO_EVIDENCE = "NO_EVIDENCE"
+BUILDING_EVIDENCE = "BUILDING_EVIDENCE"
+WEAK_SKILL = "WEAK_SKILL"
+NO_CHALLENGE_EVIDENCE = "NO_CHALLENGE_EVIDENCE"
+DECAY_REVIEW = "DECAY_REVIEW"
+ON_TRACK = "ON_TRACK"
+
+_DECAY_P_KNOWN = 0.6       # mirrors diagnosis_service's decay rule inputs
+_DECAY_RETRIEVABILITY = 0.7
+
+_DIFFICULTY_RANK = {"Easy": 0, "Medium": 1, "Hard": 2}
+
+
+def reason_codes(view: StateView) -> list[str]:
+    """Deterministic TP-7 derivation from an already-computed StateView — pure, ordered,
+    no queries. Codes are facts; sentences live in the frontend framing module."""
+    if not view.exists or view.attempts == 0:
+        return [NO_EVIDENCE]
+    codes: list[str] = []
+    if view.rung == asrt.SILENT:
+        codes.append(BUILDING_EVIDENCE)
+    elif view.state == asrt.WEAK:
+        codes.append(WEAK_SKILL)
+    if view.p_known >= _DECAY_P_KNOWN and view.retrievability < _DECAY_RETRIEVABILITY:
+        codes.append(DECAY_REVIEW)
+    if view.provisional and view.rung != asrt.SILENT:
+        codes.append(NO_CHALLENGE_EVIDENCE)
+    return codes or [ON_TRACK]
+
+
+def _skill_entry(sk: SkillNode, view: StateView, eligible: int, solved: int) -> dict:
+    return {
+        "skill_id": str(sk.id),
+        "slug": sk.slug,
+        "name": sk.name,
+        "description": sk.description or "",
+        "state": view.state,
+        "rung": view.rung,
+        "provisional": view.provisional,
+        "attempts": view.attempts,
+        "eligible_challenges": eligible,
+        "solved_challenges": solved,
+        "reason_codes": reason_codes(view),
+    }
+
+
+def skills_index(db: Session, user_id: UUID) -> dict:
+    """TP-1/TP-2: every CANONICAL skill with ≥1 eligible challenge, annotated for the
+    caller. Query budget: eligible counts (1) + solved counts (1) + skill rows (1) +
+    bulk state views (1)."""
+    now = datetime.now(timezone.utc)
+    eligible = challenge_repository.eligible_counts_by_skill(db)
+    if not eligible:
+        return {"policy_version": POLICY_VERSION, "generated_at": now, "skills": []}
+    solved = challenge_repository.solved_counts_by_skill(db, user_id)
+    skills = (
+        db.query(SkillNode)
+        .filter(SkillNode.id.in_(eligible.keys()), SkillNode.framework_id.is_(None))
+        .order_by(SkillNode.order_index, SkillNode.slug)
+        .all()
+    )
+    views = mastery_repository.get_state_views(db, user_id, [s.id for s in skills], now)
+    return {
+        "policy_version": POLICY_VERSION,
+        "generated_at": now,
+        "skills": [
+            _skill_entry(sk, views[sk.id], eligible.get(sk.id, 0), solved.get(sk.id, 0))
+            for sk in skills
+        ],
+    }
+
+
+def topic_detail(db: Session, user_id: UUID, skill_id: UUID) -> dict:
+    """The skill's eligible challenges in ratified S4 order, caller-annotated."""
+    now = datetime.now(timezone.utc)
+    sk: Optional[SkillNode] = (
+        db.query(SkillNode)
+        .filter(SkillNode.id == skill_id, SkillNode.framework_id.is_(None))
+        .first()
+    )
+    if sk is None:
+        raise ResourceNotFoundError("Practice topic not found")
+
+    rows = challenge_repository.eligible_for_skill(db, skill_id)
+    stats = challenge_repository.stats_for_user_by_challenges(db, user_id, [c.id for c, _, _ in rows])
+
+    entries = []
+    for challenge, lesson_id, lesson_title in rows:
+        st = stats.get(challenge.id, {"attempts": 0, "solved": False})
+        entries.append({
+            "challenge_id": str(challenge.id),
+            "title": challenge.title,
+            "difficulty": challenge.difficulty,
+            "lesson_id": str(lesson_id),
+            "lesson_title": lesson_title,
+            "solved": st["solved"],
+            "attempts": st["attempts"],
+            # internal S4 sort fields (stripped below)
+            "_key": (
+                1 if st["solved"] else 0,
+                _DIFFICULTY_RANK.get(challenge.difficulty, 1),
+                str(lesson_id), challenge.order_index, str(challenge.id),
+            ),
+        })
+    entries.sort(key=lambda e: e["_key"])   # TP-3: pure, stable, identical on re-request
+    for e in entries:
+        e.pop("_key", None)
+
+    view = mastery_repository.get_state_view(db, user_id, sk.id, now)
+    solved_count = sum(1 for e in entries if e["solved"])
+    return {
+        "policy_version": POLICY_VERSION,
+        "generated_at": now,
+        "skill": _skill_entry(sk, view, len(entries), solved_count),
+        "challenges": entries,
+    }

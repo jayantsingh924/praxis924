@@ -46,6 +46,40 @@ skill's eligible challenges (joined to lesson id/title), one for the caller's at
 over those challenge ids (new `challenge_repository.stats_for_user_by_challenges`). No
 per-row queries; presence-endpoint discipline applies.
 
+### TP-7 — Explainability via reason codes (owner enhancement E1, required)
+
+Every skill entry carries deterministic `reason_codes` — machine facts, mapped to
+sentences ONLY in the frontend framing module (TP-4 extended). Code set, derived from the
+already-annotated StateView (no extra queries, no diagnosis run on this surface):
+
+| code | derived when |
+|---|---|
+| `NO_EVIDENCE` | no state row / zero attempts |
+| `BUILDING_EVIDENCE` | attempts > 0 but rung < soft (below assertion floor) |
+| `WEAK_SKILL` | state == weak AND rung ≥ soft (evidence-backed weakness) |
+| `NO_CHALLENGE_EVIDENCE` | provisional == True (MCQ-only — nudge toward code) |
+| `DECAY_REVIEW` | p_known ≥ 0.6 AND retrievability < 0.7 (mirror of the diagnosis decay rule) |
+| `ON_TRACK` | none of the above |
+
+Codes are additive-only vocabulary (schema-freeze test covers them). The UI's "Why am I
+seeing this?" renders from codes + counts — never free text from the API.
+
+### TP-8 — Recommendation snapshot metadata (owner enhancement E2)
+
+Both responses carry `policy_version` (the ratified policy identity,
+`recommendation-policy-v1`), `generated_at` (UTC), and the response is derivable from
+those + the learner's stream — so "kal kuch aur recommend hua tha" is reproducible by
+replaying state at that time. No new persistence: discovery is a stateless read; durable
+per-item tracking already exists on plan items (`recommendation_id`, D35).
+
+### TP-9 — Empty state is discovery, never blankness (owner enhancement E3)
+
+A zero-evidence learner sees the full topic catalogue with every card in exploratory
+framing under a header of the form "Explore these topics to start building evidence" —
+no claims, full discoverability (Conservatism applies to claims, not visibility). The
+index API is learner-independent in its *content* (TP-1), so this is a framing rule, not
+a data rule; the spec pins it so the UI can never regress to an empty screen.
+
 ### TP-6 — Routing: `/practice` index + `/practice/topics/[skillId]`, workspace untouched
 
 Next.js resolves the static `topics` segment before the dynamic `[lessonId]`, so the

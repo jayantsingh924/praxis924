@@ -60,6 +60,17 @@ export default function PracticePage() {
   const selectedIdRef = useRef<string | null>(null)
 
   const [tab, setTab] = useState<Tab>("quiz")
+  // Topic Practice deep-link: /practice/{lessonId}?challenge={id} lands on the Challenge
+  // tab with that question preselected (read once from location — no useSearchParams, so
+  // no Suspense requirement). One-shot: cleared after the first successful open.
+  const preselectRef = useRef<string | null>(null)
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("challenge")
+    if (id) {
+      preselectRef.current = id
+      setTab("challenge")
+    }
+  }, [])
   const [challengeTab, setChallengeTab] = useState<"description" | "solution">("description")
   const [bottomTab, setBottomTab] = useState<BottomTab>("output")
   const [bottomOpen, setBottomOpen] = useState(true)
@@ -149,6 +160,16 @@ export default function PracticePage() {
     fetchQuestions()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, lessonId])
+
+  // Complete the deep-link: once the question list is in, open the preselected one.
+  // Unknown id (stale link after regeneration) degrades to the normal list — never an error.
+  useEffect(() => {
+    if (!preselectRef.current || !questions) return
+    const q = questions.find((x) => x.id === preselectRef.current)
+    preselectRef.current = null
+    if (q) openQuestion(q)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [questions])
 
   // Pick a question from the list → load (server generates + persists on first open).
   const openQuestion = (q: ChallengeSummary) => {
