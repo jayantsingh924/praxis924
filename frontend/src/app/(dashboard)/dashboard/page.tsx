@@ -47,6 +47,7 @@ import { timeAgo } from "../../../components/chat-avatar"
 import { InstallPromptBanner } from "../../../components/install-prompt-banner"
 import { LucyPresence } from "../../../components/lucy-presence"
 import { LucyMentorHome } from "../../../components/lucy-mentor-home"
+import { LucyTimeline } from "../../../components/lucy-timeline"
 
 // Skeleton counts must match these, or the page reflows as it settles.
 const TECH_PREVIEW = 4
@@ -225,6 +226,9 @@ export default function DashboardPage() {
       {/* S3-2/3/4: the week narrated from evidence, technology readiness (D-4), and
           the deterministic weekly digest. Each card is honestly absent without data. */}
       <LucyMentorHome />
+
+      {/* S4-1: a recent slice of the mentor timeline (full history lives on /progress). */}
+      <LucyTimeline recent={3} />
 
       {/* Primary action — the one thing this page wants you to do */}
       <section

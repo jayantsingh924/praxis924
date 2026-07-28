@@ -16,11 +16,11 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.user import User
-from app.services.mentor_delivery import mentor_delivery, DASHBOARD, LEARN, PROGRESS
+from app.services.mentor_delivery import mentor_delivery, DASHBOARD, LEARN, PROGRESS, PRACTICE
 
 router = APIRouter()
 
-_SURFACES = {DASHBOARD, LEARN, PROGRESS}
+_SURFACES = {DASHBOARD, LEARN, PROGRESS, PRACTICE}
 
 
 class PresenceItemOut(BaseModel):
@@ -36,6 +36,8 @@ class PresenceItemOut(BaseModel):
     challenge_id: str = ""
     challenge_title: str = ""
     challenge_lesson_id: str = ""
+    # S4-2 (additive): this item's skill already moved into a progressed state.
+    progressed: bool = False
 
 
 class ContinuityNoteOut(BaseModel):
@@ -128,6 +130,36 @@ class MentorHomeOut(BaseModel):
     narrative: NarrativeOut
     readiness: ReadinessOut | None = None
     digest: DigestOut | None = None
+
+
+class TimelineEntryOut(BaseModel):
+    kind: str
+    occurred_at: datetime
+    title_seed: str
+    skill_id: str = ""
+    lesson_id: str = ""
+
+
+class MentorTimelineOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    entries: List[TimelineEntryOut]
+
+
+@router.get("/timeline", response_model=MentorTimelineOut)
+def mentor_timeline(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The mentor relationship's visible history (Lucy Everywhere S4) — read-only
+    composition over recorded events, first-time challenge solves, and readiness
+    updates. Grouping is a presentation concern; the API is the pure record."""
+    now = datetime.now(timezone.utc)
+    entries = mentor_delivery.get_timeline(db, user.id, now)
+    return MentorTimelineOut(
+        policy_version="mentor-timeline-v1", generated_at=now,
+        entries=[TimelineEntryOut(**vars(e)) for e in entries],
+    )
 
 
 @router.get("/home", response_model=MentorHomeOut)

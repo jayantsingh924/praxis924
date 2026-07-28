@@ -16,19 +16,22 @@ from datetime import datetime, timedelta
 from typing import List
 from uuid import UUID
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.challenge import LessonChallenge
+from app.models.challenge import LessonChallenge, ChallengeAttempt
 from app.models.learner_daily_plan import LearnerDailyPlan
-from app.models.content import ContentItem, ContentStatus
-from app.models.skill import ContentItemSkill
+from app.models.learner_readiness import LearnerReadiness
+from app.models.content import ContentItem, ContentStatus, Technology
+from app.models.skill import ContentItemSkill, SkillNode
 from app.repositories.mastery_repository import mastery_repository
 from app.services.planner_service import planner_service
 from app.services import mentor_events
 from app.services import assertion_service as asrt
 
-DASHBOARD, LEARN, PROGRESS = "dashboard", "learn", "progress"
+DASHBOARD, LEARN, PROGRESS, PRACTICE = "dashboard", "learn", "progress", "practice"
 _PROGRESSED = (asrt.DEVELOPING, asrt.STRONG)
+TIMELINE_CAP = 30
 
 
 @dataclass
@@ -38,6 +41,9 @@ class PresenceItem:
     kind: str
     reason: str
     est_minutes: int
+    # S4-2 (additive): whether this item's skill has already moved into a progressed
+    # state today — the same state-view check continuity applies to yesterday's plan.
+    progressed: bool = False
     lesson_id: str = ""      # a lesson that teaches this skill — the "act on it" link (may be "")
     lesson_title: str = ""
     # A practice challenge for this skill — "Recommended today" can point at practice, not
@@ -46,6 +52,18 @@ class PresenceItem:
     challenge_id: str = ""
     challenge_title: str = ""
     challenge_lesson_id: str = ""   # the lesson the challenge belongs to (the practice route needs it)
+
+
+@dataclass
+class TimelineEntry:
+    """One recorded moment of the mentor relationship (S4-1). `title_seed` is composed
+    server-side so every consumer narrates history identically; the frontend only groups
+    by time. Only RECORDED facts ever become entries — nothing is invented (Article V)."""
+    kind: str          # 'lesson_completed' | 'mastery_milestone' | 'challenge_solved' | 'readiness_updated'
+    occurred_at: datetime
+    title_seed: str
+    skill_id: str = ""
+    lesson_id: str = ""
 
 
 @dataclass
@@ -68,7 +86,110 @@ class MentorPresence:
     continuity: List[ContinuityNote] = field(default_factory=list)   # the "we've been here before" thread
 
 
+# S4-3: the same plan, framed for the screen it appears on. Deterministic copy only —
+# the plan itself never varies by surface. `{skill}` is the first plan item's name.
+_SURFACE_SEEDS = {
+    DASHBOARD: "Here's what will help you most today.",
+    LEARN: "Your plan points at {skill} — pick it up when ready.",
+    PRACTICE: "Evidence time — {skill} is today's best target.",
+    PROGRESS: "Here's what your evidence says — the story, not just numbers.",
+}
+
+
 class MentorDelivery:
+    def get_timeline(self, db: Session, user_id: UUID, now: datetime) -> List[TimelineEntry]:
+        """S4-1: the mentor relationship's visible history — composed ONLY from records
+        that already exist. Merged newest-first, capped. A deleted referent degrades to
+        generic copy: an event is history and must never break (the event model has no
+        FKs on skill/lesson for exactly this reason)."""
+        entries: List[TimelineEntry] = []
+
+        # Recorded contextual events with real producers. DAILY_PLAN_GENERATED is
+        # deliberately excluded — plan generation is Lucy's own act, not learner progress.
+        events = (
+            db.query(mentor_events.LearnerEvent)
+            .filter(
+                mentor_events.LearnerEvent.user_id == user_id,
+                mentor_events.LearnerEvent.event_type.in_(
+                    [mentor_events.LESSON_COMPLETED, mentor_events.MASTERY_MILESTONE]
+                ),
+            )
+            .order_by(mentor_events.LearnerEvent.occurred_at.desc())
+            .limit(TIMELINE_CAP)
+            .all()
+        )
+        lesson_ids = {e.lesson_id for e in events if e.lesson_id}
+        skill_ids = {e.skill_id for e in events if e.skill_id}
+        lesson_titles = dict(
+            db.query(ContentItem.id, ContentItem.title).filter(ContentItem.id.in_(lesson_ids)).all()
+        ) if lesson_ids else {}
+        skill_names = dict(
+            db.query(SkillNode.id, SkillNode.name).filter(SkillNode.id.in_(skill_ids)).all()
+        ) if skill_ids else {}
+        for e in events:
+            if e.event_type == mentor_events.LESSON_COMPLETED:
+                title = lesson_titles.get(e.lesson_id)
+                entries.append(TimelineEntry(
+                    kind="lesson_completed", occurred_at=e.occurred_at,
+                    title_seed=f"Completed “{title}”" if title else "Completed a lesson",
+                    lesson_id=str(e.lesson_id or ""),
+                ))
+            else:
+                name = skill_names.get(e.skill_id)
+                entries.append(TimelineEntry(
+                    kind="mastery_milestone", occurred_at=e.occurred_at,
+                    title_seed=(
+                        f"Reached a mastery milestone in {name}" if name
+                        else "Reached a mastery milestone"
+                    ),
+                    skill_id=str(e.skill_id or ""),
+                ))
+
+        # First-time challenge solves (a re-solve is practice, not a new milestone).
+        solves = (
+            db.query(
+                ChallengeAttempt.challenge_id,
+                func.min(ChallengeAttempt.created_at).label("first_at"),
+            )
+            .filter(
+                ChallengeAttempt.user_id == user_id,
+                ChallengeAttempt.is_submit.is_(True),
+                ChallengeAttempt.passed.is_(True),
+            )
+            .group_by(ChallengeAttempt.challenge_id)
+            .order_by(func.min(ChallengeAttempt.created_at).desc())
+            .limit(TIMELINE_CAP)
+            .all()
+        )
+        ch_titles = dict(
+            db.query(LessonChallenge.id, LessonChallenge.title)
+            .filter(LessonChallenge.id.in_([c for c, _ in solves]))
+            .all()
+        ) if solves else {}
+        for challenge_id, first_at in solves:
+            title = ch_titles.get(challenge_id)
+            entries.append(TimelineEntry(
+                kind="challenge_solved", occurred_at=first_at,
+                title_seed=f"Solved “{title}” in code" if title else "Solved a coding challenge",
+            ))
+
+        # Readiness updates (S3's cache rows — each update was a real rung transition).
+        readiness = (
+            db.query(LearnerReadiness, Technology.name)
+            .join(Technology, Technology.id == LearnerReadiness.technology_id)
+            .filter(LearnerReadiness.user_id == user_id)
+            .all()
+        )
+        for row, tech_name in readiness:
+            if row.updated_at is not None:
+                entries.append(TimelineEntry(
+                    kind="readiness_updated", occurred_at=row.updated_at,
+                    title_seed=f"Lucy updated your {tech_name} readiness",
+                ))
+
+        entries.sort(key=lambda e: e.occurred_at, reverse=True)
+        return entries[:TIMELINE_CAP]
+
     def get_continuity(self, db: Session, user_id: UUID, now: datetime) -> List[ContinuityNote]:
         """Narrate the evolving story from Mentor OS's longitudinal record — NOT a Lucy store."""
         notes: List[ContinuityNote] = []
@@ -188,12 +309,22 @@ class MentorDelivery:
         ]
         self._attach_lessons(db, focus)
         self._attach_challenges(db, focus)
+        # S4-2 (additive): mark items whose skill already sits in a progressed state —
+        # the same check continuity applies to yesterday's plan, in one bulk read.
+        views = mastery_repository.get_state_views(
+            db, user_id, [UUID(i.skill_id) for i in focus], now,
+        )
+        for i in focus:
+            i.progressed = views[UUID(i.skill_id)].state in _PROGRESSED
+        # S4-3: the same plan, framed for this surface (copy only — items identical).
+        seed_template = _SURFACE_SEEDS.get(surface, _SURFACE_SEEDS[DASHBOARD])
+        greeting = seed_template.format(skill=focus[0].skill_name or "your next skill")
         # The one facet Lucy leads with — a delivery decision (what to present), chosen
         # deterministically from Mentor OS state/events. A fresh milestone → celebrate; else focus.
         lead = "celebration" if any(c.kind == "milestone" for c in continuity) else "focus"
         return MentorPresence(
             surface=surface, lead=lead, warming_up=False,
-            greeting_seed="Here's what will help you most today.",
+            greeting_seed=greeting,
             today_focus=focus,
             est_minutes=plan.est_minutes,
             encouragement=f"A focused {plan.est_minutes} minutes moves you forward.",

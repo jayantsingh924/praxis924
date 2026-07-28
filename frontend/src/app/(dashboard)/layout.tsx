@@ -30,6 +30,7 @@ import { MessagesNavBadge, useUnreadCount } from "../../components/messages-nav-
 import { ProfileSidePanel } from "../../components/profile-side-panel"
 import { ChatDock } from "../../components/chat-dock"
 import { LucyLauncher } from "../../components/lucy-launcher"
+import { LucyNavBadge } from "../../components/lucy-compact-card"
 import { PaywallModal } from "../../components/paywall-modal"
 import { TrialBadge } from "../../components/trial-badge"
 
@@ -42,7 +43,9 @@ const HEARTBEAT_INTERVAL_MS = 30_000
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
-  { label: "Lucy AI Teacher", href: "/chat", icon: Sparkles },
+  // S4-4: Lucy is the mentor anchor, not a feature label — her name, her mark, and a
+  // live today-count badge (rendered in the map below via LucyNavBadge).
+  { label: "Lucy", href: "/chat", icon: Sparkles },
   { label: "Messages", href: "/messages", icon: MessageCircle },
   { label: "Roadmap", href: "/roadmap", icon: Map },
 ]
@@ -211,6 +214,7 @@ export default function DashboardLayout({
               >
                 <Icon className="w-5 h-5 shrink-0" />
                 {!collapsed && <span className="font-body-base whitespace-nowrap">{item.label}</span>}
+                {!collapsed && item.href === "/chat" && <LucyNavBadge />}
               </Link>
             )
           })}

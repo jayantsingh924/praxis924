@@ -13,6 +13,7 @@ import { learnerService, ResumeState } from "../../../services/learner-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
+import { LucyCompactCard } from "../../../components/lucy-compact-card"
 
 export default function LearnHomePage() {
   const router = useRouter()
@@ -49,6 +50,10 @@ export default function LearnHomePage() {
 
   return (
     <div className="space-y-6">
+      {/* S4-2: the mentor's thread follows the learner here (compact — the lesson
+          viewer itself carries the richer S2 surface). */}
+      <LucyCompactCard surface="learn" />
+
       {/* Guest banner */}
       {mounted && !user && (
         <div className="flex items-center justify-between gap-4 rounded-xl bg-primary/8 border border-primary/20 px-5 py-4">
