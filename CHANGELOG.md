@@ -12,6 +12,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > understand each learner and guide deliberate practice.
 
 ### Added
+- **Lucy frames the learning loop** (Lucy Everywhere Sprint 2, `add-lucy-presence-s2`).
+  The core loop — lesson, completion, verdict — now carries the mentor's deterministic
+  frame. A lesson opens with a past → current → next arc: what the learner finished
+  before (honestly softened when they didn't), what today's skills mean for *their*
+  evidence (new-ground / fading / needs-work / building tiers, and plain honesty when a
+  lesson isn't wired to skills yet), and the next milestone. Completion earns up to three
+  explained choices — the lesson's challenge ("the strongest evidence you can give me"),
+  the next lesson, and a weak-skill review only when reason codes earn it — none forced,
+  none padded. A challenge verdict follows What happened → Why it matters → What next:
+  the judge's card untouched, then what the result means for evidence (nothing moves on
+  a miss; no guilt), then one composed action. Powered by read-only
+  `GET /mentor/lesson-context/{lesson_id}` (taught skills → state views → reason codes +
+  first eligible challenge); Lucy is silent-absent on any failure. Browser-verified both
+  viewports with the grade route mocked and service workers blocked — the judge is
+  provably never re-invoked from tests (Article III). Drive-by: fixed a pre-existing
+  hydration mismatch on the practice workspace (auth read pre-mount) and gave the mobile
+  Submit button its accessible name.
 - **Lucy owns the entry journey** (Lucy Everywhere Sprint 1, governed by the new
   ADR 0023 Presence Constitution). A skippable Lucy welcome introduces the mentor honestly
   ("I don't know you yet — that changes the moment you start"); the onboarding wizard is

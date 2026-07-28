@@ -23,5 +23,5 @@
 
 ## 4. Close-out
 
-- [ ] 4.1 validate --strict · PR · CI · owner merge call · archive after deploy
-- [ ] 4.2 plan/CHANGELOG close-out; Sprint 3 OpenSpec next
+- [x] 4.1 validate --strict · PR #33 · CI green · merged 8e52e4b · archived after deploy
+- [x] 4.2 plan/CHANGELOG close-out; Sprint 3 OpenSpec next

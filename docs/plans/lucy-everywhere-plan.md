@@ -25,7 +25,12 @@ must think *"Lucy meri mentor hai; main uske saath padh raha hoon."*
 
 > **Progress:** Sprint 0 ✅ (ADR 0023 ACCEPTED) · **Sprint 1 ✅ SHIPPED 2026-07-28**
 > (PR #32, archived `2026-07-28-add-lucy-presence-s1`; browser-verified both viewports;
-> PATCH contract frozen by test) · Sprint 2 next.
+> PATCH contract frozen by test) · **Sprint 2 ✅ SHIPPED 2026-07-28** (PR #33, archived
+> `2026-07-28-add-lucy-presence-s2`; lesson intro past→current→next arc, outro with up to
+> three explained choices, verdict What→Why→Next over the untouched judge card;
+> `GET /mentor/lesson-context` read-only; e2e 2/2 both viewports with the grade route
+> mocked + SWs blocked — judge provably never called; drive-by fix: workspace hydration
+> mismatch) · Sprint 3 next.
 
 ### Sprint 1 — Complete Lucy Presence
 | Item | Composes from | New? |
