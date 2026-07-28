@@ -40,7 +40,7 @@ must think *"Lucy meri mentor hai; main uske saath padh raha hoon."*
 > timeline over recorded facts only (`GET /mentor/timeline`), persistent compact mentor
 > card on learn/practice/progress with additive `progressed`, surface-shaped presence
 > seeds + `practice` surface, Lucy-first nav anchor with live badge; e2e 4/4 both
-> viewports, nothing fabricated for fresh learners) · Sprint 5 (launch QA) next.
+> viewports, nothing fabricated for fresh learners) · **Sprint 5 ✅ SHIPPED 2026-07-28** (PR #36, archived `2026-07-28-add-launch-readiness-s5`; launch-readiness sweep green — empty-state honesty, 320px floor, keyboard journey; 0 critical findings; ACCEPTED for closed beta; one owner-gated gate open: production backup scheduling). **PROGRAM COMPLETE.**
 
 ### Sprint 1 — Complete Lucy Presence
 | Item | Composes from | New? |

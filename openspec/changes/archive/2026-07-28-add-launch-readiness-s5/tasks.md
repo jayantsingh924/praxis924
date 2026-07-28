@@ -28,5 +28,5 @@
 
 ## 5. Close-out
 
-- [ ] 5.1 validate --strict · PR · CI · merge · deploy · archive
-- [ ] 5.2 plan/CHANGELOG close-out; Chapter 2 ("Launch the Mentor") closes; next chapter = closed beta + real learners
+- [x] 5.1 validate --strict · PR #36 · CI green · merged 9bc0cf5 · archived
+- [x] 5.2 plan/CHANGELOG close-out; Chapter 2 closes pending the owner-gated backup window
