@@ -12,6 +12,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > understand each learner and guide deliberate practice.
 
 ### Added
+- **The dashboard is now a Mentor Dashboard** (Lucy Everywhere Sprint 3,
+  `add-lucy-presence-s3`). Login opens on Lucy, not statistics: a time-of-day greeting
+  ("Good morning. Here's today's plan.") over the full daily plan, each item deep-linked
+  to its challenge or lesson by the planner's own prescription — judged by the sprint's
+  Dashboard Test: *looking only at the dashboard, the learner instantly knows what to do
+  today*. Below it, the week narrated from measured evidence ("you put real evidence
+  behind X — 4 correct answers"; "Y still needs more evidence", linked to its practice
+  page) — activity and standing only, never a trend the engine didn't measure, and a
+  silent week produces silence, not guilt. A technology-readiness card ships the ratified
+  D-4 formula (rung weight × retrievability, provisional capped at firm), stable between
+  rung transitions via a fingerprint cache so the number never jitters, honestly absent
+  below three measured skills — and no overall readiness number exists anywhere. A
+  deterministic weekly digest (pure counts, absent at zero, no push) closes the loop.
+  All read-only (`GET /mentor/home`), zero LLM calls; browser-verified on desktop and
+  375px with real API-seeded evidence, nothing mocked.
 - **Lucy frames the learning loop** (Lucy Everywhere Sprint 2, `add-lucy-presence-s2`).
   The core loop — lesson, completion, verdict — now carries the mentor's deterministic
   frame. A lesson opens with a past → current → next arc: what the learner finished

@@ -30,7 +30,12 @@ must think *"Lucy meri mentor hai; main uske saath padh raha hoon."*
 > three explained choices, verdict What→Why→Next over the untouched judge card;
 > `GET /mentor/lesson-context` read-only; e2e 2/2 both viewports with the grade route
 > mocked + SWs blocked — judge provably never called; drive-by fix: workspace hydration
-> mismatch) · Sprint 3 next.
+> mismatch) · **Sprint 3 ✅ SHIPPED 2026-07-28** (PR #34, archived
+> `2026-07-28-add-lucy-presence-s3`; the Mentor Dashboard — daily-plan hero with
+> time-aware greeting + kind-routed action links, weekly narrative (facts, never deltas),
+> ratified-D-4 technology readiness with rung-fingerprint stability + 3-skill honesty
+> floor, deterministic weekly digest; `GET /mentor/home`; e2e 4/4 both viewports with the
+> owner's Dashboard Test as the spec's shape) · Sprint 4 next.
 
 ### Sprint 1 — Complete Lucy Presence
 | Item | Composes from | New? |

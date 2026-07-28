@@ -23,9 +23,9 @@
 
 - [x] 3.1 Backend suite + `next build` green
 - [x] 3.2 e2e `lucy-dashboard.spec.ts`: fresh learner ⇒ warming-up + no fabricated numbers; evidence-seeded learner ⇒ greeting + plan + narrative visible dashboard-only; desktop + 375px; overflow + runtime guards; SWs blocked (4/4 passed)
-- [ ] 3.3 Dashboard Test + Removal Test + Presence Test answers per surface in the PR
+- [x] 3.3 Dashboard Test + Removal Test + Presence Test answers per surface in the PR (#34)
 
 ## 4. Close-out
 
-- [ ] 4.1 validate --strict · PR · CI · merge · deploy · archive
-- [ ] 4.2 plan/CHANGELOG close-out; Sprint 4 next
+- [x] 4.1 validate --strict · PR #34 · CI green · merged 6e57669 · archived after deploy
+- [x] 4.2 plan/CHANGELOG close-out; Sprint 4 next
