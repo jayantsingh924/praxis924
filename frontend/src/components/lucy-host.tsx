@@ -50,8 +50,15 @@ export function LucyHost() {
   const focus = presence.today_focus
 
   // The MENTOR STATE this surface is in — never an expression (presence map §0).
-  // Warming up = she is still meeting this learner (greeting); a plan = daily_plan.
-  const expression = expressionFor(presence.warming_up ? "greeting" : "daily_plan")
+  // Warming up = she is still meeting this learner (greeting); Mentor OS leading with
+  // a celebration = a mastery milestone it computed FROM EVIDENCE (so §2.3's
+  // demonstrated-capability-change condition held server-side); otherwise daily_plan.
+  const state = presence.warming_up
+    ? "greeting"
+    : presence.lead === "celebration"
+      ? "milestone"
+      : "daily_plan"
+  const expression = expressionFor(state)
 
   return (
     <section className="pt-4 pb-2 sm:pt-8">

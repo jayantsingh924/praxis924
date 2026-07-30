@@ -11,8 +11,9 @@
 "use client"
 
 import Link from "next/link"
-import { Sparkles, ArrowRight } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 
+import { LucyMark } from "./lucy-mark"
 import { useMentorPresence } from "../services/use-mentor-presence"
 import { useAuthStore } from "../store/use-auth-store"
 import { LUCY_COMPACT, prettyTrack } from "../lib/lucy-voice"
@@ -56,8 +57,10 @@ export function LucyCompactCard({
       className={`flex items-center gap-3 rounded-xl border border-primary/15 bg-[#18221d] px-3.5 py-2.5 ${className}`}
       data-testid="lucy-compact-card"
     >
+      {/* Her face, not a sparkle glyph — one representation everywhere she is named
+          (Move 1). ≤32px, so LucyMark is the correct render path. */}
       <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-primary/15 border border-primary/30">
-        <Sparkles className="w-4 h-4 text-primary" />
+        <LucyMark size={22} />
       </div>
       <div className="min-w-0 flex-1 text-sm">
         <p className="text-on-surface truncate">
