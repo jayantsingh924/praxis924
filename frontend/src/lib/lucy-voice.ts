@@ -148,6 +148,15 @@ export const MENTOR_LOOP = {
       : `${taken} check${taken === 1 ? "" : "s"} — ${solid} solid. The miss is exactly where to look.`,
 } as const
 
+/** The editor's loop beats (Mentor Loop in the challenge workspace). Fired only by
+ * REAL run results — a failed run is a boundary (T-2), and her line points at the
+ * work, never the learner. Hints stay costlier than nothing and cheaper than the
+ * solution (B9); she nudges toward them only after a repeated wall. */
+export const LUCY_EDITOR = {
+  runFailedFirst: "Read the error's last line first — it names the spot.",
+  runFailedAgain: "Same wall twice. A hint costs less than the solution — take one.",
+} as const
+
 /** The outro's evidence strip (Lesson v2 — "I am getting better", made visible):
  * per-skill state straight from the learner model, no XP, no coins. */
 export const EVIDENCE_STRIP = {

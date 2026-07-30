@@ -28,6 +28,7 @@ import { ExerciseItem } from "../../../components/exercise-item"
 import { useLucyStore } from "../../../store/use-lucy-store"
 import { LucyCelebration, type CelebrationFacts } from "../../../components/lucy-celebration"
 import { LucyMark } from "../../../components/lucy-mark"
+import { LUCY_EDITOR } from "../../../lib/lucy-voice"
 
 type Tab = "quiz" | "challenge" | "about"
 type BottomTab = "output" | "result" | "attempts"
@@ -336,6 +337,12 @@ export default function PracticePage() {
   const handleAnswered = (exId: string) =>
     setAnswered((prev) => (prev.has(exId) ? prev : new Set(prev).add(exId)))
 
+  // Mentor Loop (editor): consecutive failed runs on the current problem. Drives
+  // Lucy's run-result beat — first wall points at the error, a repeat points at
+  // the hint ladder (B9: nudge toward instrumental help, never the solution).
+  const [failedRuns, setFailedRuns] = useState(0)
+  useEffect(() => { setFailedRuns(0) }, [selected])
+
   // Run — executes the code for REAL in an isolated sandbox (honest LeetCode semantics).
   const runCode = async () => {
     if (!code.trim() || busy) return
@@ -344,7 +351,9 @@ export default function PracticePage() {
     setBottomOpen(true)
     setBottomTab("output")
     try {
-      setRunResult(await contentService.runCode(code))
+      const r = await contentService.runCode(code)
+      setRunResult(r)
+      setFailedRuns((n) => (r.ok ? 0 : n + 1))
     } catch {
       setRunResult({ ok: false, stdout: "", stderr: "", exit_code: -1, error: "Couldn't reach the code sandbox. Please try again." })
     } finally {
@@ -786,6 +795,13 @@ export default function PracticePage() {
                               )}
                               {runResult.stderr && (
                                 <div>
+                                  {/* Mentor Loop — "Lucy notices": a failed run is a real
+                                      boundary, and her one line points at the WORK (the
+                                      error, the hint ladder), never at the learner. */}
+                                  <p className="flex items-start gap-1.5 text-sm text-primary/90 mb-2">
+                                    <LucyMark size={16} className="shrink-0 mt-0.5" />
+                                    <span>{failedRuns >= 2 ? LUCY_EDITOR.runFailedAgain : LUCY_EDITOR.runFailedFirst}</span>
+                                  </p>
                                   <p className="text-[10px] uppercase tracking-wider font-mono text-rose-300/70 mb-1">stderr</p>
                                   <pre className="bg-[#18221d] border border-rose-500/20 rounded-lg p-3 text-xs font-mono text-rose-200/90 overflow-x-auto whitespace-pre-wrap">{runResult.stderr}</pre>
                                 </div>
