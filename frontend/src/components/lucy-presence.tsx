@@ -16,6 +16,7 @@
 import { useRouter } from "next/navigation"
 import { Sparkles, ArrowRight, Target, RotateCw, Compass, ChevronRight, BookOpen } from "lucide-react"
 
+import { LucyMark } from "./lucy-mark"
 import { useMentorPresence } from "../services/use-mentor-presence"
 import { useAuthStore } from "../store/use-auth-store"
 import { LUCY_STARTING_FRAME, lucyDailyGreeting, prettyTrack } from "../lib/lucy-voice"
@@ -92,15 +93,18 @@ export function LucyPresence({
             celebrating ? "bg-amber-400/15 border-amber-400/30" : "bg-primary/15 border-primary/30"
           }`}
         >
-          <Sparkles className={`w-5 h-5 ${celebrating ? "text-amber-300" : "text-primary"}`} />
+          <LucyMark size={30} />
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-bold text-on-surface">Lucy</span>
-            <span className="text-xs text-on-surface-variant">
-              {presence.warming_up ? "getting to know you" : "your learning mentor"}
-            </span>
+            {/* Voice guide rule 3: her name is the label. A permanent "your learning
+                mentor" badge was a role announcement in chrome form. While she is
+                warming up, "getting to know you" stays — that is a fact, not a role. */}
+            {presence.warming_up && (
+              <span className="text-xs text-on-surface-variant">getting to know you</span>
+            )}
           </div>
 
           <p className={`text-on-surface mt-1 ${hero ? "text-base sm:text-lg font-semibold" : "text-sm"}`}>

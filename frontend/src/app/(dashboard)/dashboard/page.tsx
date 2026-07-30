@@ -45,7 +45,7 @@ import { extractError } from "../../../services/admin-service"
 import { AchievementGrid } from "../../../components/achievement-badge"
 import { timeAgo } from "../../../components/chat-avatar"
 import { InstallPromptBanner } from "../../../components/install-prompt-banner"
-import { LucyPresence } from "../../../components/lucy-presence"
+import { LucyHost } from "../../../components/lucy-host"
 import { LucyMentorHome } from "../../../components/lucy-mentor-home"
 import { LucyTimeline } from "../../../components/lucy-timeline"
 
@@ -214,10 +214,10 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      {/* S3-1: Lucy leads the page — the Mentor Dashboard opens with her greeting and
-          today's plan (the owner's Dashboard Test: this alone answers "what do I do
-          today"). The old name-greeting folded into her hero line. */}
-      <LucyPresence surface="dashboard" hero />
+      {/* Lucy HOSTS this page — she is not a card on it. The owner's test: "who is the
+          host of this screen?" It used to answer "the Praxis UI", because she was a
+          bordered card sitting above a bigger gradient panel with a green button. */}
+      <LucyHost />
 
       {coreError && <ErrorNotice message={coreError} onRetry={() => setCoreReload((k) => k + 1)} />}
 
@@ -232,10 +232,10 @@ export default function DashboardPage() {
 
       {/* Primary action — the one thing this page wants you to do */}
       <section
-        className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-[#18221d] to-[#0f2d22] p-5 sm:p-6 md:p-8 shadow-xl animate-rise"
+        className="relative overflow-hidden rounded-2xl border border-[#3a4a40]/25 bg-[#18221d]/60 p-5 sm:p-6 animate-rise"
         style={{ animationDelay: "60ms" }}
       >
-        <div className="absolute -right-10 -top-10 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+        
         <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 sm:gap-6">
           <div className="space-y-2 min-w-0">
             <span className="inline-block text-xs uppercase tracking-wider font-extrabold px-2.5 py-1 rounded bg-primary/15 text-primary border border-primary/10">
@@ -246,7 +246,7 @@ export default function DashboardPage() {
           </div>
           <button
             onClick={() => router.push(primary.href)}
-            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 bg-primary text-[#04261b] font-bold px-6 py-3.5 rounded-xl shadow-[0_4px_20px_rgba(16,224,160,0.35)] hover:opacity-90 active:scale-95 transition-all text-sm whitespace-nowrap"
+            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 bg-[#233029] text-on-surface font-bold px-5 py-3 rounded-xl border border-[#3a4a40]/40 hover:border-primary/40 active:scale-95 transition-all text-sm whitespace-nowrap"
           >
             <PrimaryIcon className="w-5 h-5" /> Start Learning <ArrowRight className="w-4 h-4" />
           </button>
