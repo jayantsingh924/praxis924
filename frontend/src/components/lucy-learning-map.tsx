@@ -84,14 +84,19 @@ export function LucyLearningMap() {
       <ul className="space-y-1.5">
         {shown.map((s) => {
           const fill = RUNG_FILL[s.rung]
+          // The engine's own reason — the row's intelligence, not just its status.
+          const reason = LEARNING_MAP.reason[s.reason_codes[0]] ?? null
           return (
             <li key={s.skill_id}>
               <Link
                 href={`/practice/topics/${s.skill_id}`}
                 className="group flex items-center gap-3 rounded-lg -mx-1.5 px-1.5 py-1.5 hover:bg-[#233029]/60 transition-colors"
               >
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">
-                  {s.name}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-on-surface">{s.name}</span>
+                  {reason && (
+                    <span className="block truncate text-[11px] text-on-surface-variant/80">{reason}</span>
+                  )}
                 </span>
                 {/* The rung ladder — three segments, filled to the engine's claim. */}
                 <span className="flex gap-1 shrink-0" aria-label={`rung: ${s.rung}`}>

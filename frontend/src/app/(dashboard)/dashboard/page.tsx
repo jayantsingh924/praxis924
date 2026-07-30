@@ -309,66 +309,6 @@ export default function DashboardPage() {
               )
             })}
           </div>
-          {/* Zero evidence ⇒ Mentor OS language, not a demoralizing 0/0%/0 row.
-              XP, levels and streaks are earned readings — they appear WITH evidence
-              (owner IA pass: "dashboard is the current state of the learner model"). */}
-          {(lstate.progress[0]?.completed ?? 0) === 0 && lstate.xp.xp === 0 && lstate.streak.days === 0 ? (
-            <section
-              className="grid grid-cols-3 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden animate-rise"
-              style={{ animationDelay: "120ms" }}
-            >
-              <Stat
-                icon={<Target className="w-4 h-4 text-primary shrink-0" />}
-                label={DASHBOARD_ZERO.evidenceLabel}
-                value={DASHBOARD_ZERO.evidenceValue}
-                colorClass="text-on-surface"
-              />
-              <Stat
-                icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
-                label={DASHBOARD_ZERO.insightLabel}
-                value={DASHBOARD_ZERO.insightValue}
-                colorClass="text-on-surface"
-              />
-              <Stat
-                icon={<Flame className="w-4 h-4 text-primary shrink-0" />}
-                label={DASHBOARD_ZERO.consistencyLabel}
-                value={DASHBOARD_ZERO.consistencyValue}
-                colorClass="text-on-surface"
-              />
-            </section>
-          ) : (
-          <section
-            className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden animate-rise"
-            style={{ animationDelay: "120ms" }}
-          >
-            {/* Primary progress = the learner's TRACK scope (server-ordered first), never platform. */}
-            <Stat
-              icon={<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
-              label={lstate.progress[0]?.scope === "platform" ? "Lessons" : lstate.progress[0].name}
-              value={`${lstate.progress[0]?.completed ?? 0}/${lstate.progress[0]?.total ?? 0}`}
-              colorClass="text-emerald-400"
-            />
-            <Stat
-              icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
-              label="Completion"
-              value={`${lstate.progress[0]?.pct ?? 0}%`}
-              colorClass="text-primary"
-            />
-            <Stat
-              icon={<Target className="w-4 h-4 text-amber-400 shrink-0" />}
-              label={`Level ${lstate.xp.level}`}
-              value={`${lstate.xp.xp} XP`}
-              colorClass="text-amber-400"
-              hint={lstate.xp.title}
-            />
-            <Stat
-              icon={<Flame className="w-4 h-4 text-orange-400 shrink-0" />}
-              label="Streak"
-              value={`${lstate.streak.days}`}
-              colorClass="text-orange-400"
-            />
-          </section>
-          )}
         </>
       ) : null}
 
@@ -419,6 +359,63 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
+
+      {/* RECORDS — demoted below the model on purpose (owner: the hero surface was
+          mixing two worlds; Mentor OS believes and directs up top, XP/streak/social
+          are trailing records down here, one philosophy per half). */}
+      {!coreLoading && lstate && (
+        (lstate.progress[0]?.completed ?? 0) === 0 && lstate.xp.xp === 0 && lstate.streak.days === 0 ? (
+          <section className="grid grid-cols-3 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
+            <Stat
+              icon={<Target className="w-4 h-4 text-primary shrink-0" />}
+              label={DASHBOARD_ZERO.evidenceLabel}
+              value={DASHBOARD_ZERO.evidenceValue}
+              colorClass="text-on-surface"
+            />
+            <Stat
+              icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
+              label={DASHBOARD_ZERO.insightLabel}
+              value={DASHBOARD_ZERO.insightValue}
+              colorClass="text-on-surface"
+            />
+            <Stat
+              icon={<Flame className="w-4 h-4 text-primary shrink-0" />}
+              label={DASHBOARD_ZERO.consistencyLabel}
+              value={DASHBOARD_ZERO.consistencyValue}
+              colorClass="text-on-surface"
+            />
+          </section>
+        ) : (
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
+            {/* Primary progress = the learner's TRACK scope (server-ordered first), never platform. */}
+            <Stat
+              icon={<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+              label={lstate.progress[0]?.scope === "platform" ? "Lessons" : lstate.progress[0].name}
+              value={`${lstate.progress[0]?.completed ?? 0}/${lstate.progress[0]?.total ?? 0}`}
+              colorClass="text-emerald-400"
+            />
+            <Stat
+              icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
+              label="Completion"
+              value={`${lstate.progress[0]?.pct ?? 0}%`}
+              colorClass="text-primary"
+            />
+            <Stat
+              icon={<Target className="w-4 h-4 text-amber-400 shrink-0" />}
+              label={`Level ${lstate.xp.level}`}
+              value={`${lstate.xp.xp} XP`}
+              colorClass="text-amber-400"
+              hint={lstate.xp.title}
+            />
+            <Stat
+              icon={<Flame className="w-4 h-4 text-orange-400 shrink-0" />}
+              label="Streak"
+              value={`${lstate.streak.days}`}
+              colorClass="text-orange-400"
+            />
+          </section>
+        )
+      )}
 
       {/* Social — deferred, one panel at a time */}
       <section className="animate-rise" style={{ animationDelay: "240ms" }}>

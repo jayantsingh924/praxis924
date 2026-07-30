@@ -157,6 +157,16 @@ export const LEARNING_MAP = {
     measured === 0 ? `${total} skills, none measured yet` : `${measured} of ${total} skills measured`,
   provisionalNote: "* provisional — below the evidence floor",
   viewAll: (n: number) => `All ${n} skills`,
+  /** The WHY per row — the engine's own reason codes, spoken. Status alone is a
+   * widget; the reason is the intelligence (owner: "status nahi, insight"). */
+  reason: {
+    NO_EVIDENCE: "unmeasured — your first attempt opens it",
+    BUILDING_EVIDENCE: "evidence building — keep going",
+    WEAK_SKILL: "needs reinforcement — practice moves it",
+    NO_CHALLENGE_EVIDENCE: "quiz-strong — confirm it in code",
+    DECAY_REVIEW: "fading — a short review restores it",
+    ON_TRACK: "on track",
+  } as Record<string, string>,
 } as const
 
 /** The editor's loop beats (Mentor Loop in the challenge workspace). Fired only by
