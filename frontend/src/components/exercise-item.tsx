@@ -8,6 +8,7 @@
 import { useState } from "react"
 import { CheckCircle2, XCircle, Eye, PenLine } from "lucide-react"
 import { LucyMark } from "./lucy-mark"
+import { LUCY_QUIZ } from "../lib/lucy-voice"
 import { Exercise } from "../services/admin-service"
 import { progressService } from "../services/progress-service"
 import { enqueueAttempt } from "../services/offline-queue"
@@ -295,7 +296,16 @@ export function ExerciseItem({
               <Eye className="w-3.5 h-3.5" /> Show explanation
             </button>
           ) : (
-            <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2 mt-1">
+            <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2 mt-1 space-y-1.5">
+              {/* Lesson v2: a miss is met by the MENTOR, not by an answer key. Her
+                  lead line frames the explanation as diagnosis of the mistake —
+                  object: the work, never the learner (A3). */}
+              {!isCorrect(picked) && (
+                <p className="flex items-start gap-1.5 text-primary/90">
+                  <LucyMark size={16} className="shrink-0 mt-0.5" />
+                  <span>{LUCY_QUIZ.wrongLead}</span>
+                </p>
+              )}
               {ex.solution && <p>💡 {ex.solution}</p>}
             </div>
           )}

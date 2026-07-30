@@ -352,7 +352,10 @@ export default function LessonViewerPage() {
             dead gap), widens + centres when collapsed. */}
         {/* pb-24 (mobile): the floating Lucy launcher parks bottom-right — without this
             clearance it sits ON the Discussion composer / practice CTA at the page end. */}
-        <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 pb-24 lg:pb-8 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl px-4 lg:px-2" : "mx-auto max-w-[96rem] px-4 lg:px-8"}`}>
+        {/* Reading measure (owner, Lesson v2): article width, not app width. The old
+            rail-collapsed max-w-[96rem] stretched paragraphs across ~1500px — reading
+            felt like a blog stretched thin. Medium-article measure everywhere now. */}
+        <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 pb-24 lg:pb-8 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-4xl px-4 lg:px-2" : "mx-auto max-w-3xl px-4 lg:px-8"}`}>
           {/* Sticky top bar: reading progress + actions. Mobile scrolls the PAGE
               (not this column), so sticking to top-0 buries this bar under the
               layout's h-14 sticky header — offset by top-14 there. Desktop (lg)

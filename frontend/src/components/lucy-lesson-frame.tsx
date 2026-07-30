@@ -17,7 +17,7 @@ import { useAuthStore } from "../store/use-auth-store"
 import { LucyExpression } from "./lucy-expression"
 import { expressionFor } from "../lib/lucy-presence-map"
 import {
-  lessonIntroPast, lessonIntroCurrent, lessonIntroFuture, LESSON_OUTRO,
+  lessonIntroPast, lessonIntroCurrent, lessonIntroFuture, LESSON_OUTRO, EVIDENCE_STRIP,
 } from "../lib/lucy-voice"
 
 export function useLessonContext(lessonId: string): LessonContext | null {
@@ -90,6 +90,33 @@ export function LucyLessonOutro({
             <span className="font-bold text-on-surface text-sm">Lucy</span>
             <span className="text-xs text-on-surface-variant">lesson complete</span>
           </div>
+          {/* Lesson v2, the missing "I am getting better" beat: the learner model's
+              per-skill states, verbatim. No XP, no coins — evidence readings. States
+              come from Mentor OS (practice-service vocabulary); a lesson with no
+              tracked skills simply shows nothing (honest absence). */}
+          {ctx.skills.length > 0 && (
+            <div className="rounded-xl bg-[#101b16]/70 border border-primary/10 px-3 py-2.5">
+              <p className="text-[10px] uppercase tracking-wider font-bold text-on-surface-variant/70 mb-1.5">
+                {EVIDENCE_STRIP.heading}
+              </p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                {ctx.skills.map((s) => (
+                  <span key={s.skill_id} className="text-xs">
+                    <span className="font-semibold text-on-surface">{s.name}</span>{" "}
+                    <span className={
+                      s.state === "strong" ? "text-emerald-300"
+                      : s.state === "developing" ? "text-primary"
+                      : s.state === "weak" ? "text-amber-300"
+                      : "text-on-surface-variant"
+                    }>
+                      — {EVIDENCE_STRIP.state[s.state] ?? s.state}
+                      {s.provisional ? " (provisional)" : ""}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
           <p className="text-sm text-on-surface">{hasAny ? LESSON_OUTRO.heading : LESSON_OUTRO.fallback}</p>
           <div className="space-y-2">
             {ctx.challenge && (

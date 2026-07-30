@@ -124,6 +124,24 @@ export function lessonIntroFuture(nextTitle: string | null): string {
     : "This is the last lesson of the path — finishing it closes the loop."
 }
 
+/** Quiz feedback in her register (Lesson v2): the object is the mistake, never the
+ * learner. The explanation that follows carries the actual content. */
+export const LUCY_QUIZ = {
+  wrongLead: "Let's look at what tripped you:",
+} as const
+
+/** The outro's evidence strip (Lesson v2 — "I am getting better", made visible):
+ * per-skill state straight from the learner model, no XP, no coins. */
+export const EVIDENCE_STRIP = {
+  heading: "Your evidence here",
+  state: {
+    unknown: "no evidence yet",
+    weak: "needs work",
+    developing: "building",
+    strong: "solid",
+  } as Record<string, string>,
+} as const
+
 /** S2-7 — outro choices, each explained, none forced. */
 export const LESSON_OUTRO = {
   // Voice guide: "nicely" evaluated with no evidence object — completion is a fact, not a verdict.
