@@ -17,10 +17,10 @@ import { useAuthStore } from "../store/use-auth-store"
 import { LucyExpression } from "./lucy-expression"
 import { expressionFor } from "../lib/lucy-presence-map"
 import {
-  lessonIntroPast, lessonIntroCurrent, lessonIntroFuture, LESSON_OUTRO, EVIDENCE_STRIP,
+  lessonIntroPast, lessonIntroCurrent, lessonIntroFuture, LESSON_OUTRO, EVIDENCE_STRIP, MENTOR_LOOP,
 } from "../lib/lucy-voice"
 
-export function useLessonContext(lessonId: string): LessonContext | null {
+export function useLessonContext(lessonId: string, refreshKey = 0): LessonContext | null {
   const token = useAuthStore((s) => s.token)
   const [ctx, setCtx] = useState<LessonContext | null>(null)
   useEffect(() => {
@@ -30,7 +30,10 @@ export function useLessonContext(lessonId: string): LessonContext | null {
       .then((c) => { if (!cancelled) setCtx(c) })
       .catch(() => { /* silent-absent: Lucy never breaks the lesson (S2-5) */ })
     return () => { cancelled = true }
-  }, [token, lessonId])
+    // refreshKey: bumped after a checkpoint answer, so the outro's evidence strip
+    // MOVES in response to what the learner just did — the Mentor Loop's
+    // "evidence updated" beat, real, not simulated.
+  }, [token, lessonId, refreshKey])
   return ctx
 }
 
@@ -55,7 +58,8 @@ export function LucyLessonIntro({
         <div className="min-w-0 space-y-1.5 pt-1">
           <div className="flex items-center gap-2">
             <span className="font-bold text-on-surface text-sm">Lucy</span>
-            <span className="text-xs text-on-surface-variant">before you start</span>
+            {/* Mentor Loop: the lesson opens as a MISSION, not a document. */}
+            <span className="text-xs text-on-surface-variant">{MENTOR_LOOP.missionTag}</span>
           </div>
           {past && <p className="text-sm text-on-surface-variant">{past}</p>}
           <p className="text-sm text-on-surface">{lessonIntroCurrent(ctx.skills)}</p>

@@ -12,12 +12,15 @@
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { TrendingUp, Gauge, CalendarDays, ChevronRight } from "lucide-react"
+import { TrendingUp, Gauge, ChevronRight } from "lucide-react"
 
 import { mentorService, MentorHome } from "../services/mentor-service"
 import { useAuthStore } from "../store/use-auth-store"
 import { MENTOR_HOME, MENTOR_NOTES, narrativeAdvanced, narrativeNeeds } from "../lib/lucy-voice"
 import { LucyMark } from "./lucy-mark"
+// The weekly digest card ("Attempts 1 / Correct 1 / …") is GONE — owner: those are
+// LMS stats, not the learner model; a number row answers no mentor question. The
+// narrative (observations) and readiness (diagnosis) stay; raw counts do not.
 
 export function useMentorHome(): MentorHome | null {
   const token = useAuthStore((s) => s.token)
@@ -72,9 +75,9 @@ export function LucyNarrative({ home }: { home: MentorHome | null }) {
 export function LucyMentorHome() {
   const home = useMentorHome()
   if (!home) return null
-  const { readiness, digest } = home
+  const { readiness } = home
   const empty =
-    !readiness && !digest &&
+    !readiness &&
     home.narrative.advanced.length === 0 && home.narrative.needs_evidence.length === 0
   // Mentor Notes (owner IA pass): a zero-evidence learner gets the honest empty
   // card, not silence — the place where patterns will appear is visible from day
@@ -94,51 +97,22 @@ export function LucyMentorHome() {
     <section className="space-y-4" data-testid="lucy-mentor-home">
       <LucyNarrative home={home} />
 
-      {(readiness || digest) && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {readiness && (
-            <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-[#18221d] to-[#132a22] p-4 sm:p-5">
-              <div className="flex items-center gap-2">
-                <Gauge className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-bold text-on-surface">
-                  {MENTOR_HOME.readinessTitle(readiness.technology)}
-                </h3>
-              </div>
-              <p className="text-3xl font-extrabold text-on-surface mt-2 tabular-nums">
-                {Math.round(readiness.value * 100)}%
-              </p>
-              <p className="text-xs text-on-surface-variant mt-1">
-                {MENTOR_HOME.readinessBasis(readiness.skill_count)}
-              </p>
-            </div>
-          )}
-
-          {digest && (
-            <div className="rounded-2xl border border-[#3a4a40]/30 bg-[#18221d] p-4 sm:p-5">
-              <div className="flex items-center gap-2">
-                <CalendarDays className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-bold text-on-surface">{MENTOR_HOME.digestHeading}</h3>
-              </div>
-              <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-                <DigestRow label="Attempts" value={digest.attempts} />
-                <DigestRow label="Correct" value={digest.correct} />
-                <DigestRow label="Challenges passed" value={digest.challenges_passed} />
-                <DigestRow label="Skills practiced" value={digest.skills_practiced} />
-                <DigestRow label="Active days" value={digest.active_days} />
-              </dl>
-            </div>
-          )}
+      {readiness && (
+        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-[#18221d] to-[#132a22] p-4 sm:p-5">
+          <div className="flex items-center gap-2">
+            <Gauge className="w-4 h-4 text-primary" />
+            <h3 className="text-sm font-bold text-on-surface">
+              {MENTOR_HOME.readinessTitle(readiness.technology)}
+            </h3>
+          </div>
+          <p className="text-3xl font-extrabold text-on-surface mt-2 tabular-nums">
+            {Math.round(readiness.value * 100)}%
+          </p>
+          <p className="text-xs text-on-surface-variant mt-1">
+            {MENTOR_HOME.readinessBasis(readiness.skill_count)}
+          </p>
         </div>
       )}
     </section>
-  )
-}
-
-function DigestRow({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2 min-w-0">
-      <dt className="text-on-surface-variant truncate">{label}</dt>
-      <dd className="font-bold text-on-surface tabular-nums">{value}</dd>
-    </div>
   )
 }

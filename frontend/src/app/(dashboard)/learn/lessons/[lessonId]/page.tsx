@@ -36,6 +36,8 @@ import { LessonDiscussion } from "../../../../../components/lesson-discussion"
 import { SuggestEditModal } from "../../../../../components/suggest-edit-modal"
 import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../../components/lucy-lesson-frame"
 import { LucyMark } from "../../../../../components/lucy-mark"
+import { ExerciseItem } from "../../../../../components/exercise-item"
+import { MENTOR_LOOP } from "../../../../../lib/lucy-voice"
 import { useUIStore } from "../../../../../store/use-ui-store"
 import { useAuthStore } from "../../../../../store/use-auth-store"
 
@@ -277,8 +279,25 @@ export default function LessonViewerPage() {
   const prevChapter = neighbors.prev
   const nextChapter = neighbors.next
 
+  // Mentor Loop state: which checkpoints were answered this session, and how.
+  // evidenceKey re-pulls the lesson context after each answer, so the outro's
+  // evidence strip MOVES in response to what the learner just did.
+  const [checkResults, setCheckResults] = useState<Record<string, boolean>>({})
+  const [evidenceKey, setEvidenceKey] = useState(0)
+  const onCheckpointAnswered = (exerciseId: string, correct: boolean) => {
+    setCheckResults((prev) => ({ ...prev, [exerciseId]: correct }))
+    setEvidenceKey((k) => k + 1)
+  }
+  // The loop's Check beats: the lesson's own first two MCQs, one after each core
+  // explanation section. Real exercises, real evidence (recordAttempt) — the same
+  // question later in /practice is a revisit, and attempts are attempts.
+  const checkpointExercises = useMemo(
+    () => (lesson?.exercises || []).filter((e) => e.exercise_type === "mcq").slice(0, 2),
+    [lesson],
+  )
+
   // Lucy's lesson context (Lucy Everywhere S2) — silent-absent on failure (S2-5).
-  const lucyCtx = useLessonContext(isAuthed ? lessonId : "")
+  const lucyCtx = useLessonContext(isAuthed ? lessonId : "", evidenceKey)
   const prevCompleted = prevChapter
     ? Boolean((siblingChapters.find((c) => c.id === prevChapter.id) as unknown as { completed?: boolean })?.completed)
     : false
@@ -491,12 +510,42 @@ export default function LessonViewerPage() {
                       {s.content || ""}
                     </Markdown>
                   )}
+                  {/* Mentor Loop — Check beat: a real retrieval question right after the
+                      concept (B7: retrieval builds memory; re-exposure does not). One
+                      per core section, at the BOUNDARY (T-2), recording real evidence.
+                      Lucy's presence here is the question itself, never filler. */}
+                  {isAuthed && i <= 1 && checkpointExercises[i] && (
+                    <div className="mt-8">
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-primary mb-3">
+                        <LucyMark size={16} /> {MENTOR_LOOP.checkpointLead}
+                      </p>
+                      <ExerciseItem
+                        ex={checkpointExercises[i]}
+                        index={i + 1}
+                        lessonId={lessonId}
+                        onAnswered={onCheckpointAnswered}
+                      />
+                    </div>
+                  )}
                 </section>
               ))}
             </div>
 
             {/* Lucy's outro (S2-7): on completion, up to three explained choices —
                 challenge / next lesson / weak-skill review. Never forces one. */}
+            {/* Mentor Loop — Reflection beat: derived ONLY from what actually happened
+                this session. Zero checks taken ⇒ silence (nothing true to say). */}
+            {isAuthed && !focusMode && Object.keys(checkResults).length > 0 && (
+              <p className="flex items-start gap-2 text-sm text-primary/90">
+                <LucyMark size={16} className="shrink-0 mt-0.5" />
+                <span>
+                  {MENTOR_LOOP.reflection(
+                    Object.keys(checkResults).length,
+                    Object.values(checkResults).filter(Boolean).length,
+                  )}
+                </span>
+              </p>
+            )}
             {!focusMode && lessonCompleted && (
               <LucyLessonOutro ctx={lucyCtx} lessonId={lessonId} nextLesson={nextChapter} />
             )}

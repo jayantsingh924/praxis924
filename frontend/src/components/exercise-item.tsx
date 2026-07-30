@@ -66,7 +66,7 @@ export function ExerciseItem({
   index: number
   lessonId: string
   /** Fired once, when the learner gives a definitive answer (MCQ pick / fill-blank check). */
-  onAnswered?: (exerciseId: string) => void
+  onAnswered?: (exerciseId: string, correct: boolean) => void
   /**
    * "inline"  — the typed-answer box sits in the card (lesson viewer).
    * "modal"   — the card shows a button that opens a focused answering modal
@@ -119,7 +119,7 @@ export function ExerciseItem({
   const recordOnce = (correct: boolean, answer: string) => {
     if (recorded) return
     setRecorded(true)
-    onAnswered?.(ex.id)
+    onAnswered?.(ex.id, correct)
     progressService.recordAttempt(ex.id, correct, lessonId, answer)
       .then(({ attemptId, isCorrect: recordedCorrect }) => {
         if (!recordedCorrect) setWrongAttemptId(attemptId)

@@ -130,6 +130,24 @@ export const LUCY_QUIZ = {
   wrongLead: "Let's look at what tripped you:",
 } as const
 
+/**
+ * THE MENTOR LOOP (owner, 2026-07-30 — the interaction model, not a polish pass):
+ * Mission → Learn → Check → Practice → Evidence → Reflection → Next Mission.
+ * Lucy is present at every BOUNDARY (T-2), never mid-reading; every beat carries
+ * information (a real question, a real result) — presence, never filler (B4/S-4).
+ */
+export const MENTOR_LOOP = {
+  /** Intro label — the lesson opens as a mission, not a document. */
+  missionTag: "today's mission",
+  /** Checkpoint lead — a real retrieval question (B7), mid-lesson, evidence-recording. */
+  checkpointLead: "Quick check.",
+  /** Post-reading reflection, derived ONLY from what actually happened this session. */
+  reflection: (taken: number, solid: number): string =>
+    solid === taken
+      ? `${taken === 1 ? "One check, solid" : `${taken} checks, all solid`}. The quiz will tell us more.`
+      : `${taken} check${taken === 1 ? "" : "s"} — ${solid} solid. The miss is exactly where to look.`,
+} as const
+
 /** The outro's evidence strip (Lesson v2 — "I am getting better", made visible):
  * per-skill state straight from the learner model, no XP, no coins. */
 export const EVIDENCE_STRIP = {
@@ -270,7 +288,6 @@ export const MENTOR_HOME = {
   narrativeHeading: "Your week, as I measured it",
   readinessBasis: (count: number) => `Based on ${count} measured skill${count === 1 ? "" : "s"}.`,
   readinessTitle: (technology: string) => `${technology} readiness`,
-  digestHeading: "Your week with Lucy",
   practiceCta: "Practice it now",
 } as const
 
