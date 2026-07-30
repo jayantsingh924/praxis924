@@ -130,3 +130,20 @@ intent-aligned); the evidence-first philosophy this product opens with.
 No LLM-generated psychology ("you hesitate", "you avoid"), no time-on-page telemetry,
 no cross-learner comparison (A9: temporal self-comparison only), no engagement
 optimization of any kind (C9), no new UI surfaces.
+
+---
+
+## §4 — Implementation status (appendix, 2026-07-30)
+
+Slices 1–2 shipped same-day; live state and remaining work tracked in
+[`project-plan.md` §6.3](../project-plan.md) (do not duplicate here). Notable deltas
+against this contract discovered in implementation review:
+- **Rules v2** — `QUIZ_STRONG_CODE_MISSING` tightened (firm/mastery rung + non-weak
+  state); see ADR 0024 post-acceptance notes.
+- **`est_minutes` is a design constant** (per-action: 10/8/15), not learner evidence —
+  it stays in the recommendation payload but is excluded from Lucy's spoken lines
+  ([ADR 0026](../decisions/0026-engine-decides-evidence-proves-lucy-speaks.md),
+  principle 5).
+- **D6 rendering ruling:** Mentor Notes SYNTHESIZES (one narrative → one insight →
+  one action; evidence behind "based on what?"), it never enumerates observations —
+  the full voice principles are ADR 0026 + Voice Guide §7.

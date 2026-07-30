@@ -196,6 +196,19 @@ Companion rulings, same review: **no LLM anywhere in this path** (D1 reaffirmed 
 engine decides, the seeds and narrator are deterministic, authored text), and Mentor
 Notes renders as **one continuous narration**, never independent card-shaped rows.
 
+**Refinements (owner, later the same day — final review of the shipped card):**
+- **Raw analytics never reach the spoken line.** "12 attempts in" is technically true
+  and still reads as system output; the sentence carries effort as lived ("you've
+  given it real work"), exact counts belong in the "based on what?" disclosure.
+- **No unbacked concrete claims.** A number Lucy speaks must be derivable from
+  learner evidence — the engine's fixed `est_minutes` constants are omitted from her
+  voice entirely.
+- Register words the owner reached for, worth reusing: *resisting*, *settling*,
+  *"let's finish that first."*
+
+These principles now also live as a first-class decision:
+[ADR 0026 — Engine decides, evidence proves, Lucy speaks](../decisions/0026-engine-decides-evidence-proves-lucy-speaks.md).
+
 ---
 
 ## Evidence block
