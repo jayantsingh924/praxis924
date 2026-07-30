@@ -23,12 +23,13 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { ChevronRight, Map as MapIcon } from "lucide-react"
 
 import { practiceService, PracticeSkill } from "../services/practice-service"
 import { useAuthStore } from "../store/use-auth-store"
 import { EVIDENCE_STRIP, LEARNING_MAP } from "../lib/lucy-voice"
+import { readSeen, markSeen } from "../lib/motion-experiment"
 
 /** The mastery ladder, rendered: silent=0, soft=1, firm=2, mastery=3 (of 3). */
 const RUNG_FILL: Record<PracticeSkill["rung"], number> = {
@@ -49,6 +50,7 @@ const MAX_ROWS = 10
 
 export function LucyLearningMap() {
   const token = useAuthStore((s) => s.token)
+  const userId = useAuthStore((s) => s.user?.id)
   const [skills, setSkills] = useState<PracticeSkill[] | null>(null)
 
   useEffect(() => {
@@ -59,6 +61,30 @@ export function LucyLearningMap() {
       .catch(() => { /* silent-absent: the map never breaks the page */ })
     return () => { alive = false }
   }, [token])
+
+  // Motion experiment (owner, 2026-07-30): a rung segment animates ONLY when it
+  // became filled since this learner last looked at the map — evidence changed,
+  // the model moved, the map registers it. A plain page load animates nothing:
+  // no snapshot yet (first visit) or an unchanged one both render statically, so
+  // motion on this surface is never decoration, always information. Rungs that
+  // DROP render statically too — losing ground is not an event to perform.
+  const prevFills = useMemo<Record<string, number> | null>(() => {
+    if (!userId || !skills) return null
+    const raw = readSeen(`praxis924:motion:map:${userId}`)
+    if (!raw) return null
+    try {
+      return JSON.parse(raw) as Record<string, number>
+    } catch {
+      return null
+    }
+  }, [userId, skills])
+  useEffect(() => {
+    if (!userId || !skills || skills.length === 0) return
+    markSeen(
+      `praxis924:motion:map:${userId}`,
+      JSON.stringify(Object.fromEntries(skills.map((s) => [s.skill_id, RUNG_FILL[s.rung]]))),
+    )
+  }, [userId, skills])
 
   if (!skills || skills.length === 0) return null
 
@@ -84,6 +110,8 @@ export function LucyLearningMap() {
       <ul className="space-y-1.5">
         {shown.map((s) => {
           const fill = RUNG_FILL[s.rung]
+          // Known previous fill for this skill; undefined = no baseline, no motion.
+          const prevFill = prevFills?.[s.skill_id]
           // The engine's own reason — the row's intelligence, not just its status.
           const reason = LEARNING_MAP.reason[s.reason_codes[0]] ?? null
           return (
@@ -107,7 +135,7 @@ export function LucyLearningMap() {
                         seg <= fill
                           ? s.state === "strong" ? "bg-emerald-400" : "bg-primary"
                           : "bg-[#0f1714] border border-[#3a4a40]/40"
-                      }`}
+                      }${prevFill !== undefined && seg > prevFill && seg <= fill ? " motion-fill" : ""}`}
                     />
                   ))}
                 </span>
