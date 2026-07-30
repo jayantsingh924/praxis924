@@ -16,7 +16,8 @@ import { TrendingUp, Gauge, CalendarDays, ChevronRight } from "lucide-react"
 
 import { mentorService, MentorHome } from "../services/mentor-service"
 import { useAuthStore } from "../store/use-auth-store"
-import { MENTOR_HOME, narrativeAdvanced, narrativeNeeds } from "../lib/lucy-voice"
+import { MENTOR_HOME, MENTOR_NOTES, narrativeAdvanced, narrativeNeeds } from "../lib/lucy-voice"
+import { LucyMark } from "./lucy-mark"
 
 export function useMentorHome(): MentorHome | null {
   const token = useAuthStore((s) => s.token)
@@ -75,7 +76,19 @@ export function LucyMentorHome() {
   const empty =
     !readiness && !digest &&
     home.narrative.advanced.length === 0 && home.narrative.needs_evidence.length === 0
-  if (empty) return null
+  // Mentor Notes (owner IA pass): a zero-evidence learner gets the honest empty
+  // card, not silence — the place where patterns will appear is visible from day
+  // one, and the line explains WHY it is empty (evidence, not neglect).
+  if (empty)
+    return (
+      <section className="rounded-2xl border border-[#3a4a40]/30 bg-[#18221d] p-4 sm:p-5" data-testid="mentor-notes-empty">
+        <div className="flex items-center gap-2 mb-1.5">
+          <LucyMark size={18} />
+          <h3 className="text-sm font-bold text-on-surface">{MENTOR_NOTES.heading}</h3>
+        </div>
+        <p className="text-sm text-on-surface-variant">{MENTOR_NOTES.empty}</p>
+      </section>
+    )
 
   return (
     <section className="space-y-4" data-testid="lucy-mentor-home">

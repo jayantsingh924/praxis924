@@ -149,8 +149,14 @@ export function LucyHost() {
           {/* The dashboard suppresses the floating launcher (she hosts here) and Lucy
               left the sidebar (she is the interface, not a feature) — so this quiet
               link is the page's one way into a conversation with her. */}
+          {/* Context handoff (owner: dashboard and chat are one product): opening
+              chat from here carries today's lesson, so the conversation starts
+              already knowing what the learner is working on. */}
           <button
-            onClick={() => router.push("/chat")}
+            onClick={() => {
+              const lid = focus[0]?.lesson_id
+              router.push(lid ? `/chat?lesson_id=${lid}` : "/chat")
+            }}
             className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors"
           >
             {LUCY_HOST.ask}

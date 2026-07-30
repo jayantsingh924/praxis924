@@ -38,7 +38,7 @@ import { useAuthStore } from "../../../store/use-auth-store"
 import { contentService } from "../../../services/content-service"
 import { progressService, Achievement } from "../../../services/progress-service"
 import { learnerService, LearnerState } from "../../../services/learner-service"
-import { socialService, LeaderboardEntry, FeedItem } from "../../../services/social-service"
+import { socialService, LeaderboardEntry } from "../../../services/social-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
 import { AchievementGrid } from "../../../components/achievement-badge"
@@ -47,11 +47,10 @@ import { InstallPromptBanner } from "../../../components/install-prompt-banner"
 import { LucyHost } from "../../../components/lucy-host"
 import { LucyMentorHome } from "../../../components/lucy-mentor-home"
 import { LucyTimeline } from "../../../components/lucy-timeline"
-import { DASHBOARD_CREDO } from "../../../lib/lucy-voice"
+import { DASHBOARD_CREDO, DASHBOARD_ZERO } from "../../../lib/lucy-voice"
 
 // Skeleton counts must match these, or the page reflows as it settles.
 const TECH_PREVIEW = 4
-const FEED_PREVIEW = 6
 
 /**
  * Shortcuts — quiet chips, not card surfaces (owner rework 2026-07-30). The old
@@ -132,10 +131,12 @@ function useLazySection<T>(load: () => Promise<T>, enabled: boolean) {
 
 /* -------------------------------------------------------------------- page */
 
-type TabKey = "activity" | "leaderboard" | "badges"
+// The social activity feed is gone (owner IA pass): peer activity reflects other
+// people's behaviour, not this learner's model — it earned no dashboard space.
+// The reflective slot it occupied is Mentor Notes (LucyMentorHome's empty card).
+type TabKey = "leaderboard" | "badges"
 
-const TABS: { key: TabKey; label: string; icon: typeof Activity }[] = [
-  { key: "activity", label: "Activity", icon: Activity },
+const TABS: { key: TabKey; label: string; icon: typeof Users2 }[] = [
   { key: "leaderboard", label: "Leaderboard", icon: Users2 },
   { key: "badges", label: "Badges", icon: Trophy },
 ]
@@ -185,16 +186,15 @@ export default function DashboardPage() {
     // fresh object into the store on mount, which would otherwise refire this.
   }, [userId, coreReload])
 
-  const [tab, setTab] = useState<TabKey>("activity")
+  const [tab, setTab] = useState<TabKey>("leaderboard")
   // Latched: a tab that has ever been opened stays fetch-enabled, so its panel
   // keeps its data when you switch away.
-  const [opened, setOpened] = useState<TabKey[]>(["activity"])
+  const [opened, setOpened] = useState<TabKey[]>(["leaderboard"])
   useEffect(() => {
     setOpened((prev) => (prev.includes(tab) ? prev : [...prev, tab]))
   }, [tab])
 
   const ready = mounted && !!userId
-  const feed = useLazySection<FeedItem[]>(socialService.feed, ready && opened.includes("activity"))
   const board = useLazySection<LeaderboardEntry[]>(socialService.leaderboard, ready && opened.includes("leaderboard"))
   const badges = useLazySection<Achievement[]>(progressService.getAchievements, ready && opened.includes("badges"))
 
@@ -303,6 +303,34 @@ export default function DashboardPage() {
               )
             })}
           </div>
+          {/* Zero evidence ⇒ Mentor OS language, not a demoralizing 0/0%/0 row.
+              XP, levels and streaks are earned readings — they appear WITH evidence
+              (owner IA pass: "dashboard is the current state of the learner model"). */}
+          {(lstate.progress[0]?.completed ?? 0) === 0 && lstate.xp.xp === 0 && lstate.streak.days === 0 ? (
+            <section
+              className="grid grid-cols-3 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden animate-rise"
+              style={{ animationDelay: "120ms" }}
+            >
+              <Stat
+                icon={<Target className="w-4 h-4 text-primary shrink-0" />}
+                label={DASHBOARD_ZERO.evidenceLabel}
+                value={DASHBOARD_ZERO.evidenceValue}
+                colorClass="text-on-surface"
+              />
+              <Stat
+                icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
+                label={DASHBOARD_ZERO.insightLabel}
+                value={DASHBOARD_ZERO.insightValue}
+                colorClass="text-on-surface"
+              />
+              <Stat
+                icon={<Flame className="w-4 h-4 text-primary shrink-0" />}
+                label={DASHBOARD_ZERO.consistencyLabel}
+                value={DASHBOARD_ZERO.consistencyValue}
+                colorClass="text-on-surface"
+              />
+            </section>
+          ) : (
           <section
             className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden animate-rise"
             style={{ animationDelay: "120ms" }}
@@ -334,6 +362,7 @@ export default function DashboardPage() {
               colorClass="text-orange-400"
             />
           </section>
+          )}
         </>
       ) : null}
 
@@ -417,7 +446,6 @@ export default function DashboardPage() {
           they hold very different row counts.
         */}
         <div key={tab} className="animate-fade min-h-[240px] sm:min-h-[280px]">
-          {tab === "activity" && <ActivityPanel section={feed} />}
           {tab === "leaderboard" && <LeaderboardPanel section={board} onFindPeers={() => router.push("/messages")} />}
           {tab === "badges" && <BadgesPanel section={badges} onViewAll={() => router.push("/progress")} />}
         </div>
@@ -473,47 +501,6 @@ function PanelShell<T>({ section, children }: { section: Section<T>; children: (
   if (section.error) return <ErrorNotice message={section.error} onRetry={section.retry} />
   if (!section.data) return null
   return <>{children(section.data)}</>
-}
-
-function ActivityPanel({ section }: { section: Section<FeedItem[]> }) {
-  return (
-    <PanelShell section={section}>
-      {(items) =>
-        items.length === 0 ? (
-          <EmptyState icon={Activity}>Follow peers to see their recent activity here.</EmptyState>
-        ) : (
-          <ul className="space-y-3">
-            {items.slice(0, FEED_PREVIEW).map((item, idx) => (
-              <li
-                key={`${item.kind}-${item.lesson_id}-${item.user.id}-${idx}`}
-                className="flex items-start gap-3 rounded-xl border border-[#3a4a40]/20 bg-[#18221d] p-4"
-              >
-                <div className="w-7 h-7 rounded-full bg-[#233029] flex items-center justify-center shrink-0">
-                  {item.kind === "challenge_passed" ? (
-                    <Code2 className="w-3.5 h-3.5 text-amber-400" />
-                  ) : (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 text-sm">
-                  <span className="font-bold text-on-surface">{item.user.full_name}</span>{" "}
-                  <span className="text-on-surface-variant">
-                    {item.kind === "challenge_passed" ? "passed the challenge for" : "completed"}
-                  </span>{" "}
-                  <span className="text-on-surface">{item.lesson_title}</span>
-                </div>
-                {/* The feed always carried `at` but never showed it; on a wide row
-                    it both anchors the right edge and answers "when". */}
-                <span className="shrink-0 text-xs text-on-surface-variant tabular-nums">
-                  {timeAgo(item.at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )
-      }
-    </PanelShell>
-  )
 }
 
 function LeaderboardPanel({ section, onFindPeers }: { section: Section<LeaderboardEntry[]>; onFindPeers: () => void }) {

@@ -181,6 +181,39 @@ export const LUCY_HOST = {
 /** The system's one-line self-explanation — quiet, at the foot of the dashboard. */
 export const DASHBOARD_CREDO = "Nothing here is guessed. Everything grows from evidence."
 
+/** Zero-evidence stat strip (owner IA pass): Mentor OS language instead of a
+ * demoralizing 0 XP / 0% / 0-streak row. XP and streaks unlock WITH evidence. */
+export const DASHBOARD_ZERO = {
+  evidenceLabel: "Evidence collected",
+  evidenceValue: "0",
+  insightLabel: "First insight",
+  insightValue: "After lesson one",
+  consistencyLabel: "Consistency",
+  consistencyValue: "Starting",
+} as const
+
+/** Mentor notes — the honest empty card where patterns will appear (owner IA pass;
+ * replaces the social activity feed as the dashboard's default reflective panel). */
+export const MENTOR_NOTES = {
+  heading: "Mentor notes",
+  empty: "No evidence yet. I'll begin finding patterns after your first lesson.",
+} as const
+
+/** Chat surface (owner IA pass 2026-07-30) — contextual, never ChatGPT-generic.
+ * Lucy already knows the curriculum and infers the current lesson, so the starters
+ * assume context instead of asking the learner to construct a prompt. */
+export const LUCY_CHAT = {
+  /** Her opening line on an empty chat — a question, not a role announcement. */
+  emptyLine: "What are we working on?",
+  studying: (label: string) => `You're studying ${label}.`,
+  starters: [
+    "I'm stuck.",
+    "Test me on today's lesson.",
+    "Show me another example from this lesson.",
+    "Why is this important?",
+  ],
+} as const
+
 /** S3-2 — a fact about sustained correct evidence this week. Activity, not a trend. */
 export function narrativeAdvanced(name: string, correctAttempts: number): string {
   return `This week you put real evidence behind ${name} — ${correctAttempts} correct ${
