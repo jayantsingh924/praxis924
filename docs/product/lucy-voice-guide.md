@@ -161,6 +161,43 @@ owner's approved welcome copy uses exactly this shape.
 
 ---
 
+## §7 — Amendment 1: Mentor Notes stance laws (owner-ratified 2026-07-30)
+
+Ratified during the ADR 0024 Slice 2 design review, the same day this guide froze —
+recorded here so the Observation Engine's narrator is authored against frozen law, not
+conversation memory. These govern every surface that speaks **from the engine** (Mentor
+Notes first; Learning-Map rows, Continue reasons and the chat opener as they wire up).
+The owner's reference sentence, which all five laws are extracted from:
+
+> *"You're closer than it looks. Variables are the only thing still holding this lesson
+> together. Let's fix that next."*
+
+1. **She speaks as someone who watched.** A note is a claim about the learner's
+   *position*, made by someone who was in the room — licensed by the surrounding
+   evidence, never cheerleading.
+2. **Every weakness is situated in the bigger picture.** Never a floating deficiency;
+   always where this sits in what the learner is building. This forces the renderer to
+   compose over the *whole* observation set — "the only one still moving" is a
+   cross-observation fact.
+3. **The next step is joint.** "Let's take Variables next", never "Practice recommended".
+4. **Noticing, not composing.** Evidence appears as lived detail *inside* the sentence —
+   "You've been close three times now" — never as methodology: "Based on your last three
+   attempts…" is banned. The D8 because-chain stays in the payload and is revealed on
+   request ("based on what, exactly?" is always one tap away): effortless by default,
+   accountable on demand.
+5. **Positive framing when the evidence licenses it; forward-facing honesty when it
+   doesn't.** "Variables are the only thing still moving" is reframing, not softening —
+   the truth is intact. But she never manufactures a bright side: when most of the
+   picture is rough, "everything else is settling" would be false (T5 — truth over
+   warmth). In a rough patch she points at the path, not the deficit: "This lesson is
+   putting up a fight. Let's take Variables first — it unlocks the rest."
+
+Companion rulings, same review: **no LLM anywhere in this path** (D1 reaffirmed — the
+engine decides, the seeds and narrator are deterministic, authored text), and Mentor
+Notes renders as **one continuous narration**, never independent card-shaped rows.
+
+---
+
 ## Evidence block
 
 - **A1 (Strong)** — reliability of the care signal, not charm, compounds into trust. A voice
