@@ -30,9 +30,16 @@ import { MessagesNavBadge, useUnreadCount } from "../../components/messages-nav-
 import { ProfileSidePanel } from "../../components/profile-side-panel"
 import { ChatDock } from "../../components/chat-dock"
 import { LucyLauncher } from "../../components/lucy-launcher"
+import { LucyMark } from "../../components/lucy-mark"
 import { LucyNavBadge } from "../../components/lucy-compact-card"
 import { PaywallModal } from "../../components/paywall-modal"
 import { TrialBadge } from "../../components/trial-badge"
+
+// Lucy's nav entry carries HER face, not a generic AI glyph — one representation
+// everywhere she is named (UX Experience Pass, Move 1).
+function LucyNavIcon({ className }: { className?: string }) {
+  return <LucyMark size={20} className={className} />
+}
 
 // How often to ping the backend while a tab is visible. Kept short enough that
 // "last active" / time-spent tracking stays reasonably accurate.
@@ -45,7 +52,7 @@ const SIDEBAR_ITEMS = [
   { label: "Search", href: "/search", icon: Search },
   // S4-4: Lucy is the mentor anchor, not a feature label — her name, her mark, and a
   // live today-count badge (rendered in the map below via LucyNavBadge).
-  { label: "Lucy", href: "/chat", icon: Sparkles },
+  { label: "Lucy", href: "/chat", icon: LucyNavIcon },
   { label: "Messages", href: "/messages", icon: MessageCircle },
   { label: "Roadmap", href: "/roadmap", icon: Map },
 ]
@@ -54,7 +61,7 @@ const SIDEBAR_ITEMS = [
 // with a thumb. The header's Messages icon is desktop-only for the same reason.
 const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Lucy", href: "/chat", icon: Sparkles },
+  { label: "Lucy", href: "/chat", icon: LucyNavIcon },
   { label: "Messages", href: "/messages", icon: MessageCircle },
   { label: "Search", href: "/search", icon: Search },
   { label: "Roadmap", href: "/roadmap", icon: Map },
@@ -407,10 +414,18 @@ export default function DashboardLayout({
         {/* The lesson viewer and the messaging hub manage their own width (the
             hub needs the full main area for its 2-pane WhatsApp-Web-style layout),
             so both opt out of the global content cap; all other pages stay capped. */}
+        {/* SP-5: the lane is RESERVED, not floated over. `--lucy-lane` is set by
+            LucyShell and is 0px on any surface where Lucy is absent, so utility pages
+            lose no width. On phones the reserve is vertical (--lucy-lane-bottom)
+            because a side lane would eat a 375px screen. */}
         <main
           className={`flex-grow p-4 md:p-6 w-full ${
             pathname?.startsWith("/learn/lessons/") || pathname === "/messages" ? "" : "max-w-container-max mx-auto"
           }`}
+          style={{
+            paddingRight: "max(1rem, var(--lucy-lane, 0px))",
+            paddingBottom: "calc(1rem + var(--lucy-lane-bottom, 0px))",
+          }}
         >
           {children}
         </main>
@@ -423,6 +438,10 @@ export default function DashboardLayout({
       <ChatDock />
       {/* Lucy, reachable from every page. Hides itself on /chat. */}
       <LucyLauncher />
+      {/* NOTE: Lucy's body register is deliberately NOT mounted here. It lives in the
+          ROOT layout (components/lucy-shell.tsx) so she survives crossing route groups
+          — /practice/* sits outside (dashboard), and a mount here made her vanish
+          exactly where struggle begins (TR-1, TR-5, R3, A1). Do not re-add it. */}
       {/* App-wide paywall — opens on a 402 subscription_required (inert when the
           gate is off). */}
       <PaywallModal />

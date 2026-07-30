@@ -48,13 +48,27 @@ export function LucyLauncher() {
   // bottom nav / sidebar.
   if (pathname?.startsWith("/chat") || pathname === "/messages") return null
   if (dockConversation) return null
+  // Not on surfaces Lucy HOSTS. A floating round button in the bottom-right corner is
+  // the universal shape of a support widget (Intercom, Zendesk, Crisp) — and on a page
+  // where Lucy is already the host, it is both redundant and the one element still
+  // saying "help bot" about her. She has a way in from her own block and the sidebar.
+  if (pathname === "/dashboard" || pathname?.startsWith("/dashboard/")) return null
 
   return (
     <button
       onClick={() => router.push(activeLessonId ? `/chat?lesson_id=${activeLessonId}` : "/chat")}
       aria-label="Ask Lucy"
       title="Ask Lucy"
-      className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 md:bottom-10 md:right-10 w-14 h-14 md:w-16 md:h-16 bg-primary rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.4)] flex items-center justify-center text-[#04261b] z-50 hover:scale-110 active:scale-90 transition-transform group border border-primary/20"
+      // Clear Lucy's reserved lane. The second behavioural walk found this button and
+      // Lucy's body stacked in the same corner on every learning surface — two Lucy
+      // affordances occupying one spot, which reads as one broken element rather than
+      // two. The lane collapses to 0px where Lucy is absent, so utility surfaces keep
+      // the original placement.
+      style={{
+        right: "calc(1rem + var(--lucy-lane, 0px))",
+        bottom: "calc(6rem + env(safe-area-inset-bottom) + var(--lucy-lane-bottom, 0px))",
+      }}
+      className="fixed md:!bottom-10 w-14 h-14 md:w-16 md:h-16 bg-primary rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.4)] flex items-center justify-center text-[#04261b] z-50 hover:scale-110 active:scale-90 transition-transform group border border-primary/20"
     >
       <MessageSquare className="w-6 h-6 fill-current" />
       {/* Ambient "Lucy has something for you today" — a quiet ring dot, not a badge. */}

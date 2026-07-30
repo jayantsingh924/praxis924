@@ -9,6 +9,7 @@ import { PwaRegister } from "../components/pwa-register"
 import { PwaUpdateBanner } from "../components/pwa-update-banner"
 import { OfflineQueueSync } from "../components/offline-queue-sync"
 import { Analytics } from "../components/analytics"
+import { LucyShell } from "../components/lucy-shell"
 import { SITE_URL, SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION, CONTACT_EMAIL } from "../lib/site"
 
 export const metadata: Metadata = {
@@ -112,6 +113,10 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body className="antialiased selection:bg-primary/30 min-h-screen">
         {children}
+        {/* Lucy's single app-wide mount. Here, and only here, so she survives every
+            route-group boundary — including /practice/*, which is outside (dashboard).
+            TR-1: she does not enter and does not exit; the learner moves. */}
+        <LucyShell />
         <PwaRegister />
         <PwaUpdateBanner />
         <OfflineQueueSync />
