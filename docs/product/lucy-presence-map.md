@@ -70,6 +70,12 @@ One expression per mentor state. **No state gets two, and no expression is decor
 | `lesson_complete` | **celebration** | joyful | 1 |
 | `milestone` | **success** | proud | 1 |
 | `unprompted_question` | **curious** | interested | 1 |
+| `setup_complete` | **celebration** | warm | 2 |
+
+**`setup_complete` (added by owner ruling, 2026-07-30):** the one sanctioned celebration
+*without* a capability-change gate. Completing setup is a relationship milestone — the
+first-meeting payoff — not a learning claim, so §2.3's evidence condition does not apply
+to it. It fires exactly once per learner.
 
 **Max lines is a hard cap, not a target.** Her rarest asset is that she only speaks when
 something is true (C8) — the sentences should read like that costs her something. A `0`
@@ -153,3 +159,10 @@ it: black hoodie, green Praxis logo, floppy ears, tan points. It has been remove
 all eleven shipped WebPs (and the canvases re-trimmed, so she renders ~15% larger at the
 same pixel height). The crowned originals survive only in `lucy_expressions/` as source
 art. Do not reintroduce it in future artwork.
+
+**Hoodie recolor ruling (owner, 2026-07-30):** the hoodie's green accents (trim, cuffs,
+drawstrings, logo) were hue-shifted from the source art's kelly green (~#338548) to the
+**application brand green family (#10e0a0, hue ≈161°)**, shading preserved, across all
+eleven shipped WebPs. The application color was explicitly NOT changed — it lives across
+the product and its social pages; Lucy adapts to the brand, not the reverse. Future
+artwork must use the brand green for her accents.

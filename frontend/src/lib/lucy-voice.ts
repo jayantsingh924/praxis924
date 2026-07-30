@@ -30,15 +30,19 @@ export const LUCY_WELCOME = {
   skip: "Skip the intro",
 } as const
 
-/** Lucy's prompt per wizard step — same steps, her voice. */
-export const LUCY_STEP_PROMPTS: Record<number, { prompt: string; sub: string }> = {
-  1: { prompt: "So — what brings you here?", sub: "This shapes what I watch for as you learn. Be honest; there's no wrong answer." },
-  2: { prompt: "Tell me a little about you.", sub: "Your name, and where you are in your journey — so I pitch things right." },
-  3: { prompt: "Which track should we build around?", sub: "Pick your main technology. Everything else can change later." },
-  4: { prompt: "What matters most to you right now?", sub: "I'll prioritize these when I plan your days." },
-  5: { prompt: "How much runway do we have?", sub: "I'll size the plan to fit — honest pace beats heroic pace." },
-  6: { prompt: "Here's what I heard.", sub: "Check me — then we start, and I start learning you." },
-}
+/**
+ * Onboarding architecture pass (owner, 2026-07-30): three questions, not six.
+ * Mentor OS learns from EVIDENCE — an interrogation up front contradicts the
+ * philosophy the product opens with. Only what the first lesson genuinely needs
+ * is asked (goal, track, experience); focus/timeline/known-tech are learnable
+ * later from behaviour. Lucy asks on the beats she is present for; the
+ * experience step is a plain question with no second speaker.
+ */
+export const LUCY_ONBOARDING = {
+  goal: { prompt: "So — what brings you here?", sub: "This shapes what I watch for. There's no wrong answer." },
+  track: { prompt: "Which track should we build around?", sub: "Everything else can change later." },
+  experience: { prompt: "How much experience do you have?", sub: "So the first lesson lands at the right depth." },
+} as const
 
 /** Acknowledgments keyed on the wizard's goal ids. */
 export const LUCY_ACK_GOAL: Record<string, string> = {
@@ -50,33 +54,14 @@ export const LUCY_ACK_GOAL: Record<string, string> = {
   certification: "Syllabus-first it is. I'll keep us honest about coverage, not just confidence.",
 }
 
-/** Acknowledgments keyed on the wizard's experience values. */
-export const LUCY_ACK_EXPERIENCE: Record<string, string> = {
-  fresher: "Fresh start — that means zero bad habits to unlearn. I'll begin from real fundamentals.",
-  "1-3_years": "A base to build on. I'll respect what you know — once you show me what that is.",
-  "3-5_years": "Solid mileage. My job is finding what's rusty and what was never quite load-bearing.",
-  senior: "Senior — then you know the difference between recognizing and knowing. That's exactly what I measure.",
-}
-
 export function lucyAckTrack(trackName: string): string {
   return `${trackName}, locked in. I know this curriculum well — and from your first lesson, I'll start learning how YOU learn it.`
 }
 
-export function lucyAckFocus(count: number): string {
-  if (count === 1) return "One clear priority. Focus like that makes my job easier."
-  return `${count} priorities noted. I'll weigh these when I plan your days.`
-}
-
-export function lucyAckTimeline(weeks: number): string {
-  if (weeks <= 2) return "Two weeks — a sprint. I'll keep every session sharp; no filler."
-  if (weeks <= 4) return "Four weeks — balanced. Enough time to build, enough pressure to move."
-  if (weeks <= 6) return "Six weeks — thorough. We can afford to fix foundations properly."
-  return "Eight weeks — a deep dive. We'll go at understanding's pace, not the calendar's."
-}
-
+/** The completion beat — Lucy's celebration moment, and the shortest copy she has. */
 export const LUCY_COMPLETION = {
-  title: "Setup done. Now the real part begins.",
-  body: "I know your goal — but I still don't know YOU. From your first lesson onward, every answer and every line of code teaches me what you actually know. Let's find out together.",
+  title: "Good.",
+  body: "Now I know where to start. The rest I'll learn from your work.",
   cta: "Start learning",
 } as const
 

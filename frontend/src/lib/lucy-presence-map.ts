@@ -34,6 +34,7 @@ export type MentorState =
   | "lesson_complete"
   | "milestone"
   | "unprompted_question"
+  | "setup_complete"
 
 export interface PresenceRow {
   expression: LucyExpressionName
@@ -63,6 +64,10 @@ export const PRESENCE_MAP: Record<MentorState, PresenceRow> = {
   lesson_complete: { expression: "celebration", tone: "joyful", maxLines: 1 },
   milestone: { expression: "success", tone: "proud", maxLines: 1 },
   unprompted_question: { expression: "curious", tone: "interested", maxLines: 1 },
+  // Owner ruling 2026-07-30: the one sanctioned celebration WITHOUT a capability-change
+  // gate — completing setup is a relationship milestone (the first-meeting payoff), not
+  // a learning claim, so C-1's evidence condition does not apply to it.
+  setup_complete: { expression: "celebration", tone: "warm", maxLines: 2 },
 }
 
 /** The only sanctioned way for a surface to obtain a Lucy expression. */
