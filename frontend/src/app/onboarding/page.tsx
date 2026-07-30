@@ -189,19 +189,22 @@ export default function OnboardingPage() {
                     not cropped by it. Mentor state, never artwork: this beat is her
                     `greeting` state (presence map §0). */}
                 <LucyExpression expression={expressionFor("greeting")} size={250} priority
-                  className="shrink-0 hidden sm:block sm:self-end sm:-mb-[24px] md:-mb-[40px] sm:-ml-3 drop-shadow-[0_10px_12px_rgba(0,0,0,0.35)]" />
+                  className="shrink-0 hidden sm:block sm:self-end sm:-mb-[24px] md:-mb-[40px] sm:-ml-3 drop-shadow-[0_12px_14px_rgba(0,0,0,0.42)]" />
                 <LucyExpression expression={expressionFor("greeting")} size={160} priority className="shrink-0 sm:hidden" />
-                <div className="min-w-0 space-y-3 text-center sm:text-left sm:py-2">
+                {/* pt-5: drops the heading ~12px so its eye line meets Lucy's (she is
+                    bottom-anchored, so the text moves, not her). FROZEN after this
+                    round — onboarding polish is done; further effort goes to surfaces. */}
+                <div className="min-w-0 space-y-3 text-center sm:text-left sm:pt-5 sm:pb-2">
                   <h1 className="font-headline-lg text-3xl font-bold text-on-surface">{LUCY_WELCOME.title}</h1>
                   {LUCY_WELCOME.lines.map((line) => (
                     <p key={line} className="font-body-base text-lg text-on-surface-variant">{line}</p>
                   ))}
-                  <div className="flex items-center justify-center sm:justify-start gap-5 pt-3 flex-wrap">
+                  <div className="flex items-center justify-center sm:justify-start gap-8 pt-3 flex-wrap">
                     {/* Hoodie-family green (#338548, sampled from the pack's trim/logo),
                         not the neon brand mint — the button belongs to HER palette here,
                         one quiet notch below her instead of competing. */}
                     <button type="button" onClick={() => setMetLucy(true)}
-                      className="bg-[#338548] text-white px-6 py-3 rounded-lg font-bold hover:bg-[#3d9a55] active:scale-95 transition-all flex items-center gap-2">
+                      className="bg-[#338548] text-white px-5 py-2.5 rounded-lg font-bold hover:bg-[#3d9a55] active:scale-95 transition-all flex items-center gap-2">
                       {LUCY_WELCOME.cta} <ArrowRight className="w-4 h-4" />
                     </button>
                     <button type="button" onClick={() => setMetLucy(true)}
