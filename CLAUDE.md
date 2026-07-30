@@ -427,6 +427,35 @@ they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot
   can drop it (same class as the `/api` trailing-slash trap). **Dev caveat:** the Next dev server does
   NOT proxy the WS upgrade, so `messagingWsUrl` points the browser straight at the backend `:8000` in
   dev (keyed on `NODE_ENV`); prod is same-origin behind nginx.
+- **Logging is structured and correlated — use the logger, don't reconfigure it.** `core/logging_config.py`
+  owns logging: `configure_logging()` runs FIRST in `main.py` (before any app import can emit), every
+  record carries a `RequestId` (+ `UserId` once authenticated), and setting **`SEQ_URL`** ships CLEF to a
+  **Seq** server. Unset = console-only, i.e. the pre-Seq behaviour. Don't call `logging.basicConfig`
+  anywhere — it's a no-op once handlers exist, so it fails silently rather than loudly. Log with
+  `%s` args (`logger.info("Generated %s", lesson_id)`), never f-strings: the args become Seq
+  *properties* and the message becomes a *template*, which is what lets Seq group identical events.
+  Anything in `extra={...}` becomes a property too, and a key that looks like a credential
+  (`api_key`/`password`/`token`/…) is redacted — logs outlive the request and sit on a server for the
+  whole retention window. Seq runs behind a compose **profile** (`--profile observability`) and is
+  **not enabled in prod**: it writes to disk, and prod's Postgres shares the single 50 GiB root
+  volume, so it needs a retention policy first. Full runbook: `docs/ops/seq-structured-logging.md`.
+  - **Seq auth is TWO switches and they are FIRSTRUN-only.** `SEQ_ADMIN_PASSWORD_HASH` protects
+    *reading*; `SEQ_REQUIRE_INGESTION_AUTH` protects *writing* (Seq's own default is off, so a
+    password alone still lets anyone forge/flood events). Both apply only while initialising an
+    **empty** volume and are silently ignored afterwards — fixing it later means the UI or
+    `down -v` (which deletes stored logs). The backend's key should be **Ingest-only**: such a key
+    gets 403 on reads, so leaking it can't expose logs. A wrong key = one rate-limited
+    `[seq] log shipping failed … 401` on stderr and dropped logs; the app never blocks.
+    ⚠️ On Windows, generating the hash by piping from **PowerShell corrupts it** (re-encoding) and
+    the mismatch only shows up later as "Invalid username or password" — use Git Bash, or
+    `docker run --rm --entrypoint sh datalust/seq:2024.3 -c "printf '%s' 'pw' | /bin/seqentry config hash"`.
+  - **`core/middleware.py` is raw ASGI, NOT `BaseHTTPMiddleware` — that is load-bearing.**
+    `BaseHTTPMiddleware` buffers streaming bodies and doesn't handle `websocket` scopes, so switching to
+    it breaks **Lucy's SSE streaming** and the messaging WS. Two more rules inside it: the access line
+    must be emitted *inside* the request context (emitting it after the contextvar reset silently
+    stripped `RequestId` from the one record you actually search for — unit tests all still passed,
+    only a live Seq caught it), and the **query string is never logged** (the messaging WS
+    authenticates via `?token=`).
 - **Timestamps are timezone-aware.** DateTime columns use `DateTime(timezone=True)` with
   `server_default=func.now()`; in app code use **`datetime.now(timezone.utc)`**, never the deprecated
   naive `datetime.utcnow()` — comparing/subtracting a naive value against a DB-read aware value raises
