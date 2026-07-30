@@ -211,6 +211,7 @@ export const LUCY_CHAT = {
     "Test me on today's lesson.",
     "Show me another example from this lesson.",
     "Why is this important?",
+    "Review my understanding.",
   ],
 } as const
 

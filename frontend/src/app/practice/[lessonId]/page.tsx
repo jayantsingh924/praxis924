@@ -27,6 +27,7 @@ import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
 import { useLucyStore } from "../../../store/use-lucy-store"
 import { LucyCelebration, type CelebrationFacts } from "../../../components/lucy-celebration"
+import { LucyMark } from "../../../components/lucy-mark"
 
 type Tab = "quiz" | "challenge" | "about"
 type BottomTab = "output" | "result" | "attempts"
@@ -813,7 +814,8 @@ export default function PracticePage() {
                           {/* … WHY (Lucy: the evidence meaning — deterministic, Article III:
                               the judge is never re-run) … */}
                           <p className="flex items-start gap-2 text-sm text-primary/90 bg-primary/5 border border-primary/15 rounded-lg px-3 py-2">
-                            <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            {/* Lucy speaks this line — her face, not a sparkle (Move 1). */}
+                            <LucyMark size={16} className="shrink-0 mt-0.5" />
                             <span>{verdictWhy(result.passed, lucySkillName)}</span>
                           </p>
                           {result.scores && <ScoreBars scores={result.scores} />}

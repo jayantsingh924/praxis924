@@ -6,7 +6,8 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle2, XCircle, Eye, Sparkles, PenLine } from "lucide-react"
+import { CheckCircle2, XCircle, Eye, PenLine } from "lucide-react"
+import { LucyMark } from "./lucy-mark"
 import { Exercise } from "../services/admin-service"
 import { progressService } from "../services/progress-service"
 import { enqueueAttempt } from "../services/offline-queue"
@@ -306,7 +307,7 @@ export function ExerciseItem({
           href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}`}
           className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
         >
-          <Sparkles className="w-3.5 h-3.5" /> Ask Lucy about this
+          <LucyMark size={16} /> Ask Lucy about this
         </a>
       )}
     </div>

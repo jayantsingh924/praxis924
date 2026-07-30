@@ -10,10 +10,12 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, BookOpen, Dumbbell, Sparkles, Target } from "lucide-react"
+import { ArrowRight, BookOpen, Dumbbell, Target } from "lucide-react"
 
 import { mentorService, LessonContext } from "../services/mentor-service"
 import { useAuthStore } from "../store/use-auth-store"
+import { LucyExpression } from "./lucy-expression"
+import { expressionFor } from "../lib/lucy-presence-map"
 import {
   lessonIntroPast, lessonIntroCurrent, lessonIntroFuture, LESSON_OUTRO,
 } from "../lib/lucy-voice"
@@ -32,14 +34,6 @@ export function useLessonContext(lessonId: string): LessonContext | null {
   return ctx
 }
 
-function LucyMark() {
-  return (
-    <div className="shrink-0 w-9 h-9 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center">
-      <Sparkles className="w-4 h-4 text-primary" />
-    </div>
-  )
-}
-
 export function LucyLessonIntro({
   ctx, prevTitle, prevCompleted, nextTitle,
 }: {
@@ -52,9 +46,13 @@ export function LucyLessonIntro({
   const past = lessonIntroPast(prevTitle, prevCompleted)
   return (
     <section className="rounded-2xl border border-primary/20 bg-gradient-to-br from-[#18221d] to-[#132a22] p-4 sm:p-5 animate-rise">
-      <div className="flex items-start gap-3">
-        <LucyMark />
-        <div className="min-w-0 space-y-1.5">
+      <div className="flex items-start gap-3.5">
+        {/* Companion size (screen rules: lesson = md). The intro IS the lesson_intro
+            mentor state — teaching — resolved by the presence map, never named here.
+            This card used to render a sparkle-in-a-circle as her avatar: the exact
+            Exhibit-A failure, surviving on the surface learners use most. */}
+        <LucyExpression expression={expressionFor("lesson_intro")} size={88} className="shrink-0 -mt-1" />
+        <div className="min-w-0 space-y-1.5 pt-1">
           <div className="flex items-center gap-2">
             <span className="font-bold text-on-surface text-sm">Lucy</span>
             <span className="text-xs text-on-surface-variant">before you start</span>
@@ -83,9 +81,11 @@ export function LucyLessonOutro({
   const hasAny = Boolean(ctx.challenge || nextLesson || weakSkill)
   return (
     <section className="rounded-2xl border border-primary/20 bg-gradient-to-br from-[#18221d] to-[#132a22] p-4 sm:p-5 animate-rise">
-      <div className="flex items-start gap-3">
-        <LucyMark />
-        <div className="min-w-0 flex-1 space-y-2.5">
+      <div className="flex items-start gap-3.5">
+        {/* after_exercise (encouraging, steady) — NOT celebration: finishing the
+            reading is an act completed, not demonstrated capability (C-1). */}
+        <LucyExpression expression={expressionFor("after_exercise")} size={88} className="shrink-0 -mt-1" />
+        <div className="min-w-0 flex-1 space-y-2.5 pt-1">
           <div className="flex items-center gap-2">
             <span className="font-bold text-on-surface text-sm">Lucy</span>
             <span className="text-xs text-on-surface-variant">lesson complete</span>

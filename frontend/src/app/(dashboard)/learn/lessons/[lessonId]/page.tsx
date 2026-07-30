@@ -35,6 +35,7 @@ import { LessonNotes } from "../../../../../components/lesson-notes"
 import { LessonDiscussion } from "../../../../../components/lesson-discussion"
 import { SuggestEditModal } from "../../../../../components/suggest-edit-modal"
 import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../../components/lucy-lesson-frame"
+import { LucyMark } from "../../../../../components/lucy-mark"
 import { useUIStore } from "../../../../../store/use-ui-store"
 import { useAuthStore } from "../../../../../store/use-auth-store"
 
@@ -402,7 +403,7 @@ export default function LessonViewerPage() {
                     title="Ask Lucy about this lesson"
                     className="inline-flex items-center justify-center gap-1.5 text-xs font-bold min-h-11 md:min-h-0 px-2.5 py-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors"
                   >
-                    <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">Ask Lucy</span>
+                    <LucyMark size={18} /> <span className="hidden sm:inline">Ask Lucy</span>
                   </a>
                 )}
                 {!focusMode && isAuthed && <LessonNotes lessonId={lessonId} />}
