@@ -299,7 +299,9 @@ export default function OnboardingPage() {
                `setup_complete` is the one sanctioned celebration without a capability
                gate (presence map §1, owner ruling). */
             <div className="glass-card rounded-2xl p-stack-lg shadow-2xl text-center py-stack-lg animate-rise">
-              <LucyExpression expression={expressionFor("setup_complete")} size="lg" priority className="mx-auto mb-6" />
+              {/* The payoff of the whole flow — she owns this screen (owner: "screen ka
+                  70% Lucy deserve karti hai"). Hosting size, centered. */}
+              <LucyExpression expression={expressionFor("setup_complete")} size="xl" priority className="mx-auto mb-6" />
               <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">{LUCY_COMPLETION.title}</h2>
               <p className="font-body-base text-lg text-on-surface-variant mb-stack-lg max-w-sm mx-auto">
                 {LUCY_COMPLETION.body}
