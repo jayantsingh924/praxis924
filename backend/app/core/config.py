@@ -160,6 +160,10 @@ class Settings(BaseSettings):
     CODE_RUNNER_PROVIDER: str = "wandbox"
     CODE_RUNNER_URL: str = "https://wandbox.org"
     CODE_RUNNER_TIMEOUT: int = 15   # seconds per execution request
+    # Extra attempts when the sandbox's own container runtime fails (host overloaded).
+    # Those failures return fast and are usually momentary, so a short retry absorbs
+    # most of them before the learner ever sees an error.
+    CODE_RUNNER_BUSY_RETRIES: int = 2
 
     # Optional: a content-pool directory to auto-import on startup (idempotent).
     # Leave empty to disable. Mount a pool + set this to seed an instance from files.
