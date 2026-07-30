@@ -19,7 +19,6 @@ import { useRouter } from "next/navigation"
 import {
   BookOpen,
   Map,
-  GraduationCap,
   ChevronRight,
   Boxes,
   CheckCircle2,
@@ -48,27 +47,24 @@ import { InstallPromptBanner } from "../../../components/install-prompt-banner"
 import { LucyHost } from "../../../components/lucy-host"
 import { LucyMentorHome } from "../../../components/lucy-mentor-home"
 import { LucyTimeline } from "../../../components/lucy-timeline"
+import { DASHBOARD_CREDO } from "../../../lib/lucy-voice"
 
 // Skeleton counts must match these, or the page reflows as it settles.
 const TECH_PREVIEW = 4
 const FEED_PREVIEW = 6
 
-const LINKS = {
-  learn: { label: "Browse Lessons", desc: "Structured lessons, basics to advanced", href: "/learn", icon: BookOpen },
-  roadmap: { label: "Your Roadmap", desc: "Your personalized week-by-week plan", href: "/roadmap", icon: Map },
-  chat: { label: "Lucy — AI Teacher", desc: "Your personal AI teacher. Ask questions, get concepts explained", href: "/chat", icon: GraduationCap },
-  mock: { label: "Mock Interview", desc: "Simulate a real technical interview", href: "/mock-interview", icon: Swords },
-} as const
-
-type LinkKey = keyof typeof LINKS
-
-const GOAL_CONFIG: Record<string, { tag: string; line: string; primary: LinkKey; order: LinkKey[] }> = {
-  interview_prep: { tag: "Interview Prep", line: "Let's get you interview-ready.", primary: "mock", order: ["mock", "roadmap", "learn"] },
-  skill_enhancement: { tag: "Skill Enhancement", line: "Time to deepen your mastery.", primary: "roadmap", order: ["roadmap", "learn", "chat"] },
-  job_switch: { tag: "Tech Switch", line: "Let's ramp you into your new stack.", primary: "roadmap", order: ["roadmap", "learn", "chat"] },
-  certification: { tag: "Certification", line: "Let's get you exam-ready.", primary: "roadmap", order: ["roadmap", "learn", "chat"] },
-}
-const DEFAULT_GOAL = { tag: "Learning", line: "Pick up where you left off, or start something new.", primary: "roadmap" as LinkKey, order: ["learn", "roadmap", "chat"] as LinkKey[] }
+/**
+ * Shortcuts — quiet chips, not card surfaces (owner rework 2026-07-30). The old
+ * goal-configured "primary action" panel duplicated the hero's CTA ("Start
+ * Learning" twice on one screen) and read as a placeholder; the Mentor OS DNA it
+ * gestured at (today's lesson, mastery, evidence) is real content above. Chat is
+ * absent on purpose: the host's "Ask Lucy" link is the way in.
+ */
+const SHORTCUTS = [
+  { label: "Your Roadmap", href: "/roadmap", icon: Map },
+  { label: "Browse Lessons", href: "/learn", icon: BookOpen },
+  { label: "Mock Interview", href: "/mock-interview", icon: Swords },
+] as const
 
 /* ------------------------------------------------------------------ shared */
 
@@ -202,21 +198,11 @@ export default function DashboardPage() {
   const board = useLazySection<LeaderboardEntry[]>(socialService.leaderboard, ready && opened.includes("leaderboard"))
   const badges = useLazySection<Achievement[]>(progressService.getAchievements, ready && opened.includes("badges"))
 
-  // Hydration-mismatch guard (React #418): user.goal is only known after mount
-  // (localStorage), so the server/first-paint render must use the same
-  // DEFAULT_GOAL the server would, not branch on `user` before it's gated.
-  const cfg = (mounted && user?.goal && GOAL_CONFIG[user.goal]) || DEFAULT_GOAL
-  const primary = LINKS[cfg.primary]
-  const PrimaryIcon = primary.icon
-  // Everything in cfg.order except the primary — same destination set as the old
-  // three quick-link cards, as chips instead of full-size surfaces.
-  const secondary = useMemo(() => cfg.order.filter((k) => k !== cfg.primary), [cfg])
-
   return (
     <div className="space-y-8">
-      {/* Lucy HOSTS this page — she is not a card on it. The owner's test: "who is the
-          host of this screen?" It used to answer "the Praxis UI", because she was a
-          bordered card sitting above a bigger gradient panel with a green button. */}
+      {/* Lucy hosts, ACTION-FIRST (owner rework 2026-07-30): short greeting, today's
+          plan as the page's centre of gravity, Lucy present beside it. The
+          introduction happened in onboarding; this page answers "what do I do today". */}
       <LucyHost />
 
       {coreError && <ErrorNotice message={coreError} onRetry={() => setCoreReload((k) => k + 1)} />}
@@ -229,47 +215,6 @@ export default function DashboardPage() {
 
       {/* S4-1: a recent slice of the mentor timeline (full history lives on /progress). */}
       <LucyTimeline recent={3} />
-
-      {/* Primary action — the one thing this page wants you to do */}
-      <section
-        className="relative overflow-hidden rounded-2xl border border-[#3a4a40]/25 bg-[#18221d]/60 p-5 sm:p-6 animate-rise"
-        style={{ animationDelay: "60ms" }}
-      >
-        
-        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 sm:gap-6">
-          <div className="space-y-2 min-w-0">
-            <span className="inline-block text-xs uppercase tracking-wider font-extrabold px-2.5 py-1 rounded bg-primary/15 text-primary border border-primary/10">
-              {cfg.tag}
-            </span>
-            <h2 className="text-lg sm:text-xl font-bold text-on-surface mt-2">{primary.label}</h2>
-            <p className="text-sm text-on-surface-variant max-w-md">{primary.desc}</p>
-          </div>
-          <button
-            onClick={() => router.push(primary.href)}
-            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 bg-[#233029] text-on-surface font-bold px-5 py-3 rounded-xl border border-[#3a4a40]/40 hover:border-primary/40 active:scale-95 transition-all text-sm whitespace-nowrap"
-          >
-            <PrimaryIcon className="w-5 h-5" /> Start Learning <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {secondary.length > 0 && (
-          <div className="relative z-10 flex flex-wrap gap-2 mt-6 pt-5 border-t border-[#3a4a40]/25">
-            {secondary.map((key) => {
-              const q = LINKS[key]
-              const Icon = q.icon
-              return (
-                <button
-                  key={q.href}
-                  onClick={() => router.push(q.href)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#3a4a40]/30 bg-[#0f1714]/40 px-3 py-2 text-xs font-bold text-on-surface-variant hover:border-primary/40 hover:text-primary transition-colors"
-                >
-                  <Icon className="w-4 h-4 shrink-0" /> {q.label}
-                </button>
-              )
-            })}
-          </div>
-        )}
-      </section>
 
       {/* Progress strip — one object with four readings, not four cards */}
       {coreLoading ? (
@@ -343,6 +288,21 @@ export default function DashboardPage() {
               </div>
             </section>
           ) : null}
+          {/* Quiet shortcuts — reachability without card surfaces (owner rework). */}
+          <div className="flex flex-wrap gap-2">
+            {SHORTCUTS.map((q) => {
+              const Icon = q.icon
+              return (
+                <button
+                  key={q.href}
+                  onClick={() => router.push(q.href)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#3a4a40]/30 bg-[#0f1714]/40 px-3 py-2 text-xs font-bold text-on-surface-variant hover:border-primary/40 hover:text-primary transition-colors"
+                >
+                  <Icon className="w-4 h-4 shrink-0" /> {q.label}
+                </button>
+              )
+            })}
+          </div>
           <section
             className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden animate-rise"
             style={{ animationDelay: "120ms" }}
@@ -462,6 +422,10 @@ export default function DashboardPage() {
           {tab === "badges" && <BadgesPanel section={badges} onViewAll={() => router.push("/progress")} />}
         </div>
       </section>
+
+      {/* The system's one-line self-explanation — Mentor OS's promise, stated once,
+          quietly, where the learner ends the page. */}
+      <p className="text-center text-xs text-on-surface-variant/50 pb-2">{DASHBOARD_CREDO}</p>
     </div>
   )
 }

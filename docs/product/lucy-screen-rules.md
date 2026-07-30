@@ -30,7 +30,7 @@ built to pass:
 
 | Surface | Role | Size | Appears when | Silent when |
 |---|---|---|---|---|
-| **Dashboard** | Host | `xl` (280) | Always — the page opens on her | — (her line is the headline) |
+| **Dashboard** | Host, action-first | `lg` (180) | Always — greeting + today's plan, Lucy beside the plan | Her greeting is short; the PLAN owns the visual weight (owner rework 2026-07-30: the 280px/32px-headline version read as a homepage, not a dashboard) |
 | **Onboarding** | Host | `lg`+ (welcome beat 250, bottom-bled to the card edge; acks 88) | Every beat: she asks, learner answers, she reacts | Never — this surface is entirely her. Hosted ⇒ **no corner body** (owner ruling 2026-07-30) |
 | **Lesson** | Companion | `md` (96) | Lesson intro; present-and-silent while reading | Throughout the reading itself |
 | **Challenge** | Coach | `md` (96) | Transitions only: opening, grading, verdict | **Mid-attempt — always** (T-2, S-2) |

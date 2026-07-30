@@ -1,58 +1,74 @@
 /*
- * Praxis924 — Lucy hosting a screen.
+ * Praxis924 — Lucy hosting the dashboard, ACTION-FIRST (owner rework, 2026-07-30).
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  *
- * THE TEST THIS COMPONENT EXISTS FOR (owner):
+ * The first host pass made her line the page's 32px headline with a 280px body —
+ * which read as a homepage, not a dashboard. The introduction happened in
+ * onboarding; the dashboard's job is "what do I do today", answered in the first
+ * second. So the hierarchy is now:
  *
- *     "Who is the host of this screen?"
- *     If the answer is "the Praxis UI", the screen fails. If it is "Lucy", it passes.
+ *     short greeting → TODAY'S PLAN (the action) → Lucy, present beside it
  *
- * The dashboard failed it. Lucy was technically first on the page — and still lost,
- * because she was a bordered CARD among cards, sitting above a primary-action panel with
- * a bigger gradient and a big green button. First in the DOM, fourth in the eye. The
- * screen read as "nice dark dashboard", and Lucy was noticed about five seconds later.
+ * She never re-introduces herself and never repeats onboarding's philosophy copy —
+ * a mentor who met you yesterday doesn't restate her mission every morning. The
+ * warming-up line is the philosophy in five words, pointed at an action:
+ * "Let's gather some evidence."
  *
- * So this is deliberately NOT a card:
- *   - no border, no panel, no surface — a card makes her a widget on someone else's page
- *   - her line is the largest text on the screen, in the reading line, not in a corner
- *   - the work follows her rather than competing with her
+ * Every plan item carries its WHY (the planner's `reason`) — Mentor OS's
+ * explainability principle in the UI: no recommendation without its because.
  *
- * Constitutionally unchanged: she still only says what she knows (A9/C8), still speaks
- * about the work rather than the learner (A3), still claims nothing when there is nothing
- * to claim. Hosting is a matter of TYPOGRAPHY AND SPACE, not of her saying more.
+ * Constitutionally unchanged: mentor state via the presence map (§0), evidence
+ * before celebration, nothing claimed that isn't known.
  */
 "use client"
 
 import { useRouter } from "next/navigation"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, Target, RotateCw, Compass, ChevronRight } from "lucide-react"
 
 import { useMentorPresence } from "../services/use-mentor-presence"
 import { useAuthStore } from "../store/use-auth-store"
-import { LUCY_STARTING_FRAME, lucyDailyGreeting, prettyTrack } from "../lib/lucy-voice"
+import { LUCY_STARTING_FRAME, LUCY_HOST, lucyDailyGreeting, prettyTrack } from "../lib/lucy-voice"
 import { expressionFor } from "../lib/lucy-presence-map"
 import { LucyExpression } from "./lucy-expression"
+
+// The planner's buckets (planner_service._build_items) → a glanceable icon.
+const KIND_ICON: Record<string, typeof Target> = {
+  review_due: RotateCw,
+  weak_unlocked: Target,
+  frontier: Compass,
+}
+
+// D-5 spirit, no new selection logic: practice kinds lead with the challenge when
+// one is attached; learning kinds lead with the lesson.
+const CHALLENGE_FIRST = new Set(["practice", "varied_practice"])
+
+function primaryPath(it: {
+  kind: string
+  lesson_id: string
+  challenge_id: string
+  challenge_lesson_id: string
+}): string {
+  if (CHALLENGE_FIRST.has(it.kind) && it.challenge_id && it.challenge_lesson_id)
+    return `/practice/${it.challenge_lesson_id}?challenge=${it.challenge_id}`
+  if (it.lesson_id) return `/learn/lessons/${it.lesson_id}`
+  if (it.challenge_id && it.challenge_lesson_id)
+    return `/practice/${it.challenge_lesson_id}?challenge=${it.challenge_id}`
+  return ""
+}
 
 export function LucyHost() {
   const router = useRouter()
   const presence = useMentorPresence("dashboard")
   const user = useAuthStore((s) => s.user)
 
-  // An ambient presence never flashes a loader (A7: waiting is a communicative surface,
-  // and a skeleton would communicate the wrong thing).
+  // An ambient presence never flashes a loader (A7).
   if (!presence) return null
 
   const firstName = (user?.full_name || "").split(" ")[0] || undefined
-  const greeting = presence.warming_up
-    ? presence.greeting_seed
-    : lucyDailyGreeting(new Date().getHours(), firstName)
-
   const track = user?.learning_track || ""
   const focus = presence.today_focus
 
   // The MENTOR STATE this surface is in — never an expression (presence map §0).
-  // Warming up = she is still meeting this learner (greeting); Mentor OS leading with
-  // a celebration = a mastery milestone it computed FROM EVIDENCE (so §2.3's
-  // demonstrated-capability-change condition held server-side); otherwise daily_plan.
   const state = presence.warming_up
     ? "greeting"
     : presence.lead === "celebration"
@@ -61,70 +77,90 @@ export function LucyHost() {
   const expression = expressionFor(state)
 
   return (
-    <section className="pt-4 pb-2 sm:pt-8">
-      <div className="flex items-start sm:items-center gap-4 sm:gap-8">
-        {/* Hosting size, per lucy-screen-rules §2. */}
-        <LucyExpression
-          expression={expression}
-          size="xl"
-          priority
-          className="shrink-0 -ml-2 hidden sm:block"
-        />
-        <LucyExpression
-          expression={expression}
-          size={132}
-          className="shrink-0 sm:hidden"
-        />
-
+    <section className="pt-2 sm:pt-4">
+      <div className="flex items-start gap-4 sm:gap-6">
         <div className="min-w-0 flex-1">
-          {/* Her line is the page's headline. Nothing else on this screen is bigger. */}
-          <h1 className="font-headline-lg text-2xl sm:text-[32px] leading-tight font-bold text-on-surface">
-            {greeting}
+          {/* Short greeting — ~40% smaller than the old 32px headline. The page's
+              visual weight belongs to the plan, not to the salutation. */}
+          <h1 className="font-headline-lg text-xl sm:text-2xl font-bold text-on-surface">
+            {lucyDailyGreeting(new Date().getHours(), firstName)}
           </h1>
 
           {presence.warming_up ? (
-            <p className="mt-3 text-[15px] sm:text-base text-on-surface-variant max-w-xl leading-relaxed">
-              {track
-                ? LUCY_STARTING_FRAME.known(prettyTrack(track))
-                : "I know this curriculum inside out. What I don't know yet is you."}
-            </p>
+            <>
+              <p className="mt-2 text-[15px] text-on-surface-variant">{LUCY_HOST.warmingLine}</p>
+              <button
+                onClick={() => router.push(track ? `/learn/${track}` : "/learn")}
+                className="mt-4 inline-flex items-center gap-2 text-[15px] font-bold text-primary hover:gap-3 transition-all"
+              >
+                {track ? LUCY_STARTING_FRAME.cta(prettyTrack(track)) : LUCY_STARTING_FRAME.ctaGeneric}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </>
           ) : (
             focus.length > 0 && (
-              <p className="mt-3 text-[15px] sm:text-base text-on-surface-variant max-w-xl leading-relaxed">
-                {focus[0].reason}
-              </p>
+              <div className="mt-3">
+                <p className="text-xs uppercase tracking-wider font-bold text-on-surface-variant/70 mb-1.5">
+                  {LUCY_HOST.planHeading}
+                </p>
+                <ul className="space-y-1">
+                  {focus.map((it) => {
+                    const Icon = KIND_ICON[it.kind] || Target
+                    const path = primaryPath(it)
+                    return (
+                      <li key={it.skill_id} data-testid="lucy-plan-item">
+                        <button
+                          type="button"
+                          disabled={!path}
+                          onClick={() => path && router.push(path)}
+                          title={path ? `Open ${it.lesson_title || it.challenge_title}` : undefined}
+                          className={`w-full flex items-start gap-2.5 text-sm text-left rounded-lg -mx-1.5 px-1.5 py-1.5 transition-colors ${
+                            path ? "hover:bg-[#233029]/60 cursor-pointer" : "cursor-default"
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                          <span className="min-w-0 flex-1">
+                            <span className="font-semibold text-on-surface">{it.skill_name}</span>
+                            {/* The WHY, always — explainability is the differentiator. */}
+                            <span className="text-on-surface-variant"> — {it.reason}</span>
+                          </span>
+                          <span className="shrink-0 text-xs tabular-nums text-on-surface-variant/70 mt-0.5">
+                            {it.est_minutes}m
+                          </span>
+                          {path && (
+                            <ChevronRight className="w-4 h-4 text-on-surface-variant/60 shrink-0 mt-0.5" />
+                          )}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
             )
           )}
 
-          {/* One way forward, stated as a sentence rather than a competing hero panel.
-              A second gradient block here is what made her lose her own page. */}
-          <button
-            onClick={() =>
-              router.push(
-                focus[0]?.lesson_id
-                  ? `/learn/lessons/${focus[0].lesson_id}`
-                  : track
-                    ? `/learn/${track}`
-                    : "/learn"
-              )
-            }
-            className="mt-5 inline-flex items-center gap-2 text-[15px] font-bold text-primary hover:gap-3 transition-all"
-          >
-            {presence.warming_up
-              ? track
-                ? LUCY_STARTING_FRAME.cta(prettyTrack(track))
-                : LUCY_STARTING_FRAME.ctaGeneric
-              : "Start where I'd start"}
-            <ArrowRight className="w-4 h-4" />
-          </button>
-
           {/* The longitudinal thread — quiet, below the fold of attention. */}
           {presence.continuity.length > 0 && (
-            <p className="mt-6 text-xs text-on-surface-variant/70">
+            <p className="mt-4 text-xs text-on-surface-variant/70">
               {presence.continuity[0].text_seed}
             </p>
           )}
+
+          {/* The dashboard suppresses the floating launcher (she hosts here) and Lucy
+              left the sidebar (she is the interface, not a feature) — so this quiet
+              link is the page's one way into a conversation with her. */}
+          <button
+            onClick={() => router.push("/chat")}
+            className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors"
+          >
+            {LUCY_HOST.ask}
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
+
+        {/* Present beside the plan, not towering over it. */}
+        <LucyExpression expression={expression} size="lg" priority className="shrink-0 hidden sm:block" />
+        <LucyExpression expression={expression} size={104} className="shrink-0 sm:hidden" />
       </div>
     </section>
   )

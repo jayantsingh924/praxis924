@@ -159,14 +159,27 @@ export function verdictNext(passed: boolean, hasNextLesson: boolean): string {
    standing, NEVER a delta the engine didn't measure), S3-3 readiness basis line, S3-4
    digest copy. All deterministic (F1/F5). */
 
-/** S3-1 — time-of-day greeting for the plan hero. Hour is the CLIENT's local hour. */
+/** S3-1 — time-of-day greeting. Hour is the CLIENT's local hour. Just the greeting —
+ * the plan carries its own heading now (dashboard is action-first, owner 2026-07-30). */
 export function lucyDailyGreeting(hour: number, firstName?: string): string {
   const who = firstName ? `, ${firstName}` : ""
-  if (hour < 5) return `Late night${who}. Here's today's plan.`
-  if (hour < 12) return `Good morning${who}. Here's today's plan.`
-  if (hour < 17) return `Good afternoon${who}. Here's today's plan.`
-  return `Good evening${who}. Here's today's plan.`
+  if (hour < 5) return `Late night${who}.`
+  if (hour < 12) return `Good morning${who}.`
+  if (hour < 17) return `Good afternoon${who}.`
+  return `Good evening${who}.`
 }
+
+/** Dashboard host copy — short, action-first; never re-introduces her (that was
+ * onboarding's job, and repeating it reads as a widget that forgot it met you). */
+export const LUCY_HOST = {
+  planHeading: "Today's plan",
+  /** Warming up: the philosophy in five words, pointed at an action. */
+  warmingLine: "Let's gather some evidence.",
+  ask: "Ask Lucy",
+} as const
+
+/** The system's one-line self-explanation — quiet, at the foot of the dashboard. */
+export const DASHBOARD_CREDO = "Nothing here is guessed. Everything grows from evidence."
 
 /** S3-2 — a fact about sustained correct evidence this week. Activity, not a trend. */
 export function narrativeAdvanced(name: string, correctAttempts: number): string {

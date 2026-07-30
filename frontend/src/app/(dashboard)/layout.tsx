@@ -14,7 +14,6 @@ import {
   PanelLeftOpen,
   Search,
   CalendarClock,
-  Sparkles,
   MessageCircle,
 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
@@ -30,16 +29,8 @@ import { MessagesNavBadge, useUnreadCount } from "../../components/messages-nav-
 import { ProfileSidePanel } from "../../components/profile-side-panel"
 import { ChatDock } from "../../components/chat-dock"
 import { LucyLauncher } from "../../components/lucy-launcher"
-import { LucyMark } from "../../components/lucy-mark"
-import { LucyNavBadge } from "../../components/lucy-compact-card"
 import { PaywallModal } from "../../components/paywall-modal"
 import { TrialBadge } from "../../components/trial-badge"
-
-// Lucy's nav entry carries HER face, not a generic AI glyph — one representation
-// everywhere she is named (UX Experience Pass, Move 1).
-function LucyNavIcon({ className }: { className?: string }) {
-  return <LucyMark size={20} className={className} />
-}
 
 // How often to ping the backend while a tab is visible. Kept short enough that
 // "last active" / time-spent tracking stays reasonably accurate.
@@ -47,12 +38,13 @@ const HEARTBEAT_INTERVAL_MS = 30_000
 
 // Profile, Progress and People live in the header avatar menu (desktop + mobile
 // both), not here — a sidebar/nav entry would just duplicate the account menu.
+// Lucy has NO nav entry (owner ruling 2026-07-30): she is the interface, not a
+// feature — a menu item named "Lucy" filed her between Search and Messages as if
+// she were a screen. Chat stays reachable through her own presence: the floating
+// launcher on learning surfaces and the host's "Ask Lucy" link on the dashboard.
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
-  // S4-4: Lucy is the mentor anchor, not a feature label — her name, her mark, and a
-  // live today-count badge (rendered in the map below via LucyNavBadge).
-  { label: "Lucy", href: "/chat", icon: LucyNavIcon },
   { label: "Messages", href: "/messages", icon: MessageCircle },
   { label: "Roadmap", href: "/roadmap", icon: Map },
 ]
@@ -61,7 +53,6 @@ const SIDEBAR_ITEMS = [
 // with a thumb. The header's Messages icon is desktop-only for the same reason.
 const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Lucy", href: "/chat", icon: LucyNavIcon },
   { label: "Messages", href: "/messages", icon: MessageCircle },
   { label: "Search", href: "/search", icon: Search },
   { label: "Roadmap", href: "/roadmap", icon: Map },
@@ -221,7 +212,6 @@ export default function DashboardLayout({
               >
                 <Icon className="w-5 h-5 shrink-0" />
                 {!collapsed && <span className="font-body-base whitespace-nowrap">{item.label}</span>}
-                {!collapsed && item.href === "/chat" && <LucyNavBadge />}
               </Link>
             )
           })}
