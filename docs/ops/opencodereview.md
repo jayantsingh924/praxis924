@@ -70,6 +70,26 @@ tests missed" is the only column that justifies keeping the tool.
 If signal-to-noise stays poor after the trial: `npm uninstall -g @alibaba-group/open-code-review`,
 delete `.github/workflows/pr-review.yml`, and this doc. Deletion is a valid outcome.
 
+## Daily workflow (branch → PR → merge)
+
+```bash
+git checkout main && git pull origin main
+git checkout -b feature/<name>            # or fix/<name>
+# ... develop, commit (path-scoped adds, not `git add .`) ...
+ocr review --from origin/main --to HEAD   # optional local pre-flight
+git push origin feature/<name>            # then open a PR against main
+```
+
+On the PR: CI (tests/build/lint/drift) and OCR run **in parallel**. Read OCR's inline
+comments in "Files changed" + its sticky summary; for each finding decide valid /
+false positive / duplicate-of-CI, fill the evaluation tracker (~2 min), fix and push
+(PR re-reviews automatically), then merge.
+
+**Merging a PR = a push to `main` = production deploy.** During any deploy freeze or
+release soak window, hold merges exactly like direct pushes. Emergency hotfix with
+admin bypass (direct commit to `main`) stays available for a solo maintainer — but it
+skips both reviewers, so keep it for real emergencies.
+
 ## Useful commands
 
 ```bash
