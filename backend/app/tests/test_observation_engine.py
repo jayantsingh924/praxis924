@@ -60,6 +60,22 @@ def test_silent_rung_never_counts_as_quiz_strong():
     assert obs.QUIZ_STRONG_CODE_MISSING not in obs.candidate_kinds(v)
 
 
+def test_weak_provisional_skill_is_not_called_quiz_strong():
+    # The contradiction the owner caught on the dashboard (2026-07-30): one card
+    # claimed a skill both "keeps slipping" and "strong on quizzes". Weakness wins —
+    # the code-gap kind only fires when the quiz evidence itself reads strong.
+    v = _view(provisional=True, rung=asrt.FIRM, state=asrt.WEAK)
+    kinds = obs.candidate_kinds(v)
+    assert obs.WEAK_SKILL_PERSISTENT in kinds
+    assert obs.QUIZ_STRONG_CODE_MISSING not in kinds
+
+
+def test_soft_rung_is_not_quiz_strong():
+    # Soft-rung quiz evidence isn't a "strong" claim (v2 tightening).
+    v = _view(provisional=True, rung=asrt.SOFT)
+    assert obs.QUIZ_STRONG_CODE_MISSING not in obs.candidate_kinds(v)
+
+
 def test_confirmed_strength_is_observed_without_action():
     v = _view(state=asrt.STRONG, provisional=False)
     assert obs.STRONG_CONFIRMED in obs.candidate_kinds(v)
