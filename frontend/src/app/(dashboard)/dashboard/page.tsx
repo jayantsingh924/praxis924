@@ -46,6 +46,7 @@ import { timeAgo } from "../../../components/chat-avatar"
 import { InstallPromptBanner } from "../../../components/install-prompt-banner"
 import { LucyHost } from "../../../components/lucy-host"
 import { LucyMentorHome } from "../../../components/lucy-mentor-home"
+import { LucyLearningMap } from "../../../components/lucy-learning-map"
 import { LucyTimeline } from "../../../components/lucy-timeline"
 import { DASHBOARD_CREDO, DASHBOARD_ZERO } from "../../../lib/lucy-voice"
 
@@ -212,6 +213,11 @@ export default function DashboardPage() {
       {/* S3-2/3/4: the week narrated from evidence, technology readiness (D-4), and
           the deterministic weekly digest. Each card is honestly absent without data. */}
       <LucyMentorHome />
+
+      {/* Phase B (owner): the LEARNING MAP — the learner model itself, per-skill,
+          verbatim from /practice/skills. Orientation before action: the learner sees
+          where they are before choosing where to go. */}
+      <LucyLearningMap />
 
       {/* S4-1: a recent slice of the mentor timeline (full history lives on /progress). */}
       <LucyTimeline recent={3} />

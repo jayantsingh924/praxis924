@@ -148,6 +148,17 @@ export const MENTOR_LOOP = {
       : `${taken} check${taken === 1 ? "" : "s"} — ${solid} solid. The miss is exactly where to look.`,
 } as const
 
+/** The Learning Map (owner Phase B — the learner model made visible; the moat).
+ * Copy states what the ENGINE believes, at its real confidence, nothing more. */
+export const LEARNING_MAP = {
+  heading: "Learning map",
+  sub: "What I believe about each skill — built only from your evidence.",
+  basis: (measured: number, total: number) =>
+    measured === 0 ? `${total} skills, none measured yet` : `${measured} of ${total} skills measured`,
+  provisionalNote: "* provisional — below the evidence floor",
+  viewAll: (n: number) => `All ${n} skills`,
+} as const
+
 /** The editor's loop beats (Mentor Loop in the challenge workspace). Fired only by
  * REAL run results — a failed run is a boundary (T-2), and her line points at the
  * work, never the learner. Hints stay costlier than nothing and cheaper than the
