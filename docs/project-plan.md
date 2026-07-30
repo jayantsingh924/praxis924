@@ -632,8 +632,17 @@ existing surfaces only (D6 — UI freeze holds).
   same skill → rules **v2** (fires only on firm/mastery rung, non-weak state; regression
   tests; old rows self-heal on refresh). D6 role separation started: the weekly-narrative card
   suppresses the skill the notes narration already speaks about.
-- [ ] **Slice 3 — remaining D6 consumers**: Learning-Map row next-action lines, Continue-card
-  `because`, chat opener folding today's top observation into Lucy's grounding.
+- [x] **Narrator refinement pass** (2026-07-30, final owner review at 9.3/10 — **the Mentor
+  Notes card is DONE, polish CLOSED, do not revisit**): no raw analytics in spoken lines
+  (counts live in the "based on what?" disclosure), no unbacked concrete claims
+  (`est_minutes` is a design constant → removed from Lucy's voice), "we'll come back to the
+  rest". The arc's rulings are now a first-class decision:
+  **[ADR 0026 — Engine decides, evidence proves, Lucy speaks](decisions/0026-engine-decides-evidence-proves-lucy-speaks.md)**.
+- [~] **Slice 3 — remaining D6 consumers · NEXT ACTIVE MILESTONE**: (1) Continue-card
+  `because` (engine's reason, resume register); (2) Learning-Map row next-action lines;
+  (3) chat opener folding today's top observation into Lucy's grounding ("chat knows me");
+  (4) finish D6 role separation across planner/Continue — same engine, distinct registers,
+  no repeated sentences. Branch discipline: feature branch + module-wise commits.
 - [ ] **Phase E — Mission Composer / "Today's Mission" — APPROVED 2026-07-30, ready to build**
   ([ADR 0025](decisions/0025-mission-composer-phase-e-planner.md), contract in
   [`plans/mission-composer-contract.md`](plans/mission-composer-contract.md), D1–D10 all owner-✓).
@@ -646,6 +655,17 @@ existing surfaces only (D6 — UI freeze holds).
 - **Priority ruling (owner, 2026-07-30):** completing the Mentor Loop end-to-end outranks all
   polish; the dashboard motion experiment is a parked side experiment and must never block
   this arc.
+- **Motion experiment:** built, dashboard-only, **intentionally paused pending owner
+  evaluation** — state-change-only motion + per-user last-seen snapshots; removable in one
+  commit if rejected.
+- **Agentic threshold (recorded, NOT scheduled):** LangGraph orchestration only when a surface
+  must synthesize multiple deterministic systems (planner, observations, map, activity,
+  lesson) into one message — a future layer above the engines, never a replacement
+  (ADR 0026 §8).
+- **Session checkpoint / canonical restart point:**
+  [`plans/checkpoint-2026-07-30-mentor-visibility-arc.md`](plans/checkpoint-2026-07-30-mentor-visibility-arc.md)
+  — read first when resuming. Slice 1–2 work lives on branch `feat/observation-engine-slice2`
+  (module-wise commits, local, unpushed).
 
 ---
 
