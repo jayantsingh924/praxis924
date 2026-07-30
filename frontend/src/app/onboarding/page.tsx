@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
+import { LucyExpression } from "../../components/lucy-expression"
+import { expressionFor } from "../../lib/lucy-presence-map"
 import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
 import { contentService } from "../../services/content-service"
@@ -141,7 +143,10 @@ export default function OnboardingPage() {
   return (
     <div className="flex flex-col min-h-screen bg-[#0f1714] text-[#eaf2ed] font-body-base">
       <header className="w-full sticky top-0 bg-[#0f1714]/40 backdrop-blur-xl border-b border-outline-variant/10 h-16 flex items-center justify-between px-gutter z-50">
-        <div className="font-display-lg text-title-md font-bold text-primary">Praxis924</div>
+        {/* Owner review: onboarding starts a relationship, not a brand impression — the
+            wordmark goes quiet here and Lucy carries the identity. (The "Onboarding"
+            label is gone entirely: the learner already knows where they are.) */}
+        <div className="text-sm font-semibold text-on-surface-variant/35">Praxis924</div>
         <div className="flex items-center gap-2 sm:gap-stack-md">
           {!isCompleted && (
             <button type="button" onClick={() => router.push("/dashboard")} disabled={loading}
@@ -149,40 +154,63 @@ export default function OnboardingPage() {
               Skip for now
             </button>
           )}
-          <span className="hidden sm:inline font-body-sm text-on-surface-variant">Onboarding</span>
           <div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center border border-outline-variant/20 shrink-0">
             <UserIcon className="w-5 h-5 text-primary" />
           </div>
         </div>
       </header>
 
+      {/* Owner review round 3: nudged above the geometric centre (-mt) — with true
+          centering the eye landed below the fold's midline and the top 40% sat empty. */}
       <main className="flex-grow flex items-center justify-center p-margin-mobile md:p-stack-lg">
-        <div className="max-w-2xl w-full">
+        <div className="max-w-2xl w-full -mt-8 md:-mt-24">
           {!isCompleted && !metLucy ? (
             /* Step 0 — Lucy's welcome (skippable; Article V honesty, no mastery claims). */
-            <div className="glass-card rounded-2xl p-stack-md md:p-stack-lg shadow-2xl relative overflow-hidden animate-fade">
-              <div className="relative z-10 space-y-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0">
-                    <Sparkles className="w-6 h-6 text-primary" />
+            <div className="glass-card !overflow-visible rounded-2xl before:rounded-2xl p-stack-md md:p-stack-lg shadow-2xl relative animate-fade">
+              {/* Move 1 (UX Experience Pass §4): the character introducing herself IS
+                  the character. This screen previously showed a sparkle icon saying
+                  "Hi — I'm Lucy" while the actual dog sat unconnected in a far corner
+                  — a bystander at her own introduction, on the one surface whose whole
+                  job is to establish who she is.
+
+                  Owner review 2026-07-30: she HOSTS this beat, so she enters first and
+                  she is the largest thing on it — the text and the button follow her.
+                  The CTA lost its glow for the same reason: the brightest element on
+                  Lucy's own introduction was a green button. */}
+              {/* Decorative glow stays clipped in its own layer; the card itself is
+                  overflow-visible so her paws can actually cross the boundary. */}
+              <div className="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none">
+                <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/10 blur-[80px] rounded-full" />
+              </div>
+              <div className="relative z-10 flex flex-col sm:flex-row items-center gap-5 sm:gap-8">
+                {/* Owner review rounds 2–3: she is the hero of this page (250px), and her
+                    paws land ~8px OUTSIDE the card's bottom edge (negative margin =
+                    padding + 8) with a soft grounding shadow — standing in the card,
+                    not cropped by it. Mentor state, never artwork: this beat is her
+                    `greeting` state (presence map §0). */}
+                <LucyExpression expression={expressionFor("greeting")} size={250} priority
+                  className="shrink-0 hidden sm:block sm:self-end sm:-mb-[24px] md:-mb-[40px] sm:-ml-3 drop-shadow-[0_10px_12px_rgba(0,0,0,0.35)]" />
+                <LucyExpression expression={expressionFor("greeting")} size={160} priority className="shrink-0 sm:hidden" />
+                <div className="min-w-0 space-y-3 text-center sm:text-left sm:py-2">
+                  <h1 className="font-headline-lg text-3xl font-bold text-on-surface">{LUCY_WELCOME.title}</h1>
+                  {LUCY_WELCOME.lines.map((line) => (
+                    <p key={line} className="font-body-base text-lg text-on-surface-variant">{line}</p>
+                  ))}
+                  <div className="flex items-center justify-center sm:justify-start gap-5 pt-3 flex-wrap">
+                    {/* Hoodie-family green (#338548, sampled from the pack's trim/logo),
+                        not the neon brand mint — the button belongs to HER palette here,
+                        one quiet notch below her instead of competing. */}
+                    <button type="button" onClick={() => setMetLucy(true)}
+                      className="bg-[#338548] text-white px-6 py-3 rounded-lg font-bold hover:bg-[#3d9a55] active:scale-95 transition-all flex items-center gap-2">
+                      {LUCY_WELCOME.cta} <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <button type="button" onClick={() => setMetLucy(true)}
+                      className="font-body-sm text-on-surface-variant hover:text-on-surface transition-colors">
+                      {LUCY_WELCOME.skip}
+                    </button>
                   </div>
-                  <h1 className="font-headline-lg text-2xl font-bold text-on-surface">{LUCY_WELCOME.title}</h1>
-                </div>
-                {LUCY_WELCOME.lines.map((line) => (
-                  <p key={line} className="font-body-base text-on-surface-variant">{line}</p>
-                ))}
-                <div className="flex items-center justify-between pt-2 flex-wrap gap-3">
-                  <button type="button" onClick={() => setMetLucy(true)}
-                    className="font-body-sm text-on-surface-variant hover:text-on-surface transition-colors">
-                    {LUCY_WELCOME.skip}
-                  </button>
-                  <button type="button" onClick={() => setMetLucy(true)}
-                    className="bg-primary text-[#04261b] px-8 py-3 rounded-lg font-bold shadow-[0_4px_16px_rgba(16,224,160,0.3)] hover:opacity-90 active:scale-95 transition-all flex items-center gap-2">
-                    {LUCY_WELCOME.cta} <ArrowRight className="w-4 h-4" />
-                  </button>
                 </div>
               </div>
-              <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/20 blur-[80px] rounded-full pointer-events-none" />
             </div>
           ) : !isCompleted ? (
             <>
@@ -400,12 +428,27 @@ function Heading({ title, sub }: { title: string; sub: string }) {
 }
 
 /* Lucy's one-line acknowledgment of a selection — deterministic, keyed on the value. */
+/**
+ * Lucy reacting to an answer — the beat that decides whether onboarding is a
+ * conversation or a form.
+ *
+ * The copy was already right ("Solid mileage. My job is finding what's rusty…"), but it
+ * was rendered as a tinted tip box with a sparkle icon — so her most human moment read
+ * as helper text, and the whole flow felt like filling in a wizard. The words were never
+ * the problem; the presentation was.
+ *
+ * Now it reads as HER speaking: her face, her line, given room. Restrained on purpose —
+ * she is registering what the learner said and naming what she will do about it, not
+ * congratulating them (A3: the object is the work and her own conduct, never the person).
+ */
 function LucyAck({ text }: { text: string }) {
   return (
-    <p className="flex items-start gap-2 text-sm text-primary/90 bg-primary/5 border border-primary/15 rounded-lg px-3 py-2 animate-fade">
-      <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-      <span>{text}</span>
-    </p>
+    <div className="flex items-start gap-3 animate-fade">
+      {/* Mentor state, never artwork (presence map §0): during onboarding she is
+          actively curious about the learner — the unprompted_question state. */}
+      <LucyExpression expression={expressionFor("unprompted_question")} size={88} className="shrink-0 -mt-2" />
+      <p className="text-[15px] leading-relaxed text-on-surface/90 pt-1.5">{text}</p>
+    </div>
   )
 }
 

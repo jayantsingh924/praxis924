@@ -12,14 +12,21 @@
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
 
+/**
+ * Voice-guide rewrite (owner sign-off 2026-07-30, resolving audit item 1): she may say
+ * her NAME at first contact — identification — but never her ROLE. "I'm your mentor.
+ * Not a chatbot with a syllabus" was a positioning statement in the character's mouth
+ * (Experience Pass, Exhibit B); the role is demonstrated by the first exchange instead.
+ * Article V honesty survives in three words: "I don't know you yet."
+ */
 export const LUCY_WELCOME = {
   title: "Hi — I'm Lucy.",
   lines: [
-    "I'm your mentor here. Not a chatbot with a syllabus — a mentor.",
-    "Here's my honest starting point: I don't know you yet. I don't know what you're strong at, what's rusty, or what you've never touched.",
-    "That changes the moment you start. Every question you answer and every line of code you submit teaches me what you actually know — and I'll never claim more about you than your evidence supports.",
+    "I know this curriculum. I don't know you yet.",
+    "Let's change that.",
   ],
-  cta: "Let's set up together",
+  // "Let's set up together" read as product copy; two words in her register instead.
+  cta: "Let's begin.",
   skip: "Skip the intro",
 } as const
 
@@ -36,7 +43,9 @@ export const LUCY_STEP_PROMPTS: Record<number, { prompt: string; sub: string }> 
 /** Acknowledgments keyed on the wizard's goal ids. */
 export const LUCY_ACK_GOAL: Record<string, string> = {
   interview_prep: "Interview prep — good. Then evidence matters double: I'll push you to confirm things in code, not just recognize answers.",
-  skill_enhancement: "Going deeper in something you already use — my favorite kind of learner. I'll watch for the gaps experience papers over.",
+  // Voice guide rule 5 (A3): the sentence's object is the act, never the learner —
+  // "my favorite kind of learner" was person-directed affect.
+  skill_enhancement: "Going deeper in something you already use. I'll watch for the gaps experience papers over.",
   job_switch: "A switch takes courage. We'll build from fundamentals so the new stack stands on something solid.",
   certification: "Syllabus-first it is. I'll keep us honest about coverage, not just confidence.",
 }
@@ -132,7 +141,8 @@ export function lessonIntroFuture(nextTitle: string | null): string {
 
 /** S2-7 — outro choices, each explained, none forced. */
 export const LESSON_OUTRO = {
-  heading: "Done — nicely. Where next is your call:",
+  // Voice guide: "nicely" evaluated with no evidence object — completion is a fact, not a verdict.
+  heading: "Done. Where next is your call:",
   challenge: (title: string) =>
     `Try “${title}” — solving it in code is the strongest evidence you can give me.`,
   nextLesson: (title: string) => `Continue to “${title}” — keep the path's momentum.`,
@@ -197,7 +207,8 @@ export const LUCY_TIMELINE = {
 
 export const LUCY_COMPACT = {
   working: (trackLabel: string) => `You're working on ${trackLabel}.`,
-  workingGeneric: "Your mentor is watching your evidence.",
+  // Voice guide: "watching your evidence" was C5's vocabulary — surveillance-shaped.
+  workingGeneric: "Your evidence is building.",
   items: (n: number, minutes: number) =>
     `${n} focus item${n === 1 ? "" : "s"} today (~${minutes} min).`,
   moved: (k: number) => `${k} moved forward already.`,
