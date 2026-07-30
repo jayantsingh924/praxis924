@@ -1,0 +1,36 @@
+# Proprietary software © 2026 Jayant Singh <jayantsingh924@gmail.com>. See LICENSE.
+#
+# AI code review on every pull request targeting main, via OpenCodeReview
+# (github.com/alibaba/open-code-review). Posts inline comments + a sticky
+# summary on the PR. Runs ONLY on pull_request events — it never triggers
+# ci.yml/deploy.yml (those are push-to-main gated), so it cannot redeploy prod.
+#
+# Requires repo secret: GROQ_API_KEY (Settings → Secrets and variables → Actions).
+
+name: PR Review (OpenCodeReview)
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: OpenCodeReview
+        uses: alibaba/open-code-review@v1.8.1
+        with:
+          llm_url: https://api.groq.com/openai/v1
+          llm_auth_token: ${{ secrets.GROQ_API_KEY }}
+          llm_model: llama-3.3-70b-versatile
+          llm_use_anthropic: "false"
+          sticky_summary: "true"
+          incremental: "true"
