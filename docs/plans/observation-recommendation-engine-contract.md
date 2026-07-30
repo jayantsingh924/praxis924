@@ -1,8 +1,9 @@
 # Observation + Recommendation Engine — Design Contract
 
-**Status:** PROPOSED — co-founder review required before any code. On approval this
-becomes ADR 0024 and opens the Mentor OS engine window (v1 is frozen; this is a new,
-additive subsystem — a version decision, not a patch).
+**Status:** APPROVED 2026-07-30 (owner review) — frozen as
+[ADR 0024](../decisions/0024-observation-recommendation-engine.md). D1–D7 ratified,
+D8 (traceability) added at review, all OQs resolved (see §2). The Mentor OS engine
+window is open; implementation follows this contract.
 **Date:** 2026-07-30
 **Owner directives this implements:**
 - *"Freeze the UI. Connect the existing surfaces through the learner model. Every
@@ -98,20 +99,32 @@ refusable"); A9 (provenance visible — `because` chains ARE the provenance).
 ### D7 — What Lucy may SAY about an observation follows the voice guide.
 Statement seeds are work-directed (A3/C6), carry confidence ("early signal" vs
 "consistent pattern"), and never predict ("Input Modeling → Building" as a promised
-outcome is a manufactured certainty — C8). Expected-outcome copy is **rejected for
-v1** unless the owner rules otherwise. *(Open question OQ-2.)*
+outcome is a manufactured certainty — C8). Expected-outcome copy is **omitted in v1**
+(OQ-2, ruled).
+
+### D8 — Full traceability: Observation → Evidence → Recommendation → Because. *(owner addition, review 2026-07-30)*
+Every learner-facing suggestion is explainable by **concrete learner evidence**, not
+only by a generated statement. Concretely:
+- An observation **without `evidence_refs` is invalid** — enforced at write, not
+  convention.
+- A recommendation's `because` carries the full chain: each entry is
+  `{observation_id, statement_seed, evidence_refs}` — down to the attempt ids.
+  Surfaces render the statement; the payload always carries the evidence beneath it,
+  so any note can answer "based on what, exactly?"
+- A dismissed observation (D5) drops out of every `because` chain it appears in.
+**Evidence:** A9 (valence of recall comes from provenance — the chain IS the
+provenance, machine-checkable); A4 (a system that can show its working reads as
+intent-aligned); the evidence-first philosophy this product opens with.
 
 ---
 
-## §2 — Open questions for the owner
-- **OQ-1:** Confidence thresholds (D3's 5/15) are placeholders — tune at review, or
-  ship as experiment-layer values (laws §5.2a) tunable without re-review?
-- **OQ-2:** Continue-card "expected outcome" (owner sketch): allow as a hedged
-  expectation ("this usually moves Building within ~2 sessions") or omit v1? Contract
-  recommends **omit** (C8).
-- **OQ-3:** Recommendation difficulty adaptation (owner: "today's challenge should be
-  easier after 3 failed attempts") — v1 scope or Phase E (planner) scope? Contract
-  recommends **Phase E**: v1 recommends *which* skill/action, not *how hard*.
+## §2 — Open questions — RESOLVED (owner review, 2026-07-30)
+- **OQ-1 → configurable.** Thresholds ship as experiment-layer config (laws §5.2a),
+  tunable against real learner data without re-review; the active values are stamped
+  into each observation's `policy_version` so history stays interpretable.
+- **OQ-2 → omitted.** No expected-outcome copy in v1 (C8).
+- **OQ-3 → Phase E.** v1 recommends *which* skill/action; difficulty adaptation
+  belongs to the planner.
 
 ## §3 — Non-goals of v1
 No LLM-generated psychology ("you hesitate", "you avoid"), no time-on-page telemetry,
