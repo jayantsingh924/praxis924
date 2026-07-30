@@ -304,7 +304,6 @@ export interface MentorNotesNarration {
   /** The single skill the narration is about (the CTA's target), if any. */
   focusSkillId: string | null
   focusSkillName: string | null
-  estMinutes: number | null
 }
 
 /** C8 rendered in plain words (contract D3/D7): confidence is carried, not manufactured. */
@@ -318,20 +317,22 @@ const ISSUE_RANK: Record<string, number> = {
   QUIZ_STRONG_CODE_MISSING: 2,
 }
 
-/* Law 4: evidence appears as lived detail INSIDE the sentence, never as cited
- * methodology. evidence_count is attempts observed, not misses — never claim
- * "missed N times" (that would overstate what the evidence says). */
-function focusInsight(kinds: Set<string>, name: string, attempts: number, onlyIssue: boolean): string {
+/* Law 4, sharpened at the owner's refinement review (2026-07-30): raw analytics
+ * ("12 attempts in") read as system output even inside a warm sentence. The spoken
+ * line carries the evidence as the learner LIVED it — effort given, not counts
+ * counted; exact numbers stay in the "based on what?" disclosure. And it must never
+ * overstate: evidence_count is attempts observed, not misses. */
+function focusInsight(kinds: Set<string>, name: string, onlyIssue: boolean): string {
   // Defensive merge: if the engine ever emits both again (pre-v2 rows on an old
   // deployment), the contradiction resolves into the coherent code-gap story.
   if (kinds.has("WEAK_SKILL_PERSISTENT") && kinds.has("QUIZ_STRONG_CODE_MISSING"))
     return `You're answering ${name} well — the gap is proving it in code, and that's what's left.`
   if (kinds.has("WEAK_SKILL_PERSISTENT"))
     return onlyIssue
-      ? `${name} is the only thing still moving around — ${attempts} attempts in, it hasn't settled.`
-      : `${name} is the one to work — ${attempts} attempts in, it hasn't settled.`
+      ? `${name} is the only thing still resisting. You've given it real work — it just hasn't settled yet.`
+      : `You've been putting real work into ${name}, and it still isn't settling.`
   if (kinds.has("DECAY"))
-    return `${name} was solid and has started to fade — a short review brings it back.`
+    return `You had ${name} solid — it's been quiet lately and is starting to fade. A short review brings it back.`
   if (kinds.has("QUIZ_STRONG_CODE_MISSING"))
     return `You answer ${name} well — proving it in code is the step left.`
   return ""
@@ -340,7 +341,7 @@ function focusInsight(kinds: Set<string>, name: string, attempts: number, onlyIs
 /** One narration over the whole observation set. Deterministic; same inputs, same words. */
 export function narrateMentorNotes(
   obs: MentorNoteObservation[],
-  rec: { skill_id: string; skill_name: string; est_minutes: number } | null,
+  rec: { skill_id: string; skill_name: string } | null,
 ): MentorNotesNarration {
   // Per-skill grouping first — a skill is ONE subject, however many observations it
   // has. (No iterator spreads: the build targets pre-ES2015 iteration.)
@@ -365,7 +366,7 @@ export function narrateMentorNotes(
   if (issues.length === 0) {
     return {
       lines: strongCount > 0 ? ["What I'm watching is holding. Nothing needs rescuing right now."] : [],
-      focusSkillId: null, focusSkillName: null, estMinutes: null,
+      focusSkillId: null, focusSkillName: null,
     }
   }
 
@@ -377,22 +378,23 @@ export function narrateMentorNotes(
   const lines: string[] = []
   // Law 5: positive framing only when licensed — confirmed-strong evidence exists.
   if (strongCount > 0) lines.push("Most of this is settling.")
-  lines.push(focusInsight(focus.kinds, focus.name, focus.attempts, issues.length === 1))
+  lines.push(focusInsight(focus.kinds, focus.name, issues.length === 1))
   // Others exist but are not enumerated — the map carries them; she stays on one thing.
-  if (issues.length > 1) lines.push("One thing at a time — the rest can wait.")
-  // Law 3: the joint next step, scope verbatim from the engine's recommendation.
+  if (issues.length > 1) lines.push("One thing at a time — we'll come back to the rest.")
+  // Law 3: the joint next step. NO minutes: the engine's est_minutes is a design
+  // constant, not learner evidence — an unbacked number is a claim Lucy can't
+  // justify, so it is omitted (owner ruling 2026-07-30: every claim explainable).
   if (rec) {
     lines.push(
       rec.skill_id === focusId
-        ? `Let's spend about ${rec.est_minutes} minutes there next.`
-        : `Let's take ${rec.skill_name} next — about ${rec.est_minutes} minutes.`,
+        ? "Let's finish that first."
+        : `Let's take ${rec.skill_name} next.`,
     )
   }
   return {
     lines: lines.filter(Boolean),
     focusSkillId: focusId,
     focusSkillName: focus.name,
-    estMinutes: rec?.est_minutes ?? null,
   }
 }
 
