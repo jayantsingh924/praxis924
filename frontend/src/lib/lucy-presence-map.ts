@@ -71,22 +71,20 @@ export function expressionFor(state: MentorState): LucyExpressionName {
 }
 
 /**
- * §2a — settle rules. An expressive state is a MOMENT, not a mode: when its mentor
- * state passes and nothing follows, Lucy settles to `neutral`. She never chains one
- * expressive display into another — the visual analogue of B2's "no chained statements"
- * and A1's stable care signal. Sequences like concern → encouraging or thinking →
- * teaching are legitimate, but each leg is its own mentor-state transition (a new
- * attempt, an explanation starting) — never an expression-to-expression jump.
+ * §2a — settle rules. NEUTRAL IS HOME (owner, 2026-07-30): Lucy is never continuously
+ * expressive — every expression is a moment, and when its mentor state passes, she
+ * returns to `neutral`. The sustained/expressive distinction is about WHEN the moment
+ * passes, not where it lands: `teaching` holds for as long as the explaining state
+ * holds; `celebration` is one beat. Both come home.
+ *
+ * She never chains one expressive display into another — the visual analogue of B2's
+ * "no chained statements" and A1's stable care signal. Sequences like concern →
+ * encouraging or thinking → teaching are legitimate, but each leg is its own
+ * mentor-state transition (a new attempt, an explanation starting) — never an
+ * expression-to-expression jump. Callers invoke this ONLY when the mentor state has
+ * actually ended; while a state holds, its expression holds.
  */
-const SETTLES_TO: Partial<Record<LucyExpressionName, LucyExpressionName>> = {
-  welcome: "neutral",
-  celebration: "neutral",
-  success: "neutral",
-  encouraging: "neutral",
-  concern: "neutral",
-}
-
-/** What an expression decays to when its moment has passed. Sustained states hold. */
 export function settleExpression(e: LucyExpressionName): LucyExpressionName {
-  return SETTLES_TO[e] ?? e
+  void e
+  return "neutral"
 }

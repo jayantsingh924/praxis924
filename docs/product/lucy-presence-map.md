@@ -94,18 +94,20 @@ means she is present and silent, which is a state, not an omission (A7).
 
 ---
 
-## §2a — Settle rules (owner, 2026-07-30)
+## §2a — Settle rules: neutral is home (owner, 2026-07-30)
 
-An expressive state is a **moment, not a mode**. When its mentor state passes and
-nothing follows, Lucy settles to `neutral`:
+**Lucy is never continuously expressive.** Every expression is a moment; when its
+mentor state passes, she returns to `neutral` — the default home:
 
 ```
-welcome → neutral        celebration → neutral      success → neutral
-encouraging → neutral    concern → neutral
+welcome → neutral      teaching → neutral      success → neutral
+celebration → neutral  concern → neutral       …every expression → neutral
 ```
 
-`teaching`, `thinking`, `listening`, `focus` and `curious` are **sustained** states:
-they hold while their mentor state holds and change only when it does.
+The sustained/expressive distinction is about **when the moment passes**, not where it
+lands: `teaching` holds for as long as the explaining state holds; `celebration` is one
+beat. Both come home. While a mentor state holds, its expression holds — settling fires
+only when the state has actually ended.
 
 She never chains one expressive display into another — the visual analogue of B2's
 "no chained statements" and A1's stable care signal. Sequences like `concern →
