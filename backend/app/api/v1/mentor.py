@@ -174,6 +174,123 @@ def mentor_home(
     return mh.home(db, user, datetime.now(timezone.utc))
 
 
+class BecauseOut(BaseModel):
+    observation_id: str
+    statement_seed: str
+    evidence_refs: List[str]
+
+
+class RecommendationOut(BaseModel):
+    action: str
+    label: str
+    skill_id: str
+    skill_name: str
+    est_minutes: int
+    because: List[BecauseOut]
+
+
+class RecommendationsOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    recommendations: List[RecommendationOut]
+
+
+class ObservationOut(BaseModel):
+    id: str
+    kind: str
+    skill_id: str
+    skill_name: str
+    statement_seed: str
+    confidence: str
+    evidence_count: int
+    generated_at: datetime
+
+
+class ObservationsOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    observations: List[ObservationOut]
+
+
+@router.get("/observations", response_model=ObservationsOut)
+def list_observations(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The learner's ACTIVE observations (ADR 0024 D3/D5) — the Mentor Notes payload.
+    Refreshes first so the list reflects the evidence as of now. This IS the C4
+    inspection surface: everything the engine currently believes it has observed,
+    with confidence and evidence volume attached."""
+    from app.models.mentor_observation import MentorObservation
+    from app.services import observation_engine as obs
+
+    now = datetime.now(timezone.utc)
+    obs.refresh_observations(db, user.id, now)
+    rows = (
+        db.query(MentorObservation)
+        .filter(
+            MentorObservation.user_id == user.id,
+            MentorObservation.dismissed_at.is_(None),
+            MentorObservation.resolved_at.is_(None),
+        )
+        .order_by(MentorObservation.generated_at.desc())
+        .all()
+    )
+    return ObservationsOut(
+        policy_version=obs.policy_version(), generated_at=now,
+        observations=[
+            ObservationOut(
+                id=str(o.id), kind=o.kind, skill_id=str(o.skill_id) if o.skill_id else "",
+                skill_name=o.skill_name, statement_seed=o.statement_seed,
+                confidence=o.confidence, evidence_count=len(o.evidence_refs or []),
+                generated_at=o.generated_at,
+            )
+            for o in rows
+        ],
+    )
+
+
+@router.post("/observations/{observation_id}/dismiss")
+def dismiss_observation(
+    observation_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Learner refusal (C4): a dismissed observation never resurfaces and drops out
+    of every recommendation `because` chain. Only the owner can dismiss their own."""
+    from app.core.exceptions import ResourceNotFoundError
+    from app.services import observation_engine as obs
+
+    if not obs.dismiss(db, user.id, observation_id):
+        raise ResourceNotFoundError("Observation not found")
+    return {"ok": True}
+
+
+@router.get("/recommendations", response_model=RecommendationsOut)
+def get_recommendations(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Derived on read, never stored (ADR 0024 D4). Every recommendation carries its
+    full because-chain down to attempt ids (D8) — 'based on what, exactly?' is always
+    answerable from the payload."""
+    from app.services import observation_engine as obs
+
+    now = datetime.now(timezone.utc)
+    recs = obs.recommendations(db, user.id, now)
+    return RecommendationsOut(
+        policy_version=obs.policy_version(), generated_at=now,
+        recommendations=[
+            RecommendationOut(
+                action=r.action, label=r.label, skill_id=r.skill_id,
+                skill_name=r.skill_name, est_minutes=r.est_minutes,
+                because=[BecauseOut(**vars(b)) for b in r.because],
+            )
+            for r in recs
+        ],
+    )
+
+
 @router.get("/presence", response_model=MentorPresenceOut)
 def get_presence(
     surface: str = Query(DASHBOARD),

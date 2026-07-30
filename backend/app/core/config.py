@@ -65,6 +65,14 @@ class Settings(BaseSettings):
     # 0 disables the limit entirely.
     LUCY_DAILY_TURN_LIMIT: int = 50
 
+    # Observation Engine thresholds (ADR 0024, OQ-1: experiment-layer — tune freely
+    # against real learner data; active values are stamped into each observation's
+    # policy_version so history stays interpretable after tuning). Below MIN relevant
+    # attempts the engine says NOTHING about a skill (C8); at HIGH the observation's
+    # carried confidence becomes "high".
+    OBS_MIN_EVIDENCE: int = 5
+    OBS_HIGH_EVIDENCE: int = 15
+
     # Token budget for the verbatim slice of a Lucy transcript replayed each turn.
     # Budgeted in TOKENS, not messages: a message-count cap is blown by a single
     # long code paste. Turns beyond the budget collapse into a stored summary.
