@@ -25,10 +25,64 @@ def _require_lesson(db: Session, lesson_id: UUID) -> None:
         raise ResourceNotFoundError("Lesson not found")
 from app.schemas.progress import (
     LessonProgressOut, CompleteRequest, AttemptRequest, ProgressSummaryOut,
-    ReviewItemOut, ReviewRequest, ReviewResultOut,
+    ReviewItemOut, ReviewRequest, ReviewResultOut, LessonStateOut,
 )
 
 router = APIRouter()
+
+
+# ── Completion State Machine (contract 2026-07-31, RATIFIED) ──────────────────
+# The canonical per-lesson learner state — derived on read, never stored (D2).
+# Every surface consumes THIS; no client re-derives completion truth.
+
+@router.get("/lessons/{lesson_id}/state", response_model=LessonStateOut)
+def get_lesson_state(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from app.services import lesson_state_service
+
+    _require_lesson(db, lesson_id)
+    s = lesson_state_service.derive(db, user.id, lesson_id)
+    return LessonStateOut(
+        lesson_id=lesson_id, state=s.state, confidence=s.confidence,
+        challenge_proven=s.challenge_proven, facts=s.facts,
+    )
+
+
+@router.post("/lessons/{lesson_id}/open", response_model=LessonStateOut)
+def open_lesson(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """First-open act: unread → reading. Idempotent."""
+    from app.services import lesson_state_service
+
+    _require_lesson(db, lesson_id)
+    lesson_state_service.record_open(db, user.id, lesson_id)
+    s = lesson_state_service.derive(db, user.id, lesson_id)
+    return LessonStateOut(lesson_id=lesson_id, state=s.state, confidence=s.confidence,
+                          challenge_proven=s.challenge_proven, facts=s.facts)
+
+
+@router.post("/lessons/{lesson_id}/finish-reading", response_model=LessonStateOut)
+def finish_reading(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The explicit learner act "I finished this lesson" (contract D4). Never
+    inferred from scroll or time (C5). Idempotent."""
+    from app.services import lesson_state_service
+
+    _require_lesson(db, lesson_id)
+    lesson_state_service.record_reading_finished(db, user.id, lesson_id)
+    s = lesson_state_service.derive(db, user.id, lesson_id)
+    return LessonStateOut(lesson_id=lesson_id, state=s.state, confidence=s.confidence,
+                          challenge_proven=s.challenge_proven, facts=s.facts)
+
+
+@router.post("/lessons/{lesson_id}/quiz-review-complete", response_model=LessonStateOut)
+def quiz_review_complete(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The wrong-answer review act (Amendment 1 / OQ-1 — NOT spaced repetition,
+    which keeps its own /review endpoints below). Idempotent."""
+    from app.services import lesson_state_service
+
+    _require_lesson(db, lesson_id)
+    lesson_state_service.record_quiz_reviewed(db, user.id, lesson_id)
+    s = lesson_state_service.derive(db, user.id, lesson_id)
+    return LessonStateOut(lesson_id=lesson_id, state=s.state, confidence=s.confidence,
+                          challenge_proven=s.challenge_proven, facts=s.facts)
 
 
 @router.get("/summary", response_model=ProgressSummaryOut)
