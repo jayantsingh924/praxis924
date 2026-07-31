@@ -15,6 +15,7 @@ work**, not amendments.
 | **Completion State Machine** (Step 1) | 🧊 **FROZEN** | **2026-07-31** | **correctness or architecture bug** | **UX polish, wording, animation, features** |
 | **Attempt Persistence + Quiz Memory** (Step 2A+2B) | 🧊 **FROZEN** | **2026-07-31** (owner-approved) | correctness bug (wrong answer restored, stale not detected, orphan crash) | overlay / visual work — that is 2C |
 | **Checkpoint Overlay** (Step 2C) | 🧊 **FROZEN** | **2026-07-31** (owner, 9.4/10) | a correctness issue | **wording, visuals, animation, interaction polish** |
+| **Finish & Review** (Step 2D) | 🧊 **FROZEN** | **2026-08-01** (owner, closed) | a correctness issue **or** a real emotional gap found in live review | wording, visuals, animation, "while we're here" additions |
 
 ## Notes per phase
 
@@ -42,6 +43,17 @@ work**, not amendments.
   fades in but has no fade-out (it unmounts on close), and "Keep reading" could read
   warmer ("I'll come back to this"). Both are polish; they wait for a future pass that
   has its own reason to touch this file — reopening 2C for them is forbidden.
+- **Finish & Review (2D)** — result → review walk (the walk IS the review act) → a breath
+  that asks for nothing → exactly one next step. Design + rulings:
+  [`finish-and-review-design.md`](finish-and-review-design.md) (§1a, §1b). Canonical
+  recording: [`../demos/phase-2d-2026-08-01/`](../demos/phase-2d-2026-08-01/) — the
+  reference for future regressions. It closed the emotional audit's headline gap; the
+  three beats it must keep delivering are *I finished something → I learned something →
+  I know what to do next*.
+  **Parked, deliberately not built (owner):** the **10/10 path** — a learner who gets
+  everything right sees the result and the breath but no teaching beat, because nothing
+  slipped. Observe it in live review first; if it genuinely reads thin, solve it in the
+  smallest possible way **without reopening 2D**.
 - **`sync_legacy_completed` is a migration bridge, not debt** — it materializes the
   legacy `completed` column FROM the canonical derivation for aggregate consumers
   (summary, resume, achievements, emails). Learner-facing surfaces must never read it.

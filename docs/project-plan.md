@@ -764,7 +764,7 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       compensation; pinned at ≤2px by the demo); **Lucy frames, the system asks**. Adds no
       state, fact or endpoint. Verified the layer is topmost over sidebar/header/content.
       Recording archived: [`demos/phase-2c-2026-07-31/`](demos/phase-2c-2026-07-31/).
-    - [~] **2D — Finish & Review · BUILT 2026-07-31, ⏸ awaiting owner review then freeze.**
+    - [x] **2D — Finish & Review · 🧊 FROZEN 2026-08-01** (owner-closed).
       Approved 9.7/10 with rulings (§1a): warmth is earned from a demonstrated change and
       **never claims mastery from a quiz**; **completion breathes** (the next step arrives
       only after the moment lands); the review **walk** is the review act; exactly ONE next
@@ -780,8 +780,15 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       earned from a demonstrated change and silent when nothing moved — OQ-1 flags that
       "you understand X now" asserts more than quiz evidence licenses (C8). No new state,
       fact or endpoint.
-    - [ ] **2E — Continue / lesson resume continuity** (incl. the derived `interrupted`
-      presentation, Amendment 2).
+    - [~] **2E — Resume Continuity · design PROPOSED, awaiting owner ✓** —
+      [`plans/resume-continuity-design.md`](plans/resume-continuity-design.md) (D1–D8 +
+      3 OQs). Owner's objective: restore **context, not just state** — *"Lucy remembers
+      where I stopped, what I was doing, and what makes sense next"*. A voice and
+      composition slice, not a data slice: the Continue card is the only home (no fourth
+      dashboard voice), `interrupted` is derived (never stored), and the sentence names
+      where they stopped from the ladder's own facts. **OQ-1 flags a real conflict:** the
+      Voice Guide makes absence a non-topic (C1/C2/C9), so a "Welcome back" opener needs
+      either dropping or a guide amendment. Closes the Learning Journey Foundation.
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
   - [ ] **Step 5 — Dashboard IA cleanup** (Today+Continue / Lucy / Progress / rest)
