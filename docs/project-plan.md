@@ -638,11 +638,16 @@ existing surfaces only (D6 — UI freeze holds).
   (`est_minutes` is a design constant → removed from Lucy's voice), "we'll come back to the
   rest". The arc's rulings are now a first-class decision:
   **[ADR 0026 — Engine decides, evidence proves, Lucy speaks](decisions/0026-engine-decides-evidence-proves-lucy-speaks.md)**.
-- [~] **Slice 3 — remaining D6 consumers · NEXT ACTIVE MILESTONE**: (1) Continue-card
-  `because` (engine's reason, resume register); (2) Learning-Map row next-action lines;
-  (3) chat opener folding today's top observation into Lucy's grounding ("chat knows me");
-  (4) finish D6 role separation across planner/Continue — same engine, distinct registers,
-  no repeated sentences. Branch discipline: feature branch + module-wise commits.
+- [x] **Slice 3 — remaining D6 consumers** (2026-07-31, branch `feat/observation-engine-slice3`,
+  4 module-wise commits): **the D6 consumption map is COMPLETE — every surface consumes the one
+  engine in its own register.** (A) Continue card speaks its `because` (resume register, from
+  the lesson's own evidence states via lesson-context; never a fabricated readiness claim —
+  dependency edges don't exist); (B) Learning-Map rows carry a one-word next action from their
+  own reason code (blank when no urgent move — silence over filler); (C) chat opens knowing —
+  deterministic invitation opener from active observations + the engine's observations ride in
+  Lucy's system prompt (read-only, no refresh, dismissed rows excluded per D5), so replies
+  start from the dashboard's picture. Verified in Docker; pre-existing provider-exhaustion
+  test failures cross-checked as unrelated (identical without the change).
 - [ ] **Phase E — Mission Composer / "Today's Mission" — APPROVED 2026-07-30, ready to build**
   ([ADR 0025](decisions/0025-mission-composer-phase-e-planner.md), contract in
   [`plans/mission-composer-contract.md`](plans/mission-composer-contract.md), D1–D10 all owner-✓).
