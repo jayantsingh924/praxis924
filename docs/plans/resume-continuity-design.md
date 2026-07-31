@@ -1,6 +1,7 @@
 # Resume Continuity — Design Proposal (Step 2E)
 
-**Status:** PROPOSED — **nothing built**. Awaiting owner ✓ (each D needs a ✓/✗).
+**Status:** **APPROVED 2026-08-01** — D1–D8 ✓, OQs ruled (§1a; two rulings override the
+proposal). Building; freeze after the final Product Freeze walkthrough.
 **Date:** 2026-08-01
 **Closes:** the Learning Journey Foundation (Steps 1 → 2A–2E). 2D is 🧊 FROZEN.
 
@@ -79,6 +80,30 @@ that before we move ahead."*
 
 ### D8 — Adds no new state, fact or endpoint
 Everything derives from the ladder, attempts, resume and observations already served.
+
+## §1a — Owner rulings (2026-08-01). These OVERRIDE §1 where they differ.
+
+1. **Voice Guide stays unchanged; no absence-aware language.** "Welcome back" is arguably
+   a greeting rather than a comment on absence, but rather than make the guide ambiguous,
+   Lucy uses neutral continuation language — *"Let's continue." / "Let's pick this up."*
+   Banned as before: "Where have you been?", "I missed you", "You've been away 3 days".
+2. **The interruption threshold is REMOVED** (overrides D2's timing half). Resume
+   continuity is driven **entirely by learner state, never by elapsed time**: 15 minutes
+   or 5 days later, the answer is the same, because *"You were halfway through HTTP API
+   Design"* is true in both cases. No config, no `RESUME_INTERRUPTED_AFTER`, no "returning
+   learner" concept at all — one less thing that can be wrong.
+   *(Consequence: OQ-3 dissolves — the card is ALWAYS contextual.)*
+3. **Every ladder state gets its own resume register** — this is the slice's substance:
+   | State | Register |
+   |---|---|
+   | reading | finish this section |
+   | quiz | your checkpoint is waiting (n questions) |
+   | review | these answers are still worth another look |
+   | practice | let's prove it in code |
+   | mastered | ready for what's next |
+4. **The Continue card answers three questions** (overrides D1's "replaces the because
+   line"): **Where did we stop? · Why is this the next step? · Continue.** Still exactly
+   one action — two short lines, one CTA.
 
 ## §2 — Open questions for the owner
 - **OQ-1 — the "Welcome back" opener.** The Voice Guide makes absence a non-topic;

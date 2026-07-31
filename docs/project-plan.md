@@ -780,15 +780,25 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       earned from a demonstrated change and silent when nothing moved — OQ-1 flags that
       "you understand X now" asserts more than quiz evidence licenses (C8). No new state,
       fact or endpoint.
-    - [~] **2E — Resume Continuity · design PROPOSED, awaiting owner ✓** —
+    - [~] **2E — Resume Continuity · BUILT 2026-08-01, ⏸ awaiting the final Product Freeze walkthrough** —
       [`plans/resume-continuity-design.md`](plans/resume-continuity-design.md) (D1–D8 +
       3 OQs). Owner's objective: restore **context, not just state** — *"Lucy remembers
       where I stopped, what I was doing, and what makes sense next"*. A voice and
       composition slice, not a data slice: the Continue card is the only home (no fourth
       dashboard voice), `interrupted` is derived (never stored), and the sentence names
-      where they stopped from the ladder's own facts. **OQ-1 flags a real conflict:** the
-      Voice Guide makes absence a non-topic (C1/C2/C9), so a "Welcome back" opener needs
-      either dropping or a guide amendment. Closes the Learning Journey Foundation.
+      where they stopped from the ladder's own facts. Owner rulings (§1a) OVERRODE two
+      proposals: the **interruption threshold is gone** — continuity is driven purely by
+      ladder state, never elapsed time, so the line reads the same after 15 minutes or 5
+      days; and the Voice Guide stays unchanged, so there is **no absence-aware language**
+      (no "Welcome back", no day counts) — the where-line is the opener and the CTA is
+      neutral continuation. Each rung has its own register, and the card answers three
+      questions: where did we stop · why is this next · continue. Recording:
+      [`demos/phase-2e-2026-08-01/`](demos/phase-2e-2026-08-01/).
+      **Next and last: the Product Freeze walkthrough** — one end-to-end learner pass
+      (onboarding → dashboard → lesson → checkpoint → finish reading → quiz → review →
+      practice → dashboard → next lesson). Any awkward pause, duplicate, dead end or
+      confusion gets fixed; **no new features**. Only then is the Learning Journey
+      Foundation complete.
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
   - [ ] **Step 5 — Dashboard IA cleanup** (Today+Continue / Lucy / Progress / rest)
