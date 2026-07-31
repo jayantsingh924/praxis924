@@ -38,7 +38,8 @@ import { SuggestEditModal } from "../../../../../components/suggest-edit-modal"
 import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../../components/lucy-lesson-frame"
 import { LucyMark } from "../../../../../components/lucy-mark"
 import { ExerciseItem } from "../../../../../components/exercise-item"
-import { MENTOR_LOOP, LESSON_FINISH } from "../../../../../lib/lucy-voice"
+import { MENTOR_LOOP, LESSON_FINISH, CHECKPOINT } from "../../../../../lib/lucy-voice"
+import { CheckpointOverlay } from "../../../../../components/checkpoint-overlay"
 import { progressService, LessonState, PriorAttempt, stateAtLeast } from "../../../../../services/progress-service"
 import { useUIStore } from "../../../../../store/use-ui-store"
 import { useAuthStore } from "../../../../../store/use-auth-store"
@@ -318,6 +319,10 @@ export default function LessonViewerPage() {
   // evidence strip MOVES in response to what the learner just did.
   const [checkResults, setCheckResults] = useState<Record<string, boolean>>({})
   const [evidenceKey, setEvidenceKey] = useState(0)
+  // Step 2C: which checkpoint's focus layer is open (index into
+  // checkpointExercises), or null. The lesson NEVER unmounts for it — that is
+  // what keeps the reading position exact on close.
+  const [openCheckpoint, setOpenCheckpoint] = useState<number | null>(null)
   const onCheckpointAnswered = (exerciseId: string, correct: boolean) => {
     setCheckResults((prev) => ({ ...prev, [exerciseId]: correct }))
     setEvidenceKey((k) => k + 1)
@@ -549,21 +554,25 @@ export default function LessonViewerPage() {
                       concept (B7: retrieval builds memory; re-exposure does not). One
                       per core section, at the BOUNDARY (T-2), recording real evidence.
                       Lucy's presence here is the question itself, never filler. */}
+                  {/* Step 2C — the checkpoint is now an INLINE TRIGGER (never a
+                      sticky reminder, owner ruling), and the question itself opens
+                      in a focus layer over this lesson. The trigger is quiet on
+                      purpose: entering is the learner's choice, and skipping costs
+                      them nothing. */}
                   {isAuthed && i <= 1 && checkpointExercises[i] && (
-                    <div className="mt-8">
-                      <p className="flex items-center gap-1.5 text-xs font-bold text-primary mb-3">
-                        <LucyMark size={16} /> {MENTOR_LOOP.checkpointLead}
+                    <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
+                      <p className="flex items-center gap-1.5 text-sm text-on-surface min-w-0">
+                        <LucyMark size={16} className="shrink-0" /> {MENTOR_LOOP.checkpointLead}
                       </p>
-                      {/* Key carries `priorsReady`: hydration happens in the item's
-                          useState initialisers, so it remounts once prior attempts land. */}
-                      <ExerciseItem
-                        key={`${checkpointExercises[i].id}-${priorsReady}`}
-                        ex={checkpointExercises[i]}
-                        index={i + 1}
-                        lessonId={lessonId}
-                        onAnswered={onCheckpointAnswered}
-                        prior={priors[checkpointExercises[i].id] ?? null}
-                      />
+                      <button
+                        onClick={() => setOpenCheckpoint(i)}
+                        className="ml-auto shrink-0 px-3.5 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-xs hover:bg-primary transition-colors"
+                      >
+                        {checkResults[checkpointExercises[i].id] !== undefined ||
+                        priors[checkpointExercises[i].id]
+                          ? CHECKPOINT.closeAnswered
+                          : CHECKPOINT.trigger}
+                      </button>
                     </div>
                   )}
                 </section>
@@ -685,6 +694,34 @@ export default function LessonViewerPage() {
           sectionId={suggestSectionId}
           onClose={() => setSuggestSectionId(null)}
         />
+      )}
+
+      {/* Step 2C — the checkpoint's focus layer. Mounted ONCE at page level (not
+          inside the section map) so opening it neither remounts the article nor
+          disturbs scroll: the lesson keeps rendering behind the blur, and closing
+          returns to the exact same paragraph. */}
+      {openCheckpoint !== null && checkpointExercises[openCheckpoint] && (
+        <CheckpointOverlay
+          open
+          onClose={() => setOpenCheckpoint(null)}
+          index={openCheckpoint + 1}
+          total={checkpointExercises.length}
+          answered={
+            checkResults[checkpointExercises[openCheckpoint].id] !== undefined ||
+            !!priors[checkpointExercises[openCheckpoint].id]
+          }
+        >
+          {/* Same ExerciseItem, same evidence write — 2C changes HOW the question
+              is asked, never what it is or what it records. */}
+          <ExerciseItem
+            key={`${checkpointExercises[openCheckpoint].id}-${priorsReady}`}
+            ex={checkpointExercises[openCheckpoint]}
+            index={openCheckpoint + 1}
+            lessonId={lessonId}
+            onAnswered={onCheckpointAnswered}
+            prior={priors[checkpointExercises[openCheckpoint].id] ?? null}
+          />
+        </CheckpointOverlay>
       )}
     </div>
   )

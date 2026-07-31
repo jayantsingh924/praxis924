@@ -429,6 +429,19 @@ export const LESSON_FINISH = {
   next: "Ready for your checkpoint?",
 } as const
 
+/** The Checkpoint Overlay (Step 2C). Lucy is the MENTOR here, never the examiner
+ * (owner ruling): she frames the moment and hands over; the system owns the
+ * question. Skipping is a real, unpunished choice — "Keep reading" is offered as
+ * plainly as answering, and it costs the learner nothing. */
+export const CHECKPOINT = {
+  lead: "Let's check this before we move on.",
+  label: (n: number, total: number) => `Quick Check · ${n} of ${total}`,
+  /** The inline trigger in the reading flow — never a sticky reminder. */
+  trigger: "Take the quick check",
+  close: "Keep reading",
+  closeAnswered: "Back to the lesson",
+} as const
+
 /** Learner-facing names for the canonical ladder (state machine D1) — one home,
  * every surface renders these words, none invents its own. */
 export const LESSON_STATE_LABELS: Record<string, string> = {
