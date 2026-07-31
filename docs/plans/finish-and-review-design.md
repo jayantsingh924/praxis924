@@ -122,6 +122,22 @@ or endpoint, the design drifted.**
   (D5/D6/D8 "strong approve": the review walk replaces the checkbox, exactly ONE CTA —
   never Practice+Challenge+Next together — and a new endpoint would mean the design drifted).
 
+## §1b — Post-build owner review (2026-07-31/08-01) — applied
+
+- **The breath was too generic.** One neutral line read as stock dialog. Now three
+  journey-flavoured beats, picked deterministically per lesson: *"Good. That's one less
+  thing to worry about." / "Good. We can leave that behind now." / "Good. Let's carry
+  this forward."*
+- **The review must feel like LEARNING, not a result screen.** Reordered so the
+  explanation is the hero: question → the answer → **why (body text)** → what the learner
+  picked, quiet, at the bottom. Leading with the verdict made the beat about the mistake
+  instead of the idea.
+- **FocusLayer extraction approved** — owner: *"behaviour preserved, duplicate code
+  removed — architecture cleanup, not a freeze violation."*
+- **Full-rhythm walkthrough required before freeze** (lesson → checkpoint → continue
+  reading → finish reading → quiz → review → finish moment → next step → dashboard). Run
+  and recorded: [`../demos/phase-2d-2026-08-01/`](../demos/phase-2d-2026-08-01/).
+
 ## §2 — Open questions for the owner
 - **OQ-1 — D4's correction:** accept evidence-earned warmth (and silence when nothing
   moved) in place of *"You understand PATCH now"*? *Proposed: yes* — it is the same rule
