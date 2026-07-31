@@ -116,4 +116,8 @@ export const progressService = {
   /** The wrong-answer review act (Amendment 1/OQ-1 — NOT spaced repetition). */
   quizReviewComplete: (lessonId: string): Promise<LessonState> =>
     apiClient.post(`/progress/lessons/${lessonId}/quiz-review-complete`).then((r) => r.data),
+  /** BULK states for a framework's published lessons — ONE call for the chapter
+   * rail / course views (owner ruling: never N per-lesson GETs). */
+  frameworkLessonStates: (frameworkId: string): Promise<LessonState[]> =>
+    apiClient.get(`/progress/frameworks/${frameworkId}/lesson-states`).then((r) => r.data),
 }
