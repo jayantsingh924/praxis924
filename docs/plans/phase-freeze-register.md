@@ -14,6 +14,7 @@ work**, not amendments.
 | **Mentor Notes card** (Slice 2 + synthesis) | 🧊 FROZEN | 2026-07-30 (9.3/10) | it states something untrue | polish, rewording |
 | **Completion State Machine** (Step 1) | 🧊 **FROZEN** | **2026-07-31** | **correctness or architecture bug** | **UX polish, wording, animation, features** |
 | **Attempt Persistence + Quiz Memory** (Step 2A+2B) | 🧊 **FROZEN** | **2026-07-31** (owner-approved) | correctness bug (wrong answer restored, stale not detected, orphan crash) | overlay / visual work — that is 2C |
+| **Checkpoint Overlay** (Step 2C) | 🧊 **FROZEN** | **2026-07-31** (owner, 9.4/10) | a correctness issue | **wording, visuals, animation, interaction polish** |
 
 ## Notes per phase
 
@@ -33,6 +34,14 @@ work**, not amendments.
   "simplified" later:** "Answer again" is what keeps a NEW attempt reachable — remove it
   and the state machine's `practiced` rung becomes unreachable on any revisit; and a
   `stale` attempt must never be restored (the question changed under it).
+- **Checkpoint Overlay (2C)** — inline trigger → focus layer over the lesson → answer →
+  back to the same paragraph. Design + the six owner rulings:
+  [`checkpoint-overlay-design.md`](checkpoint-overlay-design.md) §1a. Recording:
+  [`../demos/phase-2c-2026-07-31/`](../demos/phase-2c-2026-07-31/).
+  **Known and deliberately NOT fixed at freeze (owner-ruled non-blockers):** the layer
+  fades in but has no fade-out (it unmounts on close), and "Keep reading" could read
+  warmer ("I'll come back to this"). Both are polish; they wait for a future pass that
+  has its own reason to touch this file — reopening 2C for them is forbidden.
 - **`sync_legacy_completed` is a migration bridge, not debt** — it materializes the
   legacy `completed` column FROM the canonical derivation for aggregate consumers
   (summary, resume, achievements, emails). Learner-facing surfaces must never read it.
