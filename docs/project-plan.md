@@ -764,7 +764,15 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       compensation; pinned at ≤2px by the demo); **Lucy frames, the system asks**. Adds no
       state, fact or endpoint. Verified the layer is topmost over sidebar/header/content.
       Recording archived: [`demos/phase-2c-2026-07-31/`](demos/phase-2c-2026-07-31/).
-    - [~] **2D — Finish & Review · design PROPOSED, awaiting owner ✓**:
+    - [~] **2D — Finish & Review · BUILT 2026-07-31, ⏸ awaiting owner review then freeze.**
+      Approved 9.7/10 with rulings (§1a): warmth is earned from a demonstrated change and
+      **never claims mastery from a quiz**; **completion breathes** (the next step arrives
+      only after the moment lands); the review **walk** is the review act; exactly ONE next
+      step. The learner demo caught **two real races** during the build (re-deriving before
+      the attempt persisted → the crossing was missed; opening the layer before the
+      attempts read landed → a learner who just answered wrong was told "that part is
+      behind us"), plus a false-passing assertion. Recording:
+      [`demos/phase-2d-2026-07-31/`](demos/phase-2d-2026-07-31/). Design:
       [`plans/finish-and-review-design.md`](plans/finish-and-review-design.md) (D1–D8 +
       3 OQs). Closes the emotional audit's headline gap (the quiz finishing as a pill
       flip). Reuses 2C's focus layer; fires on the **ladder** crossing into `quiz_done`;
