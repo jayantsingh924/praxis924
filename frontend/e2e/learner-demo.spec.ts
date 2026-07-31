@@ -201,7 +201,10 @@ test("learner demo: read → finish → quiz → the platform remembers", async 
     }
 
     // Completion breathes: the next step appears only after the moment lands.
-    await expect(finish.getByText(/that part is behind us/i)).toBeVisible()
+    // Any of the journey-flavoured breath lines (lucy-voice FINISH.breaths).
+    await expect(
+      finish.getByText(/one less thing|leave that behind|carry this forward/i),
+    ).toBeVisible()
     await capture(page, "finish-breath-before-the-next-step")
 
     // Completion breathes: the next step must NOT be there yet…
@@ -211,11 +214,19 @@ test("learner demo: read → finish → quiz → the platform remembers", async 
     await expect(cta, "exactly one next step, after the breath").toBeVisible({ timeout: 10_000 })
     expect(await cta.count(), "exactly ONE next step, never a menu").toBe(1)
     await capture(page, "finish-one-next-step")
-    await page.keyboard.press("Escape")
+
+    // The rhythm has to CONTINUE — a next step that goes nowhere is the dead end
+    // this whole slice exists to remove.
+    await cta.click()
+    await page.waitForLoadState("networkidle")
+    await expect(page.getByRole("dialog", { name: /quiz complete/i })).toBeHidden()
+    await capture(page, "after-the-next-step")
   }
 
-  // ── 5. THE POINT: reload, and the work is still there ───────────────────
-  await page.reload()
+  // ── 5. THE POINT: come back to the quiz, and the work is still there ────
+  // A genuine revisit (the CTA has taken us onward by now), which is exactly the
+  // promise: leave, return, and the platform still knows what you answered.
+  await page.goto(`/practice/${lessonId}`)
   await page.waitForLoadState("networkidle")
   await expect(
     page.getByText(/you got this|you missed this/i).first(),
