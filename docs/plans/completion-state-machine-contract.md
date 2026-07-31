@@ -112,6 +112,26 @@ no backfill script needed by construction (derivation reads the same facts).
   progress APIs) consuming the ONE canonical state. Coherent learner model over
   implementation speed.
 
+## §1b — Amendment 2: integration rulings (owner, 2026-07-31 second review)
+
+- **Step 1 completion redefined (strict):** Step 1 is complete ONLY when six surfaces
+  consume the same derived state — Lesson Viewer, Checkpoint Quiz, Dashboard, Roadmap,
+  Lucy, Progress API. One surface running its own completion logic = Step 1 incomplete.
+- **Legacy logic is DELETED during migration, never kept as fallback.** No
+  `if completed / if attempts / if score` branches in components — surfaces render
+  `lesson.state`, full stop. No compatibility debt.
+- **OQ-2 corrected: Checkpoint OVERLAY, not a modal.** A complete takeover *above the
+  lesson* (the learner never leaves the lesson's context): lesson → checkpoint trigger
+  → overlay → quiz → review → close → *exactly the same lesson*. Lands with the quiz
+  experience rebuild; the state machine stays presentation-agnostic.
+- **`interrupted` journey hint (derived, NEVER stored):** a lesson in `reading` whose
+  latest act/attempt is old (e.g. >1 day) may be *presented* as interrupted ("Let's
+  continue where we paused") — a display derivation on top of the ladder, not a state
+  in it. Detection only; no new columns, no telemetry.
+- **Walkthrough gate:** after the six surfaces consume the state, STOP — the owner
+  verifies the live chain (finish-reading → state change → dashboard/Lucy/roadmap/
+  progress update) on localhost before Step 2 begins.
+
 ## §2 — Open questions for the owner
 - **OQ-1 — `reviewed` placement:** owner ladder puts Review before Practice. The review
   queue today is spaced-repetition (post-completion). Accept `quiz_done → reviewed` as
