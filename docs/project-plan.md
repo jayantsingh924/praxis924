@@ -754,11 +754,16 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       stills of arrive → finish reading → quiz → reload → remembered → dashboard), which
       immediately caught a restored answer being re-graded client-side instead of trusting
       the server's verdict.
-    - [~] **2C — Checkpoint Overlay** (Amendment 2 / OQ-2: a takeover *above* the lesson —
-      lesson → checkpoint → overlay → quiz → immediate feedback → close → same lesson).
-      **Design PROPOSED, awaiting owner ✓**:
-      [`plans/checkpoint-overlay-design.md`](plans/checkpoint-overlay-design.md) (D1–D8 +
-      3 OQs). Ships **standalone with its own review gate** — never mixed with 2D/2E.
+    - [~] **2C — Checkpoint Overlay · BUILT 2026-07-31, ⏸ awaiting owner review then freeze.**
+      Design approved with six rulings that override the proposal where they differ
+      ([`plans/checkpoint-overlay-design.md`](plans/checkpoint-overlay-design.md) §1a):
+      **focus layer** (dim + blur, lesson stays visible) not an opaque takeover; **inline**
+      trigger, never sticky; quiet **"Quick Check · 1 of 2"**; **skippable and skipping is a
+      non-event** (needs no stored fact — "unanswered" is already derivable, D2); **scroll
+      position sacred** (body portal over a never-unmounting lesson + scrollbar-width
+      compensation; pinned at ≤2px by the demo); **Lucy frames, the system asks**. Adds no
+      state, fact or endpoint. Verified the layer is topmost over sidebar/header/content.
+      Recording archived: [`demos/phase-2c-2026-07-31/`](demos/phase-2c-2026-07-31/).
     - [ ] **2D — Quiz Review step** inside the overlay (replaces the stopgap amber review
       box) + the **finish moment** the emotional audit found missing.
     - [ ] **2E — Continue / lesson resume continuity** (incl. the derived `interrupted`
