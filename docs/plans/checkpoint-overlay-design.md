@@ -1,6 +1,7 @@
 # Checkpoint Overlay — Design Proposal (Step 2C)
 
-**Status:** PROPOSED — **nothing built**. Awaiting owner ✓ (each D needs a ✓/✗).
+**Status:** **APPROVED + BUILT 2026-07-31** — owner ✓ with six rulings (§1a). Awaiting
+the owner's own review before freeze; 2D/2E remain unstarted.
 **Date:** 2026-07-31
 **Why it gets its own gate (owner):** *"The overlay will define the learning rhythm for
 every lesson in Praxis924."* It ships **standalone** — no finish moment (2D), no resume
@@ -74,6 +75,28 @@ At 375px the overlay is the whole screen — which is exactly where a full-atten
 checkpoint works best. Desktop centres the same content in a readable column. Escape /
 back-gesture closes. It must clear the fixed bottom nav (CLAUDE.md) — being a takeover, it
 covers it rather than dodging it.
+
+## §1a — Owner rulings (2026-07-31) — these OVERRIDE the proposal where they differ
+
+1. **Focus layer, NOT an opaque takeover** — overrides D1. The lesson stays visible
+   behind a dim + blur so the learner feels *inside* the lesson. A 100vh black sheet
+   was explicitly rejected.
+2. **Skippable, and skipping is a non-event** (OQ-1 ✓): it never advances state —
+   `reading` stays `reading`, never `quiz_done`. *Implementation note:* this needs no
+   stored "skipped" fact — "unanswered" is already derivable from attempts (state
+   machine D2), so nothing new is persisted.
+3. **Inline trigger** (OQ-2 ✓) — a sticky "take checkpoint" reminder reads as LMS
+   nagging.
+4. **Quiet "Quick Check · 1 of 2"** (OQ-3 ✓) — bounds the ask; not a progress bar.
+5. **Scroll position is sacred** — open/close returns to the exact paragraph: no jump,
+   no remount, no flash. (Pinned by the demo spec at ≤2px.)
+6. **Lucy is the mentor, not the examiner** — she frames and transitions ("Let's check
+   this before we move on."); the system owns the question. Her voice never appears
+   inside the question.
+
+**Built:** `components/checkpoint-overlay.tsx` + inline trigger in the lesson viewer;
+copy in `CHECKPOINT` (lucy-voice). Verified: focus layer is topmost over sidebar/header/
+content (probed with `elementFromPoint`), scroll preserved, lesson still painted behind.
 
 ## §2 — Open questions for the owner
 - **OQ-1 — Skippable?** May a learner close the overlay *without* answering (and meet the
