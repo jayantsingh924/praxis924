@@ -801,8 +801,19 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       Foundation complete.
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
-  - [ ] **Step 5 — Dashboard IA cleanup** (Today+Continue / Lucy / Progress / rest)
+  - [ ] **Step 5 — Dashboard IA cleanup** (Today+Continue / Lucy / Progress / rest) —
+    **first job after the Foundation closes:** the audit's H2 competing voices, which the
+    2E work made concrete (the host greeting can contradict the Continue card's context).
   - [ ] **Step 6 — Mock Interview** (wire or remove — before beta, not sooner)
+
+- **Phase order AFTER the Foundation closes (owner, 2026-08-01):**
+  `Dashboard IA cleanup (H2) → Practice Experience → Challenge Experience → Progress →
+  Roadmap → Mentor OS Intelligence → Agentic Lucy (ADR 0027)`. Practice is acknowledged
+  as the weakest surface today; that is deliberate sequencing, not an oversight.
+- **The last gate:** [`plans/product-freeze-walkthrough-checklist.md`](plans/product-freeze-walkthrough-checklist.md)
+  — the owner walks the full route as a learner against seven questions. **No code is
+  written while it is pending**, and the Foundation is not declared complete until it
+  passes.
 
 ---
 
