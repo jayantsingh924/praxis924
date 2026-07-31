@@ -672,6 +672,24 @@ existing surfaces only (D6 — UI freeze holds).
   — read first when resuming. Slice 1–2 work lives on branch `feat/observation-engine-slice2`
   (module-wise commits, local, unpushed).
 
+### 6.4 Learner Journey arc — audit COMPLETE, awaiting owner review · Last reconciled 2026-07-31
+
+Owner ruling: Dashboard V1 is feature-complete, but **UX freeze only after an end-to-end
+learner walkthrough satisfies** — and the next sprint is journey, not features.
+
+- [x] **Learner Journey Audit** (2026-07-31, branch `docs/learner-journey-audit`):
+  **[`plans/learner-journey-audit-2026-07-31.md`](plans/learner-journey-audit-2026-07-31.md)**
+  — first-time walkthrough, every claim code-verified. **4 🔴 critical** (no read path for
+  exercise attempts → quizzes visibly reset; lesson completion unreachable from the lesson;
+  challenge result dead end; Mock Interview is non-functional scaffolding on a dashboard
+  shortcut), **7 🟠 high** (fragmented completion state machine, dashboard IA overload,
+  missing practice-entry register, unreachable Topic Practice, no finish moment, chat can't
+  return to the lesson, empty-quiz dead end), 6 🟡, 3 🟢. Includes suggested fix order.
+- [ ] **Owner review of the audit** → decides fix order and the completion-state-machine
+  design (C2+H1 are one product decision, prerequisite to the Learning Page build).
+- [ ] **Learning Page arc** — starts only after the audit review (owner rule: finish one
+  stage at experience level before starting the next).
+
 ---
 
 ## 7. Future (Phase 2 / Phase 3 — not scheduled)
