@@ -704,9 +704,17 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     **Backend SHIPPED** (2026-07-31, branch `feat/learning-journey-foundation`, 4 commits):
     `lesson_state_service` derivation + `GET /progress/lessons/{id}/state` + act endpoints
     (open / finish-reading / quiz-review-complete) + Alembic `e8a1b4c7d2f9` (applied) + 10
-    contract-pin tests (28 green with engine suite). **Remaining for Step 1 exit:** every
-    surface consumes the canonical state (lesson viewer, practice, dashboard, chapter rail,
-    Lucy, /progress) — owner rule: end-to-end before Step 2 starts.
+    contract-pin tests (28 green with engine suite).
+    **Surface migration (Amendment 2 — legacy DELETED, never fallback'd): 3 of 6 done**
+    (2026-07-31): ✅ Lesson Viewer (open act + explicit finish-reading act + state-derived
+    completion; sibling-completed read deleted), ✅ Checkpoint Quiz / practice workspace
+    (auto-setComplete + local answered set DELETED; progress bar reads server facts →
+    survives reload; wrong-answer review act added; passed ← challenge_proven),
+    ✅ Lucy (lesson-context carries state + confidence + challenge_proven).
+    **Remaining: Dashboard, Roadmap, Progress API + chapter rail** (last legacy reader is
+    `completedLessonIds` — needs a bulk state endpoint). Amendment 2 also rules: Checkpoint
+    OVERLAY (not modal), derived `interrupted` hint (never stored), and the **owner
+    walkthrough gate** — live chain verified on localhost before Step 2.
   - [ ] **Step 2 — Attempts Read Path** (contract D5; implementation after Step 1 ✓)
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
