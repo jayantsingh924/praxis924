@@ -64,6 +64,7 @@ export function ExerciseItem({
   onRecorded,
   variant = "inline",
   prior = null,
+  teachingSuppressed = false,
 }: {
   ex: Exercise
   index: number
@@ -96,6 +97,15 @@ export function ExerciseItem({
    * learner never saw is worse than admitting the record moved on.
    */
   prior?: PriorAttempt | null
+  /**
+   * Hide this card's explanation while ANOTHER surface is teaching the same
+   * question (today: the finish moment's review walk, which sits over the quiz
+   * list). Product principle — **one moment, one teacher, one explanation**:
+   * the same teaching arriving from two places at once reads as two voices,
+   * the way the dashboard's competing CTAs did. The card keeps its answer state;
+   * only the teaching is withheld, and it returns the moment the layer closes.
+   */
+  teachingSuppressed?: boolean
 }) {
   const restorable = prior && !prior.stale && prior.answer !== null
   const [picked, setPicked] = useState<string | null>(
@@ -285,7 +295,7 @@ export function ExerciseItem({
               <Eye className="w-3.5 h-3.5" /> Show {ex.exercise_type === "calculation" ? "solution" : "answer"}
             </button>
           ) : (
-            <AnswerFeedback ex={ex} typed={typed} isCorrect={isCorrect} />
+            !teachingSuppressed && <AnswerFeedback ex={ex} typed={typed} isCorrect={isCorrect} />
           )}
         </div>
       )}
@@ -360,8 +370,10 @@ export function ExerciseItem({
         </Modal>
       )}
 
-      {/* MCQ explanation reveal (the correct option is already highlighted above) */}
-      {picked && ex.exercise_type === "mcq" && (ex.solution || ex.answer) && (
+      {/* MCQ explanation reveal (the correct option is already highlighted above).
+          Suppressed while another surface is teaching this same question — see
+          `teachingSuppressed`. */}
+      {!teachingSuppressed && picked && ex.exercise_type === "mcq" && (ex.solution || ex.answer) && (
         <div className="mt-3">
           {!revealed ? (
             <button

@@ -627,6 +627,10 @@ export default function PracticePage() {
                         onRecorded={handleRecorded}
                         variant="modal"
                         prior={priors[ex.id] ?? null}
+                        // One moment, one teacher: while the finish layer is
+                        // walking the learner through these questions, the list
+                        // behind it must not teach the same thing at the same time.
+                        teachingSuppressed={finishOpen}
                       />
                     ))}
                   </div>
