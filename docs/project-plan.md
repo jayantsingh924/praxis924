@@ -697,13 +697,16 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
   moments (failure, return, decay), absent at *completion* moments (finish reading, finish
   quiz, pass challenge). Baseline table for review #3.
 - **Phase 1 — Learning Journey Foundation (owner order, do not leave this phase):**
-  - [~] **Step 1 — Completion State Machine**: contract **PROPOSED, awaiting owner ✓** —
-    [`plans/completion-state-machine-contract.md`](plans/completion-state-machine-contract.md)
-    (D1 canonical ladder `unread→reading→quiz_done→reviewed→practiced→mastered`, D2 derived
-    from persisted facts — no new telemetry (C5), D3 mastered = evidence claim only (C8),
-    D4 explicit finish-reading act, D5 attempts read path, D6 transitions = owned emotional
-    beats with onward controls, D7 boolean migration; OQ-1 review semantics, OQ-2 quiz
-    presentation, OQ-3 challenge-required-for-mastered).
+  - [~] **Step 1 — Completion State Machine**: contract **RATIFIED** (D1–D7 ✓; Amendment 1:
+    OQ-1 review-before-practice = wrong-answer review, OQ-2 fullscreen checkpoint quiz,
+    OQ-3 challenge never gates mastery → separate `challenge_proven` marker + hidden engine
+    confidence) — [`plans/completion-state-machine-contract.md`](plans/completion-state-machine-contract.md).
+    **Backend SHIPPED** (2026-07-31, branch `feat/learning-journey-foundation`, 4 commits):
+    `lesson_state_service` derivation + `GET /progress/lessons/{id}/state` + act endpoints
+    (open / finish-reading / quiz-review-complete) + Alembic `e8a1b4c7d2f9` (applied) + 10
+    contract-pin tests (28 green with engine suite). **Remaining for Step 1 exit:** every
+    surface consumes the canonical state (lesson viewer, practice, dashboard, chapter rail,
+    Lucy, /progress) — owner rule: end-to-end before Step 2 starts.
   - [ ] **Step 2 — Attempts Read Path** (contract D5; implementation after Step 1 ✓)
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
