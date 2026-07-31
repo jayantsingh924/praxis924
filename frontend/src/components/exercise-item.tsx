@@ -61,14 +61,26 @@ export function ExerciseItem({
   index,
   lessonId,
   onAnswered,
+  onRecorded,
   variant = "inline",
   prior = null,
 }: {
   ex: Exercise
   index: number
   lessonId: string
-  /** Fired once, when the learner gives a definitive answer (MCQ pick / fill-blank check). */
+  /** Fired once, when the learner gives a definitive answer (MCQ pick / fill-blank check).
+   *  IMMEDIATE — for in-session UI only. The attempt is not on the server yet. */
   onAnswered?: (exerciseId: string, correct: boolean) => void
+  /**
+   * Fired once the attempt is PERSISTED. Anything that re-reads server-derived
+   * truth (the completion ladder, the attempts read path) must use this, not
+   * `onAnswered`: re-deriving before the POST lands reads the state as it was
+   * BEFORE this answer, so a ladder crossing is missed entirely — which is
+   * exactly how the finish moment failed to fire (caught by the learner demo,
+   * 2026-07-31). Not fired when the attempt was queued offline: nothing was
+   * persisted, so there is nothing new to derive from.
+   */
+  onRecorded?: (exerciseId: string, correct: boolean) => void
   /**
    * "inline"  — the typed-answer box sits in the card (lesson viewer).
    * "modal"   — the card shows a button that opens a focused answering modal
@@ -163,6 +175,8 @@ export function ExerciseItem({
     progressService.recordAttempt(ex.id, correct, lessonId, answer)
       .then(({ attemptId, isCorrect: recordedCorrect }) => {
         if (!recordedCorrect) setWrongAttemptId(attemptId)
+        // Now — and only now — server-derived truth reflects this answer.
+        onRecorded?.(ex.id, recordedCorrect)
       })
       .catch((err) => {
         // No `response` means the request never reached the server (offline) —

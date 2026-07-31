@@ -325,8 +325,11 @@ export default function LessonViewerPage() {
   const [openCheckpoint, setOpenCheckpoint] = useState<number | null>(null)
   const onCheckpointAnswered = (exerciseId: string, correct: boolean) => {
     setCheckResults((prev) => ({ ...prev, [exerciseId]: correct }))
+  }
+  // Server-derived truth only once the attempt is PERSISTED — re-deriving on the
+  // immediate callback reads the state as it was before this answer.
+  const onCheckpointRecorded = () => {
     setEvidenceKey((k) => k + 1)
-    // An attempt is a state-machine fact — re-derive so the page tracks it live.
     refreshState()
   }
   // The loop's Check beats: the lesson's own first two MCQs, one after each core
@@ -719,6 +722,7 @@ export default function LessonViewerPage() {
             index={openCheckpoint + 1}
             lessonId={lessonId}
             onAnswered={onCheckpointAnswered}
+            onRecorded={onCheckpointRecorded}
             prior={priors[checkpointExercises[openCheckpoint].id] ?? null}
           />
         </CheckpointOverlay>
