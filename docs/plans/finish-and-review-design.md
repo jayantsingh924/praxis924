@@ -137,6 +137,17 @@ or endpoint, the design drifted.**
 - **Full-rhythm walkthrough required before freeze** (lesson → checkpoint → continue
   reading → finish reading → quiz → review → finish moment → next step → dashboard). Run
   and recorded: [`../demos/phase-2d-2026-08-01/`](../demos/phase-2d-2026-08-01/).
+- **The final correctness fix before freeze — ONE MOMENT, ONE TEACHER, ONE EXPLANATION.**
+  The review walk and the quiz card behind it were teaching the same question
+  simultaneously. The owner ruled this a principle break, not a cosmetic one: the same
+  defect class as the dashboard's competing voices, felt subconsciously even when not
+  consciously noticed. `ExerciseItem.teachingSuppressed` withholds the card's explanation
+  (never its answer state) while the layer is open, and restores it on close. Pinned by
+  the demo so it cannot regress silently.
+
+**The bar 2D is measured against (owner):** after the finish moment the learner should
+feel *"I finished something → I learned something → I know what to do next."* If the
+feeling is merely "quiz completed", the slice is not done.
 
 ## §2 — Open questions for the owner
 - **OQ-1 — D4's correction:** accept evidence-earned warmth (and silence when nothing
