@@ -557,7 +557,10 @@ export default function LessonViewerPage() {
             {/* The explicit finish-reading act (state machine D4). Deliberately NOT
                 focus-gated (audit M3): a reader who finishes in focus mode must be
                 able to say so. Reading is told, never tracked (C5). */}
-            {isAuthed && lessonState && !lessonState.facts.reading_finished && (
+            {/* Only while they are actually READING — once the quiz gate is
+                earned the reading act is no longer the meaningful next step, so
+                the lesson stops asking for it (walkthrough D, 2026-07-31). */}
+            {isAuthed && lessonState && !lessonState.facts.reading_finished && !lessonCompleted && (
               <div className="flex flex-wrap items-center gap-3 border-t border-[#3a4a40]/20 pt-5">
                 <button
                   onClick={() => progressService.finishReading(lessonId).then(setLessonState).catch(() => {})}

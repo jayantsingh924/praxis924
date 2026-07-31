@@ -177,6 +177,21 @@ def test_empty_quiz_lesson_advances_only_via_finish_reading_act(db_session):
     assert lsm.derive(db_session, user.id, lesson.id).state == lsm.REVIEWED
 
 
+def test_reading_finished_is_never_inferred_from_completion(db_session):
+    # Walkthrough D (2026-07-31): the D7 aggregate bridge writes `completed`
+    # once the quiz gate is earned. Feeding that back in claimed the learner
+    # "finished reading" a lesson they never said they read — reading is TOLD,
+    # never inferred (C5/D4). The legacy column may satisfy the QUIZ gate only.
+    user, (lesson, exs) = _user(db_session), _lesson(db_session)
+    lsm.record_open(db_session, user.id, lesson.id)
+    for ex in exs:
+        _attempt(db_session, user, lesson, ex, correct=True)
+    lsm.sync_legacy_completed(db_session, user.id, lesson.id)   # the bridge fires
+    s = lsm.derive(db_session, user.id, lesson.id)
+    assert s.facts["reading_finished"] is False   # never claimed
+    assert s.state == lsm.REVIEWED                # ladder still advances honestly
+
+
 def test_legacy_completed_row_derives_without_acts(db_session):
     # D7: existing learners' completed rows keep working — completion implies
     # the reading acts happened even though the columns are NULL.

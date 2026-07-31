@@ -108,23 +108,32 @@ def derive(db: Session, user_id: UUID, lesson_id: UUID, now: Optional[datetime] 
     latest, first = _attempts_per_exercise(db, user_id, lesson_id, gradeable_ids)
 
     # ---- fact: reading -------------------------------------------------------
-    # Row exists = the learner opened the lesson (an act). Legacy compatibility
-    # (D7): a pre-machine `completed` row implies the reading acts happened.
+    # Row exists = the learner opened the lesson (an act).
     reading = row is not None
-    reading_finished = bool(row and (row.reading_finished_at or row.completed))
+    # PURE ACT: reading is only ever TOLD, never inferred (C5/D4). This must not
+    # read `completed` — the D7 bridge writes that column once the quiz gate is
+    # earned, so an `or row.completed` clause fed the bridge's output back in and
+    # claimed a learner "finished reading" a lesson they never said they read
+    # (found in walkthrough D, 2026-07-31).
+    reading_finished = bool(row and row.reading_finished_at)
+    # D7 legacy: a pre-machine `completed` row means the learner finished this
+    # lesson under the old rules. It satisfies the QUIZ GATE — never the reading
+    # act — so old learners never regress even if their attempts were orphaned
+    # by a regeneration (ADR 0010).
+    legacy_completed = bool(row and row.completed)
 
     # ---- fact: quiz_done -----------------------------------------------------
     # Every gradeable exercise has ≥1 attempt. A lesson with NO gradeable
     # exercises satisfies the gate only via the explicit finish-reading act —
     # otherwise an empty quiz would auto-complete lessons nobody read (audit H7).
     if gradeable_ids:
-        quiz_done = all(eid in latest for eid in gradeable_ids)
+        quiz_done = all(eid in latest for eid in gradeable_ids) or legacy_completed
         # The gate was earned when the LAST not-yet-attempted exercise got its
         # FIRST attempt — never the newest attempt, or reinforcement after
         # review would move its own anchor forward and un-earn `practiced`.
         quiz_done_at = max((a.created_at for a in first.values()), default=None) if quiz_done else None
     else:
-        quiz_done = reading_finished
+        quiz_done = reading_finished or legacy_completed
         quiz_done_at = row.reading_finished_at if (row and row.reading_finished_at) else None
     wrong_count = sum(1 for a in latest.values() if not a.is_correct)
 
