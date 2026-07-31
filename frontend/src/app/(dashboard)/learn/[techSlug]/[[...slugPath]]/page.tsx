@@ -288,7 +288,10 @@ export default function BrowsePage({
               <span className="w-6 text-center text-xs text-on-surface-variant shrink-0">{i + 1}</span>
               <BookOpen className={`w-4 h-4 shrink-0 ${l.completed ? "text-primary" : "text-on-surface-variant"}`} />
               <span className="text-sm text-on-surface truncate">{l.title}</span>
-              {l.completed && <span className="ml-auto text-[10px] font-bold text-primary shrink-0">DONE</span>}
+              {/* One vocabulary (owner ruling): the ladder's word, not a
+                  screen-local synonym. `completed` is the aggregate mirror of
+                  the quiz gate, so "Quiz done" is exactly what it means. */}
+              {l.completed && <span className="ml-auto text-[10px] font-bold text-primary shrink-0">Quiz done</span>}
             </Link>
           </li>
         ))}

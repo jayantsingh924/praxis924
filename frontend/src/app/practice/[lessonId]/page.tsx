@@ -22,7 +22,7 @@ import { Citation, ContentSummary, extractError } from "../../../services/admin-
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
 import { useLessonContext } from "../../../components/lucy-lesson-frame"
-import { verdictWhy, verdictNext, QUIZ_REVIEW } from "../../../lib/lucy-voice"
+import { verdictWhy, verdictNext, QUIZ_REVIEW, LESSON_STATE_LABELS } from "../../../lib/lucy-voice"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
 import { useLucyStore } from "../../../store/use-lucy-store"
@@ -464,9 +464,11 @@ export default function PracticePage() {
           </button>
           <span className="h-5 w-px bg-[#3a4a40]/40 shrink-0" />
           <h1 className="text-sm font-semibold truncate">{lesson.title}</h1>
-          {quizDone && (
+          {/* One vocabulary everywhere (owner ruling): the ladder's own words,
+              from the single label home — never a screen-local synonym. */}
+          {quizDone && lessonState && (
             <span className="hidden sm:inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 shrink-0">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Complete
+              <CheckCircle2 className="w-3.5 h-3.5" /> {LESSON_STATE_LABELS[lessonState.state]}
             </span>
           )}
           {passed && (
@@ -495,9 +497,10 @@ export default function PracticePage() {
               </button>
             </>
           )}
-          {quizDone && (
+          {quizDone && lessonState && (
             <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-bold bg-emerald-500/10 text-emerald-300">
-              <CheckCircle2 className="w-4 h-4" /> <span className="hidden sm:inline">Completed</span>
+              <CheckCircle2 className="w-4 h-4" />
+              <span className="hidden sm:inline">{LESSON_STATE_LABELS[lessonState.state]}</span>
             </span>
           )}
         </div>

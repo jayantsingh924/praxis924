@@ -163,7 +163,9 @@ export default function ProgressPage() {
           <div>
             <h2 className="text-sm font-bold text-on-surface flex items-center gap-2"><BookOpen className="w-4 h-4 text-primary" /> Lesson completion</h2>
             <p className="text-3xl font-bold text-on-surface mt-1">{s.lessons_completed}<span className="text-on-surface-variant text-lg">/{s.lessons_total}</span></p>
-            <p className="text-xs text-on-surface-variant mt-1">lessons mastered</p>
+            {/* NOT "mastered" — contract D3: mastery is an evidence claim, never a
+                completion count. This number is lessons whose quiz gate is earned. */}
+            <p className="text-xs text-on-surface-variant mt-1">lessons with the quiz done</p>
           </div>
         </div>
 
