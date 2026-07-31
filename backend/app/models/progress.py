@@ -14,7 +14,12 @@ SPACED_INTERVALS = [1, 3, 7, 14, 30]
 
 
 class LessonProgress(Base):
-    """One row per (learner, lesson) once the learner marks it complete."""
+    """One row per (learner, lesson). Historically created on completion only;
+    since the Completion State Machine (contract 2026-07-31) the row is also
+    created by the OPEN act (first visit → `reading` state), so `completed=False`
+    rows are normal. The row stores explicit learner ACTS; the canonical
+    `lesson_state` is always DERIVED from these facts (lesson_state_service),
+    never stored (contract D2)."""
     __tablename__ = "lesson_progress"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -25,6 +30,13 @@ class LessonProgress(Base):
     # No default: set explicitly on completion only. A default would stamp rows
     # created via challenge-passed (completed=False) with a phantom completion time.
     completed_at = Column(DateTime(timezone=True), nullable=True)
+    # Completion State Machine explicit acts (contract D4 + Amendment 1 / OQ-1).
+    # Both are learner-initiated moments, never inferred (C5: no scroll/time
+    # telemetry): "I finished reading" and "I reviewed my wrong answers".
+    # Nullable = act not taken; migration fa7bd293c9c0 → <next> adds them, and
+    # create_all cannot (ALTER on an existing table — hybrid-migration rule).
+    reading_finished_at = Column(DateTime(timezone=True), nullable=True)
+    quiz_reviewed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
