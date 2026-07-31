@@ -257,6 +257,8 @@ def record_reading_finished(db: Session, user_id: UUID, lesson_id: UUID) -> None
     if row.reading_finished_at is None:
         row.reading_finished_at = datetime.now(timezone.utc)
         db.commit()
+    # A no-quiz lesson earns its quiz gate through this act — keep aggregates true.
+    sync_legacy_completed(db, user_id, lesson_id)
 
 
 def record_quiz_reviewed(db: Session, user_id: UUID, lesson_id: UUID) -> None:
@@ -266,4 +268,24 @@ def record_quiz_reviewed(db: Session, user_id: UUID, lesson_id: UUID) -> None:
     row = _ensure_row(db, user_id, lesson_id)
     if row.quiz_reviewed_at is None:
         row.quiz_reviewed_at = datetime.now(timezone.utc)
+        db.commit()
+
+
+def sync_legacy_completed(db: Session, user_id: UUID, lesson_id: UUID) -> None:
+    """D7 migration bridge — the AGGREGATE pipeline (summary counts, resume
+    advancement, framework-completed emails, achievements) still reads
+    `LessonProgress.completed`, and deleting the frontend's setComplete call
+    orphaned that write. This materializes `completed` FROM the canonical
+    derivation at the only fact-write points (attempt recorded, reading
+    finished) — server-side, deterministic, never client-driven, monotonic
+    (never un-completes). Per-lesson surfaces must NOT read `completed`; it is
+    an aggregate-only cache until each aggregate is individually migrated to
+    the derivation. Remove this once they are."""
+    state = derive(db, user_id, lesson_id)
+    if LADDER.index(state.state) < LADDER.index(QUIZ_DONE):
+        return
+    row = _ensure_row(db, user_id, lesson_id)
+    if not row.completed:
+        row.completed = True
+        row.completed_at = datetime.now(timezone.utc)
         db.commit()

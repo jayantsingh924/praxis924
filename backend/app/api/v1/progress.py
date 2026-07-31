@@ -72,6 +72,35 @@ def finish_reading(lesson_id: UUID, db: Session = Depends(get_db), user: User = 
                           challenge_proven=s.challenge_proven, facts=s.facts)
 
 
+@router.get("/frameworks/{framework_id}/lesson-states", response_model=list[LessonStateOut])
+def framework_lesson_states(
+    framework_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    """BULK canonical states for every published lesson in a framework — ONE call
+    for the chapter rail and course views (owner ruling: never N per-lesson GETs).
+    Same derivation as the single-lesson endpoint, verbatim."""
+    from app.models.content import ContentStatus
+    from app.services import lesson_state_service
+
+    lesson_ids = [
+        lid for (lid,) in db.query(ContentItem.id)
+        .filter(
+            ContentItem.framework_id == framework_id,
+            ContentItem.status == ContentStatus.published,
+            ContentItem.deleted_at.is_(None),
+        )
+        .all()
+    ]
+    out = []
+    for lid in lesson_ids:
+        s = lesson_state_service.derive(db, user.id, lid)
+        out.append(LessonStateOut(
+            lesson_id=lid, state=s.state, confidence=s.confidence,
+            challenge_proven=s.challenge_proven, facts=s.facts,
+        ))
+    return out
+
+
 @router.post("/lessons/{lesson_id}/quiz-review-complete", response_model=LessonStateOut)
 def quiz_review_complete(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """The wrong-answer review act (Amendment 1 / OQ-1 — NOT spaced repetition,
@@ -150,6 +179,12 @@ def record_attempt(
         db, user_id=user.id, exercise_id=exercise_id,
         lesson_id=payload.lesson_id, is_correct=payload.is_correct, answer=payload.answer,
     )
+    # State machine D7 bridge: an attempt may have just earned the quiz gate —
+    # materialize legacy `completed` for the aggregate pipeline (summary, resume,
+    # achievements), server-side. The frontend no longer writes completion.
+    if payload.lesson_id:
+        from app.services import lesson_state_service
+        lesson_state_service.sync_legacy_completed(db, user.id, payload.lesson_id)
     achievement_service.sync_achievements_and_notify(db, user.id)
     # attempt_id: lets the frontend offer "Ask Lucy about this" pre-scoped to
     # this specific attempt (see lucy-error-correction) — additive field.
