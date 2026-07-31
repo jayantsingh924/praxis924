@@ -1,6 +1,7 @@
 # Finish & Review — Design Proposal (Step 2D)
 
-**Status:** PROPOSED — **nothing built**. Awaiting owner ✓ (each D needs a ✓/✗).
+**Status:** **APPROVED 2026-07-31 (9.7/10)** — D1–D8 ✓, D4 refined by the owner (§1a),
+OQs ruled. Building; freeze after the owner's review.
 **Date:** 2026-07-31
 **Objective (owner):** *"not another UI component — eliminate the emotional dead-end
 identified in the Emotional Journey Audit. Design the learner's first genuine sense of
@@ -92,6 +93,34 @@ Everything needed already exists: the state machine (the trigger + the review ac
 attempts read path (what they answered, and what changed), lesson-context (skills),
 neighbours (next lesson), the timeline (milestones). **If this slice needs a new column
 or endpoint, the design drifted.**
+
+## §1a — Owner rulings (2026-07-31). These OVERRIDE §1 where they differ.
+
+**The governing principle, in the owner's words:**
+> *"Don't optimize for 'perfectly truthful sentences'. Optimize for 'truthful mentor
+> moments'. Those are not always the same. The learner should leave the finish moment
+> feeling that progress happened, without Lucy ever claiming more than the evidence
+> supports."*
+
+- **D4 refined — celebrate the improvement, do NOT narrate the attempt history.**
+  My proposed *"You missed #4 the first time and got it just now"* is truthful and
+  **emotionally wrong** — it reads as analytics, and Lucy should not recite a learner's
+  past mistakes back at them. The acknowledgement stays warm and unspecific:
+  > *"Nice. Something clicked there. Let's keep building on it."*
+  > *"That landed better this time. Let's use it in code next."*
+  **The rule, verbatim:** *Lucy never claims mastery from a quiz. She may acknowledge
+  visible improvement.* Attempt history lives **only** behind "based on what?" — never in
+  the spoken moment (OQ-1 ruling).
+- **NEW — completion is allowed to breathe.** Do not convert every moment into an
+  action. Before the CTA there is a beat that asks for nothing:
+  > *"Good. That part is behind us."*
+  Then, a moment later, the next step. The 2–3 second psychological payoff is the point;
+  a CTA that appears instantly steals it.
+- **OQ-2 ✓ workspace only** — a finish moment after two checkpoints would cheapen the real one.
+- **OQ-3 ✓ review resumes later** — "learning interrupts; emotion doesn't."
+- **D3 ✓** with the wording refinement above; **D1, D2, D5, D6, D7, D8 ✓** as proposed
+  (D5/D6/D8 "strong approve": the review walk replaces the checkbox, exactly ONE CTA —
+  never Practice+Challenge+Next together — and a new endpoint would mean the design drifted).
 
 ## §2 — Open questions for the owner
 - **OQ-1 — D4's correction:** accept evidence-earned warmth (and silence when nothing
