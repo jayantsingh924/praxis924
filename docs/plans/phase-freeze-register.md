@@ -13,6 +13,7 @@ work**, not amendments.
 | **Lucy voice + stance laws** (Voice Guide §7) | 🧊 FROZEN | 2026-07-30 | a law contradicts the constitution | copy preferences, tone tweaks |
 | **Mentor Notes card** (Slice 2 + synthesis) | 🧊 FROZEN | 2026-07-30 (9.3/10) | it states something untrue | polish, rewording |
 | **Completion State Machine** (Step 1) | 🧊 **FROZEN** | **2026-07-31** | **correctness or architecture bug** | **UX polish, wording, animation, features** |
+| **Attempt Persistence + Quiz Memory** (Step 2A+2B) | 🧊 **FROZEN** | **2026-07-31** (owner-approved) | correctness bug (wrong answer restored, stale not detected, orphan crash) | overlay / visual work — that is 2C |
 
 ## Notes per phase
 
@@ -25,6 +26,13 @@ work**, not amendments.
   left OUT of this phase and owned by later steps: the finish moment after a quiz
   (Step 3), the `interrupted` presentation (Step 3), dashboard IA (Step 5), and the
   browse/path page still reading the legacy aggregate for its checkmark.
+- **Attempt Persistence + Quiz Memory (2A+2B)** — `GET /progress/lessons/{id}/attempts`
+  (latest attempt per exercise, attempt count, orphan-tolerant, revision-aware `stale`)
+  + `ExerciseItem` hydration ("You got this 2 days ago", "Answer again", stored option
+  order on restore). Owner-approved 2026-07-31. **Load-bearing details that must not be
+  "simplified" later:** "Answer again" is what keeps a NEW attempt reachable — remove it
+  and the state machine's `practiced` rung becomes unreachable on any revisit; and a
+  `stale` attempt must never be restored (the question changed under it).
 - **`sync_legacy_completed` is a migration bridge, not debt** — it materializes the
   legacy `completed` column FROM the canonical derivation for aggregate consumers
   (summary, resume, achievements, emails). Learner-facing surfaces must never read it.
