@@ -30,7 +30,7 @@ import { useEffect, useState } from "react"
 import { FocusLayer } from "./ui/focus-layer"
 import { LucyMark } from "./lucy-mark"
 import { Markdown } from "./markdown"
-import { FINISH, finishImprovedLine } from "../lib/lucy-voice"
+import { FINISH, finishImprovedLine, finishBreathLine } from "../lib/lucy-voice"
 import type { Exercise } from "../services/admin-service"
 import type { PriorAttempt } from "../services/progress-service"
 
@@ -142,24 +142,24 @@ export function FinishLayer({
             </span>
           </p>
 
-          <p className="text-on-surface font-medium">{current.ex.question}</p>
+          {/* Owner ruling: this is LEARNING, not a result screen. The explanation
+              is the hero; the verdict is context. So the order is
+              question → the answer → WHY (prominent) → what they picked (quiet,
+              last). Leading with "you got it wrong" would make the beat about
+              the mistake instead of the idea. */}
+          <p className="text-on-surface-variant text-sm">{current.ex.question}</p>
 
-          <div className="space-y-1.5 text-sm">
-            <p className="text-on-surface-variant">
-              <span className="text-red-300/80">{FINISH.reviewYourAnswer}:</span>{" "}
-              {current.prior.answer || "—"}
-            </p>
-            <p className="text-on-surface">
-              <span className="text-emerald-300/80">{FINISH.reviewCorrect}:</span>{" "}
-              {current.ex.answer}
-            </p>
-          </div>
+          <p className="text-on-surface font-semibold">{current.ex.answer}</p>
 
           {current.ex.solution && (
-            <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2">
+            <div className="text-[15px] leading-relaxed text-on-surface">
               <Markdown>{current.ex.solution}</Markdown>
             </div>
           )}
+
+          <p className="text-xs text-on-surface-variant/70 border-t border-[#3a4a40]/20 pt-2">
+            {FINISH.reviewYourAnswer}: {current.prior.answer || "—"}
+          </p>
 
           {/* The 7-step correction that already exists, one tap away. */}
           <a
@@ -171,7 +171,7 @@ export function FinishLayer({
         </div>
       ) : (
         // Nothing left to review: the moment is allowed to just land.
-        <p className="py-2 text-sm text-on-surface">{FINISH.breath}</p>
+        <p className="py-2 text-sm text-on-surface">{finishBreathLine(lessonId)}</p>
       )}
     </FocusLayer>
   )

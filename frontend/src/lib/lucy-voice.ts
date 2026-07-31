@@ -463,14 +463,20 @@ export const FINISH = {
     "That landed better this time.",
   ] as const,
   /** The beat that asks for NOTHING (owner addition). Completion is allowed to land
-   *  before the next step appears — a CTA that arrives instantly steals the payoff. */
-  breath: "Good. That part is behind us.",
+   *  before the next step appears — a CTA that arrives instantly steals the payoff.
+   *  Owner review: a single neutral line read as generic dialog, so the beat now
+   *  belongs to the learner's journey — it closes something and points forward,
+   *  without ever claiming what they learned. */
+  breaths: [
+    "Good. That's one less thing to worry about.",
+    "Good. We can leave that behind now.",
+    "Good. Let's carry this forward.",
+  ] as const,
   /** How long the moment breathes before the next step fades in. */
   breathMs: 2000,
   reviewLead: (n: number) => (n === 1 ? "One slipped. Let's look." : `${n} slipped. Let's look.`),
   reviewProgress: (i: number, n: number) => `${i} of ${n}`,
   reviewYourAnswer: "You answered",
-  reviewCorrect: "The answer",
   reviewNext: "Next",
   reviewLast: "That's all of them",
   /** ONE next step, never a menu (D6). */
@@ -480,11 +486,19 @@ export const FINISH = {
   ctaLesson: "Back to the lesson",
 } as const
 
-/** Deterministic pick — the same finish shows the same words, every time. */
-export function finishImprovedLine(seed: string): string {
+function seededIndex(seed: string, n: number): number {
   let h = 0
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
-  return FINISH.improved[h % FINISH.improved.length]
+  return h % n
+}
+
+/** Deterministic picks — the same finish shows the same words, every time. */
+export function finishImprovedLine(seed: string): string {
+  return FINISH.improved[seededIndex(seed, FINISH.improved.length)]
+}
+export function finishBreathLine(seed: string): string {
+  // Offset so a lesson doesn't draw the same slot from both lists.
+  return FINISH.breaths[seededIndex(`${seed}:breath`, FINISH.breaths.length)]
 }
 
 /** Learner-facing names for the canonical ladder (state machine D1) — one home,
