@@ -723,6 +723,18 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     practiced; summary=1; bulk consistent; Lucy context consistent; resume advanced).
     Amendment 2 also rules: Checkpoint OVERLAY (not modal), derived `interrupted` hint
     (never stored). **NO Step 2 code until the owner verifies the chain on localhost.**
+    **PRODUCT WALKTHROUGH GATE run 2026-07-31** —
+    [`plans/product-walkthrough-2026-07-31-step1.md`](plans/product-walkthrough-2026-07-31-step1.md):
+    scenarios A–E walked as real learners (happy path, interrupted, partial quiz + refresh,
+    practice-first, logout/login) + a vocabulary audit. **2 defects found and FIXED in
+    Step 1, not deferred:** (W1) the aggregate bridge fed itself back into the derivation —
+    `reading_finished` was inferred from `completed`, claiming an act the learner never
+    took; reading is now a pure act and the legacy column satisfies the quiz gate only
+    (pinned by test); (W2) five vocabularies for one state (Complete / Completed / DONE /
+    "lessons mastered" / canonical) → all surfaces now render `LESSON_STATE_LABELS`, and
+    the "lessons mastered" overclaim (audit H1) is retired. All scenarios re-run green
+    (11 tests). Logged-not-fixed (later steps): no finish moment after the quiz (Step 3),
+    `interrupted` presentation (Step 3), dashboard's three competing voices (Step 5).
   - [ ] **Step 2 — Attempts Read Path** (contract D5; implementation after Step 1 ✓)
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
