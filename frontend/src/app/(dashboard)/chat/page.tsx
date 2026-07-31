@@ -19,8 +19,9 @@ import { GuestWall } from "../../../components/guest-wall"
 import { LucyMark } from "../../../components/lucy-mark"
 import { LucyExpression } from "../../../components/lucy-expression"
 import { expressionFor } from "../../../lib/lucy-presence-map"
-import { LUCY_CHAT, prettyTrack } from "../../../lib/lucy-voice"
+import { LUCY_CHAT, prettyTrack, chatOpener } from "../../../lib/lucy-voice"
 import { useMentorPresence } from "../../../services/use-mentor-presence"
+import { mentorService } from "../../../services/mentor-service"
 
 interface ChatMessage {
   id: string; sender: string; content: string; created_at: string
@@ -105,6 +106,21 @@ function ChatPageContent() {
   const studyingLabel =
     presence?.today_focus?.[0]?.lesson_title ||
     (user?.learning_track ? prettyTrack(user.learning_track) : "")
+
+  // Slice 3C (ADR 0024 D6): chat OPENS knowing — a deterministic invitation from
+  // the same active observations Mentor Notes narrates, in chat's own register (a
+  // question, never the notes' insight sentence). Silent-absent: any failure keeps
+  // the default opener.
+  const [opener, setOpener] = useState<string | null>(null)
+  useEffect(() => {
+    if (!token) return
+    let alive = true
+    mentorService.observations()
+      .then((o) => { if (alive) setOpener(chatOpener(o.observations)) })
+      .catch(() => { /* default opener stands */ })
+    return () => { alive = false }
+  }, [token])
+  const openingLine = opener ?? LUCY_CHAT.emptyLine
 
   // Auth is read from localStorage synchronously, so branching the render on
   // `token` without this gate hydration-mismatches (server = guest, client's
@@ -521,7 +537,7 @@ function ChatPageContent() {
              is a mentor). Her question = unprompted_question via the presence map. */
           <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center text-center p-8">
             <LucyExpression expression={expressionFor("unprompted_question")} size="lg" priority className="mb-4" />
-            <h3 className="font-headline-lg font-bold text-on-surface text-2xl">{LUCY_CHAT.emptyLine}</h3>
+            <h3 className="font-headline-lg font-bold text-on-surface text-2xl">{openingLine}</h3>
             {studyingLabel && (
               <p className="text-sm mt-1.5 text-on-surface-variant">{LUCY_CHAT.studying(studyingLabel)}</p>
             )}
@@ -549,7 +565,7 @@ function ChatPageContent() {
               {messages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center text-on-surface-variant">
                   <LucyExpression expression={expressionFor("unprompted_question")} size={104} className="mb-3" />
-                  <p className="text-sm font-bold text-on-surface mb-4">{LUCY_CHAT.emptyLine}</p>
+                  <p className="text-sm font-bold text-on-surface mb-4">{openingLine}</p>
                   <div className="grid sm:grid-cols-2 gap-2 max-w-lg w-full">
                     {LUCY_CHAT.starters.map((p) => (
                       <button

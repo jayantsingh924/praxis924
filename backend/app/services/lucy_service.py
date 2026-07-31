@@ -16,7 +16,7 @@ from app.services.llm_service import llm_service
 from app.prompts.chat_templates import (
     get_role_system_prompt, get_style_prompt_fragment,
     build_grounding_instruction, build_error_correction_instruction, LUCY_SAFETY_INSTRUCTION,
-    LUCY_SCOPE_INSTRUCTION, OFF_TOPIC_MARKER,
+    LUCY_SCOPE_INSTRUCTION, OFF_TOPIC_MARKER, build_mentor_observation_instruction,
 )
 from app.services.exercise_revisions import resolve_attempt_content
 from app.services.lucy_graph import append_tool_instruction, run_turn, stream_turn
@@ -400,13 +400,45 @@ def _resolve_grounding(db: Session, *, session, user, grounding_override: dict, 
     return instruction, grounding_label, None, references
 
 
-def _build_system_prompt(session, style: str, grounding_instruction: str) -> str:
+def build_mentor_observation_context(db: Session, user) -> str:
+    """ADR 0024 D6 (Slice 3C): the engine's ACTIVE observations, read-only, for the
+    system prompt — Lucy opens knowing what the dashboard shows. Deliberately no
+    refresh here: chat latency must not pay the rules pass (the dashboard read paths
+    refresh often enough), and a slightly stale observation is still a true one.
+    Dismissed rows are excluded (D5 — refusal drops them from every chain, this one
+    included). Defensive: grounding is never worth a 500."""
+    try:
+        from app.models.mentor_observation import MentorObservation
+
+        rows = (
+            db.query(MentorObservation)
+            .filter(
+                MentorObservation.user_id == user.id,
+                MentorObservation.dismissed_at.is_(None),
+                MentorObservation.resolved_at.is_(None),
+            )
+            .order_by(MentorObservation.generated_at.desc())
+            .limit(5)
+            .all()
+        )
+    except Exception:  # pragma: no cover - defensive; same stance as lesson inference
+        logger.warning("mentor-observation grounding failed; answering without it")
+        return ""
+    if not rows:
+        return ""
+    lines = [f"- {r.statement_seed} (confidence: {r.confidence})" for r in rows]
+    return "\n".join(lines)[:_LUCY_MAX_CONTEXT_CHARS]
+
+
+def _build_system_prompt(session, style: str, grounding_instruction: str, mentor_instruction: str = None) -> str:
     parts = [
         get_role_system_prompt(session.role), get_style_prompt_fragment(style),
         LUCY_SAFETY_INSTRUCTION, LUCY_SCOPE_INSTRUCTION,
     ]
     if grounding_instruction:
         parts.append(grounding_instruction)
+    if mentor_instruction:
+        parts.append(mentor_instruction)
     return "\n\n".join(parts)
 
 
@@ -518,7 +550,9 @@ def send_message(
     grounding_instruction, grounding_label, resolved_attempt_id, references = _resolve_grounding(
         db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
     )
-    system_prompt = _build_system_prompt(session, style, grounding_instruction)
+    mentor_context = build_mentor_observation_context(db, user)
+    mentor_instruction = build_mentor_observation_instruction(mentor_context) if mentor_context else None
+    system_prompt = _build_system_prompt(session, style, grounding_instruction, mentor_instruction)
 
     try:
         # Through the graph: one LLM call for the common no-tool answer, plus a
@@ -574,7 +608,9 @@ def build_stream_messages(
     grounding_instruction, grounding_label, resolved_attempt_id, references = _resolve_grounding(
         db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
     )
-    system_prompt = _build_system_prompt(session, style, grounding_instruction)
+    mentor_context = build_mentor_observation_context(db, user)
+    mentor_instruction = build_mentor_observation_instruction(mentor_context) if mentor_context else None
+    system_prompt = _build_system_prompt(session, style, grounding_instruction, mentor_instruction)
 
     tools = build_tools(db, user)
     messages = append_tool_instruction(

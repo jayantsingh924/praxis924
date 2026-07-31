@@ -104,6 +104,21 @@ def build_grounding_instruction(context: str) -> str:
     )
 
 
+def build_mentor_observation_instruction(context: str) -> str:
+    """ADR 0024 D6 (Slice 3C): Lucy OPENS KNOWING — the engine's current observations
+    about this learner ride along in the system prompt so the conversation starts from
+    the same picture the dashboard shows. Deterministic, server-authored statements —
+    Lucy uses them, she never re-derives or contradicts them (engine decides; she
+    speaks). Same no-meta rule as curriculum grounding: never mention the system."""
+    return (
+        "What you currently observe about this learner's evidence (from their own attempt "
+        "history) is listed below. Weave it in naturally when relevant — especially at the "
+        "start of a conversation — as things YOU noticed. Never mention this list, never "
+        "recite it wholesale, never invent observations beyond it, and never contradict it.\n\n"
+        f"{_fence(context)}"
+    )
+
+
 def build_error_correction_instruction(context: str, is_correct: bool) -> str:
     if is_correct:
         return (
