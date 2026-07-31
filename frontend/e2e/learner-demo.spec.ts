@@ -117,6 +117,31 @@ test("learner demo: read → finish → quiz → the platform remembers", async 
   await page.waitForLoadState("networkidle")
   await capture(page, "lesson-open")
 
+  // ── 2b. The checkpoint: an inline invitation, answered in a focus layer ─
+  const trigger = page.getByRole("button", { name: /take the quick check/i }).first()
+  if (await trigger.count()) {
+    await trigger.scrollIntoViewIfNeeded()
+    const scrollBefore = await page.evaluate(() => window.scrollY)
+    await capture(page, "checkpoint-inline-trigger")
+
+    await trigger.click()
+    const overlay = page.getByRole("dialog", { name: /quick check/i })
+    await expect(overlay, "the checkpoint opens in a focus layer").toBeVisible()
+    // The lesson must still be THERE behind the blur — a focus layer, not a
+    // takeover (owner ruling): its title stays in the DOM and painted.
+    await expect(page.locator("h1").first()).toBeVisible()
+    await capture(page, "checkpoint-focus-layer")
+
+    await page.getByRole("button", { name: /keep reading|back to the lesson/i }).last().click()
+    await expect(overlay).toBeHidden()
+    // Scroll position is sacred: closing returns to the exact same pixel.
+    expect(
+      Math.abs((await page.evaluate(() => window.scrollY)) - scrollBefore),
+      "closing the checkpoint must not move the reading position",
+    ).toBeLessThanOrEqual(2)
+    await capture(page, "checkpoint-closed-same-paragraph")
+  }
+
   // ── 3. The learner TELLS us they finished reading (never tracked) ───────
   const finish = page.getByRole("button", { name: /finish reading/i })
   await finish.scrollIntoViewIfNeeded()
