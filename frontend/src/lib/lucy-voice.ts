@@ -414,10 +414,22 @@ export const MENTOR_NOTES_CTA = "Practice it now"
 /** The explicit finish-reading act (state machine D4). The learner says it; Lucy
  * only explains why she asks — reading is never tracked (C5), only told. */
 export const LESSON_FINISH = {
-  cta: "I've finished this lesson",
+  cta: "Finish Reading",
   note: "You tell me when the read-through is done — I never track it.",
-  done: "Reading finished",
+  done: "Reading complete",
+  next: "Ready for your checkpoint?",
 } as const
+
+/** Learner-facing names for the canonical ladder (state machine D1) — one home,
+ * every surface renders these words, none invents its own. */
+export const LESSON_STATE_LABELS: Record<string, string> = {
+  unread: "Not started",
+  reading: "Reading",
+  quiz_done: "Quiz done",
+  reviewed: "Reviewed",
+  practiced: "Practiced",
+  mastered: "Mastered",
+}
 
 /** The wrong-answer review act (state machine Amendment 1/OQ-1). Stopgap
  * affordance until the Checkpoint Overlay's review step lands (Amendment 2). */

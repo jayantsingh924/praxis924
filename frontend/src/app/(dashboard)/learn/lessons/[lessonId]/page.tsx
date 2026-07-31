@@ -354,7 +354,7 @@ export default function LessonViewerPage() {
       {/* Chapter rail: docs-style table of contents (desktop, collapsible) */}
       {!focusMode && showChapters && (
         <aside className="hidden lg:block lg:w-60 lg:shrink-0 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
-          <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} />
+          <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} frameworkId={lesson?.framework_id} />
         </aside>
       )}
 
@@ -372,7 +372,7 @@ export default function LessonViewerPage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} onNavigate={() => setMobileChapters(false)} />
+            <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} frameworkId={lesson?.framework_id} onNavigate={() => setMobileChapters(false)} />
           </div>
         </div>
       )}
@@ -569,8 +569,10 @@ export default function LessonViewerPage() {
               </div>
             )}
             {isAuthed && lessonState?.facts.reading_finished && !lessonCompleted && (
-              <p className="text-xs text-on-surface-variant/70 border-t border-[#3a4a40]/20 pt-4">
-                {LESSON_FINISH.done} ✓
+              <p className="flex items-center gap-2 text-sm border-t border-[#3a4a40]/20 pt-4">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="text-on-surface font-semibold">{LESSON_FINISH.done}</span>
+                <span className="text-on-surface-variant">— {LESSON_FINISH.next}</span>
               </p>
             )}
 

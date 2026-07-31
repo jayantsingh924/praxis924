@@ -39,7 +39,7 @@ import { contentService } from "../../../services/content-service"
 import { progressService, Achievement } from "../../../services/progress-service"
 import { learnerService, LearnerState } from "../../../services/learner-service"
 import { mentorService } from "../../../services/mentor-service"
-import { continueBecause } from "../../../lib/lucy-voice"
+import { continueBecause, LESSON_STATE_LABELS } from "../../../lib/lucy-voice"
 import { socialService, LeaderboardEntry } from "../../../services/social-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
@@ -193,17 +193,26 @@ export default function DashboardPage() {
   // the lesson's own evidence states (mentor lesson-context). Silent-absent: any
   // failure or nothing-true-to-say renders the card exactly as before.
   const [because, setBecause] = useState("")
+  // Canonical lesson state for the resume lesson (state machine, Amendment 2) —
+  // the dashboard RENDERS it, never calculates it (owner rule). Rides on the
+  // same lesson-context fetch as the because line.
+  const [resumeState, setResumeState] = useState("")
   useEffect(() => {
     const cur = lstate?.resume.current_lesson
     if (!cur || lstate.resume.resume_reason === "all_caught_up") {
       setBecause("")
+      setResumeState("")
       return
     }
     let cancelled = false
     mentorService
       .lessonContext(cur.lesson.id)
-      .then((ctx) => { if (!cancelled) setBecause(continueBecause(lstate.resume.resume_reason, ctx.skills)) })
-      .catch(() => { if (!cancelled) setBecause("") })
+      .then((ctx) => {
+        if (cancelled) return
+        setBecause(continueBecause(lstate.resume.resume_reason, ctx.skills))
+        setResumeState(ctx.lesson_state || "")
+      })
+      .catch(() => { if (!cancelled) { setBecause(""); setResumeState("") } })
     return () => { cancelled = true }
   }, [lstate])
 
@@ -287,12 +296,20 @@ export default function DashboardPage() {
               className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
               style={{ animationDelay: "90ms" }}
             >
-              <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5">
-                {lstate.resume.resume_reason === "continue_lesson" ? "Continue where you left off"
-                  : lstate.resume.resume_reason === "next_in_path" ? "Up next in your path"
-                  : lstate.resume.resume_reason === "next_path" ? "Start your next path"
-                  : lstate.resume.resume_reason === "review_due" ? "Review is due"
-                  : "Start your track"}
+              <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5 flex items-center gap-2 flex-wrap">
+                <span>
+                  {lstate.resume.resume_reason === "continue_lesson" ? "Continue where you left off"
+                    : lstate.resume.resume_reason === "next_in_path" ? "Up next in your path"
+                    : lstate.resume.resume_reason === "next_path" ? "Start your next path"
+                    : lstate.resume.resume_reason === "review_due" ? "Review is due"
+                    : "Start your track"}
+                </span>
+                {/* The canonical state, rendered verbatim (never calculated here). */}
+                {resumeState && LESSON_STATE_LABELS[resumeState] && (
+                  <span className="normal-case tracking-normal text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary/90">
+                    {LESSON_STATE_LABELS[resumeState]}
+                  </span>
+                )}
               </p>
               <p className="text-sm text-on-surface-variant truncate">
                 {[lstate.resume.current_lesson.technology?.name,
