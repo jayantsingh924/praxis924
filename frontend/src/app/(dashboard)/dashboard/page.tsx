@@ -38,6 +38,8 @@ import { useAuthStore } from "../../../store/use-auth-store"
 import { contentService } from "../../../services/content-service"
 import { progressService, Achievement } from "../../../services/progress-service"
 import { learnerService, LearnerState } from "../../../services/learner-service"
+import { mentorService } from "../../../services/mentor-service"
+import { continueBecause } from "../../../lib/lucy-voice"
 import { socialService, LeaderboardEntry } from "../../../services/social-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
@@ -187,6 +189,24 @@ export default function DashboardPage() {
     // fresh object into the store on mount, which would otherwise refire this.
   }, [userId, coreReload])
 
+  // Slice 3A (ADR 0024 D6): the Continue card's because — WHY this lesson now, from
+  // the lesson's own evidence states (mentor lesson-context). Silent-absent: any
+  // failure or nothing-true-to-say renders the card exactly as before.
+  const [because, setBecause] = useState("")
+  useEffect(() => {
+    const cur = lstate?.resume.current_lesson
+    if (!cur || lstate.resume.resume_reason === "all_caught_up") {
+      setBecause("")
+      return
+    }
+    let cancelled = false
+    mentorService
+      .lessonContext(cur.lesson.id)
+      .then((ctx) => { if (!cancelled) setBecause(continueBecause(lstate.resume.resume_reason, ctx.skills)) })
+      .catch(() => { if (!cancelled) setBecause("") })
+    return () => { cancelled = true }
+  }, [lstate])
+
   const [tab, setTab] = useState<TabKey>("leaderboard")
   // Latched: a tab that has ever been opened stays fetch-enabled, so its panel
   // keeps its data when you switch away.
@@ -292,6 +312,11 @@ export default function DashboardPage() {
                   Continue
                 </Link>
               </div>
+              {/* The engine's WHY, resume register (Slice 3A) — never the notes' insight
+                  sentence; absent when there is nothing true to say. */}
+              {because && (
+                <p className="mt-2 text-xs text-on-surface-variant/80">{because}</p>
+              )}
             </section>
           ) : null}
           {/* Quiet shortcuts — reachability without card surfaces (owner rework). */}
