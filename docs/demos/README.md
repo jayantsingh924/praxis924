@@ -35,7 +35,7 @@ not when a class name moves.
 | Folder | Phase | What it shows |
 |---|---|---|
 | `phase-2c-2026-07-31/` | Step 2A–2C | Cold-start dashboard → lesson → **checkpoint focus layer** (open, answer, close to the same paragraph) → finish-reading act → practice quiz → **reload: the platform remembers** → dashboard tells the same story |
-| `phase-2d-2026-07-31/` | Step 2A–2D | The above **plus the finish moment**: result ("9 of 10.") → the review walk over what slipped → the breath ("Good. That part is behind us.") → one next step, arriving only after it lands |
+| `phase-2d-2026-08-01/` | Step 2A–2D | The above **plus the finish moment**: result ("9 of 10.") → a review walk where the *explanation* is the hero → a breath that belongs to the journey ("Good. Let's carry this forward.") → one next step, arriving only after it lands → **followed**, then the quiz revisited and still remembered |
 
 Roughly ~1.2 MB of video + ~1 MB of stills per phase. If this ever grows uncomfortable,
 keep the stills in git and move the videos to external storage — the stills are what get
