@@ -27,6 +27,19 @@ export function stateAtLeast(state: LessonStateName | undefined, atLeast: Lesson
   return !!state && LESSON_STATE_RANK[state] >= LESSON_STATE_RANK[atLeast]
 }
 
+/** Step 2 (contract D5) — what the learner answered last time.
+ *  `stale` = the exercise was regenerated since; the answer belongs to a question
+ *  they can no longer see, so it must never be painted onto today's content. */
+export interface PriorAttempt {
+  exercise_id: string
+  attempt_id: string
+  is_correct: boolean
+  answer: string | null
+  created_at: string
+  attempts: number
+  stale: boolean
+}
+
 export interface LessonState {
   lesson_id: string
   state: LessonStateName
@@ -120,4 +133,8 @@ export const progressService = {
    * rail / course views (owner ruling: never N per-lesson GETs). */
   frameworkLessonStates: (frameworkId: string): Promise<LessonState[]> =>
     apiClient.get(`/progress/frameworks/${frameworkId}/lesson-states`).then((r) => r.data),
+  /** Step 2 — the learner's own latest attempt per exercise in a lesson, so a
+   * revisited quiz shows what they answered instead of a blank slate. */
+  lessonAttempts: (lessonId: string): Promise<{ lesson_id: string; attempts: PriorAttempt[] }> =>
+    apiClient.get(`/progress/lessons/${lessonId}/attempts`).then((r) => r.data),
 }

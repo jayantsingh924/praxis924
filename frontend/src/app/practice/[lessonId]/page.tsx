@@ -17,7 +17,7 @@ import {
   contentService, LearnerLesson, CodingChallenge, ChallengeExample, ChallengeSummary,
   ChallengeAttempt, GradeResult, GradeScores, RunResult,
 } from "../../../services/content-service"
-import { progressService, LessonState, stateAtLeast } from "../../../services/progress-service"
+import { progressService, LessonState, PriorAttempt, stateAtLeast } from "../../../services/progress-service"
 import { Citation, ContentSummary, extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
@@ -139,6 +139,11 @@ export default function PracticePage() {
   // quiz_done DERIVES server-side from attempts, and the progress bar reads the
   // server's facts, so it finally survives a reload.
   const [lessonState, setLessonState] = useState<LessonState | null>(null)
+  // Step 2 (contract D5): what the learner answered last time. Fetched once —
+  // hydration is a page-load concern, and re-fetching mid-quiz would fight the
+  // learner's in-progress answers.
+  const [priors, setPriors] = useState<Record<string, PriorAttempt>>({})
+  const [priorsReady, setPriorsReady] = useState(false)
   const refreshState = () => {
     progressService.lessonState(lessonId).then(setLessonState).catch(() => {})
   }
@@ -175,6 +180,13 @@ export default function PracticePage() {
     progressService.openLesson(lessonId).then((s) => {
       if (active) setLessonState(s)
     }).catch(() => {})
+    progressService.lessonAttempts(lessonId)
+      .then((r) => {
+        if (!active) return
+        setPriors(Object.fromEntries(r.attempts.map((a) => [a.exercise_id, a])))
+      })
+      .catch(() => { /* quiz simply renders fresh */ })
+      .finally(() => { if (active) setPriorsReady(true) })
     return () => { active = false }
   }, [lessonId])
 
@@ -552,7 +564,18 @@ export default function PracticePage() {
                   </div>
                   <div className="space-y-4">
                     {lesson.exercises.map((ex, i) => (
-                      <ExerciseItem key={ex.id} ex={ex} index={i + 1} lessonId={lessonId} onAnswered={handleAnswered} variant="modal" />
+                      // The key carries `priorsReady`: ExerciseItem hydrates in its
+                      // useState initialisers (mount-only), so it must remount once
+                      // the learner's prior attempts land.
+                      <ExerciseItem
+                        key={`${ex.id}-${priorsReady}`}
+                        ex={ex}
+                        index={i + 1}
+                        lessonId={lessonId}
+                        onAnswered={handleAnswered}
+                        variant="modal"
+                        prior={priors[ex.id] ?? null}
+                      />
                     ))}
                   </div>
 

@@ -10,7 +10,8 @@ import { CheckCircle2, XCircle, Eye, PenLine } from "lucide-react"
 import { LucyMark } from "./lucy-mark"
 import { LUCY_QUIZ } from "../lib/lucy-voice"
 import { Exercise } from "../services/admin-service"
-import { progressService } from "../services/progress-service"
+import { progressService, PriorAttempt } from "../services/progress-service"
+import { timeAgo } from "./chat-avatar"
 import { enqueueAttempt } from "../services/offline-queue"
 import { Modal } from "./ui/modal"
 
@@ -61,6 +62,7 @@ export function ExerciseItem({
   lessonId,
   onAnswered,
   variant = "inline",
+  prior = null,
 }: {
   ex: Exercise
   index: number
@@ -74,19 +76,47 @@ export function ExerciseItem({
    *             MCQ options are already full-width buttons and read fine as-is.
    */
   variant?: "inline" | "modal"
+  /**
+   * Step 2 (contract D5) — the learner's last attempt at THIS exercise, from the
+   * server. Its presence is what turns a revisit from a blank slate into "you
+   * answered this before". A `stale` attempt (question regenerated since) is
+   * deliberately NOT restored: painting an old answer onto a question the
+   * learner never saw is worse than admitting the record moved on.
+   */
+  prior?: PriorAttempt | null
 }) {
-  const [picked, setPicked] = useState<string | null>(null)
-  const [revealed, setRevealed] = useState(false)
-  const [typed, setTyped] = useState("")
-  const [recorded, setRecorded] = useState(false)
+  const restorable = prior && !prior.stale && prior.answer !== null
+  const [picked, setPicked] = useState<string | null>(
+    restorable && ex.exercise_type === "mcq" ? prior!.answer : null,
+  )
+  const [revealed, setRevealed] = useState(!!restorable)
+  const [typed, setTyped] = useState(restorable && ex.exercise_type !== "mcq" ? prior!.answer! : "")
+  // Restored attempts start `recorded` so a revisit never double-records the
+  // same answer — "Answer again" clears it, which is how a NEW attempt (and the
+  // state machine's `practiced` rung) stays reachable.
+  const [recorded, setRecorded] = useState(!!restorable)
   const [answerOpen, setAnswerOpen] = useState(false)
   // Set once the attempt is recorded and wrong — powers the "Ask Lucy about
   // this" entry point (error-correction grounding is per-message, keyed off
   // this specific attempt id).
-  const [wrongAttemptId, setWrongAttemptId] = useState<string | null>(null)
-  // Shuffled once per mount (parent keys ExerciseItem by ex.id, so this is stable
-  // for as long as this question is on screen, but varies across visits).
-  const [shuffledOptions] = useState(() => (ex.options ? shuffle(ex.options) : []))
+  const [wrongAttemptId, setWrongAttemptId] = useState<string | null>(
+    restorable && !prior!.is_correct ? prior!.attempt_id : null,
+  )
+  // Unanswered questions shuffle (so the correct answer isn't memorised by slot);
+  // a RESTORED one keeps the stored order, because re-ordering a question the
+  // learner already answered makes it read as a different question.
+  const [shuffledOptions] = useState(() =>
+    ex.options ? (restorable ? [...ex.options] : shuffle(ex.options)) : [],
+  )
+
+  /** Clear the restored answer so the learner can attempt it again for real. */
+  const answerAgain = () => {
+    setPicked(null)
+    setRevealed(false)
+    setTyped("")
+    setRecorded(false)
+    setWrongAttemptId(null)
+  }
 
   const isCorrect = (val: string) => {
     const answer = (ex.answer || "").trim()
@@ -144,6 +174,27 @@ export function ExerciseItem({
         <span className="text-xs text-on-surface-variant">#{index}</span>
       </div>
       <p className="text-on-surface font-medium">{ex.question}</p>
+
+      {/* Step 2 — the platform remembering, said plainly. Restored answers get
+          their history line + a way back in; a stale record says so honestly
+          rather than pretending the old answer still applies. */}
+      {restorable && recorded && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-on-surface-variant/70">
+          <span>
+            {LUCY_QUIZ.priorAnswer(prior!.is_correct, timeAgo(prior!.created_at))}
+            {prior!.attempts > 1 ? LUCY_QUIZ.priorAttemptCount(prior!.attempts) : ""}
+          </span>
+          <button
+            onClick={answerAgain}
+            className="font-semibold text-primary/80 hover:text-primary transition-colors"
+          >
+            {LUCY_QUIZ.answerAgain}
+          </button>
+        </p>
+      )}
+      {prior && prior.stale && (
+        <p className="mt-2 text-[11px] text-on-surface-variant/60">{LUCY_QUIZ.priorStale}</p>
+      )}
 
       {/* MCQ */}
       {ex.exercise_type === "mcq" && ex.options && ex.options.length > 0 && (

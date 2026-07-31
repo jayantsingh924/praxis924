@@ -128,6 +128,15 @@ export function lessonIntroFuture(nextTitle: string | null): string {
  * learner. The explanation that follows carries the actual content. */
 export const LUCY_QUIZ = {
   wrongLead: "Let's look at what tripped you:",
+  /* Step 2 — the platform remembering, in the learner's own terms. Evidence as
+   * lived detail (ADR 0026 §4): what they did and when, never "record retrieved". */
+  priorAnswer: (correct: boolean, when: string) =>
+    correct ? `You got this ${when}.` : `You missed this ${when}.`,
+  priorAttemptCount: (n: number) => ` ${n} attempts so far.`,
+  answerAgain: "Answer again",
+  /** The exercise was regenerated since — the old answer belongs to a question
+   *  the learner can no longer see, so we say that instead of restoring it. */
+  priorStale: "You answered an earlier version of this question — it's changed since.",
 } as const
 
 /**

@@ -39,7 +39,7 @@ import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../
 import { LucyMark } from "../../../../../components/lucy-mark"
 import { ExerciseItem } from "../../../../../components/exercise-item"
 import { MENTOR_LOOP, LESSON_FINISH } from "../../../../../lib/lucy-voice"
-import { progressService, LessonState, stateAtLeast } from "../../../../../services/progress-service"
+import { progressService, LessonState, PriorAttempt, stateAtLeast } from "../../../../../services/progress-service"
 import { useUIStore } from "../../../../../store/use-ui-store"
 import { useAuthStore } from "../../../../../store/use-auth-store"
 
@@ -176,6 +176,20 @@ export default function LessonViewerPage() {
   const refreshState = () => {
     progressService.lessonState(lessonId).then(setLessonState).catch(() => {})
   }
+
+  // Step 2 (contract D5): the learner's prior answers, so a revisited checkpoint
+  // shows what they answered instead of asking again from scratch.
+  const [priors, setPriors] = useState<Record<string, PriorAttempt>>({})
+  const [priorsReady, setPriorsReady] = useState(false)
+  useEffect(() => {
+    if (!isAuthed || !lessonId) return
+    let alive = true
+    progressService.lessonAttempts(lessonId)
+      .then((r) => { if (alive) setPriors(Object.fromEntries(r.attempts.map((a) => [a.exercise_id, a]))) })
+      .catch(() => { /* checkpoints render fresh */ })
+      .finally(() => { if (alive) setPriorsReady(true) })
+    return () => { alive = false }
+  }, [isAuthed, lessonId])
 
   // Sibling lessons in the same framework, sorted basics→advanced — drives both Previous/Next
   // nav and the <LessonChapters> rail/drawer (passed down as a prop so it fetches only once
@@ -540,11 +554,15 @@ export default function LessonViewerPage() {
                       <p className="flex items-center gap-1.5 text-xs font-bold text-primary mb-3">
                         <LucyMark size={16} /> {MENTOR_LOOP.checkpointLead}
                       </p>
+                      {/* Key carries `priorsReady`: hydration happens in the item's
+                          useState initialisers, so it remounts once prior attempts land. */}
                       <ExerciseItem
+                        key={`${checkpointExercises[i].id}-${priorsReady}`}
                         ex={checkpointExercises[i]}
                         index={i + 1}
                         lessonId={lessonId}
                         onAnswered={onCheckpointAnswered}
+                        prior={priors[checkpointExercises[i].id] ?? null}
                       />
                     </div>
                   )}
