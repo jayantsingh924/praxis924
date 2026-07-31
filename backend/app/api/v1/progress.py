@@ -26,6 +26,7 @@ def _require_lesson(db: Session, lesson_id: UUID) -> None:
 from app.schemas.progress import (
     LessonProgressOut, CompleteRequest, AttemptRequest, ProgressSummaryOut,
     ReviewItemOut, ReviewRequest, ReviewResultOut, LessonStateOut,
+    LessonAttemptsOut, ExerciseAttemptOut,
 )
 
 router = APIRouter()
@@ -70,6 +71,54 @@ def finish_reading(lesson_id: UUID, db: Session = Depends(get_db), user: User = 
     s = lesson_state_service.derive(db, user.id, lesson_id)
     return LessonStateOut(lesson_id=lesson_id, state=s.state, confidence=s.confidence,
                           challenge_proven=s.challenge_proven, facts=s.facts)
+
+
+@router.get("/lessons/{lesson_id}/attempts", response_model=LessonAttemptsOut)
+def lesson_attempts(
+    lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    """THE READ PATH the platform never had (Step 2, contract D5).
+
+    The learner's own latest attempt per exercise in this lesson, so a revisited
+    quiz shows what they answered instead of a blank slate — the audit's C1
+    trust-breaker. One query for attempts + one for revisions; no N+1.
+
+    Two correctness rules baked in:
+    * `exercise_attempts.exercise_id` is nullable (ADR 0010) — orphaned attempts
+      match no current exercise and are simply absent here; they remain history.
+    * an attempt whose revision differs from the exercise's current revision is
+      marked `stale`: the question changed, so its answer must never be painted
+      onto today's content (same rule as resolve_attempt_content).
+    """
+    from app.models.progress import ExerciseAttempt
+    from app.services.exercise_revisions import current_revision_id
+
+    _require_lesson(db, lesson_id)
+    exercise_ids = [eid for (eid,) in db.query(Exercise.id).filter(Exercise.lesson_id == lesson_id).all()]
+    if not exercise_ids:
+        return LessonAttemptsOut(lesson_id=lesson_id, attempts=[])
+
+    rows = (
+        db.query(ExerciseAttempt)
+        .filter(ExerciseAttempt.user_id == user.id, ExerciseAttempt.exercise_id.in_(exercise_ids))
+        .order_by(ExerciseAttempt.created_at.asc())
+        .all()
+    )
+    latest: dict = {}
+    counts: dict = {}
+    for a in rows:
+        latest[a.exercise_id] = a          # ascending → last write wins
+        counts[a.exercise_id] = counts.get(a.exercise_id, 0) + 1
+
+    out = []
+    for eid, a in latest.items():
+        # No snapshot (pre-Stage-3 attempt) or a newer revision ⇒ stale.
+        stale = a.exercise_revision_id is None or a.exercise_revision_id != current_revision_id(db, eid)
+        out.append(ExerciseAttemptOut(
+            exercise_id=eid, attempt_id=a.id, is_correct=a.is_correct, answer=a.answer,
+            created_at=a.created_at, attempts=counts[eid], stale=stale,
+        ))
+    return LessonAttemptsOut(lesson_id=lesson_id, attempts=out)
 
 
 @router.get("/frameworks/{framework_id}/lesson-states", response_model=list[LessonStateOut])

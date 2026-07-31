@@ -50,6 +50,27 @@ class ReviewItemOut(BaseModel):
         from_attributes = True
 
 
+class ExerciseAttemptOut(BaseModel):
+    """The learner's own latest attempt at one exercise (Step 2, contract D5).
+
+    `stale` is the honesty flag: the exercise was regenerated since this attempt,
+    so the answer belongs to a question the learner can no longer see. Callers
+    must NOT restore a stale answer onto today's question (same reasoning as
+    exercise_revisions.resolve_attempt_content)."""
+    exercise_id: UUID
+    attempt_id: UUID
+    is_correct: bool
+    answer: Optional[str] = None
+    created_at: datetime
+    attempts: int
+    stale: bool = False
+
+
+class LessonAttemptsOut(BaseModel):
+    lesson_id: UUID
+    attempts: list[ExerciseAttemptOut]
+
+
 class LessonStateOut(BaseModel):
     """The canonical Completion State Machine payload (contract 2026-07-31).
     `state` is the owner's ladder; `confidence` is engine confidence, present only
