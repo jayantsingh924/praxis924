@@ -109,6 +109,15 @@ export function ExerciseItem({
     ex.options ? (restorable ? [...ex.options] : shuffle(ex.options)) : [],
   )
 
+  // The SERVER's verdict for a restored attempt. The card must not re-grade an
+  // answer the backend already recorded — if the two ever disagreed (whitespace,
+  // casing, an edited option), the learner would see a verdict that contradicts
+  // their own evidence. Cleared by "Answer again", after which the fresh pick is
+  // graded normally.
+  const [restoredOutcome, setRestoredOutcome] = useState<boolean | null>(
+    restorable ? prior!.is_correct : null,
+  )
+
   /** Clear the restored answer so the learner can attempt it again for real. */
   const answerAgain = () => {
     setPicked(null)
@@ -116,6 +125,7 @@ export function ExerciseItem({
     setTyped("")
     setRecorded(false)
     setWrongAttemptId(null)
+    setRestoredOutcome(null)
   }
 
   const isCorrect = (val: string) => {
@@ -351,7 +361,7 @@ export function ExerciseItem({
               {/* Lesson v2: a miss is met by the MENTOR, not by an answer key. Her
                   lead line frames the explanation as diagnosis of the mistake —
                   object: the work, never the learner (A3). */}
-              {!isCorrect(picked) && (
+              {!(restoredOutcome ?? isCorrect(picked)) && (
                 <p className="flex items-start gap-1.5 text-primary/90">
                   <LucyMark size={16} className="shrink-0 mt-0.5" />
                   <span>{LUCY_QUIZ.wrongLead}</span>
