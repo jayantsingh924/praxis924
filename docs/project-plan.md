@@ -748,8 +748,17 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       "N attempts so far"; restored questions keep their stored option order; **"Answer
       again"** keeps a new attempt reachable (without it the `practiced` rung would be
       unreachable on a revisit); stale records say so instead of restoring.
-    - [ ] **2C — Checkpoint Overlay** (Amendment 2 / OQ-2: a takeover *above* the lesson —
-      lesson → checkpoint → overlay → quiz → review → close → same lesson).
+    - [x] **2A+2B FROZEN** 2026-07-31 (owner-approved) — see
+      [`plans/phase-freeze-register.md`](plans/phase-freeze-register.md). A **learner demo**
+      now records itself every run (`frontend/e2e/learner-demo.spec.ts`: video + numbered
+      stills of arrive → finish reading → quiz → reload → remembered → dashboard), which
+      immediately caught a restored answer being re-graded client-side instead of trusting
+      the server's verdict.
+    - [~] **2C — Checkpoint Overlay** (Amendment 2 / OQ-2: a takeover *above* the lesson —
+      lesson → checkpoint → overlay → quiz → immediate feedback → close → same lesson).
+      **Design PROPOSED, awaiting owner ✓**:
+      [`plans/checkpoint-overlay-design.md`](plans/checkpoint-overlay-design.md) (D1–D8 +
+      3 OQs). Ships **standalone with its own review gate** — never mixed with 2D/2E.
     - [ ] **2D — Quiz Review step** inside the overlay (replaces the stopgap amber review
       box) + the **finish moment** the emotional audit found missing.
     - [ ] **2E — Continue / lesson resume continuity** (incl. the derived `interrupted`
