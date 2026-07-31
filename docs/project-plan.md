@@ -685,10 +685,30 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
   shortcut), **7 🟠 high** (fragmented completion state machine, dashboard IA overload,
   missing practice-entry register, unreachable Topic Practice, no finish moment, chat can't
   return to the lesson, empty-quiz dead end), 6 🟡, 3 🟢. Includes suggested fix order.
-- [ ] **Owner review of the audit** → decides fix order and the completion-state-machine
-  design (C2+H1 are one product decision, prerequisite to the Learning Page build).
-- [ ] **Learning Page arc** — starts only after the audit review (owner rule: finish one
-  stage at experience level before starting the next).
+- [x] **Owner review of the audit** (2026-07-31) — order tightened product-first; rules set:
+  **new features BANNED** (no animation/onboarding polish/orchestration/marketing/badges),
+  dashboard **feature-frozen except IA cleanup**, and the **three-review rule** (no page is
+  complete until Technical + Learner-Journey + Emotional reviews pass). Exit condition for
+  polish: one full cycle *Lesson → Quiz → Review → Practice → Dashboard → Next Lesson*
+  without confusion, dead ends, duplicate actions, or state loss.
+- [x] **Emotional Journey Audit** (2026-07-31):
+  [`plans/emotional-journey-audit-2026-07-31.md`](plans/emotional-journey-audit-2026-07-31.md)
+  — 16 first-time beats rated guided/flat/abandoned. Pattern: excellent at *observation*
+  moments (failure, return, decay), absent at *completion* moments (finish reading, finish
+  quiz, pass challenge). Baseline table for review #3.
+- **Phase 1 — Learning Journey Foundation (owner order, do not leave this phase):**
+  - [~] **Step 1 — Completion State Machine**: contract **PROPOSED, awaiting owner ✓** —
+    [`plans/completion-state-machine-contract.md`](plans/completion-state-machine-contract.md)
+    (D1 canonical ladder `unread→reading→quiz_done→reviewed→practiced→mastered`, D2 derived
+    from persisted facts — no new telemetry (C5), D3 mastered = evidence claim only (C8),
+    D4 explicit finish-reading act, D5 attempts read path, D6 transitions = owned emotional
+    beats with onward controls, D7 boolean migration; OQ-1 review semantics, OQ-2 quiz
+    presentation, OQ-3 challenge-required-for-mastered).
+  - [ ] **Step 2 — Attempts Read Path** (contract D5; implementation after Step 1 ✓)
+  - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
+  - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
+  - [ ] **Step 5 — Dashboard IA cleanup** (Today+Continue / Lucy / Progress / rest)
+  - [ ] **Step 6 — Mock Interview** (wire or remove — before beta, not sooner)
 
 ---
 
