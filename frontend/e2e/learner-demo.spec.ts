@@ -192,6 +192,14 @@ test("learner demo: read → finish → quiz → the platform remembers", async 
     })
     await capture(page, "FINISH-moment-result")
 
+    // ONE MOMENT, ONE TEACHER: while the layer teaches, the quiz list behind it
+    // must not teach the same thing. Two explanations at once reads as two
+    // voices — the same defect as the dashboard's competing CTAs.
+    expect(
+      await page.getByText(/let's look at what tripped you/i).count(),
+      "the quiz list must not teach while the finish layer is teaching",
+    ).toBe(0)
+
     // The review walk IS the review act — present only when something slipped.
     const reviewNext = finish.getByRole("button", { name: /next|that's all of them/i })
     while (await reviewNext.count()) {
