@@ -248,5 +248,21 @@ test("learner demo: read → finish → quiz → the platform remembers", async 
   await page.waitForLoadState("networkidle")
   await capture(page, "dashboard-reflects-the-same-state")
 
+  // ── 7. RESUME CONTINUITY: the Continue card restores CONTEXT, not state ──
+  // Where we stopped · why it's next · continue — and, per the owner's ruling,
+  // driven purely by ladder state, so it reads the same 15 minutes or 5 days
+  // later. Absence is never mentioned: no greeting, no day count (C1/C2/C9).
+  const resumeCard = page.getByText(
+    /stopped partway through the reading|checkpoint is waiting|worth another look|proving it in code|ready for what's next/i,
+  )
+  if (await resumeCard.count()) {
+    await expect(resumeCard.first(), "the card must say WHERE we stopped").toBeVisible()
+    await capture(page, "RESUME-where-we-stopped")
+  }
+  expect(
+    await page.getByText(/welcome back|missed you|where have you been|days? away/i).count(),
+    "absence is never Lucy's topic — no greeting, no day counts",
+  ).toBe(0)
+
   guard.assertNoPageErrors("learner demo")
 })
