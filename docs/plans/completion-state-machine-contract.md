@@ -1,6 +1,8 @@
-# Completion State Machine — Design Contract (PROPOSED)
+# Completion State Machine — Design Contract (RATIFIED)
 
-**Status:** PROPOSED — awaiting owner review (each D needs a ✓/✗). Nothing implemented.
+**Status:** **RATIFIED 2026-07-31** — D1–D7 all owner-✓ (D2/D3 "strong approve"); OQs
+ruled, see Amendment 1. Implementation open (Step 1 backend first; every surface must
+consume the canonical state before Step 2 begins — owner sequencing rule).
 **Date:** 2026-07-31
 **Arc:** Learning Journey Foundation, Step 1 (owner order, 2026-07-31) — every later step
 (attempts read path, finish experience, practice entry, dashboard cleanup) consumes this.
@@ -77,6 +79,38 @@ change — exists as milestone register). No transition may end without an onwar
 `completed` and `challenge_passed` stay in the DB (history) but all *reads* move to
 `lesson_state`. Existing learners' states derive correctly from their existing attempts —
 no backfill script needed by construction (derivation reads the same facts).
+
+## §1a — Amendment 1: owner rulings (2026-07-31) + fact definitions
+
+- **OQ-1 → YES, Review before Practice.** The ladder's Review = *wrong-answer review*
+  ("what went wrong"), NOT spaced repetition — SRS stays its own separate system,
+  untouched. Fact: an explicit act (`quiz_reviewed_at`), completed inside the quiz
+  result flow; **auto-satisfied when the quiz had zero wrong answers** (nothing to
+  review must not block the ladder).
+- **OQ-2 → fullscreen checkpoint quiz.** Lesson → checkpoint → fullscreen quiz →
+  results → review → close → back to lesson. `quiz_done` is earned in that flow.
+  (Frontend lands with Step 3; the state machine is presentation-agnostic.)
+- **OQ-3 → NO, challenge is NOT required for `mastered`.** Mastery must never equal
+  "challenge completed" — learners on phones, at work, revising theory all count.
+  Challenge = the **strongest evidence, a separate marker above mastered**
+  (`challenge_proven`, naming TBD: Verified / Challenge Proven / Production Ready).
+  When it lands, Lucy may say the stronger sentence ("You've now proved this in code").
+- **Hidden engine-confidence field (owner addition):** the state payload carries a
+  backend-only `confidence` (`provisional | high`) derived from the evidence model
+  (skill provisional flags + evidence volume) — "Mastered (high confidence)" vs
+  "Mastered (provisional)". Not a learner-facing state; Lucy and the dashboard may
+  consume it later.
+- **`practiced` fact (Claude-resolved within the rulings, flagged for visibility):**
+  reinforcement work after review — ≥1 recorded attempt (exercise on this lesson OR
+  any challenge attempt on it) with `created_at > quiz_reviewed_at`. Challenge
+  *attempt* counts as practice; challenge *pass* additionally sets `challenge_proven`.
+  Thresholds are experiment-layer config (OQ-1 precedent from ADR 0024).
+- **Untagged lessons cap at `practiced`** (no skill evidence → no mastery claim, C8) —
+  and the cap itself surfaces the tagging gap.
+- **Owner sequencing rule (binding):** Step 2 (attempts read path) does not start until
+  Step 1 is integrated end-to-end — every surface (lesson, dashboard, roadmap, Lucy,
+  progress APIs) consuming the ONE canonical state. Coherent learner model over
+  implementation speed.
 
 ## §2 — Open questions for the owner
 - **OQ-1 — `reviewed` placement:** owner ladder puts Review before Practice. The review
