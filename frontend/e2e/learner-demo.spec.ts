@@ -151,17 +151,67 @@ test("learner demo: read → finish → quiz → the platform remembers", async 
   await expect(page.getByText(/reading complete/i)).toBeVisible({ timeout: 15_000 })
   await capture(page, "reading-complete-and-invited-onward")
 
-  // ── 4. The quiz, answered ───────────────────────────────────────────────
-  await page.goto(`/practice/${lessonId}`)
-  await page.waitForLoadState("networkidle")
-  await capture(page, "practice-quiz")
-
-  for (const ex of exercises.slice(0, 2)) {
+  // ── 4. The quiz ─────────────────────────────────────────────────────────
+  // Seed every question BUT the last one first, then open the workspace: the
+  // page hydrates them as already-answered (which is itself worth seeing), and
+  // the only question left to answer is the one that will cross the ladder.
+  for (const ex of exercises.slice(0, -1)) {
     await fetch(`${API}/progress/exercises/${ex.id}/attempt`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ is_correct: true, answer: ex.answer, lesson_id: lessonId }),
     })
+  }
+
+  await page.goto(`/practice/${lessonId}`)
+  await page.waitForLoadState("networkidle")
+  await capture(page, "practice-quiz")
+
+  // ── 4b. THE FINISH MOMENT: answer the last graded question in the UI, and
+  //        the ladder crossing into quiz_done opens it (never a page guess) ──
+  // One is answered through the interface so the crossing fires the way it does
+  // for a learner; the rest are seeded above.
+  // Every other question is already answered, so the only ENABLED option buttons
+  // belong to the last one. Answer it WRONG on purpose: the review walk is the
+  // half of the finish moment worth demonstrating, and options are shuffled, so
+  // "click the first option" would exercise it only by luck.
+  const correctText = exercises[exercises.length - 1].answer.trim()
+  const options = page.locator("li > button:not([disabled])")
+  const optionCount = await options.count()
+  let option = null
+  for (let i = 0; i < optionCount; i++) {
+    const text = (await options.nth(i).innerText()).trim()
+    if (correctText && !text.includes(correctText)) { option = options.nth(i); break }
+  }
+  if (option) {
+    await option.scrollIntoViewIfNeeded()
+    await option.click()
+    const finish = page.getByRole("dialog", { name: /quiz complete/i })
+    await expect(finish, "finishing the quiz must be an event, not a pill flip").toBeVisible({
+      timeout: 20_000,
+    })
+    await capture(page, "FINISH-moment-result")
+
+    // The review walk IS the review act — present only when something slipped.
+    const reviewNext = finish.getByRole("button", { name: /next|that's all of them/i })
+    while (await reviewNext.count()) {
+      await capture(page, "finish-review-walk")
+      await reviewNext.click()
+      if (!(await reviewNext.count())) break
+    }
+
+    // Completion breathes: the next step appears only after the moment lands.
+    await expect(finish.getByText(/that part is behind us/i)).toBeVisible()
+    await capture(page, "finish-breath-before-the-next-step")
+
+    // Completion breathes: the next step must NOT be there yet…
+    const cta = finish.getByRole("button", { name: /prove it in code|^continue$|back to the lesson/i })
+    expect(await cta.count(), "the next step must not pre-empt the breath").toBe(0)
+    // …and must arrive on its own shortly after.
+    await expect(cta, "exactly one next step, after the breath").toBeVisible({ timeout: 10_000 })
+    expect(await cta.count(), "exactly ONE next step, never a menu").toBe(1)
+    await capture(page, "finish-one-next-step")
+    await page.keyboard.press("Escape")
   }
 
   // ── 5. THE POINT: reload, and the work is still there ───────────────────
