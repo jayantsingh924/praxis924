@@ -167,6 +167,16 @@ export const LEARNING_MAP = {
     DECAY_REVIEW: "fading — a short review restores it",
     ON_TRACK: "on track",
   } as Record<string, string>,
+  /** Slice 3B — the row's next ACTION, one word, from the engine's own reason code
+   * (D6: the map's register is per-skill status + its move; the notes card owns the
+   * narrative). Codes with no urgent move get no tag — an empty string means the
+   * row link itself is the action, and silence beats a filler verb (§3 rule 6). */
+  nextAction: {
+    WEAK_SKILL: "Practice",
+    DECAY_REVIEW: "Review",
+    NO_CHALLENGE_EVIDENCE: "Code it",
+    NO_EVIDENCE: "Start",
+  } as Record<string, string>,
 } as const
 
 /** The editor's loop beats (Mentor Loop in the challenge workspace). Fired only by
@@ -400,6 +410,61 @@ export function narrateMentorNotes(
 
 /** The single action under the narration — the one place the dashboard says it. */
 export const MENTOR_NOTES_CTA = "Practice it now"
+
+/* ─────────── Slice 3 registers — same engine, one character, distinct voices (D6) ───────────
+ * Mentor Notes states the INSIGHT. The map holds per-skill STATUS + its move. The
+ * Continue card answers WHY THIS LESSON NOW. Chat INVITES. No surface repeats
+ * another's sentence; all of them speak only what the engine decided (ADR 0026). */
+
+/** Slice 3A — the Continue card's because-clause. One quiet line under the title.
+ *  It cites ONLY this lesson's own evidence states: skill-dependency edges do not
+ *  exist in the engine, so "you're ready because <other skill> is stable" would be
+ *  a fabricated readiness claim (Learning Map honesty rules apply here too).
+ *  Nothing true to say → empty string → the card renders exactly as before. */
+export function continueBecause(
+  reason: string,
+  skills: { name: string; reason_codes: string[] }[],
+): string {
+  const find = (code: string) => skills.find((s) => s.reason_codes.includes(code))
+  if (reason === "continue_lesson") return "You're partway through — let's pick it back up."
+  if (reason === "review_due") {
+    const fading = find("DECAY_REVIEW")
+    return fading
+      ? `Because ${fading.name} is fading — this pass restores it.`
+      : "Because review is due — this keeps what you built."
+  }
+  // next_in_path / next_path / track_start: say what the evidence HERE shows.
+  const weak = find("WEAK_SKILL")
+  if (weak) return `Because ${weak.name} still needs work — this lesson trains it.`
+  const gap = find("NO_CHALLENGE_EVIDENCE")
+  if (gap) return `Because ${gap.name} is quiz-strong — here's where it goes into code.`
+  const building = find("BUILDING_EVIDENCE")
+  if (building) return `Because your ${building.name} evidence is building — this keeps it moving.`
+  if (skills.length > 0 && skills.every((s) => s.reason_codes.includes("NO_EVIDENCE")))
+    return "New ground — I have no evidence here yet, so let's make some."
+  return ""
+}
+
+/** Slice 3C — chat opens KNOWING (D6): a deterministic invitation derived from the
+ *  same active observations the notes narrate. Register is a question — chat is
+ *  conversation — and it never repeats the notes' insight sentence. Null → the
+ *  default opener ("What are we working on?"). */
+export function chatOpener(obs: MentorNoteObservation[]): string | null {
+  if (obs.length === 0) return null
+  const n = narrateMentorNotes(obs, null)
+  if (n.focusSkillId && n.focusSkillName) {
+    const kinds = new Set(obs.filter((o) => o.skill_id === n.focusSkillId).map((o) => o.kind))
+    if (kinds.has("WEAK_SKILL_PERSISTENT"))
+      return `I noticed ${n.focusSkillName} is still resisting. Want to work through it together?`
+    if (kinds.has("DECAY"))
+      return `${n.focusSkillName} has started to fade. Want to bring it back?`
+    if (kinds.has("QUIZ_STRONG_CODE_MISSING"))
+      return `You answer ${n.focusSkillName} well — want to try proving it in code?`
+  }
+  const strong = obs.find((o) => o.kind === "STRONG_CONFIRMED")
+  if (strong) return `${strong.skill_name} held up in code. What are we working on today?`
+  return null
+}
 
 /** Chat surface (owner IA pass 2026-07-30) — contextual, never ChatGPT-generic.
  * Lucy already knows the curriculum and infers the current lesson, so the starters
