@@ -711,10 +711,18 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     (auto-setComplete + local answered set DELETED; progress bar reads server facts →
     survives reload; wrong-answer review act added; passed ← challenge_proven),
     ✅ Lucy (lesson-context carries state + confidence + challenge_proven).
-    **Remaining: Dashboard, Roadmap, Progress API + chapter rail** (last legacy reader is
-    `completedLessonIds` — needs a bulk state endpoint). Amendment 2 also rules: Checkpoint
-    OVERLAY (not modal), derived `interrupted` hint (never stored), and the **owner
-    walkthrough gate** — live chain verified on localhost before Step 2.
+    **ALL SIX SURFACES MIGRATED (2026-07-31): Step 1 code-complete — ⏸ AWAITING OWNER
+    WALKTHROUGH.** Remaining three landed same day: ✅ chapter rail (bulk
+    `GET /frameworks/{id}/lesson-states`, ONE call — `completedLessonIds` deleted),
+    ✅ Dashboard (Continue renders the canonical state chip; render-only), ✅ Roadmap
+    verified clean (its "completed" is roadmap-task state, no lesson re-derivation) +
+    Progress API true via the **aggregate bridge** (`sync_legacy_completed` materializes
+    legacy `completed` from the derivation at fact-write points — deleting frontend
+    setComplete had orphaned summary/resume/emails). **Live API chain: 10/10 owner
+    checklist checks passed** (unread→reading→finish→quiz_done(wrong=1)→reviewed→
+    practiced; summary=1; bulk consistent; Lucy context consistent; resume advanced).
+    Amendment 2 also rules: Checkpoint OVERLAY (not modal), derived `interrupted` hint
+    (never stored). **NO Step 2 code until the owner verifies the chain on localhost.**
   - [ ] **Step 2 — Attempts Read Path** (contract D5; implementation after Step 1 ✓)
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
