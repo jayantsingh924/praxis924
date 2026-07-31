@@ -39,7 +39,7 @@ import { contentService } from "../../../services/content-service"
 import { progressService, Achievement } from "../../../services/progress-service"
 import { learnerService, LearnerState } from "../../../services/learner-service"
 import { mentorService } from "../../../services/mentor-service"
-import { continueBecause, LESSON_STATE_LABELS } from "../../../lib/lucy-voice"
+import { continueBecause, LESSON_STATE_LABELS, RESUME, resumeWhere } from "../../../lib/lucy-voice"
 import { socialService, LeaderboardEntry } from "../../../services/social-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
@@ -194,25 +194,36 @@ export default function DashboardPage() {
   // failure or nothing-true-to-say renders the card exactly as before.
   const [because, setBecause] = useState("")
   // Canonical lesson state for the resume lesson (state machine, Amendment 2) —
-  // the dashboard RENDERS it, never calculates it (owner rule). Rides on the
-  // same lesson-context fetch as the because line.
+  // the dashboard RENDERS it, never calculates it (owner rule).
   const [resumeState, setResumeState] = useState("")
+  // Step 2E — WHERE the learner stopped, derived from the ladder's own facts.
+  // Deliberately no elapsed-time input anywhere: continuity is state-driven, so
+  // this line is equally true 15 minutes or 5 days later (owner ruling).
+  const [resumeWhereLine, setResumeWhereLine] = useState("")
   useEffect(() => {
     const cur = lstate?.resume.current_lesson
     if (!cur || lstate.resume.resume_reason === "all_caught_up") {
       setBecause("")
       setResumeState("")
+      setResumeWhereLine("")
       return
     }
     let cancelled = false
-    mentorService
-      .lessonContext(cur.lesson.id)
-      .then((ctx) => {
+    // Read-only: `lessonState`, never `openLesson` — the dashboard must not
+    // record an act the learner didn't take.
+    Promise.all([
+      mentorService.lessonContext(cur.lesson.id),
+      progressService.lessonState(cur.lesson.id).catch(() => null),
+    ])
+      .then(([ctx, st]) => {
         if (cancelled) return
         setBecause(continueBecause(lstate.resume.resume_reason, ctx.skills))
-        setResumeState(ctx.lesson_state || "")
+        setResumeState(st?.state || ctx.lesson_state || "")
+        setResumeWhereLine(st ? resumeWhere(st.state, st.facts) : "")
       })
-      .catch(() => { if (!cancelled) { setBecause(""); setResumeState("") } })
+      .catch(() => {
+        if (!cancelled) { setBecause(""); setResumeState(""); setResumeWhereLine("") }
+      })
     return () => { cancelled = true }
   }, [lstate])
 
@@ -326,13 +337,23 @@ export default function DashboardPage() {
                   href={`/learn/lessons/${lstate.resume.current_lesson.lesson.id}`}
                   className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors shrink-0"
                 >
-                  Continue
+                  {RESUME.cta}
                 </Link>
               </div>
-              {/* The engine's WHY, resume register (Slice 3A) — never the notes' insight
-                  sentence; absent when there is nothing true to say. */}
-              {because && (
-                <p className="mt-2 text-xs text-on-surface-variant/80">{because}</p>
+              {/* Step 2E — the card answers three questions, in order (owner ruling):
+                  WHERE did we stop · WHY is this the next step · Continue.
+                  Line 1 comes from the ladder's facts, line 2 from the engine; both
+                  are absent when there is nothing true to say. */}
+              {resumeWhereLine && (
+                <p className="mt-2 text-sm text-on-surface">{resumeWhereLine}</p>
+              )}
+              {/* One line per question. When the learner is resuming THIS lesson,
+                  "why it's next" collapses into "where you stopped" — printing both
+                  gave two sentences that both said "partway through". The because
+                  line survives for every other reason, where it answers a genuinely
+                  different question (why THIS lesson at all). */}
+              {because && !(resumeWhereLine && lstate.resume.resume_reason === "continue_lesson") && (
+                <p className="mt-1 text-xs text-on-surface-variant/80">{because}</p>
               )}
             </section>
           ) : null}

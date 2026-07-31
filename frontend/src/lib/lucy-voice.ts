@@ -501,6 +501,56 @@ export function finishBreathLine(seed: string): string {
   return FINISH.breaths[seededIndex(`${seed}:breath`, FINISH.breaths.length)]
 }
 
+/* ─────────── Resume continuity (Step 2E) ───────────
+ * Owner's bar: restore CONTEXT, not just state — *"Lucy remembers where I stopped,
+ * what I was doing, and what makes sense next."*
+ *
+ * TWO RULINGS THAT SHAPE THIS (2026-08-01):
+ *  · **State, never elapsed time.** There is no "returning learner" concept, no
+ *    threshold, no time arithmetic anywhere in this path. "You were halfway through
+ *    HTTP API Design" is equally true after 15 minutes and after 5 days, so the card
+ *    is ALWAYS contextual and one whole class of wrongness disappears.
+ *  · **No absence-aware language** (Voice Guide unchanged, C1/C2/C9): no "Welcome
+ *    back", no day counts, no "where have you been". Neutral continuation only —
+ *    the "where we stopped" line IS the opener, so no greeting is needed at all.
+ *
+ * One register per rung of the ladder: the sentence must name where they actually
+ * stopped, or "halfway through" is decoration rather than memory.
+ */
+export const RESUME = {
+  reading: "You stopped partway through the reading.",
+  quizWaiting: (waiting: number) =>
+    `Your checkpoint is waiting — ${waiting} ${waiting === 1 ? "question" : "questions"} left.`,
+  reviewPending: (n: number) =>
+    `${n} ${n === 1 ? "answer is" : "answers are"} still worth another look.`,
+  practiceLeft: "Reviewed — proving it in code is what's left.",
+  readyNext: "Ready for what's next?",
+  /** Neutral continuation, never a greeting (ruling 1). */
+  cta: "Let's continue",
+} as const
+
+/** Where the learner stopped, from the ladder's own facts. Empty string = nothing
+ *  true to say (a lesson they have never opened is not a resume). */
+export function resumeWhere(
+  state: string | undefined,
+  facts?: { gradeable_total: number; gradeable_attempted: number; wrong_answers: number },
+): string {
+  if (!state || state === "unread") return ""
+  if (state === "reading") {
+    const left = (facts?.gradeable_total ?? 0) - (facts?.gradeable_attempted ?? 0)
+    // Mid-quiz is a different stopping point from mid-reading, and saying the
+    // wrong one is worse than saying nothing.
+    if ((facts?.gradeable_attempted ?? 0) > 0 && left > 0) return RESUME.quizWaiting(left)
+    return RESUME.reading
+  }
+  if (state === "quiz_done") {
+    const wrong = facts?.wrong_answers ?? 0
+    return wrong > 0 ? RESUME.reviewPending(wrong) : RESUME.practiceLeft
+  }
+  if (state === "reviewed") return RESUME.practiceLeft
+  return RESUME.readyNext // practiced | mastered
+}
+
 /** Learner-facing names for the canonical ladder (state machine D1) — one home,
  * every surface renders these words, none invents its own. */
 export const LESSON_STATE_LABELS: Record<string, string> = {
