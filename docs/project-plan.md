@@ -754,7 +754,7 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       stills of arrive → finish reading → quiz → reload → remembered → dashboard), which
       immediately caught a restored answer being re-graded client-side instead of trusting
       the server's verdict.
-    - [~] **2C — Checkpoint Overlay · BUILT 2026-07-31, ⏸ awaiting owner review then freeze.**
+    - [x] **2C — Checkpoint Overlay · 🧊 FROZEN 2026-07-31** (owner review, 9.4/10).
       Design approved with six rulings that override the proposal where they differ
       ([`plans/checkpoint-overlay-design.md`](plans/checkpoint-overlay-design.md) §1a):
       **focus layer** (dim + blur, lesson stays visible) not an opaque takeover; **inline**
@@ -764,8 +764,14 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       compensation; pinned at ≤2px by the demo); **Lucy frames, the system asks**. Adds no
       state, fact or endpoint. Verified the layer is topmost over sidebar/header/content.
       Recording archived: [`demos/phase-2c-2026-07-31/`](demos/phase-2c-2026-07-31/).
-    - [ ] **2D — Quiz Review step** inside the overlay (replaces the stopgap amber review
-      box) + the **finish moment** the emotional audit found missing.
+    - [~] **2D — Finish & Review · design PROPOSED, awaiting owner ✓**:
+      [`plans/finish-and-review-design.md`](plans/finish-and-review-design.md) (D1–D8 +
+      3 OQs). Closes the emotional audit's headline gap (the quiz finishing as a pill
+      flip). Reuses 2C's focus layer; fires on the **ladder** crossing into `quiz_done`;
+      the review walk **is** the review act (replacing Step 1's stopgap box); warmth is
+      earned from a demonstrated change and silent when nothing moved — OQ-1 flags that
+      "you understand X now" asserts more than quiz evidence licenses (C8). No new state,
+      fact or endpoint.
     - [ ] **2E — Continue / lesson resume continuity** (incl. the derived `interrupted`
       presentation, Amendment 2).
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
