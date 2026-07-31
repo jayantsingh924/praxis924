@@ -17,12 +17,12 @@ import {
   contentService, LearnerLesson, CodingChallenge, ChallengeExample, ChallengeSummary,
   ChallengeAttempt, GradeResult, GradeScores, RunResult,
 } from "../../../services/content-service"
-import { progressService } from "../../../services/progress-service"
+import { progressService, LessonState, stateAtLeast } from "../../../services/progress-service"
 import { Citation, ContentSummary, extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
 import { useLessonContext } from "../../../components/lucy-lesson-frame"
-import { verdictWhy, verdictNext } from "../../../lib/lucy-voice"
+import { verdictWhy, verdictNext, QUIZ_REVIEW } from "../../../lib/lucy-voice"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
 import { useLucyStore } from "../../../store/use-lucy-store"
@@ -133,10 +133,15 @@ export default function PracticePage() {
     l.toAttending(selected ? "guarding" : "preparing", "work")
   }, [selected])
 
-  // Completion: a lesson auto-completes once every gradeable question is answered,
-  // or the learner can mark it complete manually (e.g. when skipping the quiz).
-  const [completed, setCompleted] = useState(false)
-  const [answered, setAnswered] = useState<Set<string>>(new Set())
+  // Completion State Machine (contract 2026-07-31): the canonical state, consumed
+  // verbatim. The legacy `completed` boolean, its auto-setComplete effect, and the
+  // local `answered` set are DELETED (Amendment 2 — no fallback branches):
+  // quiz_done DERIVES server-side from attempts, and the progress bar reads the
+  // server's facts, so it finally survives a reload.
+  const [lessonState, setLessonState] = useState<LessonState | null>(null)
+  const refreshState = () => {
+    progressService.lessonState(lessonId).then(setLessonState).catch(() => {})
+  }
 
   // Resizable horizontal split inside the Challenge tab (left % of the body width, desktop only).
   const [leftWidth, setLeftWidth] = useState(45)
@@ -165,13 +170,19 @@ export default function PracticePage() {
       .then((l) => active && setLesson(l))
       .catch(() => active && setError("Couldn't load this practice session."))
       .finally(() => active && setLoading(false))
-    progressService.getLesson(lessonId).then((p) => {
-      if (!active) return
-      setPassed(p.challenge_passed)
-      setCompleted(p.completed)
+    // Opening the workspace is a legitimate open act (deep links land here
+    // without the viewer); idempotent, returns the canonical state.
+    progressService.openLesson(lessonId).then((s) => {
+      if (active) setLessonState(s)
     }).catch(() => {})
     return () => { active = false }
   }, [lessonId])
+
+  // `passed` stays a local optimistic flag for the submit flow; its source of
+  // truth is the canonical state's challenge_proven marker (OQ-3).
+  useEffect(() => {
+    if (lessonState?.challenge_proven) setPassed(true)
+  }, [lessonState])
 
   // Sibling chapters, for the "what's next" card under the last question. Same
   // fetch + ordering the lesson viewer uses, so the two agree on what "next"
@@ -316,26 +327,14 @@ export default function PracticePage() {
     () => new Set((lesson?.exercises ?? []).filter((e) => GRADEABLE.has(e.exercise_type)).map((e) => e.id)),
     [lesson],
   )
-  const answeredCount = useMemo(
-    () => Array.from(answered).filter((id) => gradeableIds.has(id)).length,
-    [answered, gradeableIds],
-  )
+  // Server-derived facts (state machine): the bar reads what the engine knows,
+  // not a session-local set — so it survives reloads. quiz_done needs no client
+  // trigger at all; it derives from the attempts themselves.
+  const answeredCount = lessonState?.facts.gradeable_attempted ?? 0
+  const quizDone = stateAtLeast(lessonState?.state, "quiz_done")
+  const reviewPending = quizDone && !stateAtLeast(lessonState?.state, "reviewed")
 
-  const persistComplete = () => {
-    if (completed) return
-    setCompleted(true)
-    progressService.setComplete(lessonId, true).catch(() => {})
-  }
-
-  // Auto-complete once every gradeable question has a definitive answer.
-  useEffect(() => {
-    if (completed || gradeableIds.size === 0) return
-    if (answeredCount >= gradeableIds.size) persistComplete()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answeredCount, gradeableIds, completed])
-
-  const handleAnswered = (exId: string) =>
-    setAnswered((prev) => (prev.has(exId) ? prev : new Set(prev).add(exId)))
+  const handleAnswered = () => refreshState()
 
   // Mentor Loop (editor): consecutive failed runs on the current problem. Drives
   // Lucy's run-result beat — first wall points at the error, a repeat points at
@@ -465,7 +464,7 @@ export default function PracticePage() {
           </button>
           <span className="h-5 w-px bg-[#3a4a40]/40 shrink-0" />
           <h1 className="text-sm font-semibold truncate">{lesson.title}</h1>
-          {completed && (
+          {quizDone && (
             <span className="hidden sm:inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 shrink-0">
               <CheckCircle2 className="w-3.5 h-3.5" /> Complete
             </span>
@@ -496,7 +495,7 @@ export default function PracticePage() {
               </button>
             </>
           )}
-          {completed && (
+          {quizDone && (
             <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-bold bg-emerald-500/10 text-emerald-300">
               <CheckCircle2 className="w-4 h-4" /> <span className="hidden sm:inline">Completed</span>
             </span>
@@ -533,7 +532,7 @@ export default function PracticePage() {
                       <h2 className="text-xl font-bold text-on-surface">Practice quiz</h2>
                       <p className="text-sm text-on-surface-variant mt-1">
                         {gradeableIds.size > 0
-                          ? completed
+                          ? quizDone
                             ? "You've completed this lesson. Keep practicing if you like."
                             : `Answer all ${gradeableIds.size} graded ${gradeableIds.size === 1 ? "question" : "questions"} to complete the lesson.`
                           : "Work through these to reinforce the lesson."}
@@ -553,6 +552,24 @@ export default function PracticePage() {
                       <ExerciseItem key={ex.id} ex={ex} index={i + 1} lessonId={lessonId} onAnswered={handleAnswered} variant="modal" />
                     ))}
                   </div>
+
+                  {/* The wrong-answer review act (state machine Amendment 1/OQ-1) —
+                      quiz_done with wrong answers holds the ladder until the learner
+                      says the review happened. Stopgap surface until the Checkpoint
+                      Overlay's review step lands (Amendment 2). */}
+                  {reviewPending && (lessonState?.facts.wrong_answers ?? 0) > 0 && (
+                    <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
+                      <span className="text-xs text-on-surface-variant flex-1 min-w-[12rem]">
+                        {QUIZ_REVIEW.note(lessonState!.facts.wrong_answers)}
+                      </span>
+                      <button
+                        onClick={() => progressService.quizReviewComplete(lessonId).then(setLessonState).catch(() => {})}
+                        className="shrink-0 px-3.5 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-xs hover:bg-primary transition-colors"
+                      >
+                        {QUIZ_REVIEW.cta}
+                      </button>
+                    </div>
+                  )}
 
                   {/* Where to go after the last question. Previously the list just
                       stopped — no way onward, and this workspace has no app nav of
