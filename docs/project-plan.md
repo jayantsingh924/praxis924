@@ -735,7 +735,25 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     the "lessons mastered" overclaim (audit H1) is retired. All scenarios re-run green
     (11 tests). Logged-not-fixed (later steps): no finish moment after the quiz (Step 3),
     `interrupted` presentation (Step 3), dashboard's three competing voices (Step 5).
-  - [ ] **Step 2 — Attempts Read Path** (contract D5; implementation after Step 1 ✓)
+  - [~] **Step 2 — Quiz Experience arc** (owner ruling 2026-07-31: NOT an API task — attempt
+    persistence, checkpoint overlay, quiz review, continue and lesson resume ship as **one
+    cohesive learner experience**). Step 1 is 🧊 FROZEN — see
+    [`plans/phase-freeze-register.md`](plans/phase-freeze-register.md).
+    - [x] **2A — Attempts read path** (contract D5, closes journey-audit C1):
+      `GET /progress/lessons/{id}/attempts` → latest attempt per exercise + attempt count;
+      orphan-tolerant (ADR 0010) and **revision-aware** (`stale` when the question was
+      regenerated — an old answer is never painted onto content the learner never saw).
+      5 tests.
+    - [x] **2B — Hydration**: answered questions come back answered, with the outcome and
+      "N attempts so far"; restored questions keep their stored option order; **"Answer
+      again"** keeps a new attempt reachable (without it the `practiced` rung would be
+      unreachable on a revisit); stale records say so instead of restoring.
+    - [ ] **2C — Checkpoint Overlay** (Amendment 2 / OQ-2: a takeover *above* the lesson —
+      lesson → checkpoint → overlay → quiz → review → close → same lesson).
+    - [ ] **2D — Quiz Review step** inside the overlay (replaces the stopgap amber review
+      box) + the **finish moment** the emotional audit found missing.
+    - [ ] **2E — Continue / lesson resume continuity** (incl. the derived `interrupted`
+      presentation, Amendment 2).
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
   - [ ] **Step 5 — Dashboard IA cleanup** (Today+Continue / Lucy / Progress / rest)
