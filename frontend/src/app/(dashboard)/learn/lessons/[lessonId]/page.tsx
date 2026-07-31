@@ -24,6 +24,7 @@ import {
   Lightbulb,
   Sparkles,
   BadgeCheck,
+  CheckCircle2,
 } from "lucide-react"
 import { contentService, LearnerLesson } from "../../../../../services/content-service"
 import { SECTION_LABELS, extractError, Citation, ContentSummary } from "../../../../../services/admin-service"
@@ -37,7 +38,8 @@ import { SuggestEditModal } from "../../../../../components/suggest-edit-modal"
 import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../../components/lucy-lesson-frame"
 import { LucyMark } from "../../../../../components/lucy-mark"
 import { ExerciseItem } from "../../../../../components/exercise-item"
-import { MENTOR_LOOP } from "../../../../../lib/lucy-voice"
+import { MENTOR_LOOP, LESSON_FINISH } from "../../../../../lib/lucy-voice"
+import { progressService, LessonState, stateAtLeast } from "../../../../../services/progress-service"
 import { useUIStore } from "../../../../../store/use-ui-store"
 import { useAuthStore } from "../../../../../store/use-auth-store"
 
@@ -156,6 +158,24 @@ export default function LessonViewerPage() {
   const [lesson, setLesson] = useState<LearnerLesson | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Completion State Machine (contract 2026-07-31): the canonical per-lesson
+  // state — derived server-side, consumed verbatim, never re-derived here
+  // (Amendment 2: legacy `completed` branches are DELETED, not fallback'd).
+  // Opening the lesson IS the first act (unread → reading), so the fetch and
+  // the act are one idempotent call. Silent-absent on failure.
+  const [lessonState, setLessonState] = useState<LessonState | null>(null)
+  useEffect(() => {
+    if (!isAuthed || !lessonId) return
+    let alive = true
+    progressService.openLesson(lessonId)
+      .then((s) => { if (alive) setLessonState(s) })
+      .catch(() => { /* state chip absent; the lesson still reads fine */ })
+    return () => { alive = false }
+  }, [isAuthed, lessonId])
+  const refreshState = () => {
+    progressService.lessonState(lessonId).then(setLessonState).catch(() => {})
+  }
 
   // Sibling lessons in the same framework, sorted basics→advanced — drives both Previous/Next
   // nav and the <LessonChapters> rail/drawer (passed down as a prop so it fetches only once
@@ -287,6 +307,8 @@ export default function LessonViewerPage() {
   const onCheckpointAnswered = (exerciseId: string, correct: boolean) => {
     setCheckResults((prev) => ({ ...prev, [exerciseId]: correct }))
     setEvidenceKey((k) => k + 1)
+    // An attempt is a state-machine fact — re-derive so the page tracks it live.
+    refreshState()
   }
   // The loop's Check beats: the lesson's own first two MCQs, one after each core
   // explanation section. Real exercises, real evidence (recordAttempt) — the same
@@ -302,14 +324,13 @@ export default function LessonViewerPage() {
     ? Boolean((siblingChapters.find((c) => c.id === prevChapter.id) as unknown as { completed?: boolean })?.completed)
     : false
 
-  // Position within the path ("Lesson 3 of 6") + whether THIS lesson is already
-  // completed — both come from the server lesson-context (ADR 0021), which the
-  // chapters rail already fetches; `completed` rides along on each entry.
+  // Position within the path ("Lesson 3 of 6") — from the sibling list. The
+  // lesson's OWN completion no longer reads the legacy `completed` boolean:
+  // the Completion State Machine is the only truth (Amendment 2 — old logic
+  // deleted, not fallback'd). "Completed" semantics = the quiz gate is earned.
   const lessonIndex = siblingChapters.findIndex((c) => c.id === lessonId)
   const lessonNumber = lessonIndex >= 0 ? lessonIndex + 1 : null
-  const lessonCompleted = lessonIndex >= 0
-    ? Boolean((siblingChapters[lessonIndex] as unknown as { completed?: boolean }).completed)
-    : false
+  const lessonCompleted = stateAtLeast(lessonState?.state, "quiz_done")
 
   if (loading) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
   if (!lesson) return <p className="text-red-400 text-sm">{error || "Lesson not found"}</p>
@@ -533,6 +554,26 @@ export default function LessonViewerPage() {
 
             {/* Lucy's outro (S2-7): on completion, up to three explained choices —
                 challenge / next lesson / weak-skill review. Never forces one. */}
+            {/* The explicit finish-reading act (state machine D4). Deliberately NOT
+                focus-gated (audit M3): a reader who finishes in focus mode must be
+                able to say so. Reading is told, never tracked (C5). */}
+            {isAuthed && lessonState && !lessonState.facts.reading_finished && (
+              <div className="flex flex-wrap items-center gap-3 border-t border-[#3a4a40]/20 pt-5">
+                <button
+                  onClick={() => progressService.finishReading(lessonId).then(setLessonState).catch(() => {})}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> {LESSON_FINISH.cta}
+                </button>
+                <span className="text-xs text-on-surface-variant/70">{LESSON_FINISH.note}</span>
+              </div>
+            )}
+            {isAuthed && lessonState?.facts.reading_finished && !lessonCompleted && (
+              <p className="text-xs text-on-surface-variant/70 border-t border-[#3a4a40]/20 pt-4">
+                {LESSON_FINISH.done} ✓
+              </p>
+            )}
+
             {/* Mentor Loop — Reflection beat: derived ONLY from what actually happened
                 this session. Zero checks taken ⇒ silence (nothing true to say). */}
             {isAuthed && !focusMode && Object.keys(checkResults).length > 0 && (
