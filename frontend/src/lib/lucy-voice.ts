@@ -411,6 +411,22 @@ export function narrateMentorNotes(
 /** The single action under the narration — the one place the dashboard says it. */
 export const MENTOR_NOTES_CTA = "Practice it now"
 
+/** The explicit finish-reading act (state machine D4). The learner says it; Lucy
+ * only explains why she asks — reading is never tracked (C5), only told. */
+export const LESSON_FINISH = {
+  cta: "I've finished this lesson",
+  note: "You tell me when the read-through is done — I never track it.",
+  done: "Reading finished",
+} as const
+
+/** The wrong-answer review act (state machine Amendment 1/OQ-1). Stopgap
+ * affordance until the Checkpoint Overlay's review step lands (Amendment 2). */
+export const QUIZ_REVIEW = {
+  cta: "I've reviewed my mistakes",
+  note: (wrong: number) =>
+    `${wrong} ${wrong === 1 ? "answer" : "answers"} went wrong — look them over above, then tell me.`,
+} as const
+
 /* ─────────── Slice 3 registers — same engine, one character, distinct voices (D6) ───────────
  * Mentor Notes states the INSIGHT. The map holds per-skill STATUS + its move. The
  * Continue card answers WHY THIS LESSON NOW. Chat INVITES. No surface repeats

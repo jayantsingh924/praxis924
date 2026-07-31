@@ -11,6 +11,39 @@ export interface LessonProgress {
   completed_at?: string | null
 }
 
+/* ── Completion State Machine (contract 2026-07-31, RATIFIED) ──
+ * The canonical per-lesson learner state — derived server-side on every read,
+ * never stored, never re-derived client-side. Surfaces render `state`; the old
+ * `if completed / if attempts` component logic is DELETED, not fallback'd
+ * (owner ruling, Amendment 2). */
+export type LessonStateName = "unread" | "reading" | "quiz_done" | "reviewed" | "practiced" | "mastered"
+
+export const LESSON_STATE_RANK: Record<LessonStateName, number> = {
+  unread: 0, reading: 1, quiz_done: 2, reviewed: 3, practiced: 4, mastered: 5,
+}
+
+/** rank(state) ≥ rank(atLeast) — the ONLY comparison surfaces may do. */
+export function stateAtLeast(state: LessonStateName | undefined, atLeast: LessonStateName): boolean {
+  return !!state && LESSON_STATE_RANK[state] >= LESSON_STATE_RANK[atLeast]
+}
+
+export interface LessonState {
+  lesson_id: string
+  state: LessonStateName
+  /** Engine confidence, present only at mastered: "provisional" | "high". */
+  confidence: string
+  /** The strongest evidence marker — never a mastery gate (OQ-3). */
+  challenge_proven: boolean
+  facts: {
+    reading_finished: boolean
+    gradeable_total: number
+    gradeable_attempted: number
+    wrong_answers: number
+    reviewed_at: string | null
+    skill_count: number
+  }
+}
+
 export interface ProgressSummary {
   lessons_completed: number
   lessons_total: number
@@ -70,4 +103,17 @@ export const progressService = {
     apiClient.post(`/progress/lessons/${lessonId}/review`, { remembered }).then((r) => r.data),
   getAchievements: (): Promise<Achievement[]> =>
     apiClient.get("/progress/achievements").then((r) => r.data),
+
+  /* ── Completion State Machine ── */
+  lessonState: (lessonId: string): Promise<LessonState> =>
+    apiClient.get(`/progress/lessons/${lessonId}/state`).then((r) => r.data),
+  /** First-open act (unread → reading). Idempotent. */
+  openLesson: (lessonId: string): Promise<LessonState> =>
+    apiClient.post(`/progress/lessons/${lessonId}/open`).then((r) => r.data),
+  /** The explicit "I finished this lesson" act (contract D4). Idempotent. */
+  finishReading: (lessonId: string): Promise<LessonState> =>
+    apiClient.post(`/progress/lessons/${lessonId}/finish-reading`).then((r) => r.data),
+  /** The wrong-answer review act (Amendment 1/OQ-1 — NOT spaced repetition). */
+  quizReviewComplete: (lessonId: string): Promise<LessonState> =>
+    apiClient.post(`/progress/lessons/${lessonId}/quiz-review-complete`).then((r) => r.data),
 }
