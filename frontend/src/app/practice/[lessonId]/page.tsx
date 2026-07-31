@@ -22,7 +22,8 @@ import { Citation, ContentSummary, extractError } from "../../../services/admin-
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
 import { useLessonContext } from "../../../components/lucy-lesson-frame"
-import { verdictWhy, verdictNext, QUIZ_REVIEW, LESSON_STATE_LABELS } from "../../../lib/lucy-voice"
+import { verdictWhy, verdictNext, QUIZ_REVIEW, LESSON_STATE_LABELS, FINISH } from "../../../lib/lucy-voice"
+import { FinishLayer } from "../../../components/finish-layer"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
 import { useLucyStore } from "../../../store/use-lucy-store"
@@ -144,6 +145,12 @@ export default function PracticePage() {
   // learner's in-progress answers.
   const [priors, setPriors] = useState<Record<string, PriorAttempt>>({})
   const [priorsReady, setPriorsReady] = useState(false)
+  // Step 2D — the finish moment fires when the LADDER crosses into quiz_done
+  // (derived server-side, so it cannot fire twice, cannot fire on a revisit, and
+  // cannot disagree with the dashboard). `finishSeen` latches for this mount so
+  // re-deriving after the review act doesn't reopen it.
+  const [finishOpen, setFinishOpen] = useState(false)
+  const [finishSeen, setFinishSeen] = useState(false)
   const refreshState = () => {
     progressService.lessonState(lessonId).then(setLessonState).catch(() => {})
   }
@@ -346,7 +353,52 @@ export default function PracticePage() {
   const quizDone = stateAtLeast(lessonState?.state, "quiz_done")
   const reviewPending = quizDone && !stateAtLeast(lessonState?.state, "reviewed")
 
-  const handleAnswered = () => refreshState()
+  // Fired only AFTER the attempt is persisted — re-deriving before that reads
+  // the ladder as it was before this answer, and the crossing is missed.
+  //
+  // Both reads are awaited TOGETHER before the finish moment may open: the layer
+  // reads its review list once, at mount, so opening it while the attempts fetch
+  // is still in flight silently drops the review walk — the learner would get
+  // "that part is behind us" over a question they just got wrong (caught by the
+  // learner demo, 2026-07-31).
+  const handleRecorded = () => {
+    Promise.all([
+      progressService.lessonState(lessonId),
+      progressService.lessonAttempts(lessonId),
+    ])
+      .then(([s, a]) => {
+        setPriors(Object.fromEntries(a.attempts.map((x) => [x.exercise_id, x])))
+        setLessonState((prev) => {
+          const crossed =
+            !stateAtLeast(prev?.state, "quiz_done") && stateAtLeast(s.state, "quiz_done")
+          if (crossed && !finishSeen) {
+            setFinishSeen(true)
+            setFinishOpen(true)
+          }
+          return s
+        })
+      })
+      .catch(() => {})
+  }
+
+  // The ones that slipped, in question order — the review walk's material.
+  const wrongForReview = useMemo(
+    () =>
+      (lesson?.exercises ?? [])
+        .map((ex) => ({ ex, prior: priors[ex.id] }))
+        .filter((x): x is { ex: typeof x.ex; prior: PriorAttempt } => !!x.prior && !x.prior.is_correct),
+    [lesson, priors],
+  )
+  // "Improvement" = a question answered wrong before and right now. Enough to
+  // acknowledge warmly; never enough to claim understanding (owner ruling).
+  const improved = useMemo(
+    () => Object.values(priors).some((p) => p.attempts > 1 && p.is_correct),
+    [priors],
+  )
+  const correctCount = useMemo(
+    () => Object.values(priors).filter((p) => p.is_correct && gradeableIds.has(p.exercise_id)).length,
+    [priors, gradeableIds],
+  )
 
   // Mentor Loop (editor): consecutive failed runs on the current problem. Drives
   // Lucy's run-result beat — first wall points at the error, a repeat points at
@@ -572,24 +624,24 @@ export default function PracticePage() {
                         ex={ex}
                         index={i + 1}
                         lessonId={lessonId}
-                        onAnswered={handleAnswered}
+                        onRecorded={handleRecorded}
                         variant="modal"
                         prior={priors[ex.id] ?? null}
                       />
                     ))}
                   </div>
 
-                  {/* The wrong-answer review act (state machine Amendment 1/OQ-1) —
-                      quiz_done with wrong answers holds the ladder until the learner
-                      says the review happened. Stopgap surface until the Checkpoint
-                      Overlay's review step lands (Amendment 2). */}
-                  {reviewPending && (lessonState?.facts.wrong_answers ?? 0) > 0 && (
+                  {/* The Step-1 stopgap review box is GONE (2D/D5): a checkbox that
+                      claimed "I reviewed my mistakes" has been replaced by actually
+                      walking them inside the finish moment. Reopening the walk stays
+                      possible while the ladder holds at quiz_done. */}
+                  {reviewPending && wrongForReview.length > 0 && (
                     <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
                       <span className="text-xs text-on-surface-variant flex-1 min-w-[12rem]">
-                        {QUIZ_REVIEW.note(lessonState!.facts.wrong_answers)}
+                        {QUIZ_REVIEW.note(wrongForReview.length)}
                       </span>
                       <button
-                        onClick={() => progressService.quizReviewComplete(lessonId).then(setLessonState).catch(() => {})}
+                        onClick={() => setFinishOpen(true)}
                         className="shrink-0 px-3.5 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-xs hover:bg-primary transition-colors"
                       >
                         {QUIZ_REVIEW.cta}
@@ -974,6 +1026,32 @@ export default function PracticePage() {
           </div>
         )}
       </div>
+
+      {/* Step 2D — the finish moment. Fires on the ladder crossing into quiz_done;
+          re-openable from the review chip while the ladder still holds there. ONE
+          next step (D6): code it if a challenge is waiting, else the next lesson,
+          else back to the lesson. */}
+      {finishOpen && lessonState && (
+        <FinishLayer
+          open
+          onClose={() => setFinishOpen(false)}
+          lessonId={lessonId}
+          correct={correctCount}
+          total={gradeableIds.size}
+          improved={improved}
+          wrong={wrongForReview}
+          onReviewComplete={() =>
+            progressService.quizReviewComplete(lessonId).then(setLessonState).catch(() => {})
+          }
+          next={
+            lucyCtx?.challenge
+              ? { label: FINISH.ctaChallenge, onGo: () => { setFinishOpen(false); setTab("challenge") } }
+              : nextChapter
+                ? { label: FINISH.ctaNextLesson, onGo: () => router.push(`/learn/lessons/${nextChapter.id}`) }
+                : { label: FINISH.ctaLesson, onGo: () => router.push(`/learn/lessons/${lessonId}`) }
+          }
+        />
+      )}
     </div>
   )
 }

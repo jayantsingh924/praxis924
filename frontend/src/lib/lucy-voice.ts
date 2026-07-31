@@ -442,6 +442,51 @@ export const CHECKPOINT = {
   closeAnswered: "Back to the lesson",
 } as const
 
+/* ─────────── The finish moment (Step 2D) ───────────
+ * Owner's governing principle: *"Don't optimize for perfectly truthful sentences.
+ * Optimize for truthful mentor moments."* The learner must leave feeling progress
+ * happened, without Lucy ever claiming more than the evidence supports.
+ *
+ * THE RULE, verbatim: **Lucy never claims mastery from a quiz. She may acknowledge
+ * visible improvement.** So: no "you understand X now" (quiz evidence cannot license
+ * it — C8, memorize-vs-understood), and no narrating the attempt history back at the
+ * learner ("you missed #4 the first time") — that reads as analytics, not a mentor.
+ * The specifics stay behind "based on what?"; the moment stays warm and unspecific.
+ */
+export const FINISH = {
+  /** Evidence, plainly. No score/100, no grade, no XP, no confetti. */
+  result: (correct: number, total: number) => `${correct} of ${total}.`,
+  /** Shown ONLY when something demonstrably moved (a question answered wrong before
+   *  and right now). Celebrates the improvement; claims nothing about understanding. */
+  improved: [
+    "Nice. Something clicked there.",
+    "That landed better this time.",
+  ] as const,
+  /** The beat that asks for NOTHING (owner addition). Completion is allowed to land
+   *  before the next step appears — a CTA that arrives instantly steals the payoff. */
+  breath: "Good. That part is behind us.",
+  /** How long the moment breathes before the next step fades in. */
+  breathMs: 2000,
+  reviewLead: (n: number) => (n === 1 ? "One slipped. Let's look." : `${n} slipped. Let's look.`),
+  reviewProgress: (i: number, n: number) => `${i} of ${n}`,
+  reviewYourAnswer: "You answered",
+  reviewCorrect: "The answer",
+  reviewNext: "Next",
+  reviewLast: "That's all of them",
+  /** ONE next step, never a menu (D6). */
+  ctaChallenge: "Prove it in code",
+  ctaPractice: (skill: string) => `Practice ${skill}`,
+  ctaNextLesson: "Continue",
+  ctaLesson: "Back to the lesson",
+} as const
+
+/** Deterministic pick — the same finish shows the same words, every time. */
+export function finishImprovedLine(seed: string): string {
+  let h = 0
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
+  return FINISH.improved[h % FINISH.improved.length]
+}
+
 /** Learner-facing names for the canonical ladder (state machine D1) — one home,
  * every surface renders these words, none invents its own. */
 export const LESSON_STATE_LABELS: Record<string, string> = {
@@ -453,12 +498,12 @@ export const LESSON_STATE_LABELS: Record<string, string> = {
   mastered: "Mastered",
 }
 
-/** The wrong-answer review act (state machine Amendment 1/OQ-1). Stopgap
- * affordance until the Checkpoint Overlay's review step lands (Amendment 2). */
+/** Re-entry into the review walk (2D). The Step-1 stopgap — a checkbox claiming
+ * "I've reviewed my mistakes" — is gone: the learner reviews by reviewing. */
 export const QUIZ_REVIEW = {
-  cta: "I've reviewed my mistakes",
+  cta: "Review them",
   note: (wrong: number) =>
-    `${wrong} ${wrong === 1 ? "answer" : "answers"} went wrong — look them over above, then tell me.`,
+    `${wrong} ${wrong === 1 ? "answer" : "answers"} still worth a look.`,
 } as const
 
 /* ─────────── Slice 3 registers — same engine, one character, distinct voices (D6) ───────────

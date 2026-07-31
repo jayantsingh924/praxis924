@@ -1,0 +1,178 @@
+/*
+ * Praxis924 — the FINISH MOMENT: result → (review) → breath → one next step.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ *
+ * Step 2D (design: docs/plans/finish-and-review-design.md, owner-approved 9.7/10).
+ * It exists to close the emotional audit's headline gap: finishing a quiz used to
+ * flip a header pill — "the ladder's biggest milestone rendered as a UI attribute,
+ * not an event". The product was excellent at OBSERVATION moments and absent at
+ * COMPLETION moments; this is the completion moment.
+ *
+ * OWNER RULINGS BAKED IN:
+ *  · Lucy NEVER claims mastery from a quiz. She may acknowledge visible
+ *    improvement — warm and unspecific ("Something clicked there"), never
+ *    narrating attempt history ("you missed #4 first"), which reads as analytics.
+ *  · COMPLETION BREATHES. The next step does not appear until the moment has
+ *    landed (FINISH.breathMs). A CTA that arrives instantly steals the payoff.
+ *  · The REVIEW WALK *is* the review act — no checkbox claiming they reviewed.
+ *    Zero wrong ⇒ no review section at all (the ladder auto-satisfies it).
+ *  · Exactly ONE next step. Never Practice + Challenge + Next together.
+ *  · Skippable; closing stores nothing and advances nothing.
+ *
+ * Adds no state, fact or endpoint: the result comes from the canonical lesson
+ * state, the wrong answers from the attempts read path, and finishing the walk
+ * calls the review act that already exists.
+ */
+"use client"
+
+import { useEffect, useState } from "react"
+
+import { FocusLayer } from "./ui/focus-layer"
+import { LucyMark } from "./lucy-mark"
+import { Markdown } from "./markdown"
+import { FINISH, finishImprovedLine } from "../lib/lucy-voice"
+import type { Exercise } from "../services/admin-service"
+import type { PriorAttempt } from "../services/progress-service"
+
+export interface FinishNextStep {
+  label: string
+  onGo: () => void
+}
+
+export function FinishLayer({
+  open,
+  onClose,
+  lessonId,
+  correct,
+  total,
+  improved,
+  wrong,
+  onReviewComplete,
+  next,
+}: {
+  open: boolean
+  onClose: () => void
+  lessonId: string
+  correct: number
+  total: number
+  /** True only when a question answered wrong earlier is right now. */
+  improved: boolean
+  /** The ones that slipped, walked one at a time. Empty ⇒ no review section. */
+  wrong: { ex: Exercise; prior: PriorAttempt }[]
+  /** Fires once the learner reaches the end of the walk — this IS the review act. */
+  onReviewComplete: () => void
+  next: FinishNextStep
+}) {
+  // Which wrong answer we are on; null once the walk is done (or if there were none).
+  const [cursor, setCursor] = useState<number | null>(wrong.length > 0 ? 0 : null)
+  const reviewing = cursor !== null && wrong.length > 0
+
+  // The breath (owner ruling): the next step appears only after the moment has
+  // landed — and only once there is nothing left to review.
+  const [showNext, setShowNext] = useState(false)
+  useEffect(() => {
+    if (!open || reviewing) return
+    const t = setTimeout(() => setShowNext(true), FINISH.breathMs)
+    return () => clearTimeout(t)
+  }, [open, reviewing])
+
+  const advance = () => {
+    if (cursor === null) return
+    if (cursor + 1 < wrong.length) {
+      setCursor(cursor + 1)
+      return
+    }
+    setCursor(null)          // walk finished…
+    onReviewComplete()       // …and finishing it is the act itself.
+  }
+
+  const current = reviewing ? wrong[cursor!] : null
+
+  return (
+    <FocusLayer
+      open={open}
+      onClose={onClose}
+      label="Quiz complete"
+      // Deliberately generic: naming the dismiss control after a next step made
+      // it indistinguishable from the CTA (it even satisfied a test written for
+      // the CTA). The X closes; the footer decides where you go.
+      closeLabel="Close"
+      header={
+        <>
+          {/* Evidence first, plainly. No grade, no percentage, no celebration. */}
+          <p className="text-2xl font-bold text-on-surface tabular-nums">
+            {FINISH.result(correct, total)}
+          </p>
+          {/* Warmth only when something demonstrably moved. Otherwise: silence —
+              a manufactured "you understand it now" would be a claim we can't back. */}
+          {improved && (
+            <p className="mt-1.5 flex items-start gap-1.5 text-sm text-on-surface">
+              <LucyMark size={16} className="shrink-0 mt-0.5" />
+              <span>{finishImprovedLine(lessonId)}</span>
+            </p>
+          )}
+        </>
+      }
+      footer={
+        reviewing ? (
+          <button
+            onClick={advance}
+            className="w-full min-h-11 rounded-xl bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-colors"
+          >
+            {cursor! + 1 < wrong.length ? FINISH.reviewNext : FINISH.reviewLast}
+          </button>
+        ) : showNext ? (
+          <button
+            onClick={next.onGo}
+            className="w-full min-h-11 rounded-xl bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-colors animate-fade"
+          >
+            {next.label}
+          </button>
+        ) : null
+      }
+    >
+      {reviewing && current ? (
+        <div className="space-y-3 pb-2">
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-on-surface-variant">
+            <span className="font-semibold text-primary/80">
+              {FINISH.reviewLead(wrong.length)}
+            </span>
+            <span className="tabular-nums">
+              {FINISH.reviewProgress(cursor! + 1, wrong.length)}
+            </span>
+          </p>
+
+          <p className="text-on-surface font-medium">{current.ex.question}</p>
+
+          <div className="space-y-1.5 text-sm">
+            <p className="text-on-surface-variant">
+              <span className="text-red-300/80">{FINISH.reviewYourAnswer}:</span>{" "}
+              {current.prior.answer || "—"}
+            </p>
+            <p className="text-on-surface">
+              <span className="text-emerald-300/80">{FINISH.reviewCorrect}:</span>{" "}
+              {current.ex.answer}
+            </p>
+          </div>
+
+          {current.ex.solution && (
+            <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2">
+              <Markdown>{current.ex.solution}</Markdown>
+            </div>
+          )}
+
+          {/* The 7-step correction that already exists, one tap away. */}
+          <a
+            href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${current.prior.attempt_id}`}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary/90 hover:text-primary transition-colors"
+          >
+            <LucyMark size={14} /> Ask Lucy about this
+          </a>
+        </div>
+      ) : (
+        // Nothing left to review: the moment is allowed to just land.
+        <p className="py-2 text-sm text-on-surface">{FINISH.breath}</p>
+      )}
+    </FocusLayer>
+  )
+}
