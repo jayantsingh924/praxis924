@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { roadmapService, RoadmapWeek as Week } from "../../../services/roadmap-service"
 import { learnerService, ResumeState } from "../../../services/learner-service"
+import { JOURNEY_ACTS } from "../../../lib/lucy-voice"
 import { authService } from "../../../services/auth-service"
 import { contentService } from "../../../services/content-service"
 import { Technology } from "../../../services/admin-service"
@@ -254,17 +255,22 @@ export default function RoadmapPage() {
                       <span className="text-on-surface font-bold">{targetDate}</span>
                     </div>
                   )}
-                  {nextLesson && (
+                  {nextLesson && resume && (
+                    // The act names the button and picks the destination. "Continue" was
+                    // a word this screen chose for itself; when the pending act is the
+                    // quiz, "Continue" is the wrong promise.
                     <button
-                      onClick={() => router.push(`/learn/lessons/${nextLesson.lesson_id}`)}
+                      onClick={() => router.push(`/learn/lessons/${resume.next_action.lesson_id ?? nextLesson.lesson_id}`)}
                       className="ml-auto inline-flex items-center gap-2 bg-primary text-[#04261b] font-bold px-5 py-2.5 rounded-xl shadow-[0_4px_16px_rgba(16,224,160,0.3)] hover:opacity-90 active:scale-95 transition-all"
                     >
-                      <Play className="w-4 h-4 fill-current" /> Continue
+                      <Play className="w-4 h-4 fill-current" /> {JOURNEY_ACTS[resume.next_action.act]?.cta}
                     </button>
                   )}
                 </div>
-                {nextLesson && (
-                  <p className="text-xs text-on-surface-variant mt-2">Up next: <span className="text-on-surface">{nextLesson.title}</span></p>
+                {nextLesson && resume && (
+                  <p className="text-xs text-on-surface-variant mt-2">
+                    {JOURNEY_ACTS[resume.next_action.act]?.kicker}: <span className="text-on-surface">{nextLesson.title}</span>
+                  </p>
                 )}
               </div>
             </div>
@@ -350,15 +356,24 @@ export default function RoadmapPage() {
                                 </div>
                               </div>
                             </div>
+                            {/* Guided default, escape available (owner ruling): the task the
+                                Journey Authority actually recommends is the loud one; every
+                                other task stays clickable and simply reads as ordinary. The
+                                roadmap gates NOTHING — it is a recommendation surface, never
+                                navigation police (A4). */}
                             <button
                               className={`shrink-0 px-4 py-2 rounded-lg text-sm transition-all active:scale-95 ${
-                                task.status === "completed"
-                                  ? "border border-primary/40 text-primary hover:bg-primary/10"
-                                  : "bg-primary text-[#04261b] font-bold shadow-[0_4px_12px_rgba(16,224,160,0.3)]"
+                                task.lesson_id && task.lesson_id === resume?.next_action.lesson_id
+                                  ? "bg-primary text-[#04261b] font-bold shadow-[0_4px_12px_rgba(16,224,160,0.3)]"
+                                  : task.status === "completed"
+                                    ? "border border-primary/40 text-primary hover:bg-primary/10"
+                                    : "border border-[#3a4a40]/40 text-on-surface-variant hover:bg-[#233029]"
                               }`}
                               onClick={() => goTask(task)}
                             >
-                              {task.lesson_id ? (task.status === "completed" ? "Review" : "Study Now")
+                              {task.lesson_id && task.lesson_id === resume?.next_action.lesson_id
+                                ? JOURNEY_ACTS[resume.next_action.act]?.cta
+                                : task.lesson_id ? (task.status === "completed" ? "Review" : "Study Now")
                                 : task.action === "mock_interview" ? (task.status === "completed" ? "Done" : "Start")
                                 : task.status === "completed" ? "Done" : "Mark Done"}
                             </button>
