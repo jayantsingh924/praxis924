@@ -20,9 +20,20 @@
  */
 import { test, expect, Page } from "@playwright/test"
 
-import { attachRuntimeGuard, loginAsLearner, WALK_PASSWORD } from "./support/learner"
+import {
+  assertRunningBuild,
+  attachRuntimeGuard,
+  loginAsLearner,
+  WALK_PASSWORD,
+} from "./support/learner"
 
 const API = process.env.API_URL || "http://localhost:8000/api/v1"
+
+// Version gate once per worker — fail the file before any scenario invents a result
+// against a stale container. See assertRunningBuild for the prep commands.
+test.beforeAll(async () => {
+  await assertRunningBuild()
+})
 
 type Ex = { id: string; answer: string }
 

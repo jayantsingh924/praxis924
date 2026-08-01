@@ -98,6 +98,11 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      # Baked into the image (not a runtime override). A host .env cannot make a
+      # stale image pretend to be HEAD — that is the whole point of the version gate.
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+        APP_VERSION: ${APP_VERSION:-1.0.0}
     container_name: praxis924_backend_app
     restart: always
     logging: *default-logging

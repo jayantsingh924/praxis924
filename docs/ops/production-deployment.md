@@ -44,7 +44,12 @@ for `db` + `redis` to be **healthy**; `frontend` waits for `backend` to be
 
 ## Health & readiness probes
 
-- `GET /health` — **liveness**. Process is up. Backing the container healthcheck.
+- `GET /health` — **liveness + build identity**. Process is up, and the response
+  carries `version` + `git_commit` (baked into the image at build via
+  `GIT_COMMIT` / `APP_VERSION` build args). Container healthchecks only need
+  HTTP 200; **acceptance needs the commit** — `frontend/e2e` `assertRunningBuild()`
+  refuses to run scenarios when `EXPECTED_GIT_COMMIT` ≠ running `git_commit`
+  (or when the running commit is `unknown`). A green port is not a green build.
 - `GET /health/ready` — **readiness**. Executes `SELECT 1`; returns `503` if the
   database is unreachable. Use this for load-balancer / orchestrator readiness gates.
 

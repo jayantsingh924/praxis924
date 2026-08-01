@@ -198,7 +198,7 @@ _docs_on = settings.ENABLE_API_DOCS
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="AI-powered software engineering skill practice and learning workspace",
-    version="1.0.0",
+    version=settings.APP_VERSION,
     openapi_url=f"{settings.API_V1_STR}/openapi.json" if _docs_on else None,
     docs_url="/docs" if _docs_on else None,
     redoc_url="/redoc" if _docs_on else None,
@@ -234,8 +234,17 @@ app.include_router(api_router, prefix=settings.API_V1_STR)
 
 @app.get("/health", tags=["Health"])
 async def health_check():
-    """Liveness check — the process is up. Used by the container healthcheck."""
-    return {"status": "healthy", "version": "1.0.0"}
+    """Liveness + build identity.
+
+    `status` answers "is a process up?" (container healthcheck).
+    `git_commit` answers "is the *correct* build up?" — the acceptance version gate.
+    A 200 with the wrong commit is a failed experiment, not a green healthcheck.
+    """
+    return {
+        "status": "healthy",
+        "version": settings.APP_VERSION,
+        "git_commit": settings.GIT_COMMIT,
+    }
 
 
 @app.get("/health/ready", tags=["Health"])

@@ -28,9 +28,18 @@ FROM python:3.14-alpine AS runner
 
 WORKDIR /app
 
+# Build identity — baked at image build, read by GET /health. Pass via
+# `docker compose build --build-arg GIT_COMMIT=$(git rev-parse --short HEAD)`
+# (compose wires GIT_COMMIT from the host env). Default "unknown" is deliberate:
+# acceptance refuses an unidentified process rather than testing a stale artifact.
+ARG GIT_COMMIT=unknown
+ARG APP_VERSION=1.0.0
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    GIT_COMMIT=${GIT_COMMIT} \
+    APP_VERSION=${APP_VERSION}
 
 # Runtime-only libs: libpq for psycopg, curl for the healthcheck. Create a
 # non-root user to run the app.

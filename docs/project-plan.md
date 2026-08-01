@@ -868,7 +868,12 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     readers, deleted after slice 2, per "delete legacy, never fallback") and `certainty` vs
     `LessonState.confidence` (which means mastery-evidence strength — the act field is
     `certainty`, no exceptions).
-    **⏸ Contract CLOSED; awaiting the owner's go-ahead to build slice 1. No code written.**
+    **Version gate before acceptance (owner, 2026-08-02):** experiment validity — Source →
+    Image → Container → Test must be the same commit. `GET /health` exposes baked
+    `git_commit`; journey-authority e2e `assertRunningBuild()` refuses to start on mismatch
+    or `unknown`. Port-check ≠ version-check. **Slice 2 freeze awaits walkthrough runtime
+    results on a gate-passing rebuild** — not a green port.
+    **Last reconciled:** 2026-08-02.
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6) —
     **absorbed into 2F step 2**: the dead ends ARE the missing authority.
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
