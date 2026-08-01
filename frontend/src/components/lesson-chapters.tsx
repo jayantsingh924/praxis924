@@ -55,10 +55,18 @@ export function LessonChapters({
   const [states, setStates] = useState<Record<string, LessonStateName>>({})
 
   useEffect(() => {
+    // Drop the previous framework's states before (or instead of) fetching: keeping
+    // them meant the header count kept reporting the framework the learner just left
+    // until the new read landed. (Review, 2026-08-01.)
+    setStates({})
     if (!frameworkId) return
+    let live = true
     progressService.frameworkLessonStates(frameworkId)
-      .then((rows) => setStates(Object.fromEntries(rows.map((r) => [r.lesson_id, r.state]))))
+      .then((rows) => {
+        if (live) setStates(Object.fromEntries(rows.map((r) => [r.lesson_id, r.state])))
+      })
       .catch(() => { /* rail renders without checkmarks; lessons still navigate */ })
+    return () => { live = false }
   }, [frameworkId])
   const completed = new Set(
     Object.entries(states).filter(([, s]) => stateAtLeast(s, "quiz_done")).map(([id]) => id),

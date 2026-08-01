@@ -6,6 +6,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { CheckCircle2, XCircle, Eye, PenLine } from "lucide-react"
 import { LucyFace } from "./lucy-face"
 import { LUCY_QUIZ } from "../lib/lucy-voice"
@@ -404,12 +405,15 @@ export function ExerciseItem({
       )}
 
       {wrongAttemptId && (
-        <a
+        // `Link`, not a raw anchor: a bare href hard-navigates, which tears down the
+        // workspace and re-boots the app to reach a route that is already loaded.
+        // (Review, 2026-08-01.)
+        <Link
           href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}`}
           className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
         >
           <LucyFace size="xs" /> Ask Lucy about this
-        </a>
+        </Link>
       )}
     </div>
   )

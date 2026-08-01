@@ -30,7 +30,7 @@
 
 import Image from "next/image"
 
-import { LucyFace } from "./lucy-face"
+import { LucyFace, LUCY_FACE_SIZES } from "./lucy-face"
 
 /** The complete expression vocabulary. Filenames in public/lucy/ match these exactly. */
 export type LucyExpressionName =
@@ -81,7 +81,16 @@ export function LucyExpression({
   const px = typeof size === "number" ? size : LUCY_SIZES[size]
 
   if (px <= VECTOR_MAX) {
-    return <LucyFace size={px} className={className} priority={priority} />
+    // The 20px floor in lucy-face.tsx is a legibility limit, not a preference — below
+    // it her brow points vanish and she reads as a smudge. Enforce it here rather than
+    // trusting every caller to have read that comment. (Review, 2026-08-01.)
+    return (
+      <LucyFace
+        size={Math.max(px, LUCY_FACE_SIZES.xs)}
+        className={className}
+        priority={priority}
+      />
+    )
   }
 
   // The pack is portrait; height is the meaningful dimension, width follows the art.

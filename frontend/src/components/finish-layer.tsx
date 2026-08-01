@@ -26,6 +26,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
 
 import { FocusLayer } from "./ui/focus-layer"
 import { LucyFace } from "./lucy-face"
@@ -75,7 +76,10 @@ export function FinishLayer({
     if (cursor !== null) { walkedRef.current = true; return }
     if (!walkedRef.current && wrong.length > 0) setCursor(0)
   }, [wrong.length, cursor])
-  const reviewing = cursor !== null && wrong.length > 0
+  // Bounded by the CURRENT list, not just by its emptiness: a shrinking list would
+  // otherwise leave the footer offering "next" while the body had already dropped to
+  // the breath — one beat claiming two different things. (Review, 2026-08-01.)
+  const reviewing = cursor !== null && cursor < wrong.length
 
   // The breath (owner ruling): the next step appears only after the moment has
   // landed — and only once there is nothing left to review.
@@ -173,13 +177,17 @@ export function FinishLayer({
             {FINISH.reviewYourAnswer}: {current.prior.answer || "—"}
           </p>
 
-          {/* The 7-step correction that already exists, one tap away. */}
-          <a
+          {/* The 7-step correction that already exists, one tap away. `Link` so the
+              handoff is a navigation, not a page reload of an app they never left;
+              `prefetch={false}` because most learners take the CTA instead, and this
+              overlay should not pull the chat route down speculatively. */}
+          <Link
             href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${current.prior.attempt_id}`}
+            prefetch={false}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary/90 hover:text-primary transition-colors"
           >
             <LucyFace size="xs" /> Ask Lucy about this
-          </a>
+          </Link>
         </div>
       ) : (
         // Nothing left to review: the moment is allowed to just land.
