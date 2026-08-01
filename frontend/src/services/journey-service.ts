@@ -59,6 +59,25 @@ export function isPrimary(action: NextAction | null | undefined, control: Journe
 }
 
 /**
+ * Marks the control that IS the primary act, so D4 stops being a claim and becomes a
+ * measurable property: on any screen, `document.querySelectorAll('[data-journey-primary]')`
+ * must return at most one element.
+ *
+ * This exists because a screenshot proves nothing about the next release. Asserting on
+ * CSS classes would couple the acceptance proof to styling and break on the first
+ * redesign; a marker derived from the SAME boolean that drives the styling cannot drift
+ * from it — pass `isPrimary(...)` straight through and the two can never disagree.
+ *
+ *   const loud = isPrimary(action, "take_quiz")
+ *   <a className={loud ? … : …} {...mark(loud)}>
+ *
+ * It is a test seam, not a feature: it renders no pixels and changes no behaviour.
+ */
+export function mark(on: boolean): Record<string, string> {
+  return on ? { "data-journey-primary": "" } : {}
+}
+
+/**
  * Acts that happen INSIDE the lesson the learner is already on, as opposed to acts that
  * move them somewhere else.
  *

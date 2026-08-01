@@ -40,7 +40,7 @@ import { progressService, Achievement } from "../../../services/progress-service
 import { learnerService, LearnerState } from "../../../services/learner-service"
 import { mentorService } from "../../../services/mentor-service"
 import { continueBecause, JOURNEY_ACTS, LESSON_STATE_LABELS, RESUME, resumeWhere } from "../../../lib/lucy-voice"
-import { isInLesson } from "../../../services/journey-service"
+import { isInLesson, mark } from "../../../services/journey-service"
 import { socialService, LeaderboardEntry } from "../../../services/social-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
@@ -338,6 +338,7 @@ export default function DashboardPage() {
                     a `next_lesson` act points at the one after it. */}
                 <Link
                   href={`/learn/lessons/${lstate.resume.next_action.lesson_id ?? lstate.resume.current_lesson.lesson.id}`}
+                  {...mark(true)}
                   className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors shrink-0"
                 >
                   {JOURNEY_ACTS[lstate.resume.next_action.act]?.cta ?? RESUME.cta}

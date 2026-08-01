@@ -39,7 +39,7 @@ import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../
 import { LucyFace } from "../../../../../components/lucy-face"
 import { ExerciseItem } from "../../../../../components/exercise-item"
 import { MENTOR_LOOP, LESSON_FINISH, CHECKPOINT, JOURNEY_ACTS } from "../../../../../lib/lucy-voice"
-import { isPrimary } from "../../../../../services/journey-service"
+import { isPrimary, mark } from "../../../../../services/journey-service"
 import type { NextAction } from "../../../../../services/journey-service"
 import { CheckpointOverlay } from "../../../../../components/checkpoint-overlay"
 import { progressService, stateAtLeast } from "../../../../../services/progress-service"
@@ -356,6 +356,9 @@ export default function LessonViewerPage() {
   const lessonIndex = siblingChapters.findIndex((c) => c.id === lessonId)
   const lessonNumber = lessonIndex >= 0 ? lessonIndex + 1 : null
   const lessonCompleted = stateAtLeast(lessonState?.state, "quiz_done")
+  // ONE boolean drives both the styling and the acceptance marker, so the two can
+  // never disagree about which control is primary.
+  const nextIsPrimary = isPrimary(lessonState?.next_action, "next_lesson")
 
   if (loading) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
   if (!lesson) return <p className="text-red-400 text-sm">{error || "Lesson not found"}</p>
@@ -598,6 +601,7 @@ export default function LessonViewerPage() {
                 <button
                   onClick={() => progressService.finishReading(lessonId).then(setLessonState).catch(() => {})}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors"
+                  {...mark(true)}
                 >
                   <CheckCircle2 className="w-4 h-4" /> {LESSON_FINISH.cta}
                 </button>
@@ -666,15 +670,15 @@ export default function LessonViewerPage() {
                 {nextChapter && (
                   <button
                     onClick={() => router.push(`/learn/lessons/${nextChapter.id}`)}
+                    {...mark(nextIsPrimary)}
                     className={`group sm:flex-1 min-w-0 text-left sm:text-right px-4 py-3.5 rounded-xl border transition-colors ${
-                      isPrimary(lessonState?.next_action, "next_lesson")
+                      nextIsPrimary
                         ? "border-primary/40 bg-primary/[0.07] hover:bg-primary/15"
                         : "border-[#3a4a40]/30 hover:bg-[#233029]"
                     }`}
                   >
                     <p className={`text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1 sm:flex-row-reverse ${
-                      isPrimary(lessonState?.next_action, "next_lesson")
-                        ? "text-primary" : "text-on-surface-variant/70"
+                      nextIsPrimary ? "text-primary" : "text-on-surface-variant/70"
                     }`}>
                       Next Lesson <span className="transition-transform group-hover:translate-x-0.5">→</span>
                     </p>
@@ -883,6 +887,7 @@ function PracticeCallout({
               // elsewhere the control stays clickable and simply stops shouting.
               <a
                 href={`/practice/${lessonId}`}
+                {...mark(isNext)}
                 className={isNext
                   ? "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-primary-container text-on-primary-container hover:bg-primary transition-all active:scale-[0.99]"
                   : "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-primary/30 text-primary hover:bg-primary/10 transition-colors"}
