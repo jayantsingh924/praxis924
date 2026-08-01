@@ -26,11 +26,26 @@ jobs:
           fetch-depth: 0
 
       - name: OpenCodeReview
+        # ADVISORY, NEVER A GATE (owner ruling at adoption, 2026-07-30). The action
+        # hard-fails its own job when the reviewer exits non-zero — including when
+        # the LLM call fails, which paints every PR red while posting no review at
+        # all (observed 2026-08-01: "all 12 file reviews failed — check your LLM
+        # configuration and API key", 0 tokens, post-comments step skipped).
+        # continue-on-error keeps a broken or unhappy reviewer from ever standing
+        # between a green build and a merge.
+        continue-on-error: true
         uses: alibaba/open-code-review@v1.8.1
         with:
           llm_url: https://api.groq.com/openai/v1
           llm_auth_token: ${{ secrets.GROQ_API_KEY }}
           llm_model: llama-3.3-70b-versatile
           llm_use_anthropic: "false"
+          # MUST be empty for any OpenAI-compatible endpoint. The action defaults
+          # this to {"thinking": {"type": "disabled"}} — an Anthropic-only field —
+          # and Groq rejects it outright: HTTP 400 "property 'thinking' is
+          # unsupported". Every file review then fails before generating a token,
+          # and the tool reports it as "check your LLM configuration and API key",
+          # which sends you hunting a key that was never broken (2026-08-01).
+          llm_extra_body: "{}"
           sticky_summary: "true"
           incremental: "true"

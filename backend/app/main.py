@@ -5,10 +5,19 @@
 import logging
 import os
 
-# Configure application logs
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+# Configure application logs FIRST — before any app import can emit a record.
+# Adds request-id correlation to every line and, when SEQ_URL is set, ships CLEF
+# to Seq. With SEQ_URL unset this is console-only, exactly as it was before.
+from app.core.config import settings
+from app.core.logging_config import configure_logging, shutdown_logging
+
+configure_logging(
+    level=settings.LOG_LEVEL,
+    log_format=settings.LOG_FORMAT,
+    seq_url=settings.SEQ_URL,
+    seq_api_key=settings.SEQ_API_KEY,
+    seq_level=settings.SEQ_LOG_LEVEL,
+    environment=settings.ENV,
 )
 logger = logging.getLogger("Praxis924")
 
@@ -16,8 +25,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
+from app.core.middleware import RequestContextMiddleware
 from app.api.v1 import api_router
 
 from contextlib import asynccontextmanager
@@ -63,6 +72,10 @@ import app.services.streak_reminder_workflow  # noqa: F401 - registers the daily
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if settings.SEQ_URL:
+        logger.info(
+            "Structured logging -> Seq at %s (level=%s)", settings.SEQ_URL, settings.SEQ_LOG_LEVEL
+        )
     # Enable the pgvector extension (needed for embedding columns), then create tables.
     try:
         with engine.connect() as conn:
@@ -171,6 +184,9 @@ async def lifespan(app: FastAPI):
         DBOS.destroy()
     except Exception as exc:  # pragma: no cover
         logger.warning("DBOS shutdown skipped: %s", exc)
+    # Last: drain the Seq queue so a clean shutdown doesn't discard the final
+    # events — which are exactly the ones explaining why we shut down.
+    shutdown_logging()
 
 # Interactive docs and the OpenAPI schema are off in production (config forces
 # ENABLE_API_DOCS=False there). The schema enumerates every admin route and its
@@ -200,6 +216,11 @@ if settings.BACKEND_CORS_ORIGINS:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+# Added AFTER CORS, which makes it the OUTERMOST middleware (Starlette builds the
+# stack in reverse) — so every request, including CORS preflights and anything
+# that fails inside CORS, gets a request id and an access log line.
+app.add_middleware(RequestContextMiddleware)
 
 # Register handlers
 register_exception_handlers(app)

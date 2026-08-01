@@ -294,7 +294,7 @@ Dependencies:
 > across every feature. Nothing here is a "feature" — it is what makes the product safe to run.
 
 ### 🔴 Critical — **beta-blocking**
-- [ ] **Production observability / alerting** — none today. Failures in generation, Redis, DB, or frontend go unnoticed. Add request IDs, structured logs, metrics, alerts. *(project-status §5 Critical; CloudWatch groundwork in [`ops/cloudwatch-monitoring.md`](ops/cloudwatch-monitoring.md))*
+- [~] **Production observability / alerting** — request IDs + structured logs + a Seq sink shipped 2026-07-29 and are dev-verified, but **Seq is not enabled in production** (needs a retention policy first — the DB shares the root volume) and there is still **no metrics or alerting**, so a failure is stored, not surfaced. Remaining: enable in prod, error tracking, metrics, alerts. *(project-status §5 Critical; [`ops/seq-structured-logging.md`](ops/seq-structured-logging.md); CloudWatch groundwork in [`ops/cloudwatch-monitoring.md`](ops/cloudwatch-monitoring.md))*
 - [ ] **Verified backup + restore drill** — backup scripts exist but **nothing runs them**, and there is **no separate data volume** (DB is on the single root volume; losing the instance = losing the DB). Schedule backups and *prove* a restore. *(CLAUDE.md "Don't nuke prod"; [`ops/ec2-server-inventory.md`](ops/ec2-server-inventory.md) §10)*
 - [ ] **Secret hygiene** — untracked `backend/private_key.pem` / `public_key.pem` present. Confirm purpose, remove/ignore/rotate. *(project-status §5 Critical)*
 
@@ -359,7 +359,7 @@ Shipped together in one window; unit-tested by `backend/app/tests/test_auth_hard
 | 5.9 | Rate limiting | 🟡 | **Edge limit exists** (nginx 20r/s); no per-user/app-level or LLM-cost limits |
 | 5.10 | Caching & CDN | 🟡 | Redis LLM cache + Next static; **no CDN, no HTTP cache layer** |
 | 5.11 | Load balancing & scaling | 🔴 | Single container, no LB, no autoscaling, generation concurrency = 1 |
-| 5.12 | Error tracking & logs | 🔴 | **No Sentry/APM/metrics**; logs are container stdout only |
+| 5.12 | Error tracking & logs | 🟡 | Structured logs + request IDs + **Seq sink shipped** (dev only); **still no Sentry/APM/metrics/alerting** |
 | 5.13 | Availability & recovery | 🔴 | **No scheduled backups, no restore drill, no DR plan** — highest risk row |
 | 5.14 | Testing & quality gates | 🟡 | 50 backend test modules + drift check; frontend barely covered |
 | 5.15 | Cost & quota control | 🟡 | Provider failover + caching; **no spend cap or per-admin budget** |
@@ -449,12 +449,20 @@ The Redis pub/sub WS backplane *is* multi-worker-ready — the infrastructure to
 - [ ] Load-balanced multi-instance path (**ECS Fargate + ALB** — the recommended shape, not Lambda) or an explicit "single box is fine for beta" decision, recorded
 - [ ] Move generation off the request path onto scalable workers if beta load warrants it
 
-### 5.12 Error tracking & logs · 🔴
-**Nothing is installed** — no Sentry, no OpenTelemetry, no Prometheus, no structured logging
-(verified: zero references in the codebase). Logs are container stdout via the `json-file` driver;
-CloudWatch groundwork is documented but the agent config is the only artifact.
-- [ ] Backend error tracking + structured logs with request IDs *(§4 Critical)*
-- [ ] Frontend error tracking (pairs with the missing error boundaries in 5.1)
+### 5.12 Error tracking & logs · 🟡  *(Last reconciled: 2026-07-29)*
+**Structured logging landed 2026-07-29** ([`ops/seq-structured-logging.md`](ops/seq-structured-logging.md)):
+every log line now carries a `RequestId` (and `UserId` once authenticated), each request emits one
+access line with status/duration/client-IP, and setting `SEQ_URL` ships CLEF to a **Seq** server
+(`core/logging_config.py` + `core/middleware.py`, 36 tests). Verified end-to-end against a live Seq.
+Serilog itself is not applicable — it is .NET-only; Seq is the language-agnostic half of that pair.
+Still missing: **error tracking, metrics and alerting**. Seq stores and queries logs; it pages nobody.
+- [x] Backend structured logs with request IDs *(§4 Critical)* — shipped 2026-07-29
+- [ ] **Enable Seq in production** — gated on a retention policy + admin password first; prod's
+      Postgres shares the single 50 GiB root volume, so an unbounded log store competes with the DB
+      (procedure + preconditions in [`ops/seq-structured-logging.md`](ops/seq-structured-logging.md) §5)
+- [ ] Backend **error tracking** (Sentry/APM) — distinct from logs; nothing aggregates or alerts today
+- [ ] Frontend error tracking (pairs with the missing error boundaries in 5.1) — browser errors do
+      not reach Seq; needs a proxy route so the ingestion key never reaches the client
 - [ ] Metrics + alerting so a beta-time failure is *seen*, not discovered by a user
 - [ ] Silence the DBOS conductor ERROR spam that buries real errors *(§4 High)*
 

@@ -48,6 +48,24 @@ class Settings(BaseSettings):
     # validator below — the schema maps every admin route for an attacker.
     ENABLE_API_DOCS: bool = True
 
+    # ── Observability: structured logging + Seq (core/logging_config.py) ──────
+    # Structured logs with request ids are ALWAYS on; SEQ_URL only adds a second
+    # sink. Unset (the default) = console-only, i.e. exactly the previous
+    # behaviour, so this can never break an environment that hasn't opted in —
+    # the same dev-fallback pattern as SMTP/VAPID/the LLM providers.
+    LOG_LEVEL: str = "INFO"
+    # "console" (human-readable, for `docker compose logs -f backend`) or "json"
+    # (CLEF on stdout, for a platform collector that scrapes the container).
+    LOG_FORMAT: str = "console"
+    # Seq ingestion base URL, e.g. http://seq:5341 in compose, or a remote Seq.
+    # ⚠️ Seq writes events to DISK and prod's Postgres shares the single 50 GiB
+    # root volume (CLAUDE.md), so a retention policy is REQUIRED before pointing
+    # production at a Seq — see docs/ops/seq-structured-logging.md.
+    SEQ_URL: str = ""
+    SEQ_API_KEY: str = ""
+    # Ship at a higher level than the console when logs get noisy or disk is
+    # tight — e.g. SEQ_LOG_LEVEL=WARNING keeps INFO in stdout only.
+    SEQ_LOG_LEVEL: str = "INFO"
 
     # Databases
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgrespassword123@db:5432/praxis924"
