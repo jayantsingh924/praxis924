@@ -152,13 +152,28 @@ export function ExerciseItem({
     setRestoredOutcome(null)
   }
 
+  const isTyped = ex.exercise_type === "fill_blank" || ex.exercise_type === "calculation"
+
   const isCorrect = (val: string) => {
     const answer = (ex.answer || "").trim()
     if (!answer) return false
     if (val.trim().toLowerCase() === answer.toLowerCase()) return true
-    // Numeric tolerance so a correct-but-rounded calculation still counts
-    // (e.g. learner types 0.97, the stored answer is 0.9746). Word answers
-    // (fill-in-the-blank) parse to NaN here and fall back to the exact match above.
+
+    // NUMERIC TOLERANCE IS FOR TYPED ANSWERS ONLY — never for MCQ.
+    //
+    // It exists so a correct-but-rounded calculation still counts (learner types 0.97,
+    // the stored answer is 0.9746). Applied to multiple choice it was a grading bug, not
+    // a leniency: an MCQ's options are AUTHORED to be distinct, so any two that fall
+    // within 1% of each other are distinct on purpose. With the answer `5.0`, the options
+    // `5` and `5.00` both parsed to 5 and were marked correct alongside it — three green
+    // ticks on one question. Worse, the picked option's verdict is what gets recorded
+    // (the server stores the client's `is_correct` verbatim), so picking `5` for
+    // `float(5)` was written into the learner's evidence as a correct answer.
+    //
+    // The lessons where this fires are precisely the ones about int vs float, where
+    // `5 != 5.0` IS the question. Leniency there teaches the opposite of the lesson.
+    if (!isTyped) return false
+
     const parseNum = (s: string) => parseFloat(s.replace(/[^0-9.eE+-]/g, ""))
     const na = parseNum(val)
     const nb = parseNum(answer)
@@ -168,8 +183,6 @@ export function ExerciseItem({
     }
     return false
   }
-
-  const isTyped = ex.exercise_type === "fill_blank" || ex.exercise_type === "calculation"
   const canSubmit = !revealed && typed.trim().length > 0
 
   /** Commit the typed answer: grade it, record the attempt, reveal the outcome. */
