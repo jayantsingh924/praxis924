@@ -7,6 +7,7 @@
  * computing any of these is a defect).
  */
 import { apiClient } from "./api-client"
+import type { NextAction } from "./journey-service"
 
 export interface HierarchyNode {
   slug: string
@@ -22,13 +23,19 @@ export interface AncestryRef {
   path: HierarchyNode | null
   lesson: LessonRef
 }
+/** @deprecated LEGACY since 2026-08-02 (Journey Authority, A1). `next_action.reason_code`
+ *  is the single reason vocabulary; this key stays only because the ADR 0021 payload is
+ *  frozen additive-only. No new surface may read it. */
 export type ResumeReason = "continue_lesson" | "next_in_path" | "next_path" | "review_due" | "track_start" | "all_caught_up"
 export interface ResumeState {
   last_opened: AncestryRef | null
   last_completed: AncestryRef | null
   current_lesson: AncestryRef | null
   last_activity: string | null
+  /** @deprecated see ResumeReason — read `next_action` instead. */
   resume_reason: ResumeReason
+  /** The Journey Authority's GLOBAL act: the one thing to do next, anywhere. */
+  next_action: NextAction
 }
 export interface ProgressScope {
   scope: "path" | "framework" | "technology" | "platform"
