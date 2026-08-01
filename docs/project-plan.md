@@ -680,7 +680,7 @@ existing surfaces only (D6 — UI freeze holds).
   — read first when resuming. Slice 1–2 work lives on branch `feat/observation-engine-slice2`
   (module-wise commits, local, unpushed).
 
-### 6.4 Learner Journey arc — audit COMPLETE, awaiting owner review · Last reconciled 2026-07-31
+### 6.4 Learner Journey arc — Foundation SHIPPED to prod; walkthrough found a missing next-step authority · Last reconciled 2026-08-01
 
 Owner ruling: Dashboard V1 is feature-complete, but **UX freeze only after an end-to-end
 learner walkthrough satisfies** — and the next sprint is journey, not features.
@@ -802,13 +802,40 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       neutral continuation. Each rung has its own register, and the card answers three
       questions: where did we stop · why is this next · continue. Recording:
       [`demos/phase-2e-2026-08-01/`](demos/phase-2e-2026-08-01/).
-      **Next and last: the Product Freeze walkthrough** — one end-to-end learner pass
-      (onboarding → dashboard → lesson → checkpoint → finish reading → quiz → review →
-      practice → dashboard → next lesson). Any awkward pause, duplicate, dead end or
-      confusion gets fixed; **no new features**. Only then is the Learning Journey
-      Foundation complete.
-  - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
+    - [x] **PRODUCT FREEZE WALKTHROUGH RUN 2026-08-01 (owner).** Foundation shipped to
+      production first (PR #41 → prod, endpoints verified live). The walkthrough found
+      **8 real journey issues** and the owner's ruling was **audit before any fix**:
+      [`plans/journey-consistency-audit-2026-08-01.md`](plans/journey-consistency-audit-2026-08-01.md).
+      **Root cause (verified in source, not inferred):** there are **two models of "where
+      the learner is" at two granularities and nothing composes them** — `learner_state.resume`
+      (ADR 0021) answers *which lesson* via a single bit (`id not in completed`), while the
+      ladder answers *which rung inside a lesson*; the ladder was added second and **nothing
+      taught Resume it exists**. So no component can answer *"what do I do now?"*, and six
+      screens each invent an answer. 4 of 8 findings collapse into that one cause
+      (quiz skippable · practice undiscoverable · quiz footer offers Back/Next but not
+      Review/Practice · dashboard says "Continue Reading" after reading is done — the last
+      one would be wrong **even with a perfectly fresh fetch**, because Resume has no word
+      for "quiz pending"). Two more causes: **no invalidation after an act**
+      (`coreReload` is declared and depended on but `setCoreReload` is **never called** —
+      a refresh hook nothing triggers; the browser-cache contribution is ⚠️ unverified and
+      must be probed, not reasoned), and **two standalone cheap bugs** (onboarding "Skip"
+      and its primary CTA call the *identical* handler — a control that lies; profile never
+      reads back the onboarding answers). **Blocking decision for the owner: is the journey
+      GUIDED (sequence enforced) or ADVISORY (recommended)?** — it changes the shape of the
+      next-step authority, and roadmap gating (finding 6) is a fork, not a defect.
+      **Foundation is NOT closed**; the fix order is proposed in the audit and no code has
+      been written.
+  - [ ] **Step 2F — Journey Consistency** (NEW, from the 2026-08-01 walkthrough; supersedes
+    the old Step 3/4 framing because both were symptoms of the same missing authority).
+    Proposed order in the audit: **0)** owner ruling guided-vs-advisory → **1)** the two
+    standalone fixes (onboarding skip, profile summary) → **2)** ONE next-step authority
+    consumed by all six deciders (deletes the ternaries and the static Next card) →
+    **3)** invalidation after an act (browser-probe first) → **4)** Dashboard IA →
+    **5)** roadmap behaviour per the step-0 ruling.
+  - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6) —
+    **absorbed into 2F step 2**: the dead ends ARE the missing authority.
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
+    — the register is still needed, but discoverability is 2F step 2, not copy.
   - [ ] **Step 5 — Dashboard IA cleanup** (Today+Continue / Lucy / Progress / rest) —
     **first job after the Foundation closes:** the audit's H2 competing voices, which the
     2E work made concrete (the host greeting can contradict the Continue card's context).

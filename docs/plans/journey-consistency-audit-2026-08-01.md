@@ -1,0 +1,137 @@
+# Journey Consistency Audit — 2026-08-01
+
+**Source:** the owner's Product Freeze walkthrough of the Learning Journey Foundation, run
+against production after PR #41 shipped.
+**Status:** audit only. **No code was changed.** Fix order proposed at the end, awaiting a
+ruling.
+**Method:** every reported symptom was traced to the line that produces it. Where a cause
+could not be confirmed from source alone, it is marked ⚠️ *unverified* rather than guessed.
+
+---
+
+## 0. The one-sentence finding
+
+The owner's read — *"the engine assumes a coherent journey, the UI does not enforce it"* —
+is confirmed, and the mechanism is sharper than that:
+
+> **There are two models of "where the learner is", at two different granularities, and
+> nothing composes them.**
+>
+> - `learner_state.resume` (ADR 0021) answers **which lesson** — its whole decision is
+>   `lesson.id not in completed`, one bit per lesson.
+> - `lesson_state_service.derive()` (Completion State Machine, 2026-07-31) answers **which
+>   rung inside a lesson** — `unread → reading → quiz_done → reviewed → practiced → mastered`.
+>
+> The ladder was added second. **Nothing taught Resume it exists.** So no component in the
+> product can answer the only question a guided journey has to answer: *what do I do now?*
+> Every screen invents its own answer, and they disagree.
+
+Six of the eight findings are downstream of that. Two are not, and are cheaper.
+
+---
+
+## 1. Findings by journey stage, with the line that causes each
+
+| # | Stage | Symptom (owner) | Mechanism (verified) | Class |
+|---|---|---|---|---|
+| 1 | Lesson → Next | Finish Reading leads to Next Lesson; quiz skippable | `learn/lessons/[lessonId]/page.tsx` renders Prev/Next as *"the primary action of the whole page bottom — a real CTA card"* **unconditionally**. `lessonState` is used to hide the finish-reading button, never to rank what comes next | **Architecture** (no next-step authority) |
+| 5 | Lesson → Practice | Practice reads as a side feature | Same page, same cause: `PracticeCallout` is one block among several, sitting *above* the visually primary Next Lesson card | **Architecture** — same defect as #1 |
+| 4 | Checkpoint → Review | Quiz footer offers "Back to Lesson / Next Lesson"; Practice missing | `practice/[lessonId]/page.tsx:1059-1064` — a local ternary: challenge → next lesson → back to lesson. It has no branch for review or practice, and never consults the ladder | **Architecture** — same defect as #1 |
+| 2a | Dashboard | Says "Continue Reading" after the lesson was read | `learner_state.py:129-131` — `if last.id not in completed → "continue_lesson"`. Reading-finished does **not** set `completed` on a lesson that has a quiz, so Resume is *correct that the lesson is unfinished* but has no vocabulary for *"the quiz is what's pending"*. **This would still be wrong with a perfectly fresh fetch** | **Architecture** (vocabulary) |
+| 2b | Dashboard | Mentor Notes stale | `dashboard/page.tsx:157` declares `coreReload`, `:190` depends on it — **`setCoreReload` is never called anywhere in the codebase.** The dashboard has a refresh mechanism that nothing triggers; data is fetched once per mount and never invalidated by an act elsewhere | **Architecture** (dead invalidation hook) |
+| 3 | Onboarding | "Skip" advances to the next onboarding screen | `onboarding/page.tsx:170-176` — the primary CTA and the "skip" button call the **identical handler**, `setMetLucy(true)`. The control is labelled skip and wired as continue | **UX bug** (a control that lies) |
+| 6 | Roadmap | Learner can jump to lesson 7, 9, 14 | `roadmap/page.tsx:143` — `router.push('/learn/lessons/{id}')` with no gate. Nothing is broken; nothing was ever built to gate it | **Product decision needed**, not a bug |
+| 7 | Profile | Onboarding answers not shown anywhere | The answers are collected and stored; no surface reads them back | **UX/IA gap** (missing surface) |
+| 8 | Dashboard | 5–6 competing voices, no "what first?" | Already tracked as the Dashboard IA phase; this walkthrough is corroborating evidence, not a new finding | **UX/IA**, already scheduled |
+
+---
+
+## 2. Root-cause grouping — solve causes, not screens
+
+### Cause A — **No next-step authority** (findings 1, 4, 5, and 2a)
+
+Today there are **six independent deciders** of "what next", and they split into two camps:
+
+*Camp 1 — reads the server Resume:* dashboard, `/learn`, roadmap.
+*Camp 2 — invents its own:* the lesson viewer (static Prev/Next card), the practice
+workspace (local ternary), `LucyLessonOutro` (its own logic).
+
+Neither camp can express the ladder. Resume's six reasons are `track_start`,
+`continue_lesson`, `next_in_path`, `next_path`, `review_due`, `all_caught_up` — **not one of
+them is quiz, review, or practice.** The ladder exists only inside a lesson and only as a
+*description*.
+
+**This is one fix, not four.** A single authority — server-side, derived, with a vocabulary
+that spans both granularities — replaces the ternaries and the static card. Patch the four
+screens separately and they will drift apart again by the next feature.
+
+*Naming the trap:* the state machine was specified as "derived, never stored" and the
+surfaces were told to *render* `state`. That contract was fully honoured — every surface
+does read it. It was never asked to *rank actions*, so nobody built that, and the gap was
+invisible until a human walked the journey end to end. The Foundation is not failing here;
+its scope stopped one step short of the journey.
+
+### Cause B — **No invalidation after an act** (finding 2b)
+
+An act on one surface (finish reading, answer, review) changes facts every other surface
+displays, and nothing tells them. `coreReload` is the vestige of an intent that was never
+wired. Independent of Cause A: even a perfect next-step authority would be read once and
+then go stale.
+
+⚠️ *Unverified:* how much of the observed staleness is this versus Next's client Router
+Cache serving a cached payload on back-navigation. Both are plausible and the fixes differ.
+**Reproduce in a browser before choosing a fix** — this codebase has a standing rule that
+browser-behaviour bugs are probed, not reasoned about.
+
+### Cause C — **Standalone, cheap, unrelated to A and B** (findings 3, 7)
+
+- Onboarding skip: two buttons, one handler. A wiring bug with a one-line fix.
+- Profile summary: a surface that was never built.
+
+Neither is a symptom of anything else. They should not wait for the architectural work.
+
+### Cause D — **Awaiting a product ruling** (findings 6, 8)
+
+- **Roadmap gating** is a genuine fork, not a defect: *is the journey guided (sequence
+  enforced) or advisory (sequence recommended)?* Everything else in the ladder assumes
+  advisory — nothing blocks reading lesson 9 today. Gating the roadmap while every other
+  path stays open would be inconsistent in a new way. **This needs the owner's ruling
+  before any design.**
+- **Dashboard IA** is already the next planned phase; the walkthrough corroborates it.
+
+---
+
+## 3. Proposed fix order
+
+Ordered so that each step makes the next one smaller, and so nothing is patched twice.
+
+| # | Work | Why here | Class |
+|---|---|---|---|
+| **0** | **Owner ruling: guided or advisory?** (Cause D) | It changes the shape of the authority built in step 2. Building step 2 first and then ruling means rebuilding it | Decision |
+| **1** | **Cause C — the two standalone fixes** (onboarding skip → dashboard; profile summary) | Independent of everything, small, and they remove real trust damage now. Doing them first also keeps the walkthrough's momentum honest: not every finding needs an architecture | Small |
+| **2** | **Cause A — one next-step authority** | The big one. Extend the derivation so a single call answers *"what is this learner's next act, and where"* across both granularities, then have all six deciders consume it. Delete the ternaries and the static Next card | Architecture |
+| **3** | **Cause B — invalidation after an act** | Only meaningful once step 2 exists (otherwise there is nothing correct to refresh into). Reproduce in a browser first | Architecture |
+| **4** | **Dashboard IA** (already-planned phase) | With one authority and fresh data, the "what first?" question becomes answerable rather than a layout exercise | UX/IA |
+| **5** | **Roadmap behaviour**, per the step-0 ruling | Last, because it is the surface most likely to change shape once the authority exists | UX/IA |
+
+**Not in this list, deliberately:** no new features. The Foundation rules still stand —
+this is journey work only.
+
+---
+
+## 4. What this audit does not claim
+
+- It does not claim the Foundation failed. Every surface consumes `/lessons/{id}/state` as
+  specified; the state machine derives correctly; the acts persist. The gap is that
+  **"what state am I in" was built and "what do I do next" was not** — and only a human
+  walking the whole journey could surface that.
+- It does not verify the dashboard staleness mechanism (see Cause B ⚠️).
+- It does not propose a design for the next-step authority. That is the next document, and
+  it should not be written before the step-0 ruling.
+
+---
+
+*Related: [`completion-state-machine-contract.md`](completion-state-machine-contract.md),
+[`learner-journey-audit-2026-07-31.md`](learner-journey-audit-2026-07-31.md),
+[`emotional-journey-audit-2026-07-31.md`](emotional-journey-audit-2026-07-31.md), ADR 0021
+(Resume), ADR 0024 (Observation Engine).*
