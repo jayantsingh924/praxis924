@@ -25,7 +25,7 @@ import { useEffect, useState } from "react"
 import { useLucyStore, type AttentionIntent } from "../store/use-lucy-store"
 import { useUIStore } from "../store/use-ui-store"
 import { motionFor } from "../lib/lucy-motion"
-import { LucyHead, LUCY_COAT, LUCY_COAT_EDGE, LUCY_TAN, LUCY_EYE } from "./lucy-mark"
+import { LucyFace } from "./lucy-face"
 import type { BodyState } from "../lib/lucy-state"
 
 /** Where Lucy's gaze points. Orientation is a CLAIM about what she is attending to
@@ -69,9 +69,12 @@ export function LucyBody() {
 
   return (
     <div
-      // SP-1: one consistent peripheral location. SP-5: never over the work — bottom-LEFT
-      // deliberately, because the bottom-right corner is where every composer's send
-      // button, the messaging dock and the Ask-Lucy launcher already live.
+      // SP-1: one consistent peripheral location. SP-5: never over the work — she sits in
+      // the RESERVED LANE, positioned by `.lucy-anchor` in globals.css (centred on phones,
+      // right-hand lane from 768px). The lane is padding the shell actually gives up, which
+      // is why this can be a fixed element without occluding anything. Collision with the
+      // composer / messaging dock / Ask-Lucy launcher is handled by those elements offsetting
+      // themselves by `--lucy-lane`, not by moving her.
       // SP-3: never adjacent to progress/score surfaces — a mentor beside the scoreboard
       // is received as the scorekeeper (P5), regardless of intent.
       className="lucy-anchor fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-8 z-40 select-none"
@@ -150,11 +153,13 @@ function LucyFigure({ body, intent }: { body: BodyState; intent: AttentionIntent
   const gaze: Gaze = alt ?? m.gaze
   const tilt = m.tilt
 
-  // Pupils track gaze. This is the cheapest true signal in the register: it says
-  // what she is attending to, and A12 says that claim is being read whether or not
-  // it was designed.
-  const pupilX = gaze === "work" ? 2.6 : gaze === "learner" ? -2.2 : 0
-  const pupilY = gaze === "work" ? 1.8 : 0
+  // Gaze used to move drawn pupils. The figure is now her actual face (owner ruling
+  // 2026-08-01 — one character everywhere), and a raster has no pupils to move, so the
+  // claim moves DOWN a channel rather than being dropped: she shifts bodily toward what
+  // she is attending to. Orientation was already the register's primary vocabulary
+  // (A-1, §6.3), so this is the same claim carried by a coarser signal, not a new one.
+  // She sits in the right-hand lane, so "the work" is to her left.
+  const gazeShift = gaze === "work" ? -3 : gaze === "learner" ? 2 : 0
 
   // Posture: settled-low (guarding) through upright-alert (preparing/referring).
   // Static, so it survives reduced motion intact and keeps carrying its claim (V-3).
@@ -163,85 +168,56 @@ function LucyFigure({ body, intent }: { body: BodyState; intent: AttentionIntent
   // figure — invisible. Posture now moves the head AND reshapes the body (a settled dog
   // is lower and wider; an alert one is taller and narrower), which is a silhouette
   // change rather than a nudge, and silhouette is what survives peripheral vision.
-  const lift = (1 - m.posture) * 9
-  const bodyRy = 11 - m.posture * 2.5
-  const bodyRx = 17 + (1 - m.posture) * 2
+  // Posture on a raster is a silhouette change, same as before: settled sits lower and
+  // reads a touch wider, alert sits higher and narrower. Kept small — this amplifies a
+  // state, it never becomes a performance.
+  const lift = (1 - m.posture) * 6
+  const scaleY = 0.97 + m.posture * 0.05
+  const scaleX = 1.03 - m.posture * 0.04
 
   return (
-    <svg
-      width="72"
-      height="72"
-      viewBox="0 0 64 64"
+    // Breathing lives on the OUTER element and posture/orientation on the inner one, so
+    // the two never fight over `transform` — the same split the SVG used between the
+    // root node and the head group.
+    <div
       role="img"
       aria-label={`Lucy — ${m.reads}`}
-      className={`overflow-visible ${alive && m.breatheMs > 0 ? "lucy-breathe" : "opacity-40"}`}
+      className={`relative w-[72px] h-[72px] ${
+        alive && m.breatheMs > 0 ? "lucy-breathe" : "opacity-40"
+      }`}
       style={{ ["--lucy-breathe-ms" as string]: `${m.breatheMs}ms` }}
     >
-      {/* Settled body, in the reference's coat colours. Posture reshapes it: a settled
-          dog is lower and wider, an alert one taller and narrower — a silhouette change,
-          which is what survives peripheral vision (the first readability pass failed
-          because the whole range was 3.5px). */}
-      <ellipse
-        cx="32"
-        cy={47 - bodyRy * 0.1}
-        rx={bodyRx}
-        ry={bodyRy}
-        fill={LUCY_COAT}
-        stroke={LUCY_COAT_EDGE}
-        strokeWidth="1.5"
-        style={{ transition: "all 520ms ease-out" }}
-      />
-
-      {/* Tan chest patch — the reference's tan points carried onto the body. */}
-      <ellipse cx="32" cy={49 - bodyRy * 0.1} rx="5" ry={bodyRy * 0.45} fill={LUCY_TAN} opacity="0.75" />
-
-      {/* Tail — present, still. Never an emotional channel. */}
-      <path
-        d="M48 44 C 55 42, 57 36, 54 32"
-        fill="none"
-        stroke={LUCY_COAT_EDGE}
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-
-      <g
+      <div
+        className="w-full h-full"
         style={{
-          transform: `translate(${m.turn}px, ${lift}px) rotate(${tilt}deg)`,
-          transformOrigin: "32px 30px",
+          transform: `translate(${m.turn + gazeShift}px, ${lift}px) rotate(${tilt}deg) scale(${scaleX}, ${scaleY})`,
+          transformOrigin: "50% 85%",
           transition: "transform 520ms ease-out",
         }}
       >
-        {/* One character: the head geometry is shared with the inline mark so the two
-            representations can never drift (UX Experience Pass, Move 1). */}
-        <LucyHead />
-
-        {/* Pupils track gaze — the cheapest true signal in the register. Drawn over the
-            shared head so gaze stays live while the geometry stays single-sourced. */}
-        <circle
-          cx={25.5 + pupilX}
-          cy={27.5 + pupilY}
-          r="1.5"
-          fill={LUCY_EYE}
-          style={{ transition: "cx 380ms ease-out, cy 380ms ease-out" }}
-        />
-        <circle
-          cx={38.5 + pupilX}
-          cy={27.5 + pupilY}
-          r="1.5"
-          fill={LUCY_EYE}
-          style={{ transition: "cx 380ms ease-out, cy 380ms ease-out" }}
-        />
-      </g>
+        {/* ONE CHARACTER. This was a separate geometric drawing of her; the corner was
+            the last place in the product still showing a second Lucy. It is the same
+            asset every other surface uses. */}
+        <LucyFace size={72} />
+      </div>
 
       {/* `thinking` asserts real computation (A4) — the store refuses the state when
           none is running, so this mark only ever appears over genuine work. It is a
           process indicator, never a stall dressed up as deliberation (C7). */}
       {body === "thinking" && (
-        <g className="lucy-think">
-          <circle cx="52" cy="14" r="2" fill="#5eead4" opacity="0.5" />
-          <circle cx="57" cy="9" r="1.4" fill="#5eead4" opacity="0.35" />
-        </g>
+        <svg
+          width="72"
+          height="72"
+          viewBox="0 0 64 64"
+          aria-hidden
+          className="absolute inset-0 pointer-events-none overflow-visible"
+        >
+          <g className="lucy-think">
+            <circle cx="52" cy="14" r="2" fill="#5eead4" opacity="0.5" />
+            <circle cx="57" cy="9" r="1.4" fill="#5eead4" opacity="0.35" />
+          </g>
+        </svg>
       )}
-    </svg>
+    </div>
   )
 }
