@@ -11,7 +11,7 @@ from app.models.content import (
 from app.models.progress import ExerciseAttempt, LessonProgress
 from app.models.activity import LessonTimeSpent
 from app.models.user import User, UserRole, ExperienceLevel
-from app.services import learner_state
+from app.services import journey_authority, learner_state
 
 NOW = datetime.now(timezone.utc)
 
@@ -148,9 +148,17 @@ def test_state_contract_is_frozen(db_session):
     s = learner_state.state(db_session, user)
     assert set(s) == {"version", "track", "resume", "progress", "xp", "streak",
                       "accuracy_pct", "unlocks", "recommendations", "generated_at"}
+    # `next_action` added 2026-08-02 (Journey Authority, D7) — an ADDITIVE change, which
+    # is what this contract permits. `resume_reason` stays for compatibility but is
+    # LEGACY (A1): `next_action.reason_code` is the single reason vocabulary, and no new
+    # surface may read the old key.
     assert set(s["resume"]) == {"last_opened", "last_completed", "current_lesson",
-                                "last_activity", "resume_reason"}
+                                "last_activity", "resume_reason", "next_action"}
     assert s["resume"]["resume_reason"] in learner_state.RESUME_REASONS
+    assert set(s["resume"]["next_action"]) == {"act", "lesson_id", "reason_code", "certainty"}
+    assert s["resume"]["next_action"]["act"] in journey_authority.ACTS
+    assert s["resume"]["next_action"]["reason_code"] in journey_authority.REASON_CODES
+    assert s["resume"]["next_action"]["certainty"] in journey_authority.CERTAINTIES
     assert {sc["scope"] for sc in s["progress"]} >= {"path", "platform"}
     assert set(s["xp"]) == {"xp", "level", "title", "next_level_at", "in_level", "level_pct", "formula_version"}
     assert s["version"] == 1

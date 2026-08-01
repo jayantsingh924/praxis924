@@ -71,6 +71,23 @@ class LessonAttemptsOut(BaseModel):
     attempts: list[ExerciseAttemptOut]
 
 
+class NextActionOut(BaseModel):
+    """Journey Authority (contract 2026-08-02) — the ONE thing to do next, and where.
+
+    `reason_code` is a CODE, never a sentence (A1): the Authority says what and why-as-a-
+    code, the Observation Engine renders the human line. Two why-generators would
+    contradict each other, which is the audit this came from, in miniature.
+
+    `certainty` is RULE certainty, deliberately NOT named `confidence` (A2): the sibling
+    field `confidence` on LessonStateOut already means mastery-evidence strength, and two
+    fields named `confidence` on payloads one screen consumes is exactly how this project
+    ended up with five words for one state."""
+    act: str
+    lesson_id: Optional[UUID] = None
+    reason_code: str
+    certainty: str
+
+
 class LessonStateOut(BaseModel):
     """The canonical Completion State Machine payload (contract 2026-07-31).
     `state` is the owner's ladder; `confidence` is engine confidence, present only
@@ -83,6 +100,10 @@ class LessonStateOut(BaseModel):
     # default_factory, not `= {}`: Pydantic v2 does copy mutable defaults, but a
     # bare mutable literal is the kind of thing that only stays safe by accident.
     facts: dict = Field(default_factory=dict)
+    # Journey Authority, D7: carried on the payload every surface ALREADY fetches, so
+    # the scoped answer costs zero new round trips. Optional so the bulk read can skip
+    # it without inventing a null-shaped act.
+    next_action: Optional[NextActionOut] = None
 
 
 class ReviewRequest(BaseModel):
