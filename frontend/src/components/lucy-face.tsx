@@ -7,13 +7,13 @@
  * avatar in chat — the learner should recognise her by the same face. Every one of those
  * surfaces consumes this component, so a future mascot change is one file and one asset.
  *
- * This replaces the hand-drawn vector mark (components/lucy-mark.tsx) at icon size. The
+ * This replaced the hand-drawn vector mark (the deleted components/lucy-mark.tsx). That
  * mark was a second, lower-fidelity drawing of the same character, and having two meant
  * they disagreed: the illustrated Lucy in the hero and a flat geometric dog in the same
  * screen's buttons read as two mascots, which is the exact duplicate-representation failure
- * the mark itself was introduced to fix. The mark's geometry survives — lucy-body.tsx still
- * uses `LucyHead` for the animated body register, which needs live posture and gaze and so
- * cannot be a static image.
+ * the mark itself was introduced to fix. The corner body register (lucy-body.tsx) was the
+ * last holdout and now consumes this too, so there is exactly ONE drawing of Lucy left in
+ * the product — this asset, at every size.
  *
  * WHAT THIS IS NOT:
  *   - not the chat launcher. That button means "open a conversation", not "Lucy", so it
