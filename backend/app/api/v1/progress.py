@@ -26,7 +26,7 @@ def _require_lesson(db: Session, lesson_id: UUID) -> None:
 from app.schemas.progress import (
     LessonProgressOut, CompleteRequest, AttemptRequest, ProgressSummaryOut,
     ReviewItemOut, ReviewRequest, ReviewResultOut, LessonStateOut,
-    LessonAttemptsOut, ExerciseAttemptOut,
+    LessonAttemptsOut, ExerciseAttemptOut, NextActionOut,
 )
 
 router = APIRouter()
@@ -36,16 +36,39 @@ router = APIRouter()
 # The canonical per-lesson learner state — derived on read, never stored (D2).
 # Every surface consumes THIS; no client re-derives completion truth.
 
+
+def _with_action(db: Session, user_id, lesson_id: UUID, s) -> LessonStateOut:
+    """Serialize a derived state and attach the Journey Authority's scoped act (D7).
+
+    Resume is fetched ONLY when the act is `next_lesson`, i.e. only when the answer
+    needs a target outside this lesson. Every other rung happens right here, so paying
+    for Resume's queries on every state read would be waste. Calling the Authority twice
+    is safe by its own contract: `resume` supplies the target and never changes WHICH
+    act is chosen.
+    """
+    from app.services import journey_authority as ja
+    from app.services import learner_state
+
+    a = ja.for_lesson(s)
+    if a.act == ja.NEXT_LESSON:
+        a = ja.for_lesson(s, learner_state.resume(db, user_id))
+    return LessonStateOut(
+        lesson_id=lesson_id, state=s.state, confidence=s.confidence,
+        challenge_proven=s.challenge_proven, facts=s.facts,
+        next_action=NextActionOut(
+            act=a.act, lesson_id=a.lesson_id, reason_code=a.reason_code,
+            certainty=a.certainty,
+        ),
+    )
+
+
 @router.get("/lessons/{lesson_id}/state", response_model=LessonStateOut)
 def get_lesson_state(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     from app.services import lesson_state_service
 
     _require_lesson(db, lesson_id)
     s = lesson_state_service.derive(db, user.id, lesson_id)
-    return LessonStateOut(
-        lesson_id=lesson_id, state=s.state, confidence=s.confidence,
-        challenge_proven=s.challenge_proven, facts=s.facts,
-    )
+    return _with_action(db, user.id, lesson_id, s)
 
 
 @router.post("/lessons/{lesson_id}/open", response_model=LessonStateOut)
@@ -56,8 +79,7 @@ def open_lesson(lesson_id: UUID, db: Session = Depends(get_db), user: User = Dep
     _require_lesson(db, lesson_id)
     lesson_state_service.record_open(db, user.id, lesson_id)
     s = lesson_state_service.derive(db, user.id, lesson_id)
-    return LessonStateOut(lesson_id=lesson_id, state=s.state, confidence=s.confidence,
-                          challenge_proven=s.challenge_proven, facts=s.facts)
+    return _with_action(db, user.id, lesson_id, s)
 
 
 @router.post("/lessons/{lesson_id}/finish-reading", response_model=LessonStateOut)
@@ -69,8 +91,7 @@ def finish_reading(lesson_id: UUID, db: Session = Depends(get_db), user: User = 
     _require_lesson(db, lesson_id)
     lesson_state_service.record_reading_finished(db, user.id, lesson_id)
     s = lesson_state_service.derive(db, user.id, lesson_id)
-    return LessonStateOut(lesson_id=lesson_id, state=s.state, confidence=s.confidence,
-                          challenge_proven=s.challenge_proven, facts=s.facts)
+    return _with_action(db, user.id, lesson_id, s)
 
 
 @router.get("/lessons/{lesson_id}/attempts", response_model=LessonAttemptsOut)
@@ -143,6 +164,12 @@ def framework_lesson_states(
     out = []
     for lid in lesson_ids:
         s = lesson_state_service.derive(db, user.id, lid)
+        # Deliberately NO next_action here. This read paints checkmarks on a rail;
+        # asking "what next?" for every lesson in a framework would be N Authority
+        # calls to answer a question nobody asked, and the ones whose act is
+        # `next_lesson` would each fetch Resume. The field is Optional for exactly
+        # this case — a bulk read that has no use for it says nothing, rather than
+        # inventing a null-shaped act.
         out.append(LessonStateOut(
             lesson_id=lid, state=s.state, confidence=s.confidence,
             challenge_proven=s.challenge_proven, facts=s.facts,
@@ -159,8 +186,7 @@ def quiz_review_complete(lesson_id: UUID, db: Session = Depends(get_db), user: U
     _require_lesson(db, lesson_id)
     lesson_state_service.record_quiz_reviewed(db, user.id, lesson_id)
     s = lesson_state_service.derive(db, user.id, lesson_id)
-    return LessonStateOut(lesson_id=lesson_id, state=s.state, confidence=s.confidence,
-                          challenge_proven=s.challenge_proven, facts=s.facts)
+    return _with_action(db, user.id, lesson_id, s)
 
 
 @router.get("/summary", response_model=ProgressSummaryOut)

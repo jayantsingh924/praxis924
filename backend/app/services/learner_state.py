@@ -101,7 +101,53 @@ def _pct(done: int, total: int) -> int:
 # ---- the state components (each a pure function) ----
 
 def resume(db: Session, user_id) -> dict:
-    """The CANONICAL Resume object (frozen shape, ADR 0021): every surface consumes THIS."""
+    """The CANONICAL Resume object (frozen shape, ADR 0021) plus the Journey Authority's
+    GLOBAL act (contract 2026-08-02, D7).
+
+    The act is attached HERE rather than at the endpoint so that every carrier of the
+    resume object gets it — `/learner/resume`, `/learner/state`, and the recommendation
+    builder all read the same dict, and a second attachment point is how two surfaces
+    start disagreeing again.
+
+    `resume_reason` is now LEGACY (Amendment A1). It stays because the payload is frozen
+    additive-only, but no new surface may read it: `next_action.reason_code` is the single
+    reason vocabulary. Delete it in the window after the consumption slice lands.
+    """
+    out = _resume_core(db, user_id)
+    out["next_action"] = _global_action(db, user_id, out)
+    return out
+
+
+def _global_action(db: Session, user_id, resume_obj: dict) -> dict:
+    """Compose Resume + the current lesson's ladder into ONE act.
+
+    The Authority itself is pure and touches no database (its D1); the DB work — deriving
+    the current lesson's rung and resolving whether a review has fallen due — is the
+    caller's job, which is what keeps the composer deterministic over its inputs.
+    """
+    from app.services import journey_authority as ja
+    from app.services import lesson_state_service
+
+    cur = (resume_obj.get("current_lesson") or {}).get("lesson_id")
+    state = lesson_state_service.derive(db, user_id, cur) if cur else None
+
+    # OQ-2 lives in the Authority, not in this query: we only report WHETHER a review is
+    # due. That the in-progress lesson wins — and that the choice was contested — is the
+    # Authority's ruling to apply, and it surfaces as `certainty: competing`.
+    review_due = db.query(ReviewSchedule.id).filter(
+        ReviewSchedule.user_id == user_id,
+        ReviewSchedule.next_review_date <= date.today(),
+    ).first() is not None
+
+    a = ja.for_journey(resume_obj, state, review_due)
+    return {"act": a.act, "lesson_id": a.lesson_id,
+            "reason_code": a.reason_code, "certainty": a.certainty}
+
+
+def _resume_core(db: Session, user_id) -> dict:
+    """The lesson-granularity resolution (unchanged). Split out so `resume()` has ONE
+    place to attach the act — this function has six early returns, and decorating each
+    of them is how one of them eventually gets missed."""
     last, t_open, t_done = _latest_activity_lesson(db, user_id)
     completed = _completed_ids(db, user_id)
     out = {"last_opened": None, "last_completed": None, "current_lesson": None,
