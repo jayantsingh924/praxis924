@@ -166,3 +166,51 @@ test("journey authority: exactly one primary control at every rung", async ({ pa
     "scenario 5: the dashboard's act must match the lesson's — one authority, two call shapes",
   ).toBe(await actFor(token, lessonId))
 })
+
+/**
+ * Scenario 6 (owner addition) — the Authority answers nothing.
+ *
+ * Not a normal path, and that is the point: it pins the FAIL-SAFE. When the act is
+ * missing, the correct behaviour is silence — zero primary controls — because a screen
+ * that guesses is the six-screens-inventing-answers bug reappearing under a nicer name.
+ * Showing nothing as primary is strictly better than shouting the wrong thing.
+ *
+ * The act is stripped in the network layer rather than by breaking the backend, so this
+ * exercises the real degraded response every surface would actually receive.
+ */
+test("journey authority: no act ⇒ nothing is primary, and nothing is invented", async ({ page }, testInfo) => {
+  const email = `degraded-${testInfo.project.name}-${Date.now()}@example.com`
+  const token = await makeLearner(email)
+  const { lessonId } = await findQuizLesson(token)
+  attachRuntimeGuard(page)
+  await loginAsLearner(page, email)
+
+  await page.route("**/progress/lessons/*/**", async (route) => {
+    const res = await route.fetch()
+    let body: unknown
+    try { body = await res.json() } catch { return route.fulfill({ response: res }) }
+    if (body && typeof body === "object" && "state" in (body as object)) {
+      delete (body as { next_action?: unknown }).next_action
+    }
+    await route.fulfill({ response: res, body: JSON.stringify(body) })
+  })
+
+  await page.goto(`/learn/lessons/${lessonId}`)
+  await page.waitForLoadState("networkidle")
+
+  // The lesson itself must still render — degrading the act must not degrade the content.
+  await expect(page.locator("h1").first(), "the lesson must still be readable").toBeVisible()
+
+  await expect(
+    page.locator("[data-journey-primary]"),
+    "with no act, NOTHING may be primary — a surface that guesses is the original bug",
+  ).toHaveCount(0)
+
+  // And specifically: no screen may fall back to its old local opinion.
+  const next = page.getByRole("button", { name: /next lesson/i }).first()
+  if (await next.count()) {
+    await expect(
+      next, "Next Lesson must stay reachable and stay quiet — no invented fallback",
+    ).not.toHaveAttribute("data-journey-primary", "")
+  }
+})
