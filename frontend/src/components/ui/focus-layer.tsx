@@ -25,7 +25,7 @@
  */
 "use client"
 
-import { useEffect, useState, ReactNode } from "react"
+import { useEffect, useRef, useState, ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { X } from "lucide-react"
 
@@ -59,6 +59,43 @@ export function FocusLayer({
     return () => document.removeEventListener("keydown", onKey)
   }, [open, onClose])
 
+  // aria-modal="true" tells assistive tech that everything outside is inert —
+  // so the component has to actually behave that way: take focus on open, keep
+  // Tab inside, and hand focus back to whatever opened it on close. Without
+  // this a keyboard or screen-reader user tabs straight out of the "modal"
+  // into the page behind the blur. Raised in review, 2026-08-01.
+  const panelRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement as HTMLElement | null
+    const FOCUSABLE =
+      'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+    // Focus the panel itself rather than its first control: landing on a
+    // dismiss button invites closing the thing you just opened.
+    panelRef.current?.focus()
+
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !panelRef.current) return
+      const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter((el) => el.offsetParent !== null)
+      if (items.length === 0) { e.preventDefault(); return }
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (e.shiftKey && (active === first || active === panelRef.current)) {
+        e.preventDefault(); last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault(); first.focus()
+      }
+    }
+    document.addEventListener("keydown", onTab)
+    return () => {
+      document.removeEventListener("keydown", onTab)
+      // Return focus to the trigger so the keyboard user resumes where they were.
+      opener?.focus?.()
+    }
+  }, [open])
+
   useEffect(() => {
     if (!open) return
     const barWidth = window.innerWidth - document.documentElement.clientWidth
@@ -88,10 +125,15 @@ export function FocusLayer({
         aria-hidden="true"
       />
 
-      <div className="relative w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl border border-[#3a4a40]/40 bg-[#0f1714] shadow-2xl">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative w-full max-w-2xl max-h-[90dvh] flex flex-col rounded-2xl border border-[#3a4a40]/40 bg-[#0f1714] shadow-2xl outline-none"
+      >
         <div className="shrink-0 flex items-start justify-between gap-3 px-5 pt-5 pb-3">
           <div className="min-w-0">{header}</div>
           <button
+            type="button"
             onClick={onClose}
             aria-label={closeLabel}
             className="shrink-0 p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-[#233029] transition-colors"

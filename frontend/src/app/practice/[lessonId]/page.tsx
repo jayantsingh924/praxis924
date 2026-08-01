@@ -17,7 +17,8 @@ import {
   contentService, LearnerLesson, CodingChallenge, ChallengeExample, ChallengeSummary,
   ChallengeAttempt, GradeResult, GradeScores, RunResult,
 } from "../../../services/content-service"
-import { progressService, LessonState, PriorAttempt, stateAtLeast } from "../../../services/progress-service"
+import { progressService, stateAtLeast } from "../../../services/progress-service"
+import type { LessonState, PriorAttempt } from "../../../services/progress-service"
 import { Citation, ContentSummary, extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
@@ -150,9 +151,18 @@ export default function PracticePage() {
   // cannot disagree with the dashboard). `finishSeen` latches for this mount so
   // re-deriving after the review act doesn't reopen it.
   const [finishOpen, setFinishOpen] = useState(false)
-  const [finishSeen, setFinishSeen] = useState(false)
+  // Refs, not state: the crossing check must read the PREVIOUS state without a
+  // stale closure, and the latch must survive re-renders without being part of
+  // render output. `applyLessonState` keeps the mirror truthful — use it for
+  // every write, or the crossing check silently compares against a stale value.
+  const finishSeenRef = useRef(false)
+  const lessonStateRef = useRef<LessonState | null>(null)
+  const applyLessonState = (s: LessonState) => {
+    lessonStateRef.current = s
+    setLessonState(s)
+  }
   const refreshState = () => {
-    progressService.lessonState(lessonId).then(setLessonState).catch(() => {})
+    progressService.lessonState(lessonId).then(applyLessonState).catch(() => {})
   }
 
   // Resizable horizontal split inside the Challenge tab (left % of the body width, desktop only).
@@ -185,7 +195,7 @@ export default function PracticePage() {
     // Opening the workspace is a legitimate open act (deep links land here
     // without the viewer); idempotent, returns the canonical state.
     progressService.openLesson(lessonId).then((s) => {
-      if (active) setLessonState(s)
+      if (active) applyLessonState(s)
     }).catch(() => {})
     progressService.lessonAttempts(lessonId)
       .then((r) => {
@@ -368,15 +378,18 @@ export default function PracticePage() {
     ])
       .then(([s, a]) => {
         setPriors(Object.fromEntries(a.attempts.map((x) => [x.exercise_id, x])))
-        setLessonState((prev) => {
-          const crossed =
-            !stateAtLeast(prev?.state, "quiz_done") && stateAtLeast(s.state, "quiz_done")
-          if (crossed && !finishSeen) {
-            setFinishSeen(true)
-            setFinishOpen(true)
-          }
-          return s
-        })
+        // Computed OUTSIDE the state updater. React may invoke an updater more
+        // than once (StrictMode, re-render), so opening the finish moment from
+        // inside one could fire it twice — and the latch read there was a stale
+        // closure capture. Caught in review, 2026-08-01.
+        const crossed =
+          !stateAtLeast(lessonStateRef.current?.state, "quiz_done") &&
+          stateAtLeast(s.state, "quiz_done")
+        applyLessonState(s)
+        if (crossed && !finishSeenRef.current) {
+          finishSeenRef.current = true
+          setFinishOpen(true)
+        }
       })
       .catch(() => {})
   }
@@ -1045,7 +1058,7 @@ export default function PracticePage() {
           improved={improved}
           wrong={wrongForReview}
           onReviewComplete={() =>
-            progressService.quizReviewComplete(lessonId).then(setLessonState).catch(() => {})
+            progressService.quizReviewComplete(lessonId).then(applyLessonState).catch(() => {})
           }
           next={
             lucyCtx?.challenge

@@ -7,7 +7,8 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Check, Loader2, BookText } from "lucide-react"
-import { progressService, stateAtLeast, LessonStateName } from "../services/progress-service"
+import { progressService, stateAtLeast } from "../services/progress-service"
+import type { LessonStateName } from "../services/progress-service"
 import type { ContentSummary, LessonLevel } from "../services/admin-service"
 
 const LEVEL_ORDER: Record<string, number> = { basic: 0, intermediate: 1, advanced: 2 }

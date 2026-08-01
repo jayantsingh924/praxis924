@@ -25,7 +25,7 @@
  */
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { FocusLayer } from "./ui/focus-layer"
 import { LucyFace } from "./lucy-face"
@@ -65,6 +65,16 @@ export function FinishLayer({
 }) {
   // Which wrong answer we are on; null once the walk is done (or if there were none).
   const [cursor, setCursor] = useState<number | null>(wrong.length > 0 ? 0 : null)
+  // The list is read once at mount, so if it arrives late the walk would never
+  // start — a learner who just answered wrong would be told "that part is behind
+  // us" with nothing to review. The workspace now awaits both reads before
+  // opening, making that unlikely; this keeps it impossible. Only STARTS a walk,
+  // never restarts one the learner already finished. (Review, 2026-08-01.)
+  const walkedRef = useRef(false)
+  useEffect(() => {
+    if (cursor !== null) { walkedRef.current = true; return }
+    if (!walkedRef.current && wrong.length > 0) setCursor(0)
+  }, [wrong.length, cursor])
   const reviewing = cursor !== null && wrong.length > 0
 
   // The breath (owner ruling): the next step appears only after the moment has
@@ -116,6 +126,7 @@ export function FinishLayer({
       footer={
         reviewing ? (
           <button
+            type="button"
             onClick={advance}
             className="w-full min-h-11 rounded-xl bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-colors"
           >
@@ -123,6 +134,7 @@ export function FinishLayer({
           </button>
         ) : showNext ? (
           <button
+            type="button"
             onClick={next.onGo}
             className="w-full min-h-11 rounded-xl bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-colors animate-fade"
           >

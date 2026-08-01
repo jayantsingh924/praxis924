@@ -74,6 +74,7 @@ export function CheckpointOverlay({
       }
       footer={
         <button
+          type="button"
           onClick={onClose}
           className="w-full min-h-11 rounded-xl border border-[#3a4a40]/30 text-sm font-semibold text-on-surface-variant hover:border-primary/40 hover:text-primary transition-colors"
         >

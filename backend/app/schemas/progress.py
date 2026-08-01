@@ -4,7 +4,7 @@
 from uuid import UUID
 from datetime import datetime, date
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class LessonProgressOut(BaseModel):
@@ -80,7 +80,9 @@ class LessonStateOut(BaseModel):
     state: str
     confidence: str = ""
     challenge_proven: bool = False
-    facts: dict = {}
+    # default_factory, not `= {}`: Pydantic v2 does copy mutable defaults, but a
+    # bare mutable literal is the kind of thing that only stays safe by accident.
+    facts: dict = Field(default_factory=dict)
 
 
 class ReviewRequest(BaseModel):
