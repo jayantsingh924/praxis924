@@ -6,7 +6,9 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle2, XCircle, Eye, Sparkles, PenLine } from "lucide-react"
+import { CheckCircle2, XCircle, Eye, PenLine } from "lucide-react"
+import { LucyMark } from "./lucy-mark"
+import { LUCY_QUIZ } from "../lib/lucy-voice"
 import { Exercise } from "../services/admin-service"
 import { progressService } from "../services/progress-service"
 import { enqueueAttempt } from "../services/offline-queue"
@@ -64,7 +66,7 @@ export function ExerciseItem({
   index: number
   lessonId: string
   /** Fired once, when the learner gives a definitive answer (MCQ pick / fill-blank check). */
-  onAnswered?: (exerciseId: string) => void
+  onAnswered?: (exerciseId: string, correct: boolean) => void
   /**
    * "inline"  — the typed-answer box sits in the card (lesson viewer).
    * "modal"   — the card shows a button that opens a focused answering modal
@@ -117,7 +119,7 @@ export function ExerciseItem({
   const recordOnce = (correct: boolean, answer: string) => {
     if (recorded) return
     setRecorded(true)
-    onAnswered?.(ex.id)
+    onAnswered?.(ex.id, correct)
     progressService.recordAttempt(ex.id, correct, lessonId, answer)
       .then(({ attemptId, isCorrect: recordedCorrect }) => {
         if (!recordedCorrect) setWrongAttemptId(attemptId)
@@ -294,7 +296,16 @@ export function ExerciseItem({
               <Eye className="w-3.5 h-3.5" /> Show explanation
             </button>
           ) : (
-            <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2 mt-1">
+            <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2 mt-1 space-y-1.5">
+              {/* Lesson v2: a miss is met by the MENTOR, not by an answer key. Her
+                  lead line frames the explanation as diagnosis of the mistake —
+                  object: the work, never the learner (A3). */}
+              {!isCorrect(picked) && (
+                <p className="flex items-start gap-1.5 text-primary/90">
+                  <LucyMark size={16} className="shrink-0 mt-0.5" />
+                  <span>{LUCY_QUIZ.wrongLead}</span>
+                </p>
+              )}
               {ex.solution && <p>💡 {ex.solution}</p>}
             </div>
           )}
@@ -306,7 +317,7 @@ export function ExerciseItem({
           href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}`}
           className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
         >
-          <Sparkles className="w-3.5 h-3.5" /> Ask Lucy about this
+          <LucyMark size={16} /> Ask Lucy about this
         </a>
       )}
     </div>

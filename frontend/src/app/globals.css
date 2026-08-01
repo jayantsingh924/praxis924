@@ -152,6 +152,35 @@
 .lift { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease; }
 .lift:hover { transform: translateY(-3px); box-shadow: 0 10px 30px -12px rgba(7, 13, 31, 0.6); }
 
+/* ── Motion experiment (owner ruling 2026-07-30) — DASHBOARD ONLY ─────────
+ * An evaluation, not a motion system. Rules: animate STATE CHANGES, never
+ * decoration; almost invisible; no bounce, no scale, no cursor following, no
+ * idle loops. If the owner review rejects it, delete this block and every
+ * `motion-*` class usage (lucy-host, lucy-mentor-home, lucy-learning-map,
+ * lib/motion-experiment.ts) — nothing else depends on them. If it passes, THIS
+ * becomes the seed of the product's motion language.
+ * Deliberately gentler than `rise` (6px vs 14px, slower curve): the intent is
+ * "the page composes itself calmly", not "elements arrive". */
+@keyframes motion-settle {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.motion-settle { animation: motion-settle 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes motion-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+/* Lucy's arrival + a Mentor Note that has something NEW to say. Pure fade —
+   presence appears; it does not perform an entrance. */
+.motion-soft { animation: motion-fade 0.8s ease-out both; }
+
+/* A rung segment that BECAME filled since the learner last looked (evidence
+   changed — detected against a localStorage snapshot, so a plain page reload
+   animates nothing). Delayed so the row lands first, then the new evidence
+   quietly registers. */
+.motion-fill { animation: motion-fade 0.9s ease-out 0.35s both; }
+
 /* ── Landing hero ambiance ────────────────────────────────────────── */
 
 /* Drifting aurora glow blobs — soft, off-brand-safe emerald/teal movement */
@@ -188,12 +217,79 @@
   color: transparent;
 }
 
+/* ---------------------------------------------------------------------------
+ * Lucy's body register (components/lucy-body.tsx)
+ *
+ * V-1: presence is carried by small-amplitude, CONTINUOUS motion that evidences an
+ * ongoing internal process — not by expressive animation. A5's evidence is that
+ * fidelity plateaus and can backfire, while a subtle postural oscillation measurably
+ * increased perceived aliveness over a fully static figure.
+ *
+ * These are the only two animations Lucy has. There is deliberately no celebration,
+ * no sadness, no idle "cute" loop — the body never mirrors the language register's
+ * valence (A3, C2, C-3), and a gesture with no true referent is prohibited (§6.3).
+ * ------------------------------------------------------------------------- */
+@keyframes lucy-breathe {
+  0%, 100% { transform: scaleY(1)      translateY(0);      }
+  50%      { transform: scaleY(1.018)  translateY(-0.6px); }
+}
+.lucy-breathe {
+  transform-origin: 50% 100%;
+  /* Duration is set inline per state (slower at rest, quicker while computing) and is
+     EXPERIMENT LAYER (laws §5.2a) — tune freely. That breathing exists at all is
+     constitutional (V-1); do not remove it to "clean up" idle motion. */
+  animation: lucy-breathe var(--lucy-breathe-ms, 4200ms) ease-in-out infinite;
+}
+
+/* SP-5: Lucy occupies a RESERVED LANE. She never floats over content.
+ *
+ * The first behavioural walk found her occluding text on every surface — at one point
+ * literally covering an "Export my data" link. A floating mascot cannot satisfy
+ * "never occlude the work, including transiently", because content scrolls underneath
+ * any fixed element. So the layout reserves space and she lives in it.
+ *
+ * Desktop: a right-hand lane (`--lucy-lane`), set by LucyShell and consumed by the app
+ * shells as padding. Lucy is centred in that lane, vertically low so she sits out of
+ * the reading line.
+ *
+ * Phones: a lane would eat a 375px screen, so she gets a bottom strip
+ * (`--lucy-lane-bottom`) reserved above the mobile nav instead — same contract, no
+ * occlusion, different axis. Both collapse to 0 when she is absent, so utility
+ * surfaces lose nothing. */
+.lucy-anchor {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(4rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 768px) {
+  .lucy-anchor {
+    left: auto;
+    right: calc((var(--lucy-lane, 0px) - 56px) / 2);
+    transform: none;
+    bottom: 2rem;
+  }
+}
+
+@keyframes lucy-think {
+  0%, 100% { opacity: 0.25; }
+  50%      { opacity: 0.7;  }
+}
+.lucy-think { animation: lucy-think 1400ms ease-in-out infinite; }
+
 /* Respect users who prefer reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .animate-rise, .animate-fade, .animate-glow, .animate-slide-in-left, .animate-slide-in-up,
-  .animate-aurora, .animate-aurora-slow, .animate-float { animation: none !important; }
+  .animate-aurora, .animate-aurora-slow, .animate-float,
+  .motion-settle, .motion-soft, .motion-fill { animation: none !important; }
   .lift:hover { transform: none; }
   * { scroll-behavior: auto !important; }
+
+  /* V-3: reduced motion is a DIFFERENT presence channel, not a degraded one. A5's
+     evidence includes text-only and still-image presence, so a motionless Lucy is a
+     full-strength channel rather than a fallback — nothing about her meaning is lost.
+     Orientation, gaze direction, head tilt and position keep carrying every claim the
+     body register makes; only the breathing loop stops. */
+  .lucy-breathe, .lucy-think { animation: none !important; }
 }
 
 /* Custom Scrollbar */

@@ -1,18 +1,44 @@
+/*
+ * Praxis924 — onboarding: Lucy's first conversation with the learner.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ *
+ * ARCHITECTURE PASS (owner, 2026-07-30) — this is deliberately NOT a wizard:
+ *
+ *  - THREE questions (goal, track, experience), not six. Mentor OS's philosophy is
+ *    "I learn from evidence", and a six-screen interrogation up front contradicts the
+ *    product's own opening claim. Focus areas, timeline, known tech and name are all
+ *    learnable later from behaviour or the profile — they are pre-filled if present
+ *    and never asked here.
+ *  - NO wizard chrome: no "Step X of Y", no percentage, no progress bar. A soft
+ *    "Getting to know you" label with three dots is the only progress cue.
+ *  - NO summary/review screen. The learner just said these things; reading them back
+ *    as a record is a form's habit, not a conversation's.
+ *  - ONE speaker per screen. Where Lucy is present (goal, track), SHE asks the
+ *    question and her line becomes the acknowledgment when the learner answers —
+ *    the card only holds options. The experience step is a plain question with no
+ *    Lucy, so she stays meaningful instead of a mascot stapled to every screen.
+ *  - Onboarding chrome is silent: no "Skip for now", no profile icon, quiet wordmark.
+ *    The relationship is starting; the app stays out of the room.
+ *  - The completion screen is Lucy's celebration beat (`setup_complete` — the one
+ *    sanctioned celebration without a capability gate, presence map §1).
+ */
 "use client"
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
+import { LucyExpression } from "../../components/lucy-expression"
+import { expressionFor } from "../../lib/lucy-presence-map"
 import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
 import { contentService } from "../../services/content-service"
 import { roadmapService } from "../../services/roadmap-service"
 import { Technology } from "../../services/admin-service"
 import {
-  Target, Wrench, Repeat, Award, ArrowRight, ArrowLeft, CheckCircle2,
-  User as UserIcon, Loader2, Sparkles,
+  Target, Wrench, Repeat, Award, ArrowRight, ArrowLeft, CheckCircle2, Loader2, Sparkles,
 } from "lucide-react"
+import { LUCY_WELCOME, LUCY_ONBOARDING, LUCY_ACK_GOAL, lucyAckTrack, LUCY_COMPLETION } from "../../lib/lucy-voice"
 
-const TOTAL_STEPS = 6
+const TOTAL_STEPS = 3
 
 const GOALS = [
   { id: "interview_prep", title: "Interview Preparation", desc: "Crack technical interviews — DSA, system design & behavioral.", icon: Target },
@@ -28,20 +54,6 @@ const EXPERIENCE = [
   { label: "Senior", value: "senior" },
 ]
 
-const FOCUS_BY_GOAL: Record<string, string[]> = {
-  interview_prep: ["Data Structures & Algorithms", "System Design", "Behavioral", "Language Mastery"],
-  skill_enhancement: ["Core Concepts", "Hands-on Projects", "Best Practices", "Advanced Topics"],
-  job_switch: ["Fundamentals", "Practical Projects", "Portfolio", "Interview Readiness"],
-  certification: ["Exam Syllabus", "Practice Questions", "Timed Mock Exams", "Weak-area Drills"],
-}
-
-const TIMELINES = [
-  { weeks: 2, label: "2 weeks", desc: "Crash course" },
-  { weeks: 4, label: "4 weeks", desc: "Balanced" },
-  { weeks: 6, label: "6 weeks", desc: "Thorough" },
-  { weeks: 8, label: "8 weeks", desc: "Deep dive" },
-]
-
 export default function OnboardingPage() {
   const router = useRouter()
   const token = useAuthStore((s) => s.token)
@@ -49,13 +61,18 @@ export default function OnboardingPage() {
   const user = useAuthStore((s) => s.user)
 
   const [step, setStep] = useState(1)
+  // Lucy's welcome beat (ADR 0023 / S1-3): a skippable step 0 rendered before the questions.
+  const [metLucy, setMetLucy] = useState(false)
   const [goal, setGoal] = useState("")
-  const [fullName, setFullName] = useState("")
   const [experience, setExperience] = useState("")
   const [technologies, setTechnologies] = useState<Technology[]>([])
   const [track, setTrack] = useState("")            // technology slug
-  const [skills, setSkills] = useState<string[]>([])
+
+  // Not asked here (architecture pass) — pre-filled from the profile so redoing
+  // onboarding never wipes previously-set values, and learnable later otherwise.
+  const [fullName, setFullName] = useState("")
   const [focus, setFocus] = useState<string[]>([])
+  const [skills, setSkills] = useState<string[]>([])
   const [timelineWeeks, setTimelineWeeks] = useState(4)
 
   const [isCompleted, setIsCompleted] = useState(false)
@@ -66,8 +83,6 @@ export default function OnboardingPage() {
     if (!token) router.push("/login")
   }, [token, router])
 
-  // Pre-fill from the existing profile so redoing onboarding starts from
-  // current answers instead of a blank wizard.
   useEffect(() => {
     if (!user) return
     if (user.full_name) setFullName(user.full_name)
@@ -84,19 +99,11 @@ export default function OnboardingPage() {
   }, [])
 
   const trackName = technologies.find((t) => t.slug === track)?.name || track
-  const focusOptions = FOCUS_BY_GOAL[goal] || FOCUS_BY_GOAL.skill_enhancement
 
-  const toggle = (arr: string[], v: string, set: (a: string[]) => void) =>
-    set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v])
-
-  // Per-step gating so users can't skip required choices.
   const canContinue =
     (step === 1 && !!goal) ||
-    (step === 2 && !!fullName.trim() && !!experience) ||
-    (step === 3 && !!track) ||
-    (step === 4 && focus.length > 0) ||
-    (step === 5 && !!timelineWeeks) ||
-    step === 6
+    (step === 2 && !!track) ||
+    (step === 3 && !!experience)
 
   const finish = async () => {
     setLoading(true)
@@ -115,7 +122,6 @@ export default function OnboardingPage() {
         onboarding_completed: true,
       })
       setUser(updated, epoch)
-      // Build the personalised roadmap from these answers (best-effort).
       await roadmapService.generate().catch(() => {})
       setIsCompleted(true)
     } catch (err) {
@@ -129,40 +135,62 @@ export default function OnboardingPage() {
   const next = () => (step < TOTAL_STEPS ? setStep(step + 1) : finish())
   const prev = () => step > 1 && setStep(step - 1)
 
-  const percent = Math.round((step / TOTAL_STEPS) * 100)
-
   return (
     <div className="flex flex-col min-h-screen bg-[#0f1714] text-[#eaf2ed] font-body-base">
-      <header className="w-full sticky top-0 bg-[#0f1714]/40 backdrop-blur-xl border-b border-outline-variant/10 h-16 flex items-center justify-between px-gutter z-50">
-        <div className="font-display-lg text-title-md font-bold text-primary">Praxis924</div>
-        <div className="flex items-center gap-2 sm:gap-stack-md">
-          {!isCompleted && (
-            <button type="button" onClick={() => router.push("/dashboard")} disabled={loading}
-              className="font-body-sm text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-40">
-              Skip for now
-            </button>
-          )}
-          <span className="hidden sm:inline font-body-sm text-on-surface-variant">Onboarding</span>
-          <div className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center border border-outline-variant/20 shrink-0">
-            <UserIcon className="w-5 h-5 text-primary" />
-          </div>
-        </div>
+      {/* Onboarding chrome is deliberately near-empty (owner): no skip link, no profile
+          icon, no "Onboarding" label. A relationship is starting — the app stays quiet. */}
+      <header className="w-full sticky top-0 bg-[#0f1714]/40 backdrop-blur-xl border-b border-outline-variant/10 h-16 flex items-center px-gutter z-50">
+        <div className="text-sm font-semibold text-on-surface-variant/35">Praxis924</div>
       </header>
 
       <main className="flex-grow flex items-center justify-center p-margin-mobile md:p-stack-lg">
-        <div className="max-w-2xl w-full">
-          {!isCompleted ? (
-            <>
-              {/* Progress */}
-              <div className="mb-stack-lg">
-                <div className="flex justify-between mb-2">
-                  <span className="font-code-label text-primary uppercase tracking-wider text-xs">
-                    Step {step} of {TOTAL_STEPS}
-                  </span>
-                  <span className="font-code-label text-on-surface-variant text-xs">{percent}%</span>
+        <div className="max-w-2xl w-full -mt-8 md:-mt-24">
+          {!isCompleted && !metLucy ? (
+            /* Step 0 — Lucy's welcome (FROZEN layout; see the freeze note below). */
+            <div className="glass-card !overflow-visible rounded-2xl before:rounded-2xl p-stack-md md:p-stack-lg shadow-2xl relative animate-fade">
+              {/* Decorative glow stays clipped in its own layer; the card itself is
+                  overflow-visible so her paws can actually cross the boundary. */}
+              <div className="absolute inset-0 overflow-hidden rounded-2xl pointer-events-none">
+                <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/10 blur-[80px] rounded-full" />
+              </div>
+              <div className="relative z-10 flex flex-col sm:flex-row items-center gap-5 sm:gap-8">
+                <LucyExpression expression={expressionFor("greeting")} size={250} priority
+                  className="shrink-0 hidden sm:block sm:self-end sm:-mb-[24px] md:-mb-[40px] sm:-ml-3 drop-shadow-[0_12px_14px_rgba(0,0,0,0.42)]" />
+                <LucyExpression expression={expressionFor("greeting")} size={160} priority className="shrink-0 sm:hidden" />
+                {/* pt-5 drops the heading so its eye line meets Lucy's. FROZEN. */}
+                <div className="min-w-0 space-y-3 text-center sm:text-left sm:pt-5 sm:pb-2">
+                  <h1 className="font-headline-lg text-3xl font-bold text-on-surface">{LUCY_WELCOME.title}</h1>
+                  {LUCY_WELCOME.lines.map((line) => (
+                    <p key={line} className="font-body-base text-lg text-on-surface-variant">{line}</p>
+                  ))}
+                  <div className="flex items-center justify-center sm:justify-start gap-8 pt-3 flex-wrap">
+                    {/* bg-primary again: the hoodie was recolored to the brand green
+                        (owner ruling), so her palette and the app's are now one. */}
+                    <button type="button" onClick={() => setMetLucy(true)}
+                      className="bg-primary text-[#04261b] px-5 py-2.5 rounded-lg font-bold hover:opacity-90 active:scale-95 transition-all flex items-center gap-2">
+                      {LUCY_WELCOME.cta} <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <button type="button" onClick={() => setMetLucy(true)}
+                      className="font-body-sm text-on-surface-variant hover:text-on-surface transition-colors">
+                      {LUCY_WELCOME.skip}
+                    </button>
+                  </div>
                 </div>
-                <div className="h-1.5 w-full bg-surface-container-high rounded-full overflow-hidden">
-                  <div className="h-full bg-gradient-to-r from-[#10e0a0] to-[#5eead4] transition-all duration-300 shadow-[0_0_12px_rgba(16,224,160,0.4)]" style={{ width: `${percent}%` }} />
+              </div>
+            </div>
+          ) : !isCompleted ? (
+            <>
+              {/* Soft progress — a label and three dots. Never "Step X of Y", never a
+                  percentage: those are a survey's voice, not a conversation's. */}
+              <div className="mb-stack-lg flex items-center gap-3">
+                <span className="font-code-label text-xs uppercase tracking-wider text-on-surface-variant/70">
+                  Getting to know you
+                </span>
+                <div className="flex gap-1.5">
+                  {[1, 2, 3].map((i) => (
+                    <span key={i}
+                      className={`w-1.5 h-1.5 rounded-full transition-colors ${i <= step ? "bg-primary" : "bg-surface-container-high"}`} />
+                  ))}
                 </div>
               </div>
 
@@ -172,10 +200,14 @@ export default function OnboardingPage() {
                     <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-400 text-center">{error}</div>
                   )}
 
-                  {/* Step 1: Goal */}
+                  {/* Step 1: Goal — Lucy asks; the card only holds options. */}
                   {step === 1 && (
                     <div className="space-y-6">
-                      <Heading title="Why are you here?" sub="This shapes your roadmap and what we highlight across the app." />
+                      <LucyAsks
+                        state="unprompted_question"
+                        line={goal && LUCY_ACK_GOAL[goal] ? LUCY_ACK_GOAL[goal] : LUCY_ONBOARDING.goal.prompt}
+                        sub={goal ? undefined : LUCY_ONBOARDING.goal.sub}
+                      />
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {GOALS.map((g) => {
                           const Icon = g.icon
@@ -193,33 +225,14 @@ export default function OnboardingPage() {
                     </div>
                   )}
 
-                  {/* Step 2: Personal */}
+                  {/* Step 2: Track — Lucy asks; her line becomes the ack once chosen. */}
                   {step === 2 && (
                     <div className="space-y-6">
-                      <Heading title="Tell us about you" sub="So we can pitch the difficulty just right." />
-                      <div>
-                        <label className="block font-body-sm text-on-surface-variant mb-2">Full Name</label>
-                        <input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Alex Rivera"
-                          className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all" />
-                      </div>
-                      <div>
-                        <label className="block font-body-sm text-on-surface-variant mb-2">Experience</label>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                          {EXPERIENCE.map((e) => (
-                            <button key={e.value} type="button" onClick={() => setExperience(e.value)}
-                              className={`px-4 py-3 rounded-lg border text-sm transition-all ${experience === e.value ? "bg-primary/20 border-primary text-primary" : "border-outline-variant hover:border-primary/50"}`}>
-                              {e.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Step 3: Track */}
-                  {step === 3 && (
-                    <div className="space-y-6">
-                      <Heading title="Pick your track" sub="The main technology your roadmap will be built around." />
+                      <LucyAsks
+                        state="lesson_intro"
+                        line={track ? lucyAckTrack(trackName) : LUCY_ONBOARDING.track.prompt}
+                        sub={track ? undefined : LUCY_ONBOARDING.track.sub}
+                      />
                       {technologies.length === 0 ? (
                         <p className="text-on-surface-variant text-sm">No technologies available yet. You can still continue and pick later.</p>
                       ) : (
@@ -234,67 +247,27 @@ export default function OnboardingPage() {
                           ))}
                         </div>
                       )}
+                    </div>
+                  )}
+
+                  {/* Step 3: Experience — a plain question. No Lucy here on purpose:
+                      one speaker per screen, and she stays meaningful by not being
+                      stapled to every one of them. */}
+                  {step === 3 && (
+                    <div className="space-y-6">
                       <div>
-                        <label className="block font-body-sm text-on-surface-variant mb-2">Technologies you already know (optional)</label>
-                        <div className="flex flex-wrap gap-2">
-                          {["Python", "Django", "FastAPI", "SQL", "Docker", "JavaScript", "React"].map((s) => (
-                            <button key={s} type="button" onClick={() => toggle(skills, s, setSkills)}
-                              className={`px-3 py-1.5 rounded-full border text-sm transition-all ${skills.includes(s) ? "bg-primary/15 border-primary text-primary" : "border-outline-variant text-on-surface-variant hover:border-primary/40"}`}>
-                              {s}
-                            </button>
-                          ))}
-                        </div>
+                        <h1 className="font-headline-lg text-2xl font-bold text-on-surface mb-1">
+                          {LUCY_ONBOARDING.experience.prompt}
+                        </h1>
+                        <p className="font-body-base text-on-surface-variant">{LUCY_ONBOARDING.experience.sub}</p>
                       </div>
-                    </div>
-                  )}
-
-                  {/* Step 4: Focus */}
-                  {step === 4 && (
-                    <div className="space-y-6">
-                      <Heading title="What should we prioritize?" sub="Pick the areas that matter most for your goal." />
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {focusOptions.map((f) => (
-                          <button key={f} type="button" onClick={() => toggle(focus, f, setFocus)}
-                            className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${focus.includes(f) ? "border-primary bg-primary/10" : "border-outline-variant hover:border-primary/50 bg-surface-container-lowest"}`}>
-                            <span className={`w-5 h-5 rounded-md border grid place-items-center shrink-0 ${focus.includes(f) ? "bg-primary border-primary" : "border-outline-variant"}`}>
-                              {focus.includes(f) && <CheckCircle2 className="w-4 h-4 text-[#04261b]" />}
-                            </span>
-                            <span className="font-body-base text-on-surface">{f}</span>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {EXPERIENCE.map((e) => (
+                          <button key={e.value} type="button" onClick={() => setExperience(e.value)}
+                            className={`px-4 py-3 rounded-lg border text-sm transition-all ${experience === e.value ? "bg-primary/20 border-primary text-primary" : "border-outline-variant hover:border-primary/50"}`}>
+                            {e.label}
                           </button>
                         ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Step 5: Timeline */}
-                  {step === 5 && (
-                    <div className="space-y-6">
-                      <Heading title="Your timeline" sub="How long do you want your plan to run? We'll size the weeks accordingly." />
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        {TIMELINES.map((t) => (
-                          <button key={t.weeks} type="button" onClick={() => setTimelineWeeks(t.weeks)}
-                            className={`p-4 rounded-xl border text-center transition-all lift ${timelineWeeks === t.weeks ? "border-primary bg-primary/10" : "border-outline-variant hover:border-primary/50 bg-surface-container-lowest"}`}>
-                            <div className={`text-2xl font-bold ${timelineWeeks === t.weeks ? "text-primary" : "text-on-surface"}`}>{t.weeks}</div>
-                            <div className="font-body-sm text-on-surface">{t.label}</div>
-                            <div className="font-body-sm text-on-surface-variant text-xs">{t.desc}</div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Step 6: Review */}
-                  {step === 6 && (
-                    <div className="space-y-6">
-                      <Heading title="Review & launch" sub="Confirm your setup — we'll generate your personalized roadmap." />
-                      <div className="space-y-2">
-                        <Row label="Goal" value={GOALS.find((g) => g.id === goal)?.title || "—"} />
-                        <Row label="Name" value={fullName || "—"} />
-                        <Row label="Experience" value={EXPERIENCE.find((e) => e.value === experience)?.label || "—"} />
-                        <Row label="Track" value={trackName || "—"} />
-                        <Row label="Focus" value={focus.join(", ") || "—"} />
-                        <Row label="Timeline" value={`${timelineWeeks} weeks`} />
-                        {skills.length > 0 && <Row label="Known" value={skills.join(", ")} />}
                       </div>
                     </div>
                   )}
@@ -306,11 +279,11 @@ export default function OnboardingPage() {
                       <ArrowLeft className="w-4 h-4" /> Back
                     </button>
                     <button onClick={next} type="button" disabled={loading || !canContinue}
-                      className="bg-primary text-[#04261b] px-8 py-3 rounded-lg font-bold shadow-[0_4px_16px_rgba(16,224,160,0.3)] hover:opacity-90 active:scale-95 transition-all flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                      className="bg-primary text-[#04261b] px-8 py-3 rounded-lg font-bold hover:opacity-90 active:scale-95 transition-all flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
                       {loading ? (
                         <><Loader2 className="w-4 h-4 animate-spin" /> Building…</>
                       ) : step === TOTAL_STEPS ? (
-                        <>Complete Setup <CheckCircle2 className="w-4 h-4" /></>
+                        <>Done <CheckCircle2 className="w-4 h-4" /></>
                       ) : (
                         <>Continue <ArrowRight className="w-4 h-4" /></>
                       )}
@@ -318,22 +291,24 @@ export default function OnboardingPage() {
                   </div>
                 </div>
 
-                <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/20 blur-[80px] rounded-full pointer-events-none" />
-                <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-[#10e0a0]/10 blur-[80px] rounded-full pointer-events-none" />
+                <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/10 blur-[80px] rounded-full pointer-events-none" />
               </div>
             </>
           ) : (
+            /* Completion — Lucy's celebration beat: the emotional payoff of onboarding.
+               `setup_complete` is the one sanctioned celebration without a capability
+               gate (presence map §1, owner ruling). */
             <div className="glass-card rounded-2xl p-stack-lg shadow-2xl text-center py-stack-lg animate-rise">
-              <div className="w-20 h-20 bg-primary/20 text-primary rounded-full flex items-center justify-center mx-auto mb-6">
-                <CheckCircle2 className="w-12 h-12" />
-              </div>
-              <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">You're all set!</h2>
-              <p className="font-body-base text-on-surface-variant mb-stack-lg max-w-sm mx-auto">
-                Your personalized roadmap is ready. Let's start leveling up.
+              {/* The payoff of the whole flow — she owns this screen (owner: "screen ka
+                  70% Lucy deserve karti hai"). Hosting size, centered. */}
+              <LucyExpression expression={expressionFor("setup_complete")} size="xl" priority className="mx-auto mb-6" />
+              <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">{LUCY_COMPLETION.title}</h2>
+              <p className="font-body-base text-lg text-on-surface-variant mb-stack-lg max-w-sm mx-auto">
+                {LUCY_COMPLETION.body}
               </p>
-              <button type="button" onClick={() => router.push("/roadmap")}
-                className="bg-primary text-[#04261b] px-10 py-4 rounded-xl font-bold shadow-[0_8px_24px_rgba(16,224,160,0.4)] active:scale-95 transition-all">
-                View My Roadmap
+              <button type="button" onClick={() => router.push("/dashboard")}
+                className="bg-primary text-[#04261b] px-10 py-4 rounded-xl font-bold active:scale-95 transition-all">
+                {LUCY_COMPLETION.cta}
               </button>
             </div>
           )}
@@ -343,20 +318,20 @@ export default function OnboardingPage() {
   )
 }
 
-function Heading({ title, sub }: { title: string; sub: string }) {
+/**
+ * Lucy asking a question — ONE speaker per screen. Her face carries the mentor state
+ * (presence map §0, never a raw expression), her line is the question, and when the
+ * learner answers, the same line becomes her acknowledgment. The card below only
+ * ever holds options; it never speaks.
+ */
+function LucyAsks({ state, line, sub }: { state: "unprompted_question" | "lesson_intro"; line: string; sub?: string }) {
   return (
-    <div>
-      <h1 className="font-headline-lg text-2xl font-bold text-on-surface mb-1">{title}</h1>
-      <p className="font-body-base text-on-surface-variant">{sub}</p>
-    </div>
-  )
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4 bg-surface-container-lowest border border-outline-variant/20 rounded-lg px-4 py-3">
-      <span className="font-code-label text-xs uppercase tracking-wider text-on-surface-variant">{label}</span>
-      <span className="font-body-base text-on-surface text-right">{value}</span>
+    <div className="flex items-start gap-4">
+      <LucyExpression expression={expressionFor(state)} size={104} className="shrink-0 -mt-1" />
+      <div className="min-w-0 pt-1.5">
+        <p className="font-headline-lg text-xl sm:text-2xl font-bold text-on-surface leading-snug">{line}</p>
+        {sub && <p className="font-body-base text-on-surface-variant mt-1">{sub}</p>}
+      </div>
     </div>
   )
 }

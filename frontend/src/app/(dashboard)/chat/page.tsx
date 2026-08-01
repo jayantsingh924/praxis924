@@ -6,7 +6,7 @@
 
 import React, { Suspense, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Plus, Send, MessageSquare, Sparkles, GraduationCap, Trash2, Check, Copy, BookOpen, Menu, X, Download, ShieldAlert } from "lucide-react"
+import { Plus, Send, GraduationCap, Trash2, Check, Copy, BookOpen, Menu, X, Download, ShieldAlert } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { useUIStore } from "../../../store/use-ui-store"
 import { chatService } from "../../../services/chat-service"
@@ -16,6 +16,11 @@ import {
 } from "../../../services/agui-stream"
 import { Markdown } from "../../../components/markdown"
 import { GuestWall } from "../../../components/guest-wall"
+import { LucyMark } from "../../../components/lucy-mark"
+import { LucyExpression } from "../../../components/lucy-expression"
+import { expressionFor } from "../../../lib/lucy-presence-map"
+import { LUCY_CHAT, prettyTrack } from "../../../lib/lucy-voice"
+import { useMentorPresence } from "../../../services/use-mentor-presence"
 
 interface ChatMessage {
   id: string; sender: string; content: string; created_at: string
@@ -31,12 +36,8 @@ interface ChatSession {
   lesson_id?: string | null; framework_id?: string | null; technology_id?: string | null
 }
 
-const STARTERS = [
-  "Explain this topic like I'm a beginner",
-  "Quiz me with 3 questions",
-  "Give me a real-world example",
-  "What are the most common mistakes?",
-]
+// Contextual starters live in lib/lucy-voice (LUCY_CHAT) — Lucy infers the current
+// lesson server-side, so "today's lesson" is honest even in a cold session.
 
 // Friendly labels for Lucy's auto-selected reply style (see lucy_service.select_style).
 const STYLE_LABELS: Record<string, string> = {
@@ -98,6 +99,12 @@ function ChatPageContent() {
   const token = useAuthStore((s) => s.token)
   const user = useAuthStore((s) => s.user)
   const setMobileImmersive = useUIStore((s) => s.setMobileImmersive)
+  // Context for the opening beat: what the learner is actually studying right now
+  // (today's focus if a plan exists, else their track). Ambient — null is fine.
+  const presence = useMentorPresence("dashboard")
+  const studyingLabel =
+    presence?.today_focus?.[0]?.lesson_title ||
+    (user?.learning_track ? prettyTrack(user.learning_track) : "")
 
   // Auth is read from localStorage synchronously, so branching the render on
   // `token` without this gate hydration-mismatches (server = guest, client's
@@ -440,7 +447,7 @@ function ChatPageContent() {
   if (!token) {
     return (
       <GuestWall
-        icon={<GraduationCap className="w-7 h-7 text-primary" />}
+        icon={<LucyMark size={30} />}
         feature="Lucy AI Teacher"
         description="Have a real conversation with Lucy, an AI that knows your curriculum. Ask anything — concept questions, architecture trade-offs, code review — and get answers grounded in your lesson content."
         bullets={[
@@ -509,21 +516,23 @@ function ChatPageContent() {
           // overflow-y-auto, not just flex-1: the outer container is
           // overflow-hidden, so on a short phone the last starter was clipped
           // with no way to scroll to it.
+          /* The opening beat (owner IA pass): SHE asks, with context — never a role
+             announcement ("Lucy AI Teacher" was a label; "What are we working on?"
+             is a mentor). Her question = unprompted_question via the presence map. */
           <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center text-center p-8">
-            <Sparkles className="w-10 h-10 text-primary mb-3" />
-            <h3 className="font-bold text-on-surface text-lg">Lucy AI Teacher</h3>
-            <p className="text-sm mt-1 max-w-md text-on-surface-variant">
-              Lucy is your personal AI teacher — she knows your curriculum, explains exercise mistakes,
-              and adapts how she answers to how you learn. Ask anything to begin, or try a starter below.
-            </p>
+            <LucyExpression expression={expressionFor("unprompted_question")} size="lg" priority className="mb-4" />
+            <h3 className="font-headline-lg font-bold text-on-surface text-2xl">{LUCY_CHAT.emptyLine}</h3>
+            {studyingLabel && (
+              <p className="text-sm mt-1.5 text-on-surface-variant">{LUCY_CHAT.studying(studyingLabel)}</p>
+            )}
             <div className="mt-6 grid sm:grid-cols-2 gap-2 max-w-lg w-full">
-              {STARTERS.map((p) => (
+              {LUCY_CHAT.starters.map((p) => (
                 <button
                   key={p}
                   onClick={() => sendText(p)}
                   className="text-left text-sm px-4 py-3 rounded-xl border border-[#3a4a40]/30 bg-[#18221d] text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] lift transition-all"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-primary inline mr-2" />{p}
+                  {p}
                 </button>
               ))}
             </div>
@@ -539,16 +548,16 @@ function ChatPageContent() {
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-4">
               {messages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center text-on-surface-variant">
-                  <MessageSquare className="w-8 h-8 mb-3 opacity-40" />
-                  <p className="text-xs mb-4">Ask anything to begin, or try:</p>
+                  <LucyExpression expression={expressionFor("unprompted_question")} size={104} className="mb-3" />
+                  <p className="text-sm font-bold text-on-surface mb-4">{LUCY_CHAT.emptyLine}</p>
                   <div className="grid sm:grid-cols-2 gap-2 max-w-lg w-full">
-                    {STARTERS.map((p) => (
+                    {LUCY_CHAT.starters.map((p) => (
                       <button
                         key={p}
                         onClick={() => sendText(p)}
                         className="text-left text-sm px-4 py-3 rounded-xl border border-[#3a4a40]/30 bg-[#18221d] text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] lift transition-all"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-primary inline mr-2" />{p}
+                        {p}
                       </button>
                     ))}
                   </div>
@@ -558,7 +567,7 @@ function ChatPageContent() {
                   <div key={m.id} className={`group flex flex-col ${m.sender === "user" ? "items-end" : "items-start"}`}>
                     {m.sender === "ai" && m.style_used && (
                       <span className="text-[10px] text-primary/70 mb-1 px-1 inline-flex items-center gap-1">
-                        <Sparkles className="w-2.5 h-2.5" />
+                        <LucyMark size={12} />
                         Lucy is in {(STYLE_LABELS[m.style_used] || m.style_used).toLowerCase()}
                       </span>
                     )}
@@ -606,7 +615,9 @@ function ChatPageContent() {
               {aiLoading && (
                 <div className="flex justify-start">
                   <div className="bg-[#18221d] border border-[#3a4a40]/15 text-on-surface-variant rounded-2xl px-4 py-3 text-sm flex items-center gap-1.5">
-                    <Sparkles className="w-4 h-4 text-primary" />
+                    {/* Her face on the thinking bubble — real computation is running,
+                        so the display is honest (A4). */}
+                    <LucyMark size={18} />
                     <span className="flex gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "0ms" }} />
                       <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "150ms" }} />
@@ -620,7 +631,7 @@ function ChatPageContent() {
             {pendingExerciseAttemptId && (
               <div className="flex items-center justify-between gap-2 px-4 py-2 text-xs text-primary bg-primary/5 border-t border-primary/10">
                 <span className="flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <BookOpen className="w-3.5 h-3.5" />
                   Your next message will be grounded in your recent exercise attempt.
                 </span>
                 <button

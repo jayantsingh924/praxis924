@@ -48,6 +48,24 @@ class Settings(BaseSettings):
     # validator below — the schema maps every admin route for an attacker.
     ENABLE_API_DOCS: bool = True
 
+    # ── Observability: structured logging + Seq (core/logging_config.py) ──────
+    # Structured logs with request ids are ALWAYS on; SEQ_URL only adds a second
+    # sink. Unset (the default) = console-only, i.e. exactly the previous
+    # behaviour, so this can never break an environment that hasn't opted in —
+    # the same dev-fallback pattern as SMTP/VAPID/the LLM providers.
+    LOG_LEVEL: str = "INFO"
+    # "console" (human-readable, for `docker compose logs -f backend`) or "json"
+    # (CLEF on stdout, for a platform collector that scrapes the container).
+    LOG_FORMAT: str = "console"
+    # Seq ingestion base URL, e.g. http://seq:5341 in compose, or a remote Seq.
+    # ⚠️ Seq writes events to DISK and prod's Postgres shares the single 50 GiB
+    # root volume (CLAUDE.md), so a retention policy is REQUIRED before pointing
+    # production at a Seq — see docs/ops/seq-structured-logging.md.
+    SEQ_URL: str = ""
+    SEQ_API_KEY: str = ""
+    # Ship at a higher level than the console when logs get noisy or disk is
+    # tight — e.g. SEQ_LOG_LEVEL=WARNING keeps INFO in stdout only.
+    SEQ_LOG_LEVEL: str = "INFO"
 
     # Databases
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgrespassword123@db:5432/praxis924"
@@ -64,6 +82,14 @@ class Settings(BaseSettings):
     # record — a Redis blip must not take Lucy down to enforce a soft quota.
     # 0 disables the limit entirely.
     LUCY_DAILY_TURN_LIMIT: int = 50
+
+    # Observation Engine thresholds (ADR 0024, OQ-1: experiment-layer — tune freely
+    # against real learner data; active values are stamped into each observation's
+    # policy_version so history stays interpretable after tuning). Below MIN relevant
+    # attempts the engine says NOTHING about a skill (C8); at HIGH the observation's
+    # carried confidence becomes "high".
+    OBS_MIN_EVIDENCE: int = 5
+    OBS_HIGH_EVIDENCE: int = 15
 
     # Token budget for the verbatim slice of a Lucy transcript replayed each turn.
     # Budgeted in TOKENS, not messages: a message-count cap is blown by a single
@@ -152,6 +178,10 @@ class Settings(BaseSettings):
     CODE_RUNNER_PROVIDER: str = "wandbox"
     CODE_RUNNER_URL: str = "https://wandbox.org"
     CODE_RUNNER_TIMEOUT: int = 15   # seconds per execution request
+    # Extra attempts when the sandbox's own container runtime fails (host overloaded).
+    # Those failures return fast and are usually momentary, so a short retry absorbs
+    # most of them before the learner ever sees an error.
+    CODE_RUNNER_BUSY_RETRIES: int = 2
 
     # Optional: a content-pool directory to auto-import on startup (idempotent).
     # Leave empty to disable. Mount a pool + set this to seed an instance from files.

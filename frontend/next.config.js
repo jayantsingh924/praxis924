@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Dev-only overlay badge. Kept opposite Lucy's reserved lane (which is bottom-RIGHT
+  // since the lane change) so it never lands on top of her and makes her state
+  // unreadable during prototype work. No production effect.
+  devIndicators: { position: 'bottom-left' },
   // Emit a self-contained server bundle (.next/standalone) so the production
   // image ships only the files it needs — no full node_modules copy.
   output: 'standalone',

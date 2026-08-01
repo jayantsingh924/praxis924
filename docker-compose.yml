@@ -41,6 +41,59 @@ services:
       timeout: 5s
       retries: 5
 
+  # Structured-log server (docs/ops/seq-structured-logging.md).
+  #
+  # Behind a PROFILE, so `docker compose up -d` does NOT start it — you opt in with
+  # `--profile observability`. Deliberate: Seq stores events on disk, and on prod
+  # that disk is the SAME 50 GiB root volume that holds the Postgres data (CLAUDE.md,
+  # "the DB is on the ROOT volume"). An always-on log server quietly competing with
+  # the crown jewels for space is exactly the failure we don't want to discover
+  # during an incident. Set a retention policy BEFORE pointing prod at this.
+  seq:
+    image: datalust/seq:2024.3
+    container_name: praxis924_seq
+    restart: always
+    profiles: ["observability"]
+    logging: *default-logging
+    environment:
+      # Required by the image; Seq is free for a single user (Individual licence).
+      ACCEPT_EULA: "Y"
+      # Bound Seq's cache to ~15% of host RAM. The default lets it grow to a share
+      # of total memory, which on a small EC2 is memory Postgres and the backend need.
+      SEQ_CACHE_SYSTEMRAMTARGET: "0.15"
+      # ── Authentication ──────────────────────────────────────────────────────
+      # ⚠️ These are FIRSTRUN settings: Seq reads them only when initialising an
+      # EMPTY /data volume and IGNORES them forever after. Adding a password to an
+      # already-initialised Seq must be done in the UI (or by discarding the
+      # volume) — setting the var and restarting looks like it worked and does
+      # nothing. See docs/ops/seq-structured-logging.md §5.
+      #
+      # Built-in username/password login. Empty = NO AUTHENTICATION AT ALL: anyone
+      # who reaches the port reads every application log, including whatever a
+      # future `extra={...}` puts in them. Generate the hash with:
+      #   echo 'your-password' | docker run --rm -i datalust/seq:2024.3 config hash
+      SEQ_FIRSTRUN_ADMINUSERNAME: ${SEQ_ADMIN_USERNAME:-admin}
+      SEQ_FIRSTRUN_ADMINPASSWORDHASH: ${SEQ_ADMIN_PASSWORD_HASH:-}
+      # Require an API key to INGEST, not just to read. Separate switch, and it
+      # matters: with a password set but this off (Seq's default is False), Seq
+      # still accepts unauthenticated writes, so anyone who can reach the port can
+      # forge or flood log events — and a flood is a disk-exhaustion vector on the
+      # box that also holds Postgres.
+      SEQ_FIRSTRUN_REQUIREAUTHENTICATIONFORHTTPINGESTION: ${SEQ_REQUIRE_INGESTION_AUTH:-True}
+    ports:
+      # Seq serves the UI *and* CLEF ingestion on container port 80. Bound to
+      # loopback like every other service here — it is never internet-facing, and
+      # an unauthenticated Seq is a full read of your application logs.
+      - "127.0.0.1:5341:80"
+    volumes:
+      - seqdata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
   backend:
     build:
       context: ./backend
@@ -73,6 +126,16 @@ services:
       - REGISTER_WINDOW_MINUTES=${REGISTER_WINDOW_MINUTES:-60}
       - REQUIRE_VERIFIED_EMAIL_FOR_LOGIN=${REQUIRE_VERIFIED_EMAIL_FOR_LOGIN:-false}
       - ENABLE_API_DOCS=${ENABLE_API_DOCS:-true}
+      # Observability. Same allowlist rule as the rest of this block: a value set
+      # in .env never reaches the container unless it is listed here. SEQ_URL
+      # empty (the default) = console logging only, no Seq sink, no behaviour
+      # change. There is deliberately NO depends_on: seq — the log sink fails open,
+      # so the backend must start and serve whether or not Seq is running.
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - LOG_FORMAT=${LOG_FORMAT:-console}
+      - SEQ_URL=${SEQ_URL:-}
+      - SEQ_API_KEY=${SEQ_API_KEY:-}
+      - SEQ_LOG_LEVEL=${SEQ_LOG_LEVEL:-INFO}
       # DBOS durable workflow engine (self-hosted; system DB on the same Postgres server)
       - DBOS_SYSTEM_DATABASE_URL=${DBOS_SYSTEM_DATABASE_URL}
       - DBOS_CONDUCTOR_KEY=${DBOS_CONDUCTOR_KEY}
@@ -173,3 +236,5 @@ volumes:
     name: praxis924_redisdata
   uploads:
     name: praxis924_uploads
+  seqdata:
+    name: praxis924_seqdata

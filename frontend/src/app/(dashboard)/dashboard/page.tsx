@@ -19,7 +19,6 @@ import { useRouter } from "next/navigation"
 import {
   BookOpen,
   Map,
-  GraduationCap,
   ChevronRight,
   Boxes,
   CheckCircle2,
@@ -39,34 +38,33 @@ import { useAuthStore } from "../../../store/use-auth-store"
 import { contentService } from "../../../services/content-service"
 import { progressService, Achievement } from "../../../services/progress-service"
 import { learnerService, LearnerState } from "../../../services/learner-service"
-import { socialService, LeaderboardEntry, FeedItem } from "../../../services/social-service"
+import { socialService, LeaderboardEntry } from "../../../services/social-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
 import { AchievementGrid } from "../../../components/achievement-badge"
 import { timeAgo } from "../../../components/chat-avatar"
 import { InstallPromptBanner } from "../../../components/install-prompt-banner"
-import { LucyPresence } from "../../../components/lucy-presence"
+import { LucyHost } from "../../../components/lucy-host"
+import { LucyMentorHome } from "../../../components/lucy-mentor-home"
+import { LucyLearningMap } from "../../../components/lucy-learning-map"
+import { LucyTimeline } from "../../../components/lucy-timeline"
+import { DASHBOARD_CREDO, DASHBOARD_ZERO } from "../../../lib/lucy-voice"
 
 // Skeleton counts must match these, or the page reflows as it settles.
 const TECH_PREVIEW = 4
-const FEED_PREVIEW = 6
 
-const LINKS = {
-  learn: { label: "Browse Lessons", desc: "Structured lessons, basics to advanced", href: "/learn", icon: BookOpen },
-  roadmap: { label: "Your Roadmap", desc: "Your personalized week-by-week plan", href: "/roadmap", icon: Map },
-  chat: { label: "Lucy — AI Teacher", desc: "Your personal AI teacher. Ask questions, get concepts explained", href: "/chat", icon: GraduationCap },
-  mock: { label: "Mock Interview", desc: "Simulate a real technical interview", href: "/mock-interview", icon: Swords },
-} as const
-
-type LinkKey = keyof typeof LINKS
-
-const GOAL_CONFIG: Record<string, { tag: string; line: string; primary: LinkKey; order: LinkKey[] }> = {
-  interview_prep: { tag: "Interview Prep", line: "Let's get you interview-ready.", primary: "mock", order: ["mock", "roadmap", "learn"] },
-  skill_enhancement: { tag: "Skill Enhancement", line: "Time to deepen your mastery.", primary: "roadmap", order: ["roadmap", "learn", "chat"] },
-  job_switch: { tag: "Tech Switch", line: "Let's ramp you into your new stack.", primary: "roadmap", order: ["roadmap", "learn", "chat"] },
-  certification: { tag: "Certification", line: "Let's get you exam-ready.", primary: "roadmap", order: ["roadmap", "learn", "chat"] },
-}
-const DEFAULT_GOAL = { tag: "Learning", line: "Pick up where you left off, or start something new.", primary: "roadmap" as LinkKey, order: ["learn", "roadmap", "chat"] as LinkKey[] }
+/**
+ * Shortcuts — quiet chips, not card surfaces (owner rework 2026-07-30). The old
+ * goal-configured "primary action" panel duplicated the hero's CTA ("Start
+ * Learning" twice on one screen) and read as a placeholder; the Mentor OS DNA it
+ * gestured at (today's lesson, mastery, evidence) is real content above. Chat is
+ * absent on purpose: the host's "Ask Lucy" link is the way in.
+ */
+const SHORTCUTS = [
+  { label: "Your Roadmap", href: "/roadmap", icon: Map },
+  { label: "Browse Lessons", href: "/learn", icon: BookOpen },
+  { label: "Mock Interview", href: "/mock-interview", icon: Swords },
+] as const
 
 /* ------------------------------------------------------------------ shared */
 
@@ -134,10 +132,12 @@ function useLazySection<T>(load: () => Promise<T>, enabled: boolean) {
 
 /* -------------------------------------------------------------------- page */
 
-type TabKey = "activity" | "leaderboard" | "badges"
+// The social activity feed is gone (owner IA pass): peer activity reflects other
+// people's behaviour, not this learner's model — it earned no dashboard space.
+// The reflective slot it occupied is Mentor Notes (LucyMentorHome's empty card).
+type TabKey = "leaderboard" | "badges"
 
-const TABS: { key: TabKey; label: string; icon: typeof Activity }[] = [
-  { key: "activity", label: "Activity", icon: Activity },
+const TABS: { key: TabKey; label: string; icon: typeof Users2 }[] = [
   { key: "leaderboard", label: "Leaderboard", icon: Users2 },
   { key: "badges", label: "Badges", icon: Trophy },
 ]
@@ -187,88 +187,40 @@ export default function DashboardPage() {
     // fresh object into the store on mount, which would otherwise refire this.
   }, [userId, coreReload])
 
-  const [tab, setTab] = useState<TabKey>("activity")
+  const [tab, setTab] = useState<TabKey>("leaderboard")
   // Latched: a tab that has ever been opened stays fetch-enabled, so its panel
   // keeps its data when you switch away.
-  const [opened, setOpened] = useState<TabKey[]>(["activity"])
+  const [opened, setOpened] = useState<TabKey[]>(["leaderboard"])
   useEffect(() => {
     setOpened((prev) => (prev.includes(tab) ? prev : [...prev, tab]))
   }, [tab])
 
   const ready = mounted && !!userId
-  const feed = useLazySection<FeedItem[]>(socialService.feed, ready && opened.includes("activity"))
   const board = useLazySection<LeaderboardEntry[]>(socialService.leaderboard, ready && opened.includes("leaderboard"))
   const badges = useLazySection<Achievement[]>(progressService.getAchievements, ready && opened.includes("badges"))
 
-  const firstName = mounted ? ((user?.full_name || "").split(" ")[0] || "there") : "there"
-  // Same hydration-mismatch guard as firstName above: user.goal is only known
-  // after mount (localStorage), so the server/first-paint render must use the
-  // same DEFAULT_GOAL the server would, not branch on `user` before it's gated.
-  const cfg = (mounted && user?.goal && GOAL_CONFIG[user.goal]) || DEFAULT_GOAL
-  const primary = LINKS[cfg.primary]
-  const PrimaryIcon = primary.icon
-  // Everything in cfg.order except the primary — same destination set as the old
-  // three quick-link cards, as chips instead of full-size surfaces.
-  const secondary = useMemo(() => cfg.order.filter((k) => k !== cfg.primary), [cfg])
-
   return (
     <div className="space-y-8">
-      {/* Greeting */}
-      <div className="min-w-0">
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-on-surface tracking-tight truncate">
-          Welcome back, {firstName}
-        </h1>
-        <p className="text-on-surface-variant text-sm mt-1">{cfg.line}</p>
-      </div>
+      {/* Lucy hosts, ACTION-FIRST (owner rework 2026-07-30): short greeting, today's
+          plan as the page's centre of gravity, Lucy present beside it. The
+          introduction happened in onboarding; this page answers "what do I do today". */}
+      <LucyHost />
 
       {coreError && <ErrorNotice message={coreError} onRetry={() => setCoreReload((k) => k + 1)} />}
 
       <InstallPromptBanner />
 
-      {/* Lucy's home — her persistent, evolving presence. Ambient (no push):
-          honest "warming up" today, guidance once Mentor OS has a plan. */}
-      <LucyPresence surface="dashboard" />
+      {/* S3-2/3/4: the week narrated from evidence, technology readiness (D-4), and
+          the deterministic weekly digest. Each card is honestly absent without data. */}
+      <LucyMentorHome />
 
-      {/* Primary action — the one thing this page wants you to do */}
-      <section
-        className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-[#18221d] to-[#0f2d22] p-5 sm:p-6 md:p-8 shadow-xl animate-rise"
-        style={{ animationDelay: "60ms" }}
-      >
-        <div className="absolute -right-10 -top-10 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 sm:gap-6">
-          <div className="space-y-2 min-w-0">
-            <span className="inline-block text-xs uppercase tracking-wider font-extrabold px-2.5 py-1 rounded bg-primary/15 text-primary border border-primary/10">
-              {cfg.tag}
-            </span>
-            <h2 className="text-lg sm:text-xl font-bold text-on-surface mt-2">{primary.label}</h2>
-            <p className="text-sm text-on-surface-variant max-w-md">{primary.desc}</p>
-          </div>
-          <button
-            onClick={() => router.push(primary.href)}
-            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 bg-primary text-[#04261b] font-bold px-6 py-3.5 rounded-xl shadow-[0_4px_20px_rgba(16,224,160,0.35)] hover:opacity-90 active:scale-95 transition-all text-sm whitespace-nowrap"
-          >
-            <PrimaryIcon className="w-5 h-5" /> Start Learning <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
+      {/* Phase B (owner): the LEARNING MAP — the learner model itself, per-skill,
+          verbatim from /practice/skills. Orientation before action: the learner sees
+          where they are before choosing where to go. */}
+      <LucyLearningMap />
 
-        {secondary.length > 0 && (
-          <div className="relative z-10 flex flex-wrap gap-2 mt-6 pt-5 border-t border-[#3a4a40]/25">
-            {secondary.map((key) => {
-              const q = LINKS[key]
-              const Icon = q.icon
-              return (
-                <button
-                  key={q.href}
-                  onClick={() => router.push(q.href)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#3a4a40]/30 bg-[#0f1714]/40 px-3 py-2 text-xs font-bold text-on-surface-variant hover:border-primary/40 hover:text-primary transition-colors"
-                >
-                  <Icon className="w-4 h-4 shrink-0" /> {q.label}
-                </button>
-              )
-            })}
-          </div>
-        )}
-      </section>
+      {/* S4-1: a recent slice of the mentor timeline (full history lives on /progress). */}
+      <LucyTimeline recent={3} />
 
       {/* Progress strip — one object with four readings, not four cards */}
       {coreLoading ? (
@@ -342,37 +294,21 @@ export default function DashboardPage() {
               </div>
             </section>
           ) : null}
-          <section
-            className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden animate-rise"
-            style={{ animationDelay: "120ms" }}
-          >
-            {/* Primary progress = the learner's TRACK scope (server-ordered first), never platform. */}
-            <Stat
-              icon={<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
-              label={lstate.progress[0]?.scope === "platform" ? "Lessons" : lstate.progress[0].name}
-              value={`${lstate.progress[0]?.completed ?? 0}/${lstate.progress[0]?.total ?? 0}`}
-              colorClass="text-emerald-400"
-            />
-            <Stat
-              icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
-              label="Completion"
-              value={`${lstate.progress[0]?.pct ?? 0}%`}
-              colorClass="text-primary"
-            />
-            <Stat
-              icon={<Target className="w-4 h-4 text-amber-400 shrink-0" />}
-              label={`Level ${lstate.xp.level}`}
-              value={`${lstate.xp.xp} XP`}
-              colorClass="text-amber-400"
-              hint={lstate.xp.title}
-            />
-            <Stat
-              icon={<Flame className="w-4 h-4 text-orange-400 shrink-0" />}
-              label="Streak"
-              value={`${lstate.streak.days}`}
-              colorClass="text-orange-400"
-            />
-          </section>
+          {/* Quiet shortcuts — reachability without card surfaces (owner rework). */}
+          <div className="flex flex-wrap gap-2">
+            {SHORTCUTS.map((q) => {
+              const Icon = q.icon
+              return (
+                <button
+                  key={q.href}
+                  onClick={() => router.push(q.href)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#3a4a40]/30 bg-[#0f1714]/40 px-3 py-2 text-xs font-bold text-on-surface-variant hover:border-primary/40 hover:text-primary transition-colors"
+                >
+                  <Icon className="w-4 h-4 shrink-0" /> {q.label}
+                </button>
+              )
+            })}
+          </div>
         </>
       ) : null}
 
@@ -424,6 +360,63 @@ export default function DashboardPage() {
         )}
       </section>
 
+      {/* RECORDS — demoted below the model on purpose (owner: the hero surface was
+          mixing two worlds; Mentor OS believes and directs up top, XP/streak/social
+          are trailing records down here, one philosophy per half). */}
+      {!coreLoading && lstate && (
+        (lstate.progress[0]?.completed ?? 0) === 0 && lstate.xp.xp === 0 && lstate.streak.days === 0 ? (
+          <section className="grid grid-cols-3 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
+            <Stat
+              icon={<Target className="w-4 h-4 text-primary shrink-0" />}
+              label={DASHBOARD_ZERO.evidenceLabel}
+              value={DASHBOARD_ZERO.evidenceValue}
+              colorClass="text-on-surface"
+            />
+            <Stat
+              icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
+              label={DASHBOARD_ZERO.insightLabel}
+              value={DASHBOARD_ZERO.insightValue}
+              colorClass="text-on-surface"
+            />
+            <Stat
+              icon={<Flame className="w-4 h-4 text-primary shrink-0" />}
+              label={DASHBOARD_ZERO.consistencyLabel}
+              value={DASHBOARD_ZERO.consistencyValue}
+              colorClass="text-on-surface"
+            />
+          </section>
+        ) : (
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
+            {/* Primary progress = the learner's TRACK scope (server-ordered first), never platform. */}
+            <Stat
+              icon={<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+              label={lstate.progress[0]?.scope === "platform" ? "Lessons" : lstate.progress[0].name}
+              value={`${lstate.progress[0]?.completed ?? 0}/${lstate.progress[0]?.total ?? 0}`}
+              colorClass="text-emerald-400"
+            />
+            <Stat
+              icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
+              label="Completion"
+              value={`${lstate.progress[0]?.pct ?? 0}%`}
+              colorClass="text-primary"
+            />
+            <Stat
+              icon={<Target className="w-4 h-4 text-amber-400 shrink-0" />}
+              label={`Level ${lstate.xp.level}`}
+              value={`${lstate.xp.xp} XP`}
+              colorClass="text-amber-400"
+              hint={lstate.xp.title}
+            />
+            <Stat
+              icon={<Flame className="w-4 h-4 text-orange-400 shrink-0" />}
+              label="Streak"
+              value={`${lstate.streak.days}`}
+              colorClass="text-orange-400"
+            />
+          </section>
+        )
+      )}
+
       {/* Social — deferred, one panel at a time */}
       <section className="animate-rise" style={{ animationDelay: "240ms" }}>
         <div className="flex gap-1 overflow-x-auto border-b border-[#3a4a40]/20 mb-5">
@@ -456,11 +449,14 @@ export default function DashboardPage() {
           they hold very different row counts.
         */}
         <div key={tab} className="animate-fade min-h-[240px] sm:min-h-[280px]">
-          {tab === "activity" && <ActivityPanel section={feed} />}
           {tab === "leaderboard" && <LeaderboardPanel section={board} onFindPeers={() => router.push("/messages")} />}
           {tab === "badges" && <BadgesPanel section={badges} onViewAll={() => router.push("/progress")} />}
         </div>
       </section>
+
+      {/* The system's one-line self-explanation — Mentor OS's promise, stated once,
+          quietly, where the learner ends the page. */}
+      <p className="text-center text-xs text-on-surface-variant/50 pb-2">{DASHBOARD_CREDO}</p>
     </div>
   )
 }
@@ -508,47 +504,6 @@ function PanelShell<T>({ section, children }: { section: Section<T>; children: (
   if (section.error) return <ErrorNotice message={section.error} onRetry={section.retry} />
   if (!section.data) return null
   return <>{children(section.data)}</>
-}
-
-function ActivityPanel({ section }: { section: Section<FeedItem[]> }) {
-  return (
-    <PanelShell section={section}>
-      {(items) =>
-        items.length === 0 ? (
-          <EmptyState icon={Activity}>Follow peers to see their recent activity here.</EmptyState>
-        ) : (
-          <ul className="space-y-3">
-            {items.slice(0, FEED_PREVIEW).map((item, idx) => (
-              <li
-                key={`${item.kind}-${item.lesson_id}-${item.user.id}-${idx}`}
-                className="flex items-start gap-3 rounded-xl border border-[#3a4a40]/20 bg-[#18221d] p-4"
-              >
-                <div className="w-7 h-7 rounded-full bg-[#233029] flex items-center justify-center shrink-0">
-                  {item.kind === "challenge_passed" ? (
-                    <Code2 className="w-3.5 h-3.5 text-amber-400" />
-                  ) : (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 text-sm">
-                  <span className="font-bold text-on-surface">{item.user.full_name}</span>{" "}
-                  <span className="text-on-surface-variant">
-                    {item.kind === "challenge_passed" ? "passed the challenge for" : "completed"}
-                  </span>{" "}
-                  <span className="text-on-surface">{item.lesson_title}</span>
-                </div>
-                {/* The feed always carried `at` but never showed it; on a wide row
-                    it both anchors the right edge and answers "when". */}
-                <span className="shrink-0 text-xs text-on-surface-variant tabular-nums">
-                  {timeAgo(item.at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )
-      }
-    </PanelShell>
-  )
 }
 
 function LeaderboardPanel({ section, onFindPeers }: { section: Section<LeaderboardEntry[]>; onFindPeers: () => void }) {

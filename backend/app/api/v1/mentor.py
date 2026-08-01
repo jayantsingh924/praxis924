@@ -7,6 +7,7 @@ no Restraint gate (presence, not a push).
 """
 from datetime import datetime, timezone
 from typing import List
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -15,11 +16,11 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.models.user import User
-from app.services.mentor_delivery import mentor_delivery, DASHBOARD, LEARN, PROGRESS
+from app.services.mentor_delivery import mentor_delivery, DASHBOARD, LEARN, PROGRESS, PRACTICE
 
 router = APIRouter()
 
-_SURFACES = {DASHBOARD, LEARN, PROGRESS}
+_SURFACES = {DASHBOARD, LEARN, PROGRESS, PRACTICE}
 
 
 class PresenceItemOut(BaseModel):
@@ -35,6 +36,8 @@ class PresenceItemOut(BaseModel):
     challenge_id: str = ""
     challenge_title: str = ""
     challenge_lesson_id: str = ""
+    # S4-2 (additive): this item's skill already moved into a progressed state.
+    progressed: bool = False
 
 
 class ContinuityNoteOut(BaseModel):
@@ -51,6 +54,241 @@ class MentorPresenceOut(BaseModel):
     est_minutes: int
     encouragement: str
     continuity: List[ContinuityNoteOut]
+
+
+class LessonContextSkillOut(BaseModel):
+    skill_id: str
+    slug: str
+    name: str
+    state: str
+    rung: str
+    provisional: bool
+    attempts: int
+    reason_codes: List[str]
+
+
+class LessonContextChallengeOut(BaseModel):
+    challenge_id: str
+    title: str
+
+
+class LessonContextOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    lesson_id: str
+    skills: List[LessonContextSkillOut]
+    challenge: LessonContextChallengeOut | None = None
+
+
+@router.get("/lesson-context/{lesson_id}", response_model=LessonContextOut)
+def lesson_context(
+    lesson_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Lucy's lesson-surface context (Lucy Everywhere S2): the lesson's taught skills with
+    the caller's evidence state + the lesson's first practicable challenge. Read-only."""
+    from app.services import practice_service
+    return practice_service.lesson_context(db, user.id, lesson_id)
+
+
+class NarrativeAdvancedOut(BaseModel):
+    skill_id: str
+    name: str
+    correct_attempts: int
+
+
+class NarrativeNeedsOut(BaseModel):
+    skill_id: str
+    name: str
+    state: str
+    reason_codes: List[str]
+
+
+class NarrativeOut(BaseModel):
+    advanced: List[NarrativeAdvancedOut]
+    needs_evidence: List[NarrativeNeedsOut]
+
+
+class ReadinessOut(BaseModel):
+    technology: str
+    value: float
+    skill_count: int
+
+
+class DigestOut(BaseModel):
+    attempts: int
+    correct: int
+    challenges_passed: int
+    skills_practiced: int
+    active_days: int
+
+
+class MentorHomeOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    narrative: NarrativeOut
+    readiness: ReadinessOut | None = None
+    digest: DigestOut | None = None
+
+
+class TimelineEntryOut(BaseModel):
+    kind: str
+    occurred_at: datetime
+    title_seed: str
+    skill_id: str = ""
+    lesson_id: str = ""
+
+
+class MentorTimelineOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    entries: List[TimelineEntryOut]
+
+
+@router.get("/timeline", response_model=MentorTimelineOut)
+def mentor_timeline(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The mentor relationship's visible history (Lucy Everywhere S4) — read-only
+    composition over recorded events, first-time challenge solves, and readiness
+    updates. Grouping is a presentation concern; the API is the pure record."""
+    now = datetime.now(timezone.utc)
+    entries = mentor_delivery.get_timeline(db, user.id, now)
+    return MentorTimelineOut(
+        policy_version="mentor-timeline-v1", generated_at=now,
+        entries=[TimelineEntryOut(**vars(e)) for e in entries],
+    )
+
+
+@router.get("/home", response_model=MentorHomeOut)
+def mentor_home(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The Mentor Dashboard payload (Lucy Everywhere S3): weekly narrative facts, D-4
+    technology readiness, deterministic weekly digest. Read-only composition; the only
+    write is the re-derivable readiness cache row."""
+    from app.services import mentor_home as mh
+    return mh.home(db, user, datetime.now(timezone.utc))
+
+
+class BecauseOut(BaseModel):
+    observation_id: str
+    statement_seed: str
+    evidence_refs: List[str]
+
+
+class RecommendationOut(BaseModel):
+    action: str
+    label: str
+    skill_id: str
+    skill_name: str
+    est_minutes: int
+    because: List[BecauseOut]
+
+
+class RecommendationsOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    recommendations: List[RecommendationOut]
+
+
+class ObservationOut(BaseModel):
+    id: str
+    kind: str
+    skill_id: str
+    skill_name: str
+    statement_seed: str
+    confidence: str
+    evidence_count: int
+    generated_at: datetime
+
+
+class ObservationsOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    observations: List[ObservationOut]
+
+
+@router.get("/observations", response_model=ObservationsOut)
+def list_observations(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The learner's ACTIVE observations (ADR 0024 D3/D5) — the Mentor Notes payload.
+    Refreshes first so the list reflects the evidence as of now. This IS the C4
+    inspection surface: everything the engine currently believes it has observed,
+    with confidence and evidence volume attached."""
+    from app.models.mentor_observation import MentorObservation
+    from app.services import observation_engine as obs
+
+    now = datetime.now(timezone.utc)
+    obs.refresh_observations(db, user.id, now)
+    rows = (
+        db.query(MentorObservation)
+        .filter(
+            MentorObservation.user_id == user.id,
+            MentorObservation.dismissed_at.is_(None),
+            MentorObservation.resolved_at.is_(None),
+        )
+        .order_by(MentorObservation.generated_at.desc())
+        .all()
+    )
+    return ObservationsOut(
+        policy_version=obs.policy_version(), generated_at=now,
+        observations=[
+            ObservationOut(
+                id=str(o.id), kind=o.kind, skill_id=str(o.skill_id) if o.skill_id else "",
+                skill_name=o.skill_name, statement_seed=o.statement_seed,
+                confidence=o.confidence, evidence_count=len(o.evidence_refs or []),
+                generated_at=o.generated_at,
+            )
+            for o in rows
+        ],
+    )
+
+
+@router.post("/observations/{observation_id}/dismiss")
+def dismiss_observation(
+    observation_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Learner refusal (C4): a dismissed observation never resurfaces and drops out
+    of every recommendation `because` chain. Only the owner can dismiss their own."""
+    from app.core.exceptions import ResourceNotFoundError
+    from app.services import observation_engine as obs
+
+    if not obs.dismiss(db, user.id, observation_id):
+        raise ResourceNotFoundError("Observation not found")
+    return {"ok": True}
+
+
+@router.get("/recommendations", response_model=RecommendationsOut)
+def get_recommendations(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Derived on read, never stored (ADR 0024 D4). Every recommendation carries its
+    full because-chain down to attempt ids (D8) — 'based on what, exactly?' is always
+    answerable from the payload."""
+    from app.services import observation_engine as obs
+
+    now = datetime.now(timezone.utc)
+    recs = obs.recommendations(db, user.id, now)
+    return RecommendationsOut(
+        policy_version=obs.policy_version(), generated_at=now,
+        recommendations=[
+            RecommendationOut(
+                action=r.action, label=r.label, skill_id=r.skill_id,
+                skill_name=r.skill_name, est_minutes=r.est_minutes,
+                because=[BecauseOut(**vars(b)) for b in r.because],
+            )
+            for r in recs
+        ],
+    )
 
 
 @router.get("/presence", response_model=MentorPresenceOut)

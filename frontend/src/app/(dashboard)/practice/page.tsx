@@ -14,6 +14,7 @@ import { practiceService, PracticeSkill } from "../../../services/practice-servi
 import { EXPLORE_HEADER, framingLine, rungBadge, whyLines } from "../../../lib/practice-framing"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { GuestWall } from "../../../components/guest-wall"
+import { LucyCompactCard } from "../../../components/lucy-compact-card"
 
 const TONE_CLASSES: Record<string, string> = {
   neutral: "bg-surface-container text-on-surface-variant",
@@ -114,6 +115,9 @@ export default function PracticeIndexPage() {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-6 sm:py-8">
+      {/* S4-2: the mentor's thread, framed for practice (evidence framing). */}
+      <LucyCompactCard surface="practice" className="mb-5" />
+
       <h1 className="text-2xl font-black text-on-surface">Practice by topic</h1>
       <p className="text-sm text-on-surface-variant mt-1">
         {noEvidenceAnywhere

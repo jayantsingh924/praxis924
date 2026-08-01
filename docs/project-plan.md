@@ -294,7 +294,7 @@ Dependencies:
 > across every feature. Nothing here is a "feature" — it is what makes the product safe to run.
 
 ### 🔴 Critical — **beta-blocking**
-- [ ] **Production observability / alerting** — none today. Failures in generation, Redis, DB, or frontend go unnoticed. Add request IDs, structured logs, metrics, alerts. *(project-status §5 Critical; CloudWatch groundwork in [`ops/cloudwatch-monitoring.md`](ops/cloudwatch-monitoring.md))*
+- [~] **Production observability / alerting** — request IDs + structured logs + a Seq sink shipped 2026-07-29 and are dev-verified, but **Seq is not enabled in production** (needs a retention policy first — the DB shares the root volume) and there is still **no metrics or alerting**, so a failure is stored, not surfaced. Remaining: enable in prod, error tracking, metrics, alerts. *(project-status §5 Critical; [`ops/seq-structured-logging.md`](ops/seq-structured-logging.md); CloudWatch groundwork in [`ops/cloudwatch-monitoring.md`](ops/cloudwatch-monitoring.md))*
 - [ ] **Verified backup + restore drill** — backup scripts exist but **nothing runs them**, and there is **no separate data volume** (DB is on the single root volume; losing the instance = losing the DB). Schedule backups and *prove* a restore. *(CLAUDE.md "Don't nuke prod"; [`ops/ec2-server-inventory.md`](ops/ec2-server-inventory.md) §10)*
 - [ ] **Secret hygiene** — untracked `backend/private_key.pem` / `public_key.pem` present. Confirm purpose, remove/ignore/rotate. *(project-status §5 Critical)*
 
@@ -359,7 +359,7 @@ Shipped together in one window; unit-tested by `backend/app/tests/test_auth_hard
 | 5.9 | Rate limiting | 🟡 | **Edge limit exists** (nginx 20r/s); no per-user/app-level or LLM-cost limits |
 | 5.10 | Caching & CDN | 🟡 | Redis LLM cache + Next static; **no CDN, no HTTP cache layer** |
 | 5.11 | Load balancing & scaling | 🔴 | Single container, no LB, no autoscaling, generation concurrency = 1 |
-| 5.12 | Error tracking & logs | 🔴 | **No Sentry/APM/metrics**; logs are container stdout only |
+| 5.12 | Error tracking & logs | 🟡 | Structured logs + request IDs + **Seq sink shipped** (dev only); **still no Sentry/APM/metrics/alerting** |
 | 5.13 | Availability & recovery | 🔴 | **No scheduled backups, no restore drill, no DR plan** — highest risk row |
 | 5.14 | Testing & quality gates | 🟡 | 50 backend test modules + drift check; frontend barely covered |
 | 5.15 | Cost & quota control | 🟡 | Provider failover + caching; **no spend cap or per-admin budget** |
@@ -449,12 +449,20 @@ The Redis pub/sub WS backplane *is* multi-worker-ready — the infrastructure to
 - [ ] Load-balanced multi-instance path (**ECS Fargate + ALB** — the recommended shape, not Lambda) or an explicit "single box is fine for beta" decision, recorded
 - [ ] Move generation off the request path onto scalable workers if beta load warrants it
 
-### 5.12 Error tracking & logs · 🔴
-**Nothing is installed** — no Sentry, no OpenTelemetry, no Prometheus, no structured logging
-(verified: zero references in the codebase). Logs are container stdout via the `json-file` driver;
-CloudWatch groundwork is documented but the agent config is the only artifact.
-- [ ] Backend error tracking + structured logs with request IDs *(§4 Critical)*
-- [ ] Frontend error tracking (pairs with the missing error boundaries in 5.1)
+### 5.12 Error tracking & logs · 🟡  *(Last reconciled: 2026-07-29)*
+**Structured logging landed 2026-07-29** ([`ops/seq-structured-logging.md`](ops/seq-structured-logging.md)):
+every log line now carries a `RequestId` (and `UserId` once authenticated), each request emits one
+access line with status/duration/client-IP, and setting `SEQ_URL` ships CLEF to a **Seq** server
+(`core/logging_config.py` + `core/middleware.py`, 36 tests). Verified end-to-end against a live Seq.
+Serilog itself is not applicable — it is .NET-only; Seq is the language-agnostic half of that pair.
+Still missing: **error tracking, metrics and alerting**. Seq stores and queries logs; it pages nobody.
+- [x] Backend structured logs with request IDs *(§4 Critical)* — shipped 2026-07-29
+- [ ] **Enable Seq in production** — gated on a retention policy + admin password first; prod's
+      Postgres shares the single 50 GiB root volume, so an unbounded log store competes with the DB
+      (procedure + preconditions in [`ops/seq-structured-logging.md`](ops/seq-structured-logging.md) §5)
+- [ ] Backend **error tracking** (Sentry/APM) — distinct from logs; nothing aggregates or alerts today
+- [ ] Frontend error tracking (pairs with the missing error boundaries in 5.1) — browser errors do
+      not reach Seq; needs a proxy route so the ingestion key never reaches the client
 - [ ] Metrics + alerting so a beta-time failure is *seen*, not discovered by a user
 - [ ] Silence the DBOS conductor ERROR spam that buries real errors *(§4 High)*
 
@@ -608,6 +616,64 @@ has no link to `skill_nodes`, only free-text LLM `topics`.
   regeneration preserve the *skill link*, which must not be misread as making regeneration safe.
 - **Also adds this subsystem's first direct tests** — challenges/`code_runner` have **zero**
   today.
+
+### 6.3 Observation + Recommendation Engine (ADR 0024) — arc OPEN · Last reconciled 2026-07-30
+
+The Mentor OS engine window ([ADR 0024](decisions/0024-observation-recommendation-engine.md),
+contract in [`plans/observation-recommendation-engine-contract.md`](plans/observation-recommendation-engine-contract.md)).
+One engine, mandatory chain: **Observation → Evidence → Recommendation → Because**.
+Deterministic (D1 — no LLM in the path, owner-reaffirmed at Slice 2 review), consumed by
+existing surfaces only (D6 — UI freeze holds).
+
+- [x] **Slice 1 — the engine** (2026-07-30, `472a68c`): `mentor_observations` table, rules
+  service (`observation_engine.py`), `/mentor/observations` + dismiss + `/mentor/recommendations`
+  endpoints, D8 enforced at write, tests.
+- [x] **Slice 2 — Mentor Notes speak** (2026-07-30, incl. the owner-review synthesis pass):
+  the dashboard Mentor Notes card narrates the engine — deterministic narrator in
+  `lib/lucy-voice.ts` governed by the five stance laws (Voice Guide §7, Amendment 1). Owner
+  review of the first pass ruled **synthesis, not enumeration**: the card speaks ONE thought
+  (narrative → single-focus insight, multi-observation skills merged into one coherent claim →
+  joint next step) with one "Practice it now" CTA; ALL evidence (seeds, volume, confidence,
+  per-observation dismiss = C4) sits behind a single "based on what?" (D8, on request). The
+  same review exposed an **engine rule misfire** — `QUIZ_STRONG_CODE_MISSING` fired on weak
+  provisional skills, letting one card claim "keeps slipping" + "strong on quizzes" about the
+  same skill → rules **v2** (fires only on firm/mastery rung, non-weak state; regression
+  tests; old rows self-heal on refresh). D6 role separation started: the weekly-narrative card
+  suppresses the skill the notes narration already speaks about.
+- [x] **Narrator refinement pass** (2026-07-30, final owner review at 9.3/10 — **the Mentor
+  Notes card is DONE, polish CLOSED, do not revisit**): no raw analytics in spoken lines
+  (counts live in the "based on what?" disclosure), no unbacked concrete claims
+  (`est_minutes` is a design constant → removed from Lucy's voice), "we'll come back to the
+  rest". The arc's rulings are now a first-class decision:
+  **[ADR 0026 — Engine decides, evidence proves, Lucy speaks](decisions/0026-engine-decides-evidence-proves-lucy-speaks.md)**.
+- [~] **Slice 3 — remaining D6 consumers · NEXT ACTIVE MILESTONE**: (1) Continue-card
+  `because` (engine's reason, resume register); (2) Learning-Map row next-action lines;
+  (3) chat opener folding today's top observation into Lucy's grounding ("chat knows me");
+  (4) finish D6 role separation across planner/Continue — same engine, distinct registers,
+  no repeated sentences. Branch discipline: feature branch + module-wise commits.
+- [ ] **Phase E — Mission Composer / "Today's Mission" — APPROVED 2026-07-30, ready to build**
+  ([ADR 0025](decisions/0025-mission-composer-phase-e-planner.md), contract in
+  [`plans/mission-composer-contract.md`](plans/mission-composer-contract.md), D1–D10 all owner-✓).
+  Deterministic day-pinned planner over the engine (`GET /mentor/mission`) + dashboard Today's
+  Mission card (Continue Lesson + 1–2 recommendations with because-chains + 3–5 review MCQs;
+  budget = upper bound; every item skippable; D8 closure reflection with promise-safety;
+  success = evidence, not completion). v1 needs **no new onboarding** (existing
+  `experience_level`/`learning_track` only); onboarding-as-prior (2 phases, star-ratings
+  rejected) is the follow-on slice. OQ-3's difficulty adaptation lands here.
+- **Priority ruling (owner, 2026-07-30):** completing the Mentor Loop end-to-end outranks all
+  polish; the dashboard motion experiment is a parked side experiment and must never block
+  this arc.
+- **Motion experiment:** built, dashboard-only, **intentionally paused pending owner
+  evaluation** — state-change-only motion + per-user last-seen snapshots; removable in one
+  commit if rejected.
+- **Agentic threshold (recorded, NOT scheduled):** LangGraph orchestration only when a surface
+  must synthesize multiple deterministic systems (planner, observations, map, activity,
+  lesson) into one message — a future layer above the engines, never a replacement
+  (ADR 0026 §8).
+- **Session checkpoint / canonical restart point:**
+  [`plans/checkpoint-2026-07-30-mentor-visibility-arc.md`](plans/checkpoint-2026-07-30-mentor-visibility-arc.md)
+  — read first when resuming. Slice 1–2 work lives on branch `feat/observation-engine-slice2`
+  (module-wise commits, local, unpushed).
 
 ---
 

@@ -1,0 +1,55 @@
+# Proprietary software © 2026 Jayant Singh <jayantsingh924@gmail.com>. See LICENSE.
+#
+# AI code review on every pull request targeting main, via OpenCodeReview
+# (github.com/alibaba/open-code-review). Posts inline comments + a sticky
+# summary on the PR. Runs ONLY on pull_request events — it never triggers
+# ci.yml/deploy.yml (those are push-to-main gated), so it cannot redeploy prod.
+#
+# Requires repo secret: GROQ_API_KEY (Settings → Secrets and variables → Actions).
+
+name: PR Review (OpenCodeReview)
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: OpenCodeReview
+        # GATING, deliberately (owner, 2026-08-01: "any pr get block if there is
+        # issue in code"). continue-on-error was removed once the reviewer actually
+        # worked — while it was broken it failed EVERY run, which is a red X that
+        # teaches you to ignore red X's. If it starts failing for tool reasons again
+        # rather than findings, restore continue-on-error rather than merging past a
+        # signal you have stopped reading.
+        uses: alibaba/open-code-review@v1.8.1
+        with:
+          llm_url: https://api.openai.com/v1
+          llm_auth_token: ${{ secrets.OPENAI_API_KEY }}
+          # The reviewer hardcodes max_tokens=58888 per request (not configurable —
+          # `llm.max_tokens` is not a valid key, and extra_body does not override it),
+          # so the model MUST allow >=58888 completion tokens. That single constant is
+          # what made every provider fail: gpt-4o-mini caps at 16384, and Groq's free
+          # tier caps the whole REQUEST at 8000 TPM while the reviewer sends ~62000
+          # per file. gpt-5-mini allows 128k and works (verified end-to-end).
+          llm_model: gpt-5-mini
+          llm_use_anthropic: "false"
+          # MUST be empty for any OpenAI-compatible endpoint. The action defaults
+          # this to {"thinking": {"type": "disabled"}} — an Anthropic-only field —
+          # and Groq rejects it outright: HTTP 400 "property 'thinking' is
+          # unsupported". Every file review then fails before generating a token,
+          # and the tool reports it as "check your LLM configuration and API key",
+          # which sends you hunting a key that was never broken (2026-08-01).
+          llm_extra_body: "{}"
+          sticky_summary: "true"
+          incremental: "true"

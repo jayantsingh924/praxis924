@@ -21,8 +21,14 @@ import { progressService } from "../../../services/progress-service"
 import { Citation, ContentSummary, extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
+import { useLessonContext } from "../../../components/lucy-lesson-frame"
+import { verdictWhy, verdictNext } from "../../../lib/lucy-voice"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
+import { useLucyStore } from "../../../store/use-lucy-store"
+import { LucyCelebration, type CelebrationFacts } from "../../../components/lucy-celebration"
+import { LucyMark } from "../../../components/lucy-mark"
+import { LUCY_EDITOR } from "../../../lib/lucy-voice"
 
 type Tab = "quiz" | "challenge" | "about"
 type BottomTab = "output" | "result" | "attempts"
@@ -38,6 +44,10 @@ export default function PracticePage() {
   const params = useParams()
   const lessonId = params.lessonId as string
   const token = useAuthStore((s) => s.token)
+  // Auth is read from localStorage synchronously, so the first client render must match the
+  // token-less server render (CLAUDE.md: React #418) — gate everything behind mounted.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
 
   const [lesson, setLesson] = useState<LearnerLesson | null>(null)
   const [loading, setLoading] = useState(true)
@@ -58,6 +68,10 @@ export default function PracticePage() {
   const [challengeError, setChallengeError] = useState<string | null>(null)
   const challengeCache = useRef<Map<string, CodingChallenge>>(new Map())
   const selectedIdRef = useRef<string | null>(null)
+
+  // Lucy's lesson context for the verdict's WHY beat (S2-8) — silent-absent on failure.
+  const lucyCtx = useLessonContext(token ? lessonId : "")
+  const lucySkillName = lucyCtx?.skills[0]?.name ?? null
 
   const [tab, setTab] = useState<Tab>("quiz")
   // Topic Practice deep-link: /practice/{lessonId}?challenge={id} lands on the Challenge
@@ -82,6 +96,42 @@ export default function PracticePage() {
   const [attemptsLoading, setAttemptsLoading] = useState(false)
   const [busy, setBusy] = useState<"run" | "submit" | null>(null)
   const [passed, setPassed] = useState(false)
+
+  // Lucy's body register, read as actions only (never subscribed to her state here —
+  // this page drives her, it does not render her; she lives at shell level, TR-1).
+  const lucy = useLucyStore.getState()
+
+  // Facts for Lucy's celebration, captured at submit time.
+  //
+  // C8 — only what is ACTUALLY known may be claimed. Server-side attempt history is
+  // nulled right after a submit (it is refetched lazily), so instead of guessing at a
+  // lifetime attempt count this tracks what is genuinely observable: submissions made
+  // in THIS sitting, and how correctness moved across them. C-1 then decides whether
+  // that amounts to a demonstrated capability change worth marking at all — a
+  // first-attempt pass with nothing to compare against is activity, not evidence, and
+  // evidenceSentence() returns null for it.
+  const [celebration, setCelebration] = useState<CelebrationFacts | null>(null)
+  const submitStats = useRef<Record<string, { count: number; best: number | null }>>({})
+
+  // The open challenge IS Lucy's object of attention. Without this she sat in `present`
+  // through the whole workspace — i.e. the body register claimed she was attending to
+  // nothing while the learner did the hardest work on the platform (§6.3), and R3's
+  // "presence maintained, intervention withheld" was only half-true: she was present
+  // but not with anything.
+  //
+  // Intent `guarding` is the accurate one here — she is holding the protected silence
+  // (S-2), not merely observing. It is recorded, not yet used to drive motion.
+  useEffect(() => {
+    const l = useLucyStore.getState()
+    // Owner ruling 5: the practice workspace is a LEARNING surface from the moment it
+    // opens, not only once a challenge is picked. Sitting in `present/none` here read as
+    // "she is there but with nothing" while the learner was already working through the
+    // quiz — effectively absent. `preparing` is the honest state before a specific
+    // problem exists; `guarding` once one does, because she is then holding the
+    // protected silence (S-2).
+    l.setObject(true, selected ? "guarding" : "preparing")
+    l.toAttending(selected ? "guarding" : "preparing", "work")
+  }, [selected])
 
   // Completion: a lesson auto-completes once every gradeable question is answered,
   // or the learner can mark it complete manually (e.g. when skipping the quiz).
@@ -287,6 +337,12 @@ export default function PracticePage() {
   const handleAnswered = (exId: string) =>
     setAnswered((prev) => (prev.has(exId) ? prev : new Set(prev).add(exId)))
 
+  // Mentor Loop (editor): consecutive failed runs on the current problem. Drives
+  // Lucy's run-result beat — first wall points at the error, a repeat points at
+  // the hint ladder (B9: nudge toward instrumental help, never the solution).
+  const [failedRuns, setFailedRuns] = useState(0)
+  useEffect(() => { setFailedRuns(0) }, [selected])
+
   // Run — executes the code for REAL in an isolated sandbox (honest LeetCode semantics).
   const runCode = async () => {
     if (!code.trim() || busy) return
@@ -295,7 +351,9 @@ export default function PracticePage() {
     setBottomOpen(true)
     setBottomTab("output")
     try {
-      setRunResult(await contentService.runCode(code))
+      const r = await contentService.runCode(code)
+      setRunResult(r)
+      setFailedRuns((n) => (r.ok ? 0 : n + 1))
     } catch {
       setRunResult({ ok: false, stdout: "", stderr: "", exit_code: -1, error: "Couldn't reach the code sandbox. Please try again." })
     } finally {
@@ -311,20 +369,56 @@ export default function PracticePage() {
     setResult(null)
     setBottomOpen(true)
     setBottomTab("result")
+    // Lucy's body: grading is REAL computation, so `thinking` is a true claim (A4/C7 —
+    // a thinking display over an instant result, or held to seem deliberate, is a
+    // false claim in the presence channel). It is set from the work, never a timer.
+    lucy.setComputing(true)
+    lucy.toThinking()
     try {
+      const prior = submitStats.current[selected.id] ?? { count: 0, best: null }
       const r = await contentService.gradeChallenge(lessonId, selected.id, code, true)
       setResult(r)
       setAttempts(null) // stale — refetched next time the Attempts tab opens
       noteAttempt(selected.id, r.passed)
       if (r.passed) setPassed(true)
+
+      const correctness = r.scores?.correctness
+      submitStats.current[selected.id] = {
+        count: prior.count + 1,
+        best:
+          typeof correctness === "number"
+            ? Math.max(prior.best ?? correctness, correctness)
+            : prior.best,
+      }
+      // Celebration marks demonstrated capability change only (C-1). A failed attempt
+      // is never celebrated, and the evidence sentence itself declines to speak when
+      // there is nothing non-trivial and true to say (C-2: scarce by design).
+      setCelebration(
+        r.passed
+          ? {
+              attemptNumber: prior.count + 1,
+              previousCorrectness: prior.best ?? undefined,
+              correctness,
+              skillName: lucySkillName || undefined,
+            }
+          : null
+      )
+      // A completed attempt IS a task boundary — the only place Lucy may initiate
+      // (T-2). Until this point the surface is `task` and the language guard refuses
+      // every Lucy-initiated statement, which is what keeps her out of mid-attempt.
+      lucy.setSurface("boundary")
     } catch {
       setResult({ passed: false, feedback: "Couldn't reach the AI grader. Please try again." })
     } finally {
       setBusy(null)
+      lucy.setComputing(false)
+      // Back to attending the work. NOT to `present`: composition rule 1 keeps the
+      // body where it was through language changes, and she is still with this problem.
+      lucy.toAttending("following")
     }
   }
 
-  if (!token) return null // redirecting to /login
+  if (!mounted || !token) return null // pre-hydration, or redirecting to /login
 
   if (loading) {
     return (
@@ -353,7 +447,16 @@ export default function PracticePage() {
   const canGrade = !!challenge && !!code.trim() && busy === null
 
   return (
-    <div className="h-screen flex flex-col bg-[#0f1714] text-on-surface overflow-hidden">
+    // SP-5: reserve Lucy's lane here too. This surface sits OUTSIDE the (dashboard)
+    // route group, so it does not inherit the shell's reserve and would otherwise let
+    // the editor run under her — on the hardest-working screen in the product.
+    <div
+      className="h-screen flex flex-col bg-[#0f1714] text-on-surface overflow-hidden"
+      style={{
+        paddingRight: "var(--lucy-lane, 0px)",
+        paddingBottom: "var(--lucy-lane-bottom, 0px)",
+      }}
+    >
       {/* Top bar */}
       <header className="h-14 shrink-0 flex items-center justify-between gap-3 px-4 border-b border-[#3a4a40]/30">
         <div className="flex items-center gap-3 min-w-0">
@@ -386,6 +489,7 @@ export default function PracticePage() {
               <button
                 onClick={submitCode}
                 disabled={!canGrade}
+                aria-label="Submit"
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-bold bg-primary-container text-on-primary-container hover:bg-primary disabled:opacity-40 transition-all"
               >
                 {busy === "submit" ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />} <span className="hidden sm:inline">Submit</span>
@@ -691,6 +795,13 @@ export default function PracticePage() {
                               )}
                               {runResult.stderr && (
                                 <div>
+                                  {/* Mentor Loop — "Lucy notices": a failed run is a real
+                                      boundary, and her one line points at the WORK (the
+                                      error, the hint ladder), never at the learner. */}
+                                  <p className="flex items-start gap-1.5 text-sm text-primary/90 mb-2">
+                                    <LucyMark size={16} className="shrink-0 mt-0.5" />
+                                    <span>{failedRuns >= 2 ? LUCY_EDITOR.runFailedAgain : LUCY_EDITOR.runFailedFirst}</span>
+                                  </p>
                                   <p className="text-[10px] uppercase tracking-wider font-mono text-rose-300/70 mb-1">stderr</p>
                                   <pre className="bg-[#18221d] border border-rose-500/20 rounded-lg p-3 text-xs font-mono text-rose-200/90 overflow-x-auto whitespace-pre-wrap">{runResult.stderr}</pre>
                                 </div>
@@ -712,11 +823,27 @@ export default function PracticePage() {
                         <div className="flex items-center gap-2 text-on-surface-variant"><Loader2 className="w-4 h-4 animate-spin text-primary" /> AI grader reviewing your code…</div>
                       ) : result ? (
                         <div className="space-y-3">
+                          {/* S2-8: WHAT (the judge's verdict, untouched) … */}
                           <div className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded ${result.passed ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"}`}>
                             {result.passed ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />} {result.passed ? "Accepted" : "Needs work"}
                           </div>
+                          {/* … WHY (Lucy: the evidence meaning — deterministic, Article III:
+                              the judge is never re-run) … */}
+                          <p className="flex items-start gap-2 text-sm text-primary/90 bg-primary/5 border border-primary/15 rounded-lg px-3 py-2">
+                            {/* Lucy speaks this line — her face, not a sparkle (Move 1). */}
+                            <LucyMark size={16} className="shrink-0 mt-0.5" />
+                            <span>{verdictWhy(result.passed, lucySkillName)}</span>
+                          </p>
                           {result.scores && <ScoreBars scores={result.scores} />}
+                          {/* Lucy marks the capability change — language `stating` (the
+                              evidence) plus body `referring` (she looks at the work that
+                              shows it). No elated posture: the body never mirrors valence
+                              (composition rule 4). Renders nothing unless something true
+                              and non-trivial changed. */}
+                          {result.passed && celebration && <LucyCelebration facts={celebration} />}
                           <div className="text-on-surface-variant text-sm"><Markdown>{result.feedback}</Markdown></div>
+                          {/* … NEXT (one composed action). */}
+                          <p className="text-xs text-on-surface-variant">{verdictNext(result.passed, Boolean(neighbors.next))}</p>
                         </div>
                       ) : (
                         <p className="text-xs text-on-surface-variant">Submit your code to see the AI grader's verdict — correctness, complexity, and style, scored like a real debrief.</p>

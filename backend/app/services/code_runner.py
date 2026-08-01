@@ -14,6 +14,7 @@ import json
 import logging
 import re
 import threading
+import time
 import urllib.request
 import urllib.error
 
@@ -25,6 +26,19 @@ _UA = "Praxis924/1.0"  # public APIs sit behind Cloudflare; a UA avoids 403s
 
 _SANDBOX_DOWN = "Code sandbox is unreachable right now — your code was not run. Try again shortly."
 _SANDBOX_ODD = "Code sandbox returned an unexpected response. Try again shortly."
+_SANDBOX_BUSY = "Code sandbox is overloaded right now — your code was not run. Try again shortly."
+
+# stderr markers of the sandbox's own container runtime failing (e.g. Wandbox returning
+# "crun: clone: Resource temporarily unavailable" when its host is out of process slots).
+# The learner's program never ran, so this must NOT be presented as their error.
+_INFRA_MARKERS = ("oci runtime error", "crun:", "runc:")
+
+
+def _infra_failure(exit_code: int, stderr: str) -> bool:
+    if exit_code == 0:
+        return False
+    lowered = stderr.lower()
+    return any(marker in lowered for marker in _INFRA_MARKERS)
 
 
 class CodeRunner:
@@ -95,6 +109,9 @@ class CodeRunner:
         if result.get("signal"):
             exit_code = -1
         stderr = str(result.get("compiler_error") or "") + str(result.get("program_error") or "")
+        if _infra_failure(exit_code, stderr):
+            logger.warning("Wandbox infra failure (exit %s): %s", exit_code, stderr.strip())
+            return {"ok": False, "stdout": "", "stderr": "", "exit_code": -1, "error": _SANDBOX_BUSY}
         return {
             "ok": exit_code == 0,
             "stdout": str(result.get("program_output") or ""),
@@ -131,11 +148,16 @@ class CodeRunner:
         if not isinstance(run, dict):
             raise RuntimeError("Malformed Piston response")
         exit_code = run.get("code")
+        exit_code = exit_code if isinstance(exit_code, int) else -1
+        stderr = str(run.get("stderr") or "")
+        if _infra_failure(exit_code, stderr):
+            logger.warning("Piston infra failure (exit %s): %s", exit_code, stderr.strip())
+            return {"ok": False, "stdout": "", "stderr": "", "exit_code": -1, "error": _SANDBOX_BUSY}
         return {
             "ok": exit_code == 0,
             "stdout": str(run.get("stdout") or ""),
-            "stderr": str(run.get("stderr") or ""),
-            "exit_code": exit_code if isinstance(exit_code, int) else -1,
+            "stderr": stderr,
+            "exit_code": exit_code,
             "error": None,
         }
 
@@ -144,7 +166,22 @@ class CodeRunner:
     def run_python(self, code: str, stdin: str = "") -> dict:
         """Execute Python code in the sandbox. Returns {ok, stdout, stderr, exit_code, error}
         — `error` is set only when the sandbox itself was unreachable/misbehaving (as opposed
-        to the user's code failing)."""
+        to the user's code failing).
+
+        A busy sandbox (its container runtime out of host resources) is retried with a short
+        backoff — those failures return fast and usually clear within seconds. Unreachable/
+        timeout failures are NOT retried: each attempt already costs up to the full request
+        timeout, so retrying would triple the learner's wait for the same answer."""
+        result: dict = {}
+        for attempt in range(settings.CODE_RUNNER_BUSY_RETRIES + 1):
+            result = self._run_once(code, stdin)
+            if result["error"] != _SANDBOX_BUSY:
+                return result
+            if attempt < settings.CODE_RUNNER_BUSY_RETRIES:
+                time.sleep(attempt + 1)  # 1s, then 2s
+        return result
+
+    def _run_once(self, code: str, stdin: str) -> dict:
         try:
             if settings.CODE_RUNNER_PROVIDER == "piston":
                 return self._run_piston(code, stdin)

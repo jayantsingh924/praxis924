@@ -55,6 +55,7 @@ Feature specs: [features/content-pool.md](features/content-pool.md) ·
 [ops/sre-troubleshooting-playbook.md](ops/sre-troubleshooting-playbook.md) — start here in an incident ·
 [ops/ec2-server-inventory.md](ops/ec2-server-inventory.md) ·
 [ops/cloudwatch-monitoring.md](ops/cloudwatch-monitoring.md) ·
+[ops/seq-structured-logging.md](ops/seq-structured-logging.md) — request IDs, structured logs, the Seq sink ·
 [ops/python-fundamentals-production-migration-runbook.md](ops/python-fundamentals-production-migration-runbook.md) ·
 [postmortems/](postmortems/)
 

@@ -15,6 +15,24 @@ export interface PresenceItem {
   est_minutes: number
   lesson_id: string
   lesson_title: string
+  challenge_id: string
+  challenge_title: string
+  challenge_lesson_id: string
+  progressed: boolean
+}
+
+export interface TimelineEntry {
+  kind: "lesson_completed" | "mastery_milestone" | "challenge_solved" | "readiness_updated"
+  occurred_at: string
+  title_seed: string
+  skill_id: string
+  lesson_id: string
+}
+
+export interface MentorTimeline {
+  policy_version: string
+  generated_at: string
+  entries: TimelineEntry[]
 }
 
 export interface ContinuityNote {
@@ -33,7 +51,110 @@ export interface MentorPresence {
   continuity: ContinuityNote[]
 }
 
+import type { ReasonCode } from "./practice-service"
+
+export interface LessonContextSkill {
+  skill_id: string
+  slug: string
+  name: string
+  state: "unknown" | "weak" | "developing" | "strong"
+  rung: "silent" | "soft" | "firm" | "mastery"
+  provisional: boolean
+  attempts: number
+  reason_codes: ReasonCode[]
+}
+
+export interface LessonContext {
+  policy_version: string
+  generated_at: string
+  lesson_id: string
+  skills: LessonContextSkill[]
+  challenge: { challenge_id: string; title: string } | null
+}
+
+export interface NarrativeAdvanced {
+  skill_id: string
+  name: string
+  correct_attempts: number
+}
+
+export interface NarrativeNeeds {
+  skill_id: string
+  name: string
+  state: string
+  reason_codes: ReasonCode[]
+}
+
+export interface MentorHome {
+  policy_version: string
+  generated_at: string
+  narrative: { advanced: NarrativeAdvanced[]; needs_evidence: NarrativeNeeds[] }
+  readiness: { technology: string; value: number; skill_count: number } | null
+  digest: {
+    attempts: number
+    correct: number
+    challenges_passed: number
+    skills_practiced: number
+    active_days: number
+  } | null
+}
+
+/* ── Observation + Recommendation Engine (ADR 0024, Slice 2 consumption) ── */
+
+/** An active observation — the engine's persisted, inspectable claim (D3/D5). */
+export interface MentorObservation {
+  id: string
+  kind: string
+  skill_id: string
+  skill_name: string
+  /** Server-authored canonical claim — shown under "based on what?", never re-generated. */
+  statement_seed: string
+  confidence: string // medium | high (low unreachable in v1)
+  evidence_count: number
+  generated_at: string
+}
+
+/** D8: the full chain under a recommendation, down to attempt ids. */
+export interface MentorBecause {
+  observation_id: string
+  statement_seed: string
+  evidence_refs: string[]
+}
+
+export interface MentorRecommendation {
+  action: string
+  label: string
+  skill_id: string
+  skill_name: string
+  est_minutes: number
+  because: MentorBecause[]
+}
+
+export interface MentorObservations {
+  policy_version: string
+  generated_at: string
+  observations: MentorObservation[]
+}
+
+export interface MentorRecommendations {
+  policy_version: string
+  generated_at: string
+  recommendations: MentorRecommendation[]
+}
+
 export const mentorService = {
-  presence: (surface: "dashboard" | "learn" | "progress" = "dashboard"): Promise<MentorPresence> =>
+  presence: (surface: "dashboard" | "learn" | "progress" | "practice" = "dashboard"): Promise<MentorPresence> =>
     apiClient.get("/mentor/presence", { params: { surface } }).then((r) => r.data),
+  timeline: (): Promise<MentorTimeline> =>
+    apiClient.get("/mentor/timeline").then((r) => r.data),
+  lessonContext: (lessonId: string): Promise<LessonContext> =>
+    apiClient.get(`/mentor/lesson-context/${lessonId}`).then((r) => r.data),
+  home: (): Promise<MentorHome> => apiClient.get("/mentor/home").then((r) => r.data),
+  observations: (): Promise<MentorObservations> =>
+    apiClient.get("/mentor/observations").then((r) => r.data),
+  recommendations: (): Promise<MentorRecommendations> =>
+    apiClient.get("/mentor/recommendations").then((r) => r.data),
+  /** Learner refusal (C4): the observation never resurfaces, and drops out of every chain. */
+  dismissObservation: (id: string): Promise<void> =>
+    apiClient.post(`/mentor/observations/${id}/dismiss`).then(() => undefined),
 }

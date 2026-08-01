@@ -15,6 +15,9 @@ import { learnerService, LearnerState } from "../../../services/learner-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { GuestWall } from "../../../components/guest-wall"
 import { AchievementGrid } from "../../../components/achievement-badge"
+import { LucyNarrative, useMentorHome } from "../../../components/lucy-mentor-home"
+import { LucyCompactCard } from "../../../components/lucy-compact-card"
+import { LucyTimeline } from "../../../components/lucy-timeline"
 
 
 export default function ProgressPage() {
@@ -35,6 +38,7 @@ export default function ProgressPage() {
   // post-hydration update. Same pattern and same reason as (dashboard)/layout.tsx.
   const [mounted, setMounted] = useState(false)
   useEffect(() => { setMounted(true) }, [])
+  const mentorHome = useMentorHome()   // silent-absent; renders nothing for guests
 
   useEffect(() => {
     if (!token) {            // guest — GuestWall renders below, no fetch
@@ -110,6 +114,16 @@ export default function ProgressPage() {
         <h1 className="text-2xl font-bold text-on-surface">{firstName}'s Progress</h1>
         <p className="text-on-surface-variant text-sm mt-1">{motivation}</p>
       </div>
+
+      {/* S4-2: the mentor's thread, framed as interpretation on this surface. */}
+      <LucyCompactCard surface="progress" />
+
+      {/* S3-2: the same weekly narrative as the Mentor Dashboard — percentages below,
+          the story in Lucy's words here (Article VI: one voice everywhere). */}
+      <LucyNarrative home={mentorHome} />
+
+      {/* S4-1: the visible history — recorded facts only, grouped by time. */}
+      <LucyTimeline />
 
       {noActivity && (
         <div className="rounded-xl bg-[#18221d] border border-primary/20 p-5 flex items-center justify-between gap-4">

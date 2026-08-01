@@ -34,6 +34,10 @@ import { LessonEngagementBar } from "../../../../../components/lesson-engagement
 import { LessonNotes } from "../../../../../components/lesson-notes"
 import { LessonDiscussion } from "../../../../../components/lesson-discussion"
 import { SuggestEditModal } from "../../../../../components/suggest-edit-modal"
+import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../../components/lucy-lesson-frame"
+import { LucyMark } from "../../../../../components/lucy-mark"
+import { ExerciseItem } from "../../../../../components/exercise-item"
+import { MENTOR_LOOP } from "../../../../../lib/lucy-voice"
 import { useUIStore } from "../../../../../store/use-ui-store"
 import { useAuthStore } from "../../../../../store/use-auth-store"
 
@@ -275,6 +279,29 @@ export default function LessonViewerPage() {
   const prevChapter = neighbors.prev
   const nextChapter = neighbors.next
 
+  // Mentor Loop state: which checkpoints were answered this session, and how.
+  // evidenceKey re-pulls the lesson context after each answer, so the outro's
+  // evidence strip MOVES in response to what the learner just did.
+  const [checkResults, setCheckResults] = useState<Record<string, boolean>>({})
+  const [evidenceKey, setEvidenceKey] = useState(0)
+  const onCheckpointAnswered = (exerciseId: string, correct: boolean) => {
+    setCheckResults((prev) => ({ ...prev, [exerciseId]: correct }))
+    setEvidenceKey((k) => k + 1)
+  }
+  // The loop's Check beats: the lesson's own first two MCQs, one after each core
+  // explanation section. Real exercises, real evidence (recordAttempt) — the same
+  // question later in /practice is a revisit, and attempts are attempts.
+  const checkpointExercises = useMemo(
+    () => (lesson?.exercises || []).filter((e) => e.exercise_type === "mcq").slice(0, 2),
+    [lesson],
+  )
+
+  // Lucy's lesson context (Lucy Everywhere S2) — silent-absent on failure (S2-5).
+  const lucyCtx = useLessonContext(isAuthed ? lessonId : "", evidenceKey)
+  const prevCompleted = prevChapter
+    ? Boolean((siblingChapters.find((c) => c.id === prevChapter.id) as unknown as { completed?: boolean })?.completed)
+    : false
+
   // Position within the path ("Lesson 3 of 6") + whether THIS lesson is already
   // completed — both come from the server lesson-context (ADR 0021), which the
   // chapters rail already fetches; `completed` rides along on each entry.
@@ -344,7 +371,10 @@ export default function LessonViewerPage() {
             dead gap), widens + centres when collapsed. */}
         {/* pb-24 (mobile): the floating Lucy launcher parks bottom-right — without this
             clearance it sits ON the Discussion composer / practice CTA at the page end. */}
-        <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 pb-24 lg:pb-8 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-5xl px-4 lg:px-2" : "mx-auto max-w-[96rem] px-4 lg:px-8"}`}>
+        {/* Reading measure (owner, Lesson v2): article width, not app width. The old
+            rail-collapsed max-w-[96rem] stretched paragraphs across ~1500px — reading
+            felt like a blog stretched thin. Medium-article measure everywhere now. */}
+        <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 pb-24 lg:pb-8 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-4xl px-4 lg:px-2" : "mx-auto max-w-3xl px-4 lg:px-8"}`}>
           {/* Sticky top bar: reading progress + actions. Mobile scrolls the PAGE
               (not this column), so sticking to top-0 buries this bar under the
               layout's h-14 sticky header — offset by top-14 there. Desktop (lg)
@@ -395,7 +425,7 @@ export default function LessonViewerPage() {
                     title="Ask Lucy about this lesson"
                     className="inline-flex items-center justify-center gap-1.5 text-xs font-bold min-h-11 md:min-h-0 px-2.5 py-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors"
                   >
-                    <Sparkles className="w-4 h-4" /> <span className="hidden sm:inline">Ask Lucy</span>
+                    <LucyMark size={18} /> <span className="hidden sm:inline">Ask Lucy</span>
                   </a>
                 )}
                 {!focusMode && isAuthed && <LessonNotes lessonId={lessonId} />}
@@ -440,6 +470,16 @@ export default function LessonViewerPage() {
               {lesson.topic && <LessonObjectives topic={lesson.topic} />}
             </div>
 
+            {/* Lucy's intro (S2-6): past → current → next milestone, from evidence. */}
+            {!focusMode && (
+              <LucyLessonIntro
+                ctx={lucyCtx}
+                prevTitle={prevChapter?.title ?? null}
+                prevCompleted={prevCompleted}
+                nextTitle={nextChapter?.title ?? null}
+              />
+            )}
+
             {/* Sections — clean article flow (no heavy card chrome, comfortable rhythm) */}
             <div className="space-y-8">
               {lesson.sections.map((s, i) => (
@@ -470,9 +510,45 @@ export default function LessonViewerPage() {
                       {s.content || ""}
                     </Markdown>
                   )}
+                  {/* Mentor Loop — Check beat: a real retrieval question right after the
+                      concept (B7: retrieval builds memory; re-exposure does not). One
+                      per core section, at the BOUNDARY (T-2), recording real evidence.
+                      Lucy's presence here is the question itself, never filler. */}
+                  {isAuthed && i <= 1 && checkpointExercises[i] && (
+                    <div className="mt-8">
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-primary mb-3">
+                        <LucyMark size={16} /> {MENTOR_LOOP.checkpointLead}
+                      </p>
+                      <ExerciseItem
+                        ex={checkpointExercises[i]}
+                        index={i + 1}
+                        lessonId={lessonId}
+                        onAnswered={onCheckpointAnswered}
+                      />
+                    </div>
+                  )}
                 </section>
               ))}
             </div>
+
+            {/* Lucy's outro (S2-7): on completion, up to three explained choices —
+                challenge / next lesson / weak-skill review. Never forces one. */}
+            {/* Mentor Loop — Reflection beat: derived ONLY from what actually happened
+                this session. Zero checks taken ⇒ silence (nothing true to say). */}
+            {isAuthed && !focusMode && Object.keys(checkResults).length > 0 && (
+              <p className="flex items-start gap-2 text-sm text-primary/90">
+                <LucyMark size={16} className="shrink-0 mt-0.5" />
+                <span>
+                  {MENTOR_LOOP.reflection(
+                    Object.keys(checkResults).length,
+                    Object.values(checkResults).filter(Boolean).length,
+                  )}
+                </span>
+              </p>
+            )}
+            {!focusMode && lessonCompleted && (
+              <LucyLessonOutro ctx={lucyCtx} lessonId={lessonId} nextLesson={nextChapter} />
+            )}
 
             {/* Practice — opens the focused full-screen workspace (quiz + Monaco + AI grader) */}
             {!focusMode && (

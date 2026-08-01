@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.exceptions import AuthenticationError, AuthorizationError
+from app.core.logging_config import set_log_user
 from app.core.security import token_is_revoked
 from app.repositories.user_repository import user_repository
 from app.models.user import User, UserRole
@@ -40,6 +41,9 @@ def get_current_user(
     # for the rest of the access token's lifetime.
     if token_is_revoked(payload, user.token_version):
         raise AuthenticationError("Credentials are no longer valid. Please sign in again.")
+    # Tag the rest of this request's logs with the learner. Bound here rather
+    # than in the middleware because auth resolves in a dependency, after it.
+    set_log_user(user.id)
     return user
 
 def get_optional_user(
@@ -61,6 +65,7 @@ def get_optional_user(
             return None
         if token_is_revoked(payload, user.token_version):
             return None
+        set_log_user(user.id)
         return user
     except (JWTError, ValueError):
         return None
