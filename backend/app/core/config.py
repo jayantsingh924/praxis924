@@ -9,6 +9,14 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Praxis924"
     API_V1_STR: str = "/api/v1"
     ENV: str = "development"
+    # Build identity exposed on GET /health. Baked into the Docker image at build
+    # time (Dockerfile ARG → ENV); never "whatever is listening on :8000". Acceptance
+    # asserts running git_commit == EXPECTED_GIT_COMMIT before any scenario runs —
+    # a port-check is not a version-check (journey-authority experiment validity).
+    # Default "unknown" means the process was started without an identity; acceptance
+    # must refuse that rather than silently testing a stale artifact.
+    APP_VERSION: str = "1.0.0"
+    GIT_COMMIT: str = "unknown"
     
     # Security
     SECRET_KEY: str = "supersecret_default_key_change_in_production_100k_users_key"

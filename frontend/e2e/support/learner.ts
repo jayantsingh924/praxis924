@@ -9,10 +9,72 @@
 import { expect, type Page } from "@playwright/test"
 
 const API = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8000/api/v1"
+/** Liveness + build identity — NOT under /api/v1. */
+const HEALTH = process.env.PLAYWRIGHT_HEALTH_URL ?? "http://localhost:8000/health"
 
 /** Matches seed_walkthrough_learners.py — dev fixture credential, never a real secret. */
 export const WALK_PASSWORD = "Walk#Through924"
 export const learnerEmail = (handle: string) => `walk-${handle}@praxis924.test`
+
+/**
+ * Version gate before acceptance — experiment validity, not a Docker nicety.
+ *
+ * `localhost:8000` returning 200 only proves *a* service is up. Acceptance is
+ * meaningful only when Source → Image → Container → Test is the same commit.
+ * Fail before any scenario if the running backend's `/health.git_commit` is
+ * missing, `unknown`, or does not match `EXPECTED_GIT_COMMIT`.
+ *
+ * Prep (PowerShell):
+ *   $env:GIT_COMMIT = (git rev-parse --short HEAD)
+ *   $env:EXPECTED_GIT_COMMIT = $env:GIT_COMMIT
+ *   docker compose up -d --build backend
+ *   # then run playwright against the rebuilt stack
+ */
+export async function assertRunningBuild(): Promise<void> {
+  const expected = (process.env.EXPECTED_GIT_COMMIT ?? "").trim()
+  if (!expected) {
+    throw new Error(
+      "EXPECTED_GIT_COMMIT is required before acceptance. " +
+        "This is a version-check, not a port-check — set it to the commit you rebuilt " +
+        "(git rev-parse --short HEAD) after rebuilding the backend image with the same GIT_COMMIT.",
+    )
+  }
+
+  let body: { status?: string; git_commit?: string; version?: string }
+  try {
+    const res = await fetch(HEALTH)
+    if (!res.ok) {
+      throw new Error(`GET ${HEALTH} failed: ${res.status}`)
+    }
+    body = await res.json()
+  } catch (err) {
+    throw new Error(
+      `Version gate could not reach ${HEALTH}: ${err instanceof Error ? err.message : err}. ` +
+        "Start the stack (and rebuild it) before acceptance.",
+    )
+  }
+
+  const running = (body.git_commit ?? "").trim()
+  if (!running || running === "unknown") {
+    throw new Error(
+      `Running backend exposes git_commit=${JSON.stringify(running)}. ` +
+        "Rebuild with identity baked in: " +
+        "GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build backend",
+    )
+  }
+
+  const same =
+    running === expected ||
+    running.startsWith(expected) ||
+    expected.startsWith(running)
+  if (!same) {
+    throw new Error(
+      `Running build ${running} !== expected ${expected}. ` +
+        "Stale container — you are testing the wrong artifact. " +
+        "Rebuild the backend image with GIT_COMMIT matching EXPECTED_GIT_COMMIT, then re-run.",
+    )
+  }
+}
 
 /**
  * Clear a learner's onboarding answers so the wizard starts blank. The desktop and mobile

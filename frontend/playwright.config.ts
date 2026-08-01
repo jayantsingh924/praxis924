@@ -10,6 +10,10 @@
  * Runs against an ALREADY-RUNNING stack (docker compose up) — there is no `webServer`
  * block on purpose: booting a second Next server would collide with port 3000 and
  * silently test a different build than the one running.
+ *
+ * Journey-authority acceptance adds a second guard: `assertRunningBuild()` compares
+ * `/health.git_commit` to `EXPECTED_GIT_COMMIT` before scenarios run. A 200 on
+ * :8000 is a port-check; that gate is the version-check.
  */
 import { defineConfig, devices } from "@playwright/test"
 

@@ -290,6 +290,24 @@ every run and has already caught three real races in this arc. Slice 2 extends i
 the thing this contract exists for: **at every step of one full loop, exactly one control is
 primary, and it is the act the Authority named.**
 
+### Version gate before acceptance (owner, 2026-08-02)
+
+Acceptance is an **experiment-validity** problem, not a Docker convenience:
+
+```text
+Source code → Docker image → Running container → Acceptance test
+```
+
+If step 2 or 3 is stale, the result is not a test of this commit — it is a test of the wrong
+artifact. `localhost:8000` returning 200 is a **port-check**; it proves *a* service is up, not
+that the *correct build* is up.
+
+**Permanent guard:** `GET /health` exposes `{ version, git_commit }` (commit baked into the
+image at build). `frontend/e2e/journey-authority.spec.ts` runs `assertRunningBuild()` in
+`beforeAll` and refuses to start if `EXPECTED_GIT_COMMIT` ≠ running `git_commit` (or if the
+running commit is `unknown`). Slice 2 is not frozen — and walkthrough results are not
+trusted — until that gate passes on a rebuilt stack.
+
 ---
 
 ## What this contract does not do
