@@ -13,6 +13,7 @@ import { learnerService, ResumeState } from "../../../services/learner-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
+import { JOURNEY_ACTS } from "../../../lib/lucy-voice"
 import { LucyCompactCard } from "../../../components/lucy-compact-card"
 
 export default function LearnHomePage() {
@@ -79,10 +80,11 @@ export default function LearnHomePage() {
           <div className="flex items-center gap-3 min-w-0">
             <PlayCircle className="w-5 h-5 text-primary flex-shrink-0" />
             <p className="text-sm min-w-0 truncate">
+              {/* The act names itself; the three-way `resume_reason` ternary that used
+                  to live here is DELETED. It could not tell "still reading" from "the
+                  quiz is pending" — both were `continue_lesson`. */}
               <span className="text-on-surface-variant">
-                {resume.resume_reason === "continue_lesson" ? "Continue where you left off —"
-                  : resume.resume_reason === "review_due" ? "Review is due —"
-                  : "Up next —"}
+                {JOURNEY_ACTS[resume.next_action.act]?.kicker} —
               </span>{" "}
               <span className="font-semibold text-on-surface">{resume.current_lesson.lesson.name}</span>
             </p>
