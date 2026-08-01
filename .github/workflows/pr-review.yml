@@ -5,7 +5,10 @@
 # summary on the PR. Runs ONLY on pull_request events — it never triggers
 # ci.yml/deploy.yml (those are push-to-main gated), so it cannot redeploy prod.
 #
-# Requires repo secret: GROQ_API_KEY (Settings → Secrets and variables → Actions).
+# Requires repo secret: OPENAI_API_KEY (Settings → Secrets and variables → Actions).
+#
+# ADVISORY, never a merge gate — see the step comment below for the data behind that.
+# House rules live in .opencodereview/rule.json (auto-discovered from the repo root).
 
 name: PR Review (OpenCodeReview)
 
@@ -26,12 +29,20 @@ jobs:
           fetch-depth: 0
 
       - name: OpenCodeReview
-        # GATING, deliberately (owner, 2026-08-01: "any pr get block if there is
-        # issue in code"). continue-on-error was removed once the reviewer actually
-        # worked — while it was broken it failed EVERY run, which is a red X that
-        # teaches you to ignore red X's. If it starts failing for tool reasons again
-        # rather than findings, restore continue-on-error rather than merging past a
-        # signal you have stopped reading.
+        # ADVISORY — this step must never block a merge, and the decision is
+        # evidence-based rather than a preference.
+        #
+        # PR #41 (2026-08-01) was the first real evaluation: 4 runs, 216 inline
+        # findings, 11 real defects (~5%). Both findings it labelled `critical`
+        # were FALSE — a Markdown XSS in a component that has no `rehype-raw`, and
+        # a crash on an already-guarded expression — while only 4 of the 11 real
+        # defects were labelled high. A gate on that distribution blocks real work
+        # on imagined problems, which is how a team learns to click past red X's.
+        #
+        # It earns its place anyway: it found a genuine setState-inside-updater
+        # double-fire, a missing focus trap under `aria-modal`, and two dead-code
+        # sites. Keep it, read it, never let it decide.
+        continue-on-error: true
         uses: alibaba/open-code-review@v1.8.1
         with:
           llm_url: https://api.openai.com/v1
@@ -53,3 +64,10 @@ jobs:
           llm_extra_body: "{}"
           sticky_summary: "true"
           incremental: "true"
+          # Noise routing (fail-open — a routed finding moves to the PR summary,
+          # it is never dropped). On PR #41 this would have cut 216 inline comments
+          # to ~130 while leaving 10 of the 11 real defects inline. `low` is the
+          # threshold rather than `medium` because most real finds here arrived as
+          # medium; routing medium would have demoted 6 of the 11 out of view.
+          route_severity_below: low
+          route_categories: style,documentation

@@ -1,0 +1,29 @@
+{
+  "_comment": "Praxis924 project rules for OpenCodeReview. Rule paths resolve relative to this file. merge_system_rule keeps the built-in correctness/security/performance checks and ADDS the house rules on top — it never replaces them. See docs/ops/opencodereview.md for the evaluation data that motivated this file.",
+  "rules": [
+    {
+      "path": "backend/**/*.py",
+      "rule": "praxis924.md",
+      "merge_system_rule": true
+    },
+    {
+      "path": "frontend/src/**/*.{ts,tsx}",
+      "rule": "praxis924.md",
+      "merge_system_rule": true
+    },
+    {
+      "path": "**/*",
+      "rule": "praxis924.md",
+      "merge_system_rule": true
+    }
+  ],
+  "exclude": [
+    "docs/**",
+    "openspec/**",
+    "content_pool/**",
+    "**/*.md",
+    "frontend/scripts/**",
+    "frontend/public/**",
+    "**/migrations/versions/**"
+  ]
+}
