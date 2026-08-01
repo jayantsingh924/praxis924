@@ -25,8 +25,15 @@ def _state(state, **facts):
     )
 
 
-RESUME = {"resume_reason": "continue_lesson", "current_lesson": {"lesson_id": "L1"}}
-RESUME_NEXT = {"resume_reason": "next_in_path", "current_lesson": {"lesson_id": "L2"}}
+# The REAL ADR 0021 ancestry shape. These fixtures used to say {"lesson_id": "L1"} — a
+# shape no endpoint has ever returned — so they confirmed the author's guess instead of
+# the contract, and a bug that disabled the entire global path passed 20 green tests.
+# The browser acceptance run caught it on its first pass. Fixtures must mirror the
+# producer, or they only test the test.
+RESUME = {"resume_reason": "continue_lesson",
+          "current_lesson": {"lesson": {"id": "L1", "slug": "l1", "name": "Lesson 1"}}}
+RESUME_NEXT = {"resume_reason": "next_in_path",
+               "current_lesson": {"lesson": {"id": "L2", "slug": "l2", "name": "Lesson 2"}}}
 
 
 # ── D3: the rung → act mapping ──────────────────────────────────────────────────
@@ -160,3 +167,12 @@ def test_it_never_reports_that_something_is_unreachable():
         assert "lock" not in act and "block" not in act
     for code in ja.REASON_CODES:
         assert "LOCK" not in code and "BLOCK" not in code and "OFF_TRACK" not in code
+
+
+def test_resume_lesson_id_reads_the_real_ancestry_shape():
+    """Pins the shape itself, not just the behaviour. `ancestry()` nests the id under
+    `lesson`; anything flatter is a fixture someone invented."""
+    assert ja._resume_lesson_id(RESUME) == "L1"
+    assert ja._resume_lesson_id({"current_lesson": {"lesson_id": "L1"}}) is None
+    assert ja._resume_lesson_id({"current_lesson": None}) is None
+    assert ja._resume_lesson_id({}) is None
