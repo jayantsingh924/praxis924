@@ -607,18 +607,33 @@ export const QUIZ_REVIEW = {
  *  a fabricated readiness claim (Learning Map honesty rules apply here too).
  *  Nothing true to say → empty string → the card renders exactly as before. */
 export function continueBecause(
+  /** The Journey Authority's `reason_code` (A1) — NOT the legacy `resume_reason`.
+   *  One reason vocabulary; the old key is deprecated and has no readers left. */
   reason: string,
   skills: { name: string; reason_codes: string[] }[],
 ): string {
   const find = (code: string) => skills.find((s) => s.reason_codes.includes(code))
-  if (reason === "continue_lesson") return "You're partway through — let's pick it back up."
-  if (reason === "review_due") {
+  // Mid-lesson rungs: the act itself already names what is pending, so the "why" only
+  // has to say why it is worth picking back up.
+  if (reason === "READING_NOT_FINISHED" || reason === "LESSON_NOT_OPENED")
+    return "You're partway through — let's pick it back up."
+  if (reason === "QUIZ_UNATTEMPTED")
+    return "You've read it — the check is what turns that into evidence."
+  if (reason === "WRONG_ANSWERS_UNREVIEWED")
+    return "A couple of answers are worth another look before moving on."
+  if (reason === "PRACTICE_NOT_STARTED" || reason === "PRACTICE_NOT_MASTERED")
+    return "You understood it — this is where it goes into code."
+  // A3's honest case: we are moving on because we cannot measure, not because we
+  // measured. Say the second half plainly rather than implying mastery (C8).
+  if (reason === "MASTERY_EVIDENCE_UNAVAILABLE")
+    return "Nothing left to prove here yet — let's keep moving."
+  if (reason === "REVIEW_SCHEDULED") {
     const fading = find("DECAY_REVIEW")
     return fading
       ? `Because ${fading.name} is fading — this pass restores it.`
       : "Because review is due — this keeps what you built."
   }
-  // next_in_path / next_path / track_start: say what the evidence HERE shows.
+  // PATH_COMPLETE / NO_TRACK_STARTED / LESSON_MASTERED: say what the evidence HERE shows.
   const weak = find("WEAK_SKILL")
   if (weak) return `Because ${weak.name} still needs work — this lesson trains it.`
   const gap = find("NO_CHALLENGE_EVIDENCE")

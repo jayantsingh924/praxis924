@@ -57,3 +57,21 @@ export interface NextAction {
 export function isPrimary(action: NextAction | null | undefined, control: JourneyAct): boolean {
   return action?.act === control
 }
+
+/**
+ * Acts that happen INSIDE the lesson the learner is already on, as opposed to acts that
+ * move them somewhere else.
+ *
+ * This is a rendering classification, not a decision — the act is already chosen, and
+ * this only groups acts for layout (e.g. a card that says "where you stopped" must not
+ * also say "why this lesson", because on an in-lesson act both sentences say the same
+ * thing). It lives here so six screens do not each invent the same grouping, which is
+ * the failure mode this whole arc exists to retire.
+ */
+const IN_LESSON: readonly JourneyAct[] = [
+  "read_lesson", "finish_reading", "take_quiz", "review_answers", "continue_practice",
+]
+
+export function isInLesson(action: NextAction | null | undefined): boolean {
+  return !!action && IN_LESSON.includes(action.act)
+}
