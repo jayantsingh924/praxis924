@@ -849,8 +849,26 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     Build order: **1)** authority + vocabulary (backend only, zero learner-visible risk) →
     **2)** consumption by **all six deciders in ONE slice** (a half-migrated journey is worse
     than today's) → **3)** invalidation sweep (browser-probe first) → **4)** Dashboard IA →
-    then onboarding. **⏸ Contract awaiting owner review; 3 OQs open (challenge as primary
-    act; review-due vs in-progress lesson; practise-after-a-perfect-quiz). No code written.**
+    then onboarding.
+    **CONTRACT REVIEWED 2026-08-02 (owner, 8.5–9/10) — Amendment 1 accepted, ALL 4 OQs RULED.**
+    Owner additions: **A1** the act carries a `reason_code` (closed enum, never a sentence —
+    the Authority codes, the Observation Engine renders); **A2** it carries `certainty`
+    (`certain` | `competing` | `assumed`) — *rule* certainty, not model confidence; **A4**
+    (new) the Authority **recommends, never polices** — a learner who navigates elsewhere is a
+    normal state, not an error state, and nothing is recorded about it. Rulings: OQ-1 the
+    challenge is **never** primary (*"challenge proves mastery, it doesn't earn it"*); OQ-2
+    the **in-progress lesson wins** over a due review (interruption destroys retention); OQ-3
+    **"evidence decides"** overrides Claude's "practise always".
+    ⚠️ **Two traps flagged rather than silently implemented:** (i) OQ-3 as written loops an
+    **untagged** lesson on `continue_practice` forever — `mastered` needs skill evidence and
+    untagged lessons are deliberately capped at `practiced` — so A3 adds a third branch
+    terminating at `practiced` with `certainty: assumed`; A2 is exactly what makes that honest
+    instead of a silent lie, and it surfaces the tagging gap in data. (ii) **Two naming
+    collisions:** `reason_code` vs the existing `resume_reason` (demoted to legacy — no new
+    readers, deleted after slice 2, per "delete legacy, never fallback") and `certainty` vs
+    `LessonState.confidence` (which means mastery-evidence strength — the act field is
+    `certainty`, no exceptions).
+    **⏸ Contract CLOSED; awaiting the owner's go-ahead to build slice 1. No code written.**
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6) —
     **absorbed into 2F step 2**: the dead ends ARE the missing authority.
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")

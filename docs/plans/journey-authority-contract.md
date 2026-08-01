@@ -130,7 +130,119 @@ the agreement test. **Two carriers are safe; two implementations are not.**
 
 ---
 
+---
+
+# Amendment 1 — owner review, 2026-08-02 (scored 8.5–9/10)
+
+Three additions and one new ruling. All accepted; two carry a consequence the owner should
+see before build, flagged here rather than discovered later.
+
+## A1 — The act carries a `reason_code`. Codes, never sentences.
+
+D5 said the Authority does not generate the *why*. That was **under-specified and partly
+wrong**: it conflated why-*text* with why-*code*. An act with no reason is undebuggable — six
+months from now "why did it say practise?" has no answer.
+
+- **Authority returns:** `reason_code: PRACTICE_NOT_MASTERED` — a closed enum, like the act
+  set (D3).
+- **Observation Engine renders:** *"HTTP API Design hasn't settled yet."*
+
+The Authority never emits a sentence; the engine never invents an act. Neither can drift into
+the other's job.
+
+> ⚠️ **Naming collision to resolve at build time.** `Resume` already exposes `resume_reason`
+> (`continue_lesson`, `next_in_path`, …). Shipping `reason_code` beside it creates two reason
+> vocabularies on one payload — the exact defect the Step-1 walkthrough found for state names
+> (W2, five words for one thing). **Ruling proposed:** `reason_code` becomes the single reason
+> vocabulary; `resume_reason` stays for contract compatibility (the payload is frozen
+> additive-only) but is **demoted to legacy — no new surface reads it**, and it is deleted in
+> the window after slice 2, per Amendment 2's "delete legacy, never fallback" discipline.
+
+## A2 — The act carries a certainty, and it is *rule* certainty
+
+Not model confidence. Values:
+
+| Value | Means |
+|---|---|
+| `certain` | exactly one act was eligible |
+| `competing` | more than one was eligible; precedence chose (e.g. review due *and* a lesson in progress) |
+| `assumed` | the act is right but the evidence to confirm it **cannot be obtained** — see A3 |
+
+> ⚠️ **Second naming collision, and a worse one.** `LessonState` already carries
+> `confidence` (`provisional` | `high`), which means *mastery evidence strength* — a
+> completely different thing. Two fields named `confidence` on payloads consumed by the same
+> screen is how this project got five words for one state. **The act's field is named
+> `certainty`, and `confidence` keeps its existing meaning.** No exceptions.
+
+A third value beyond these three needs an amendment, for the same reason the act set is
+closed.
+
+## A3 — OQ-3 becomes **"evidence decides"** — with the trap it walks into
+
+**Owner ruling accepted, overriding the earlier recommendation.** Forcing a learner who has
+already produced sufficient evidence to keep practising is friction, and guided learning is
+not repetition.
+
+**But the owner's rule as written cannot be implemented safely:**
+
+```
+IF mastery threshold reached → next_lesson
+ELSE                        → continue_practice
+```
+
+`mastered` is earned from **skill evidence**, and `lesson_state_service` deliberately **caps
+untagged lessons at `practiced`** — *"no evidence → no mastery claim (C8); the cap itself
+surfaces the tagging gap."* Skill tagging is incomplete across the curriculum today.
+
+> **So on an untagged lesson, evidence can never say "enough" — and the rule loops the learner
+> on `continue_practice` forever.** That is the exact friction the ruling exists to prevent,
+> inverted.
+
+**The rule needs a third branch, and A2 is what makes it honest:**
+
+```
+IF   mastery evidence obtainable AND threshold reached → next_lesson   (certainty: certain)
+ELIF mastery evidence NOT obtainable AND practiced     → next_lesson   (certainty: assumed)
+ELSE                                                   → continue_practice
+```
+
+The middle branch says: *we are moving you on because we cannot measure, not because we
+measured.* Without `certainty` that would be a silent lie dressed as a decision — **the
+owner's second addition is what makes the third one safe.** It also makes the tagging gap
+visible in data instead of hidden in a loop.
+
+## A4 — NEW RULING: the Authority recommends; it never polices navigation
+
+A learner who jumps to another lesson is **not** pulled back. The scoped call answers about
+the lesson they are standing in; the global call still names the journey's next act. Nothing
+forces, nothing blocks — the divergence is surfaced only as the derived *"you're ahead of your
+path"* hint.
+
+This extends D8: D8 said the Authority must never be consulted about *reachability*. A4 adds
+that a learner acting against the recommendation is a **normal state, not an error state** —
+there is no "off track" flag, no correction prompt, and nothing is recorded about it.
+
+---
+
 ## Open questions — owner rulings needed before build
+
+**All four are now RULED (2026-08-02).** Kept here with their reasoning, since the reasoning
+is what a future reader needs.
+
+**OQ-1 — Can the coding challenge ever be the primary act?** ✅ **RULED: no.**
+Owner: *"Challenge mastery prove karta hai. Mastery earn nahi karata."* — the challenge is
+evidence, never a rung. Making optional work primary teaches that rungs are negotiable.
+
+**OQ-2 — In-progress lesson vs a review falling due.** ✅ **RULED: the current lesson wins.**
+Owner: interrupted learning destroys retention; the review stays queued.
+
+**OQ-3 — Practise after a perfect quiz.** ✅ **RULED: evidence decides, not "practise always"**
+— see Amendment A3 for the third branch this requires.
+
+**OQ-4 — Manual navigation elsewhere.** ✅ **RULED: recommend, never force** — see A4.
+
+<details>
+<summary>Original wording of OQ-1 to OQ-3, before the rulings</summary>
 
 **OQ-1 — Can the coding challenge ever be the primary act?**
 `challenge_proven` is deliberately a separate marker that never gates mastery (OQ-3, Step 1).
@@ -150,6 +262,11 @@ us to make coherent.
 a clean quiz is not evidence of applied skill. But this is the one place where guided-default
 will feel most like friction to a strong learner, so it is a genuine call.
 
+*(Overridden by the owner — see A3. The flagged friction was the right instinct; the fix was
+to let evidence decide rather than to pick a fixed answer.)*
+
+</details>
+
 ---
 
 ## Implementation order — the learning flow
@@ -160,7 +277,7 @@ consumption step is one slice, not five.
 
 | # | Slice | Contents | Why here |
 |---|---|---|---|
-| **1** | **Authority + vocabulary** (backend only, no UI change) | The single derivation; the closed act table; `next_action` on `LessonState` and `Resume`; tests pinning rung↔act and the global/scoped agreement invariant | Nothing can consume what does not exist. Shippable and provable on its own, with zero learner-visible risk |
+| **1** | **Authority + vocabulary** (backend only, no UI change) | The single derivation; the closed act table; the closed `reason_code` enum (A1) and `certainty` (A2); `next_action` on `LessonState` and `Resume`; tests pinning rung↔act, the global/scoped agreement invariant, and **A3's untagged-lesson branch — that an untagged lesson terminates at `practiced` with `certainty: assumed` instead of looping forever** | Nothing can consume what does not exist. Shippable and provable on its own, with zero learner-visible risk |
 | **2** | **Consumption — ALL six deciders, one slice** | Lesson viewer (delete the unconditional Next card ranking), practice workspace (delete the ternary), `LucyLessonOutro`, dashboard + Continue card, `/learn`, roadmap (demoted + the derived "you're ahead of your path" hint) | A partly-migrated journey is worse than today's. One slice, one demo, one freeze |
 | **3** | **Invalidation sweep** (audit Cause B) | The dead `coreReload` hook; refresh-on-return for surfaces that did not perform the act. **Browser-probe first** — the router-cache contribution is unverified | Only meaningful once there is a correct answer to refresh into |
 | **4** | **Dashboard IA** (already-planned Step 5) | The "what first?" question becomes answerable rather than a layout exercise | Needs 1–3 to be real first |
