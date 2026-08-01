@@ -152,6 +152,35 @@
 .lift { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease; }
 .lift:hover { transform: translateY(-3px); box-shadow: 0 10px 30px -12px rgba(7, 13, 31, 0.6); }
 
+/* ── Motion experiment (owner ruling 2026-07-30) — DASHBOARD ONLY ─────────
+ * An evaluation, not a motion system. Rules: animate STATE CHANGES, never
+ * decoration; almost invisible; no bounce, no scale, no cursor following, no
+ * idle loops. If the owner review rejects it, delete this block and every
+ * `motion-*` class usage (lucy-host, lucy-mentor-home, lucy-learning-map,
+ * lib/motion-experiment.ts) — nothing else depends on them. If it passes, THIS
+ * becomes the seed of the product's motion language.
+ * Deliberately gentler than `rise` (6px vs 14px, slower curve): the intent is
+ * "the page composes itself calmly", not "elements arrive". */
+@keyframes motion-settle {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.motion-settle { animation: motion-settle 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes motion-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+/* Lucy's arrival + a Mentor Note that has something NEW to say. Pure fade —
+   presence appears; it does not perform an entrance. */
+.motion-soft { animation: motion-fade 0.8s ease-out both; }
+
+/* A rung segment that BECAME filled since the learner last looked (evidence
+   changed — detected against a localStorage snapshot, so a plain page reload
+   animates nothing). Delayed so the row lands first, then the new evidence
+   quietly registers. */
+.motion-fill { animation: motion-fade 0.9s ease-out 0.35s both; }
+
 /* ── Landing hero ambiance ────────────────────────────────────────── */
 
 /* Drifting aurora glow blobs — soft, off-brand-safe emerald/teal movement */
@@ -250,7 +279,8 @@
 /* Respect users who prefer reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .animate-rise, .animate-fade, .animate-glow, .animate-slide-in-left, .animate-slide-in-up,
-  .animate-aurora, .animate-aurora-slow, .animate-float { animation: none !important; }
+  .animate-aurora, .animate-aurora-slow, .animate-float,
+  .motion-settle, .motion-soft, .motion-fill { animation: none !important; }
   .lift:hover { transform: none; }
   * { scroll-behavior: auto !important; }
 

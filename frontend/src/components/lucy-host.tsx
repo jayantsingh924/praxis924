@@ -78,20 +78,27 @@ export function LucyHost() {
 
   return (
     <section className="pt-2 sm:pt-4">
+      {/* Motion experiment (owner, 2026-07-30): the page composes itself calmly —
+          greeting, then the plan, then the quiet footer lines, Lucy fading in
+          beside them. One gentle pass on arrival; nothing loops, nothing bounces.
+          The stagger is 80ms steps: perceptible as calm order, not as a show. */}
       <div className="flex items-start gap-4 sm:gap-6">
         <div className="min-w-0 flex-1">
           {/* Short greeting — ~40% smaller than the old 32px headline. The page's
               visual weight belongs to the plan, not to the salutation. */}
-          <h1 className="font-headline-lg text-xl sm:text-2xl font-bold text-on-surface">
+          <h1 className="font-headline-lg text-xl sm:text-2xl font-bold text-on-surface motion-settle">
             {lucyDailyGreeting(new Date().getHours(), firstName)}
           </h1>
 
           {presence.warming_up ? (
             <>
-              <p className="mt-2 text-[15px] text-on-surface-variant">{LUCY_HOST.warmingLine}</p>
+              <p className="mt-2 text-[15px] text-on-surface-variant motion-settle" style={{ animationDelay: "80ms" }}>
+                {LUCY_HOST.warmingLine}
+              </p>
               <button
                 onClick={() => router.push(track ? `/learn/${track}` : "/learn")}
-                className="mt-4 inline-flex items-center gap-2 text-[15px] font-bold text-primary hover:gap-3 transition-all"
+                className="mt-4 inline-flex items-center gap-2 text-[15px] font-bold text-primary hover:gap-3 transition-all motion-settle"
+                style={{ animationDelay: "80ms" }}
               >
                 {track ? LUCY_STARTING_FRAME.cta(prettyTrack(track)) : LUCY_STARTING_FRAME.ctaGeneric}
                 <ArrowRight className="w-4 h-4" />
@@ -99,7 +106,7 @@ export function LucyHost() {
             </>
           ) : (
             focus.length > 0 && (
-              <div className="mt-3">
+              <div className="mt-3 motion-settle" style={{ animationDelay: "80ms" }}>
                 <p className="text-xs uppercase tracking-wider font-bold text-on-surface-variant/70 mb-1.5">
                   {LUCY_HOST.planHeading}
                 </p>
@@ -141,7 +148,7 @@ export function LucyHost() {
 
           {/* The longitudinal thread — quiet, below the fold of attention. */}
           {presence.continuity.length > 0 && (
-            <p className="mt-4 text-xs text-on-surface-variant/70">
+            <p className="mt-4 text-xs text-on-surface-variant/70 motion-settle" style={{ animationDelay: "160ms" }}>
               {presence.continuity[0].text_seed}
             </p>
           )}
@@ -157,16 +164,18 @@ export function LucyHost() {
               const lid = focus[0]?.lesson_id
               router.push(lid ? `/chat?lesson_id=${lid}` : "/chat")
             }}
-            className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors"
+            className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors motion-settle"
+            style={{ animationDelay: "160ms" }}
           >
             {LUCY_HOST.ask}
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* Present beside the plan, not towering over it. */}
-        <LucyExpression expression={expression} size="lg" priority className="shrink-0 hidden sm:block" />
-        <LucyExpression expression={expression} size={104} className="shrink-0 sm:hidden" />
+        {/* Present beside the plan, not towering over it. `motion-soft`: she fades
+            in — appears, never performs an entrance (no slide, no scale). */}
+        <LucyExpression expression={expression} size="lg" priority className="shrink-0 hidden sm:block motion-soft" />
+        <LucyExpression expression={expression} size={104} className="shrink-0 sm:hidden motion-soft" />
       </div>
     </section>
   )

@@ -263,7 +263,143 @@ export const DASHBOARD_ZERO = {
 export const MENTOR_NOTES = {
   heading: "Mentor notes",
   empty: "No evidence yet. I'll begin finding patterns after your first lesson.",
+  /** Law 4 disclosure affordance — "based on what, exactly?" is always one tap away. */
+  basis: "based on what?",
+  basisClose: "okay",
+  /** C4 refusal — dismissing tells the engine to never bring this up again. */
+  dismissTitle: "Not useful — don't bring this up again",
 } as const
+
+/* ─────────── Mentor Notes narrator — the Observation Engine, spoken (ADR 0024 Slice 2) ───────────
+ *
+ * The engine DECIDED (deterministic rules over evidence, backend); this only SPEAKS.
+ * No LLM anywhere in this path (D1, owner-reaffirmed 2026-07-30). Governed by the five
+ * stance laws (Voice Guide §7, Amendment 1).
+ *
+ * SYNTHESIS, NOT ENUMERATION (owner review of the first pass, 2026-07-30): the first
+ * version rendered one line per observation and read as "4 database observations
+ * printed one after another" — including a same-skill contradiction ("keeps slipping"
+ * + "strong on quizzes"). Lucy doesn't enumerate observations; she synthesizes them
+ * into ONE thought: one narrative → one key insight (a single focus skill, its
+ * observations MERGED into one coherent claim) → one joint next step. Everything else
+ * stays in the payload, revealed under "based on what?" (law 4) — and the other
+ * surfaces (Learning Map rows, Continue) carry their own roles (D6).
+ *
+ * The server's `statement_seed` stays the canonical inspectable claim; the spoken
+ * lines are voice, never a second source of truth.
+ */
+
+export interface MentorNoteObservation {
+  id: string
+  kind: string
+  skill_id: string
+  skill_name: string
+  confidence: string
+  evidence_count: number
+}
+
+export interface MentorNotesNarration {
+  /** The whole card's spoken text: 1–3 short lines forming one thought. */
+  lines: string[]
+  /** The single skill the narration is about (the CTA's target), if any. */
+  focusSkillId: string | null
+  focusSkillName: string | null
+}
+
+/** C8 rendered in plain words (contract D3/D7): confidence is carried, not manufactured. */
+export function confidenceLabel(confidence: string): string {
+  return confidence === "high" ? "consistent pattern" : "early signal"
+}
+
+const ISSUE_RANK: Record<string, number> = {
+  WEAK_SKILL_PERSISTENT: 0,
+  DECAY: 1,
+  QUIZ_STRONG_CODE_MISSING: 2,
+}
+
+/* Law 4, sharpened at the owner's refinement review (2026-07-30): raw analytics
+ * ("12 attempts in") read as system output even inside a warm sentence. The spoken
+ * line carries the evidence as the learner LIVED it — effort given, not counts
+ * counted; exact numbers stay in the "based on what?" disclosure. And it must never
+ * overstate: evidence_count is attempts observed, not misses. */
+function focusInsight(kinds: Set<string>, name: string, onlyIssue: boolean): string {
+  // Defensive merge: if the engine ever emits both again (pre-v2 rows on an old
+  // deployment), the contradiction resolves into the coherent code-gap story.
+  if (kinds.has("WEAK_SKILL_PERSISTENT") && kinds.has("QUIZ_STRONG_CODE_MISSING"))
+    return `You're answering ${name} well — the gap is proving it in code, and that's what's left.`
+  if (kinds.has("WEAK_SKILL_PERSISTENT"))
+    return onlyIssue
+      ? `${name} is the only thing still resisting. You've given it real work — it just hasn't settled yet.`
+      : `You've been putting real work into ${name}, and it still isn't settling.`
+  if (kinds.has("DECAY"))
+    return `You had ${name} solid — it's been quiet lately and is starting to fade. A short review brings it back.`
+  if (kinds.has("QUIZ_STRONG_CODE_MISSING"))
+    return `You answer ${name} well — proving it in code is the step left.`
+  return ""
+}
+
+/** One narration over the whole observation set. Deterministic; same inputs, same words. */
+export function narrateMentorNotes(
+  obs: MentorNoteObservation[],
+  rec: { skill_id: string; skill_name: string } | null,
+): MentorNotesNarration {
+  // Per-skill grouping first — a skill is ONE subject, however many observations it
+  // has. (No iterator spreads: the build targets pre-ES2015 iteration.)
+  type SkillGroup = { name: string; kinds: Set<string>; attempts: number; rank: number }
+  const bySkill = new Map<string, SkillGroup>()
+  for (const o of obs) {
+    const s = bySkill.get(o.skill_id) ?? { name: o.skill_name, kinds: new Set<string>(), attempts: 0, rank: 9 }
+    s.kinds.add(o.kind)
+    s.attempts = Math.max(s.attempts, o.evidence_count)
+    s.rank = Math.min(s.rank, o.kind in ISSUE_RANK ? ISSUE_RANK[o.kind] : 9)
+    bySkill.set(o.skill_id, s)
+  }
+  const issues: Array<[string, SkillGroup]> = []
+  let strongCount = 0
+  bySkill.forEach((s, id) => {
+    if (s.rank < 9) issues.push([id, s])
+    else if (s.kinds.has("STRONG_CONFIRMED")) strongCount++
+  })
+  issues.sort(([, a], [, b]) => a.rank - b.rank || a.name.localeCompare(b.name))
+
+  // Nothing moving: the holding line IS the note (licensed — strong evidence exists).
+  if (issues.length === 0) {
+    return {
+      lines: strongCount > 0 ? ["What I'm watching is holding. Nothing needs rescuing right now."] : [],
+      focusSkillId: null, focusSkillName: null,
+    }
+  }
+
+  // ONE focus: the engine's top recommendation when it points at an observed issue,
+  // else the highest-ranked issue. The narration never discusses a second skill.
+  const focusEntry = (rec && issues.find(([id]) => id === rec.skill_id)) || issues[0]
+  const [focusId, focus] = focusEntry
+
+  const lines: string[] = []
+  // Law 5: positive framing only when licensed — confirmed-strong evidence exists.
+  if (strongCount > 0) lines.push("Most of this is settling.")
+  lines.push(focusInsight(focus.kinds, focus.name, issues.length === 1))
+  // Others exist but are not enumerated — the map carries them; she stays on one thing.
+  if (issues.length > 1) lines.push("One thing at a time — we'll come back to the rest.")
+  // Law 3: the joint next step. NO minutes: the engine's est_minutes is a design
+  // constant, not learner evidence — an unbacked number is a claim Lucy can't
+  // justify, so it is omitted (owner ruling 2026-07-30: every claim explainable).
+  if (rec) {
+    lines.push(
+      rec.skill_id === focusId
+        ? "Let's finish that first."
+        : `Let's take ${rec.skill_name} next.`,
+    )
+  }
+  return {
+    lines: lines.filter(Boolean),
+    focusSkillId: focusId,
+    focusSkillName: focus.name,
+  }
+}
+
+/** The single action under the narration — the one place the dashboard says it. */
+export const MENTOR_NOTES_CTA = "Practice it now"
 
 /** Chat surface (owner IA pass 2026-07-30) — contextual, never ChatGPT-generic.
  * Lucy already knows the curriculum and infers the current lesson, so the starters

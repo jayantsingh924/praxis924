@@ -99,6 +99,49 @@ export interface MentorHome {
   } | null
 }
 
+/* ── Observation + Recommendation Engine (ADR 0024, Slice 2 consumption) ── */
+
+/** An active observation — the engine's persisted, inspectable claim (D3/D5). */
+export interface MentorObservation {
+  id: string
+  kind: string
+  skill_id: string
+  skill_name: string
+  /** Server-authored canonical claim — shown under "based on what?", never re-generated. */
+  statement_seed: string
+  confidence: string // medium | high (low unreachable in v1)
+  evidence_count: number
+  generated_at: string
+}
+
+/** D8: the full chain under a recommendation, down to attempt ids. */
+export interface MentorBecause {
+  observation_id: string
+  statement_seed: string
+  evidence_refs: string[]
+}
+
+export interface MentorRecommendation {
+  action: string
+  label: string
+  skill_id: string
+  skill_name: string
+  est_minutes: number
+  because: MentorBecause[]
+}
+
+export interface MentorObservations {
+  policy_version: string
+  generated_at: string
+  observations: MentorObservation[]
+}
+
+export interface MentorRecommendations {
+  policy_version: string
+  generated_at: string
+  recommendations: MentorRecommendation[]
+}
+
 export const mentorService = {
   presence: (surface: "dashboard" | "learn" | "progress" | "practice" = "dashboard"): Promise<MentorPresence> =>
     apiClient.get("/mentor/presence", { params: { surface } }).then((r) => r.data),
@@ -107,4 +150,11 @@ export const mentorService = {
   lessonContext: (lessonId: string): Promise<LessonContext> =>
     apiClient.get(`/mentor/lesson-context/${lessonId}`).then((r) => r.data),
   home: (): Promise<MentorHome> => apiClient.get("/mentor/home").then((r) => r.data),
+  observations: (): Promise<MentorObservations> =>
+    apiClient.get("/mentor/observations").then((r) => r.data),
+  recommendations: (): Promise<MentorRecommendations> =>
+    apiClient.get("/mentor/recommendations").then((r) => r.data),
+  /** Learner refusal (C4): the observation never resurfaces, and drops out of every chain. */
+  dismissObservation: (id: string): Promise<void> =>
+    apiClient.post(`/mentor/observations/${id}/dismiss`).then(() => undefined),
 }

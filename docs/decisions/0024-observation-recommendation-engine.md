@@ -55,3 +55,18 @@ Build one engine with two halves and a mandatory chain:
   requirements here, not style guidance.
 - Future observation kinds and signals require extending the contract, not ad-hoc
   rules — D2's exclusions can only be lifted by an explicit ruling.
+
+## Post-acceptance notes (2026-07-30)
+
+- **Slice 1 (the engine) and Slice 2 (Mentor Notes speak) SHIPPED** the same day —
+  implementation state tracked in [`project-plan.md` §6.3](../project-plan.md); the
+  session checkpoint is
+  [`plans/checkpoint-2026-07-30-mentor-visibility-arc.md`](../plans/checkpoint-2026-07-30-mentor-visibility-arc.md).
+- **Rules v2:** `QUIZ_STRONG_CODE_MISSING` was tightened in review — v1 fired on any
+  provisional non-silent skill, letting one card claim "keeps slipping" and "strong on
+  quizzes" about the same skill. v2 requires a firm/mastery rung and a non-weak state;
+  v1 rows self-heal on refresh. Stamped via `policy_version` (OQ-1 machinery worked as
+  designed).
+- **How the engine SPEAKS is now governed by** [ADR 0026](0026-engine-decides-evidence-proves-lucy-speaks.md)
+  (deterministic mentor-voice principles) and the Voice Guide §7 stance laws — this
+  ADR stays the authority on what the engine *is*; those govern what it *sounds like*.

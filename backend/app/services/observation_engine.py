@@ -36,7 +36,8 @@ from app.services import assertion_service as asrt
 
 # Bumped when the RULES change shape; threshold values are appended at runtime so a
 # tuned deployment is distinguishable from a rule change (OQ-1).
-_RULES_VERSION = "observation-engine-v1"
+# v2 (2026-07-30): QUIZ_STRONG_CODE_MISSING tightened — see candidate_kinds.
+_RULES_VERSION = "observation-engine-v2"
 
 # Mirrors practice_service's decay inputs — same condition, same numbers, one meaning.
 _DECAY_P_KNOWN = 0.6
@@ -92,7 +93,18 @@ def candidate_kinds(view: StateView) -> List[str]:
         kinds.append(WEAK_SKILL_PERSISTENT)
     if view.p_known >= _DECAY_P_KNOWN and view.retrievability < _DECAY_RETRIEVABILITY:
         kinds.append(DECAY)
-    if view.provisional and view.rung != asrt.SILENT:
+    # v2 tightening: the kind's name PROMISES "quiz-strong", so the quiz evidence
+    # must actually read strong — firm rung (the provisional cap, INV-17) and not a
+    # weak state. v1 fired on any provisional non-silent skill, which let the engine
+    # claim "strong on quizzes" about a skill it simultaneously called weak — the
+    # owner caught the contradiction on the dashboard, in one card. Previously
+    # written v1 rows self-heal: refresh no longer emits the kind for them, so the
+    # next read resolves them.
+    if (
+        view.provisional
+        and view.rung in (asrt.FIRM, asrt.MASTERY)
+        and view.state != asrt.WEAK
+    ):
         kinds.append(QUIZ_STRONG_CODE_MISSING)
     if view.state == asrt.STRONG and not view.provisional:
         kinds.append(STRONG_CONFIRMED)
