@@ -529,6 +529,32 @@ export const RESUME = {
   cta: "Let's continue",
 } as const
 
+/* ─────────── Journey Authority — the ONE vocabulary for acts (contract D5) ───────────
+ *
+ * The Authority decides WHICH act. This decides how that act is SPOKEN — and it is the
+ * only place that does. No screen writes its own CTA copy, because the CTA is precisely
+ * where five-words-for-one-thing grows back (walkthrough W2 found exactly that for state
+ * names; the next step's label is the same trap one level down).
+ *
+ * `kicker` is the quiet uppercase lead-in above a card. `cta` is the button. Neither
+ * explains WHY — the Observation Engine owns that (A1), and two why-generators
+ * contradicting each other is the audit this came from, in miniature.
+ */
+export const JOURNEY_ACTS: Record<string, { kicker: string; cta: string }> = {
+  read_lesson: { kicker: "Up next", cta: "Start the lesson" },
+  finish_reading: { kicker: "Where you left off", cta: "Let's continue" },
+  // The line that could not be said before: Resume's finest word was "continue_lesson",
+  // so a learner who had finished reading was told to continue reading.
+  take_quiz: { kicker: "Your checkpoint is waiting", cta: "Take the Quick Check" },
+  review_answers: { kicker: "Worth another look", cta: "Review your answers" },
+  continue_practice: { kicker: "Prove it in code", cta: "Practice this" },
+  next_lesson: { kicker: "Up next in your path", cta: "Next lesson" },
+  next_path: { kicker: "Start your next path", cta: "Begin the path" },
+  review_due: { kicker: "Review is due", cta: "Start the review" },
+  start_track: { kicker: "Start your track", cta: "Begin" },
+  all_caught_up: { kicker: "All caught up", cta: "Browse the library" },
+}
+
 /** Where the learner stopped, from the ladder's own facts. Empty string = nothing
  *  true to say (a lesson they have never opened is not a resume). */
 export function resumeWhere(

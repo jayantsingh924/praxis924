@@ -1,0 +1,59 @@
+/*
+ * Praxis924 — the Journey Authority's answer, client-side (contract 2026-08-02).
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ *
+ * THE INVARIANT THIS FILE EXISTS TO ENFORCE (owner, 2026-08-02):
+ *
+ *   Every surface may decide HOW to render the act. No surface may decide the act.
+ *
+ * So there is no client-side derivation here — no `if (quizDone) …`, no fallback, no
+ * "just in case" branch. The act arrives on the payload the surface already fetches
+ * (`LessonState.next_action` scoped, `ResumeState.next_action` global) and screens do
+ * exactly one thing with it: compare it to their own controls.
+ *
+ * The audit this came from found six screens each inventing an answer. A fallback here
+ * would be the seventh, and it would be the one nobody notices for six months.
+ */
+
+/** Closed vocabulary (contract D3). Mirrors backend `journey_authority.ACTS` verbatim. */
+export type JourneyAct =
+  | "read_lesson"
+  | "finish_reading"
+  | "take_quiz"
+  | "review_answers"
+  | "continue_practice"
+  | "next_lesson"
+  | "next_path"
+  | "review_due"
+  | "start_track"
+  | "all_caught_up"
+
+/** Rule certainty (A2) — NOT model confidence, and deliberately not named `confidence`,
+ *  which already means mastery-evidence strength on `LessonState`. */
+export type JourneyCertainty = "certain" | "competing" | "assumed"
+
+export interface NextAction {
+  act: JourneyAct
+  /** Where the act happens. Null only for journey-level acts with no lesson. */
+  lesson_id: string | null
+  /** A CODE, never a sentence (A1). The Observation Engine renders the human line. */
+  reason_code: string
+  certainty: JourneyCertainty
+}
+
+/**
+ * D4, the whole rule, in one function:
+ *
+ *   The control matching the primary act renders primary. Every other control renders
+ *   quiet — and stays clickable.
+ *
+ * That is what makes "guided default + escape" mechanical instead of a hierarchy each
+ * screen holds in its head. A new button either matches the act or it is quiet; nobody
+ * has to remember an order.
+ *
+ * Returns false when the act is unknown — a surface must never promote itself on a
+ * missing answer, because the failure mode of guessing is exactly the bug being fixed.
+ */
+export function isPrimary(action: NextAction | null | undefined, control: JourneyAct): boolean {
+  return action?.act === control
+}
