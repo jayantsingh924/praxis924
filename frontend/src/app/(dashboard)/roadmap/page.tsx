@@ -6,6 +6,7 @@ import { useAuthStore } from "../../../store/use-auth-store"
 import { roadmapService, RoadmapWeek as Week } from "../../../services/roadmap-service"
 import { learnerService, ResumeState } from "../../../services/learner-service"
 import { JOURNEY_ACTS } from "../../../lib/lucy-voice"
+import { mark } from "../../../services/journey-service"
 import { authService } from "../../../services/auth-service"
 import { contentService } from "../../../services/content-service"
 import { Technology } from "../../../services/admin-service"
@@ -261,6 +262,7 @@ export default function RoadmapPage() {
                     // quiz, "Continue" is the wrong promise.
                     <button
                       onClick={() => router.push(`/learn/lessons/${resume.next_action.lesson_id ?? nextLesson.lesson_id}`)}
+                      {...mark(true)}
                       className="ml-auto inline-flex items-center gap-2 bg-primary text-[#04261b] font-bold px-5 py-2.5 rounded-xl shadow-[0_4px_16px_rgba(16,224,160,0.3)] hover:opacity-90 active:scale-95 transition-all"
                     >
                       <Play className="w-4 h-4 fill-current" /> {JOURNEY_ACTS[resume.next_action.act]?.cta}
