@@ -38,7 +38,13 @@ jobs:
         with:
           llm_url: https://api.groq.com/openai/v1
           llm_auth_token: ${{ secrets.GROQ_API_KEY }}
-          llm_model: llama-3.3-70b-versatile
+          # MUST support structured outputs (response_format json_schema) — the
+          # reviewer asks for its findings as a schema'd object. Groq's
+          # llama-3.3-70b-versatile does NOT: it answers every request with
+          # 400 "this model does not support response format `json_schema`",
+          # so all reviews failed instantly with 0 tokens while the tool blamed
+          # the API key (2026-08-01). openai/gpt-oss-120b does support it.
+          llm_model: openai/gpt-oss-120b
           llm_use_anthropic: "false"
           # MUST be empty for any OpenAI-compatible endpoint. The action defaults
           # this to {"thinking": {"type": "disabled"}} — an Anthropic-only field —
