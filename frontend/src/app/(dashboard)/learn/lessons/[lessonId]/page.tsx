@@ -626,7 +626,7 @@ export default function LessonViewerPage() {
               </p>
             )}
             {!focusMode && lessonCompleted && (
-              <LucyLessonOutro ctx={lucyCtx} lessonId={lessonId} nextLesson={nextChapter} />
+              <LucyLessonOutro ctx={lucyCtx} lessonId={lessonId} nextLesson={nextChapter} action={lessonState?.next_action} />
             )}
 
             {/* Practice — opens the focused full-screen workspace (quiz + Monaco + AI grader) */}
