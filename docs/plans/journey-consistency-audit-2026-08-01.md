@@ -90,13 +90,30 @@ browser-behaviour bugs are probed, not reasoned about.
 
 Neither is a symptom of anything else. They should not wait for the architectural work.
 
-### Cause D — **Awaiting a product ruling** (findings 6, 8)
+### Cause D — **RULED 2026-08-01** (findings 6, 8)
 
-- **Roadmap gating** is a genuine fork, not a defect: *is the journey guided (sequence
-  enforced) or advisory (sequence recommended)?* Everything else in the ladder assumes
-  advisory — nothing blocks reading lesson 9 today. Gating the roadmap while every other
-  path stays open would be inconsistent in a new way. **This needs the owner's ruling
-  before any design.**
+**Owner ruling: GUIDED DEFAULT + ESCAPE.** The journey *reads* as guided — the next act is
+the primary affordance on every surface and everything else is demoted — but **nothing is
+hard-locked**. A learner who wants to move on can, through an explicit choice.
+
+What that decides, and what it costs:
+
+- ✅ **No lock/unlock rules per surface, and no stuck learners.** The two failure modes of a
+  fully guided journey are both avoided, and no surface needs an unlock state machine.
+- ✅ **Finding 6 stops being a fix.** The roadmap keeps navigating anywhere; it gains a
+  *derived* "you're ahead of your path" hint. Nothing is gated, so nothing is built to gate.
+- ⚠️ **Two rules to hold at once.** Every surface must demote-but-keep-reachable, which is a
+  visual-hierarchy rule, not a logic rule — easy to break silently in a future feature. It
+  belongs in the authority's contract, not in each screen's judgement.
+- 🚩 **"Skip-ahead is logged" is REJECTED — it contradicts a frozen ruling.** The phrasing
+  appeared in the option text this ruling was chosen from, so it is called out rather than
+  quietly implemented. Checkpoint Overlay (2C, frozen 2026-07-31) ruled that *skipping is a
+  non-event that needs no stored fact, because "unanswered" is already derivable (D2)*. The
+  same holds here: a learner who moved on without earning a rung is visible in the ladder
+  already. Logging a skip would add a stored fact the contract does not need, and would make
+  moving on feel recorded — the opposite of an escape hatch. **Skip-ahead stays underived and
+  unlogged.**
+
 - **Dashboard IA** is already the next planned phase; the walkthrough corroborates it.
 
 ---
@@ -107,7 +124,7 @@ Ordered so that each step makes the next one smaller, and so nothing is patched 
 
 | # | Work | Why here | Class |
 |---|---|---|---|
-| **0** | **Owner ruling: guided or advisory?** (Cause D) | It changes the shape of the authority built in step 2. Building step 2 first and then ruling means rebuilding it | Decision |
+| ~~**0**~~ | ~~Owner ruling: guided or advisory?~~ **✅ RULED 2026-08-01: guided default + escape** | Decided before step 2 so the authority is built once | Decision — **done** |
 | **1** | **Cause C — the two standalone fixes** (onboarding skip → dashboard; profile summary) | Independent of everything, small, and they remove real trust damage now. Doing them first also keeps the walkthrough's momentum honest: not every finding needs an architecture | Small |
 | **2** | **Cause A — one next-step authority** | The big one. Extend the derivation so a single call answers *"what is this learner's next act, and where"* across both granularities, then have all six deciders consume it. Delete the ternaries and the static Next card | Architecture |
 | **3** | **Cause B — invalidation after an act** | Only meaningful once step 2 exists (otherwise there is nothing correct to refresh into). Reproduce in a browser first | Architecture |
@@ -116,6 +133,31 @@ Ordered so that each step makes the next one smaller, and so nothing is patched 
 
 **Not in this list, deliberately:** no new features. The Foundation rules still stand —
 this is journey work only.
+
+### What the step-0 ruling fixes about step 2's shape
+
+The authority must return, for a given learner:
+
+1. **One primary act** — the thing the journey wants next, with where it happens
+   (`take_quiz` in this lesson · `review_wrong_answers` · `practise` · `next_lesson` · …).
+   This is the vocabulary Resume is missing today.
+2. **The demoted-but-reachable set** — everything else the learner may still do. Guided
+   *default*, escape *available*: the difference between the two lives here, not in per-screen
+   `if` statements.
+
+It replaces, in one place: the lesson page's unconditional Next-Lesson card, the practice
+footer ternary, `LucyLessonOutro`'s own logic, and it extends `resume_reason` so the
+dashboard can say what is actually pending. Nothing gets locked, so no surface gains an
+unlock rule.
+
+**Still open before step 2 is designed** (not blocking steps 1 or 3):
+
+- **Where does it live — server or client?** Resume is server-derived (ADR 0021) and the
+  ladder is server-derived (D2); a client-side composer would be a third model of the same
+  truth, which is the mistake this audit is about. Server is the strong default; the cost is
+  that every surface needs the call, and `/mentor/*` already has that shape.
+- **One call or an extension of two existing ones?** Adding the primary act to *both* Resume
+  and `LessonState` risks them disagreeing — the exact failure being fixed.
 
 ---
 

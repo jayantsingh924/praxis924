@@ -827,11 +827,20 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       been written.
   - [ ] **Step 2F — Journey Consistency** (NEW, from the 2026-08-01 walkthrough; supersedes
     the old Step 3/4 framing because both were symptoms of the same missing authority).
-    Proposed order in the audit: **0)** owner ruling guided-vs-advisory → **1)** the two
-    standalone fixes (onboarding skip, profile summary) → **2)** ONE next-step authority
-    consumed by all six deciders (deletes the ternaries and the static Next card) →
-    **3)** invalidation after an act (browser-probe first) → **4)** Dashboard IA →
-    **5)** roadmap behaviour per the step-0 ruling.
+    Order: ~~0) guided-vs-advisory~~ **✅ RULED 2026-08-01 — GUIDED DEFAULT + ESCAPE**: the
+    next act is primary on every surface, everything else demoted but reachable, **nothing
+    hard-locked**. Consequences: finding 6 (roadmap) stops being a fix — it keeps navigating
+    and gains a *derived* "you're ahead of your path" hint; no surface needs unlock rules;
+    and **"log the skip-ahead" is REJECTED** as it contradicts the frozen 2C ruling that
+    skipping is a non-event needing no stored fact (D2 — "unanswered" is already derivable).
+    → **1)** the two standalone fixes (onboarding skip, profile summary) → **2)** ONE
+    next-step authority returning *one primary act + the demoted-but-reachable set*,
+    consumed by all six deciders (deletes the ternaries and the static Next card, and
+    extends `resume_reason` so the dashboard can name what is actually pending; open
+    question: server-side single call vs extending two existing ones — a second composer
+    would recreate this exact bug) → **3)** invalidation after an act (browser-probe first)
+    → **4)** Dashboard IA → **5)** roadmap hint.
+    **⏸ Fix order proposed; awaiting the owner's go-ahead before any code.**
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6) —
     **absorbed into 2F step 2**: the dead ends ARE the missing authority.
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
