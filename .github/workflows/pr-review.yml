@@ -26,25 +26,23 @@ jobs:
           fetch-depth: 0
 
       - name: OpenCodeReview
-        # ADVISORY, NEVER A GATE (owner ruling at adoption, 2026-07-30). The action
-        # hard-fails its own job when the reviewer exits non-zero — including when
-        # the LLM call fails, which paints every PR red while posting no review at
-        # all (observed 2026-08-01: "all 12 file reviews failed — check your LLM
-        # configuration and API key", 0 tokens, post-comments step skipped).
-        # continue-on-error keeps a broken or unhappy reviewer from ever standing
-        # between a green build and a merge.
-        continue-on-error: true
+        # GATING, deliberately (owner, 2026-08-01: "any pr get block if there is
+        # issue in code"). continue-on-error was removed once the reviewer actually
+        # worked — while it was broken it failed EVERY run, which is a red X that
+        # teaches you to ignore red X's. If it starts failing for tool reasons again
+        # rather than findings, restore continue-on-error rather than merging past a
+        # signal you have stopped reading.
         uses: alibaba/open-code-review@v1.8.1
         with:
-          llm_url: https://api.groq.com/openai/v1
-          llm_auth_token: ${{ secrets.GROQ_API_KEY }}
-          # MUST support structured outputs (response_format json_schema) — the
-          # reviewer asks for its findings as a schema'd object. Groq's
-          # llama-3.3-70b-versatile does NOT: it answers every request with
-          # 400 "this model does not support response format `json_schema`",
-          # so all reviews failed instantly with 0 tokens while the tool blamed
-          # the API key (2026-08-01). openai/gpt-oss-120b does support it.
-          llm_model: openai/gpt-oss-120b
+          llm_url: https://api.openai.com/v1
+          llm_auth_token: ${{ secrets.OPENAI_API_KEY }}
+          # The reviewer hardcodes max_tokens=58888 per request (not configurable —
+          # `llm.max_tokens` is not a valid key, and extra_body does not override it),
+          # so the model MUST allow >=58888 completion tokens. That single constant is
+          # what made every provider fail: gpt-4o-mini caps at 16384, and Groq's free
+          # tier caps the whole REQUEST at 8000 TPM while the reviewer sends ~62000
+          # per file. gpt-5-mini allows 128k and works (verified end-to-end).
+          llm_model: gpt-5-mini
           llm_use_anthropic: "false"
           # MUST be empty for any OpenAI-compatible endpoint. The action defaults
           # this to {"thinking": {"type": "disabled"}} — an Anthropic-only field —
