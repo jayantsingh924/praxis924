@@ -16,7 +16,7 @@ import {
 } from "../../../services/agui-stream"
 import { Markdown } from "../../../components/markdown"
 import { GuestWall } from "../../../components/guest-wall"
-import { LucyMark } from "../../../components/lucy-mark"
+import { LucyFace } from "../../../components/lucy-face"
 import { LucyExpression } from "../../../components/lucy-expression"
 import { expressionFor } from "../../../lib/lucy-presence-map"
 import { LUCY_CHAT, prettyTrack, chatOpener } from "../../../lib/lucy-voice"
@@ -463,7 +463,7 @@ function ChatPageContent() {
   if (!token) {
     return (
       <GuestWall
-        icon={<LucyMark size={30} />}
+        icon={<LucyFace size={30} />}
         feature="Lucy AI Teacher"
         description="Have a real conversation with Lucy, an AI that knows your curriculum. Ask anything — concept questions, architecture trade-offs, code review — and get answers grounded in your lesson content."
         bullets={[
@@ -583,7 +583,9 @@ function ChatPageContent() {
                   <div key={m.id} className={`group flex flex-col ${m.sender === "user" ? "items-end" : "items-start"}`}>
                     {m.sender === "ai" && m.style_used && (
                       <span className="text-[10px] text-primary/70 mb-1 px-1 inline-flex items-center gap-1">
-                        <LucyMark size={12} />
+                        {/* Was 12px: below the size at which any drawing of her is
+                            legible. `xs` is the floor for her face. */}
+                        <LucyFace size="xs" />
                         Lucy is in {(STYLE_LABELS[m.style_used] || m.style_used).toLowerCase()}
                       </span>
                     )}
@@ -633,7 +635,7 @@ function ChatPageContent() {
                   <div className="bg-[#18221d] border border-[#3a4a40]/15 text-on-surface-variant rounded-2xl px-4 py-3 text-sm flex items-center gap-1.5">
                     {/* Her face on the thinking bubble — real computation is running,
                         so the display is honest (A4). */}
-                    <LucyMark size={18} />
+                    <LucyFace size="sm" />
                     <span className="flex gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "0ms" }} />
                       <span className="w-1.5 h-1.5 rounded-full bg-primary/70 animate-bounce" style={{ animationDelay: "150ms" }} />
