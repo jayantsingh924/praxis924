@@ -12,6 +12,7 @@
 # learner's actual Position ancestry.
 
 from datetime import date, datetime, timezone
+from uuid import UUID
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -128,8 +129,25 @@ def _global_action(db: Session, user_id, resume_obj: dict) -> dict:
     from app.services import journey_authority as ja
     from app.services import lesson_state_service
 
-    cur = (resume_obj.get("current_lesson") or {}).get("lesson_id")
-    state = lesson_state_service.derive(db, user_id, cur) if cur else None
+    # The id lives at current_lesson.lesson.id (see ancestry()) — reading it from the top
+    # level returned None for every real payload and silently disabled the ladder half of
+    # the composition, which is the entire point of this function.
+    def _lid(node) -> str | None:
+        return ((node or {}).get("lesson") or {}).get("id")
+
+    # Resume declares a lesson "done" from the LEGACY `completed` bit, which is set the
+    # moment the quiz gate is earned — while the ladder may still have `continue_practice`
+    # pending. So a learner mid-ladder can fall out of `current_lesson` entirely and be
+    # told "all caught up" with practice still owed. That is the audit's two-models bug in
+    # a new place, and composing properly (D1) is the fix: when Resume has moved on, still
+    # consult the ladder of the lesson they last touched. If it is genuinely mastered,
+    # `for_journey` falls through to Resume's own answer, so a finished learner still gets
+    # `all_caught_up`.
+    cur = _lid(resume_obj.get("current_lesson")) or _lid(resume_obj.get("last_opened")) \
+        or _lid(resume_obj.get("last_completed"))
+    # ancestry() serialises the id as a STRING (it crosses a JSON boundary); the
+    # derivation queries a UUID column and SQLAlchemy will not coerce it.
+    state = lesson_state_service.derive(db, user_id, UUID(cur)) if cur else None
 
     # OQ-2 lives in the Authority, not in this query: we only report WHETHER a review is
     # due. That the in-progress lesson wins — and that the choice was contested — is the

@@ -114,8 +114,18 @@ class NextAction:
 
 
 def _resume_lesson_id(resume: dict) -> Optional[str]:
+    """Pull the lesson id out of an ADR 0021 ancestry node.
+
+    The id lives at `current_lesson.lesson.id` — `ancestry()` returns
+    `{technology, domain, framework, path, lesson: {slug, name, id}}`. An earlier version
+    of this function guessed `lesson_id` / `id` at the top level and so returned None for
+    EVERY real payload, which silently disabled the whole global path. The unit tests did
+    not catch it because their fixtures used the invented shape too: a hand-made fixture
+    can only ever confirm the author's assumption. The browser run, which used the real
+    API, caught it on its first pass.
+    """
     cur = (resume or {}).get("current_lesson") or {}
-    lid = cur.get("lesson_id") or cur.get("id")
+    lid = (cur.get("lesson") or {}).get("id")
     return str(lid) if lid else None
 
 

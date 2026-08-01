@@ -26,6 +26,7 @@ import {
   loginAsLearner,
   WALK_PASSWORD,
 } from "./support/learner"
+import { findQuizLesson } from "./support/content"
 
 const API = process.env.API_URL || "http://localhost:8000/api/v1"
 
@@ -34,8 +35,6 @@ const API = process.env.API_URL || "http://localhost:8000/api/v1"
 test.beforeAll(async () => {
   await assertRunningBuild()
 })
-
-type Ex = { id: string; answer: string }
 
 async function makeLearner(email: string): Promise<string> {
   const reg = await fetch(`${API}/auth/register`, {
@@ -53,37 +52,6 @@ async function makeLearner(email: string): Promise<string> {
     body: JSON.stringify({ goal: "w", learning_track: "python", focus_areas: "w", onboarding_completed: true }),
   })
   return token
-}
-
-/** A published lesson with at least two gradeable questions, found through learner routes. */
-async function findQuizLesson(token: string): Promise<{ lessonId: string; exercises: Ex[] }> {
-  const auth = { Authorization: `Bearer ${token}` }
-  const get = async (p: string) => {
-    const r = await fetch(`${API}${p}`, { headers: auth })
-    return r.ok ? r.json() : null
-  }
-  const gradeable = async (lessonId: string): Promise<Ex[] | null> => {
-    const lesson = await get(`/content/items/${lessonId}`)
-    const ex = (lesson?.exercises ?? []).filter(
-      (e: { exercise_type: string }) => e.exercise_type === "mcq" || e.exercise_type === "fill_blank",
-    )
-    return ex.length >= 2 ? ex.map((e: { id: string; answer: string }) => ({ id: e.id, answer: e.answer })) : null
-  }
-  const pinned = process.env.DEMO_LESSON_ID
-  if (pinned) {
-    const ex = await gradeable(pinned)
-    if (ex) return { lessonId: pinned, exercises: ex }
-  }
-  for (const tech of (await get("/content/technologies")) ?? []) {
-    const tree = await get(`/content/technologies/${tech.slug}/tree`)
-    for (const path of tree?.paths ?? []) {
-      for (const l of (await get(`/content/frameworks/${path.id}/items`)) ?? []) {
-        const ex = await gradeable(l.id)
-        if (ex) return { lessonId: l.id, exercises: ex }
-      }
-    }
-  }
-  throw new Error("no published lesson with >= 2 gradeable questions")
 }
 
 /** The Authority's own answer for this learner+lesson — the expected value. */
@@ -105,6 +73,9 @@ async function exactlyOnePrimary(page: Page, label: string) {
 }
 
 test("journey authority: exactly one primary control at every rung", async ({ page }, testInfo) => {
+  // Five rungs, each with a real act write and a reload. The default 30s budget is a
+  // harness limit, not a statement about the product.
+  test.setTimeout(150_000)
   const email = `accept-${testInfo.project.name}-${Date.now()}@example.com`
   const token = await makeLearner(email)
   const { lessonId, exercises } = await findQuizLesson(token)
@@ -113,7 +84,13 @@ test("journey authority: exactly one primary control at every rung", async ({ pa
 
   // ── Scenario 1 — lesson opened, reading not finished → finish_reading ────────
   await page.goto(`/learn/lessons/${lessonId}`)
-  await page.waitForLoadState("networkidle")
+  // Opening the lesson IS an act (unread -> reading), and it is in flight while this
+  // line runs. Wait for a signal that PROVES it landed rather than for a duration: the
+  // finish-reading control renders only when the act IS finish_reading, so its
+  // appearance is the state transition, observed. Querying the API first raced the
+  // browser and read `read_lesson` — a true answer to a question asked too early.
+  const finish = page.getByRole("button", { name: /finish reading/i })
+  await expect(finish, "the open act must land: unread -> reading").toBeVisible()
   expect(await actFor(token, lessonId), "scenario 1: the act must be finish_reading").toBe("finish_reading")
   await exactlyOnePrimary(page, "scenario 1 (reading)")
   // The regression this arc exists to prevent: Next Lesson must NOT be the loud one here.
@@ -125,7 +102,6 @@ test("journey authority: exactly one primary control at every rung", async ({ pa
   }
 
   // ── Scenario 2 — reading finished → take_quiz ───────────────────────────────
-  const finish = page.getByRole("button", { name: /finish reading/i })
   await finish.scrollIntoViewIfNeeded()
   await finish.click()
   await expect(finish).toBeHidden()
@@ -149,7 +125,6 @@ test("journey authority: exactly one primary control at every rung", async ({ pa
   }
   expect(await actFor(token, lessonId), "scenario 3: the act must be review_answers").toBe("review_answers")
   await page.reload()
-  await page.waitForLoadState("networkidle")
   await exactlyOnePrimary(page, "scenario 3 (review pending)")
 
   // ── Scenario 4 — review done → continue_practice ────────────────────────────
@@ -158,7 +133,6 @@ test("journey authority: exactly one primary control at every rung", async ({ pa
   })
   expect(await actFor(token, lessonId), "scenario 4: the act must be continue_practice").toBe("continue_practice")
   await page.reload()
-  await page.waitForLoadState("networkidle")
   await exactlyOnePrimary(page, "scenario 4 (practice pending)")
 
   // ── Scenario 5 — the dashboard names the SAME act, never its own ────────────
@@ -167,7 +141,6 @@ test("journey authority: exactly one primary control at every rung", async ({ pa
   // unit test — the dashboard saying something different from the lesson page is
   // exactly what the walkthrough reported.
   await page.goto("/dashboard")
-  await page.waitForLoadState("networkidle")
   await exactlyOnePrimary(page, "scenario 5 (dashboard)")
   const globalAct = await (await fetch(`${API}/learner/resume`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -207,7 +180,6 @@ test("journey authority: no act ⇒ nothing is primary, and nothing is invented"
   })
 
   await page.goto(`/learn/lessons/${lessonId}`)
-  await page.waitForLoadState("networkidle")
 
   // The lesson itself must still render — degrading the act must not degrade the content.
   await expect(page.locator("h1").first(), "the lesson must still be readable").toBeVisible()
