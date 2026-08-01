@@ -116,6 +116,24 @@ def resume(db: Session, user_id) -> dict:
     """
     out = _resume_core(db, user_id)
     out["next_action"] = _global_action(db, user_id, out)
+
+    # Keep the object internally consistent. `_resume_core` can leave `current_lesson`
+    # empty for a learner the ladder still owes a rung (it reads the legacy `completed`
+    # bit, which is set at the QUIZ gate), and the act then names a lesson the payload
+    # says they are not on. Every surface that renders from `current_lesson` — the
+    # dashboard's Continue card among them — would show nothing while the journey had a
+    # clear next step. The act is the authority on WHERE, so the object follows it.
+    #
+    # `resume_reason` is deliberately NOT patched to match: it is legacy with no readers
+    # left (A1) and is deleted after the consumption slice. Teaching a field we are
+    # removing to agree with a field we are keeping is work that ages badly.
+    if out.get("current_lesson") is None and out["next_action"].get("lesson_id"):
+        lesson = db.query(ContentItem).filter(
+            ContentItem.id == UUID(out["next_action"]["lesson_id"]),
+            ContentItem.deleted_at.is_(None),
+        ).first()
+        if lesson:
+            out["current_lesson"] = ancestry(db, lesson)
     return out
 
 
@@ -143,8 +161,14 @@ def _global_action(db: Session, user_id, resume_obj: dict) -> dict:
     # consult the ladder of the lesson they last touched. If it is genuinely mastered,
     # `for_journey` falls through to Resume's own answer, so a finished learner still gets
     # `all_caught_up`.
-    cur = _lid(resume_obj.get("current_lesson")) or _lid(resume_obj.get("last_opened")) \
-        or _lid(resume_obj.get("last_completed"))
+    # `last_opened` only — deliberately NOT `last_completed`. Continuing the lesson you
+    # were actually reading is help; dragging you back to something you finished months
+    # ago because a rung was never recorded is nagging. A legacy learner who completed
+    # everything under the old rules (a `completed` bit with no acts behind it) keeps
+    # reading as caught up, which is what `test_caught_up_learner_stays_track_scoped`
+    # holds. Whether those legacy completions should later be walked back through the
+    # ladder is a PRODUCT decision, not this function's to make.
+    cur = _lid(resume_obj.get("current_lesson")) or _lid(resume_obj.get("last_opened"))
     # ancestry() serialises the id as a STRING (it crosses a JSON boundary); the
     # derivation queries a UUID column and SQLAlchemy will not coerce it.
     state = lesson_state_service.derive(db, user_id, UUID(cur)) if cur else None
