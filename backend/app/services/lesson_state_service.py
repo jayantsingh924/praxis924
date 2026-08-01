@@ -62,7 +62,7 @@ class LessonState:
 
 
 def _attempts_per_exercise(
-    db: Session, user_id: UUID, lesson_id: UUID, exercise_ids: List[UUID]
+    db: Session, user_id: UUID, exercise_ids: List[UUID]
 ) -> tuple:
     """(latest, first) attempt per exercise for this learner. `latest` answers
     correctness ("what do they know now"); `first` answers WHEN the quiz gate was
@@ -105,7 +105,7 @@ def derive(db: Session, user_id: UUID, lesson_id: UUID, now: Optional[datetime] 
         .all()
     )
     gradeable_ids = [e.id for e in gradeable]
-    latest, first = _attempts_per_exercise(db, user_id, lesson_id, gradeable_ids)
+    latest, first = _attempts_per_exercise(db, user_id, gradeable_ids)
 
     # ---- fact: reading -------------------------------------------------------
     # Row exists = the learner opened the lesson (an act).

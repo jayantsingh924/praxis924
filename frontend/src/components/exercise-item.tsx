@@ -221,6 +221,7 @@ export function ExerciseItem({
             {prior!.attempts > 1 ? LUCY_QUIZ.priorAttemptCount(prior!.attempts) : ""}
           </span>
           <button
+            type="button"
             onClick={answerAgain}
             className="font-semibold text-primary/80 hover:text-primary transition-colors"
           >

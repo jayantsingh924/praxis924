@@ -161,10 +161,6 @@ export default function PracticePage() {
     lessonStateRef.current = s
     setLessonState(s)
   }
-  const refreshState = () => {
-    progressService.lessonState(lessonId).then(applyLessonState).catch(() => {})
-  }
-
   // Resizable horizontal split inside the Challenge tab (left % of the body width, desktop only).
   const [leftWidth, setLeftWidth] = useState(45)
   const containerRef = useRef<HTMLDivElement>(null)
