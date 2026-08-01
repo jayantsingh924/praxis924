@@ -87,8 +87,14 @@ def test_context_writes_nothing(db_session):
 
 def test_response_schema_freeze():
     from app.api.v1.mentor import LessonContextChallengeOut, LessonContextOut, LessonContextSkillOut
+    # Additive-only, as the docstring promises. `lesson_state` + its confidence and
+    # `challenge_proven` were added by Slice 3C so every Lucy surface reads the SAME
+    # canonical completion state as the lesson and practice pages instead of deriving
+    # its own. All three default, so existing consumers are unaffected — but the freeze
+    # still had to be updated deliberately, which is the point of this test.
     assert set(LessonContextOut.model_fields) == {
         "policy_version", "generated_at", "lesson_id", "skills", "challenge",
+        "lesson_state", "lesson_state_confidence", "challenge_proven",
     }
     assert set(LessonContextSkillOut.model_fields) == {
         "skill_id", "slug", "name", "state", "rung", "provisional", "attempts", "reason_codes",

@@ -137,10 +137,21 @@ def lesson_context(db: Session, user_id: UUID, lesson_id: UUID) -> dict:
         .order_by(LessonChallenge.order_index, LessonChallenge.id)
         .first()
     )
+    # Completion State Machine (contract 2026-07-31): the canonical lesson state
+    # rides along so every Lucy surface consuming lesson-context reads the same
+    # derived truth as the lesson/practice pages (Amendment 2: one state, no
+    # per-surface re-derivation).
+    from app.services import lesson_state_service
+
+    lstate = lesson_state_service.derive(db, user_id, lesson_id, now)
+
     return {
         "policy_version": POLICY_VERSION,
         "generated_at": now,
         "lesson_id": str(lesson_id),
+        "lesson_state": lstate.state,
+        "lesson_state_confidence": lstate.confidence,
+        "challenge_proven": lstate.challenge_proven,
         "skills": [
             {
                 "skill_id": str(sk.id),

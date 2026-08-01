@@ -24,6 +24,7 @@ import {
   Lightbulb,
   Sparkles,
   BadgeCheck,
+  CheckCircle2,
 } from "lucide-react"
 import { contentService, LearnerLesson } from "../../../../../services/content-service"
 import { SECTION_LABELS, extractError, Citation, ContentSummary } from "../../../../../services/admin-service"
@@ -35,9 +36,12 @@ import { LessonNotes } from "../../../../../components/lesson-notes"
 import { LessonDiscussion } from "../../../../../components/lesson-discussion"
 import { SuggestEditModal } from "../../../../../components/suggest-edit-modal"
 import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../../components/lucy-lesson-frame"
-import { LucyMark } from "../../../../../components/lucy-mark"
+import { LucyFace } from "../../../../../components/lucy-face"
 import { ExerciseItem } from "../../../../../components/exercise-item"
-import { MENTOR_LOOP } from "../../../../../lib/lucy-voice"
+import { MENTOR_LOOP, LESSON_FINISH, CHECKPOINT } from "../../../../../lib/lucy-voice"
+import { CheckpointOverlay } from "../../../../../components/checkpoint-overlay"
+import { progressService, stateAtLeast } from "../../../../../services/progress-service"
+import type { LessonState, PriorAttempt } from "../../../../../services/progress-service"
 import { useUIStore } from "../../../../../store/use-ui-store"
 import { useAuthStore } from "../../../../../store/use-auth-store"
 
@@ -156,6 +160,38 @@ export default function LessonViewerPage() {
   const [lesson, setLesson] = useState<LearnerLesson | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Completion State Machine (contract 2026-07-31): the canonical per-lesson
+  // state — derived server-side, consumed verbatim, never re-derived here
+  // (Amendment 2: legacy `completed` branches are DELETED, not fallback'd).
+  // Opening the lesson IS the first act (unread → reading), so the fetch and
+  // the act are one idempotent call. Silent-absent on failure.
+  const [lessonState, setLessonState] = useState<LessonState | null>(null)
+  useEffect(() => {
+    if (!isAuthed || !lessonId) return
+    let alive = true
+    progressService.openLesson(lessonId)
+      .then((s) => { if (alive) setLessonState(s) })
+      .catch(() => { /* state chip absent; the lesson still reads fine */ })
+    return () => { alive = false }
+  }, [isAuthed, lessonId])
+  const refreshState = () => {
+    progressService.lessonState(lessonId).then(setLessonState).catch(() => {})
+  }
+
+  // Step 2 (contract D5): the learner's prior answers, so a revisited checkpoint
+  // shows what they answered instead of asking again from scratch.
+  const [priors, setPriors] = useState<Record<string, PriorAttempt>>({})
+  const [priorsReady, setPriorsReady] = useState(false)
+  useEffect(() => {
+    if (!isAuthed || !lessonId) return
+    let alive = true
+    progressService.lessonAttempts(lessonId)
+      .then((r) => { if (alive) setPriors(Object.fromEntries(r.attempts.map((a) => [a.exercise_id, a]))) })
+      .catch(() => { /* checkpoints render fresh */ })
+      .finally(() => { if (alive) setPriorsReady(true) })
+    return () => { alive = false }
+  }, [isAuthed, lessonId])
 
   // Sibling lessons in the same framework, sorted basics→advanced — drives both Previous/Next
   // nav and the <LessonChapters> rail/drawer (passed down as a prop so it fetches only once
@@ -284,9 +320,18 @@ export default function LessonViewerPage() {
   // evidence strip MOVES in response to what the learner just did.
   const [checkResults, setCheckResults] = useState<Record<string, boolean>>({})
   const [evidenceKey, setEvidenceKey] = useState(0)
+  // Step 2C: which checkpoint's focus layer is open (index into
+  // checkpointExercises), or null. The lesson NEVER unmounts for it — that is
+  // what keeps the reading position exact on close.
+  const [openCheckpoint, setOpenCheckpoint] = useState<number | null>(null)
   const onCheckpointAnswered = (exerciseId: string, correct: boolean) => {
     setCheckResults((prev) => ({ ...prev, [exerciseId]: correct }))
+  }
+  // Server-derived truth only once the attempt is PERSISTED — re-deriving on the
+  // immediate callback reads the state as it was before this answer.
+  const onCheckpointRecorded = () => {
     setEvidenceKey((k) => k + 1)
+    refreshState()
   }
   // The loop's Check beats: the lesson's own first two MCQs, one after each core
   // explanation section. Real exercises, real evidence (recordAttempt) — the same
@@ -302,14 +347,13 @@ export default function LessonViewerPage() {
     ? Boolean((siblingChapters.find((c) => c.id === prevChapter.id) as unknown as { completed?: boolean })?.completed)
     : false
 
-  // Position within the path ("Lesson 3 of 6") + whether THIS lesson is already
-  // completed — both come from the server lesson-context (ADR 0021), which the
-  // chapters rail already fetches; `completed` rides along on each entry.
+  // Position within the path ("Lesson 3 of 6") — from the sibling list. The
+  // lesson's OWN completion no longer reads the legacy `completed` boolean:
+  // the Completion State Machine is the only truth (Amendment 2 — old logic
+  // deleted, not fallback'd). "Completed" semantics = the quiz gate is earned.
   const lessonIndex = siblingChapters.findIndex((c) => c.id === lessonId)
   const lessonNumber = lessonIndex >= 0 ? lessonIndex + 1 : null
-  const lessonCompleted = lessonIndex >= 0
-    ? Boolean((siblingChapters[lessonIndex] as unknown as { completed?: boolean }).completed)
-    : false
+  const lessonCompleted = stateAtLeast(lessonState?.state, "quiz_done")
 
   if (loading) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
   if (!lesson) return <p className="text-red-400 text-sm">{error || "Lesson not found"}</p>
@@ -333,7 +377,7 @@ export default function LessonViewerPage() {
       {/* Chapter rail: docs-style table of contents (desktop, collapsible) */}
       {!focusMode && showChapters && (
         <aside className="hidden lg:block lg:w-60 lg:shrink-0 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
-          <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} />
+          <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} frameworkId={lesson?.framework_id} />
         </aside>
       )}
 
@@ -351,7 +395,7 @@ export default function LessonViewerPage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} onNavigate={() => setMobileChapters(false)} />
+            <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} frameworkId={lesson?.framework_id} onNavigate={() => setMobileChapters(false)} />
           </div>
         </div>
       )}
@@ -425,7 +469,7 @@ export default function LessonViewerPage() {
                     title="Ask Lucy about this lesson"
                     className="inline-flex items-center justify-center gap-1.5 text-xs font-bold min-h-11 md:min-h-0 px-2.5 py-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors"
                   >
-                    <LucyMark size={18} /> <span className="hidden sm:inline">Ask Lucy</span>
+                    <LucyFace size="sm" /> <span className="hidden sm:inline">Ask Lucy</span>
                   </a>
                 )}
                 {!focusMode && isAuthed && <LessonNotes lessonId={lessonId} />}
@@ -514,17 +558,25 @@ export default function LessonViewerPage() {
                       concept (B7: retrieval builds memory; re-exposure does not). One
                       per core section, at the BOUNDARY (T-2), recording real evidence.
                       Lucy's presence here is the question itself, never filler. */}
+                  {/* Step 2C — the checkpoint is now an INLINE TRIGGER (never a
+                      sticky reminder, owner ruling), and the question itself opens
+                      in a focus layer over this lesson. The trigger is quiet on
+                      purpose: entering is the learner's choice, and skipping costs
+                      them nothing. */}
                   {isAuthed && i <= 1 && checkpointExercises[i] && (
-                    <div className="mt-8">
-                      <p className="flex items-center gap-1.5 text-xs font-bold text-primary mb-3">
-                        <LucyMark size={16} /> {MENTOR_LOOP.checkpointLead}
+                    <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
+                      <p className="flex items-center gap-1.5 text-sm text-on-surface min-w-0">
+                        <LucyFace size="xs" /> {MENTOR_LOOP.checkpointLead}
                       </p>
-                      <ExerciseItem
-                        ex={checkpointExercises[i]}
-                        index={i + 1}
-                        lessonId={lessonId}
-                        onAnswered={onCheckpointAnswered}
-                      />
+                      <button
+                        onClick={() => setOpenCheckpoint(i)}
+                        className="ml-auto shrink-0 px-3.5 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-xs hover:bg-primary transition-colors"
+                      >
+                        {checkResults[checkpointExercises[i].id] !== undefined ||
+                        priors[checkpointExercises[i].id]
+                          ? CHECKPOINT.closeAnswered
+                          : CHECKPOINT.trigger}
+                      </button>
                     </div>
                   )}
                 </section>
@@ -533,11 +585,36 @@ export default function LessonViewerPage() {
 
             {/* Lucy's outro (S2-7): on completion, up to three explained choices —
                 challenge / next lesson / weak-skill review. Never forces one. */}
+            {/* The explicit finish-reading act (state machine D4). Deliberately NOT
+                focus-gated (audit M3): a reader who finishes in focus mode must be
+                able to say so. Reading is told, never tracked (C5). */}
+            {/* Only while they are actually READING — once the quiz gate is
+                earned the reading act is no longer the meaningful next step, so
+                the lesson stops asking for it (walkthrough D, 2026-07-31). */}
+            {isAuthed && lessonState && !lessonState.facts.reading_finished && !lessonCompleted && (
+              <div className="flex flex-wrap items-center gap-3 border-t border-[#3a4a40]/20 pt-5">
+                <button
+                  onClick={() => progressService.finishReading(lessonId).then(setLessonState).catch(() => {})}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> {LESSON_FINISH.cta}
+                </button>
+                <span className="text-xs text-on-surface-variant/70">{LESSON_FINISH.note}</span>
+              </div>
+            )}
+            {isAuthed && lessonState?.facts.reading_finished && !lessonCompleted && (
+              <p className="flex items-center gap-2 text-sm border-t border-[#3a4a40]/20 pt-4">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="text-on-surface font-semibold">{LESSON_FINISH.done}</span>
+                <span className="text-on-surface-variant">— {LESSON_FINISH.next}</span>
+              </p>
+            )}
+
             {/* Mentor Loop — Reflection beat: derived ONLY from what actually happened
                 this session. Zero checks taken ⇒ silence (nothing true to say). */}
             {isAuthed && !focusMode && Object.keys(checkResults).length > 0 && (
               <p className="flex items-start gap-2 text-sm text-primary/90">
-                <LucyMark size={16} className="shrink-0 mt-0.5" />
+                <LucyFace size="xs" className="mt-0.5" />
                 <span>
                   {MENTOR_LOOP.reflection(
                     Object.keys(checkResults).length,
@@ -621,6 +698,35 @@ export default function LessonViewerPage() {
           sectionId={suggestSectionId}
           onClose={() => setSuggestSectionId(null)}
         />
+      )}
+
+      {/* Step 2C — the checkpoint's focus layer. Mounted ONCE at page level (not
+          inside the section map) so opening it neither remounts the article nor
+          disturbs scroll: the lesson keeps rendering behind the blur, and closing
+          returns to the exact same paragraph. */}
+      {openCheckpoint !== null && checkpointExercises[openCheckpoint] && (
+        <CheckpointOverlay
+          open
+          onClose={() => setOpenCheckpoint(null)}
+          index={openCheckpoint + 1}
+          total={checkpointExercises.length}
+          answered={
+            checkResults[checkpointExercises[openCheckpoint].id] !== undefined ||
+            !!priors[checkpointExercises[openCheckpoint].id]
+          }
+        >
+          {/* Same ExerciseItem, same evidence write — 2C changes HOW the question
+              is asked, never what it is or what it records. */}
+          <ExerciseItem
+            key={`${checkpointExercises[openCheckpoint].id}-${priorsReady}`}
+            ex={checkpointExercises[openCheckpoint]}
+            index={openCheckpoint + 1}
+            lessonId={lessonId}
+            onAnswered={onCheckpointAnswered}
+            onRecorded={onCheckpointRecorded}
+            prior={priors[checkpointExercises[openCheckpoint].id] ?? null}
+          />
+        </CheckpointOverlay>
       )}
     </div>
   )

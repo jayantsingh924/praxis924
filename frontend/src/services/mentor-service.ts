@@ -68,6 +68,10 @@ export interface LessonContext {
   policy_version: string
   generated_at: string
   lesson_id: string
+  /** Completion State Machine — canonical derived state (contract 2026-07-31). */
+  lesson_state: string
+  lesson_state_confidence: string
+  challenge_proven: boolean
   skills: LessonContextSkill[]
   challenge: { challenge_id: string; title: string } | null
 }

@@ -28,7 +28,7 @@ import {
   narrateMentorNotes, confidenceLabel,
 } from "../lib/lucy-voice"
 import { readSeen, markSeen } from "../lib/motion-experiment"
-import { LucyMark } from "./lucy-mark"
+import { LucyFace } from "./lucy-face"
 // The weekly digest card ("Attempts 1 / Correct 1 / …") is GONE — owner: those are
 // LMS stats, not the learner model; a number row answers no mentor question. The
 // narrative (observations) and readiness (diagnosis) stay; raw counts do not.
@@ -137,7 +137,7 @@ function MentorNotesCard({
       data-testid="mentor-notes"
     >
       <div className="flex items-center gap-2 mb-2.5">
-        <LucyMark size={18} />
+        <LucyFace size="sm" />
         <h3 className="text-sm font-bold text-on-surface">{MENTOR_NOTES.heading}</h3>
       </div>
 
@@ -271,7 +271,7 @@ export function LucyMentorHome() {
     return (
       <section className="rounded-2xl border border-[#3a4a40]/30 bg-[#18221d] p-4 sm:p-5" data-testid="mentor-notes-empty">
         <div className="flex items-center gap-2 mb-1.5">
-          <LucyMark size={18} />
+          <LucyFace size="sm" />
           <h3 className="text-sm font-bold text-on-surface">{MENTOR_NOTES.heading}</h3>
         </div>
         <p className="text-sm text-on-surface-variant">{MENTOR_NOTES.empty}</p>

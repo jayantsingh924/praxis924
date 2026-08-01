@@ -25,10 +25,142 @@ def _require_lesson(db: Session, lesson_id: UUID) -> None:
         raise ResourceNotFoundError("Lesson not found")
 from app.schemas.progress import (
     LessonProgressOut, CompleteRequest, AttemptRequest, ProgressSummaryOut,
-    ReviewItemOut, ReviewRequest, ReviewResultOut,
+    ReviewItemOut, ReviewRequest, ReviewResultOut, LessonStateOut,
+    LessonAttemptsOut, ExerciseAttemptOut,
 )
 
 router = APIRouter()
+
+
+# ── Completion State Machine (contract 2026-07-31, RATIFIED) ──────────────────
+# The canonical per-lesson learner state — derived on read, never stored (D2).
+# Every surface consumes THIS; no client re-derives completion truth.
+
+@router.get("/lessons/{lesson_id}/state", response_model=LessonStateOut)
+def get_lesson_state(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from app.services import lesson_state_service
+
+    _require_lesson(db, lesson_id)
+    s = lesson_state_service.derive(db, user.id, lesson_id)
+    return LessonStateOut(
+        lesson_id=lesson_id, state=s.state, confidence=s.confidence,
+        challenge_proven=s.challenge_proven, facts=s.facts,
+    )
+
+
+@router.post("/lessons/{lesson_id}/open", response_model=LessonStateOut)
+def open_lesson(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """First-open act: unread → reading. Idempotent."""
+    from app.services import lesson_state_service
+
+    _require_lesson(db, lesson_id)
+    lesson_state_service.record_open(db, user.id, lesson_id)
+    s = lesson_state_service.derive(db, user.id, lesson_id)
+    return LessonStateOut(lesson_id=lesson_id, state=s.state, confidence=s.confidence,
+                          challenge_proven=s.challenge_proven, facts=s.facts)
+
+
+@router.post("/lessons/{lesson_id}/finish-reading", response_model=LessonStateOut)
+def finish_reading(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The explicit learner act "I finished this lesson" (contract D4). Never
+    inferred from scroll or time (C5). Idempotent."""
+    from app.services import lesson_state_service
+
+    _require_lesson(db, lesson_id)
+    lesson_state_service.record_reading_finished(db, user.id, lesson_id)
+    s = lesson_state_service.derive(db, user.id, lesson_id)
+    return LessonStateOut(lesson_id=lesson_id, state=s.state, confidence=s.confidence,
+                          challenge_proven=s.challenge_proven, facts=s.facts)
+
+
+@router.get("/lessons/{lesson_id}/attempts", response_model=LessonAttemptsOut)
+def lesson_attempts(
+    lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    """THE READ PATH the platform never had (Step 2, contract D5).
+
+    The learner's own latest attempt per exercise in this lesson, so a revisited
+    quiz shows what they answered instead of a blank slate — the audit's C1
+    trust-breaker. One query for attempts + one for revisions; no N+1.
+
+    Two correctness rules baked in:
+    * `exercise_attempts.exercise_id` is nullable (ADR 0010) — orphaned attempts
+      match no current exercise and are simply absent here; they remain history.
+    * an attempt whose revision differs from the exercise's current revision is
+      marked `stale`: the question changed, so its answer must never be painted
+      onto today's content (same rule as resolve_attempt_content).
+    """
+    from app.models.progress import ExerciseAttempt
+    from app.services.exercise_revisions import current_revision_id
+
+    _require_lesson(db, lesson_id)
+    exercise_ids = [eid for (eid,) in db.query(Exercise.id).filter(Exercise.lesson_id == lesson_id).all()]
+    if not exercise_ids:
+        return LessonAttemptsOut(lesson_id=lesson_id, attempts=[])
+
+    rows = (
+        db.query(ExerciseAttempt)
+        .filter(ExerciseAttempt.user_id == user.id, ExerciseAttempt.exercise_id.in_(exercise_ids))
+        .order_by(ExerciseAttempt.created_at.asc())
+        .all()
+    )
+    latest: dict = {}
+    counts: dict = {}
+    for a in rows:
+        latest[a.exercise_id] = a          # ascending → last write wins
+        counts[a.exercise_id] = counts.get(a.exercise_id, 0) + 1
+
+    out = []
+    for eid, a in latest.items():
+        # No snapshot (pre-Stage-3 attempt) or a newer revision ⇒ stale.
+        stale = a.exercise_revision_id is None or a.exercise_revision_id != current_revision_id(db, eid)
+        out.append(ExerciseAttemptOut(
+            exercise_id=eid, attempt_id=a.id, is_correct=a.is_correct, answer=a.answer,
+            created_at=a.created_at, attempts=counts[eid], stale=stale,
+        ))
+    return LessonAttemptsOut(lesson_id=lesson_id, attempts=out)
+
+
+@router.get("/frameworks/{framework_id}/lesson-states", response_model=list[LessonStateOut])
+def framework_lesson_states(
+    framework_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    """BULK canonical states for every published lesson in a framework — ONE call
+    for the chapter rail and course views (owner ruling: never N per-lesson GETs).
+    Same derivation as the single-lesson endpoint, verbatim."""
+    from app.models.content import ContentStatus
+    from app.services import lesson_state_service
+
+    lesson_ids = [
+        lid for (lid,) in db.query(ContentItem.id)
+        .filter(
+            ContentItem.framework_id == framework_id,
+            ContentItem.status == ContentStatus.published,
+            ContentItem.deleted_at.is_(None),
+        )
+        .all()
+    ]
+    out = []
+    for lid in lesson_ids:
+        s = lesson_state_service.derive(db, user.id, lid)
+        out.append(LessonStateOut(
+            lesson_id=lid, state=s.state, confidence=s.confidence,
+            challenge_proven=s.challenge_proven, facts=s.facts,
+        ))
+    return out
+
+
+@router.post("/lessons/{lesson_id}/quiz-review-complete", response_model=LessonStateOut)
+def quiz_review_complete(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The wrong-answer review act (Amendment 1 / OQ-1 — NOT spaced repetition,
+    which keeps its own /review endpoints below). Idempotent."""
+    from app.services import lesson_state_service
+
+    _require_lesson(db, lesson_id)
+    lesson_state_service.record_quiz_reviewed(db, user.id, lesson_id)
+    s = lesson_state_service.derive(db, user.id, lesson_id)
+    return LessonStateOut(lesson_id=lesson_id, state=s.state, confidence=s.confidence,
+                          challenge_proven=s.challenge_proven, facts=s.facts)
 
 
 @router.get("/summary", response_model=ProgressSummaryOut)
@@ -96,6 +228,12 @@ def record_attempt(
         db, user_id=user.id, exercise_id=exercise_id,
         lesson_id=payload.lesson_id, is_correct=payload.is_correct, answer=payload.answer,
     )
+    # State machine D7 bridge: an attempt may have just earned the quiz gate —
+    # materialize legacy `completed` for the aggregate pipeline (summary, resume,
+    # achievements), server-side. The frontend no longer writes completion.
+    if payload.lesson_id:
+        from app.services import lesson_state_service
+        lesson_state_service.sync_legacy_completed(db, user.id, payload.lesson_id)
     achievement_service.sync_achievements_and_notify(db, user.id)
     # attempt_id: lets the frontend offer "Ask Lucy about this" pre-scoped to
     # this specific attempt (see lucy-error-correction) — additive field.

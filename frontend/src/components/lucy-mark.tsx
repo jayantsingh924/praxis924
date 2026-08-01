@@ -1,16 +1,21 @@
 /*
- * Praxis924 — Lucy's mark: her face, wherever she is represented.
+ * Praxis924 — the body register's head geometry.
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  *
- * ONE representation. This exists because the onboarding screen — the one surface whose
- * entire job is to establish who she is — introduced her as a SPARKLE ICON while the
- * actual dog sat unconnected in a far corner. The character was a bystander at her own
- * introduction, and every other surface repeated the same split.
+ * THIS FILE IS NO LONGER AN ICON. It used to export `LucyMark`, a flat vector dog used
+ * anywhere Lucy was named at icon size. That was retired on 2026-08-01 (owner ruling):
+ * two drawings of one character meant that any screen showing both the illustrated Lucy
+ * and the vector mark showed two mascots. Her identity at icon size is now her actual
+ * face — components/lucy-face.tsx — and every such surface consumes that.
  *
- * Rule: anywhere Lucy speaks or is named, the mark is the dog. Never an abstract icon,
- * never a sparkle, never an alternative avatar. A generic "AI" glyph is fine for things
- * that are NOT Lucy (a generation action, an admin tool) — the prohibition is on
- * representing HER as something she is not.
+ * What survives is `LucyHead`, and only because components/lucy-body.tsx needs it: the
+ * corner body register is a LIVE presence with posture, gaze and breathing, so it cannot
+ * be a static image. Its head must be drawable and animatable.
+ *
+ * Rule, unchanged in spirit: anywhere Lucy speaks or is named she is represented as
+ * HERSELF — never a sparkle, never an abstract glyph, never an alternative avatar. A
+ * generic icon is fine for things that are NOT Lucy (a generation action, an admin tool,
+ * or the chat launcher, which means "open a conversation" rather than "Lucy").
  *
  * CHARACTER DNA, taken from the reference art (lucy.jpg) so the app and the brand are
  * one character rather than two:
@@ -33,27 +38,6 @@ export const LUCY_COAT = "#15181a"
 export const LUCY_COAT_EDGE = "#2c3338"
 export const LUCY_TAN = "#a9743f"
 export const LUCY_EYE = "#5eead4"
-
-export function LucyMark({
-  size = 24,
-  className = "",
-}: {
-  size?: number
-  className?: string
-}) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      role="img"
-      aria-label="Lucy"
-      className={className}
-    >
-      <LucyHead />
-    </svg>
-  )
-}
 
 /**
  * The head, shared by the mark and the body register.

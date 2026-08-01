@@ -17,17 +17,19 @@ import {
   contentService, LearnerLesson, CodingChallenge, ChallengeExample, ChallengeSummary,
   ChallengeAttempt, GradeResult, GradeScores, RunResult,
 } from "../../../services/content-service"
-import { progressService } from "../../../services/progress-service"
+import { progressService, stateAtLeast } from "../../../services/progress-service"
+import type { LessonState, PriorAttempt } from "../../../services/progress-service"
 import { Citation, ContentSummary, extractError } from "../../../services/admin-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
 import { useLessonContext } from "../../../components/lucy-lesson-frame"
-import { verdictWhy, verdictNext } from "../../../lib/lucy-voice"
+import { verdictWhy, verdictNext, QUIZ_REVIEW, LESSON_STATE_LABELS, FINISH } from "../../../lib/lucy-voice"
+import { FinishLayer } from "../../../components/finish-layer"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
 import { useLucyStore } from "../../../store/use-lucy-store"
 import { LucyCelebration, type CelebrationFacts } from "../../../components/lucy-celebration"
-import { LucyMark } from "../../../components/lucy-mark"
+import { LucyFace } from "../../../components/lucy-face"
 import { LUCY_EDITOR } from "../../../lib/lucy-voice"
 
 type Tab = "quiz" | "challenge" | "about"
@@ -133,11 +135,32 @@ export default function PracticePage() {
     l.toAttending(selected ? "guarding" : "preparing", "work")
   }, [selected])
 
-  // Completion: a lesson auto-completes once every gradeable question is answered,
-  // or the learner can mark it complete manually (e.g. when skipping the quiz).
-  const [completed, setCompleted] = useState(false)
-  const [answered, setAnswered] = useState<Set<string>>(new Set())
-
+  // Completion State Machine (contract 2026-07-31): the canonical state, consumed
+  // verbatim. The legacy `completed` boolean, its auto-setComplete effect, and the
+  // local `answered` set are DELETED (Amendment 2 — no fallback branches):
+  // quiz_done DERIVES server-side from attempts, and the progress bar reads the
+  // server's facts, so it finally survives a reload.
+  const [lessonState, setLessonState] = useState<LessonState | null>(null)
+  // Step 2 (contract D5): what the learner answered last time. Fetched once —
+  // hydration is a page-load concern, and re-fetching mid-quiz would fight the
+  // learner's in-progress answers.
+  const [priors, setPriors] = useState<Record<string, PriorAttempt>>({})
+  const [priorsReady, setPriorsReady] = useState(false)
+  // Step 2D — the finish moment fires when the LADDER crosses into quiz_done
+  // (derived server-side, so it cannot fire twice, cannot fire on a revisit, and
+  // cannot disagree with the dashboard). `finishSeen` latches for this mount so
+  // re-deriving after the review act doesn't reopen it.
+  const [finishOpen, setFinishOpen] = useState(false)
+  // Refs, not state: the crossing check must read the PREVIOUS state without a
+  // stale closure, and the latch must survive re-renders without being part of
+  // render output. `applyLessonState` keeps the mirror truthful — use it for
+  // every write, or the crossing check silently compares against a stale value.
+  const finishSeenRef = useRef(false)
+  const lessonStateRef = useRef<LessonState | null>(null)
+  const applyLessonState = (s: LessonState) => {
+    lessonStateRef.current = s
+    setLessonState(s)
+  }
   // Resizable horizontal split inside the Challenge tab (left % of the body width, desktop only).
   const [leftWidth, setLeftWidth] = useState(45)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -165,13 +188,26 @@ export default function PracticePage() {
       .then((l) => active && setLesson(l))
       .catch(() => active && setError("Couldn't load this practice session."))
       .finally(() => active && setLoading(false))
-    progressService.getLesson(lessonId).then((p) => {
-      if (!active) return
-      setPassed(p.challenge_passed)
-      setCompleted(p.completed)
+    // Opening the workspace is a legitimate open act (deep links land here
+    // without the viewer); idempotent, returns the canonical state.
+    progressService.openLesson(lessonId).then((s) => {
+      if (active) applyLessonState(s)
     }).catch(() => {})
+    progressService.lessonAttempts(lessonId)
+      .then((r) => {
+        if (!active) return
+        setPriors(Object.fromEntries(r.attempts.map((a) => [a.exercise_id, a])))
+      })
+      .catch(() => { /* quiz simply renders fresh */ })
+      .finally(() => { if (active) setPriorsReady(true) })
     return () => { active = false }
   }, [lessonId])
+
+  // `passed` stays a local optimistic flag for the submit flow; its source of
+  // truth is the canonical state's challenge_proven marker (OQ-3).
+  useEffect(() => {
+    if (lessonState?.challenge_proven) setPassed(true)
+  }, [lessonState])
 
   // Sibling chapters, for the "what's next" card under the last question. Same
   // fetch + ordering the lesson viewer uses, so the two agree on what "next"
@@ -316,26 +352,62 @@ export default function PracticePage() {
     () => new Set((lesson?.exercises ?? []).filter((e) => GRADEABLE.has(e.exercise_type)).map((e) => e.id)),
     [lesson],
   )
-  const answeredCount = useMemo(
-    () => Array.from(answered).filter((id) => gradeableIds.has(id)).length,
-    [answered, gradeableIds],
-  )
+  // Server-derived facts (state machine): the bar reads what the engine knows,
+  // not a session-local set — so it survives reloads. quiz_done needs no client
+  // trigger at all; it derives from the attempts themselves.
+  const answeredCount = lessonState?.facts.gradeable_attempted ?? 0
+  const quizDone = stateAtLeast(lessonState?.state, "quiz_done")
+  const reviewPending = quizDone && !stateAtLeast(lessonState?.state, "reviewed")
 
-  const persistComplete = () => {
-    if (completed) return
-    setCompleted(true)
-    progressService.setComplete(lessonId, true).catch(() => {})
+  // Fired only AFTER the attempt is persisted — re-deriving before that reads
+  // the ladder as it was before this answer, and the crossing is missed.
+  //
+  // Both reads are awaited TOGETHER before the finish moment may open: the layer
+  // reads its review list once, at mount, so opening it while the attempts fetch
+  // is still in flight silently drops the review walk — the learner would get
+  // "that part is behind us" over a question they just got wrong (caught by the
+  // learner demo, 2026-07-31).
+  const handleRecorded = () => {
+    Promise.all([
+      progressService.lessonState(lessonId),
+      progressService.lessonAttempts(lessonId),
+    ])
+      .then(([s, a]) => {
+        setPriors(Object.fromEntries(a.attempts.map((x) => [x.exercise_id, x])))
+        // Computed OUTSIDE the state updater. React may invoke an updater more
+        // than once (StrictMode, re-render), so opening the finish moment from
+        // inside one could fire it twice — and the latch read there was a stale
+        // closure capture. Caught in review, 2026-08-01.
+        const crossed =
+          !stateAtLeast(lessonStateRef.current?.state, "quiz_done") &&
+          stateAtLeast(s.state, "quiz_done")
+        applyLessonState(s)
+        if (crossed && !finishSeenRef.current) {
+          finishSeenRef.current = true
+          setFinishOpen(true)
+        }
+      })
+      .catch(() => {})
   }
 
-  // Auto-complete once every gradeable question has a definitive answer.
-  useEffect(() => {
-    if (completed || gradeableIds.size === 0) return
-    if (answeredCount >= gradeableIds.size) persistComplete()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [answeredCount, gradeableIds, completed])
-
-  const handleAnswered = (exId: string) =>
-    setAnswered((prev) => (prev.has(exId) ? prev : new Set(prev).add(exId)))
+  // The ones that slipped, in question order — the review walk's material.
+  const wrongForReview = useMemo(
+    () =>
+      (lesson?.exercises ?? [])
+        .map((ex) => ({ ex, prior: priors[ex.id] }))
+        .filter((x): x is { ex: typeof x.ex; prior: PriorAttempt } => !!x.prior && !x.prior.is_correct),
+    [lesson, priors],
+  )
+  // "Improvement" = a question answered wrong before and right now. Enough to
+  // acknowledge warmly; never enough to claim understanding (owner ruling).
+  const improved = useMemo(
+    () => Object.values(priors).some((p) => p.attempts > 1 && p.is_correct),
+    [priors],
+  )
+  const correctCount = useMemo(
+    () => Object.values(priors).filter((p) => p.is_correct && gradeableIds.has(p.exercise_id)).length,
+    [priors, gradeableIds],
+  )
 
   // Mentor Loop (editor): consecutive failed runs on the current problem. Drives
   // Lucy's run-result beat — first wall points at the error, a repeat points at
@@ -465,9 +537,11 @@ export default function PracticePage() {
           </button>
           <span className="h-5 w-px bg-[#3a4a40]/40 shrink-0" />
           <h1 className="text-sm font-semibold truncate">{lesson.title}</h1>
-          {completed && (
+          {/* One vocabulary everywhere (owner ruling): the ladder's own words,
+              from the single label home — never a screen-local synonym. */}
+          {quizDone && lessonState && (
             <span className="hidden sm:inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 shrink-0">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Complete
+              <CheckCircle2 className="w-3.5 h-3.5" /> {LESSON_STATE_LABELS[lessonState.state]}
             </span>
           )}
           {passed && (
@@ -496,9 +570,10 @@ export default function PracticePage() {
               </button>
             </>
           )}
-          {completed && (
+          {quizDone && lessonState && (
             <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-4 py-1.5 rounded-lg text-sm font-bold bg-emerald-500/10 text-emerald-300">
-              <CheckCircle2 className="w-4 h-4" /> <span className="hidden sm:inline">Completed</span>
+              <CheckCircle2 className="w-4 h-4" />
+              <span className="hidden sm:inline">{LESSON_STATE_LABELS[lessonState.state]}</span>
             </span>
           )}
         </div>
@@ -533,7 +608,7 @@ export default function PracticePage() {
                       <h2 className="text-xl font-bold text-on-surface">Practice quiz</h2>
                       <p className="text-sm text-on-surface-variant mt-1">
                         {gradeableIds.size > 0
-                          ? completed
+                          ? quizDone
                             ? "You've completed this lesson. Keep practicing if you like."
                             : `Answer all ${gradeableIds.size} graded ${gradeableIds.size === 1 ? "question" : "questions"} to complete the lesson.`
                           : "Work through these to reinforce the lesson."}
@@ -550,9 +625,42 @@ export default function PracticePage() {
                   </div>
                   <div className="space-y-4">
                     {lesson.exercises.map((ex, i) => (
-                      <ExerciseItem key={ex.id} ex={ex} index={i + 1} lessonId={lessonId} onAnswered={handleAnswered} variant="modal" />
+                      // The key carries `priorsReady`: ExerciseItem hydrates in its
+                      // useState initialisers (mount-only), so it must remount once
+                      // the learner's prior attempts land.
+                      <ExerciseItem
+                        key={`${ex.id}-${priorsReady}`}
+                        ex={ex}
+                        index={i + 1}
+                        lessonId={lessonId}
+                        onRecorded={handleRecorded}
+                        variant="modal"
+                        prior={priors[ex.id] ?? null}
+                        // One moment, one teacher: while the finish layer is
+                        // walking the learner through these questions, the list
+                        // behind it must not teach the same thing at the same time.
+                        teachingSuppressed={finishOpen}
+                      />
                     ))}
                   </div>
+
+                  {/* The Step-1 stopgap review box is GONE (2D/D5): a checkbox that
+                      claimed "I reviewed my mistakes" has been replaced by actually
+                      walking them inside the finish moment. Reopening the walk stays
+                      possible while the ladder holds at quiz_done. */}
+                  {reviewPending && wrongForReview.length > 0 && (
+                    <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
+                      <span className="text-xs text-on-surface-variant flex-1 min-w-[12rem]">
+                        {QUIZ_REVIEW.note(wrongForReview.length)}
+                      </span>
+                      <button
+                        onClick={() => setFinishOpen(true)}
+                        className="shrink-0 px-3.5 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-xs hover:bg-primary transition-colors"
+                      >
+                        {QUIZ_REVIEW.cta}
+                      </button>
+                    </div>
+                  )}
 
                   {/* Where to go after the last question. Previously the list just
                       stopped — no way onward, and this workspace has no app nav of
@@ -799,7 +907,7 @@ export default function PracticePage() {
                                       boundary, and her one line points at the WORK (the
                                       error, the hint ladder), never at the learner. */}
                                   <p className="flex items-start gap-1.5 text-sm text-primary/90 mb-2">
-                                    <LucyMark size={16} className="shrink-0 mt-0.5" />
+                                    <LucyFace size="xs" className="mt-0.5" />
                                     <span>{failedRuns >= 2 ? LUCY_EDITOR.runFailedAgain : LUCY_EDITOR.runFailedFirst}</span>
                                   </p>
                                   <p className="text-[10px] uppercase tracking-wider font-mono text-rose-300/70 mb-1">stderr</p>
@@ -831,7 +939,7 @@ export default function PracticePage() {
                               the judge is never re-run) … */}
                           <p className="flex items-start gap-2 text-sm text-primary/90 bg-primary/5 border border-primary/15 rounded-lg px-3 py-2">
                             {/* Lucy speaks this line — her face, not a sparkle (Move 1). */}
-                            <LucyMark size={16} className="shrink-0 mt-0.5" />
+                            <LucyFace size="xs" className="mt-0.5" />
                             <span>{verdictWhy(result.passed, lucySkillName)}</span>
                           </p>
                           {result.scores && <ScoreBars scores={result.scores} />}
@@ -931,6 +1039,32 @@ export default function PracticePage() {
           </div>
         )}
       </div>
+
+      {/* Step 2D — the finish moment. Fires on the ladder crossing into quiz_done;
+          re-openable from the review chip while the ladder still holds there. ONE
+          next step (D6): code it if a challenge is waiting, else the next lesson,
+          else back to the lesson. */}
+      {finishOpen && lessonState && (
+        <FinishLayer
+          open
+          onClose={() => setFinishOpen(false)}
+          lessonId={lessonId}
+          correct={correctCount}
+          total={gradeableIds.size}
+          improved={improved}
+          wrong={wrongForReview}
+          onReviewComplete={() =>
+            progressService.quizReviewComplete(lessonId).then(applyLessonState).catch(() => {})
+          }
+          next={
+            lucyCtx?.challenge
+              ? { label: FINISH.ctaChallenge, onGo: () => { setFinishOpen(false); setTab("challenge") } }
+              : nextChapter
+                ? { label: FINISH.ctaNextLesson, onGo: () => router.push(`/learn/lessons/${nextChapter.id}`) }
+                : { label: FINISH.ctaLesson, onGo: () => router.push(`/learn/lessons/${lessonId}`) }
+          }
+        />
+      )}
     </div>
   )
 }

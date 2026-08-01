@@ -7,7 +7,8 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Check, Loader2, BookText } from "lucide-react"
-import { progressService } from "../services/progress-service"
+import { progressService, stateAtLeast } from "../services/progress-service"
+import type { LessonStateName } from "../services/progress-service"
 import type { ContentSummary, LessonLevel } from "../services/admin-service"
 
 const LEVEL_ORDER: Record<string, number> = { basic: 0, intermediate: 1, advanced: 2 }
@@ -38,19 +39,38 @@ export function LessonChapters({
   items,
   loading,
   currentId,
+  frameworkId,
   onNavigate,
 }: {
   items: ContentSummary[]
   loading: boolean
   currentId: string
+  /** Enables the canonical bulk state fetch (one call per framework — never N GETs). */
+  frameworkId?: string
   /** Called when a lesson link is clicked — used to close the mobile drawer. */
   onNavigate?: () => void
 }) {
-  const [completed, setCompleted] = useState<Set<string>>(new Set())
+  // Completion State Machine (Amendment 2): the rail reads the canonical bulk
+  // states — the legacy completedLessonIds fetch is DELETED. ✓ = quiz gate earned.
+  const [states, setStates] = useState<Record<string, LessonStateName>>({})
 
   useEffect(() => {
-    progressService.completedLessonIds().then((ids) => setCompleted(new Set(ids))).catch(() => {})
-  }, [])
+    // Drop the previous framework's states before (or instead of) fetching: keeping
+    // them meant the header count kept reporting the framework the learner just left
+    // until the new read landed. (Review, 2026-08-01.)
+    setStates({})
+    if (!frameworkId) return
+    let live = true
+    progressService.frameworkLessonStates(frameworkId)
+      .then((rows) => {
+        if (live) setStates(Object.fromEntries(rows.map((r) => [r.lesson_id, r.state])))
+      })
+      .catch(() => { /* rail renders without checkmarks; lessons still navigate */ })
+    return () => { live = false }
+  }, [frameworkId])
+  const completed = new Set(
+    Object.entries(states).filter(([, s]) => stateAtLeast(s, "quiz_done")).map(([id]) => id),
+  )
 
   // Group while preserving the basics→advanced sort order.
   const groups: { level: LessonLevel; lessons: ContentSummary[] }[] = []

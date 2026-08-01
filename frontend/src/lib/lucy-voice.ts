@@ -128,6 +128,15 @@ export function lessonIntroFuture(nextTitle: string | null): string {
  * learner. The explanation that follows carries the actual content. */
 export const LUCY_QUIZ = {
   wrongLead: "Let's look at what tripped you:",
+  /* Step 2 — the platform remembering, in the learner's own terms. Evidence as
+   * lived detail (ADR 0026 §4): what they did and when, never "record retrieved". */
+  priorAnswer: (correct: boolean, when: string) =>
+    correct ? `You got this ${when}.` : `You missed this ${when}.`,
+  priorAttemptCount: (n: number) => ` ${n} attempts so far.`,
+  answerAgain: "Answer again",
+  /** The exercise was regenerated since — the old answer belongs to a question
+   *  the learner can no longer see, so we say that instead of restoring it. */
+  priorStale: "You answered an earlier version of this question — it's changed since.",
 } as const
 
 /**
@@ -166,6 +175,16 @@ export const LEARNING_MAP = {
     NO_CHALLENGE_EVIDENCE: "quiz-strong — confirm it in code",
     DECAY_REVIEW: "fading — a short review restores it",
     ON_TRACK: "on track",
+  } as Record<string, string>,
+  /** Slice 3B — the row's next ACTION, one word, from the engine's own reason code
+   * (D6: the map's register is per-skill status + its move; the notes card owns the
+   * narrative). Codes with no urgent move get no tag — an empty string means the
+   * row link itself is the action, and silence beats a filler verb (§3 rule 6). */
+  nextAction: {
+    WEAK_SKILL: "Practice",
+    DECAY_REVIEW: "Review",
+    NO_CHALLENGE_EVIDENCE: "Code it",
+    NO_EVIDENCE: "Start",
   } as Record<string, string>,
 } as const
 
@@ -400,6 +419,211 @@ export function narrateMentorNotes(
 
 /** The single action under the narration — the one place the dashboard says it. */
 export const MENTOR_NOTES_CTA = "Practice it now"
+
+/** The explicit finish-reading act (state machine D4). The learner says it; Lucy
+ * only explains why she asks — reading is never tracked (C5), only told. */
+export const LESSON_FINISH = {
+  cta: "Finish Reading",
+  note: "You tell me when the read-through is done — I never track it.",
+  done: "Reading complete",
+  next: "Ready for your checkpoint?",
+} as const
+
+/** The Checkpoint Overlay (Step 2C). Lucy is the MENTOR here, never the examiner
+ * (owner ruling): she frames the moment and hands over; the system owns the
+ * question. Skipping is a real, unpunished choice — "Keep reading" is offered as
+ * plainly as answering, and it costs the learner nothing. */
+export const CHECKPOINT = {
+  lead: "Let's check this before we move on.",
+  label: (n: number, total: number) => `Quick Check · ${n} of ${total}`,
+  /** The inline trigger in the reading flow — never a sticky reminder. */
+  trigger: "Take the quick check",
+  close: "Keep reading",
+  closeAnswered: "Back to the lesson",
+} as const
+
+/* ─────────── The finish moment (Step 2D) ───────────
+ * Owner's governing principle: *"Don't optimize for perfectly truthful sentences.
+ * Optimize for truthful mentor moments."* The learner must leave feeling progress
+ * happened, without Lucy ever claiming more than the evidence supports.
+ *
+ * THE RULE, verbatim: **Lucy never claims mastery from a quiz. She may acknowledge
+ * visible improvement.** So: no "you understand X now" (quiz evidence cannot license
+ * it — C8, memorize-vs-understood), and no narrating the attempt history back at the
+ * learner ("you missed #4 the first time") — that reads as analytics, not a mentor.
+ * The specifics stay behind "based on what?"; the moment stays warm and unspecific.
+ */
+export const FINISH = {
+  /** Evidence, plainly. No score/100, no grade, no XP, no confetti. */
+  result: (correct: number, total: number) => `${correct} of ${total}.`,
+  /** Shown ONLY when something demonstrably moved (a question answered wrong before
+   *  and right now). Celebrates the improvement; claims nothing about understanding. */
+  improved: [
+    "Nice. Something clicked there.",
+    "That landed better this time.",
+  ] as const,
+  /** The beat that asks for NOTHING (owner addition). Completion is allowed to land
+   *  before the next step appears — a CTA that arrives instantly steals the payoff.
+   *  Owner review: a single neutral line read as generic dialog, so the beat now
+   *  belongs to the learner's journey — it closes something and points forward,
+   *  without ever claiming what they learned. */
+  breaths: [
+    "Good. That's one less thing to worry about.",
+    "Good. We can leave that behind now.",
+    "Good. Let's carry this forward.",
+  ] as const,
+  /** How long the moment breathes before the next step fades in. */
+  breathMs: 2000,
+  reviewLead: (n: number) => (n === 1 ? "One slipped. Let's look." : `${n} slipped. Let's look.`),
+  reviewProgress: (i: number, n: number) => `${i} of ${n}`,
+  reviewYourAnswer: "You answered",
+  reviewNext: "Next",
+  reviewLast: "That's all of them",
+  /** ONE next step, never a menu (D6). */
+  ctaChallenge: "Prove it in code",
+  ctaPractice: (skill: string) => `Practice ${skill}`,
+  ctaNextLesson: "Continue",
+  ctaLesson: "Back to the lesson",
+} as const
+
+function seededIndex(seed: string, n: number): number {
+  let h = 0
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0
+  return h % n
+}
+
+/** Deterministic picks — the same finish shows the same words, every time. */
+export function finishImprovedLine(seed: string): string {
+  return FINISH.improved[seededIndex(seed, FINISH.improved.length)]
+}
+export function finishBreathLine(seed: string): string {
+  // Offset so a lesson doesn't draw the same slot from both lists.
+  return FINISH.breaths[seededIndex(`${seed}:breath`, FINISH.breaths.length)]
+}
+
+/* ─────────── Resume continuity (Step 2E) ───────────
+ * Owner's bar: restore CONTEXT, not just state — *"Lucy remembers where I stopped,
+ * what I was doing, and what makes sense next."*
+ *
+ * TWO RULINGS THAT SHAPE THIS (2026-08-01):
+ *  · **State, never elapsed time.** There is no "returning learner" concept, no
+ *    threshold, no time arithmetic anywhere in this path. "You were halfway through
+ *    HTTP API Design" is equally true after 15 minutes and after 5 days, so the card
+ *    is ALWAYS contextual and one whole class of wrongness disappears.
+ *  · **No absence-aware language** (Voice Guide unchanged, C1/C2/C9): no "Welcome
+ *    back", no day counts, no "where have you been". Neutral continuation only —
+ *    the "where we stopped" line IS the opener, so no greeting is needed at all.
+ *
+ * One register per rung of the ladder: the sentence must name where they actually
+ * stopped, or "halfway through" is decoration rather than memory.
+ */
+export const RESUME = {
+  reading: "You stopped partway through the reading.",
+  quizWaiting: (waiting: number) =>
+    `Your checkpoint is waiting — ${waiting} ${waiting === 1 ? "question" : "questions"} left.`,
+  reviewPending: (n: number) =>
+    `${n} ${n === 1 ? "answer is" : "answers are"} still worth another look.`,
+  practiceLeft: "Reviewed — proving it in code is what's left.",
+  readyNext: "Ready for what's next?",
+  /** Neutral continuation, never a greeting (ruling 1). */
+  cta: "Let's continue",
+} as const
+
+/** Where the learner stopped, from the ladder's own facts. Empty string = nothing
+ *  true to say (a lesson they have never opened is not a resume). */
+export function resumeWhere(
+  state: string | undefined,
+  facts?: { gradeable_total: number; gradeable_attempted: number; wrong_answers: number },
+): string {
+  if (!state || state === "unread") return ""
+  if (state === "reading") {
+    const left = (facts?.gradeable_total ?? 0) - (facts?.gradeable_attempted ?? 0)
+    // Mid-quiz is a different stopping point from mid-reading, and saying the
+    // wrong one is worse than saying nothing.
+    if ((facts?.gradeable_attempted ?? 0) > 0 && left > 0) return RESUME.quizWaiting(left)
+    return RESUME.reading
+  }
+  if (state === "quiz_done") {
+    const wrong = facts?.wrong_answers ?? 0
+    return wrong > 0 ? RESUME.reviewPending(wrong) : RESUME.practiceLeft
+  }
+  if (state === "reviewed") return RESUME.practiceLeft
+  return RESUME.readyNext // practiced | mastered
+}
+
+/** Learner-facing names for the canonical ladder (state machine D1) — one home,
+ * every surface renders these words, none invents its own. */
+export const LESSON_STATE_LABELS: Record<string, string> = {
+  unread: "Not started",
+  reading: "Reading",
+  quiz_done: "Quiz done",
+  reviewed: "Reviewed",
+  practiced: "Practiced",
+  mastered: "Mastered",
+}
+
+/** Re-entry into the review walk (2D). The Step-1 stopgap — a checkbox claiming
+ * "I've reviewed my mistakes" — is gone: the learner reviews by reviewing. */
+export const QUIZ_REVIEW = {
+  cta: "Review them",
+  note: (wrong: number) =>
+    `${wrong} ${wrong === 1 ? "answer" : "answers"} still worth a look.`,
+} as const
+
+/* ─────────── Slice 3 registers — same engine, one character, distinct voices (D6) ───────────
+ * Mentor Notes states the INSIGHT. The map holds per-skill STATUS + its move. The
+ * Continue card answers WHY THIS LESSON NOW. Chat INVITES. No surface repeats
+ * another's sentence; all of them speak only what the engine decided (ADR 0026). */
+
+/** Slice 3A — the Continue card's because-clause. One quiet line under the title.
+ *  It cites ONLY this lesson's own evidence states: skill-dependency edges do not
+ *  exist in the engine, so "you're ready because <other skill> is stable" would be
+ *  a fabricated readiness claim (Learning Map honesty rules apply here too).
+ *  Nothing true to say → empty string → the card renders exactly as before. */
+export function continueBecause(
+  reason: string,
+  skills: { name: string; reason_codes: string[] }[],
+): string {
+  const find = (code: string) => skills.find((s) => s.reason_codes.includes(code))
+  if (reason === "continue_lesson") return "You're partway through — let's pick it back up."
+  if (reason === "review_due") {
+    const fading = find("DECAY_REVIEW")
+    return fading
+      ? `Because ${fading.name} is fading — this pass restores it.`
+      : "Because review is due — this keeps what you built."
+  }
+  // next_in_path / next_path / track_start: say what the evidence HERE shows.
+  const weak = find("WEAK_SKILL")
+  if (weak) return `Because ${weak.name} still needs work — this lesson trains it.`
+  const gap = find("NO_CHALLENGE_EVIDENCE")
+  if (gap) return `Because ${gap.name} is quiz-strong — here's where it goes into code.`
+  const building = find("BUILDING_EVIDENCE")
+  if (building) return `Because your ${building.name} evidence is building — this keeps it moving.`
+  if (skills.length > 0 && skills.every((s) => s.reason_codes.includes("NO_EVIDENCE")))
+    return "New ground — I have no evidence here yet, so let's make some."
+  return ""
+}
+
+/** Slice 3C — chat opens KNOWING (D6): a deterministic invitation derived from the
+ *  same active observations the notes narrate. Register is a question — chat is
+ *  conversation — and it never repeats the notes' insight sentence. Null → the
+ *  default opener ("What are we working on?"). */
+export function chatOpener(obs: MentorNoteObservation[]): string | null {
+  if (obs.length === 0) return null
+  const n = narrateMentorNotes(obs, null)
+  if (n.focusSkillId && n.focusSkillName) {
+    const kinds = new Set(obs.filter((o) => o.skill_id === n.focusSkillId).map((o) => o.kind))
+    if (kinds.has("WEAK_SKILL_PERSISTENT"))
+      return `I noticed ${n.focusSkillName} is still resisting. Want to work through it together?`
+    if (kinds.has("DECAY"))
+      return `${n.focusSkillName} has started to fade. Want to bring it back?`
+    if (kinds.has("QUIZ_STRONG_CODE_MISSING"))
+      return `You answer ${n.focusSkillName} well — want to try proving it in code?`
+  }
+  const strong = obs.find((o) => o.kind === "STRONG_CONFIRMED")
+  if (strong) return `${strong.skill_name} held up in code. What are we working on today?`
+  return null
+}
 
 /** Chat surface (owner IA pass 2026-07-30) — contextual, never ChatGPT-generic.
  * Lucy already knows the curriculum and infers the current lesson, so the starters

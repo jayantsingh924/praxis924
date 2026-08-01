@@ -114,6 +114,9 @@ export function LucyLearningMap() {
           const prevFill = prevFills?.[s.skill_id]
           // The engine's own reason — the row's intelligence, not just its status.
           const reason = LEARNING_MAP.reason[s.reason_codes[0]] ?? null
+          // Slice 3B (D6): the row's next ACTION, one word from the same reason code.
+          // Empty for codes with no urgent move — the row link is the action then.
+          const action = LEARNING_MAP.nextAction[s.reason_codes[0]] ?? ""
           return (
             <li key={s.skill_id}>
               <Link
@@ -142,6 +145,12 @@ export function LucyLearningMap() {
                 <span className={`shrink-0 w-28 text-right text-xs ${STATE_COLOR[s.state]}`}>
                   {EVIDENCE_STRIP.state[s.state] ?? s.state}
                   {s.provisional ? "*" : ""}
+                </span>
+                {/* Next-action word — hidden below sm (the state column already tells the
+                    story on a phone; a fifth column overflows 375px rows). Rendered even
+                    when empty so every row's chevron stays column-aligned. */}
+                <span className="hidden sm:inline-block shrink-0 w-14 text-right text-[10px] font-bold uppercase tracking-wider text-primary/80 group-hover:text-primary transition-colors">
+                  {action}
                 </span>
                 <ChevronRight className="w-4 h-4 text-on-surface-variant/40 group-hover:text-primary shrink-0 transition-colors" />
               </Link>

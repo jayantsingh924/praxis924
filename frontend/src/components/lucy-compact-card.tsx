@@ -13,7 +13,7 @@
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 
-import { LucyMark } from "./lucy-mark"
+import { LucyFace } from "./lucy-face"
 import { useMentorPresence } from "../services/use-mentor-presence"
 import { useAuthStore } from "../store/use-auth-store"
 import { LUCY_COMPACT, prettyTrack } from "../lib/lucy-voice"
@@ -58,9 +58,9 @@ export function LucyCompactCard({
       data-testid="lucy-compact-card"
     >
       {/* Her face, not a sparkle glyph — one representation everywhere she is named
-          (Move 1). ≤32px, so LucyMark is the correct render path. */}
-      <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-primary/15 border border-primary/30">
-        <LucyMark size={22} />
+          (Move 1). This is her avatar, so it takes the `lg` role. */}
+      <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center overflow-hidden bg-primary/15 border border-primary/30">
+        <LucyFace size={26} />
       </div>
       <div className="min-w-0 flex-1 text-sm">
         <p className="text-on-surface truncate">

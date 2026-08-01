@@ -646,11 +646,16 @@ existing surfaces only (D6 — UI freeze holds).
   (`est_minutes` is a design constant → removed from Lucy's voice), "we'll come back to the
   rest". The arc's rulings are now a first-class decision:
   **[ADR 0026 — Engine decides, evidence proves, Lucy speaks](decisions/0026-engine-decides-evidence-proves-lucy-speaks.md)**.
-- [~] **Slice 3 — remaining D6 consumers · NEXT ACTIVE MILESTONE**: (1) Continue-card
-  `because` (engine's reason, resume register); (2) Learning-Map row next-action lines;
-  (3) chat opener folding today's top observation into Lucy's grounding ("chat knows me");
-  (4) finish D6 role separation across planner/Continue — same engine, distinct registers,
-  no repeated sentences. Branch discipline: feature branch + module-wise commits.
+- [x] **Slice 3 — remaining D6 consumers** (2026-07-31, branch `feat/observation-engine-slice3`,
+  4 module-wise commits): **the D6 consumption map is COMPLETE — every surface consumes the one
+  engine in its own register.** (A) Continue card speaks its `because` (resume register, from
+  the lesson's own evidence states via lesson-context; never a fabricated readiness claim —
+  dependency edges don't exist); (B) Learning-Map rows carry a one-word next action from their
+  own reason code (blank when no urgent move — silence over filler); (C) chat opens knowing —
+  deterministic invitation opener from active observations + the engine's observations ride in
+  Lucy's system prompt (read-only, no refresh, dismissed rows excluded per D5), so replies
+  start from the dashboard's picture. Verified in Docker; pre-existing provider-exhaustion
+  test failures cross-checked as unrelated (identical without the change).
 - [ ] **Phase E — Mission Composer / "Today's Mission" — APPROVED 2026-07-30, ready to build**
   ([ADR 0025](decisions/0025-mission-composer-phase-e-planner.md), contract in
   [`plans/mission-composer-contract.md`](plans/mission-composer-contract.md), D1–D10 all owner-✓).
@@ -674,6 +679,149 @@ existing surfaces only (D6 — UI freeze holds).
   [`plans/checkpoint-2026-07-30-mentor-visibility-arc.md`](plans/checkpoint-2026-07-30-mentor-visibility-arc.md)
   — read first when resuming. Slice 1–2 work lives on branch `feat/observation-engine-slice2`
   (module-wise commits, local, unpushed).
+
+### 6.4 Learner Journey arc — audit COMPLETE, awaiting owner review · Last reconciled 2026-07-31
+
+Owner ruling: Dashboard V1 is feature-complete, but **UX freeze only after an end-to-end
+learner walkthrough satisfies** — and the next sprint is journey, not features.
+
+- [x] **Learner Journey Audit** (2026-07-31, branch `docs/learner-journey-audit`):
+  **[`plans/learner-journey-audit-2026-07-31.md`](plans/learner-journey-audit-2026-07-31.md)**
+  — first-time walkthrough, every claim code-verified. **4 🔴 critical** (no read path for
+  exercise attempts → quizzes visibly reset; lesson completion unreachable from the lesson;
+  challenge result dead end; Mock Interview is non-functional scaffolding on a dashboard
+  shortcut), **7 🟠 high** (fragmented completion state machine, dashboard IA overload,
+  missing practice-entry register, unreachable Topic Practice, no finish moment, chat can't
+  return to the lesson, empty-quiz dead end), 6 🟡, 3 🟢. Includes suggested fix order.
+- [x] **Owner review of the audit** (2026-07-31) — order tightened product-first; rules set:
+  **new features BANNED** (no animation/onboarding polish/orchestration/marketing/badges),
+  dashboard **feature-frozen except IA cleanup**, and the **three-review rule** (no page is
+  complete until Technical + Learner-Journey + Emotional reviews pass). Exit condition for
+  polish: one full cycle *Lesson → Quiz → Review → Practice → Dashboard → Next Lesson*
+  without confusion, dead ends, duplicate actions, or state loss.
+- [x] **Emotional Journey Audit** (2026-07-31):
+  [`plans/emotional-journey-audit-2026-07-31.md`](plans/emotional-journey-audit-2026-07-31.md)
+  — 16 first-time beats rated guided/flat/abandoned. Pattern: excellent at *observation*
+  moments (failure, return, decay), absent at *completion* moments (finish reading, finish
+  quiz, pass challenge). Baseline table for review #3.
+- **Phase 1 — Learning Journey Foundation (owner order, do not leave this phase):**
+  - [~] **Step 1 — Completion State Machine**: contract **RATIFIED** (D1–D7 ✓; Amendment 1:
+    OQ-1 review-before-practice = wrong-answer review, OQ-2 fullscreen checkpoint quiz,
+    OQ-3 challenge never gates mastery → separate `challenge_proven` marker + hidden engine
+    confidence) — [`plans/completion-state-machine-contract.md`](plans/completion-state-machine-contract.md).
+    **Backend SHIPPED** (2026-07-31, branch `feat/learning-journey-foundation`, 4 commits):
+    `lesson_state_service` derivation + `GET /progress/lessons/{id}/state` + act endpoints
+    (open / finish-reading / quiz-review-complete) + Alembic `e8a1b4c7d2f9` (applied) + 10
+    contract-pin tests (28 green with engine suite).
+    **Surface migration (Amendment 2 — legacy DELETED, never fallback'd): 3 of 6 done**
+    (2026-07-31): ✅ Lesson Viewer (open act + explicit finish-reading act + state-derived
+    completion; sibling-completed read deleted), ✅ Checkpoint Quiz / practice workspace
+    (auto-setComplete + local answered set DELETED; progress bar reads server facts →
+    survives reload; wrong-answer review act added; passed ← challenge_proven),
+    ✅ Lucy (lesson-context carries state + confidence + challenge_proven).
+    **ALL SIX SURFACES MIGRATED (2026-07-31): Step 1 code-complete — ⏸ AWAITING OWNER
+    WALKTHROUGH.** Remaining three landed same day: ✅ chapter rail (bulk
+    `GET /frameworks/{id}/lesson-states`, ONE call — `completedLessonIds` deleted),
+    ✅ Dashboard (Continue renders the canonical state chip; render-only), ✅ Roadmap
+    verified clean (its "completed" is roadmap-task state, no lesson re-derivation) +
+    Progress API true via the **aggregate bridge** (`sync_legacy_completed` materializes
+    legacy `completed` from the derivation at fact-write points — deleting frontend
+    setComplete had orphaned summary/resume/emails). **Live API chain: 10/10 owner
+    checklist checks passed** (unread→reading→finish→quiz_done(wrong=1)→reviewed→
+    practiced; summary=1; bulk consistent; Lucy context consistent; resume advanced).
+    Amendment 2 also rules: Checkpoint OVERLAY (not modal), derived `interrupted` hint
+    (never stored). **NO Step 2 code until the owner verifies the chain on localhost.**
+    **PRODUCT WALKTHROUGH GATE run 2026-07-31** —
+    [`plans/product-walkthrough-2026-07-31-step1.md`](plans/product-walkthrough-2026-07-31-step1.md):
+    scenarios A–E walked as real learners (happy path, interrupted, partial quiz + refresh,
+    practice-first, logout/login) + a vocabulary audit. **2 defects found and FIXED in
+    Step 1, not deferred:** (W1) the aggregate bridge fed itself back into the derivation —
+    `reading_finished` was inferred from `completed`, claiming an act the learner never
+    took; reading is now a pure act and the legacy column satisfies the quiz gate only
+    (pinned by test); (W2) five vocabularies for one state (Complete / Completed / DONE /
+    "lessons mastered" / canonical) → all surfaces now render `LESSON_STATE_LABELS`, and
+    the "lessons mastered" overclaim (audit H1) is retired. All scenarios re-run green
+    (11 tests). Logged-not-fixed (later steps): no finish moment after the quiz (Step 3),
+    `interrupted` presentation (Step 3), dashboard's three competing voices (Step 5).
+  - [~] **Step 2 — Quiz Experience arc** (owner ruling 2026-07-31: NOT an API task — attempt
+    persistence, checkpoint overlay, quiz review, continue and lesson resume ship as **one
+    cohesive learner experience**). Step 1 is 🧊 FROZEN — see
+    [`plans/phase-freeze-register.md`](plans/phase-freeze-register.md).
+    - [x] **2A — Attempts read path** (contract D5, closes journey-audit C1):
+      `GET /progress/lessons/{id}/attempts` → latest attempt per exercise + attempt count;
+      orphan-tolerant (ADR 0010) and **revision-aware** (`stale` when the question was
+      regenerated — an old answer is never painted onto content the learner never saw).
+      5 tests.
+    - [x] **2B — Hydration**: answered questions come back answered, with the outcome and
+      "N attempts so far"; restored questions keep their stored option order; **"Answer
+      again"** keeps a new attempt reachable (without it the `practiced` rung would be
+      unreachable on a revisit); stale records say so instead of restoring.
+    - [x] **2A+2B FROZEN** 2026-07-31 (owner-approved) — see
+      [`plans/phase-freeze-register.md`](plans/phase-freeze-register.md). A **learner demo**
+      now records itself every run (`frontend/e2e/learner-demo.spec.ts`: video + numbered
+      stills of arrive → finish reading → quiz → reload → remembered → dashboard), which
+      immediately caught a restored answer being re-graded client-side instead of trusting
+      the server's verdict.
+    - [x] **2C — Checkpoint Overlay · 🧊 FROZEN 2026-07-31** (owner review, 9.4/10).
+      Design approved with six rulings that override the proposal where they differ
+      ([`plans/checkpoint-overlay-design.md`](plans/checkpoint-overlay-design.md) §1a):
+      **focus layer** (dim + blur, lesson stays visible) not an opaque takeover; **inline**
+      trigger, never sticky; quiet **"Quick Check · 1 of 2"**; **skippable and skipping is a
+      non-event** (needs no stored fact — "unanswered" is already derivable, D2); **scroll
+      position sacred** (body portal over a never-unmounting lesson + scrollbar-width
+      compensation; pinned at ≤2px by the demo); **Lucy frames, the system asks**. Adds no
+      state, fact or endpoint. Verified the layer is topmost over sidebar/header/content.
+      Recording archived: [`demos/phase-2c-2026-07-31/`](demos/phase-2c-2026-07-31/).
+    - [x] **2D — Finish & Review · 🧊 FROZEN 2026-08-01** (owner-closed).
+      Approved 9.7/10 with rulings (§1a): warmth is earned from a demonstrated change and
+      **never claims mastery from a quiz**; **completion breathes** (the next step arrives
+      only after the moment lands); the review **walk** is the review act; exactly ONE next
+      step. The learner demo caught **two real races** during the build (re-deriving before
+      the attempt persisted → the crossing was missed; opening the layer before the
+      attempts read landed → a learner who just answered wrong was told "that part is
+      behind us"), plus a false-passing assertion. Recording:
+      [`demos/phase-2d-2026-07-31/`](demos/phase-2d-2026-07-31/). Design:
+      [`plans/finish-and-review-design.md`](plans/finish-and-review-design.md) (D1–D8 +
+      3 OQs). Closes the emotional audit's headline gap (the quiz finishing as a pill
+      flip). Reuses 2C's focus layer; fires on the **ladder** crossing into `quiz_done`;
+      the review walk **is** the review act (replacing Step 1's stopgap box); warmth is
+      earned from a demonstrated change and silent when nothing moved — OQ-1 flags that
+      "you understand X now" asserts more than quiz evidence licenses (C8). No new state,
+      fact or endpoint.
+    - [~] **2E — Resume Continuity · BUILT 2026-08-01, ⏸ awaiting the final Product Freeze walkthrough** —
+      [`plans/resume-continuity-design.md`](plans/resume-continuity-design.md) (D1–D8 +
+      3 OQs). Owner's objective: restore **context, not just state** — *"Lucy remembers
+      where I stopped, what I was doing, and what makes sense next"*. A voice and
+      composition slice, not a data slice: the Continue card is the only home (no fourth
+      dashboard voice), `interrupted` is derived (never stored), and the sentence names
+      where they stopped from the ladder's own facts. Owner rulings (§1a) OVERRODE two
+      proposals: the **interruption threshold is gone** — continuity is driven purely by
+      ladder state, never elapsed time, so the line reads the same after 15 minutes or 5
+      days; and the Voice Guide stays unchanged, so there is **no absence-aware language**
+      (no "Welcome back", no day counts) — the where-line is the opener and the CTA is
+      neutral continuation. Each rung has its own register, and the card answers three
+      questions: where did we stop · why is this next · continue. Recording:
+      [`demos/phase-2e-2026-08-01/`](demos/phase-2e-2026-08-01/).
+      **Next and last: the Product Freeze walkthrough** — one end-to-end learner pass
+      (onboarding → dashboard → lesson → checkpoint → finish reading → quiz → review →
+      practice → dashboard → next lesson). Any awkward pause, duplicate, dead end or
+      confusion gets fixed; **no new features**. Only then is the Learning Journey
+      Foundation complete.
+  - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
+  - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
+  - [ ] **Step 5 — Dashboard IA cleanup** (Today+Continue / Lucy / Progress / rest) —
+    **first job after the Foundation closes:** the audit's H2 competing voices, which the
+    2E work made concrete (the host greeting can contradict the Continue card's context).
+  - [ ] **Step 6 — Mock Interview** (wire or remove — before beta, not sooner)
+
+- **Phase order AFTER the Foundation closes (owner, 2026-08-01):**
+  `Dashboard IA cleanup (H2) → Practice Experience → Challenge Experience → Progress →
+  Roadmap → Mentor OS Intelligence → Agentic Lucy (ADR 0027)`. Practice is acknowledged
+  as the weakest surface today; that is deliberate sequencing, not an oversight.
+- **The last gate:** [`plans/product-freeze-walkthrough-checklist.md`](plans/product-freeze-walkthrough-checklist.md)
+  — the owner walks the full route as a learner against seven questions. **No code is
+  written while it is pending**, and the Foundation is not declared complete until it
+  passes.
 
 ---
 

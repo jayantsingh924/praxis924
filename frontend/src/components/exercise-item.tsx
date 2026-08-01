@@ -6,11 +6,14 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { CheckCircle2, XCircle, Eye, PenLine } from "lucide-react"
-import { LucyMark } from "./lucy-mark"
+import { LucyFace } from "./lucy-face"
 import { LUCY_QUIZ } from "../lib/lucy-voice"
 import { Exercise } from "../services/admin-service"
 import { progressService } from "../services/progress-service"
+import type { PriorAttempt } from "../services/progress-service"
+import { timeAgo } from "./chat-avatar"
 import { enqueueAttempt } from "../services/offline-queue"
 import { Modal } from "./ui/modal"
 
@@ -60,13 +63,27 @@ export function ExerciseItem({
   index,
   lessonId,
   onAnswered,
+  onRecorded,
   variant = "inline",
+  prior = null,
+  teachingSuppressed = false,
 }: {
   ex: Exercise
   index: number
   lessonId: string
-  /** Fired once, when the learner gives a definitive answer (MCQ pick / fill-blank check). */
+  /** Fired once, when the learner gives a definitive answer (MCQ pick / fill-blank check).
+   *  IMMEDIATE — for in-session UI only. The attempt is not on the server yet. */
   onAnswered?: (exerciseId: string, correct: boolean) => void
+  /**
+   * Fired once the attempt is PERSISTED. Anything that re-reads server-derived
+   * truth (the completion ladder, the attempts read path) must use this, not
+   * `onAnswered`: re-deriving before the POST lands reads the state as it was
+   * BEFORE this answer, so a ladder crossing is missed entirely — which is
+   * exactly how the finish moment failed to fire (caught by the learner demo,
+   * 2026-07-31). Not fired when the attempt was queued offline: nothing was
+   * persisted, so there is nothing new to derive from.
+   */
+  onRecorded?: (exerciseId: string, correct: boolean) => void
   /**
    * "inline"  — the typed-answer box sits in the card (lesson viewer).
    * "modal"   — the card shows a button that opens a focused answering modal
@@ -74,19 +91,66 @@ export function ExerciseItem({
    *             MCQ options are already full-width buttons and read fine as-is.
    */
   variant?: "inline" | "modal"
+  /**
+   * Step 2 (contract D5) — the learner's last attempt at THIS exercise, from the
+   * server. Its presence is what turns a revisit from a blank slate into "you
+   * answered this before". A `stale` attempt (question regenerated since) is
+   * deliberately NOT restored: painting an old answer onto a question the
+   * learner never saw is worse than admitting the record moved on.
+   */
+  prior?: PriorAttempt | null
+  /**
+   * Hide this card's explanation while ANOTHER surface is teaching the same
+   * question (today: the finish moment's review walk, which sits over the quiz
+   * list). Product principle — **one moment, one teacher, one explanation**:
+   * the same teaching arriving from two places at once reads as two voices,
+   * the way the dashboard's competing CTAs did. The card keeps its answer state;
+   * only the teaching is withheld, and it returns the moment the layer closes.
+   */
+  teachingSuppressed?: boolean
 }) {
-  const [picked, setPicked] = useState<string | null>(null)
-  const [revealed, setRevealed] = useState(false)
-  const [typed, setTyped] = useState("")
-  const [recorded, setRecorded] = useState(false)
+  const restorable = prior && !prior.stale && prior.answer !== null
+  const [picked, setPicked] = useState<string | null>(
+    restorable && ex.exercise_type === "mcq" ? prior!.answer : null,
+  )
+  const [revealed, setRevealed] = useState(!!restorable)
+  const [typed, setTyped] = useState(restorable && ex.exercise_type !== "mcq" ? prior!.answer! : "")
+  // Restored attempts start `recorded` so a revisit never double-records the
+  // same answer — "Answer again" clears it, which is how a NEW attempt (and the
+  // state machine's `practiced` rung) stays reachable.
+  const [recorded, setRecorded] = useState(!!restorable)
   const [answerOpen, setAnswerOpen] = useState(false)
   // Set once the attempt is recorded and wrong — powers the "Ask Lucy about
   // this" entry point (error-correction grounding is per-message, keyed off
   // this specific attempt id).
-  const [wrongAttemptId, setWrongAttemptId] = useState<string | null>(null)
-  // Shuffled once per mount (parent keys ExerciseItem by ex.id, so this is stable
-  // for as long as this question is on screen, but varies across visits).
-  const [shuffledOptions] = useState(() => (ex.options ? shuffle(ex.options) : []))
+  const [wrongAttemptId, setWrongAttemptId] = useState<string | null>(
+    restorable && !prior!.is_correct ? prior!.attempt_id : null,
+  )
+  // Unanswered questions shuffle (so the correct answer isn't memorised by slot);
+  // a RESTORED one keeps the stored order, because re-ordering a question the
+  // learner already answered makes it read as a different question.
+  const [shuffledOptions] = useState(() =>
+    ex.options ? (restorable ? [...ex.options] : shuffle(ex.options)) : [],
+  )
+
+  // The SERVER's verdict for a restored attempt. The card must not re-grade an
+  // answer the backend already recorded — if the two ever disagreed (whitespace,
+  // casing, an edited option), the learner would see a verdict that contradicts
+  // their own evidence. Cleared by "Answer again", after which the fresh pick is
+  // graded normally.
+  const [restoredOutcome, setRestoredOutcome] = useState<boolean | null>(
+    restorable ? prior!.is_correct : null,
+  )
+
+  /** Clear the restored answer so the learner can attempt it again for real. */
+  const answerAgain = () => {
+    setPicked(null)
+    setRevealed(false)
+    setTyped("")
+    setRecorded(false)
+    setWrongAttemptId(null)
+    setRestoredOutcome(null)
+  }
 
   const isCorrect = (val: string) => {
     const answer = (ex.answer || "").trim()
@@ -123,6 +187,8 @@ export function ExerciseItem({
     progressService.recordAttempt(ex.id, correct, lessonId, answer)
       .then(({ attemptId, isCorrect: recordedCorrect }) => {
         if (!recordedCorrect) setWrongAttemptId(attemptId)
+        // Now — and only now — server-derived truth reflects this answer.
+        onRecorded?.(ex.id, recordedCorrect)
       })
       .catch((err) => {
         // No `response` means the request never reached the server (offline) —
@@ -144,6 +210,28 @@ export function ExerciseItem({
         <span className="text-xs text-on-surface-variant">#{index}</span>
       </div>
       <p className="text-on-surface font-medium">{ex.question}</p>
+
+      {/* Step 2 — the platform remembering, said plainly. Restored answers get
+          their history line + a way back in; a stale record says so honestly
+          rather than pretending the old answer still applies. */}
+      {restorable && recorded && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-on-surface-variant/70">
+          <span>
+            {LUCY_QUIZ.priorAnswer(prior!.is_correct, timeAgo(prior!.created_at))}
+            {prior!.attempts > 1 ? LUCY_QUIZ.priorAttemptCount(prior!.attempts) : ""}
+          </span>
+          <button
+            type="button"
+            onClick={answerAgain}
+            className="font-semibold text-primary/80 hover:text-primary transition-colors"
+          >
+            {LUCY_QUIZ.answerAgain}
+          </button>
+        </p>
+      )}
+      {prior && prior.stale && (
+        <p className="mt-2 text-[11px] text-on-surface-variant/60">{LUCY_QUIZ.priorStale}</p>
+      )}
 
       {/* MCQ */}
       {ex.exercise_type === "mcq" && ex.options && ex.options.length > 0 && (
@@ -210,7 +298,7 @@ export function ExerciseItem({
               <Eye className="w-3.5 h-3.5" /> Show {ex.exercise_type === "calculation" ? "solution" : "answer"}
             </button>
           ) : (
-            <AnswerFeedback ex={ex} typed={typed} isCorrect={isCorrect} />
+            !teachingSuppressed && <AnswerFeedback ex={ex} typed={typed} isCorrect={isCorrect} />
           )}
         </div>
       )}
@@ -285,8 +373,10 @@ export function ExerciseItem({
         </Modal>
       )}
 
-      {/* MCQ explanation reveal (the correct option is already highlighted above) */}
-      {picked && ex.exercise_type === "mcq" && (ex.solution || ex.answer) && (
+      {/* MCQ explanation reveal (the correct option is already highlighted above).
+          Suppressed while another surface is teaching this same question — see
+          `teachingSuppressed`. */}
+      {!teachingSuppressed && picked && ex.exercise_type === "mcq" && (ex.solution || ex.answer) && (
         <div className="mt-3">
           {!revealed ? (
             <button
@@ -300,25 +390,31 @@ export function ExerciseItem({
               {/* Lesson v2: a miss is met by the MENTOR, not by an answer key. Her
                   lead line frames the explanation as diagnosis of the mistake —
                   object: the work, never the learner (A3). */}
-              {!isCorrect(picked) && (
+              {!(restoredOutcome ?? isCorrect(picked)) && (
                 <p className="flex items-start gap-1.5 text-primary/90">
-                  <LucyMark size={16} className="shrink-0 mt-0.5" />
+                  {/* ONE FACE PER BLOCK: her face lands on the Ask Lucy action a few
+                      lines below, so this lead takes the neutral glyph. Two mascots
+                      three lines apart in one card is repetition, not identity. */}
+                  <span aria-hidden className="shrink-0">💡</span>
                   <span>{LUCY_QUIZ.wrongLead}</span>
                 </p>
               )}
-              {ex.solution && <p>💡 {ex.solution}</p>}
+              {ex.solution && <p>{ex.solution}</p>}
             </div>
           )}
         </div>
       )}
 
       {wrongAttemptId && (
-        <a
+        // `Link`, not a raw anchor: a bare href hard-navigates, which tears down the
+        // workspace and re-boots the app to reach a route that is already loaded.
+        // (Review, 2026-08-01.)
+        <Link
           href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}`}
           className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
         >
-          <LucyMark size={16} /> Ask Lucy about this
-        </a>
+          <LucyFace size="xs" /> Ask Lucy about this
+        </Link>
       )}
     </div>
   )

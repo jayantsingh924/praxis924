@@ -76,6 +76,11 @@ class LessonContextOut(BaseModel):
     policy_version: str
     generated_at: datetime
     lesson_id: str
+    # Completion State Machine (contract 2026-07-31): the canonical derived state,
+    # so Lucy surfaces read the same truth as the lesson/practice pages.
+    lesson_state: str = "unread"
+    lesson_state_confidence: str = ""
+    challenge_proven: bool = False
     skills: List[LessonContextSkillOut]
     challenge: LessonContextChallengeOut | None = None
 
