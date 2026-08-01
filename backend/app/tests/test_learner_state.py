@@ -114,6 +114,29 @@ def test_unlocks_prune_empty_paths(db_session):
     assert "empty-path-lsm" not in slugs
 
 
+def test_legacy_completions_are_never_walked_back_into_practice(db_session):
+    """OWNER RULING 2026-08-02, pinned. A learner who finished lessons under the OLD
+    rules — a `completed` bit with no acts behind it — must keep reading as caught up.
+
+    The practice rung did not exist when they finished, so surfacing it now would
+    retroactively reinterpret a non-event, which both locked principles forbid. This is
+    the LEGACY BRIDGE's contract: when it is removed (after historical evidence is
+    backfilled), this test is the thing that must be consciously changed rather than
+    quietly broken.
+    """
+    _, _, _, lessons, user = _seed(db_session)
+    for l in lessons:
+        _complete(db_session, user, l)          # legacy completion: no acts, no attempts
+    db_session.commit()
+
+    r = learner_state.resume(db_session, user.id)
+    assert r["next_action"]["act"] == journey_authority.ALL_CAUGHT_UP, (
+        "a legacy completion must not be walked back into practice; "
+        f"got {r['next_action']['act']!r}"
+    )
+    assert r["current_lesson"] is None
+
+
 def test_caught_up_learner_stays_track_scoped(db_session):
     """The defect the walkthrough caught: a learner who finished everything has no navigation
     Position, but their progress must STILL be track-scoped — never a demotivating platform-global

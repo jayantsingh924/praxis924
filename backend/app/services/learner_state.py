@@ -161,13 +161,25 @@ def _global_action(db: Session, user_id, resume_obj: dict) -> dict:
     # consult the ladder of the lesson they last touched. If it is genuinely mastered,
     # `for_journey` falls through to Resume's own answer, so a finished learner still gets
     # `all_caught_up`.
-    # `last_opened` only — deliberately NOT `last_completed`. Continuing the lesson you
-    # were actually reading is help; dragging you back to something you finished months
-    # ago because a rung was never recorded is nagging. A legacy learner who completed
-    # everything under the old rules (a `completed` bit with no acts behind it) keeps
-    # reading as caught up, which is what `test_caught_up_learner_stays_track_scoped`
-    # holds. Whether those legacy completions should later be walked back through the
-    # ladder is a PRODUCT decision, not this function's to make.
+    # ─────────────── LEGACY COMPATIBILITY BRIDGE — not permanent ───────────────
+    # OWNER RULING 2026-08-02: a lesson completed under the OLD rules stays `caught_up`.
+    # The practice rung did not exist when they finished it, so telling them today that
+    # "actually, your practice is pending" retroactively reinterprets a non-event — which
+    # both locked principles forbid (guided default, never forced rewind; a non-event is
+    # never punished later). It would cost credibility to enforce a rule after the fact.
+    #
+    # The bridge is exactly this: fall back to `last_opened`, NEVER `last_completed`.
+    #   · continuing the lesson you were actually reading  → help
+    #   · dragging you back to one you finished months ago → nagging
+    # A legacy learner (completed bit, no acts behind it) therefore has no `last_opened`
+    # to fall back to and keeps reading as caught up — which is what
+    # `test_caught_up_learner_stays_track_scoped` holds.
+    #
+    # REMOVAL CONDITION (this is a bridge, not a design): once historical completions
+    # carry real ladder evidence — a backfill of `reading_finished_at` and attempts, or a
+    # decision that pre-ladder completions are simply mastered — this fallback should be
+    # deleted and `current_lesson` trusted directly. Until then, a learner is only pulled
+    # back to a lesson they demonstrably had open.
     cur = _lid(resume_obj.get("current_lesson")) or _lid(resume_obj.get("last_opened"))
     # ancestry() serialises the id as a STRING (it crosses a JSON boundary); the
     # derivation queries a UUID column and SQLAlchemy will not coerce it.
