@@ -28,7 +28,7 @@
 import { useEffect, useState } from "react"
 
 import { FocusLayer } from "./ui/focus-layer"
-import { LucyMark } from "./lucy-mark"
+import { LucyFace } from "./lucy-face"
 import { Markdown } from "./markdown"
 import { FINISH, finishImprovedLine, finishBreathLine } from "../lib/lucy-voice"
 import type { Exercise } from "../services/admin-service"
@@ -107,7 +107,7 @@ export function FinishLayer({
               a manufactured "you understand it now" would be a claim we can't back. */}
           {improved && (
             <p className="mt-1.5 flex items-start gap-1.5 text-sm text-on-surface">
-              <LucyMark size={16} className="shrink-0 mt-0.5" />
+              <LucyFace size="xs" className="mt-0.5" />
               <span>{finishImprovedLine(lessonId)}</span>
             </p>
           )}
@@ -166,7 +166,7 @@ export function FinishLayer({
             href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${current.prior.attempt_id}`}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary/90 hover:text-primary transition-colors"
           >
-            <LucyMark size={14} /> Ask Lucy about this
+            <LucyFace size="xs" /> Ask Lucy about this
           </a>
         </div>
       ) : (

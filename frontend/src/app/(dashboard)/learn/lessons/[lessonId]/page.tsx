@@ -36,7 +36,7 @@ import { LessonNotes } from "../../../../../components/lesson-notes"
 import { LessonDiscussion } from "../../../../../components/lesson-discussion"
 import { SuggestEditModal } from "../../../../../components/suggest-edit-modal"
 import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../../components/lucy-lesson-frame"
-import { LucyMark } from "../../../../../components/lucy-mark"
+import { LucyFace } from "../../../../../components/lucy-face"
 import { ExerciseItem } from "../../../../../components/exercise-item"
 import { MENTOR_LOOP, LESSON_FINISH, CHECKPOINT } from "../../../../../lib/lucy-voice"
 import { CheckpointOverlay } from "../../../../../components/checkpoint-overlay"
@@ -468,7 +468,7 @@ export default function LessonViewerPage() {
                     title="Ask Lucy about this lesson"
                     className="inline-flex items-center justify-center gap-1.5 text-xs font-bold min-h-11 md:min-h-0 px-2.5 py-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors"
                   >
-                    <LucyMark size={18} /> <span className="hidden sm:inline">Ask Lucy</span>
+                    <LucyFace size="sm" /> <span className="hidden sm:inline">Ask Lucy</span>
                   </a>
                 )}
                 {!focusMode && isAuthed && <LessonNotes lessonId={lessonId} />}
@@ -565,7 +565,7 @@ export default function LessonViewerPage() {
                   {isAuthed && i <= 1 && checkpointExercises[i] && (
                     <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
                       <p className="flex items-center gap-1.5 text-sm text-on-surface min-w-0">
-                        <LucyMark size={16} className="shrink-0" /> {MENTOR_LOOP.checkpointLead}
+                        <LucyFace size="xs" /> {MENTOR_LOOP.checkpointLead}
                       </p>
                       <button
                         onClick={() => setOpenCheckpoint(i)}
@@ -613,7 +613,7 @@ export default function LessonViewerPage() {
                 this session. Zero checks taken ⇒ silence (nothing true to say). */}
             {isAuthed && !focusMode && Object.keys(checkResults).length > 0 && (
               <p className="flex items-start gap-2 text-sm text-primary/90">
-                <LucyMark size={16} className="shrink-0 mt-0.5" />
+                <LucyFace size="xs" className="mt-0.5" />
                 <span>
                   {MENTOR_LOOP.reflection(
                     Object.keys(checkResults).length,

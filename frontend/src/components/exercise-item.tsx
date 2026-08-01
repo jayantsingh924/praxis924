@@ -7,7 +7,7 @@
 
 import { useState } from "react"
 import { CheckCircle2, XCircle, Eye, PenLine } from "lucide-react"
-import { LucyMark } from "./lucy-mark"
+import { LucyFace } from "./lucy-face"
 import { LUCY_QUIZ } from "../lib/lucy-voice"
 import { Exercise } from "../services/admin-service"
 import { progressService, PriorAttempt } from "../services/progress-service"
@@ -389,11 +389,14 @@ export function ExerciseItem({
                   object: the work, never the learner (A3). */}
               {!(restoredOutcome ?? isCorrect(picked)) && (
                 <p className="flex items-start gap-1.5 text-primary/90">
-                  <LucyMark size={16} className="shrink-0 mt-0.5" />
+                  {/* ONE FACE PER BLOCK: her face lands on the Ask Lucy action a few
+                      lines below, so this lead takes the neutral glyph. Two mascots
+                      three lines apart in one card is repetition, not identity. */}
+                  <span aria-hidden className="shrink-0">💡</span>
                   <span>{LUCY_QUIZ.wrongLead}</span>
                 </p>
               )}
-              {ex.solution && <p>💡 {ex.solution}</p>}
+              {ex.solution && <p>{ex.solution}</p>}
             </div>
           )}
         </div>
@@ -404,7 +407,7 @@ export function ExerciseItem({
           href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}`}
           className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
         >
-          <LucyMark size={16} /> Ask Lucy about this
+          <LucyFace size="xs" /> Ask Lucy about this
         </a>
       )}
     </div>

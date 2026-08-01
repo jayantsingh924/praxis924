@@ -33,7 +33,7 @@
 
 import { ReactNode } from "react"
 
-import { LucyMark } from "./lucy-mark"
+import { LucyFace } from "./lucy-face"
 import { FocusLayer } from "./ui/focus-layer"
 import { CHECKPOINT } from "../lib/lucy-voice"
 
@@ -67,7 +67,7 @@ export function CheckpointOverlay({
           </p>
           {/* Lucy frames the moment; she never asks the question (ruling 3). */}
           <p className="mt-1.5 flex items-start gap-1.5 text-sm text-on-surface">
-            <LucyMark size={16} className="shrink-0 mt-0.5" />
+            <LucyFace size="xs" className="mt-0.5" />
             <span>{CHECKPOINT.lead}</span>
           </p>
         </>

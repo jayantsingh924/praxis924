@@ -28,7 +28,7 @@ import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
 import { useLucyStore } from "../../../store/use-lucy-store"
 import { LucyCelebration, type CelebrationFacts } from "../../../components/lucy-celebration"
-import { LucyMark } from "../../../components/lucy-mark"
+import { LucyFace } from "../../../components/lucy-face"
 import { LUCY_EDITOR } from "../../../lib/lucy-voice"
 
 type Tab = "quiz" | "challenge" | "about"
@@ -898,7 +898,7 @@ export default function PracticePage() {
                                       boundary, and her one line points at the WORK (the
                                       error, the hint ladder), never at the learner. */}
                                   <p className="flex items-start gap-1.5 text-sm text-primary/90 mb-2">
-                                    <LucyMark size={16} className="shrink-0 mt-0.5" />
+                                    <LucyFace size="xs" className="mt-0.5" />
                                     <span>{failedRuns >= 2 ? LUCY_EDITOR.runFailedAgain : LUCY_EDITOR.runFailedFirst}</span>
                                   </p>
                                   <p className="text-[10px] uppercase tracking-wider font-mono text-rose-300/70 mb-1">stderr</p>
@@ -930,7 +930,7 @@ export default function PracticePage() {
                               the judge is never re-run) … */}
                           <p className="flex items-start gap-2 text-sm text-primary/90 bg-primary/5 border border-primary/15 rounded-lg px-3 py-2">
                             {/* Lucy speaks this line — her face, not a sparkle (Move 1). */}
-                            <LucyMark size={16} className="shrink-0 mt-0.5" />
+                            <LucyFace size="xs" className="mt-0.5" />
                             <span>{verdictWhy(result.passed, lucySkillName)}</span>
                           </p>
                           {result.scores && <ScoreBars scores={result.scores} />}
