@@ -13,6 +13,8 @@ import Link from "next/link"
 import { ArrowRight, BookOpen, Dumbbell, Target } from "lucide-react"
 
 import { mentorService, LessonContext } from "../services/mentor-service"
+import { isPrimary } from "../services/journey-service"
+import type { NextAction } from "../services/journey-service"
 import { useAuthStore } from "../store/use-auth-store"
 import { LucyExpression } from "./lucy-expression"
 import { expressionFor } from "../lib/lucy-presence-map"
@@ -71,11 +73,16 @@ export function LucyLessonIntro({
 }
 
 export function LucyLessonOutro({
-  ctx, lessonId, nextLesson,
+  ctx, lessonId, nextLesson, action,
 }: {
   ctx: LessonContext | null
   lessonId: string
   nextLesson: { id: string; title: string } | null
+  /** The Journey Authority's act. The outro RANKS its options by it; it does not
+   *  choose them — the options are still earned by evidence (S2-7). Before this, all
+   *  three rendered at identical weight, so "what now?" was answered by whichever the
+   *  learner's eye landed on first. */
+  action?: NextAction | null
 }) {
   if (!ctx) return null
   // S2-7: options are earned by evidence, never padded.
@@ -125,7 +132,10 @@ export function LucyLessonOutro({
           <div className="space-y-2">
             {ctx.challenge && (
               <Link href={`/practice/${lessonId}?challenge=${ctx.challenge.challenge_id}`}
-                className="flex items-center gap-2.5 text-sm rounded-xl border border-primary/25 bg-primary/5 hover:bg-primary/10 px-3 py-2.5 transition-colors">
+                className={`flex items-center gap-2.5 text-sm rounded-xl border px-3 py-2.5 transition-colors ${
+                  isPrimary(action, "continue_practice")
+                    ? "border-primary/40 bg-primary/10 hover:bg-primary/15 ring-1 ring-primary/20"
+                    : "border-outline-variant hover:border-primary/40"}`}>
                 <Dumbbell className="w-4 h-4 text-primary shrink-0" />
                 <span className="text-on-surface-variant min-w-0">{LESSON_OUTRO.challenge(ctx.challenge.title)}</span>
                 <ArrowRight className="w-4 h-4 text-on-surface-variant/60 shrink-0 ml-auto" />
@@ -133,7 +143,10 @@ export function LucyLessonOutro({
             )}
             {nextLesson && (
               <Link href={`/learn/lessons/${nextLesson.id}`}
-                className="flex items-center gap-2.5 text-sm rounded-xl border border-outline-variant hover:border-primary/40 px-3 py-2.5 transition-colors">
+                className={`flex items-center gap-2.5 text-sm rounded-xl border px-3 py-2.5 transition-colors ${
+                  isPrimary(action, "next_lesson")
+                    ? "border-primary/40 bg-primary/10 hover:bg-primary/15 ring-1 ring-primary/20"
+                    : "border-outline-variant hover:border-primary/40"}`}>
                 <BookOpen className="w-4 h-4 text-primary shrink-0" />
                 <span className="text-on-surface-variant min-w-0">{LESSON_OUTRO.nextLesson(nextLesson.title)}</span>
                 <ArrowRight className="w-4 h-4 text-on-surface-variant/60 shrink-0 ml-auto" />
