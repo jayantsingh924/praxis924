@@ -833,14 +833,24 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     and gains a *derived* "you're ahead of your path" hint; no surface needs unlock rules;
     and **"log the skip-ahead" is REJECTED** as it contradicts the frozen 2C ruling that
     skipping is a non-event needing no stored fact (D2 — "unanswered" is already derivable).
-    → **1)** the two standalone fixes (onboarding skip, profile summary) → **2)** ONE
-    next-step authority returning *one primary act + the demoted-but-reachable set*,
-    consumed by all six deciders (deletes the ternaries and the static Next card, and
-    extends `resume_reason` so the dashboard can name what is actually pending; open
-    question: server-side single call vs extending two existing ones — a second composer
-    would recreate this exact bug) → **3)** invalidation after an act (browser-probe first)
-    → **4)** Dashboard IA → **5)** roadmap hint.
-    **⏸ Fix order proposed; awaiting the owner's go-ahead before any code.**
+    **ORDER OVERRIDDEN BY THE OWNER 2026-08-02** — Claude proposed the two cheap onboarding
+    fixes first; the owner rejected that sequencing: *"the biggest trust breaks are inside
+    the core learning journey, not onboarding"*. Onboarding (skip, profile summary, editing
+    answers) is **polish and moves AFTER** the loop is coherent. Contract proposed:
+    [`plans/journey-authority-contract.md`](plans/journey-authority-contract.md) — one job
+    (*"what is the ONE thing to do next, and where?"*), composes Resume + the ladder and
+    **never becomes a third model**, server-side single implementation with two call shapes
+    (global + lesson-scoped) pinned by an agreement test, a **closed** act vocabulary
+    (every act either earns the next rung or moves lesson), and D4's single rule that makes
+    the guided-default ruling mechanical: *the control matching the primary act renders
+    primary, every other control renders quiet and stays clickable* — no per-screen
+    hierarchy judgement. Carried on the two **existing** payloads (zero new round trips);
+    act endpoints return the new next action, which removes most of Cause B by construction.
+    Build order: **1)** authority + vocabulary (backend only, zero learner-visible risk) →
+    **2)** consumption by **all six deciders in ONE slice** (a half-migrated journey is worse
+    than today's) → **3)** invalidation sweep (browser-probe first) → **4)** Dashboard IA →
+    then onboarding. **⏸ Contract awaiting owner review; 3 OQs open (challenge as primary
+    act; review-due vs in-progress lesson; practise-after-a-perfect-quiz). No code written.**
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6) —
     **absorbed into 2F step 2**: the dead ends ARE the missing authority.
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
