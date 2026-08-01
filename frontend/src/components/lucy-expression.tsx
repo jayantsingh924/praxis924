@@ -11,8 +11,10 @@
  * real character sat unconnected in a corner.
  *
  * TWO RENDER PATHS, one component:
- *   ≤ 32px  → the vector mark. Sidebar entries, chips, badges, breadcrumbs. A ~46KB
- *             raster at 20px is pure waste, and the mark reads better at icon sizes.
+ *   ≤ 32px  → her FACE (components/lucy-face.tsx) — a 20KB crop of the pack, for chips,
+ *             status lines, buttons and avatars. This used to be a separate hand-drawn
+ *             vector mark; two drawings of one character disagreed on every screen that
+ *             showed both, so the small path now shows the same art as the large one.
  *   > 32px  → the illustrated expression pack (public/lucy/*.webp), which is the
  *             canonical artwork everywhere she is actually PRESENT rather than merely
  *             labelled.
@@ -28,7 +30,7 @@
 
 import Image from "next/image"
 
-import { LucyMark } from "./lucy-mark"
+import { LucyFace } from "./lucy-face"
 
 /** The complete expression vocabulary. Filenames in public/lucy/ match these exactly. */
 export type LucyExpressionName =
@@ -79,7 +81,7 @@ export function LucyExpression({
   const px = typeof size === "number" ? size : LUCY_SIZES[size]
 
   if (px <= VECTOR_MAX) {
-    return <LucyMark size={px} className={className} />
+    return <LucyFace size={px} className={className} priority={priority} />
   }
 
   // The pack is portrait; height is the meaningful dimension, width follows the art.
