@@ -580,8 +580,10 @@ re-derived at 20× the cost, and it makes the machine unusable while it runs. Fo
 
 - **L0 edit loop (10–30s):** `tsc --noEmit` / `py_compile` / the ONE affected test file.
   Never a Docker rebuild, never Playwright, never the full suite.
-- **L1 slice (2–5 min):** the affected test files + `npm run test:e2e:fast`. Choose by blast
-  radius, not by habit — a dashboard change does not run onboarding.
+- **L1 slice (2–5 min):** the affected test files. Choose by blast radius, not by habit — a
+  dashboard change does not run onboarding. **No e2e here:** the acceptance specs gate on
+  `EXPECTED_GIT_COMMIT` matching `/health`, and a natively-run backend reports `"unknown"`,
+  so they refuse to run against anything but a rebuilt, versioned stack.
 - **L2 freeze (10–20 min):** full pytest + `npm run test:e2e:full` + rebuild. **Once.**
 - **L3 merge:** everything; CI enforces it anyway.
 

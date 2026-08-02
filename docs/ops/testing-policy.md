@@ -40,19 +40,32 @@ Everything from Level 0, plus the tests that **touch what you changed**:
 
 ```bash
 cd backend && uv run pytest app/tests/test_<area>*.py -q       # the area, not the suite
-cd frontend && npm run test:e2e:fast                            # journey authority, desktop
 ```
 
 Pick scenarios by **blast radius, not by habit**. A Dashboard CTA change runs the dashboard
 tests and the Journey Authority integration. It does **not** run onboarding.
 
+> ⚠️ **The acceptance e2e specs cannot run at this level, and that is deliberate.**
+> `e2e/support/learner.ts` gates every acceptance run on `EXPECTED_GIT_COMMIT` matching the
+> `git_commit` reported by `/health`. A natively-run backend reports `"unknown"`, so the gate
+> refuses — correctly: it exists so a suite can never silently pass against a stale build.
+> That makes these specs **L2 instruments**, not L1 ones; they need a rebuilt, versioned
+> stack. Corrected 2026-08-02 after the policy's own first use put `test:e2e:fast` here and
+> it refused to run.
+
 ### Level 2 — Feature freeze · target **10–20 min** · ONCE, when the feature is done
 
 ```bash
+# Rebuild FIRST — the acceptance specs verify the running build, so they must run against it.
+export GIT_COMMIT=$(git rev-parse --short HEAD)
+export EXPECTED_GIT_COMMIT=$GIT_COMMIT
+docker compose up -d --build                                    # migrations + smoke
 cd backend && uv run pytest -q                                  # full suite
 cd frontend && npm run test:e2e:full                            # desktop + mobile
-docker compose up -d --build                                    # migrations + smoke
 ```
+
+Both e2e tiers (`:fast`, `:slice`, `:full`) belong here for the same reason: without
+`EXPECTED_GIT_COMMIT` set to the commit you actually rebuilt, they refuse to run.
 
 This is what Journey Authority correctly did — **once, at the freeze**, not per commit.
 
