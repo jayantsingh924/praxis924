@@ -76,6 +76,36 @@ export function expressionFor(state: MentorState): LucyExpressionName {
 }
 
 /**
+ * `GET /mentor/presence` speaks a DELIVERY vocabulary (`lead`: which facet Lucy surfaces
+ * now); this file speaks a MENTOR-STATE one. The bridge lives here rather than at the call
+ * site for the same reason the map does: a surface translating `lead` itself is one row of
+ * this table copied into a component, and the two drift the day a lead is added.
+ *
+ * `celebration` maps to `milestone`, not `lesson_complete` — the backend raises that lead
+ * only when a milestone continuity note exists, so the evidence §2.3 demands is already
+ * held by the payload. `warming_up` is `greeting`, not `idle`: a learner Lucy cannot yet
+ * guide is exactly who she should introduce herself to honestly, and `greeting_seed` in
+ * that state carries the "I'm still learning how you learn" line rather than a fake plan.
+ *
+ * Anything unrecognised — including the `warning`/`recap` leads named in the backend's
+ * docstring but never emitted — falls to `idle`, whose row is `maxLines: 0`. An unknown
+ * lead therefore renders Lucy PRESENT AND SILENT rather than guessing a tone, which is the
+ * safe direction: a wrong expression is a lie about how she feels about your work.
+ */
+export function mentorStateForLead(lead: string): MentorState {
+  switch (lead) {
+    case "warming_up":
+      return "greeting"
+    case "celebration":
+      return "milestone"
+    case "focus":
+      return "daily_plan"
+    default:
+      return "idle"
+  }
+}
+
+/**
  * §2a — settle rules. NEUTRAL IS HOME (owner, 2026-07-30): Lucy is never continuously
  * expressive — every expression is a moment, and when its mentor state passes, she
  * returns to `neutral`. The sustained/expressive distinction is about WHEN the moment

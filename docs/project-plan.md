@@ -894,6 +894,54 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
 
 ---
 
+### 6.5 Mentor Presence Entry Point — arc OPEN · Last reconciled: 2026-08-02
+
+Lucy stops being a floating chat button and becomes the product's resident mentor presence.
+Tracked as its own row at owner request (2026-08-02) — it is **identity, not UI polish**: this
+is the milestone that answers "when did Lucy become the primary entry point to Praxis?"
+
+Ratified in [`product/lucy-screen-rules.md` §5](product/lucy-screen-rules.md), which withdraws
+the 2026-08-01 face ruling's launcher carve-out. The amendment is **conditional**: the earned
+greeting and its day latch are what keep §3.2 ("never a floating support widget") satisfied. If
+they are descoped, the amendment lapses and the launcher owes a return to `MessageSquare` — a
+face without a voice is the support-bot avatar the original ruling named.
+
+- [x] **Her face on the entry point** — `LucyFace` replaces the neutral `MessageSquare`; dark
+      disc rather than a solid-primary FAB plate, so the photographic art is not fought by the
+      fill. *(Risk: Low)*
+- [x] **Earned, contextual greeting** — sourced from `greeting_seed` on `GET /mentor/presence`,
+      Journey-Authority-derived. The entry point never composes a next-action claim of its own.
+      Copy length is capped by the presence map's `maxLines` for the resolved state, not by a
+      number chosen at the call site. *(Risk: Low)*
+- [x] **Greeting is a moment, not furniture** — per-LOCAL-day latch (`lib/lucy-greeting-latch.ts`)
+      with one event-driven reappearance when `lead === "celebration"` (backend raises it only on
+      a milestone continuity note). Auto-dismiss at 6s. Fails OPEN when localStorage is
+      unavailable. *(Risk: Medium — see the untested-logic note below)*
+- [x] **Expression resolved, never chosen** — `mentorStateForLead()` added to
+      `lib/lucy-presence-map.ts` so the delivery vocabulary (`lead`) and the mentor-state
+      vocabulary meet in the map rather than in a component. Unknown leads fall to `idle`
+      (`maxLines: 0`) — present and silent, never a guessed tone. *(Risk: Low)*
+- [x] **Ambient signal locked** — the amber dot stays "Lucy has something meaningful for you"
+      (today's focus), never an unread count and never a pulse. Already shipped; §5 fixes it.
+- [ ] **Owner walkthrough at 375px and desktop** — the only verification that counts for a
+      visual change (`next build` type-checks, it says nothing about layout).
+- [ ] **⚠️ The day latch has no automated test.** `frontend/` has **no unit-test framework** —
+      only Playwright e2e — so day rollover, the celebration re-fire, the per-user key and the
+      fail-open path are all verified by reading only. This is the highest-risk item in the row:
+      the latch is the amendment's load-bearing condition, and a latch that silently never
+      fires turns Lucy mute (widget) while one that never latches turns her into furniture
+      (nag). Decide between standing up vitest and covering it in e2e. *(Risk: Medium)*
+
+**Not taken, deliberately:** top-right placement (the compact mock's position) — it trades a
+solved collision set (mobile nav, dock composer, the `--lucy-lane` reservation) for an unsolved
+one (notification bell, messages badge). **Blocked:** per-expression faces on the entry point —
+`LucyExpression` falls back to the same static face at ≤32px and renders a tall portrait above
+it, and per `scripts/make-lucy-face.mjs` the eleven expressions do not share a framing, so this
+needs eleven measured crop boxes. The mentor state reaches the learner through the greeting
+instead.
+
+---
+
 ## 7. Future (Phase 2 / Phase 3 — not scheduled)
 
 Not built yet; do **not** start these before beta. Full tables in [`project-status.md` §8](project-status.md).
