@@ -190,7 +190,31 @@ the learner chose it.
 
 ---
 
-## 6. What this discovery did NOT do
+## 6. Runtime validation — the audit holds (2026-08-02)
+
+Owner's rule before Phase 2: *"validate that the source audit matches runtime behaviour;
+if runtime contradicts the audit, update the discovery first."* Run against build
+`e811fef` — `frontend/e2e/onboarding-discovery.spec.ts`, **3/3 confirmed, no
+contradictions**.
+
+| Claim | Runtime |
+|---|---|
+| **F1/F2** a goal chosen before the final button does not persist | ✅ confirmed — profile still has no goal after the learner answers Q1 and leaves |
+| **F7** an authenticated, half-onboarded learner sits on `/dashboard` | ✅ confirmed — nothing bounces them back; `onboarding_completed` stays false |
+| **F6** `target_timeline_weeks` is submitted as **4** without being asked | ✅ confirmed |
+| **F5** the profile surfaces none of goal / learning goal / weekly commitment | ✅ confirmed |
+
+**These checks assert what the product does TODAY.** A pass means *the audit is right*,
+not *the behaviour is good* — several assertions describe defects on purpose. When R1–R5
+are implemented, **these tests are expected to fail, and that failure is the signal that
+Phase 3 worked.** They are discovery instruments, not acceptance; do not "fix" them by
+relaxing the assertion.
+
+Discovery and runtime agree. Phase 2 may begin.
+
+---
+
+## 7. What this discovery did NOT do
 
 - No code, no contract, no architecture — Phase 1 is maps and causes only.
 - Did not test onboarding in a browser. Every fact above is from source; the *experience*
