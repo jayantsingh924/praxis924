@@ -186,3 +186,81 @@ test("the other end of the seam: no track ⇒ the dashboard invites, never blank
   // Q2 — leaving records nothing. A non-event is never made durable.
   expect((await profile(token)).onboarding_state?.state).toBe("not_started")
 })
+
+/**
+ * THE MATRIX (owner, 2026-08-02) — one story proves the pipe works for ONE track. This
+ * proves the mapping is not hardcoded.
+ *
+ * A single-track test passes just as happily if the recommendation is wired to a constant.
+ * Running every track that actually has content, and asserting each learner is sent to
+ * THEIR OWN track, is what rules that out.
+ *
+ * Tracks are DISCOVERED from the content, never listed here. A hardcoded expectation table
+ * would itself be the thing under suspicion, and it would rot the first time the
+ * curriculum changed.
+ */
+test("the matrix: every track recommends its own content, and no track recommends start_track", async ({ }, testInfo) => {
+  test.setTimeout(300_000)
+
+  const techs: { slug: string; name: string }[] = await (await fetch(`${API}/content/technologies`)).json()
+
+  // Only technologies that actually have a published lesson can be recommended one; the
+  // rest are a CONTENT gap, not an integration failure, and are reported rather than failed.
+  const withContent: { slug: string; name: string }[] = []
+  const withoutContent: string[] = []
+  for (const t of techs) {
+    const tree = await (await fetch(`${API}/content/technologies/${t.slug}/domains`)).json()
+    const paths = (tree?.domains ?? []).flatMap((d: { paths?: unknown[]; children?: unknown[] }) =>
+      [...(d.paths ?? []), ...((d.children ?? []) as { paths?: unknown[] }[]).flatMap((c) => c.paths ?? [])],
+    ) as { id: string }[]
+    let found = false
+    for (const p of paths) {
+      const items = await (await fetch(`${API}/content/frameworks/${p.id}/items`)).json()
+      if (Array.isArray(items) && items.length) { found = true; break }
+    }
+    if (found) withContent.push(t)
+    else withoutContent.push(t.slug)
+  }
+
+  expect(withContent.length, "the matrix needs at least two tracks with content to be meaningful")
+    .toBeGreaterThan(1)
+  if (withoutContent.length) {
+    // Reported, never silently skipped — a shrinking matrix must be visible.
+    console.log(`matrix: skipped tracks with no published content: ${withoutContent.join(", ")}`)
+  }
+
+  for (const t of withContent) {
+    const email = `matrix-${t.slug}-${testInfo.project.name}-${Date.now()}@example.com`
+    const token = await registerRaw(email)
+
+    // Onboard through the API: the UI path is already proved by the learner story, and
+    // this check is about the MAPPING, not the screens.
+    await fetch(`${API}/users/me`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        goal: "interview_prep", learning_track: t.slug,
+        experience_level: "fresher", weekly_commitment: "4_6_hrs",
+        onboarding_completed: true,
+      }),
+    })
+
+    const resume = await (await fetch(`${API}/learner/resume`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })).json()
+
+    expect(
+      resume.next_action?.act,
+      `${t.name}: a learner WITH a track must never be told to start one`,
+    ).not.toBe("start_track")
+
+    const got = resume?.current_lesson?.technology?.name
+    if (got) {
+      expect(
+        got.toLowerCase(),
+        `${t.name}: the journey must start in the learner's OWN track — being sent to ` +
+          `"${got}" is the failure a single-track test cannot see`,
+      ).toBe(t.name.toLowerCase())
+    }
+  }
+})
