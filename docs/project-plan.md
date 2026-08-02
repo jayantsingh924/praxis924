@@ -871,8 +871,34 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     **Version gate before acceptance (owner, 2026-08-02):** experiment validity — Source →
     Image → Container → Test must be the same commit. `GET /health` exposes baked
     `git_commit`; journey-authority e2e `assertRunningBuild()` refuses to start on mismatch
-    or `unknown`. Port-check ≠ version-check. **Slice 2 freeze awaits walkthrough runtime
-    results on a gate-passing rebuild** — not a green port.
+    or `unknown`. Port-check ≠ version-check.
+    ✅ **EPIC CLOSED 2026-08-02** — Slices 1–3 frozen (`journey-authority-slice3`), lessons in
+    [ADR 0027](decisions/0027-journey-authority-lessons-learned.md).
+    ⚠️ **Reopened ONCE, deliberately: Journey Authority 2.0.1 — Contract Correction** (owner
+    ruling, 2026-08-02). Runtime invalidated an assumption the freeze rested on — *activity
+    alone fully determines the learner's position* — which is false for every newly onboarded
+    learner: a learner who chose Python but had not opened a lesson got `start_track`, i.e. an
+    invitation to choose the track they had just chosen. Fix is **Resume input completeness
+    only** (`activity → else chosen track → else no track`); no act, reason code or certainty
+    value added, so **not a contract amendment**. Reopen conditions are now three, not two —
+    the third (evidence invalidating an accepted assumption) requires showing the assumption,
+    the disproving evidence, and why the vocabulary cannot already express the truth.
+    Sibling ruling: `users.experience_level` is **nullable** and registration supplies nothing
+    — a required fact is enforced by asking, never by defaulting.
+    **Last reconciled:** 2026-08-02.
+  - [x] **Onboarding v1 — FROZEN 2026-08-02** (tag `onboarding-v1`;
+    [ADR 0028](decisions/0028-onboarding-freeze-lessons-learned.md)). Ran as a **brand-new
+    discovery** per the owner — no assumptions inherited from Journey Authority except its
+    public contract. Collects the four durable facts (`goal`, `learning_track`,
+    `experience_level`, `weekly_commitment`); state is **derived**, never stored; one answer
+    is one write; `ready` means the roadmap EXISTS (a 200 from `generate()` is a different
+    claim). Acceptance at freeze on build `5f2c243`: **13/13 desktop + 13/13 mobile** across
+    `learner-story` (incl. the per-track matrix), `journey-authority`, `journey-freshness`,
+    `onboarding-regression`; backend 868 passed with 9 failures all in the LLM-dependency
+    class (backlog 0b). Discovery pins archived to `e2e/archive/` with their outcome recorded
+    and superseded by `e2e/onboarding-regression.spec.ts`.
+    **Known limitation:** roadmap generation is LLM-quota dependent, so a degraded first
+    session is possible — the product says so rather than celebrating.
     **Last reconciled:** 2026-08-02.
   - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6) —
     **absorbed into 2F step 2**: the dead ends ARE the missing authority.
