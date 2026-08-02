@@ -60,6 +60,46 @@ work**, not amendments.
   It is removed when each aggregate is individually migrated — that removal is
   ordinary future work, not a Step-1 reopen.
 
+## 🧊 Journey Authority — Slice 2 FROZEN 2026-08-02 (owner)
+
+Verified at build `3c8daa0` (later commits are comments and tests only; no runtime change).
+
+**Frozen on the acceptance criteria, NOT on a test count.** 847 green backend tests were
+never the argument:
+
+- Desktop acceptance **6/6**, mobile acceptance **6/6** — every rung of one full loop.
+- The target behaviour is proved at RUNTIME, not asserted in a docstring: at each rung
+  exactly one control carried `[data-journey-primary]`, and it was the act the Authority
+  named. Scenario 1 also pins the negative — Next Lesson present and NOT primary while
+  reading, which is the finding that started the whole arc.
+- Every bug acceptance surfaced was fixed and re-run green, in-slice.
+- No architectural compromise was added to get there. Each fix made the code smaller: a
+  wrong lookup deleted, two models merged, a contradictory field removed. The only thing
+  added is one legacy bridge, and it shipped with its removal condition already written.
+
+**What is frozen:** the closed act vocabulary (D3), reason codes (A1), `certainty` (A2),
+the pure composer (D1), one implementation with two call shapes (D2), D4's single
+render rule, and the six migrated surfaces. Changing any of these is an amendment, not
+a patch.
+
+**Known and unrelated — recorded, not ignored.** 7 backend tests fail
+(`test_lesson_review.py`, `test_review_admin.py`) with `ReviewUnavailableError: AI review
+call failed (provider down/quota exhausted)`. Owner's wording, deliberately narrower than
+Claude's first draft:
+
+> **There is no evidence that these 7 failures were introduced by Journey Authority** —
+> which is NOT the same claim as "they definitely pre-existed."
+
+The evidence for that narrower claim: zero file overlap between the eight backend files
+this arc touched and the code those tests exercise; the failure names an LLM call, which
+nothing here touches; and the count fluctuates across runs (8 → 18 → 7), which a
+deterministic code defect does not do. What was NOT done: a clean-baseline run at
+`a496a04` in this same environment, which needs a separate venv. That gap is stated
+rather than papered over.
+
+Tracked as high-priority tech debt in [`../backlog.md`](../backlog.md): **CI acceptance
+must not depend on external LLM quota.**
+
 ## Process this register belongs to (owner, standing)
 
 ```
