@@ -78,6 +78,29 @@ prose layer over Lucy's (currently deterministic) copy, presence card on `/learn
 real curriculum (evidence-mapping onto the existing canonical skills, per the runbook — a template
 task now, not an architecture task).
 
+### 0b. 🔴 HIGH — CI acceptance must not depend on external LLM quota
+
+**Owner ruling 2026-08-02 (Slice 2 freeze).** `test_lesson_review.py` and
+`test_review_admin.py` make REAL LLM calls, so they fail with
+`ReviewUnavailableError: AI review call failed (provider down/quota exhausted)` whenever a
+free tier is spent. Observed failing 8, then 18, then 7 times across three runs of the
+same code — a suite whose result depends on someone else's rate limiter.
+
+**Why this is high priority and not cosmetic:** it directly cost confidence during the
+Slice 2 freeze. Seven red tests had to be individually argued down (file-overlap analysis,
+failure-name analysis, run-to-run variance) before the freeze could proceed. A suite that
+needs an essay to interpret is a suite people learn to skip — and the next real regression
+hides inside that noise.
+
+**Target shape:**
+- Unit tests → deterministic, no network.
+- Integration tests → a fake/mocked provider (the failure mode itself is worth testing:
+  `ReviewUnavailableError` should have a test that FORCES it, not one that suffers it).
+- A separate, opt-in smoke suite → the only place a real provider is called.
+
+Production confidence must not depend on quota. Related: the same class already bit the
+PR reviewer (see `docs/ops/opencodereview.md` — Groq TPM limits).
+
 ### 1. Database schema standardization — *remaining phases*
 **OpenSpec:** [`openspec/changes/standardize-db-schema/`](../openspec/changes/standardize-db-schema/) (proposal · design · tasks) — active
 **Origin:** the 2026-07-13 DB architecture audit. Schema is fundamentally sound (UUID PKs, real FK delete rules, reversible migrations); these items close the consistency gaps.
