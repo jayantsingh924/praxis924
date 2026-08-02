@@ -148,6 +148,82 @@ because each was learned by getting it wrong first.
 Any check that manipulates the environment — intercepting, stubbing, degrading — must
 also assert that its manipulation took effect.
 
+## Journey Authority 2.0.1 — Contract Correction (owner ruling, 2026-08-02)
+
+**The epic reopened once, deliberately, and this records why.**
+
+The freeze rested on an assumption nobody had written down as an assumption, because it read
+like a definition: **activity alone fully determines the learner's position.** It is false
+for every learner on their first day. A learner who had answered all four onboarding
+questions and chosen Python had no activity, so Resume reported no position, the Authority
+correctly derived `start_track` from the inputs it was given, and the dashboard invited them
+to choose the track they had just chosen. Every layer behaved as specified; the specification
+was incomplete.
+
+**Why the freeze did not catch it.** All six browser scenarios seeded their learners by
+*performing activity*. A learner with intent and no activity was never constructed, so the
+assumption was never exercised — and the unit fixtures shared the shape of the acceptance
+runs. It took the ONBOARDING arc handing a real newly-onboarded learner to the Authority to
+surface it: the seam neither subsystem's own suite could see.
+
+**Scope, exactly as ruled.** Resume's INPUT completeness only. Not the vocabulary, not the
+acts, not the dashboard, not onboarding. No act, reason code or certainty value was added, so
+this is **not a contract amendment** — an unread lesson already yields `read_lesson`.
+
+```
+activity  →  else chosen track  →  else no track
+```
+
+Activity always wins; the bootstrap is unreachable once the learner has opened anything. That
+limit carries more tests than the correction does, on purpose: a bootstrap able to outrank
+activity would be worse than the bug it fixed, because it would pull learners backwards out
+of lessons they were part-way through.
+
+Reasoning and the rejected alternatives:
+[ADR 0027 §7](../decisions/0027-journey-authority-lessons-learned.md).
+
+**Reopen conditions are now three, not two** — production regression, deliberate policy
+change, or runtime evidence invalidating an accepted architectural assumption. The third
+requires showing the assumption, the evidence that disproves it, and why the existing
+vocabulary cannot express the truth. It is not a loophole for feature requests.
+
+## Onboarding v1 — FROZEN (2026-08-02)
+
+**Tag:** `onboarding-v1` · **ADR:**
+[0028](../decisions/0028-onboarding-freeze-lessons-learned.md)
+
+Onboarding collects the four durable facts a plan cannot be built without (`goal`,
+`learning_track`, `experience_level`, `weekly_commitment`) and confirms the plan exists. The
+state is DERIVED (`not_started → in_progress → awaiting_roadmap → ready`) — no stored step
+number, and `onboarding_completed` cannot buy a celebration.
+
+**Acceptance at freeze** (build `5f2c243`, both projects):
+
+| Suite | Desktop | Mobile |
+|---|---|---|
+| `learner-story` (incl. the track matrix) | 3/3 | 3/3 |
+| `journey-authority` | 2/2 | 2/2 |
+| `journey-freshness` | 4/4 | 4/4 |
+| `onboarding-regression` | 4/4 | 4/4 |
+
+Backend: 868 passed. The 9 failures are the LLM-dependency class (backlog 0b) — seven in
+`lesson_review`/`review_admin`, one asserting on generated chat *content*, one that passes on
+rerun. None is caused by this arc; the three `learner_state` failures present before it are
+gone.
+
+**The discovery suite was archived, not deleted.** `e2e/onboarding-discovery.spec.ts`
+asserted what the product did on 2026-08-02 — several checks described defects on purpose so
+Phase 2 could start from confirmed facts. F1/F2 and F5/F6 began FAILING the moment Phase 3
+landed, which was written down in advance as the signal the fixes were real. It now lives in
+`e2e/archive/` with its outcome recorded, superseded by `e2e/onboarding-regression.spec.ts`,
+which re-states each finding as its inverse and names the finding it descends from. F7 was
+NOT inverted — it was a finding, not a defect (owner rulings R1/Q2).
+
+**Standing lesson from this arc:** a verified subsystem is verified against the inputs
+someone thought to construct. When two subsystems meet for the first time, the interesting
+bug is rarely in either one — it is in an assumption each made about the other that neither
+wrote down.
+
 ## Process this register belongs to (owner, standing)
 
 ```
