@@ -74,6 +74,33 @@ export async function assertRunningBuild(): Promise<void> {
         "Rebuild the backend image with GIT_COMMIT matching EXPECTED_GIT_COMMIT, then re-run.",
     )
   }
+
+  await warmFrontend()
+}
+
+/**
+ * Pay the frontend's cold start BEFORE the first scenario, not inside it.
+ *
+ * Measured, not assumed: on a container that has just been rebuilt, the first request to
+ * `/login` left the form un-hydrated long enough that a `fill()` was discarded when the
+ * controlled inputs finally mounted — the credentials vanished, the form never submitted,
+ * and it surfaced 30s later as a navigation timeout with nothing in it pointing at the
+ * cause. On a warm server the same page holds a typed value in ~90ms.
+ *
+ * This is a measurement artifact of rebuild-then-immediately-test, so it is removed HERE
+ * rather than by loosening the assertions inside scenarios — the value check stays strict,
+ * and a genuine "input won't accept text" defect still fails loudly.
+ */
+async function warmFrontend(): Promise<void> {
+  const base = process.env.BASE_URL || "http://localhost:3000"
+  for (const path of ["/login", "/dashboard"]) {
+    try {
+      await fetch(`${base}${path}`, { redirect: "manual" })
+    } catch {
+      // A warm-up is best-effort: if the frontend is genuinely unreachable, the first
+      // scenario will say so far more clearly than a warm-up failure would.
+    }
+  }
 }
 
 /**
