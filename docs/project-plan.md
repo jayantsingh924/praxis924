@@ -969,23 +969,21 @@ face without a voice is the support-bot avatar the original ruling named.
       *(Risk: Low — all three fixed and re-verified against the running container.)*
 - [ ] **Owner walkthrough at 375px and desktop** — an instrumented pass is not the owner's
       pass; taste and hierarchy still need eyes.
-- [ ] **⚠️ OPEN DECISION — two Lucys on one screen (§3.1 violation, introduced by §5).**
-      `lucy-shell.tsx:152` renders `<LucyBody/>` on every non-hosted surface, and the entry
-      point now renders her face on those same surfaces — so `/learn` shows her twice (three
-      times with `LucyCompactCard`). This was masked while the launcher was a neutral chat
-      glyph; `--lucy-lane` exists precisely to keep the two apart, i.e. the pairing predates
-      this work. Options: (a) drop the corner body on companion surfaces and let the entry
-      point be the single presence, (b) suppress the entry point wherever the body renders —
-      which removes it from most surfaces, (c) revert to `MessageSquare`, i.e. lapse §5.
-      *(Risk: Medium — this is an identity question, not a layout one.)*
-- [ ] **⚠️ OPEN DECISION — the warming-up greeting exceeds its own cap at 375px.** The lane
-      leaves the bubble 239px, where `"I'm still learning how you learn — do a few lessons and
-      I'll start guiding you."` needs three lines against a `maxLines: 2` row, so it truncates
-      to *"…and I'll star…"* — her first-contact line, cut mid-word. `maxLines` is a cap on
-      what Lucy MAY SAY, so the contract-honest reading is that the copy is too long, not that
-      the layout is wrong. Options: (a) shorten the seed — but the copy is **Voice-Guide
-      frozen**, (b) allow three lines for `greeting` on narrow viewports — makes a semantic
-      cap width-dependent, (c) accept the truncation. *(Risk: Medium — voice, not layout.)*
+- [x] **RESOLVED — two Lucys on one screen.** Owner chose (a) on 2026-08-02: the corner body
+      register is retired, and the entry point is the single corner presence. `lucy-shell.tsx`
+      no longer renders `<LucyBody/>`; `lucy-body.tsx` is **kept, not deleted** — it is the only
+      thing that can carry expression at size, so it is what comes back if full presence is ever
+      wanted again. Consequence handled in the same change: `--lucy-lane` was reserved for the
+      *body* with the button parked beside it (hence `right: 112px`), so the lane was resized
+      96→80px to reserve the *button*, and the button moved to the true corner (`right: 1rem`).
+      SP-5 is unchanged — she still gets reserved space rather than floating over the work; only
+      the lane's occupant changed. Verified: exactly two Lucy images remain on `/learn` (the
+      compact card and the entry point), enumerated from the live DOM.
+- [x] **RESOLVED as a side effect — the warming-up greeting now fits its cap.** With the column
+      at the true corner the bubble gets its full 272px instead of 239px, and the seed lands in
+      two complete lines with no ellipsis at 375px. Note this is resolved **for this copy, not
+      structurally**: a longer seed would still truncate, and `maxLines` remains a cap on what
+      Lucy may say rather than a licence to cut her off.
 - [ ] **⚠️ The day latch has no automated test.** `frontend/` has **no unit-test framework** —
       only Playwright e2e — so day rollover, the celebration re-fire, the per-user key and the
       fail-open path are all verified by reading only. This is the highest-risk item in the row:

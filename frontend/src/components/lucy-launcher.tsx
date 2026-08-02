@@ -100,12 +100,18 @@ export function LucyLauncher() {
     // a <button> containing a status paragraph absorbs that text into its accessible name,
     // which would make the control announce itself as today's plan.
     <div
+      // The TRUE corner, since 2026-08-02. The lane used to be added to both offsets because
+      // it was reserved for the corner BODY and this button stood beside it — which is why it
+      // sat 112px in from the right with a second Lucy filling the gap. With the body retired
+      // the lane reserves THIS element, so it occupies the lane rather than clearing it;
+      // adding the offset again would push it into empty space.
+      //
       // The extra 0.5rem over the mobile nav's clearance is a safe margin, not a nudge: at
       // 56px the button sat close enough to the bar that the two read as one stacked control
       // (owner, 2026-08-02).
       style={{
-        right: "calc(1rem + var(--lucy-lane, 0px))",
-        bottom: "calc(6.5rem + env(safe-area-inset-bottom) + var(--lucy-lane-bottom, 0px))",
+        right: "1rem",
+        bottom: "calc(6.5rem + env(safe-area-inset-bottom))",
       }}
       // Clear Lucy's reserved lane. The second behavioural walk found this button and
       // Lucy's body stacked in the same corner on every learning surface — two Lucy
@@ -121,13 +127,11 @@ export function LucyLauncher() {
           // HARD CAP on what Lucy may say in a state, and greeting_seed is model-adjacent
           // copy that can run long.
           //
-          // The width cap SUBTRACTS `--lucy-lane`. Measured at 375px it did not, and the
-          // bubble rendered flush against x=0 with no margin at all: the lane pushes this
-          // whole column ~96px inward, so `100vw - 2.5rem` overshot the space that was
-          // actually left. `overflow-hidden` is explicit rather than relying on line-clamp's
-          // own — the clamp produced its ellipsis but a third line still painted below the
-          // rounded border, so the box was cut through mid-word.
-          className="pointer-events-auto max-w-[min(17rem,calc(100vw-2.5rem-var(--lucy-lane,0px)))] rounded-2xl rounded-br-md border border-primary/25 bg-[#18221d] px-3.5 py-2.5 text-sm text-on-surface shadow-lg"
+          // The cap no longer subtracts `--lucy-lane`. It had to while this column sat inset
+          // beside the corner body — without it the bubble rendered flush against x=0 at
+          // 375px, with no margin at all. Now the column is at the true corner, so the space
+          // available really is `100vw - 2.5rem` again.
+          className="pointer-events-auto max-w-[min(17rem,calc(100vw-2.5rem))] rounded-2xl rounded-br-md border border-primary/25 bg-[#18221d] px-3.5 py-2.5 text-sm text-on-surface shadow-lg"
         >
           {/* The clamp lives on an INNER element, and that element must NOT be given a
               `display` of its own — two traps here, both found by probing computed style
