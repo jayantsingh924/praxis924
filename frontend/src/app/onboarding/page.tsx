@@ -24,7 +24,7 @@
  */
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { LucyExpression } from "../../components/lucy-expression"
 import { expressionFor } from "../../lib/lucy-presence-map"
@@ -176,14 +176,23 @@ export default function OnboardingPage() {
    * opens at the first one. The page must NEVER derive that itself from
    * `goal && track && …` — a second derivation of "how far along are they" is precisely
    * the duplicate-authority defect this project spent an entire arc removing.
+   *
+   * ARRIVAL ONLY, and the ref is what makes that true. This effect was keyed on
+   * `onboarding_state.state`, which is DERIVED and therefore changes as the learner
+   * answers — so it re-fired mid-session and moved the step out from under them. Answering
+   * the goal jumped straight past its own Continue, and pressing Back to revise an earlier
+   * answer threw the learner forward again the moment they changed it, which makes Back
+   * useless and contradicts the editable-answers ruling. The comment already claimed
+   * "only on the first profile load"; only the dependency array disagreed.
    */
+  const resumedRef = useRef(false)
   useEffect(() => {
-    if (!user?.onboarding_state) return
+    if (resumedRef.current || !user?.onboarding_state) return
     const { state, missing } = user.onboarding_state
     if (state === "not_started" || state === "ready") return
+    resumedRef.current = true
     const firstMissing = STEP_OF_FACT[missing[0] as keyof typeof STEP_OF_FACT]
     if (firstMissing) setStep(firstMissing)
-    // Only on the first profile load — after that the learner drives the step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.onboarding_state?.state])
 
