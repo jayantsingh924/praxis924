@@ -109,8 +109,18 @@ export function LucyLauncher() {
       // The extra 0.5rem over the mobile nav's clearance is a safe margin, not a nudge: at
       // 56px the button sat close enough to the bar that the two read as one stacked control
       // (owner, 2026-08-02).
+      // 24px, not 16 (owner, 2026-08-02: "corner me chipki hui"). 16px is the low end of a
+      // FAB's conventional margin and it read as stuck to the edge rather than placed — a
+      // regression from removing the corner body, which had been holding this button 112px
+      // in from the right. The bottom drops 48 → 32 on desktop in the same move: a 16/48
+      // margin is a 3× asymmetry, and the eye reads unequal margins as an accident.
+      //
+      // NOTE for anyone re-measuring: a classic scrollbar (Windows Chrome) sits OUTSIDE the
+      // containing block a fixed element resolves against, so the gap to the window edge is
+      // ~15px larger there than in a headless capture. These numbers are the content-edge
+      // gap, which is the one that stays constant.
       style={{
-        right: "1rem",
+        right: "1.5rem",
         bottom: "calc(6.5rem + env(safe-area-inset-bottom))",
       }}
       // Clear Lucy's reserved lane. The second behavioural walk found this button and
@@ -118,7 +128,9 @@ export function LucyLauncher() {
       // affordances occupying one spot, which reads as one broken element rather than
       // two. The lane collapses to 0px where Lucy is absent, so utility surfaces keep
       // the original placement.
-      className="fixed md:!bottom-12 z-50 flex flex-col items-end gap-2 pointer-events-none"
+      // Mobile keeps 6.5rem: that clearance is FUNCTIONAL, not aesthetic — it clears the
+      // `fixed bottom-0 h-16` nav. Only desktop, which has no bar, is tuned for balance.
+      className="fixed md:!bottom-8 z-50 flex flex-col items-end gap-2 pointer-events-none"
     >
       {greeting && (
         <div
