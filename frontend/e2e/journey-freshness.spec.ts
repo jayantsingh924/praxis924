@@ -22,7 +22,9 @@
  */
 import { test, expect, Page } from "@playwright/test"
 
-import { assertRunningBuild, attachRuntimeGuard, loginAsLearner, WALK_PASSWORD } from "./support/learner"
+import {
+  assertRunningBuild, attachRuntimeGuard, finishReading, loginAsLearner, WALK_PASSWORD,
+} from "./support/learner"
 import { findQuizLesson } from "./support/content"
 
 const API = process.env.API_URL || "http://localhost:8000/api/v1"
@@ -270,10 +272,7 @@ test("freshness: quiz progress reaches the roadmap", async ({ page }, testInfo) 
   await loginAsLearner(page, email)
 
   await page.goto(`/learn/lessons/${lessonId}`)
-  const finish = page.getByRole("button", { name: /finish reading/i })
-  await expect(finish).toBeVisible()
-  await finish.click()
-  await expect(finish).toBeHidden()
+  await finishReading(page)
 
   await page.goto("/roadmap")
   await expect(page.locator("[data-journey-primary]").first()).toBeVisible()
