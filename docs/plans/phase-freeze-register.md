@@ -100,6 +100,42 @@ rather than papered over.
 Tracked as high-priority tech debt in [`../backlog.md`](../backlog.md): **CI acceptance
 must not depend on external LLM quota.**
 
+## Journey Authority — Slice 3 (freshness) GREEN 2026-08-02
+
+12/12 across desktop and mobile, verified at build `e811fef`: an act on the lesson page
+reaches the dashboard, a reload returns the same act, browser-back does not resurrect a
+pre-act snapshot, a returned-to second tab shows the new act, quiz progress reaches the
+roadmap, and the fail-safe holds.
+
+**No product fix was required for freshness.** D6 had already removed most of the audit's
+Cause B by construction — act endpoints return the fresh state, so the surface that acts
+is correct immediately and the others re-fetch on mount. The audit's ⚠️ *unverified*
+router-cache question is answered: nothing stale was observed on any of the five paths.
+
+### ⚠️ Correction to the Slice 2 freeze record
+
+**Scenario 6 was a FALSE PASS when Slice 2 was frozen.** Two defects hid each other:
+
+1. The route glob `**/progress/lessons/*/**` matched nothing — the app calls its API
+   same-origin on `:3000` (Next rewrites to the backend) — so the check ran against a
+   fully intact act and degraded nothing.
+2. It passed anyway, because `toHaveCount(0)` succeeds the instant the count is zero,
+   which it is before the state has arrived. The assertion read *"not yet"* as
+   *"nothing is primary"*.
+
+Neither was visible in the result. Both were found by changing the question from *"is the
+count zero?"* to *"did the interception fire at all?"* — the check now asserts
+`seen > 0` and `stripped > 0`, so a silent no-op fails instead of reporting green.
+
+The tag `journey-authority-slice2` therefore points at a moment when five of six scenarios
+were genuinely verified and one was not. The sixth is now genuinely verified (both
+projects). **The record is corrected here rather than by moving the tag**, because a tag
+that quietly changes meaning is worse than one with a known correction attached.
+
+**Standing lesson:** a passing assertion is not evidence that the thing under test ran.
+Any check that manipulates the environment — intercepting, stubbing, degrading — must
+also assert that its manipulation took effect.
+
 ## Process this register belongs to (owner, standing)
 
 ```
