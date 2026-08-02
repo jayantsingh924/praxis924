@@ -6,6 +6,17 @@ This ADR does not describe a component. It records the six principles the Journe
 Authority arc established, and the specific failure each one was paid for. They are
 written as rules because every one of them was learned by getting it wrong first.
 
+> **A principle is accepted only after it survives runtime evidence, not because it
+> sounds architecturally elegant.** (Owner, 2026-08-02 — the essence of the arc.)
+
+That is the meta-rule the other six answer to. Several good-sounding ideas were proposed
+during this work and dropped: "practise always" after a perfect quiz, logging the
+skip-ahead, narrowing API types to unions, a menu of available actions from the Authority.
+Each was elegant. None survived contact with a real learner state, a frozen contract, or a
+browser. What was kept passed three tests: it survived the walkthrough, it passed runtime
+acceptance, and it made the code **smaller** — every fix in this arc deleted more than it
+added, which is the signal that a design is converging rather than accreting.
+
 The contract itself lives in
 [`../plans/journey-authority-contract.md`](../plans/journey-authority-contract.md); the
 audit that started it in
