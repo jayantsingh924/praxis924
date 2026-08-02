@@ -21,6 +21,12 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"
 
 export default defineConfig({
   testDir: "./e2e",
+  // `e2e/archive/` holds suites whose job is finished — chiefly discovery pins that asserted
+  // a defect on purpose and started failing once it was fixed. They are kept as readable
+  // code because they are the record of what was actually true at a point in time (ADR 0027
+  // §6: freeze records are corrected, never rewritten), and excluded because a suite that
+  // pins fixed defects would now fail every run for the right reason.
+  testIgnore: "**/archive/**",
   // Admin specs mutate shared server state (domains, frameworks), so they must not
   // race each other against one database.
   fullyParallel: false,

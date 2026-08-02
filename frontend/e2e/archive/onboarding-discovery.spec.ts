@@ -1,6 +1,16 @@
 /*
- * Praxis924 — ONBOARDING DISCOVERY: does runtime agree with the source audit?
+ * Praxis924 — ONBOARDING DISCOVERY (ARCHIVED 2026-08-02): does runtime agree with the audit?
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ *
+ * ── ARCHIVED, AND IT PASSED ────────────────────────────────────────────────────────────
+ * Excluded from runs (playwright.config.ts `testIgnore`) and kept as the record of what was
+ * actually true on 2026-08-02. Its purpose was served exactly as designed: F1/F2 and F5/F6
+ * began FAILING once Phase 3 landed, which was written down in advance as the signal that
+ * the fixes were real, not as a regression.
+ *
+ * Superseded by `e2e/onboarding-regression.spec.ts`, which re-states each finding as its
+ * inverse and names the finding it descends from. F7 was not inverted — it was a finding,
+ * not a defect (owner rulings R1/Q2).
  *
  * NOT an acceptance suite. Every check here asserts what the product does TODAY, so a
  * PASS means "the audit is right about this", not "this behaviour is good". Several of
@@ -17,7 +27,7 @@
  */
 import { test, expect, Page } from "@playwright/test"
 
-import { assertRunningBuild, WALK_PASSWORD } from "./support/learner"
+import { assertRunningBuild, WALK_PASSWORD } from "../support/learner"
 
 const API = process.env.API_URL || "http://localhost:8000/api/v1"
 
