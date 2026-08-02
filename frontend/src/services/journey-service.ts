@@ -98,3 +98,34 @@ const IN_LESSON: readonly JourneyAct[] = [
 export function isInLesson(action: NextAction | null | undefined): boolean {
   return !!action && IN_LESSON.includes(action.act)
 }
+
+/**
+ * Which dashboard card shape renders each act.
+ *
+ * `Record<JourneyAct, …>` on purpose: this is a COMPILE-TIME guarantee that every act the
+ * Authority can return has somewhere to appear. Adding an act to the vocabulary without
+ * adding it here is a type error, not a blank screen.
+ *
+ * That is exactly the bug this exists to prevent. The dashboard used to read
+ * `all_caught_up ? … : current_lesson ? … : null`, so a `start_track` learner — one who
+ * has not chosen a track yet, which the onboarding rulings make a SUPPORTED state — got
+ * `null`: nothing at all where the primary action belongs. A runtime test would have
+ * caught that one act; the compiler catches the next one too.
+ */
+export type DashboardCard = "continue" | "caught_up" | "start_track"
+
+export const DASHBOARD_CARD: Record<JourneyAct, DashboardCard> = {
+  // Acts that point at a lesson — the Continue card.
+  read_lesson: "continue",
+  finish_reading: "continue",
+  take_quiz: "continue",
+  review_answers: "continue",
+  continue_practice: "continue",
+  next_lesson: "continue",
+  next_path: "continue",
+  review_due: "continue",
+  // The learner has no track yet. Not an error, not "caught up" — a beginning.
+  start_track: "start_track",
+  // Terminal: nothing due. It still gets a card; silence would read as breakage.
+  all_caught_up: "caught_up",
+}
