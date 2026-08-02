@@ -188,9 +188,15 @@ export default function OnboardingPage() {
   const resumedRef = useRef(false)
   useEffect(() => {
     if (resumedRef.current || !user?.onboarding_state) return
+    // Latch on the FIRST state we ever observe, including `not_started`. Latching only
+    // when there is something to resume to is not "arrival": a brand-new learner arrives
+    // at `not_started`, the effect declines to act, and then the very next state change —
+    // caused by them answering question one — counts as their arrival and jumps them to
+    // question two. Arrival is when we first learn where they stand, not when that
+    // knowledge first happens to be actionable.
+    resumedRef.current = true
     const { state, missing } = user.onboarding_state
     if (state === "not_started" || state === "ready") return
-    resumedRef.current = true
     const firstMissing = STEP_OF_FACT[missing[0] as keyof typeof STEP_OF_FACT]
     if (firstMissing) setStep(firstMissing)
     // eslint-disable-next-line react-hooks/exhaustive-deps
