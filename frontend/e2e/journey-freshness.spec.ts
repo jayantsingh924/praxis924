@@ -90,26 +90,29 @@ function watchActCalls(page: Page, tl?: Timeline) {
   // indistinguishable lines, and a stale-response race reads exactly like a slow render.
   // With it, an out-of-order pair (#2 answered before #1, #1's older act winning) is
   // visible on sight instead of being deduced.
-  const ids = new WeakMap<object, number>()
+  const ids = new WeakMap<object, { id: number; startedAt: number }>()
   page.on("request", (r) => {
     const u = r.url()
     if (!carriesAct(u)) return
     const id = ++seq
-    ids.set(r, id)
+    ids.set(r, { id, startedAt: Date.now() })
     const path = u.replace(/^https?:\/\/[^/]+/, "")
     urls.push(path)
     tl?.mark(`  → request #${id}`, path)
   })
   page.on("response", async (res) => {
-    const req = res.request()
-    const id = ids.get(req)
-    if (!id) return
+    const entry = ids.get(res.request())
+    if (!entry) return
     let act = ""
     try {
       const body = await res.json()
       act = body?.next_action?.act ?? body?.resume?.next_action?.act ?? ""
     } catch { /* non-JSON or already consumed — the id and status still tell the story */ }
-    tl?.mark(`  ← response #${id}`, `${res.status()}${act ? ` act=${act}` : ""}`)
+    // Duration comes free once requests are numbered, and it is the difference between
+    // "the screen ignored a fast answer" and "the screen rendered before a slow one
+    // arrived" — two bugs with the same symptom and different fixes.
+    const took = Date.now() - entry.startedAt
+    tl?.mark(`  ← response #${entry.id}`, `${res.status()} in ${took}ms${act ? ` act=${act}` : ""}`)
   })
   return { get count() { return urls.length }, urls }
 }
