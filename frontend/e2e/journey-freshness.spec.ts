@@ -80,13 +80,36 @@ async function renderedAct(page: Page): Promise<string | null> {
  * Watch for the calls that carry the act. Returns a live counter, so a check can ask the
  * decisive question: did navigating even ASK the server?
  */
-function watchActCalls(page: Page) {
+function watchActCalls(page: Page, tl?: Timeline) {
   const urls: string[] = []
+  let seq = 0
+  const carriesAct = (u: string) =>
+    u.includes("/learner/state") || u.includes("/learner/resume") || u.includes("/progress/lessons/")
+  // Requests and responses are NUMBERED and correlated (owner suggestion, 2026-08-02).
+  // Without an id, two overlapping calls — a navigation and a refresh, say — produce two
+  // indistinguishable lines, and a stale-response race reads exactly like a slow render.
+  // With it, an out-of-order pair (#2 answered before #1, #1's older act winning) is
+  // visible on sight instead of being deduced.
+  const ids = new WeakMap<object, number>()
   page.on("request", (r) => {
     const u = r.url()
-    if (u.includes("/learner/state") || u.includes("/learner/resume") || u.includes("/progress/lessons/")) {
-      urls.push(u.replace(/^https?:\/\/[^/]+/, ""))
-    }
+    if (!carriesAct(u)) return
+    const id = ++seq
+    ids.set(r, id)
+    const path = u.replace(/^https?:\/\/[^/]+/, "")
+    urls.push(path)
+    tl?.mark(`  → request #${id}`, path)
+  })
+  page.on("response", async (res) => {
+    const req = res.request()
+    const id = ids.get(req)
+    if (!id) return
+    let act = ""
+    try {
+      const body = await res.json()
+      act = body?.next_action?.act ?? body?.resume?.next_action?.act ?? ""
+    } catch { /* non-JSON or already consumed — the id and status still tell the story */ }
+    tl?.mark(`  ← response #${id}`, `${res.status()}${act ? ` act=${act}` : ""}`)
   })
   return { get count() { return urls.length }, urls }
 }
@@ -98,6 +121,7 @@ test("freshness: an act on the lesson page reaches the dashboard", async ({ page
   const token = await makeLearner(email)
   const { lessonId } = await findQuizLesson(token)
   attachRuntimeGuard(page)
+  const calls = watchActCalls(page, tl)
   await loginAsLearner(page, email)
   tl.mark("logged in")
 
@@ -117,7 +141,6 @@ test("freshness: an act on the lesson page reaches the dashboard", async ({ page
   expect(backendAct, `the act must advance after the act is recorded${tl}`).toBe("take_quiz")
 
   // ── T2/T3: navigate, and watch whether the app even asks ────────────────────
-  const calls = watchActCalls(page)
   await page.goto("/dashboard")
   await expect(page.locator("[data-journey-primary]").first()).toBeVisible()
   tl.mark("T2 dashboard navigated", `${calls.count} act-carrying request(s): ${calls.urls.join(", ") || "NONE"}`)
@@ -141,6 +164,7 @@ test("freshness: a reload shows the same act, and going back does not resurrect 
   const token = await makeLearner(email)
   const { lessonId } = await findQuizLesson(token)
   attachRuntimeGuard(page)
+  watchActCalls(page, tl)
   await loginAsLearner(page, email)
 
   await page.goto(`/learn/lessons/${lessonId}`)
