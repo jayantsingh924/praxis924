@@ -252,7 +252,9 @@ def _generate_llm_roadmap(user: User) -> list:
     """Goal-aware LLM roadmap (topical, no lesson links) with hardcoded fallback."""
     skills_str = user.target_companies or ""
     role = user.target_role or "Software Developer"
-    exp = str(user.experience_level)
+    # experience_level is nullable since 2026-08-02 — `str(None)` would put the literal
+    # "None" into an LLM prompt and quietly shape the plan around a word nobody chose.
+    exp = str(user.experience_level) if user.experience_level else "unspecified"
     raw = llm_service.generate_roadmap(
         role=role,
         experience=exp,

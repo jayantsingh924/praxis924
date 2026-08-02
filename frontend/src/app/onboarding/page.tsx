@@ -222,7 +222,13 @@ export default function OnboardingPage() {
     try {
       const updated = await authService.updateProfile({
         full_name: fullName || user?.full_name || "Learner",
-        experience_level: experience || "fresher",
+        // NEVER `experience || "fresher"`. The backend stopped defaulting this column on
+        // 2026-08-02 precisely so that "they told us" and "we guessed" stop being the same
+        // value — substituting the default here would move the same defect one layer up and
+        // hand the server a fabricated answer it can no longer distinguish from a real one.
+        // Omitting it leaves the fact unanswered, which is the truth, and the derived
+        // onboarding state reports it as missing rather than collected.
+        ...(experience ? { experience_level: experience } : {}),
         target_role: trackName ? `${trackName} Developer` : "Software Developer",
         target_companies: skills.join(", "),
         goal,
