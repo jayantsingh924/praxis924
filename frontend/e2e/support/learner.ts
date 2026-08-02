@@ -126,6 +126,28 @@ export async function resetOnboarding(email: string): Promise<void> {
 }
 
 /**
+ * Click "Finish reading" and wait for the act to actually register.
+ *
+ * Same lesson as the login helper, in a different place: a visible button is not an
+ * interactive one. On the mobile project (CPU-throttled emulation) a single click can land
+ * before React has attached the handler, producing no state change and a `toBeHidden()`
+ * failure that reads like a UI bug rather than a lost click.
+ *
+ * Retrying is safe because the act is idempotent server-side — `record_reading_finished`
+ * keeps the FIRST timestamp and never overwrites it, so N clicks and one click are the
+ * same fact. If the button genuinely never hides, this still fails, just after saying so
+ * for a reason that points at the right thing.
+ */
+export async function finishReading(page: Page): Promise<void> {
+  const finish = page.getByRole("button", { name: /finish reading/i })
+  await expect(finish).toBeVisible()
+  await expect(async () => {
+    await finish.click()
+    await expect(finish).toBeHidden({ timeout: 3_000 })
+  }).toPass({ timeout: 45_000 })
+}
+
+/**
  * Sign in through the real form. Mirrors admin.ts's hydration-revert-safe fill (a value written
  * before React finishes hydrating can be silently reverted on mount). Waits for the post-login
  * destination: /onboarding for a learner who hasn't onboarded, else /dashboard.
@@ -137,18 +159,25 @@ export async function loginAsLearner(page: Page, email: string): Promise<void> {
   const passwordInput = page.locator('input[type="password"]')
   await emailInput.waitFor({ state: "visible" })
 
-  let filled = false
-  for (let attempt = 0; attempt < 5 && !filled; attempt++) {
+  // THE CLICK IS INSIDE THE RETRY, and that is the fix. This helper already re-filled the
+  // fields five times, so it survived hydration clearing the inputs — but it then clicked
+  // exactly once. A held value is not proof the page is interactive: on the mobile project
+  // the inputs kept their text while React had not yet attached the form's submit handler,
+  // so that single click produced no request at all (verified — even a programmatic
+  // `form.requestSubmit()` did nothing at that moment). The result was an intermittent
+  // mobile-only login timeout that looked like a routing bug.
+  //
+  // Leaving /login is therefore the success condition: submission itself is the readiness
+  // signal, and re-submitting valid credentials is idempotent.
+  await expect(async () => {
     await emailInput.fill(email)
     await passwordInput.fill(WALK_PASSWORD)
-    await page.waitForTimeout(300)
-    filled =
-      (await emailInput.inputValue()) === email &&
-      (await passwordInput.inputValue()) === WALK_PASSWORD
-  }
-  if (!filled) throw new Error("login fields would not hold their values (hydration revert)")
+    await expect(emailInput).toHaveValue(email, { timeout: 1_000 })
+    await expect(passwordInput).toHaveValue(WALK_PASSWORD, { timeout: 1_000 })
+    await page.locator('button[type="submit"]').click()
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 5_000 })
+  }).toPass({ timeout: 90_000 })
 
-  await page.locator('button[type="submit"]').click()
   // `waitUntil: "commit"` — the assertion here is that navigation HAPPENED, not that
   // every asset finished. The default waits for the full `load` event, which the mobile
   // project (CPU-throttled device emulation, Lucy's artwork on the dashboard) regularly
