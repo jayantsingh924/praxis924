@@ -115,11 +115,91 @@ description attached.
 
 ---
 
+## 7. Assumption invalidated after freeze
+
+**Journey Authority 2.0.1 — Contract Correction (owner ruling, 2026-08-02).**
+
+The freeze rested on an assumption nobody wrote down as an assumption, because it read
+like a definition:
+
+> **Activity alone fully determines the learner's position.**
+
+It is false, and the case that disproves it is not an edge case — it is *every learner on
+their first day*. Someone who had answered all four onboarding questions and chosen Python
+had no activity, so Resume reported no position, and the Authority correctly derived
+`start_track` from the inputs it was given. The dashboard then invited them to choose the
+track they had just chosen. Every layer behaved exactly as specified. The specification was
+incomplete.
+
+**Why it survived the whole arc.** The Authority was verified hard, including six browser
+scenarios — but every scenario was seeded by *performing activity*. A learner with intent
+and no activity was never constructed, so the assumption was never exercised. The unit
+fixtures had the same shape as the acceptance runs, which is the failure mode §4 of this ADR
+already names: fixtures and code agreeing with each other rather than with reality. Finding
+it needed the ONBOARDING arc to hand a real newly-onboarded learner to the Authority — the
+seam neither subsystem's own suite could see.
+
+**What was corrected, and what deliberately was not.** The Authority's vocabulary was
+already sufficient: an unread lesson yields `read_lesson`, which is exactly right here. No
+act was added, no reason code, no certainty value — so this is not an amendment to the
+frozen contract. What was incomplete was Resume's **input**. Position is not made of
+activity alone; durable stated intent is part of it.
+
+```
+activity  →  else chosen track  →  else no track
+```
+
+Activity always wins. The bootstrap is unreachable the moment the learner has opened
+anything, so a stated preference can never override real evidence — a bootstrap able to
+outrank activity would be a worse bug than the one it fixed, because it would silently pull
+learners backwards out of lessons they were part-way through. That limit has more tests than
+the correction does, on purpose.
+
+**Three rejected fixes, and why.** Onboarding writing a synthetic "opened" event — fabricates
+history the learner never made. The dashboard special-casing "has track but no position" — a
+consumer deriving a journey decision, which is the one thing this arc exists to forbid. A new
+`bootstrap_track` act — new vocabulary to describe a state the existing vocabulary already
+described correctly.
+
+**What it found on the way in.** Two latent defects the correction turned from harmless into
+harmful, both fixed here:
+
+- `record_open` writes a `LessonProgress` row, but the activity detector counted only
+  heartbeats and *completions* — so a learner who opened a lesson and left before the first
+  timer-driven heartbeat looked inactive. Blank was a survivable answer for them; being
+  confidently sent to a different lesson was not.
+- `_resume_core` re-queried "the most recently opened lesson" independently of the detector.
+  The instant one of the two learned about a new signal, they disagreed, and the caller
+  crashed on a row it assumed must exist. Two definitions of one fact, ~15 lines apart.
+
+**Separately ruled the same day:** `users.experience_level` was `NOT NULL` with a
+registration default of `fresher`, which made *the learner told us* and *we guessed* the same
+value. A brand-new account therefore derived as `in_progress` with an answer nobody had given.
+The column is now nullable and registration supplies nothing — the fact is required in
+onboarding, but the requirement is enforced by asking, never by defaulting. Existing rows are
+untouched: after the fact there is no way to tell a real `fresher` from a manufactured one,
+and deleting real answers to remove fake ones is the mirror-image mistake.
+
+**The transferable lesson.** A verified subsystem is verified against the inputs someone
+thought to construct. When two subsystems meet for the first time, the interesting bug is
+rarely in either one — it is in an assumption each made about the other that neither wrote
+down. This one was found by an integration test the owner asked for specifically because
+"both suites pass" is not evidence that the product works.
+
+**The meta-rule this confirms:** a principle is accepted after it survives runtime evidence,
+not because it sounds architecturally elegant. "Position is derived from activity" sounded
+clean for an entire freeze, and was wrong for every learner's first session.
+
+---
+
 ## What this means for future work
 
 Journey Authority is **closed**. Future product work — Onboarding, Dashboard IA, Lucy,
 Roadmap — **consumes** it and does not modify it. It reopens only for a production
-regression, or for a product policy that deliberately changes learner guidance.
+regression, for a product policy that deliberately changes learner guidance, or — as in §7 —
+when runtime evidence invalidates an accepted architectural assumption. That third case is
+not a loophole for feature requests: it requires showing the assumption, the evidence that
+disproves it, and why the existing vocabulary cannot express the truth.
 
 The concrete inheritance:
 
