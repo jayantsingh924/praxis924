@@ -825,7 +825,7 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       next-step authority, and roadmap gating (finding 6) is a fork, not a defect.
       **Foundation is NOT closed**; the fix order is proposed in the audit and no code has
       been written.
-  - [ ] **Step 2F — Journey Consistency** (NEW, from the 2026-08-01 walkthrough; supersedes
+  - [x] **Step 2F — Journey Consistency · 🧊 EPIC CLOSED 2026-08-02** (tags `journey-authority-slice2`, `journey-authority-slice3`; lessons in [ADR 0027](decisions/0027-journey-authority-lessons-learned.md)). Slice 1 authority + deterministic engine, Slice 2 six surfaces migrated (12/12 acceptance), Slice 3 freshness (12/12 desktop + mobile). Reopens only for a production regression or a deliberate change of learner guidance; future UX work CONSUMES it. (NEW, from the 2026-08-01 walkthrough; supersedes
     the old Step 3/4 framing because both were symptoms of the same missing authority).
     Order: ~~0) guided-vs-advisory~~ **✅ RULED 2026-08-01 — GUIDED DEFAULT + ESCAPE**: the
     next act is primary on every surface, everything else demoted but reachable, **nothing

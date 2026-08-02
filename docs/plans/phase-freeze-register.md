@@ -100,7 +100,7 @@ rather than papered over.
 Tracked as high-priority tech debt in [`../backlog.md`](../backlog.md): **CI acceptance
 must not depend on external LLM quota.**
 
-## Journey Authority — Slice 3 (freshness) GREEN 2026-08-02
+## 🧊 Journey Authority — Slice 3 FROZEN 2026-08-02 · EPIC CLOSED
 
 12/12 across desktop and mobile, verified at build `e811fef`: an act on the lesson page
 reaches the dashboard, a reload returns the same act, browser-back does not resurrect a
@@ -131,6 +131,18 @@ The tag `journey-authority-slice2` therefore points at a moment when five of six
 were genuinely verified and one was not. The sixth is now genuinely verified (both
 projects). **The record is corrected here rather than by moving the tag**, because a tag
 that quietly changes meaning is worse than one with a known correction attached.
+
+### Epic closed (owner, 2026-08-02)
+
+Journey Authority (Slices 1–3) is **closed**. It reopens for exactly two reasons: a
+production regression, or a product policy that deliberately changes learner guidance.
+Future UX work — Onboarding, Dashboard IA, Lucy, Roadmap — **consumes** it and does not
+modify it. Adding an act, a reason code or a certainty value is a contract amendment, not
+a patch.
+
+Principles this arc established are in
+[ADR 0027](../decisions/0027-journey-authority-lessons-learned.md), written as rules
+because each was learned by getting it wrong first.
 
 **Standing lesson:** a passing assertion is not evidence that the thing under test ran.
 Any check that manipulates the environment — intercepting, stubbing, degrading — must
