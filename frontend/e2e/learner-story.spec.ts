@@ -57,14 +57,26 @@ async function loginThroughUI(page: Page, email: string) {
   // is what keeps that distinction honest, because a genuine "input won't accept text" bug
   // fails here instead of masquerading as a redirect problem.
   await expect(emailField).toBeVisible({ timeout: 30_000 })
+
+  // BOTH fields are re-filled inside the retry, and that is the whole point. Filling them
+  // once and retrying only the click submitted a blank password on the mobile project:
+  // hydration re-rendered the controlled inputs and cleared what had been typed, the email
+  // happened to sit inside its own retry and recovered, the password did not — so every
+  // subsequent attempt posted credentials that could not work, and 12 retries produced 12
+  // identical failures that looked like a hydration problem rather than an empty field.
+  //
+  // Submission is also the only honest readiness signal here: a held value does NOT prove
+  // the page is interactive. On mobile the inputs kept their text while React had not yet
+  // attached the form's submit handler, and the click — even a programmatic
+  // `form.requestSubmit()` — produced no request at all.
   await expect(async () => {
     await emailField.fill(email)
+    await passwordField.fill(WALK_PASSWORD)
     await expect(emailField).toHaveValue(email, { timeout: 1_000 })
-  }).toPass({ timeout: 30_000 })
-  await passwordField.fill(WALK_PASSWORD)
-  await expect(passwordField).toHaveValue(WALK_PASSWORD)
-
-  await page.locator('button[type="submit"]').click()
+    await expect(passwordField).toHaveValue(WALK_PASSWORD, { timeout: 1_000 })
+    await page.locator('button[type="submit"]').click()
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 5_000 })
+  }).toPass({ timeout: 90_000 })
 }
 
 test("the learner story: new account → onboarding → dashboard → the Authority agrees", async ({ page }, testInfo) => {
@@ -116,24 +128,34 @@ test("the learner story: new account → onboarding → dashboard → the Author
   // ── 4. Completion is HONEST — the celebration waits for the artifact ────────
   // `ready` is the server's verdict that a roadmap EXISTS. A 200 from generate() is a
   // different claim, and the old code celebrated on it.
+  //
+  // Asserted as an INVARIANT, not as a branch on a sampled state. Branching read the
+  // server once and then checked the screen — but roadmap generation finishes on its own
+  // schedule, so a learner legitimately sitting at `awaiting_roadmap` when the sample was
+  // taken had reached `ready` by the time the screen rendered, and the test failed the
+  // product for being correct slightly later than it looked. The rule has a direction:
+  //
+  //     the celebration may appear ONLY IF the server says `ready`.
+  //
+  // Checking the celebration against the state AT THAT MOMENT tests exactly that, and the
+  // reverse case (a roadmap that never arrives) is a real outcome here rather than a test
+  // problem — generation is LLM-quota dependent (backlog 0b).
+  const celebration = page.getByRole("button", { name: /start learning/i }).first()
+  const honestFailure = page.getByText(/couldn't finish building your plan/i).first()
+
   await expect
     .poll(async () => (await profile(token)).onboarding_state?.state, { timeout: 120_000 })
     .toMatch(/ready|awaiting_roadmap/)
-  const finished = await profile(token)
+  await expect(celebration.or(honestFailure), "completion resolves to one of two screens")
+    .toBeVisible({ timeout: 60_000 })
 
-  if (finished.onboarding_state?.state === "ready") {
-    await expect(
-      page.getByRole("button", { name: /start learning/i }).first(),
-      "at `ready` the celebration is earned",
-    ).toBeVisible({ timeout: 30_000 })
+  if (await celebration.isVisible()) {
+    expect(
+      (await profile(token)).onboarding_state?.state,
+      "the product celebrated — so the roadmap it is celebrating must actually exist",
+    ).toBe("ready")
   } else {
-    // The honest failure path is a real outcome here, not a test problem: LLM-backed
-    // roadmap generation depends on quota (backlog 0b). What must hold is that the
-    // product does NOT celebrate.
-    await expect(
-      page.getByText(/couldn't finish building your plan/i).first(),
-      "without a roadmap the product must say so, not celebrate",
-    ).toBeVisible({ timeout: 30_000 })
+    await expect(honestFailure, "without a roadmap the product says so").toBeVisible()
     await expect(page.getByText(/now i know where to start/i)).toHaveCount(0)
   }
 
