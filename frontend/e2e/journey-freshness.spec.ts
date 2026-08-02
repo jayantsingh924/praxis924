@@ -204,3 +204,94 @@ test("freshness: a reload shows the same act, and going back does not resurrect 
     `going back must not resurrect the act from before the learner acted (${before})${tl}`,
   ).not.toBe(before)
 })
+
+test("freshness: a second tab sees the act after the first tab acts", async ({ browser }, testInfo) => {
+  test.setTimeout(150_000)
+  const tl = new Timeline()
+  const email = `fresh-tabs-${testInfo.project.name}-${Date.now()}@example.com`
+  const token = await makeLearner(email)
+  const { lessonId } = await findQuizLesson(token)
+
+  // Two tabs, ONE session — the ordinary way a learner ends up with a stale screen: the
+  // dashboard left open in another tab while they work through a lesson.
+  const ctx = await browser.newContext()
+  const tabA = await ctx.newPage()
+  const tabB = await ctx.newPage()
+  attachRuntimeGuard(tabA)
+  watchActCalls(tabB, tl)
+  await loginAsLearner(tabA, email)
+
+  // Tab A opens the lesson FIRST. A learner with no activity at all has no current
+  // lesson, so the dashboard legitimately shows no primary control — an earlier version
+  // of this check asserted a marker before any activity existed and failed on the
+  // product being right.
+  await tabA.goto(`/learn/lessons/${lessonId}`)
+  const finish = tabA.getByRole("button", { name: /finish reading/i })
+  await expect(finish).toBeVisible()
+  tl.mark("tab A opened the lesson", `backend act = ${await globalAct(token)}`)
+
+  await tabB.goto("/dashboard")
+  await expect(tabB.locator("[data-journey-primary]").first()).toBeVisible()
+  const beforeB = await renderedAct(tabB)
+  tl.mark("tab B (dashboard) initial", `act = ${beforeB}`)
+
+  await finish.click()
+  await expect(finish).toBeHidden()
+  tl.mark("tab A acted", `backend act = ${await globalAct(token)}`)
+
+  // EVENTUAL consistency, not instant: tab B is not expected to update while it sits
+  // untouched — no product decision here says it should push. What it MUST NOT do is
+  // serve the pre-act answer once the learner returns to it, which is when they look.
+  await tabB.bringToFront()
+  await tabB.reload()
+  await expect(tabB.locator("[data-journey-primary]").first()).toBeVisible()
+  const afterB = await renderedAct(tabB)
+  tl.mark("tab B after return", `act = ${afterB}`)
+
+  expect(
+    afterB,
+    `a tab returned to must not serve the act from before the other tab acted${tl}`,
+  ).toBe(await globalAct(token))
+  await ctx.close()
+})
+
+
+test("freshness: quiz progress reaches the roadmap", async ({ page }, testInfo) => {
+  test.setTimeout(150_000)
+  const tl = new Timeline()
+  const email = `fresh-road-${testInfo.project.name}-${Date.now()}@example.com`
+  const token = await makeLearner(email)
+  const { lessonId, exercises } = await findQuizLesson(token)
+  attachRuntimeGuard(page)
+  watchActCalls(page, tl)
+  await loginAsLearner(page, email)
+
+  await page.goto(`/learn/lessons/${lessonId}`)
+  const finish = page.getByRole("button", { name: /finish reading/i })
+  await expect(finish).toBeVisible()
+  await finish.click()
+  await expect(finish).toBeHidden()
+
+  await page.goto("/roadmap")
+  await expect(page.locator("[data-journey-primary]").first()).toBeVisible()
+  tl.mark("roadmap before quiz", `act = ${await renderedAct(page)}`)
+
+  // Answer everything through the API, the way slice 2's scenarios do — the point here
+  // is the roadmap catching up, not the quiz UI, which slice 2 already covers.
+  for (const ex of exercises) {
+    await fetch(`${API}/progress/exercises/${ex.id}/attempt`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ is_correct: true, answer: ex.answer, lesson_id: lessonId }),
+    })
+  }
+  const backendAct = await globalAct(token)
+  tl.mark("quiz answered", `backend act = ${backendAct}`)
+
+  await page.reload()
+  await expect(page.locator("[data-journey-primary]").first()).toBeVisible()
+  const shown = await renderedAct(page)
+  tl.mark("roadmap after quiz", `act = ${shown}`)
+
+  expect(shown, `the roadmap must show the act that is true now${tl}`).toBe(backendAct)
+})
