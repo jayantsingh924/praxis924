@@ -29,7 +29,9 @@ export const LUCY_WELCOME = {
   ],
   // "Let's set up together" read as product copy; two words in her register instead.
   cta: "Let's begin.",
-  skip: "Skip the intro",
+  // R1: the label now matches what the control does. "Skip the intro" described a step
+  // forward while carrying the connotation of leaving entirely — which is how it was read.
+  skip: "Explore first",
 } as const
 
 /**
@@ -68,6 +70,33 @@ export const LUCY_COMPLETION = {
   title: "Good.",
   body: "Now I know where to start. The rest I'll learn from your work.",
   cta: "Start learning",
+} as const
+
+/**
+ * The honest completion states (contract R3: never celebrate unverified work).
+ *
+ * LUCY_COMPLETION above is the celebration, and it may ONLY be shown at `ready` — when a
+ * roadmap actually exists. Onboarding promises a personalised journey; until that journey
+ * is built, "Good. Now I know where to start." is a claim the product has not earned. The
+ * two states below are what it says instead, and neither pretends.
+ */
+export const ONBOARDING_PENDING = {
+  buildingTitle: "Setting things up…",
+  buildingBody: "I'm putting your plan together. This takes a few seconds.",
+  failedTitle: "Your answers are saved.",
+  // Names exactly what did and did not happen — a learner who is told "something went
+  // wrong" cannot tell whether they have to answer everything again.
+  failedBody: "I couldn't finish building your plan yet. Nothing you told me was lost.",
+  retry: "Try building it again",
+  // The escape: a failed roadmap must not trap them in onboarding.
+  skip: "Go to dashboard",
+} as const
+
+/** Q4 — weekly commitment (R5). Bands, not hours: a learner knows the shape of their
+ *  week, not a number, and the Roadmap Service derives an estimate from the band. */
+export const LUCY_COMMITMENT = {
+  prompt: "How much time do you realistically have each week?",
+  sub: "Be honest rather than ambitious — I'll pace everything around this.",
 } as const
 
 /**

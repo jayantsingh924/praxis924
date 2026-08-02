@@ -17,7 +17,20 @@ interface UserProfile {
   // isn't soft-deleted); undefined/null if no track has been chosen yet.
   learning_track_valid?: boolean | null
   focus_areas?: string | null
+  /** @deprecated onboarding contract R5 — never asked, silently defaulted. Read-only
+   *  legacy; onboarding no longer writes it. Use `weekly_commitment`. */
   target_timeline_weeks?: number | null
+  /** R5 — the band the learner chose: 2_3_hrs | 4_6_hrs | 7_10_hrs | 10_plus_hrs.
+   *  The Roadmap Service DERIVES an estimated completion from it. */
+  weekly_commitment?: string | null
+  /** DERIVED server-side (onboarding contract §3). The UI renders it and must never
+   *  recompute it from the individual facts — a second derivation is how two things start
+   *  disagreeing about whether onboarding is finished. */
+  onboarding_state?: {
+    state: "not_started" | "in_progress" | "context_complete" | "ready"
+    missing: string[]
+    collected: string[]
+  } | null
   onboarding_completed?: boolean
   // Profile
   phone?: string | null
