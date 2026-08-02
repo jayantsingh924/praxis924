@@ -50,9 +50,31 @@ def _complete(db, user, lesson):
 
 
 def test_resume_track_start_for_new_learner(db_session):
+    """AMENDED by Journey Authority 2.0.1 (2026-08-02).
+
+    This test used to assert `current_lesson is None` for this learner — and `_seed` gives
+    them `learning_track="py-lsm"`. It was pinning the assumption runtime later disproved:
+    that activity alone determines position. It passed for the whole freeze because the
+    fixture and the code shared the same blind spot.
+
+    The reason stays `track_start` (it IS the start of their track); what changed is that
+    the product now knows WHERE that start is. The no-track case moved to its own test
+    below, because that is the case this one was really meant to cover.
+    """
+    _, _, _, lessons, user = _seed(db_session)
+    r = learner_state.resume(db_session, user.id)
+    assert r["resume_reason"] == "track_start"
+    assert r["current_lesson"]["lesson"]["id"] == str(lessons[0].id)
+
+
+def test_resume_has_no_position_when_the_learner_has_no_track(db_session):
+    """The floor 2.0.1 did NOT move: told nothing, we recommend nothing and invite instead."""
     *_, user = _seed(db_session)
+    user.learning_track = None
+    db_session.commit()
     r = learner_state.resume(db_session, user.id)
     assert r["resume_reason"] == "track_start" and r["current_lesson"] is None
+    assert r["next_action"]["act"] == journey_authority.START_TRACK
 
 
 def test_resume_continue_lesson_when_opened_incomplete(db_session):
