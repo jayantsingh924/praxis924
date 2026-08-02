@@ -928,8 +928,38 @@ face without a voice is the support-bot avatar the original ruling named.
       glow alpha .4→.25 (~38% down), ambient dot 14→12px, and +8px clearance over the mobile
       nav. Owner's standard for this component, worth quoting because it settles future
       arguments: **"Calm mentor, not attention-seeking chatbot."** *(Risk: Low)*
-- [ ] **Owner walkthrough at 375px and desktop** — the only verification that counts for a
-      visual change (`next build` type-checks, it says nothing about layout).
+- [x] **Instrumented responsive pass at 375 × 812 and 1440 × 900** (Playwright, headless
+      Chromium, real login, measured geometry + computed style — not reasoning about markup).
+      Found and fixed three defects that reading the JSX would not have caught:
+      1. the bubble rendered flush at `left: 0` on mobile — the width cap did not subtract
+         `--lucy-lane`, which pushes the whole column ~96px inward;
+      2. text was cut horizontally mid-word — `overflow: hidden` clips to the **padding** box,
+         so the overflowing line painted its first ~10px into the bubble's own bottom padding;
+      3. after moving the clamp to an inner element, `line-clamp` silently stopped working.
+         It functions by setting `display: -webkit-box`, so **anything that wins on `display`
+         disables it while `-webkit-line-clamp` stays in the computed style** — it reads as
+         configured and does nothing. A `block` utility did it on the span; on the padded div
+         Chromium blockified `-webkit-box` to `flow-root` because that div is a flex item.
+      *(Risk: Low — all three fixed and re-verified against the running container.)*
+- [ ] **Owner walkthrough at 375px and desktop** — an instrumented pass is not the owner's
+      pass; taste and hierarchy still need eyes.
+- [ ] **⚠️ OPEN DECISION — two Lucys on one screen (§3.1 violation, introduced by §5).**
+      `lucy-shell.tsx:152` renders `<LucyBody/>` on every non-hosted surface, and the entry
+      point now renders her face on those same surfaces — so `/learn` shows her twice (three
+      times with `LucyCompactCard`). This was masked while the launcher was a neutral chat
+      glyph; `--lucy-lane` exists precisely to keep the two apart, i.e. the pairing predates
+      this work. Options: (a) drop the corner body on companion surfaces and let the entry
+      point be the single presence, (b) suppress the entry point wherever the body renders —
+      which removes it from most surfaces, (c) revert to `MessageSquare`, i.e. lapse §5.
+      *(Risk: Medium — this is an identity question, not a layout one.)*
+- [ ] **⚠️ OPEN DECISION — the warming-up greeting exceeds its own cap at 375px.** The lane
+      leaves the bubble 239px, where `"I'm still learning how you learn — do a few lessons and
+      I'll start guiding you."` needs three lines against a `maxLines: 2` row, so it truncates
+      to *"…and I'll star…"* — her first-contact line, cut mid-word. `maxLines` is a cap on
+      what Lucy MAY SAY, so the contract-honest reading is that the copy is too long, not that
+      the layout is wrong. Options: (a) shorten the seed — but the copy is **Voice-Guide
+      frozen**, (b) allow three lines for `greeting` on narrow viewports — makes a semantic
+      cap width-dependent, (c) accept the truncation. *(Risk: Medium — voice, not layout.)*
 - [ ] **⚠️ The day latch has no automated test.** `frontend/` has **no unit-test framework** —
       only Playwright e2e — so day rollover, the celebration re-fire, the per-user key and the
       fail-open path are all verified by reading only. This is the highest-risk item in the row:

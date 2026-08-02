@@ -120,11 +120,27 @@ export function LucyLauncher() {
           // Capped by the presence map's row, not by a number chosen here — `maxLines` is a
           // HARD CAP on what Lucy may say in a state, and greeting_seed is model-adjacent
           // copy that can run long.
-          className={`pointer-events-auto max-w-[min(17rem,calc(100vw-2.5rem))] rounded-2xl rounded-br-md border border-primary/25 bg-[#18221d] px-3.5 py-2.5 text-sm text-on-surface shadow-lg ${
-            maxLines === 1 ? "line-clamp-1" : "line-clamp-2"
-          }`}
+          //
+          // The width cap SUBTRACTS `--lucy-lane`. Measured at 375px it did not, and the
+          // bubble rendered flush against x=0 with no margin at all: the lane pushes this
+          // whole column ~96px inward, so `100vw - 2.5rem` overshot the space that was
+          // actually left. `overflow-hidden` is explicit rather than relying on line-clamp's
+          // own — the clamp produced its ellipsis but a third line still painted below the
+          // rounded border, so the box was cut through mid-word.
+          className="pointer-events-auto max-w-[min(17rem,calc(100vw-2.5rem-var(--lucy-lane,0px)))] rounded-2xl rounded-br-md border border-primary/25 bg-[#18221d] px-3.5 py-2.5 text-sm text-on-surface shadow-lg"
         >
-          {greeting}
+          {/* The clamp lives on an INNER element, and that element must NOT be given a
+              `display` of its own — two traps here, both found by probing computed style
+              rather than reading the markup:
+                1. `overflow: hidden` clips to the PADDING box, not the content box. Clamping
+                   the padded bubble let the overflowing line paint its first ~10px into that
+                   bottom padding, so the border cut horizontally through "guiding you".
+                2. `line-clamp` works by setting `display: -webkit-box`. Anything that wins on
+                   `display` silently disables it while leaving `-webkit-line-clamp` in the
+                   computed style, so it LOOKS configured and does nothing. A `block` utility
+                   here did exactly that; on the padded div, Chromium blockified `-webkit-box`
+                   to `flow-root` because that div is a flex item. Hence a bare span. */}
+          <span className={maxLines === 1 ? "line-clamp-1" : "line-clamp-2"}>{greeting}</span>
         </div>
       )}
 
