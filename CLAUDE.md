@@ -545,11 +545,34 @@ they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot
 - **File headers:** source files carry the proprietary copyright header — keep it on new files.
 - This is **not a git repo by default** in dev. Don't run git unless asked.
 
+## ⚖️ How much to verify — READ BEFORE RUNNING ANYTHING EXPENSIVE
+**[`docs/ops/testing-policy.md`](docs/ops/testing-policy.md) is BINDING** (owner ruling,
+2026-08-02). One line: **edit fast → verify narrow → freeze wide → merge everything.**
+*Do not run release-grade validation for edit-loop changes.*
+
+The failure it exists to stop: running the full backend suite + the full Playwright matrix +
+a Docker rebuild after **every** commit on a UI or copy change. That is the same signal
+re-derived at 20× the cost, and it makes the machine unusable while it runs. Foundation arcs
+(Journey Authority, Onboarding) earned full validation — small work does not inherit it.
+
+- **L0 edit loop (10–30s):** `tsc --noEmit` / `py_compile` / the ONE affected test file.
+  Never a Docker rebuild, never Playwright, never the full suite.
+- **L1 slice (2–5 min):** the affected test files + `npm run test:e2e:fast`. Choose by blast
+  radius, not by habit — a dashboard change does not run onboarding.
+- **L2 freeze (10–20 min):** full pytest + `npm run test:e2e:full` + rebuild. **Once.**
+- **L3 merge:** everything; CI enforces it anyway.
+
+**Rebuild Docker only** for dependency / migration / Dockerfile / env / build-config changes —
+or when the owner is about to verify visually. For the edit loop run the frontend natively
+(`npm run dev`, hot reload) with only `db`+`redis` in Docker. And a restarted container is
+**not** proof the new code shipped: grep the served bundle (policy doc has the command).
+
 ## Verify a backend change quickly
 ```bash
 cd backend && python -m py_compile app/<file>.py     # fast syntax check (no deps needed)
-docker compose up -d --build backend && docker compose logs --tail=30 backend
-cd backend && uv run pytest -q                        # unit; integration needs the live stack
+cd backend && uv run pytest app/tests/test_<affected>.py -q   # L0: the affected file only
+cd backend && uv run pytest -q                        # L2 ONLY — full suite, at a freeze
+docker compose up -d --build backend && docker compose logs --tail=30 backend   # L2/verify only
 ```
 
 ## Useful project commands & docs

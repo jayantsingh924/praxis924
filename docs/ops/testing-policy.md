@@ -1,0 +1,142 @@
+# Testing Policy — verification effort scales with change scope
+
+**Status:** BINDING (owner ruling, 2026-08-02). Applies to every session in this repo.
+**One line:** **Edit fast → verify narrow → freeze wide → merge everything.**
+
+> **The rule:** *Do not run release-grade validation for edit-loop changes.*
+
+## Why this exists
+
+Foundation arcs (Journey Authority, Onboarding) genuinely earned full validation — they
+changed contracts that everything else reads. The failure was **carrying that habit into
+small work**: running the full backend suite, the full Playwright matrix and a Docker
+rebuild after *every* commit on a UI or copy change.
+
+That is not extra safety. It is the same signal re-derived at 20× the cost, and it makes the
+machine unusable while it runs — the owner observed the system slowing to a crawl during a
+long session. A slow loop also costs quality indirectly: when verification is expensive,
+fewer iterations happen.
+
+**This policy does not reduce what gets verified before merge. It reduces how often the
+expensive verification is repeated on its way there.**
+
+---
+
+## The four levels
+
+### Level 0 — Edit loop · target **10–30s** · after every small change
+
+| Run | Command |
+|---|---|
+| Frontend types | `cd frontend && npx tsc --noEmit` |
+| Backend syntax | `cd backend && python -m py_compile app/<changed>.py` |
+| The affected test file only | `cd backend && uv run pytest app/tests/test_<affected>.py -q` |
+
+**Never at this level:** Docker rebuild · any Playwright · full pytest.
+
+### Level 1 — Slice validation · target **2–5 min** · when a logical slice is complete
+
+Everything from Level 0, plus the tests that **touch what you changed**:
+
+```bash
+cd backend && uv run pytest app/tests/test_<area>*.py -q       # the area, not the suite
+cd frontend && npm run test:e2e:fast                            # journey authority, desktop
+```
+
+Pick scenarios by **blast radius, not by habit**. A Dashboard CTA change runs the dashboard
+tests and the Journey Authority integration. It does **not** run onboarding.
+
+### Level 2 — Feature freeze · target **10–20 min** · ONCE, when the feature is done
+
+```bash
+cd backend && uv run pytest -q                                  # full suite
+cd frontend && npm run test:e2e:full                            # desktop + mobile
+docker compose up -d --build                                    # migrations + smoke
+```
+
+This is what Journey Authority correctly did — **once, at the freeze**, not per commit.
+
+### Level 3 — Merge gate · target **20–30 min** · before merging to `main`
+
+Everything in Level 2, plus the migration-drift check and the version gate. CI enforces
+this independently (`ci.yml` on PRs to `main`), so the local run is for fast feedback, not
+for permission.
+
+---
+
+## The table
+
+| Change | Verification |
+|---|---|
+| Copy / UI / styling | Compile + the one relevant Playwright scenario |
+| Backend logic | Targeted pytest (the affected file) |
+| Cross-module | Slice suite (Level 1) |
+| Contract / schema change | Slice suite **+** migration check |
+| Feature freeze | Full validation (Level 2) |
+| Merge | Everything (Level 3) |
+
+---
+
+## Playwright tiers
+
+The 26 scenarios are not one unit. Tiers are wired as npm scripts so a tier is one command:
+
+| Tier | Script | Contents |
+|---|---|---|
+| Fast | `npm run test:e2e:fast` | `journey-authority`, desktop only |
+| Slice | `npm run test:e2e:slice` | `journey-authority` + `onboarding-regression`, desktop |
+| Full | `npm run test:e2e:full` | every spec, desktop **and** mobile |
+
+Ad-hoc selection stays available and is often the right answer:
+`npx playwright test e2e/lucy-dashboard.spec.ts --project=desktop`.
+
+---
+
+## Docker rebuild — the biggest single cost
+
+A frontend rebuild runs `next build` and takes **~10 minutes** on this machine. Rebuild
+**only** when the image contents actually change:
+
+- backend dependency (`pyproject.toml`) · migration · `Dockerfile` · compose/env · build config
+- **or when the owner is about to verify visually** (see below)
+
+**Do NOT rebuild for:** UI copy, styling, component logic, docs.
+
+### Use native dev for the edit loop
+
+This is what makes "no rebuild" workable rather than merely cheaper. Docker is the source of
+truth for anything shipped, but the edit loop should not pay for it:
+
+```bash
+docker compose up -d db redis          # keep these two
+docker compose stop frontend           # free port 3000
+cd frontend && npm run dev             # hot reload, no rebuild
+```
+
+Rebuild the image at the **slice boundary**, when the owner wants to verify at
+`127.0.0.1:3000`. That reconciles this policy with the owner's standing preference to verify
+through Docker — the preference is about *what he looks at*, not about how many times the
+image is rebuilt on the way there. See `CLAUDE.md` for the native-dev port-shadowing trap.
+
+### Verify the rebuild actually took
+
+A container restarting is **not** proof the new code shipped. On 2026-08-02 a rebuild failed
+silently (output was redirected to `/dev/null`, `&&` short-circuited) and a second failed on
+a container-name conflict — in both cases the container restarted and the image timestamp
+looked fresh while serving **stale code**. Confirm the change reached the bundle:
+
+```bash
+docker compose exec -T frontend sh -c \
+  'grep -rlo "<a string from your change>" .next/static/chunks | head -3'
+```
+
+---
+
+## What this policy does NOT relax
+
+- **Anything visual still needs a real viewport.** `next build` type-checks; it says nothing
+  about layout. Measure at 375px and desktop, or drive the app.
+- **Reasoning is not verification for browser behaviour.** Hydration, layout, clipping and
+  clamping bugs are found by probing computed style in a running browser, never by reading
+  JSX. Worked example with the three defects it caught: `docs/project-plan.md` §6.5.
+- **Full validation before merge is unchanged.** CI runs it regardless.
