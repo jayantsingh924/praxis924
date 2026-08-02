@@ -140,7 +140,28 @@ to your goal, track, and timeline"*) is delivered by
 
 ---
 
-## 5. Rulings needed before Phase 2
+## 5. Rulings — ALL DECIDED (owner, 2026-08-02)
+
+| # | Ruling | Consequence to carry into Phase 2 |
+|---|---|---|
+| **R1** | **Skip → Dashboard.** And the word changes: *"Skip the intro"* → **"Explore first"** / **"Go to Dashboard"**. | "Skip" implies skipping the whole onboarding by convention, so the label must stop borrowing that meaning for a smaller action. This makes F7's half-done state **supported**, not an error. |
+| **R2** | **Per-step save: YES.** Onboarding is a **draft profile**, not a form. | *"If a learner selects a Goal and closes the tab, that was their decision. It should not be lost."* Half a profile becomes a real, first-class state the rest of the product must tolerate. |
+| **R3** | **Never celebrate unverified work.** | Allowed: *"Setting things up…"*, *"We couldn't finish your roadmap yet."* Not allowed: *"You're all set"* when no roadmap exists. Same law as C8 and the Journey Authority's `certainty: assumed`. |
+| **R4** | **Profile edits goal, track, experience, weekly commitment.** | *"These are onboarding answers, not secrets."* The learner may change them at any time; redoing onboarding stops being the only route. |
+| **R5** | **Ask weekly commitment, not weeks.** e.g. 2 / 5 / 10 hrs per week — the roadmap **derives** the timeline. | *"A learner does not estimate weeks."* Removes the silent default-of-4 and replaces a number nobody chose with one they did. |
+
+### The owner's framing, carried into Phase 2 as its premise
+
+> **Onboarding is a conversation with state, not a wizard.**
+>
+> | Conversation | Transaction |
+> |---|---|
+> | remembers · resumes · drafts · edits | submit · done |
+
+This is the single sentence Phase 2 has to satisfy. Cause A is not one of four findings —
+it is the root, and R2 is its direct answer.
+
+### Original wording of the open questions (before the rulings)
 
 These are product decisions. None can be derived from the code.
 
