@@ -920,6 +920,90 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
 
 ---
 
+### 6.5 Mentor Presence Entry Point — arc OPEN · Last reconciled: 2026-08-02
+
+Lucy stops being a floating chat button and becomes the product's resident mentor presence.
+Tracked as its own row at owner request (2026-08-02) — it is **identity, not UI polish**: this
+is the milestone that answers "when did Lucy become the primary entry point to Praxis?"
+
+Ratified in [`product/lucy-screen-rules.md` §5](product/lucy-screen-rules.md), which withdraws
+the 2026-08-01 face ruling's launcher carve-out. The amendment is **conditional**: the earned
+greeting and its day latch are what keep §3.2 ("never a floating support widget") satisfied. If
+they are descoped, the amendment lapses and the launcher owes a return to `MessageSquare` — a
+face without a voice is the support-bot avatar the original ruling named.
+
+- [x] **Her face on the entry point** — `LucyFace` replaces the neutral `MessageSquare`; dark
+      disc rather than a solid-primary FAB plate, so the photographic art is not fought by the
+      fill. *(Risk: Low)*
+- [x] **Earned, contextual greeting** — sourced from `greeting_seed` on `GET /mentor/presence`,
+      Journey-Authority-derived. The entry point never composes a next-action claim of its own.
+      Copy length is capped by the presence map's `maxLines` for the resolved state, not by a
+      number chosen at the call site. *(Risk: Low)*
+- [x] **Greeting is a moment, not furniture** — per-LOCAL-day latch (`lib/lucy-greeting-latch.ts`)
+      with one event-driven reappearance when `lead === "celebration"` (backend raises it only on
+      a milestone continuity note). Auto-dismiss at 6s. Fails OPEN when localStorage is
+      unavailable. *(Risk: Medium — see the untested-logic note below)*
+- [x] **Expression resolved, never chosen** — `mentorStateForLead()` added to
+      `lib/lucy-presence-map.ts` so the delivery vocabulary (`lead`) and the mentor-state
+      vocabulary meet in the map rather than in a component. Unknown leads fall to `idle`
+      (`maxLines: 0`) — present and silent, never a guessed tone. *(Risk: Low)*
+- [x] **Ambient signal locked** — the amber dot stays "Lucy has something meaningful for you"
+      (today's focus), never an unread count and never a pulse. Already shipped; §5 fixes it.
+- [x] **Calm-presence tuning pass** (owner, 2026-08-02, after seeing it live) — face 36→32px
+      (`LucyFace size="lg"`, the named avatar role rather than a magic number), disc 56/64→48/56,
+      glow alpha .4→.25 (~38% down), ambient dot 14→12px, and +8px clearance over the mobile
+      nav. Owner's standard for this component, worth quoting because it settles future
+      arguments: **"Calm mentor, not attention-seeking chatbot."** *(Risk: Low)*
+- [x] **Instrumented responsive pass at 375 × 812 and 1440 × 900** (Playwright, headless
+      Chromium, real login, measured geometry + computed style — not reasoning about markup).
+      Found and fixed three defects that reading the JSX would not have caught:
+      1. the bubble rendered flush at `left: 0` on mobile — the width cap did not subtract
+         `--lucy-lane`, which pushes the whole column ~96px inward;
+      2. text was cut horizontally mid-word — `overflow: hidden` clips to the **padding** box,
+         so the overflowing line painted its first ~10px into the bubble's own bottom padding;
+      3. after moving the clamp to an inner element, `line-clamp` silently stopped working.
+         It functions by setting `display: -webkit-box`, so **anything that wins on `display`
+         disables it while `-webkit-line-clamp` stays in the computed style** — it reads as
+         configured and does nothing. A `block` utility did it on the span; on the padded div
+         Chromium blockified `-webkit-box` to `flow-root` because that div is a flex item.
+      *(Risk: Low — all three fixed and re-verified against the running container.)*
+- [ ] **Owner walkthrough at 375px and desktop** — an instrumented pass is not the owner's
+      pass; taste and hierarchy still need eyes.
+- [x] **RESOLVED — two Lucys on one screen.** Owner chose (a) on 2026-08-02: the corner body
+      register is retired, and the entry point is the single corner presence. `lucy-shell.tsx`
+      no longer renders `<LucyBody/>`; `lucy-body.tsx` is **kept, not deleted** — it is the only
+      thing that can carry expression at size, so it is what comes back if full presence is ever
+      wanted again. Consequence handled in the same change: `--lucy-lane` was reserved for the
+      *body* with the button parked beside it (hence `right: 112px`), so the lane was resized
+      96→80px to reserve the *button*, and the button moved to the true corner (`right: 1rem`).
+      SP-5 is unchanged — she still gets reserved space rather than floating over the work; only
+      the lane's occupant changed. Verified: exactly two Lucy images remain on `/learn` (the
+      compact card and the entry point), enumerated from the live DOM.
+- [x] **RESOLVED as a side effect — the warming-up greeting now fits its cap.** With the column
+      at the true corner the bubble gets its full 272px instead of 239px, and the seed lands in
+      two complete lines with no ellipsis at 375px. Note this is resolved **for this copy, not
+      structurally**: a longer seed would still truncate, and `maxLines` remains a cap on what
+      Lucy may say rather than a licence to cut her off.
+- [ ] **⚠️ The day latch has no automated test.** `frontend/` has **no unit-test framework** —
+      only Playwright e2e — so day rollover, the celebration re-fire, the per-user key and the
+      fail-open path are all verified by reading only. This is the highest-risk item in the row:
+      the latch is the amendment's load-bearing condition, and a latch that silently never
+      fires turns Lucy mute (widget) while one that never latches turns her into furniture
+      (nag). Decide between standing up vitest and covering it in e2e. *(Risk: Medium)*
+
+**Not taken, deliberately:** top-right placement (the compact mock's position) — it trades a
+solved collision set (mobile nav, dock composer, the `--lucy-lane` reservation) for an unsolved
+one (notification bell, messages badge). **Closed, not merely blocked — per-expression faces on
+the entry point are NOT WANTED** (owner, 2026-08-02: *"ab yellow dot aur glow hi kaafi hain. Face
+ko aur flashy mat banana."*). The route was already obstructed, and the owner has now ruled the
+destination undesirable, so this is settled rather than deferred:
+`LucyExpression` falls back to the same static face at ≤32px and renders a tall portrait above
+it, and per `scripts/make-lucy-face.mjs` the eleven expressions do not share a framing, so this
+needs eleven measured crop boxes. The mentor state reaches the learner through the greeting
+instead.
+
+---
+
 ## 7. Future (Phase 2 / Phase 3 — not scheduled)
 
 Not built yet; do **not** start these before beta. Full tables in [`project-status.md` §8](project-status.md).

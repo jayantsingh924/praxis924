@@ -26,7 +26,7 @@ import { useEffect } from "react"
 import { usePathname } from "next/navigation"
 
 import { useUIStore } from "../store/use-ui-store"
-import { LucyBody } from "./lucy-body"
+// `./lucy-body` is intentionally no longer imported — see the note at the render site.
 import { LucySurfaceBinding } from "./lucy-surface-binding"
 import { LucyInspector } from "./lucy-inspector"
 
@@ -99,8 +99,17 @@ const SIDEBAR_COLLAPSED_PX = 80
  */
 const HOSTED_SURFACES = ["/dashboard", "/onboarding"]
 
-/** Width of Lucy's reserved lane on desktop, and the strip she gets on phones. */
-const LANE_PX = 96
+/**
+ * Width of Lucy's reserved lane on desktop, and the strip she gets on phones.
+ *
+ * The lane's OCCUPANT changed on 2026-08-02 (owner: remove the second Lucy), so its size
+ * did too. It used to reserve room for the corner body — 96px of figure — with the floating
+ * entry point parked BESIDE it, which is why the button sat 112px in from the right edge.
+ * With the body gone the lane reserves the entry point itself: a 56px disc plus its 16px
+ * margin. The lane still exists because SP-5 has not changed — she gets space, she does not
+ * float over the work — only what stands in it has.
+ */
+const LANE_PX = 80
 const LANE_BOTTOM_PX = 76
 
 export function LucyShell() {
@@ -148,8 +157,16 @@ export function LucyShell() {
 
   return (
     <div style={{ ["--lucy-left" as string]: `${left}px` }}>
-      {/* Hosted screens render her at full size in the page itself, so no corner body. */}
-      {!hosts && <LucyBody />}
+      {/* NO CORNER BODY (owner, 2026-08-02). Once the entry point took her face, the body
+          register made her appear TWICE on every companion surface — the §3.1 violation the
+          reserved lane had been quietly accommodating rather than preventing. The entry point
+          is now the single corner presence.
+
+          `lucy-body.tsx` is deliberately NOT deleted: its posture, breathing and gaze work is
+          the only thing that can carry expression at size, and the entry point provably cannot
+          (LucyExpression falls back to the static face at ≤32px, and per make-lucy-face.mjs the
+          eleven poses do not share a framing). If she is ever wanted at full presence on a
+          surface, that is the component to bring back — not a new one. */}
       <LucySurfaceBinding />
       <LucyInspector />
     </div>

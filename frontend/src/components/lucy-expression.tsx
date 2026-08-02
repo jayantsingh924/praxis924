@@ -94,17 +94,47 @@ export function LucyExpression({
   }
 
   // The pack is portrait; height is the meaningful dimension, width follows the art.
-  // `width` is required by next/image, so it is derived from the pack's ~0.66 ratio and
-  // then overridden in CSS to keep the real aspect.
+  // `width` is required by next/image, so it is derived from the pose's REAL ratio.
   return (
     <Image
       src={`/lucy/${expression}.webp`}
       alt="Lucy"
       height={px}
-      width={Math.round(px * 0.7)}
+      width={Math.round(px * LUCY_RATIOS[expression])}
       priority={priority}
       className={className}
       style={{ height: px, width: "auto" }}
     />
   )
+}
+
+/**
+ * True width ÷ height of each pose, measured off the shipped webps — NOT estimated.
+ *
+ * This replaced a single hardcoded `0.7`, which was wrong for eight of the eleven poses:
+ * the pack actually spans 0.623 (curious) to 0.793 (teaching), because the poses differ —
+ * welcome and celebration raise her paws, teaching turns her body. The same fact is why
+ * `scripts/make-lucy-face.mjs` refuses to CSS-crop the pack at render time.
+ *
+ * It was not a cosmetic mismatch. `width`/`height` on next/image is what the browser
+ * reserves BEFORE the art loads, so a wrong ratio books the wrong box and the layout
+ * shifts when the real image arrives — `teaching` was reserved 13% too narrow. Chrome
+ * surfaces it as "Image with src … has either width or height modified, but not the
+ * other", which is easy to dismiss as noise; it is a CLS warning.
+ *
+ * Regenerate after any redraw of the pack:
+ *   node -e "const s=require('sharp'),f=require('fs');(async()=>{for(const n of f.readdirSync('public/lucy').filter(x=>x.endsWith('.webp')&&x!=='face.webp').sort()){const m=await s('public/lucy/'+n).metadata();console.log(n,(m.width/m.height).toFixed(3))}})()"
+ */
+const LUCY_RATIOS: Record<LucyExpressionName, number> = {
+  neutral: 0.636,
+  welcome: 0.634,
+  teaching: 0.793,
+  thinking: 0.678,
+  listening: 0.736,
+  encouraging: 0.676,
+  celebration: 0.768,
+  concern: 0.646,
+  curious: 0.623,
+  focus: 0.725,
+  success: 0.661,
 }
