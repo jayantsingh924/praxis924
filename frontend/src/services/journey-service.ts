@@ -73,8 +73,12 @@ export function isPrimary(action: NextAction | null | undefined, control: Journe
  *
  * It is a test seam, not a feature: it renders no pixels and changes no behaviour.
  */
-export function mark(on: boolean): Record<string, string> {
-  return on ? { "data-journey-primary": "" } : {}
+export function mark(on: boolean, act?: JourneyAct): Record<string, string> {
+  if (!on) return {}
+  // The act NAME rides along (slice 3): a freshness test has to compare what the screen
+  // is showing against what the Authority said, and comparing CTA strings would couple
+  // the proof to copy — the Voice Guide could change the words without changing the act.
+  return act ? { "data-journey-primary": "", "data-journey-act": act } : { "data-journey-primary": "" }
 }
 
 /**
