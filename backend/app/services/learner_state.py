@@ -12,6 +12,7 @@
 # learner's actual Position ancestry.
 
 from datetime import date, datetime, timezone
+from uuid import UUID
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
 from app.models.progress import LessonProgress, ReviewSchedule
 from app.models.activity import LessonTimeSpent
+from app.models.user import User as _User
 
 # ---- versioned server constants (ADR 0021: a client computing XP is a defect) ----
 LSM_VERSION = 1
@@ -72,10 +74,34 @@ def _latest_activity_lesson(db, user_id):
     opened = (db.query(LessonTimeSpent)
               .filter(LessonTimeSpent.user_id == user_id)
               .order_by(LessonTimeSpent.last_heartbeat_at.desc()).first())
+    # Opening a lesson creates a LessonProgress row (`record_open`) BEFORE the first
+    # heartbeat lands — heartbeats are timer-driven, so a learner who opens a lesson and
+    # leaves quickly has a ladder row and no LessonTimeSpent at all. Counting only
+    # heartbeats made that learner look inactive.
+    #
+    # This was harmless while "no activity" meant "no position": the answer was blank
+    # either way. Journey Authority 2.0.1 makes it harmful — the track bootstrap would
+    # confidently send them to the FIRST lesson of the track instead of the one they
+    # actually opened. Confidently wrong is worse than blank, so the detector has to see
+    # what the ladder already recorded.
+    # ONLY un-completed rows. Every LessonProgress row has `created_at`, including one
+    # written by a completion — so an unfiltered query made a completed lesson register as
+    # an "open" whose row-creation time outranked its own completion time, and a caught-up
+    # learner was walked back into a lesson they had finished. A completed row's meaningful
+    # timestamp is `completed_at`, and the branch below already owns it.
+    touched = (db.query(LessonProgress)
+               .filter(LessonProgress.user_id == user_id,
+                       LessonProgress.completed_at.is_(None))
+               .order_by(LessonProgress.created_at.desc()).first())
     completed = (db.query(LessonProgress)
                  .filter(LessonProgress.user_id == user_id, LessonProgress.completed_at.isnot(None))
                  .order_by(LessonProgress.completed_at.desc()).first())
     t_open = opened.last_heartbeat_at if opened else None
+    if touched is not None and touched.created_at is not None:
+        # Whichever signal is more recent — a heartbeat on an old lesson must not outrank
+        # a fresh open of a new one, and vice versa.
+        if t_open is None or touched.created_at > t_open:
+            t_open, opened = touched.created_at, touched
     t_done = completed.completed_at if completed else None
     lesson_id = None
     if t_open and (not t_done or t_open >= t_done):
@@ -85,13 +111,18 @@ def _latest_activity_lesson(db, user_id):
     lesson = (db.query(ContentItem).filter(ContentItem.id == lesson_id,
                                            ContentItem.deleted_at.is_(None)).first()
               if lesson_id else None)
-    return lesson, t_open, t_done
+    # The opened lesson id is returned rather than recomputed by the caller: it used to
+    # re-query LessonTimeSpent on its own, so the moment this function learned about a
+    # second open signal the two disagreed — and the caller crashed on the row it
+    # assumed must exist. One definition of `opened`, one place.
+    return lesson, t_open, t_done, (opened.lesson_id if opened else None)
 
 
 def _paths_in_leaf(db, leaf_id):
     return (db.query(Framework)
             .filter(Framework.domain_id == leaf_id, Framework.deleted_at.is_(None))
             .order_by(Framework.order_index).all())
+
 
 
 def _pct(done: int, total: int) -> int:
@@ -101,16 +132,112 @@ def _pct(done: int, total: int) -> int:
 # ---- the state components (each a pure function) ----
 
 def resume(db: Session, user_id) -> dict:
-    """The CANONICAL Resume object (frozen shape, ADR 0021): every surface consumes THIS."""
-    last, t_open, t_done = _latest_activity_lesson(db, user_id)
+    """The CANONICAL Resume object (frozen shape, ADR 0021) plus the Journey Authority's
+    GLOBAL act (contract 2026-08-02, D7).
+
+    The act is attached HERE rather than at the endpoint so that every carrier of the
+    resume object gets it — `/learner/resume`, `/learner/state`, and the recommendation
+    builder all read the same dict, and a second attachment point is how two surfaces
+    start disagreeing again.
+
+    `resume_reason` is now LEGACY (Amendment A1). It stays because the payload is frozen
+    additive-only, but no new surface may read it: `next_action.reason_code` is the single
+    reason vocabulary. Delete it in the window after the consumption slice lands.
+    """
+    out = _resume_core(db, user_id)
+    out["next_action"] = _global_action(db, user_id, out)
+
+    # Keep the object internally consistent. `_resume_core` can leave `current_lesson`
+    # empty for a learner the ladder still owes a rung (it reads the legacy `completed`
+    # bit, which is set at the QUIZ gate), and the act then names a lesson the payload
+    # says they are not on. Every surface that renders from `current_lesson` — the
+    # dashboard's Continue card among them — would show nothing while the journey had a
+    # clear next step. The act is the authority on WHERE, so the object follows it.
+    #
+    # `resume_reason` is deliberately NOT patched to match: it is legacy with no readers
+    # left (A1) and is deleted after the consumption slice. Teaching a field we are
+    # removing to agree with a field we are keeping is work that ages badly.
+    if out.get("current_lesson") is None and out["next_action"].get("lesson_id"):
+        lesson = db.query(ContentItem).filter(
+            ContentItem.id == UUID(out["next_action"]["lesson_id"]),
+            ContentItem.deleted_at.is_(None),
+        ).first()
+        if lesson:
+            out["current_lesson"] = ancestry(db, lesson)
+    return out
+
+
+def _global_action(db: Session, user_id, resume_obj: dict) -> dict:
+    """Compose Resume + the current lesson's ladder into ONE act.
+
+    The Authority itself is pure and touches no database (its D1); the DB work — deriving
+    the current lesson's rung and resolving whether a review has fallen due — is the
+    caller's job, which is what keeps the composer deterministic over its inputs.
+    """
+    from app.services import journey_authority as ja
+    from app.services import lesson_state_service
+
+    # The id lives at current_lesson.lesson.id (see ancestry()) — reading it from the top
+    # level returned None for every real payload and silently disabled the ladder half of
+    # the composition, which is the entire point of this function.
+    def _lid(node) -> str | None:
+        return ((node or {}).get("lesson") or {}).get("id")
+
+    # Resume declares a lesson "done" from the LEGACY `completed` bit, which is set the
+    # moment the quiz gate is earned — while the ladder may still have `continue_practice`
+    # pending. So a learner mid-ladder can fall out of `current_lesson` entirely and be
+    # told "all caught up" with practice still owed. That is the audit's two-models bug in
+    # a new place, and composing properly (D1) is the fix: when Resume has moved on, still
+    # consult the ladder of the lesson they last touched. If it is genuinely mastered,
+    # `for_journey` falls through to Resume's own answer, so a finished learner still gets
+    # `all_caught_up`.
+    # ─────────────── LEGACY COMPATIBILITY BRIDGE — not permanent ───────────────
+    # OWNER RULING 2026-08-02: a lesson completed under the OLD rules stays `caught_up`.
+    # The practice rung did not exist when they finished it, so telling them today that
+    # "actually, your practice is pending" retroactively reinterprets a non-event — which
+    # both locked principles forbid (guided default, never forced rewind; a non-event is
+    # never punished later). It would cost credibility to enforce a rule after the fact.
+    #
+    # The bridge is exactly this: fall back to `last_opened`, NEVER `last_completed`.
+    #   · continuing the lesson you were actually reading  → help
+    #   · dragging you back to one you finished months ago → nagging
+    # A legacy learner (completed bit, no acts behind it) therefore has no `last_opened`
+    # to fall back to and keeps reading as caught up — which is what
+    # `test_caught_up_learner_stays_track_scoped` holds.
+    #
+    # REMOVAL CONDITION (this is a bridge, not a design): once historical completions
+    # carry real ladder evidence — a backfill of `reading_finished_at` and attempts, or a
+    # decision that pre-ladder completions are simply mastered — this fallback should be
+    # deleted and `current_lesson` trusted directly. Until then, a learner is only pulled
+    # back to a lesson they demonstrably had open.
+    cur = _lid(resume_obj.get("current_lesson")) or _lid(resume_obj.get("last_opened"))
+    # ancestry() serialises the id as a STRING (it crosses a JSON boundary); the
+    # derivation queries a UUID column and SQLAlchemy will not coerce it.
+    state = lesson_state_service.derive(db, user_id, UUID(cur)) if cur else None
+
+    # OQ-2 lives in the Authority, not in this query: we only report WHETHER a review is
+    # due. That the in-progress lesson wins — and that the choice was contested — is the
+    # Authority's ruling to apply, and it surfaces as `certainty: competing`.
+    review_due = db.query(ReviewSchedule.id).filter(
+        ReviewSchedule.user_id == user_id,
+        ReviewSchedule.next_review_date <= date.today(),
+    ).first() is not None
+
+    a = ja.for_journey(resume_obj, state, review_due)
+    return {"act": a.act, "lesson_id": a.lesson_id,
+            "reason_code": a.reason_code, "certainty": a.certainty}
+
+
+def _resume_core(db: Session, user_id) -> dict:
+    """The lesson-granularity resolution (unchanged). Split out so `resume()` has ONE
+    place to attach the act — this function has six early returns, and decorating each
+    of them is how one of them eventually gets missed."""
+    last, t_open, t_done, opened_id = _latest_activity_lesson(db, user_id)
     completed = _completed_ids(db, user_id)
     out = {"last_opened": None, "last_completed": None, "current_lesson": None,
            "last_activity": None, "resume_reason": "track_start"}
-    if t_open:
-        opened = db.query(LessonTimeSpent).filter(
-            LessonTimeSpent.user_id == user_id).order_by(
-            LessonTimeSpent.last_heartbeat_at.desc()).first()
-        ol = db.query(ContentItem).filter(ContentItem.id == opened.lesson_id).first()
+    if t_open and opened_id:
+        ol = db.query(ContentItem).filter(ContentItem.id == opened_id).first()
         if ol:
             out["last_opened"] = ancestry(db, ol)
     if t_done:
@@ -123,7 +250,29 @@ def resume(db: Session, user_id) -> dict:
     times = [t for t in (t_open, t_done) if t]
     out["last_activity"] = max(times).isoformat() if times else None
     if not last:
-        return out  # brand new learner: track_start
+        # ── Journey Authority 2.0.1 — CONTRACT CORRECTION (owner, 2026-08-02) ──────
+        # The freeze held one assumption that runtime disproved: *activity alone fully
+        # determines the learner's position*. It is false for every newly onboarded
+        # learner. Someone who answered every onboarding question and chose Python but
+        # has not opened a lesson had NO activity, so Resume said `track_start` and the
+        # dashboard invited them to choose a track they had just chosen.
+        #
+        # The fix is here and only here. Resume's job is to represent the learner's
+        # current position, and position is not made of activity alone — durable stated
+        # intent is part of it. The Authority's vocabulary was already sufficient
+        # (`read_lesson` on an unread lesson); its INPUT was incomplete.
+        #
+        # PRIORITY IS STRICT — activity always wins; the track is only a bootstrap:
+        #     activity → else chosen track → else no track
+        # This branch is unreachable once the learner has opened anything, so it can
+        # never override real evidence with a stated preference.
+        track = db.query(_User.learning_track).filter(_User.id == user_id).scalar()
+        first = _first_published_in_technology(db, track) if track else None
+        if first is not None:
+            out["current_lesson"] = ancestry(db, first)
+        return out  # resume_reason stays `track_start`: it IS the start of their track,
+                    # and the act is derived from the lesson's ladder, not from this
+                    # legacy key. No new act, no new reason code, no amendment.
     # current lesson: the touched lesson if incomplete, else next incomplete in its path,
     # else the next path in the same leaf (unlock rule), else review queue.
     if last.id not in completed:
@@ -162,8 +311,13 @@ def resume(db: Session, user_id) -> dict:
 
 def _first_published_in_technology(db, tech_slug) -> ContentItem | None:
     """The first published lesson under a technology in canonical order (top domains by
-    order_index → paths → lessons, recursing into sub-domains). Used only as a SCOPE anchor
-    for a learner who has a track but no activity yet — never as a navigation position."""
+    order_index → paths → lessons, recursing into sub-domains).
+
+    TWO callers, deliberately the same walk: the progress SCOPE anchor, and — since Journey
+    Authority 2.0.1 — the bootstrap POSITION for a learner who has a track but no activity.
+    An earlier version of this docstring forbade the second use. That prohibition was wrong,
+    and keeping the two answers in one function is the point: a learner whose progress is
+    scoped to one lesson must not be sent to a different one."""
     tech = db.query(Technology).filter(Technology.slug == tech_slug,
                                        Technology.deleted_at.is_(None)).first()
     if tech is None:

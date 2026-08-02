@@ -39,7 +39,8 @@ import { contentService } from "../../../services/content-service"
 import { progressService, Achievement } from "../../../services/progress-service"
 import { learnerService, LearnerState } from "../../../services/learner-service"
 import { mentorService } from "../../../services/mentor-service"
-import { continueBecause, LESSON_STATE_LABELS, RESUME, resumeWhere } from "../../../lib/lucy-voice"
+import { continueBecause, JOURNEY_ACTS, LESSON_STATE_LABELS, RESUME, resumeWhere } from "../../../lib/lucy-voice"
+import { isInLesson, mark, DASHBOARD_CARD } from "../../../services/journey-service"
 import { socialService, LeaderboardEntry } from "../../../services/social-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
@@ -202,7 +203,7 @@ export default function DashboardPage() {
   const [resumeWhereLine, setResumeWhereLine] = useState("")
   useEffect(() => {
     const cur = lstate?.resume.current_lesson
-    if (!cur || lstate.resume.resume_reason === "all_caught_up") {
+    if (!cur || lstate.resume.next_action.act === "all_caught_up") {
       setBecause("")
       setResumeState("")
       setResumeWhereLine("")
@@ -217,7 +218,7 @@ export default function DashboardPage() {
     ])
       .then(([ctx, st]) => {
         if (cancelled) return
-        setBecause(continueBecause(lstate.resume.resume_reason, ctx.skills))
+        setBecause(continueBecause(lstate.resume.next_action.reason_code, ctx.skills))
         setResumeState(st?.state || ctx.lesson_state || "")
         setResumeWhereLine(st ? resumeWhere(st.state, st.facts) : "")
       })
@@ -274,7 +275,7 @@ export default function DashboardPage() {
               The server decides where the learner resumes; this card only paints it. Two shapes:
               a lesson to continue, OR the terminal all_caught_up state (no lesson, but it must
               still be acknowledged — the learner who finished everything gets a card, not silence). */}
-          {lstate.resume.resume_reason === "all_caught_up" ? (
+          {DASHBOARD_CARD[lstate.resume.next_action.act] === "caught_up" ? (
             <section
               className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
               style={{ animationDelay: "90ms" }}
@@ -302,19 +303,45 @@ export default function DashboardPage() {
                 </Link>
               </div>
             </section>
+          ) : DASHBOARD_CARD[lstate.resume.next_action.act] === "start_track" ? (
+            /* The learner has not chosen a track yet — a SUPPORTED state since the
+               onboarding rulings (R1/R2), not an error. It used to fall through to `null`,
+               so the one screen that is supposed to say what matters today said nothing at
+               all. The Journey Authority was right; the dashboard simply had no rendering
+               for an act it could receive. */
+            <section
+              className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
+              style={{ animationDelay: "90ms" }}
+            >
+              <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5">
+                {JOURNEY_ACTS[lstate.resume.next_action.act]?.kicker}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-bold text-on-surface text-title-md">
+                  {DASHBOARD_ZERO.startTrackTitle}
+                </h3>
+                <Link
+                  href="/onboarding"
+                  {...mark(true, lstate.resume.next_action.act)}
+                  className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors shrink-0"
+                >
+                  {JOURNEY_ACTS[lstate.resume.next_action.act]?.cta}
+                </Link>
+              </div>
+              <p className="mt-2 text-sm text-on-surface-variant">{DASHBOARD_ZERO.startTrackWhy}</p>
+            </section>
           ) : lstate.resume.current_lesson ? (
             <section
               className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
               style={{ animationDelay: "90ms" }}
             >
               <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5 flex items-center gap-2 flex-wrap">
-                <span>
-                  {lstate.resume.resume_reason === "continue_lesson" ? "Continue where you left off"
-                    : lstate.resume.resume_reason === "next_in_path" ? "Up next in your path"
-                    : lstate.resume.resume_reason === "next_path" ? "Start your next path"
-                    : lstate.resume.resume_reason === "review_due" ? "Review is due"
-                    : "Start your track"}
-                </span>
+                {/* The Journey Authority names the act; this renders it. The five-way
+                    `resume_reason` ternary that used to live here is DELETED, not
+                    fallback'd — it is what told a learner who had finished reading to
+                    "Continue where you left off", because `continue_lesson` was the
+                    finest word Resume had. */}
+                <span>{JOURNEY_ACTS[lstate.resume.next_action.act]?.kicker}</span>
                 {/* The canonical state, rendered verbatim (never calculated here). */}
                 {resumeState && LESSON_STATE_LABELS[resumeState] && (
                   <span className="normal-case tracking-normal text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary/90">
@@ -333,11 +360,15 @@ export default function DashboardPage() {
                 <h3 className="font-bold text-on-surface text-title-md truncate">
                   {lstate.resume.current_lesson.lesson.name}
                 </h3>
+                {/* The act decides the words AND the destination. `next_action.lesson_id`
+                    is where the act happens, which is not always the lesson on this card:
+                    a `next_lesson` act points at the one after it. */}
                 <Link
-                  href={`/learn/lessons/${lstate.resume.current_lesson.lesson.id}`}
+                  href={`/learn/lessons/${lstate.resume.next_action.lesson_id ?? lstate.resume.current_lesson.lesson.id}`}
+                  {...mark(true, lstate.resume.next_action.act)}
                   className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors shrink-0"
                 >
-                  {RESUME.cta}
+                  {JOURNEY_ACTS[lstate.resume.next_action.act]?.cta ?? RESUME.cta}
                 </Link>
               </div>
               {/* Step 2E — the card answers three questions, in order (owner ruling):
@@ -352,7 +383,7 @@ export default function DashboardPage() {
                   gave two sentences that both said "partway through". The because
                   line survives for every other reason, where it answers a genuinely
                   different question (why THIS lesson at all). */}
-              {because && !(resumeWhereLine && lstate.resume.resume_reason === "continue_lesson") && (
+              {because && !(resumeWhereLine && isInLesson(lstate.resume.next_action)) && (
                 <p className="mt-1 text-xs text-on-surface-variant/80">{because}</p>
               )}
             </section>

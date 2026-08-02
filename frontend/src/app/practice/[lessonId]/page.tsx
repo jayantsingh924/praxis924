@@ -23,7 +23,7 @@ import { Citation, ContentSummary, extractError } from "../../../services/admin-
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
 import { useLessonContext } from "../../../components/lucy-lesson-frame"
-import { verdictWhy, verdictNext, QUIZ_REVIEW, LESSON_STATE_LABELS, FINISH } from "../../../lib/lucy-voice"
+import { verdictWhy, verdictNext, QUIZ_REVIEW, LESSON_STATE_LABELS, FINISH, JOURNEY_ACTS } from "../../../lib/lucy-voice"
 import { FinishLayer } from "../../../components/finish-layer"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
@@ -157,6 +157,34 @@ export default function PracticePage() {
   // every write, or the crossing check silently compares against a stale value.
   const finishSeenRef = useRef(false)
   const lessonStateRef = useRef<LessonState | null>(null)
+
+  /**
+   * The finish moment's ONE next step, named by the Journey Authority.
+   *
+   * What was here before: `challenge ? … : nextChapter ? … : back to lesson`. A local
+   * ternary with no branch for review and none for practice — so the beat that should
+   * have carried the learner into the review walk offered "Back to Lesson / Next Lesson"
+   * instead, which is exactly the confusion the walkthrough reported. It is deleted, not
+   * kept as a fallback: a fallback would quietly reassert itself the first time the act
+   * arrived a tick late.
+   *
+   * The act's `lesson_id` is where the act happens — for `next_lesson` that is the lesson
+   * AFTER this one, which this screen has no business working out for itself.
+   */
+  const finishNext = useMemo(() => {
+    const a = lessonState?.next_action
+    const label = (a && JOURNEY_ACTS[a.act]?.cta) || FINISH.ctaLesson
+    if (!a) return { label, onGo: () => router.push(`/learn/lessons/${lessonId}`) }
+    if (a.act === "continue_practice" || a.act === "review_answers") {
+      // Already in the workspace: the act is here, so close the layer rather than navigate.
+      return { label, onGo: () => setFinishOpen(false) }
+    }
+    return {
+      label,
+      onGo: () => router.push(`/learn/lessons/${a.lesson_id ?? lessonId}`),
+    }
+  }, [lessonState, lessonId, router])
+
   const applyLessonState = (s: LessonState) => {
     lessonStateRef.current = s
     setLessonState(s)
@@ -1056,13 +1084,7 @@ export default function PracticePage() {
           onReviewComplete={() =>
             progressService.quizReviewComplete(lessonId).then(applyLessonState).catch(() => {})
           }
-          next={
-            lucyCtx?.challenge
-              ? { label: FINISH.ctaChallenge, onGo: () => { setFinishOpen(false); setTab("challenge") } }
-              : nextChapter
-                ? { label: FINISH.ctaNextLesson, onGo: () => router.push(`/learn/lessons/${nextChapter.id}`) }
-                : { label: FINISH.ctaLesson, onGo: () => router.push(`/learn/lessons/${lessonId}`) }
-          }
+          next={finishNext}
         />
       )}
     </div>

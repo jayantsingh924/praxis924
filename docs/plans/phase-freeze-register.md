@@ -60,6 +60,170 @@ work**, not amendments.
   It is removed when each aggregate is individually migrated — that removal is
   ordinary future work, not a Step-1 reopen.
 
+## 🧊 Journey Authority — Slice 2 FROZEN 2026-08-02 (owner)
+
+Verified at build `3c8daa0` (later commits are comments and tests only; no runtime change).
+
+**Frozen on the acceptance criteria, NOT on a test count.** 847 green backend tests were
+never the argument:
+
+- Desktop acceptance **6/6**, mobile acceptance **6/6** — every rung of one full loop.
+- The target behaviour is proved at RUNTIME, not asserted in a docstring: at each rung
+  exactly one control carried `[data-journey-primary]`, and it was the act the Authority
+  named. Scenario 1 also pins the negative — Next Lesson present and NOT primary while
+  reading, which is the finding that started the whole arc.
+- Every bug acceptance surfaced was fixed and re-run green, in-slice.
+- No architectural compromise was added to get there. Each fix made the code smaller: a
+  wrong lookup deleted, two models merged, a contradictory field removed. The only thing
+  added is one legacy bridge, and it shipped with its removal condition already written.
+
+**What is frozen:** the closed act vocabulary (D3), reason codes (A1), `certainty` (A2),
+the pure composer (D1), one implementation with two call shapes (D2), D4's single
+render rule, and the six migrated surfaces. Changing any of these is an amendment, not
+a patch.
+
+**Known and unrelated — recorded, not ignored.** 7 backend tests fail
+(`test_lesson_review.py`, `test_review_admin.py`) with `ReviewUnavailableError: AI review
+call failed (provider down/quota exhausted)`. Owner's wording, deliberately narrower than
+Claude's first draft:
+
+> **There is no evidence that these 7 failures were introduced by Journey Authority** —
+> which is NOT the same claim as "they definitely pre-existed."
+
+The evidence for that narrower claim: zero file overlap between the eight backend files
+this arc touched and the code those tests exercise; the failure names an LLM call, which
+nothing here touches; and the count fluctuates across runs (8 → 18 → 7), which a
+deterministic code defect does not do. What was NOT done: a clean-baseline run at
+`a496a04` in this same environment, which needs a separate venv. That gap is stated
+rather than papered over.
+
+Tracked as high-priority tech debt in [`../backlog.md`](../backlog.md): **CI acceptance
+must not depend on external LLM quota.**
+
+## 🧊 Journey Authority — Slice 3 FROZEN 2026-08-02 · EPIC CLOSED
+
+12/12 across desktop and mobile, verified at build `e811fef`: an act on the lesson page
+reaches the dashboard, a reload returns the same act, browser-back does not resurrect a
+pre-act snapshot, a returned-to second tab shows the new act, quiz progress reaches the
+roadmap, and the fail-safe holds.
+
+**No product fix was required for freshness.** D6 had already removed most of the audit's
+Cause B by construction — act endpoints return the fresh state, so the surface that acts
+is correct immediately and the others re-fetch on mount. The audit's ⚠️ *unverified*
+router-cache question is answered: nothing stale was observed on any of the five paths.
+
+### ⚠️ Correction to the Slice 2 freeze record
+
+**Scenario 6 was a FALSE PASS when Slice 2 was frozen.** Two defects hid each other:
+
+1. The route glob `**/progress/lessons/*/**` matched nothing — the app calls its API
+   same-origin on `:3000` (Next rewrites to the backend) — so the check ran against a
+   fully intact act and degraded nothing.
+2. It passed anyway, because `toHaveCount(0)` succeeds the instant the count is zero,
+   which it is before the state has arrived. The assertion read *"not yet"* as
+   *"nothing is primary"*.
+
+Neither was visible in the result. Both were found by changing the question from *"is the
+count zero?"* to *"did the interception fire at all?"* — the check now asserts
+`seen > 0` and `stripped > 0`, so a silent no-op fails instead of reporting green.
+
+The tag `journey-authority-slice2` therefore points at a moment when five of six scenarios
+were genuinely verified and one was not. The sixth is now genuinely verified (both
+projects). **The record is corrected here rather than by moving the tag**, because a tag
+that quietly changes meaning is worse than one with a known correction attached.
+
+### Epic closed (owner, 2026-08-02)
+
+Journey Authority (Slices 1–3) is **closed**. It reopens for exactly two reasons: a
+production regression, or a product policy that deliberately changes learner guidance.
+Future UX work — Onboarding, Dashboard IA, Lucy, Roadmap — **consumes** it and does not
+modify it. Adding an act, a reason code or a certainty value is a contract amendment, not
+a patch.
+
+Principles this arc established are in
+[ADR 0027](../decisions/0027-journey-authority-lessons-learned.md), written as rules
+because each was learned by getting it wrong first.
+
+**Standing lesson:** a passing assertion is not evidence that the thing under test ran.
+Any check that manipulates the environment — intercepting, stubbing, degrading — must
+also assert that its manipulation took effect.
+
+## Journey Authority 2.0.1 — Contract Correction (owner ruling, 2026-08-02)
+
+**The epic reopened once, deliberately, and this records why.**
+
+The freeze rested on an assumption nobody had written down as an assumption, because it read
+like a definition: **activity alone fully determines the learner's position.** It is false
+for every learner on their first day. A learner who had answered all four onboarding
+questions and chosen Python had no activity, so Resume reported no position, the Authority
+correctly derived `start_track` from the inputs it was given, and the dashboard invited them
+to choose the track they had just chosen. Every layer behaved as specified; the specification
+was incomplete.
+
+**Why the freeze did not catch it.** All six browser scenarios seeded their learners by
+*performing activity*. A learner with intent and no activity was never constructed, so the
+assumption was never exercised — and the unit fixtures shared the shape of the acceptance
+runs. It took the ONBOARDING arc handing a real newly-onboarded learner to the Authority to
+surface it: the seam neither subsystem's own suite could see.
+
+**Scope, exactly as ruled.** Resume's INPUT completeness only. Not the vocabulary, not the
+acts, not the dashboard, not onboarding. No act, reason code or certainty value was added, so
+this is **not a contract amendment** — an unread lesson already yields `read_lesson`.
+
+```
+activity  →  else chosen track  →  else no track
+```
+
+Activity always wins; the bootstrap is unreachable once the learner has opened anything. That
+limit carries more tests than the correction does, on purpose: a bootstrap able to outrank
+activity would be worse than the bug it fixed, because it would pull learners backwards out
+of lessons they were part-way through.
+
+Reasoning and the rejected alternatives:
+[ADR 0027 §7](../decisions/0027-journey-authority-lessons-learned.md).
+
+**Reopen conditions are now three, not two** — production regression, deliberate policy
+change, or runtime evidence invalidating an accepted architectural assumption. The third
+requires showing the assumption, the evidence that disproves it, and why the existing
+vocabulary cannot express the truth. It is not a loophole for feature requests.
+
+## Onboarding v1 — FROZEN (2026-08-02)
+
+**Tag:** `onboarding-v1` · **ADR:**
+[0028](../decisions/0028-onboarding-freeze-lessons-learned.md)
+
+Onboarding collects the four durable facts a plan cannot be built without (`goal`,
+`learning_track`, `experience_level`, `weekly_commitment`) and confirms the plan exists. The
+state is DERIVED (`not_started → in_progress → awaiting_roadmap → ready`) — no stored step
+number, and `onboarding_completed` cannot buy a celebration.
+
+**Acceptance at freeze** (build `5f2c243`, both projects):
+
+| Suite | Desktop | Mobile |
+|---|---|---|
+| `learner-story` (incl. the track matrix) | 3/3 | 3/3 |
+| `journey-authority` | 2/2 | 2/2 |
+| `journey-freshness` | 4/4 | 4/4 |
+| `onboarding-regression` | 4/4 | 4/4 |
+
+Backend: 868 passed. The 9 failures are the LLM-dependency class (backlog 0b) — seven in
+`lesson_review`/`review_admin`, one asserting on generated chat *content*, one that passes on
+rerun. None is caused by this arc; the three `learner_state` failures present before it are
+gone.
+
+**The discovery suite was archived, not deleted.** `e2e/onboarding-discovery.spec.ts`
+asserted what the product did on 2026-08-02 — several checks described defects on purpose so
+Phase 2 could start from confirmed facts. F1/F2 and F5/F6 began FAILING the moment Phase 3
+landed, which was written down in advance as the signal the fixes were real. It now lives in
+`e2e/archive/` with its outcome recorded, superseded by `e2e/onboarding-regression.spec.ts`,
+which re-states each finding as its inverse and names the finding it descends from. F7 was
+NOT inverted — it was a finding, not a defect (owner rulings R1/Q2).
+
+**Standing lesson from this arc:** a verified subsystem is verified against the inputs
+someone thought to construct. When two subsystems meet for the first time, the interesting
+bug is rarely in either one — it is in an assumption each made about the other that neither
+wrote down.
+
 ## Process this register belongs to (owner, standing)
 
 ```

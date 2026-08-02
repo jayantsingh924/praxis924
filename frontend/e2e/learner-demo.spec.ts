@@ -16,6 +16,7 @@
  */
 import { expect, test, type Page } from "@playwright/test"
 import { attachRuntimeGuard, loginAsLearner, WALK_PASSWORD } from "./support/learner"
+import { findQuizLesson } from "./support/content"
 
 const API = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8000/api/v1"
 
@@ -42,55 +43,6 @@ async function makeLearner(email: string): Promise<string> {
   return token
 }
 
-/**
- * A published lesson that actually has gradeable questions — the demo needs one.
- * Discovered through the learner's OWN routes (technologies → domains → paths →
- * items), so the demo can never pass against content a learner couldn't reach.
- * `DEMO_LESSON_ID` short-circuits it on a machine with a known fixture.
- */
-type DemoExercise = { id: string; answer: string }
-
-async function findQuizLesson(token: string): Promise<{ lessonId: string; exercises: DemoExercise[] }> {
-  const auth = { Authorization: `Bearer ${token}` }
-  const get = async (path: string) => {
-    const r = await fetch(`${API}${path}`, { headers: auth })
-    return r.ok ? r.json() : null
-  }
-  // Carries each question's real answer text: the demo must answer the way a
-  // learner does (the stored answer IS an option), or it would exercise a path
-  // no learner can reach.
-  const gradeable = async (lessonId: string) => {
-    const lesson = await get(`/content/items/${lessonId}`)
-    const ex = (lesson?.exercises ?? []).filter(
-      (e: { exercise_type: string }) => e.exercise_type === "mcq" || e.exercise_type === "fill_blank",
-    )
-    return ex.length >= 2
-      ? ex.map((e: { id: string; answer: string }) => ({ id: e.id, answer: e.answer }))
-      : null
-  }
-
-  const pinned = process.env.DEMO_LESSON_ID
-  if (pinned) {
-    const ex = await gradeable(pinned)
-    if (ex) return { lessonId: pinned, exercises: ex }
-  }
-
-  for (const tech of (await get("/content/technologies")) ?? []) {
-    const domains = (await get(`/content/technologies/${tech.slug}/domains`)) ?? []
-    const queue = [...domains]
-    while (queue.length) {
-      const d = queue.shift()
-      queue.push(...(d.children ?? []))
-      for (const fw of d.frameworks ?? []) {
-        for (const item of ((await get(`/content/frameworks/${fw.id}/items`)) ?? []).slice(0, 8)) {
-          const ex = await gradeable(item.id)
-          if (ex) return { lessonId: item.id, exercises: ex }
-        }
-      }
-    }
-  }
-  throw new Error("no reachable published lesson with gradeable exercises — seed content first")
-}
 
 let shot = 0
 async function capture(page: Page, name: string) {

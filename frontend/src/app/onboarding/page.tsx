@@ -24,7 +24,7 @@
  */
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { LucyExpression } from "../../components/lucy-expression"
 import { expressionFor } from "../../lib/lucy-presence-map"
@@ -34,11 +34,44 @@ import { contentService } from "../../services/content-service"
 import { roadmapService } from "../../services/roadmap-service"
 import { Technology } from "../../services/admin-service"
 import {
-  Target, Wrench, Repeat, Award, ArrowRight, ArrowLeft, CheckCircle2, Loader2, Sparkles,
+  Target, Wrench, Repeat, Award, ArrowRight, ArrowLeft, CheckCircle2, Loader2, Sparkles, RotateCcw,
 } from "lucide-react"
-import { LUCY_WELCOME, LUCY_ONBOARDING, LUCY_ACK_GOAL, lucyAckTrack, LUCY_COMPLETION } from "../../lib/lucy-voice"
+import {
+  LUCY_WELCOME, LUCY_ONBOARDING, LUCY_ACK_GOAL, lucyAckTrack, LUCY_COMPLETION,
+  LUCY_COMMITMENT, ONBOARDING_PENDING,
+} from "../../lib/lucy-voice"
 
-const TOTAL_STEPS = 3
+/**
+ * FOUR questions since 2026-08-02, not three.
+ *
+ * The 2026-07-30 pass froze "three questions, not six" — but three was the IMPLEMENTATION
+ * of an objective, and the objective was *no onboarding fatigue*. Weekly commitment is now
+ * required (owner ruling Q1) because it is the strongest personalisation input: without it
+ * the daily plan and the roadmap estimate are both guesses. Fatigue is answered instead by
+ * things three-questions could not do — every answer persists the moment it is given, and
+ * a returning learner resumes at the question they had not reached.
+ *
+ * Freeze the philosophy, not the number.
+ */
+const TOTAL_STEPS = 4
+
+/** R5 — bands, not hours. The Roadmap Service derives an estimate from the band; the
+ *  learner never states a completion date they could not possibly know. */
+/** Which question owns each required fact — used to RESUME at the first unanswered one.
+ *  Keyed by the server's fact names so the two cannot drift apart silently. */
+const STEP_OF_FACT = {
+  goal: 1,
+  learning_track: 2,
+  experience_level: 3,
+  weekly_commitment: 4,
+} as const
+
+const COMMITMENT = [
+  { value: "2_3_hrs", label: "2–3 hrs", sub: "a week" },
+  { value: "4_6_hrs", label: "4–6 hrs", sub: "a week" },
+  { value: "7_10_hrs", label: "7–10 hrs", sub: "a week" },
+  { value: "10_plus_hrs", label: "10+ hrs", sub: "a week" },
+]
 
 const GOALS = [
   { id: "interview_prep", title: "Interview Preparation", desc: "Crack technical interviews — DSA, system design & behavioral.", icon: Target },
@@ -67,13 +100,13 @@ export default function OnboardingPage() {
   const [experience, setExperience] = useState("")
   const [technologies, setTechnologies] = useState<Technology[]>([])
   const [track, setTrack] = useState("")            // technology slug
+  const [commitment, setCommitment] = useState("")  // weekly band (R5)
 
   // Not asked here (architecture pass) — pre-filled from the profile so redoing
   // onboarding never wipes previously-set values, and learnable later otherwise.
   const [fullName, setFullName] = useState("")
   const [focus, setFocus] = useState<string[]>([])
   const [skills, setSkills] = useState<string[]>([])
-  const [timelineWeeks, setTimelineWeeks] = useState(4)
 
   const [isCompleted, setIsCompleted] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -90,7 +123,7 @@ export default function OnboardingPage() {
     if (user.goal) setGoal(user.goal)
     if (user.learning_track) setTrack(user.learning_track)
     if (user.focus_areas) setFocus(user.focus_areas.split(",").map((s) => s.trim()).filter(Boolean))
-    if (user.target_timeline_weeks) setTimelineWeeks(user.target_timeline_weeks)
+    if (user.weekly_commitment) setCommitment(user.weekly_commitment)
     if (user.target_companies) setSkills(user.target_companies.split(",").map((s) => s.trim()).filter(Boolean))
   }, [user])
 
@@ -100,10 +133,102 @@ export default function OnboardingPage() {
 
   const trackName = technologies.find((t) => t.slug === track)?.name || track
 
+  /**
+   * ONE ANSWER IS ONE WRITE (contract §4). The write IS the act, so it happens when the
+   * learner decides — not batched at the end.
+   *
+   * Runtime-confirmed before this change: a learner who answered the goal question and
+   * left had told the product something and the product kept nothing. That is not a form
+   * being abandoned; it is a decision being discarded.
+   *
+   * `saveError` is per-answer on purpose. The old terminal PATCH had exactly ONE error
+   * surface; per-answer writes have N, and swallowing any of them recreates the original
+   * defect with extra steps — so a failed write is shown on the question that failed and
+   * the answer stays selected for retry.
+   */
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  const persist = async (patch: Record<string, unknown>) => {
+    const epoch = useAuthStore.getState().authEpoch
+    setSaving(true)
+    setSaveError(null)
+    try {
+      const updated = await authService.updateProfile(patch)
+      setUser(updated, epoch)
+      return true
+    } catch {
+      setSaveError(LUCY_ONBOARDING.saveFailed)
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const canContinue =
     (step === 1 && !!goal) ||
     (step === 2 && !!track) ||
-    (step === 3 && !!experience)
+    (step === 3 && !!experience) ||
+    (step === 4 && !!commitment)
+
+  /**
+   * RESUME, not restart (owner ruling Q3). The server says which facts are missing; this
+   * opens at the first one. The page must NEVER derive that itself from
+   * `goal && track && …` — a second derivation of "how far along are they" is precisely
+   * the duplicate-authority defect this project spent an entire arc removing.
+   *
+   * ARRIVAL ONLY, and the ref is what makes that true. This effect was keyed on
+   * `onboarding_state.state`, which is DERIVED and therefore changes as the learner
+   * answers — so it re-fired mid-session and moved the step out from under them. Answering
+   * the goal jumped straight past its own Continue, and pressing Back to revise an earlier
+   * answer threw the learner forward again the moment they changed it, which makes Back
+   * useless and contradicts the editable-answers ruling. The comment already claimed
+   * "only on the first profile load"; only the dependency array disagreed.
+   */
+  const resumedRef = useRef(false)
+  useEffect(() => {
+    if (resumedRef.current || !user?.onboarding_state) return
+    // Latch on the FIRST state we ever observe, including `not_started`. Latching only
+    // when there is something to resume to is not "arrival": a brand-new learner arrives
+    // at `not_started`, the effect declines to act, and then the very next state change —
+    // caused by them answering question one — counts as their arrival and jumps them to
+    // question two. Arrival is when we first learn where they stand, not when that
+    // knowledge first happens to be actionable.
+    resumedRef.current = true
+    const { state, missing } = user.onboarding_state
+    if (state === "not_started" || state === "ready") return
+    const firstMissing = STEP_OF_FACT[missing[0] as keyof typeof STEP_OF_FACT]
+    if (firstMissing) setStep(firstMissing)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.onboarding_state?.state])
+
+  /** `context_complete` = every answer in, roadmap not yet confirmed. `ready` = confirmed.
+   *  Only `ready` licenses the celebration (R3). */
+  const obState = user?.onboarding_state?.state
+  const [roadmapFailed, setRoadmapFailed] = useState(false)
+
+  /**
+   * Build the roadmap and OBSERVE the outcome. It used to be
+   * `roadmapService.generate().catch(() => {})` — fire-and-forget — so a failure still
+   * produced the celebration screen and Lucy saying "now I know where to start" over
+   * nothing at all.
+   */
+  const buildRoadmap = async () => {
+    setRoadmapFailed(false)
+    setLoading(true)
+    try {
+      await roadmapService.generate()
+      // Re-read rather than assume: `ready` is the SERVER's verdict on whether the
+      // artifact exists, and a 200 from generate() is not the same claim.
+      const fresh = await authService.getProfile()
+      setUser(fresh, useAuthStore.getState().authEpoch)
+      if (fresh?.onboarding_state?.state !== "ready") setRoadmapFailed(true)
+    } catch {
+      setRoadmapFailed(true)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const finish = async () => {
     setLoading(true)
@@ -112,18 +237,25 @@ export default function OnboardingPage() {
     try {
       const updated = await authService.updateProfile({
         full_name: fullName || user?.full_name || "Learner",
-        experience_level: experience || "fresher",
+        // NEVER `experience || "fresher"`. The backend stopped defaulting this column on
+        // 2026-08-02 precisely so that "they told us" and "we guessed" stop being the same
+        // value — substituting the default here would move the same defect one layer up and
+        // hand the server a fabricated answer it can no longer distinguish from a real one.
+        // Omitting it leaves the fact unanswered, which is the truth, and the derived
+        // onboarding state reports it as missing rather than collected.
+        ...(experience ? { experience_level: experience } : {}),
         target_role: trackName ? `${trackName} Developer` : "Software Developer",
         target_companies: skills.join(", "),
         goal,
         learning_track: track,
         focus_areas: focus.join(", "),
-        target_timeline_weeks: timelineWeeks,
         onboarding_completed: true,
       })
       setUser(updated, epoch)
-      await roadmapService.generate().catch(() => {})
       setIsCompleted(true)
+      // Observed, never fire-and-forget: the completion screen decides what it may say
+      // from the SERVER's state, and `buildRoadmap` is what moves that state to `ready`.
+      await buildRoadmap()
     } catch (err) {
       console.error(err)
       setError("Failed to save your profile. Please try again.")
@@ -170,7 +302,13 @@ export default function OnboardingPage() {
                       className="bg-primary text-[#04261b] px-5 py-2.5 rounded-lg font-bold hover:opacity-90 active:scale-95 transition-all flex items-center gap-2">
                       {LUCY_WELCOME.cta} <ArrowRight className="w-4 h-4" />
                     </button>
-                    <button type="button" onClick={() => setMetLucy(true)}
+                    {/* R1 — a REAL exit, not a step forward. "Skip" was borrowing a word
+                        that means "skip the whole thing", while only skipping the intro;
+                        the owner read it as a way out, because on a deliberately silent
+                        screen it was the only thing shaped like one. It now is one.
+                        Q2: it records NOTHING. The learner did not decline, they just are
+                        not answering now — and a non-event is never made durable. */}
+                    <button type="button" onClick={() => router.push("/dashboard")}
                       className="font-body-sm text-on-surface-variant hover:text-on-surface transition-colors">
                       {LUCY_WELCOME.skip}
                     </button>
@@ -187,7 +325,7 @@ export default function OnboardingPage() {
                   Getting to know you
                 </span>
                 <div className="flex gap-1.5">
-                  {[1, 2, 3].map((i) => (
+                  {[1, 2, 3, 4].map((i) => (
                     <span key={i}
                       className={`w-1.5 h-1.5 rounded-full transition-colors ${i <= step ? "bg-primary" : "bg-surface-container-high"}`} />
                   ))}
@@ -196,8 +334,10 @@ export default function OnboardingPage() {
 
               <div className="glass-card rounded-2xl p-stack-md md:p-stack-lg shadow-2xl relative overflow-hidden">
                 <div className="space-y-stack-lg relative z-10 animate-fade" key={step}>
-                  {error && (
-                    <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-400 text-center">{error}</div>
+                  {(error || saveError) && (
+                    <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-400 text-center">
+                      {error || saveError}
+                    </div>
                   )}
 
                   {/* Step 1: Goal — Lucy asks; the card only holds options. */}
@@ -213,7 +353,7 @@ export default function OnboardingPage() {
                           const Icon = g.icon
                           const active = goal === g.id
                           return (
-                            <button key={g.id} type="button" onClick={() => setGoal(g.id)}
+                            <button key={g.id} type="button" onClick={() => { setGoal(g.id); void persist({ goal: g.id }) }}
                               className={`text-left p-4 rounded-xl border transition-all lift ${active ? "border-primary bg-primary/10" : "border-outline-variant hover:border-primary/50 bg-surface-container-lowest"}`}>
                               <Icon className={`w-6 h-6 mb-2 ${active ? "text-primary" : "text-on-surface-variant"}`} />
                               <h4 className="font-title-md text-on-surface font-bold">{g.title}</h4>
@@ -238,7 +378,7 @@ export default function OnboardingPage() {
                       ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                           {technologies.map((t) => (
-                            <button key={t.id} type="button" onClick={() => setTrack(t.slug)}
+                            <button key={t.id} type="button" onClick={() => { setTrack(t.slug); void persist({ learning_track: t.slug }) }}
                               className={`flex flex-col items-start p-4 rounded-xl border transition-all lift ${track === t.slug ? "border-primary bg-primary/10" : "border-outline-variant hover:border-primary/50 bg-surface-container-lowest"}`}>
                               <Sparkles className={`w-5 h-5 mb-2 ${track === t.slug ? "text-primary" : "text-on-surface-variant"}`} />
                               <span className="font-title-md text-on-surface font-semibold">{t.name}</span>
@@ -263,9 +403,32 @@ export default function OnboardingPage() {
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {EXPERIENCE.map((e) => (
-                          <button key={e.value} type="button" onClick={() => setExperience(e.value)}
+                          <button key={e.value} type="button" onClick={() => { setExperience(e.value); void persist({ experience_level: e.value }) }}
                             className={`px-4 py-3 rounded-lg border text-sm transition-all ${experience === e.value ? "bg-primary/20 border-primary text-primary" : "border-outline-variant hover:border-primary/50"}`}>
                             {e.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Step 4: Weekly commitment — bands, not hours (R5). Plain question,
+                      no Lucy: one speaker per screen. */}
+                  {step === 4 && (
+                    <div className="space-y-6">
+                      <div>
+                        <h1 className="font-headline-lg text-2xl font-bold text-on-surface mb-1">
+                          {LUCY_COMMITMENT.prompt}
+                        </h1>
+                        <p className="font-body-base text-on-surface-variant">{LUCY_COMMITMENT.sub}</p>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {COMMITMENT.map((c) => (
+                          <button key={c.value} type="button"
+                            onClick={() => { setCommitment(c.value); void persist({ weekly_commitment: c.value }) }}
+                            className={`px-4 py-3 rounded-lg border text-sm transition-all ${commitment === c.value ? "bg-primary/20 border-primary text-primary" : "border-outline-variant hover:border-primary/50"}`}>
+                            <span className="font-semibold block">{c.label}</span>
+                            <span className="text-xs text-on-surface-variant">{c.sub}</span>
                           </button>
                         ))}
                       </div>
@@ -299,17 +462,54 @@ export default function OnboardingPage() {
                `setup_complete` is the one sanctioned celebration without a capability
                gate (presence map §1, owner ruling). */
             <div className="glass-card rounded-2xl p-stack-lg shadow-2xl text-center py-stack-lg animate-rise">
-              {/* The payoff of the whole flow — she owns this screen (owner: "screen ka
-                  70% Lucy deserve karti hai"). Hosting size, centered. */}
-              <LucyExpression expression={expressionFor("setup_complete")} size="xl" priority className="mx-auto mb-6" />
-              <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">{LUCY_COMPLETION.title}</h2>
-              <p className="font-body-base text-lg text-on-surface-variant mb-stack-lg max-w-sm mx-auto">
-                {LUCY_COMPLETION.body}
-              </p>
-              <button type="button" onClick={() => router.push("/dashboard")}
-                className="bg-primary text-[#04261b] px-10 py-4 rounded-xl font-bold active:scale-95 transition-all">
-                {LUCY_COMPLETION.cta}
-              </button>
+              {/* R3 — NEVER CELEBRATE UNVERIFIED WORK. Three states, one celebration.
+                  Lucy appears only at `ready`: her "now I know where to start" is a claim
+                  about a plan that exists, and showing her over a failed build would make
+                  her the face of something untrue. */}
+              {obState === "ready" ? (
+                <>
+                  <LucyExpression expression={expressionFor("setup_complete")} size="xl" priority className="mx-auto mb-6" />
+                  <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">{LUCY_COMPLETION.title}</h2>
+                  <p className="font-body-base text-lg text-on-surface-variant mb-stack-lg max-w-sm mx-auto">
+                    {LUCY_COMPLETION.body}
+                  </p>
+                  <button type="button" onClick={() => router.push("/dashboard")}
+                    className="bg-primary text-[#04261b] px-10 py-4 rounded-xl font-bold active:scale-95 transition-all">
+                    {LUCY_COMPLETION.cta}
+                  </button>
+                </>
+              ) : roadmapFailed ? (
+                <>
+                  <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">
+                    {ONBOARDING_PENDING.failedTitle}
+                  </h2>
+                  <p className="font-body-base text-lg text-on-surface-variant mb-stack-lg max-w-sm mx-auto">
+                    {ONBOARDING_PENDING.failedBody}
+                  </p>
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button type="button" onClick={buildRoadmap} disabled={loading}
+                      className="bg-primary text-[#04261b] px-8 py-3.5 rounded-xl font-bold active:scale-95 transition-all inline-flex items-center gap-2 disabled:opacity-40">
+                      {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
+                      {ONBOARDING_PENDING.retry}
+                    </button>
+                    {/* A failed build must never trap them in onboarding. */}
+                    <button type="button" onClick={() => router.push("/dashboard")}
+                      className="px-6 py-3.5 text-sm font-semibold text-on-surface-variant hover:text-on-surface transition-colors">
+                      {ONBOARDING_PENDING.skip}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto mb-5" />
+                  <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">
+                    {ONBOARDING_PENDING.buildingTitle}
+                  </h2>
+                  <p className="font-body-base text-lg text-on-surface-variant max-w-sm mx-auto">
+                    {ONBOARDING_PENDING.buildingBody}
+                  </p>
+                </>
+              )}
             </div>
           )}
         </div>

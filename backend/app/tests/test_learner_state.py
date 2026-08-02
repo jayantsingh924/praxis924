@@ -11,7 +11,7 @@ from app.models.content import (
 from app.models.progress import ExerciseAttempt, LessonProgress
 from app.models.activity import LessonTimeSpent
 from app.models.user import User, UserRole, ExperienceLevel
-from app.services import learner_state
+from app.services import journey_authority, learner_state
 
 NOW = datetime.now(timezone.utc)
 
@@ -50,9 +50,31 @@ def _complete(db, user, lesson):
 
 
 def test_resume_track_start_for_new_learner(db_session):
+    """AMENDED by Journey Authority 2.0.1 (2026-08-02).
+
+    This test used to assert `current_lesson is None` for this learner — and `_seed` gives
+    them `learning_track="py-lsm"`. It was pinning the assumption runtime later disproved:
+    that activity alone determines position. It passed for the whole freeze because the
+    fixture and the code shared the same blind spot.
+
+    The reason stays `track_start` (it IS the start of their track); what changed is that
+    the product now knows WHERE that start is. The no-track case moved to its own test
+    below, because that is the case this one was really meant to cover.
+    """
+    _, _, _, lessons, user = _seed(db_session)
+    r = learner_state.resume(db_session, user.id)
+    assert r["resume_reason"] == "track_start"
+    assert r["current_lesson"]["lesson"]["id"] == str(lessons[0].id)
+
+
+def test_resume_has_no_position_when_the_learner_has_no_track(db_session):
+    """The floor 2.0.1 did NOT move: told nothing, we recommend nothing and invite instead."""
     *_, user = _seed(db_session)
+    user.learning_track = None
+    db_session.commit()
     r = learner_state.resume(db_session, user.id)
     assert r["resume_reason"] == "track_start" and r["current_lesson"] is None
+    assert r["next_action"]["act"] == journey_authority.START_TRACK
 
 
 def test_resume_continue_lesson_when_opened_incomplete(db_session):
@@ -114,6 +136,29 @@ def test_unlocks_prune_empty_paths(db_session):
     assert "empty-path-lsm" not in slugs
 
 
+def test_legacy_completions_are_never_walked_back_into_practice(db_session):
+    """OWNER RULING 2026-08-02, pinned. A learner who finished lessons under the OLD
+    rules — a `completed` bit with no acts behind it — must keep reading as caught up.
+
+    The practice rung did not exist when they finished, so surfacing it now would
+    retroactively reinterpret a non-event, which both locked principles forbid. This is
+    the LEGACY BRIDGE's contract: when it is removed (after historical evidence is
+    backfilled), this test is the thing that must be consciously changed rather than
+    quietly broken.
+    """
+    _, _, _, lessons, user = _seed(db_session)
+    for l in lessons:
+        _complete(db_session, user, l)          # legacy completion: no acts, no attempts
+    db_session.commit()
+
+    r = learner_state.resume(db_session, user.id)
+    assert r["next_action"]["act"] == journey_authority.ALL_CAUGHT_UP, (
+        "a legacy completion must not be walked back into practice; "
+        f"got {r['next_action']['act']!r}"
+    )
+    assert r["current_lesson"] is None
+
+
 def test_caught_up_learner_stays_track_scoped(db_session):
     """The defect the walkthrough caught: a learner who finished everything has no navigation
     Position, but their progress must STILL be track-scoped — never a demotivating platform-global
@@ -148,9 +193,104 @@ def test_state_contract_is_frozen(db_session):
     s = learner_state.state(db_session, user)
     assert set(s) == {"version", "track", "resume", "progress", "xp", "streak",
                       "accuracy_pct", "unlocks", "recommendations", "generated_at"}
+    # `next_action` added 2026-08-02 (Journey Authority, D7) — an ADDITIVE change, which
+    # is what this contract permits. `resume_reason` stays for compatibility but is
+    # LEGACY (A1): `next_action.reason_code` is the single reason vocabulary, and no new
+    # surface may read the old key.
     assert set(s["resume"]) == {"last_opened", "last_completed", "current_lesson",
-                                "last_activity", "resume_reason"}
+                                "last_activity", "resume_reason", "next_action"}
     assert s["resume"]["resume_reason"] in learner_state.RESUME_REASONS
+    assert set(s["resume"]["next_action"]) == {"act", "lesson_id", "reason_code", "certainty"}
+    assert s["resume"]["next_action"]["act"] in journey_authority.ACTS
+    assert s["resume"]["next_action"]["reason_code"] in journey_authority.REASON_CODES
+    assert s["resume"]["next_action"]["certainty"] in journey_authority.CERTAINTIES
     assert {sc["scope"] for sc in s["progress"]} >= {"path", "platform"}
     assert set(s["xp"]) == {"xp", "level", "title", "next_level_at", "in_level", "level_pct", "formula_version"}
     assert s["version"] == 1
+
+
+# ── Journey Authority regressions (2026-08-02) ─────────────────────────────────
+# Both of these shipped green past 20 unit tests and were caught by the browser
+# acceptance run. They are pinned HERE, at the integration level, because neither is
+# reachable from a pure unit test: the first needs the real ancestry payload, and the
+# second is a DISAGREEMENT between two subsystems, which by definition needs both.
+
+def test_global_act_reads_the_ladder_not_just_resume(db_session):
+    """REGRESSION — Bug 1. The lesson id lives at `current_lesson.lesson.id`; the
+    original extractor guessed a flat key and returned None for every real payload, so
+    the global act silently fell through to Resume and the dashboard could never name a
+    rung. The hand-written fixtures shared the same wrong shape, so they agreed with the
+    bug.
+
+    The learner here has OPENED the lesson but not finished reading it, which is the
+    discriminator: the ladder says `finish_reading`, while Resume's coarser fallback can
+    only reach `read_lesson`. Two earlier versions of this test did not bite — one
+    accepted either answer, and one used `record_reading_finished`, which earns the quiz
+    gate on an exercise-free seed lesson and moves Resume on entirely. A regression test
+    that does not regress is theatre, so this one was verified by reintroducing the bug
+    and watching it fail.
+    """
+    from app.services import lesson_state_service
+
+    _, _, _, lessons, user = _seed(db_session)
+    lesson = lessons[0]
+    db_session.add(LessonTimeSpent(user_id=user.id, lesson_id=lesson.id,
+                                   total_seconds=30, last_heartbeat_at=NOW))
+    db_session.commit()
+    lesson_state_service.record_open(db_session, user.id, lesson.id)
+
+    r = learner_state.resume(db_session, user.id)
+    assert r["current_lesson"] is not None
+    # The shape itself — a flatter payload would silently disable the composition again.
+    assert r["current_lesson"]["lesson"]["id"] == str(lesson.id)
+    # THE discriminator: only a ladder read can produce this.
+    assert r["next_action"]["act"] == journey_authority.FINISH_READING, (
+        "the global act must come from the ladder; "
+        f"got {r['next_action']['act']!r}, which is Resume's fallback answer"
+    )
+
+
+def test_never_says_all_caught_up_while_a_rung_is_still_owed(db_session):
+    """REGRESSION — Bug 2, and the audit's own bug in a new place.
+
+    Resume marks a lesson done from the LEGACY `completed` bit, which is set the moment
+    the QUIZ gate is earned — while the ladder may still owe practice. The learner then
+    fell out of `current_lesson` and was told "all caught up" with work pending. Two
+    models of "where the learner is", disagreeing; that is what this whole arc removed.
+    """
+    _, _, _, lessons, user = _seed(db_session)
+    lesson = lessons[0]
+    # Legacy-complete every lesson, so Resume genuinely has nothing left to offer...
+    for l in lessons:
+        _complete(db_session, user, l)
+    db_session.add(LessonTimeSpent(user_id=user.id, lesson_id=lesson.id,
+                                   total_seconds=30, last_heartbeat_at=NOW))
+    db_session.commit()
+
+    r = learner_state.resume(db_session, user.id)
+    act = r["next_action"]["act"]
+    # ...but the ladder still owes something on the lesson they last touched, so the
+    # journey must NOT declare completion. Whatever the rung is, it is not "nothing due".
+    assert act != journey_authority.ALL_CAUGHT_UP, (
+        "Resume moved past a lesson the ladder has not finished — "
+        f"got {act!r} with reason {r['next_action']['reason_code']!r}"
+    )
+
+
+def test_current_lesson_never_contradicts_the_act(db_session):
+    """REGRESSION — the same class, one level up. The act named a lesson while
+    `current_lesson` was None on the SAME payload, so every surface that renders from
+    `current_lesson` (the dashboard's Continue card) showed nothing while the journey had
+    a clear next step. One object may not hold two answers to "where"."""
+    _, _, _, lessons, user = _seed(db_session)
+    for l in lessons:
+        _complete(db_session, user, l)          # legacy-complete everything...
+    db_session.add(LessonTimeSpent(user_id=user.id, lesson_id=lessons[0].id,
+                                   total_seconds=30, last_heartbeat_at=NOW))
+    db_session.commit()
+
+    r = learner_state.resume(db_session, user.id)
+    act = r["next_action"]
+    if act["lesson_id"]:
+        assert r["current_lesson"] is not None, "the act names a lesson the payload denies"
+        assert r["current_lesson"]["lesson"]["id"] == act["lesson_id"]

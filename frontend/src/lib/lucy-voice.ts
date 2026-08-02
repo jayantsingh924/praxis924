@@ -19,6 +19,8 @@
  * (Experience Pass, Exhibit B); the role is demonstrated by the first exchange instead.
  * Article V honesty survives in three words: "I don't know you yet."
  */
+import type { JourneyAct } from "../services/journey-service"
+
 export const LUCY_WELCOME = {
   title: "Hi — I'm Lucy.",
   lines: [
@@ -27,7 +29,9 @@ export const LUCY_WELCOME = {
   ],
   // "Let's set up together" read as product copy; two words in her register instead.
   cta: "Let's begin.",
-  skip: "Skip the intro",
+  // R1: the label now matches what the control does. "Skip the intro" described a step
+  // forward while carrying the connotation of leaving entirely — which is how it was read.
+  skip: "Explore first",
 } as const
 
 /**
@@ -39,6 +43,9 @@ export const LUCY_WELCOME = {
  * experience step is a plain question with no second speaker.
  */
 export const LUCY_ONBOARDING = {
+  // Per-answer writes have N failure points where the old terminal PATCH had one. This
+  // line exists so none of them can be silent — the answer stays selected and retryable.
+  saveFailed: "That didn't save — check your connection and tap it again.",
   goal: { prompt: "So — what brings you here?", sub: "This shapes what I watch for. There's no wrong answer." },
   track: { prompt: "Which track should we build around?", sub: "Everything else can change later." },
   experience: { prompt: "How much experience do you have?", sub: "So the first lesson lands at the right depth." },
@@ -63,6 +70,33 @@ export const LUCY_COMPLETION = {
   title: "Good.",
   body: "Now I know where to start. The rest I'll learn from your work.",
   cta: "Start learning",
+} as const
+
+/**
+ * The honest completion states (contract R3: never celebrate unverified work).
+ *
+ * LUCY_COMPLETION above is the celebration, and it may ONLY be shown at `ready` — when a
+ * roadmap actually exists. Onboarding promises a personalised journey; until that journey
+ * is built, "Good. Now I know where to start." is a claim the product has not earned. The
+ * two states below are what it says instead, and neither pretends.
+ */
+export const ONBOARDING_PENDING = {
+  buildingTitle: "Setting things up…",
+  buildingBody: "I'm putting your plan together. This takes a few seconds.",
+  failedTitle: "Your answers are saved.",
+  // Names exactly what did and did not happen — a learner who is told "something went
+  // wrong" cannot tell whether they have to answer everything again.
+  failedBody: "I couldn't finish building your plan yet. Nothing you told me was lost.",
+  retry: "Try building it again",
+  // The escape: a failed roadmap must not trap them in onboarding.
+  skip: "Go to dashboard",
+} as const
+
+/** Q4 — weekly commitment (R5). Bands, not hours: a learner knows the shape of their
+ *  week, not a number, and the Roadmap Service derives an estimate from the band. */
+export const LUCY_COMMITMENT = {
+  prompt: "How much time do you realistically have each week?",
+  sub: "Be honest rather than ambitious — I'll pace everything around this.",
 } as const
 
 /**
@@ -275,6 +309,12 @@ export const DASHBOARD_ZERO = {
   insightValue: "After lesson one",
   consistencyLabel: "Consistency",
   consistencyValue: "Starting",
+  // The learner has an account but no track yet. Deliberately an INVITATION, not a
+  // warning: onboarding rulings R1/R2 make this a supported state, so the copy must not
+  // treat it as something the learner got wrong. It also promises nothing about a
+  // roadmap — that promise is only honest once one exists (R3).
+  startTrackTitle: "Let's pick where you're starting",
+  startTrackWhy: "A few quick answers and I can shape this around what you're actually after.",
 } as const
 
 /** Mentor notes — the honest empty card where patterns will appear (owner IA pass;
@@ -529,6 +569,32 @@ export const RESUME = {
   cta: "Let's continue",
 } as const
 
+/* ─────────── Journey Authority — the ONE vocabulary for acts (contract D5) ───────────
+ *
+ * The Authority decides WHICH act. This decides how that act is SPOKEN — and it is the
+ * only place that does. No screen writes its own CTA copy, because the CTA is precisely
+ * where five-words-for-one-thing grows back (walkthrough W2 found exactly that for state
+ * names; the next step's label is the same trap one level down).
+ *
+ * `kicker` is the quiet uppercase lead-in above a card. `cta` is the button. Neither
+ * explains WHY — the Observation Engine owns that (A1), and two why-generators
+ * contradicting each other is the audit this came from, in miniature.
+ */
+export const JOURNEY_ACTS: Record<JourneyAct, { kicker: string; cta: string }> = {
+  read_lesson: { kicker: "Up next", cta: "Start the lesson" },
+  finish_reading: { kicker: "Where you left off", cta: "Let's continue" },
+  // The line that could not be said before: Resume's finest word was "continue_lesson",
+  // so a learner who had finished reading was told to continue reading.
+  take_quiz: { kicker: "Your checkpoint is waiting", cta: "Take the Quick Check" },
+  review_answers: { kicker: "Worth another look", cta: "Review your answers" },
+  continue_practice: { kicker: "Prove it in code", cta: "Practice this" },
+  next_lesson: { kicker: "Up next in your path", cta: "Next lesson" },
+  next_path: { kicker: "Start your next path", cta: "Begin the path" },
+  review_due: { kicker: "Review is due", cta: "Start the review" },
+  start_track: { kicker: "Start your track", cta: "Begin" },
+  all_caught_up: { kicker: "All caught up", cta: "Browse the library" },
+}
+
 /** Where the learner stopped, from the ladder's own facts. Empty string = nothing
  *  true to say (a lesson they have never opened is not a resume). */
 export function resumeWhere(
@@ -581,18 +647,33 @@ export const QUIZ_REVIEW = {
  *  a fabricated readiness claim (Learning Map honesty rules apply here too).
  *  Nothing true to say → empty string → the card renders exactly as before. */
 export function continueBecause(
+  /** The Journey Authority's `reason_code` (A1) — NOT the legacy `resume_reason`.
+   *  One reason vocabulary; the old key is deprecated and has no readers left. */
   reason: string,
   skills: { name: string; reason_codes: string[] }[],
 ): string {
   const find = (code: string) => skills.find((s) => s.reason_codes.includes(code))
-  if (reason === "continue_lesson") return "You're partway through — let's pick it back up."
-  if (reason === "review_due") {
+  // Mid-lesson rungs: the act itself already names what is pending, so the "why" only
+  // has to say why it is worth picking back up.
+  if (reason === "READING_NOT_FINISHED" || reason === "LESSON_NOT_OPENED")
+    return "You're partway through — let's pick it back up."
+  if (reason === "QUIZ_UNATTEMPTED")
+    return "You've read it — the check is what turns that into evidence."
+  if (reason === "WRONG_ANSWERS_UNREVIEWED")
+    return "A couple of answers are worth another look before moving on."
+  if (reason === "PRACTICE_NOT_STARTED" || reason === "PRACTICE_NOT_MASTERED")
+    return "You understood it — this is where it goes into code."
+  // A3's honest case: we are moving on because we cannot measure, not because we
+  // measured. Say the second half plainly rather than implying mastery (C8).
+  if (reason === "MASTERY_EVIDENCE_UNAVAILABLE")
+    return "Nothing left to prove here yet — let's keep moving."
+  if (reason === "REVIEW_SCHEDULED") {
     const fading = find("DECAY_REVIEW")
     return fading
       ? `Because ${fading.name} is fading — this pass restores it.`
       : "Because review is due — this keeps what you built."
   }
-  // next_in_path / next_path / track_start: say what the evidence HERE shows.
+  // PATH_COMPLETE / NO_TRACK_STARTED / LESSON_MASTERED: say what the evidence HERE shows.
   const weak = find("WEAK_SKILL")
   if (weak) return `Because ${weak.name} still needs work — this lesson trains it.`
   const gap = find("NO_CHALLENGE_EVIDENCE")

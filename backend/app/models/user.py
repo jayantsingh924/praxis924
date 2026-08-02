@@ -22,7 +22,11 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=False)
-    experience_level = Column(Enum(ExperienceLevel), nullable=False)
+    # NULLABLE since 2026-08-02 (onboarding contract, owner ruling). It was non-nullable
+    # with a registration default of `fresher`, which made "they told us" and "we guessed"
+    # indistinguishable by value — so a brand-new account read as `in_progress` with an
+    # answer nobody had given. The problem was never the requirement; it was the default.
+    experience_level = Column(Enum(ExperienceLevel), nullable=True)
     target_role = Column(String(100), nullable=False)
     target_companies = Column(String(512), default="")
     roadmap_data = Column(String, nullable=True)
@@ -30,7 +34,16 @@ class User(Base):
     goal = Column(String(40), nullable=True)                # interview_prep | skill_enhancement | job_switch | certification
     learning_track = Column(String(100), nullable=True)     # primary technology slug chosen at onboarding
     focus_areas = Column(String(512), default="")           # comma-separated focus topics
-    target_timeline_weeks = Column(Integer, nullable=True)  # desired plan length in weeks
+    # DEPRECATED 2026-08-02 (onboarding contract R5): never asked, silently defaulted to
+    # 4 for every learner, and drove a visible roadmap target date nobody chose. Onboarding
+    # no longer writes it. The column stays because it has live rows — removing the
+    # QUESTION and dropping the COLUMN are separate steps, deliberately not done together.
+    target_timeline_weeks = Column(Integer, nullable=True)  # legacy: desired plan length in weeks
+    # Replaces it (R5): a learner does not estimate weeks, they know roughly how much time
+    # they have. The Roadmap Service DERIVES an estimated completion from this — the
+    # estimate is never an answer the learner gave. A validated string, not a native PG
+    # enum (design D11), so adding a band is a data change rather than a migration.
+    weekly_commitment = Column(String(16), nullable=True)   # 2_3_hrs | 4_6_hrs | 7_10_hrs | 10_plus_hrs
     onboarding_completed = Column(Boolean, default=False, server_default="false")
     # Lucy preference: opt into the Socratic "topper" style (never answers
     # directly, always a guiding counter-question) instead of the

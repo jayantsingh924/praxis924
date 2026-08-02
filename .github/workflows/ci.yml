@@ -123,6 +123,11 @@ jobs:
           tags: ghcr.io/jayantsingh924/praxis924-backend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # Bake the short SHA into GET /health so acceptance can prove the
+          # running container is this commit — version-check, not port-check.
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+            APP_VERSION=1.0.0
 
       # The production frontend image is built HERE, not on the deploy host (CD only
       # pulls from GHCR), so every NEXT_PUBLIC_* value the site needs must be passed

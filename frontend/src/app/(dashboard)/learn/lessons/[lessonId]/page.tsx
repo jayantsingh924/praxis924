@@ -38,7 +38,9 @@ import { SuggestEditModal } from "../../../../../components/suggest-edit-modal"
 import { LucyLessonIntro, LucyLessonOutro, useLessonContext } from "../../../../../components/lucy-lesson-frame"
 import { LucyFace } from "../../../../../components/lucy-face"
 import { ExerciseItem } from "../../../../../components/exercise-item"
-import { MENTOR_LOOP, LESSON_FINISH, CHECKPOINT } from "../../../../../lib/lucy-voice"
+import { MENTOR_LOOP, LESSON_FINISH, CHECKPOINT, JOURNEY_ACTS } from "../../../../../lib/lucy-voice"
+import { isPrimary, mark } from "../../../../../services/journey-service"
+import type { NextAction } from "../../../../../services/journey-service"
 import { CheckpointOverlay } from "../../../../../components/checkpoint-overlay"
 import { progressService, stateAtLeast } from "../../../../../services/progress-service"
 import type { LessonState, PriorAttempt } from "../../../../../services/progress-service"
@@ -354,6 +356,9 @@ export default function LessonViewerPage() {
   const lessonIndex = siblingChapters.findIndex((c) => c.id === lessonId)
   const lessonNumber = lessonIndex >= 0 ? lessonIndex + 1 : null
   const lessonCompleted = stateAtLeast(lessonState?.state, "quiz_done")
+  // ONE boolean drives both the styling and the acceptance marker, so the two can
+  // never disagree about which control is primary.
+  const nextIsPrimary = isPrimary(lessonState?.next_action, "next_lesson")
 
   if (loading) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
   if (!lesson) return <p className="text-red-400 text-sm">{error || "Lesson not found"}</p>
@@ -591,18 +596,19 @@ export default function LessonViewerPage() {
             {/* Only while they are actually READING — once the quiz gate is
                 earned the reading act is no longer the meaningful next step, so
                 the lesson stops asking for it (walkthrough D, 2026-07-31). */}
-            {isAuthed && lessonState && !lessonState.facts.reading_finished && !lessonCompleted && (
+            {isAuthed && isPrimary(lessonState?.next_action, "finish_reading") && (
               <div className="flex flex-wrap items-center gap-3 border-t border-[#3a4a40]/20 pt-5">
                 <button
                   onClick={() => progressService.finishReading(lessonId).then(setLessonState).catch(() => {})}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors"
+                  {...mark(true, "finish_reading")}
                 >
                   <CheckCircle2 className="w-4 h-4" /> {LESSON_FINISH.cta}
                 </button>
                 <span className="text-xs text-on-surface-variant/70">{LESSON_FINISH.note}</span>
               </div>
             )}
-            {isAuthed && lessonState?.facts.reading_finished && !lessonCompleted && (
+            {isAuthed && isPrimary(lessonState?.next_action, "take_quiz") && (
               <p className="flex items-center gap-2 text-sm border-t border-[#3a4a40]/20 pt-4">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="text-on-surface font-semibold">{LESSON_FINISH.done}</span>
@@ -624,20 +630,30 @@ export default function LessonViewerPage() {
               </p>
             )}
             {!focusMode && lessonCompleted && (
-              <LucyLessonOutro ctx={lucyCtx} lessonId={lessonId} nextLesson={nextChapter} />
+              <LucyLessonOutro ctx={lucyCtx} lessonId={lessonId} nextLesson={nextChapter} action={lessonState?.next_action} />
             )}
 
             {/* Practice — opens the focused full-screen workspace (quiz + Monaco + AI grader) */}
             {!focusMode && (
-              <PracticeCallout lessonId={lessonId} exerciseCount={exerciseCount} loggedIn={isAuthed} completed={lessonCompleted} />
+              <PracticeCallout
+                lessonId={lessonId}
+                exerciseCount={exerciseCount}
+                loggedIn={isAuthed}
+                completed={lessonCompleted}
+                action={lessonState?.next_action}
+              />
             )}
 
             {/* Previous/Next chapter nav — same order as the chapters rail (basics→advanced,
                 order_index). Deliberately BELOW the practice callout: moving on to the next
                 chapter is the step after practising this one, so the callout shouldn't sit
                 past the control that takes you away from the lesson. */}
-            {/* Next is the primary action of the whole page bottom — a real CTA card, not a
-                muted stub that reads as disabled. Previous stays quiet. Stacks on phones. */}
+            {/* Next is primary ONLY when the Journey Authority says the next act is
+                `next_lesson`. It used to be "the primary action of the whole page bottom"
+                unconditionally, which is the single line the walkthrough's biggest finding
+                traces to: a learner who had just finished reading was pulled past the quiz
+                by the loudest thing on the page. It never disappears — guided default,
+                escape available (owner ruling) — it just stops shouting. */}
             {!focusMode && (prevChapter || nextChapter) && (
               <div className="flex flex-col sm:flex-row items-stretch gap-3 border-t border-[#3a4a40]/20 pt-6">
                 {prevChapter ? (
@@ -654,9 +670,16 @@ export default function LessonViewerPage() {
                 {nextChapter && (
                   <button
                     onClick={() => router.push(`/learn/lessons/${nextChapter.id}`)}
-                    className="group sm:flex-1 min-w-0 text-left sm:text-right px-4 py-3.5 rounded-xl border border-primary/40 bg-primary/[0.07] hover:bg-primary/15 transition-colors"
+                    {...mark(nextIsPrimary, "next_lesson")}
+                    className={`group sm:flex-1 min-w-0 text-left sm:text-right px-4 py-3.5 rounded-xl border transition-colors ${
+                      nextIsPrimary
+                        ? "border-primary/40 bg-primary/[0.07] hover:bg-primary/15"
+                        : "border-[#3a4a40]/30 hover:bg-[#233029]"
+                    }`}
                   >
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-primary inline-flex items-center gap-1 sm:flex-row-reverse">
+                    <p className={`text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1 sm:flex-row-reverse ${
+                      nextIsPrimary ? "text-primary" : "text-on-surface-variant/70"
+                    }`}>
                       Next Lesson <span className="transition-transform group-hover:translate-x-0.5">→</span>
                     </p>
                     <p className="text-[15px] font-bold text-on-surface mt-1 leading-snug">{nextChapter.title}</p>
@@ -826,11 +849,29 @@ function PrincipleCards({
   )
 }
 
+/**
+ * D4 in one component: the callout is LOUD when the journey's next act happens in the
+ * practice workspace, and quiet otherwise — but it never disappears, because the ruling
+ * is guided-default *with an escape*.
+ *
+ * Before this, it was one block among several sitting above a Next-Lesson card that
+ * called itself "the primary action of the whole page bottom" unconditionally. That is
+ * why the walkthrough found the quiz skippable and Practice undiscoverable — one defect
+ * wearing two symptoms.
+ */
 function PracticeCallout({
-  lessonId, exerciseCount, loggedIn, completed,
-}: { lessonId: string; exerciseCount: number; loggedIn: boolean; completed?: boolean }) {
+  lessonId, exerciseCount, loggedIn, completed, action,
+}: {
+  lessonId: string; exerciseCount: number; loggedIn: boolean; completed?: boolean
+  action?: NextAction | null
+}) {
+  const isNext = isPrimary(action, "take_quiz")
+    || isPrimary(action, "review_answers")
+    || isPrimary(action, "continue_practice")
   return (
-    <section className="bg-gradient-to-br from-[#18221d] to-[#13201a] border border-primary/20 rounded-2xl p-6">
+    <section className={isNext
+      ? "bg-gradient-to-br from-[#18221d] to-[#13201a] border border-primary/40 rounded-2xl p-6 ring-1 ring-primary/20"
+      : "bg-[#18221d] border border-[#3a4a40]/25 rounded-2xl p-6"}>
       <div className="flex items-start gap-4">
         <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 grid place-items-center shrink-0">
           <Dumbbell className="w-5 h-5 text-primary" />
@@ -842,11 +883,18 @@ function PracticeCallout({
           </p>
           <div className="mt-4">
             {loggedIn ? (
+              // The label is the ACT's word (D5) — never invented here. When the act is
+              // elsewhere the control stays clickable and simply stops shouting.
               <a
                 href={`/practice/${lessonId}`}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-primary-container text-on-primary-container hover:bg-primary transition-all active:scale-[0.99]"
+                {...mark(isNext, action?.act)}
+                className={isNext
+                  ? "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-primary-container text-on-primary-container hover:bg-primary transition-all active:scale-[0.99]"
+                  : "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-primary/30 text-primary hover:bg-primary/10 transition-colors"}
               >
-                {completed ? "Practice again" : "Start practice"} <ArrowUpRight className="w-4 h-4" />
+                {isNext && action ? JOURNEY_ACTS[action.act]?.cta
+                  : completed ? "Practice again" : "Start practice"}
+                <ArrowUpRight className="w-4 h-4" />
               </a>
             ) : (
               <a

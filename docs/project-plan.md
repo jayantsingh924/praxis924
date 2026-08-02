@@ -680,7 +680,7 @@ existing surfaces only (D6 — UI freeze holds).
   — read first when resuming. Slice 1–2 work lives on branch `feat/observation-engine-slice2`
   (module-wise commits, local, unpushed).
 
-### 6.4 Learner Journey arc — audit COMPLETE, awaiting owner review · Last reconciled 2026-07-31
+### 6.4 Learner Journey arc — Foundation SHIPPED to prod; walkthrough found a missing next-step authority · Last reconciled 2026-08-01
 
 Owner ruling: Dashboard V1 is feature-complete, but **UX freeze only after an end-to-end
 learner walkthrough satisfies** — and the next sprint is journey, not features.
@@ -802,13 +802,108 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
       neutral continuation. Each rung has its own register, and the card answers three
       questions: where did we stop · why is this next · continue. Recording:
       [`demos/phase-2e-2026-08-01/`](demos/phase-2e-2026-08-01/).
-      **Next and last: the Product Freeze walkthrough** — one end-to-end learner pass
-      (onboarding → dashboard → lesson → checkpoint → finish reading → quiz → review →
-      practice → dashboard → next lesson). Any awkward pause, duplicate, dead end or
-      confusion gets fixed; **no new features**. Only then is the Learning Journey
-      Foundation complete.
-  - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6)
+    - [x] **PRODUCT FREEZE WALKTHROUGH RUN 2026-08-01 (owner).** Foundation shipped to
+      production first (PR #41 → prod, endpoints verified live). The walkthrough found
+      **8 real journey issues** and the owner's ruling was **audit before any fix**:
+      [`plans/journey-consistency-audit-2026-08-01.md`](plans/journey-consistency-audit-2026-08-01.md).
+      **Root cause (verified in source, not inferred):** there are **two models of "where
+      the learner is" at two granularities and nothing composes them** — `learner_state.resume`
+      (ADR 0021) answers *which lesson* via a single bit (`id not in completed`), while the
+      ladder answers *which rung inside a lesson*; the ladder was added second and **nothing
+      taught Resume it exists**. So no component can answer *"what do I do now?"*, and six
+      screens each invent an answer. 4 of 8 findings collapse into that one cause
+      (quiz skippable · practice undiscoverable · quiz footer offers Back/Next but not
+      Review/Practice · dashboard says "Continue Reading" after reading is done — the last
+      one would be wrong **even with a perfectly fresh fetch**, because Resume has no word
+      for "quiz pending"). Two more causes: **no invalidation after an act**
+      (`coreReload` is declared and depended on but `setCoreReload` is **never called** —
+      a refresh hook nothing triggers; the browser-cache contribution is ⚠️ unverified and
+      must be probed, not reasoned), and **two standalone cheap bugs** (onboarding "Skip"
+      and its primary CTA call the *identical* handler — a control that lies; profile never
+      reads back the onboarding answers). **Blocking decision for the owner: is the journey
+      GUIDED (sequence enforced) or ADVISORY (recommended)?** — it changes the shape of the
+      next-step authority, and roadmap gating (finding 6) is a fork, not a defect.
+      **Foundation is NOT closed**; the fix order is proposed in the audit and no code has
+      been written.
+  - [x] **Step 2F — Journey Consistency · 🧊 EPIC CLOSED 2026-08-02** (tags `journey-authority-slice2`, `journey-authority-slice3`; lessons in [ADR 0027](decisions/0027-journey-authority-lessons-learned.md)). Slice 1 authority + deterministic engine, Slice 2 six surfaces migrated (12/12 acceptance), Slice 3 freshness (12/12 desktop + mobile). Reopens only for a production regression or a deliberate change of learner guidance; future UX work CONSUMES it. (NEW, from the 2026-08-01 walkthrough; supersedes
+    the old Step 3/4 framing because both were symptoms of the same missing authority).
+    Order: ~~0) guided-vs-advisory~~ **✅ RULED 2026-08-01 — GUIDED DEFAULT + ESCAPE**: the
+    next act is primary on every surface, everything else demoted but reachable, **nothing
+    hard-locked**. Consequences: finding 6 (roadmap) stops being a fix — it keeps navigating
+    and gains a *derived* "you're ahead of your path" hint; no surface needs unlock rules;
+    and **"log the skip-ahead" is REJECTED** as it contradicts the frozen 2C ruling that
+    skipping is a non-event needing no stored fact (D2 — "unanswered" is already derivable).
+    **ORDER OVERRIDDEN BY THE OWNER 2026-08-02** — Claude proposed the two cheap onboarding
+    fixes first; the owner rejected that sequencing: *"the biggest trust breaks are inside
+    the core learning journey, not onboarding"*. Onboarding (skip, profile summary, editing
+    answers) is **polish and moves AFTER** the loop is coherent. Contract proposed:
+    [`plans/journey-authority-contract.md`](plans/journey-authority-contract.md) — one job
+    (*"what is the ONE thing to do next, and where?"*), composes Resume + the ladder and
+    **never becomes a third model**, server-side single implementation with two call shapes
+    (global + lesson-scoped) pinned by an agreement test, a **closed** act vocabulary
+    (every act either earns the next rung or moves lesson), and D4's single rule that makes
+    the guided-default ruling mechanical: *the control matching the primary act renders
+    primary, every other control renders quiet and stays clickable* — no per-screen
+    hierarchy judgement. Carried on the two **existing** payloads (zero new round trips);
+    act endpoints return the new next action, which removes most of Cause B by construction.
+    Build order: **1)** authority + vocabulary (backend only, zero learner-visible risk) →
+    **2)** consumption by **all six deciders in ONE slice** (a half-migrated journey is worse
+    than today's) → **3)** invalidation sweep (browser-probe first) → **4)** Dashboard IA →
+    then onboarding.
+    **CONTRACT REVIEWED 2026-08-02 (owner, 8.5–9/10) — Amendment 1 accepted, ALL 4 OQs RULED.**
+    Owner additions: **A1** the act carries a `reason_code` (closed enum, never a sentence —
+    the Authority codes, the Observation Engine renders); **A2** it carries `certainty`
+    (`certain` | `competing` | `assumed`) — *rule* certainty, not model confidence; **A4**
+    (new) the Authority **recommends, never polices** — a learner who navigates elsewhere is a
+    normal state, not an error state, and nothing is recorded about it. Rulings: OQ-1 the
+    challenge is **never** primary (*"challenge proves mastery, it doesn't earn it"*); OQ-2
+    the **in-progress lesson wins** over a due review (interruption destroys retention); OQ-3
+    **"evidence decides"** overrides Claude's "practise always".
+    ⚠️ **Two traps flagged rather than silently implemented:** (i) OQ-3 as written loops an
+    **untagged** lesson on `continue_practice` forever — `mastered` needs skill evidence and
+    untagged lessons are deliberately capped at `practiced` — so A3 adds a third branch
+    terminating at `practiced` with `certainty: assumed`; A2 is exactly what makes that honest
+    instead of a silent lie, and it surfaces the tagging gap in data. (ii) **Two naming
+    collisions:** `reason_code` vs the existing `resume_reason` (demoted to legacy — no new
+    readers, deleted after slice 2, per "delete legacy, never fallback") and `certainty` vs
+    `LessonState.confidence` (which means mastery-evidence strength — the act field is
+    `certainty`, no exceptions).
+    **Version gate before acceptance (owner, 2026-08-02):** experiment validity — Source →
+    Image → Container → Test must be the same commit. `GET /health` exposes baked
+    `git_commit`; journey-authority e2e `assertRunningBuild()` refuses to start on mismatch
+    or `unknown`. Port-check ≠ version-check.
+    ✅ **EPIC CLOSED 2026-08-02** — Slices 1–3 frozen (`journey-authority-slice3`), lessons in
+    [ADR 0027](decisions/0027-journey-authority-lessons-learned.md).
+    ⚠️ **Reopened ONCE, deliberately: Journey Authority 2.0.1 — Contract Correction** (owner
+    ruling, 2026-08-02). Runtime invalidated an assumption the freeze rested on — *activity
+    alone fully determines the learner's position* — which is false for every newly onboarded
+    learner: a learner who chose Python but had not opened a lesson got `start_track`, i.e. an
+    invitation to choose the track they had just chosen. Fix is **Resume input completeness
+    only** (`activity → else chosen track → else no track`); no act, reason code or certainty
+    value added, so **not a contract amendment**. Reopen conditions are now three, not two —
+    the third (evidence invalidating an accepted assumption) requires showing the assumption,
+    the disproving evidence, and why the vocabulary cannot already express the truth.
+    Sibling ruling: `users.experience_level` is **nullable** and registration supplies nothing
+    — a required fact is enforced by asking, never by defaulting.
+    **Last reconciled:** 2026-08-02.
+  - [x] **Onboarding v1 — FROZEN 2026-08-02** (tag `onboarding-v1`;
+    [ADR 0028](decisions/0028-onboarding-freeze-lessons-learned.md)). Ran as a **brand-new
+    discovery** per the owner — no assumptions inherited from Journey Authority except its
+    public contract. Collects the four durable facts (`goal`, `learning_track`,
+    `experience_level`, `weekly_commitment`); state is **derived**, never stored; one answer
+    is one write; `ready` means the roadmap EXISTS (a 200 from `generate()` is a different
+    claim). Acceptance at freeze on build `5f2c243`: **13/13 desktop + 13/13 mobile** across
+    `learner-story` (incl. the per-track matrix), `journey-authority`, `journey-freshness`,
+    `onboarding-regression`; backend 868 passed with 9 failures all in the LLM-dependency
+    class (backlog 0b). Discovery pins archived to `e2e/archive/` with their outcome recorded
+    and superseded by `e2e/onboarding-regression.spec.ts`.
+    **Known limitation:** roadmap generation is LLM-quota dependent, so a degraded first
+    session is possible — the product says so rather than celebrating.
+    **Last reconciled:** 2026-08-02.
+  - [ ] **Step 3 — Lesson Finish Experience** (kills the dead ends; contract D6) —
+    **absorbed into 2F step 2**: the dead ends ARE the missing authority.
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
+    — the register is still needed, but discoverability is 2F step 2, not copy.
   - [ ] **Step 5 — Dashboard IA cleanup** (Today+Continue / Lucy / Progress / rest) —
     **first job after the Foundation closes:** the audit's H2 competing voices, which the
     2E work made concrete (the host greeting can contradict the Continue card's context).

@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field, field_validator
-from typing import List, Optional
+from typing import List, Literal, Optional
 from datetime import datetime
 from uuid import UUID
 from app.models.user import ExperienceLevel, UserRole
@@ -13,7 +13,7 @@ class UserBase(BaseModel):
     # (UserCreate, UserUpdate, AdminUserCreate) each declare their own EmailStr.
     email: str
     full_name: str
-    experience_level: ExperienceLevel
+    experience_level: Optional[ExperienceLevel] = None
     target_role: str
     target_companies: str = ""
     roadmap_data: Optional[str] = None
@@ -21,7 +21,13 @@ class UserBase(BaseModel):
     goal: Optional[str] = None
     learning_track: Optional[str] = None
     focus_areas: Optional[str] = ""
-    target_timeline_weeks: Optional[int] = None
+    target_timeline_weeks: Optional[int] = None   # deprecated (R5) — read-only legacy
+    weekly_commitment: Optional[str] = None
+    # Derived, never stored (contract §3): not_started | in_progress | awaiting_roadmap |
+    # ready. It rides the profile payload every surface already fetches, so no surface
+    # needs a second call to know whether onboarding is genuinely finished — and `ready`
+    # is the ONLY state that licenses "you're all set" (R3).
+    onboarding_state: Optional[dict] = None
     onboarding_completed: bool = False
     # Profile
     phone: Optional[str] = None
@@ -42,7 +48,9 @@ class UserCreate(BaseModel):
     @classmethod
     def _strong_password(cls, v: str) -> str:
         return validate_password_strength(v)
-    experience_level: ExperienceLevel = ExperienceLevel.fresher
+    # No default: registration must not answer an onboarding question on the learner's
+    # behalf. Unanswered is a real, representable state now.
+    experience_level: Optional[ExperienceLevel] = None
     target_role: str = Field(default="", max_length=100)
     target_companies: str = Field(default="", max_length=512)
 
@@ -58,7 +66,13 @@ class UserUpdate(BaseModel):
     goal: Optional[str] = Field(default=None, max_length=40)
     learning_track: Optional[str] = Field(default=None, max_length=100)
     focus_areas: Optional[str] = Field(default=None, max_length=512)
+    # DEPRECATED (contract R5) — onboarding no longer writes it. Kept so existing callers
+    # and stored rows keep working; the column outlives the question by design.
     target_timeline_weeks: Optional[int] = Field(default=None, ge=1, le=104)
+    # Validated against the band list rather than a free string: an unknown band would
+    # reach the Roadmap Service, which derives an estimate from it, and produce a silently
+    # wrong completion date — the exact class of defect R5 exists to remove.
+    weekly_commitment: Optional[Literal["2_3_hrs", "4_6_hrs", "7_10_hrs", "10_plus_hrs"]] = None
     onboarding_completed: Optional[bool] = None
     phone: Optional[str] = Field(default=None, max_length=20, pattern=r"^[0-9+\-\s()]{6,20}$")
 

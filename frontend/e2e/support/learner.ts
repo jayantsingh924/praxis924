@@ -9,10 +9,99 @@
 import { expect, type Page } from "@playwright/test"
 
 const API = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8000/api/v1"
+/** Liveness + build identity — NOT under /api/v1. */
+const HEALTH = process.env.PLAYWRIGHT_HEALTH_URL ?? "http://localhost:8000/health"
 
 /** Matches seed_walkthrough_learners.py — dev fixture credential, never a real secret. */
 export const WALK_PASSWORD = "Walk#Through924"
 export const learnerEmail = (handle: string) => `walk-${handle}@praxis924.test`
+
+/**
+ * Version gate before acceptance — experiment validity, not a Docker nicety.
+ *
+ * `localhost:8000` returning 200 only proves *a* service is up. Acceptance is
+ * meaningful only when Source → Image → Container → Test is the same commit.
+ * Fail before any scenario if the running backend's `/health.git_commit` is
+ * missing, `unknown`, or does not match `EXPECTED_GIT_COMMIT`.
+ *
+ * Prep (PowerShell):
+ *   $env:GIT_COMMIT = (git rev-parse --short HEAD)
+ *   $env:EXPECTED_GIT_COMMIT = $env:GIT_COMMIT
+ *   docker compose up -d --build backend
+ *   # then run playwright against the rebuilt stack
+ */
+export async function assertRunningBuild(): Promise<void> {
+  const expected = (process.env.EXPECTED_GIT_COMMIT ?? "").trim()
+  if (!expected) {
+    throw new Error(
+      "EXPECTED_GIT_COMMIT is required before acceptance. " +
+        "This is a version-check, not a port-check — set it to the commit you rebuilt " +
+        "(git rev-parse --short HEAD) after rebuilding the backend image with the same GIT_COMMIT.",
+    )
+  }
+
+  let body: { status?: string; git_commit?: string; version?: string }
+  try {
+    const res = await fetch(HEALTH)
+    if (!res.ok) {
+      throw new Error(`GET ${HEALTH} failed: ${res.status}`)
+    }
+    body = await res.json()
+  } catch (err) {
+    throw new Error(
+      `Version gate could not reach ${HEALTH}: ${err instanceof Error ? err.message : err}. ` +
+        "Start the stack (and rebuild it) before acceptance.",
+    )
+  }
+
+  const running = (body.git_commit ?? "").trim()
+  if (!running || running === "unknown") {
+    throw new Error(
+      `Running backend exposes git_commit=${JSON.stringify(running)}. ` +
+        "Rebuild with identity baked in: " +
+        "GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build backend",
+    )
+  }
+
+  const same =
+    running === expected ||
+    running.startsWith(expected) ||
+    expected.startsWith(running)
+  if (!same) {
+    throw new Error(
+      `Running build ${running} !== expected ${expected}. ` +
+        "Stale container — you are testing the wrong artifact. " +
+        "Rebuild the backend image with GIT_COMMIT matching EXPECTED_GIT_COMMIT, then re-run.",
+    )
+  }
+
+  await warmFrontend()
+}
+
+/**
+ * Pay the frontend's cold start BEFORE the first scenario, not inside it.
+ *
+ * Measured, not assumed: on a container that has just been rebuilt, the first request to
+ * `/login` left the form un-hydrated long enough that a `fill()` was discarded when the
+ * controlled inputs finally mounted — the credentials vanished, the form never submitted,
+ * and it surfaced 30s later as a navigation timeout with nothing in it pointing at the
+ * cause. On a warm server the same page holds a typed value in ~90ms.
+ *
+ * This is a measurement artifact of rebuild-then-immediately-test, so it is removed HERE
+ * rather than by loosening the assertions inside scenarios — the value check stays strict,
+ * and a genuine "input won't accept text" defect still fails loudly.
+ */
+async function warmFrontend(): Promise<void> {
+  const base = process.env.BASE_URL || "http://localhost:3000"
+  for (const path of ["/login", "/dashboard"]) {
+    try {
+      await fetch(`${base}${path}`, { redirect: "manual" })
+    } catch {
+      // A warm-up is best-effort: if the frontend is genuinely unreachable, the first
+      // scenario will say so far more clearly than a warm-up failure would.
+    }
+  }
+}
 
 /**
  * Clear a learner's onboarding answers so the wizard starts blank. The desktop and mobile
@@ -37,6 +126,28 @@ export async function resetOnboarding(email: string): Promise<void> {
 }
 
 /**
+ * Click "Finish reading" and wait for the act to actually register.
+ *
+ * Same lesson as the login helper, in a different place: a visible button is not an
+ * interactive one. On the mobile project (CPU-throttled emulation) a single click can land
+ * before React has attached the handler, producing no state change and a `toBeHidden()`
+ * failure that reads like a UI bug rather than a lost click.
+ *
+ * Retrying is safe because the act is idempotent server-side — `record_reading_finished`
+ * keeps the FIRST timestamp and never overwrites it, so N clicks and one click are the
+ * same fact. If the button genuinely never hides, this still fails, just after saying so
+ * for a reason that points at the right thing.
+ */
+export async function finishReading(page: Page): Promise<void> {
+  const finish = page.getByRole("button", { name: /finish reading/i })
+  await expect(finish).toBeVisible()
+  await expect(async () => {
+    await finish.click()
+    await expect(finish).toBeHidden({ timeout: 3_000 })
+  }).toPass({ timeout: 45_000 })
+}
+
+/**
  * Sign in through the real form. Mirrors admin.ts's hydration-revert-safe fill (a value written
  * before React finishes hydrating can be silently reverted on mount). Waits for the post-login
  * destination: /onboarding for a learner who hasn't onboarded, else /dashboard.
@@ -48,19 +159,31 @@ export async function loginAsLearner(page: Page, email: string): Promise<void> {
   const passwordInput = page.locator('input[type="password"]')
   await emailInput.waitFor({ state: "visible" })
 
-  let filled = false
-  for (let attempt = 0; attempt < 5 && !filled; attempt++) {
+  // THE CLICK IS INSIDE THE RETRY, and that is the fix. This helper already re-filled the
+  // fields five times, so it survived hydration clearing the inputs — but it then clicked
+  // exactly once. A held value is not proof the page is interactive: on the mobile project
+  // the inputs kept their text while React had not yet attached the form's submit handler,
+  // so that single click produced no request at all (verified — even a programmatic
+  // `form.requestSubmit()` did nothing at that moment). The result was an intermittent
+  // mobile-only login timeout that looked like a routing bug.
+  //
+  // Leaving /login is therefore the success condition: submission itself is the readiness
+  // signal, and re-submitting valid credentials is idempotent.
+  await expect(async () => {
     await emailInput.fill(email)
     await passwordInput.fill(WALK_PASSWORD)
-    await page.waitForTimeout(300)
-    filled =
-      (await emailInput.inputValue()) === email &&
-      (await passwordInput.inputValue()) === WALK_PASSWORD
-  }
-  if (!filled) throw new Error("login fields would not hold their values (hydration revert)")
+    await expect(emailInput).toHaveValue(email, { timeout: 1_000 })
+    await expect(passwordInput).toHaveValue(WALK_PASSWORD, { timeout: 1_000 })
+    await page.locator('button[type="submit"]').click()
+    await expect(page).not.toHaveURL(/\/login/, { timeout: 5_000 })
+  }).toPass({ timeout: 90_000 })
 
-  await page.locator('button[type="submit"]').click()
-  await page.waitForURL(/\/(dashboard|onboarding)/, { timeout: 15_000 })
+  // `waitUntil: "commit"` — the assertion here is that navigation HAPPENED, not that
+  // every asset finished. The default waits for the full `load` event, which the mobile
+  // project (CPU-throttled device emulation, Lucy's artwork on the dashboard) regularly
+  // exceeds; desktop passed the same code. That produced a login timeout reported against
+  // whichever test happened to run first — a failure pointing nowhere near its cause.
+  await page.waitForURL(/\/(dashboard|onboarding)/, { timeout: 30_000, waitUntil: "commit" })
 }
 
 /**

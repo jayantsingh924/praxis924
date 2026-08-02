@@ -87,7 +87,8 @@ docker compose up -d --build backend
 
 The API is available at:
 
-- `GET /health` — liveness (backs the container healthcheck)
+- `GET /health` — liveness + build identity (`version`, `git_commit`; backs the
+  container healthcheck; acceptance version-gates on `git_commit`)
 - `GET /health/ready` — readiness (`SELECT 1`; `503` if the DB is unreachable)
 - Swagger UI: `http://localhost:8000/docs`  ·  ReDoc: `/redoc`
 - OpenAPI JSON: `http://localhost:8000/api/v1/openapi.json`

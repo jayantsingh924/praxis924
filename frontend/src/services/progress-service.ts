@@ -3,6 +3,7 @@
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
 import { apiClient } from "./api-client"
+import type { NextAction } from "./journey-service"
 
 export interface LessonProgress {
   lesson_id: string
@@ -43,8 +44,14 @@ export interface PriorAttempt {
 export interface LessonState {
   lesson_id: string
   state: LessonStateName
-  /** Engine confidence, present only at mastered: "provisional" | "high". */
+  /** Engine confidence, present only at mastered: "provisional" | "high".
+   *  NOT the act's certainty — see `next_action.certainty`, which is a different
+   *  concept and deliberately a different word. */
   confidence: string
+  /** The Journey Authority's SCOPED act (contract 2026-08-02): what to do next from
+   *  this lesson. Absent on the bulk framework read, which paints checkmarks and has
+   *  no use for it. */
+  next_action?: NextAction
   /** The strongest evidence marker — never a mastery gate (OQ-3). */
   challenge_proven: boolean
   facts: {
