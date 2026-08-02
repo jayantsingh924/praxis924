@@ -923,6 +923,11 @@ face without a voice is the support-bot avatar the original ruling named.
       (`maxLines: 0`) — present and silent, never a guessed tone. *(Risk: Low)*
 - [x] **Ambient signal locked** — the amber dot stays "Lucy has something meaningful for you"
       (today's focus), never an unread count and never a pulse. Already shipped; §5 fixes it.
+- [x] **Calm-presence tuning pass** (owner, 2026-08-02, after seeing it live) — face 36→32px
+      (`LucyFace size="lg"`, the named avatar role rather than a magic number), disc 56/64→48/56,
+      glow alpha .4→.25 (~38% down), ambient dot 14→12px, and +8px clearance over the mobile
+      nav. Owner's standard for this component, worth quoting because it settles future
+      arguments: **"Calm mentor, not attention-seeking chatbot."** *(Risk: Low)*
 - [ ] **Owner walkthrough at 375px and desktop** — the only verification that counts for a
       visual change (`next build` type-checks, it says nothing about layout).
 - [ ] **⚠️ The day latch has no automated test.** `frontend/` has **no unit-test framework** —
@@ -934,7 +939,10 @@ face without a voice is the support-bot avatar the original ruling named.
 
 **Not taken, deliberately:** top-right placement (the compact mock's position) — it trades a
 solved collision set (mobile nav, dock composer, the `--lucy-lane` reservation) for an unsolved
-one (notification bell, messages badge). **Blocked:** per-expression faces on the entry point —
+one (notification bell, messages badge). **Closed, not merely blocked — per-expression faces on
+the entry point are NOT WANTED** (owner, 2026-08-02: *"ab yellow dot aur glow hi kaafi hain. Face
+ko aur flashy mat banana."*). The route was already obstructed, and the owner has now ruled the
+destination undesirable, so this is settled rather than deferred:
 `LucyExpression` falls back to the same static face at ≤32px and renders a tall portrait above
 it, and per `scripts/make-lucy-face.mjs` the eleven expressions do not share a framing, so this
 needs eleven measured crop boxes. The mentor state reaches the learner through the greeting

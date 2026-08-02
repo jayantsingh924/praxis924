@@ -100,16 +100,19 @@ export function LucyLauncher() {
     // a <button> containing a status paragraph absorbs that text into its accessible name,
     // which would make the control announce itself as today's plan.
     <div
+      // The extra 0.5rem over the mobile nav's clearance is a safe margin, not a nudge: at
+      // 56px the button sat close enough to the bar that the two read as one stacked control
+      // (owner, 2026-08-02).
       style={{
         right: "calc(1rem + var(--lucy-lane, 0px))",
-        bottom: "calc(6rem + env(safe-area-inset-bottom) + var(--lucy-lane-bottom, 0px))",
+        bottom: "calc(6.5rem + env(safe-area-inset-bottom) + var(--lucy-lane-bottom, 0px))",
       }}
       // Clear Lucy's reserved lane. The second behavioural walk found this button and
       // Lucy's body stacked in the same corner on every learning surface — two Lucy
       // affordances occupying one spot, which reads as one broken element rather than
       // two. The lane collapses to 0px where Lucy is absent, so utility surfaces keep
       // the original placement.
-      className="fixed md:!bottom-10 z-50 flex flex-col items-end gap-2 pointer-events-none"
+      className="fixed md:!bottom-12 z-50 flex flex-col items-end gap-2 pointer-events-none"
     >
       {greeting && (
         <div
@@ -131,18 +134,22 @@ export function LucyLauncher() {
         title="Ask Lucy"
         // A dark disc rather than the old solid-primary fill: her face is photographic, and
         // a saturated green plate behind it both fought the art and kept the shape reading
-        // as a generic FAB. The primary survives as the ring and the glow.
-        className="pointer-events-auto w-14 h-14 md:w-16 md:h-16 bg-[#18221d] border border-primary/30 rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.4)] flex items-center justify-center relative hover:scale-110 active:scale-90 transition-transform motion-reduce:transition-none group"
+        // as a generic FAB. The primary survives as the ring and a MUTED glow — alpha .25,
+        // down ~38% from the .4 first shipped. Owner, 2026-08-02: "calm mentor, not
+        // attention-seeking chatbot." The glow announces her; it should not compete with her.
+        className="pointer-events-auto w-12 h-12 md:w-14 md:h-14 bg-[#18221d] border border-primary/30 rounded-full shadow-[0_8px_24px_rgba(16,224,160,0.25)] flex items-center justify-center relative hover:scale-110 active:scale-90 transition-transform motion-reduce:transition-none group"
       >
         {/* Her face IS the identity here (§5). The expression pack cannot be used at this
             size: LucyExpression falls back to this same static face at ≤32px and renders a
             tall portrait above it, and per make-lucy-face.mjs the eleven expressions do not
             share a framing, so per-expression face crops need eleven measured boxes. The
             mentor state therefore reaches the learner through the GREETING, not the art. */}
-        <LucyFace size={36} />
-        {/* Ambient "Lucy has something for you today" — a quiet ring dot, not a badge. */}
+        <LucyFace size="lg" />
+        {/* Ambient "Lucy has something for you today" — a quiet ring dot, not a badge.
+            12px, down from 14px: on a 48px disc the larger dot read as a notification
+            badge, which is the one thing this signal must never look like. */}
         {hasFocus && (
-          <span className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-[#0f1714]" />
+          <span className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-amber-400 border-2 border-[#0f1714]" />
         )}
         {/* Suppressed while she is actually speaking — a hover tooltip stacked on the
             greeting is two Lucy voices in one corner. */}
