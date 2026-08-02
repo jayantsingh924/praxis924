@@ -107,6 +107,29 @@ pool of learners or a test-only reset hook.
 Production confidence must not depend on quota. Related: the same class already bit the
 PR reviewer (see `docs/ops/opencodereview.md` — Groq TPM limits).
 
+### 0c. 🟡 MEDIUM — auth errors are indistinguishable on screen
+
+The login form renders **"Invalid login credentials."** for every failure path, so a rejected
+password and a *blocked or failed response* look identical to the user — and to whoever is
+debugging.
+
+**Found 2026-08-02**, the expensive way: an acceptance stack on a non-allowlisted origin had
+every API response blocked by CORS. The POST succeeded server-side (HTTP 200, valid
+credentials), the browser discarded it, and the screen said the password was wrong. Two full
+suite runs were spent chasing a credential problem that did not exist.
+
+This is the **same defect class `CLAUDE.md` already calls out** for `services/stream.ts`
+discarding `res.status` — where quota exhaustion (429) renders identically to a crash. One
+message for many causes is a diagnosability bug, not a copy choice.
+
+**Fix:** branch on what actually happened — a 401 keeps today's message; a network/CORS
+failure (no response at all) says the server could not be reached; a 429 says to wait. The
+distinction already exists in the error object; the UI just throws it away.
+
+**Not urgent:** real users on the correct origin only ever hit the 401 path. The cost is
+paid by operators and by anyone debugging an environment, which is exactly who a vague error
+message hurts most.
+
 ### 1. Database schema standardization — *remaining phases*
 **OpenSpec:** [`openspec/changes/standardize-db-schema/`](../openspec/changes/standardize-db-schema/) (proposal · design · tasks) — active
 **Origin:** the 2026-07-13 DB architecture audit. Schema is fundamentally sound (UUID PKs, real FK delete rules, reversible migrations); these items close the consistency gaps.
