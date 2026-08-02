@@ -1,7 +1,7 @@
 # Lucy Screen Rules
 
 **Status:** FROZEN. What role Lucy plays on each surface, and how big she is there.
-**Date:** 2026-07-30
+**Date:** 2026-07-30 · **Amended:** 2026-08-02 ([§5](#5--amendment-1-the-corner-is-lucys-not-a-chat-actions-owner-ratified-2026-08-02))
 **Companion to:** [`lucy-presence-map.md`](lucy-presence-map.md) (state → expression)
 
 The map answers *which Lucy*. This answers *how much Lucy* — and the test every row is
@@ -76,3 +76,62 @@ Named roles rather than pixel values, so a surface cites intent:
 
 **≤ 32px renders the vector mark, above it the illustrated pack.** Callers never choose the
 render path; `LucyExpression` does.
+
+> ⚠️ **Superseded in part by the 2026-08-01 face ruling.** At icon size the vector mark is
+> retired — `xs`/`sm` now render `LucyFace` (photographic), with **20px a hard floor**, not a
+> default that happens to be small: below it her ears merge into the skull and the tan brow
+> points vanish. `lucy-mark.tsx` survives only as geometry for the animated body register.
+> The "≤ 32px renders the vector mark" sentence above is stale; the sizes themselves stand.
+
+---
+
+## §5 — Amendment 1: the corner is Lucy's, not a chat action's (owner-ratified 2026-08-02)
+
+**What changed.** The floating launcher stops being a neutral "open a conversation" button and
+becomes Lucy's **Mentor Presence Entry Point**: her face, her greeting, her one quiet signal.
+
+**What this reverses.** The 2026-08-01 face ruling carved out an explicit exception —
+*"not the chat launcher. That button means 'open a conversation', not 'Lucy', so it keeps a
+neutral MessageSquare. Putting her face on it made a generic action look like a support-bot
+avatar."* That exception is withdrawn.
+
+**Why the reversal is sound rather than a taste change.** The exception was correct *given its
+premise* — that the button means "open a conversation." The owner is changing the premise. On a
+learning surface today the learner sees a chat glyph in one corner and Lucy elsewhere: two
+affordances competing to be the way in, so neither owns it, and the chat glyph reads as a
+generic bot precisely because nothing identifies it as her. Consolidating to one resident
+mentor removes the competition. The intended learner reading is **Lucy = AI Mentor = Chat**.
+
+**The tension this must answer, and how.** §3.2 stands unamended: *"Never a floating support
+widget… a widget waits in a corner to be needed."* Putting a face on a round bottom-right
+button does not by itself satisfy that rule — it can deepen the violation. What separates a
+mentor from a widget is not the artwork, it is **whether it speaks first with something true**.
+So the following are **conditions of this amendment, not enhancements to it**:
+
+1. **She greets with a specific, earned observation** — sourced from `greeting_seed` on
+   `GET /mentor/presence`, which the Journey Authority derives. The entry point never composes
+   a next-action claim of its own (Journey Authority epic, closed 2026-08-02: consumers present,
+   they never derive).
+2. **The greeting is a moment, not furniture.** First arrival, or when Lucy genuinely has
+   something to say. Otherwise the face alone. A permanently open bubble is a widget with a
+   costume on.
+3. **The signal stays ambient.** One quiet dot meaning *"Lucy has something meaningful for
+   you"* — today's focus, a review due, a milestone. Never an unread count, never a pulse.
+   (Already the shipped behaviour; this amendment locks it.)
+
+If (1) and (2) are ever descoped, this amendment lapses and the launcher returns to
+MessageSquare — the face without the voice is the support-bot avatar the original ruling named.
+
+**What does NOT change.**
+
+- **§3.1 stands: never two Lucys on one screen.** The entry point stays suppressed where she
+  hosts — `/dashboard`, `/chat` — and on `/messages` and wherever `ChatDock` holds an open
+  conversation. "The same component on every page" means one component, not one that is
+  visible everywhere.
+- **Position stays bottom-right**, inside the existing `--lucy-lane` reservation. The compact
+  mock places it top-right; that trades a solved collision set (mobile nav, dock composer) for
+  an unsolved one (notification bell, messages badge) and is not taken.
+- **Expressions are still resolved, never chosen.** The entry point may vary with context only
+  by passing a `MentorState` through `expressionFor()`. A surface naming `celebration` or
+  `thinking` directly remains a violation (`lucy-presence-map.ts`), and the celebration states
+  keep their evidence gate.

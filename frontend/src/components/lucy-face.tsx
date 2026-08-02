@@ -16,9 +16,15 @@
  * cannot be a static image.
  *
  * WHAT THIS IS NOT:
- *   - not the chat launcher. That button means "open a conversation", not "Lucy", so it
- *     keeps a neutral MessageSquare (owner ruling). Putting her face on it made a generic
- *     action look like a support-bot avatar.
+ *   - AMENDED 2026-08-02 (screen rules §5): the floating launcher WAS excluded here — "that
+ *     button means 'open a conversation', not 'Lucy', so it keeps a neutral MessageSquare."
+ *     That exception is withdrawn. The button's meaning changed: it is now Lucy's Mentor
+ *     Presence Entry Point, so her face belongs on it. The original worry (a face on a
+ *     generic action reads as a support-bot avatar) is real and is held off by CONDITIONS,
+ *     not by the artwork: she must greet with an earned observation from `greeting_seed`,
+ *     and that greeting must be a moment rather than permanent furniture. If those lapse,
+ *     so does the amendment, and this reverts to MessageSquare. See docs/product/
+ *     lucy-screen-rules.md §5 before changing the launcher's glyph in either direction.
  *   - not for surfaces where she is PRESENT rather than labelled. Above ~40px, use
  *     <LucyExpression>, which renders the full figure and can carry an expression.
  *
