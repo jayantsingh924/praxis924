@@ -150,6 +150,60 @@ it is one, assert it is the Authority's. The D4 rule already gives the rendering
 *the control matching the act renders primary, every other control renders quiet and stays
 clickable* — this names who is allowed to be in the running at all.
 
+## 5b. Owner rulings, round 2 (2026-08-02) — the temporal/structural split
+
+Ruled after seeing the first runtime inventory. This is the phase's biggest product
+decision, and it dissolves the duplication question rather than answering it.
+
+**The principle, verbatim — goes into the contract:**
+
+> **Dashboard is temporal. Roadmap is structural.**
+
+Temporal = *today*. Structural = *curriculum*. Two different questions, two different pages:
+
+| Page | Question it answers | Owns |
+|---|---|---|
+| **Dashboard** | *"Abhi mujhe kya karna chahiye?"* | Today's Journey (the act), Lucy, streak, today's progress, resume, mentor observations |
+| **Roadmap** | *"Main kya seekh raha hoon?"* | Overall progress, weeks, paths, lessons, locked/completed, timeline, estimated duration — the curriculum explorer, almost IDE-like (filters, search, collapse/expand, jump, practice/review markers) |
+
+**The sorting filter, verbatim — added as audit question 6:**
+
+> **Can this information change my next action today?**
+> YES → Dashboard. NO (it's curriculum context) → Roadmap.
+
+**R5 — Dashboard must NOT contain:** the full roadmap, week cards, lesson hierarchy, or a
+curriculum explorer. The runtime inventory found the dashboard currently duplicating what the
+roadmap page already renders (overall progress, continue, curriculum preview, learning map) —
+under this ruling that entire class of content has one home, and it is not the dashboard.
+
+**R6 — Lucy lives on the Dashboard, not the Roadmap.** The roadmap is already
+information-dense; a mentor voice there interferes with the workspace. Dashboard is where the
+relationship lives; roadmap is where the map lives.
+
+**R7 — the post-onboarding flow changes.** Today: onboarding → dashboard. Ruled:
+
+```
+Onboarding complete → roadmap generated → "Here's your learning path."
+→ learner opens the ROADMAP once → clicks Start Learning → first lesson
+→ Dashboard becomes home from then on.
+```
+
+Why: the learner's first question after onboarding is *"AI ne mere liye banaya kya hai?"* —
+show them the artifact before making the daily view their home. Note for the contract step:
+this touches the onboarding completion screen's destination, which is a **frozen surface**
+(Onboarding v1). The change is a *consumer* change — where the celebration's button points —
+not a change to onboarding state or facts, so it does not reopen the onboarding contract; but
+it must be named in the contract as touching that screen so the freeze register stays honest.
+
+### What this does to the earlier questions
+
+- Q3 (`today_focus` vs the act) — mostly dissolved: focus items are mentor observation
+  (temporal, allowed) but never a competing CTA (Q5's rule still applies).
+- Q4 (ordering) — superseded by R4's hierarchy *plus* R5's exclusions: much of what the
+  Continue card competed with simply leaves the page.
+- The duplication finding from runtime (roadmap preview + learning map + progress on both
+  pages) now has a rule, not a judgement call.
+
 ## 6. What is explicitly NOT in scope
 
 - Lucy's visual/presence work — that is Phase B and has its own branch.
