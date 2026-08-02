@@ -544,6 +544,29 @@ they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot
     layout. For anything visual, actually reason through a 375px width, or drive the running app.
 - **File headers:** source files carry the proprietary copyright header — keep it on new files.
 - This is **not a git repo by default** in dev. Don't run git unless asked.
+- **One initiative → one git worktree → one branch → one running session.** Binding (owner,
+  2026-08-02). Two long-running sessions must never share one checkout — the failure mode is
+  not "two sessions", it is *two sessions, one checkout*. Real cost, one day: three workstreams
+  interleaved on a single branch, so approved and unreviewed work became inseparable and the
+  release had to be reconstructed commit-by-commit; the backend image kept reverting to
+  `git_commit: "unknown"` because the other session rebuilt without `GIT_COMMIT`, silently
+  invalidating acceptance runs; and `HEAD` moved *during* a smoke test.
+  - `git worktree add -b <branch> <path> main` is the tool, and it is cheap. Refs and objects
+    live in the shared `.git`, so the branch survives even if the worktree directory is deleted.
+  - **Never** `git checkout` another branch in a tree another session is using, and never take
+    its running stack down. Both destroy work — it has happened here.
+  - Only shared-environment steps (the Docker stack, ports 3000/8000, merging into the main
+    checkout) actually block on the other session. Branch construction, typecheck and tests do
+    not — do those in a worktree while waiting.
+  - On Windows, junction `node_modules`/`.venv` into the worktree (`cmd //c mklink //J`) to test
+    without reinstalling. **Remove them with `rmdir`, never `rm -rf`** — `rm -rf` follows the
+    link and deletes the real directory — and remove them before `docker build`, because
+    `.dockerignore`'s `.venv/` pattern does NOT match a junction and it lands in the image.
+  - A parallel stack needs three things you must set up deliberately, or its failures will look
+    like product bugs: free ports (verify — two servers can bind the same port on different
+    interfaces), its own CORS origin (`BACKEND_CORS_ORIGINS` defaults to `:3000` and compose only
+    forwards variables it enumerates), and its own rate-limit keys (a different Docker network
+    means a different client IP, so `auth:register:<ip>` differs).
 
 ## Verify a backend change quickly
 ```bash
