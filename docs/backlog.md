@@ -107,7 +107,7 @@ pool of learners or a test-only reset hook.
 Production confidence must not depend on quota. Related: the same class already bit the
 PR reviewer (see `docs/ops/opencodereview.md` — Groq TPM limits).
 
-### 0c. 🟡 MEDIUM — auth errors are indistinguishable on screen
+### 0c. 🔴 HIGH — auth errors are indistinguishable on screen
 
 The login form renders **"Invalid login credentials."** for every failure path, so a rejected
 password and a *blocked or failed response* look identical to the user — and to whoever is
@@ -126,9 +126,11 @@ message for many causes is a diagnosability bug, not a copy choice.
 failure (no response at all) says the server could not be reached; a 429 says to wait. The
 distinction already exists in the error object; the UI just throws it away.
 
-**Not urgent:** real users on the correct origin only ever hit the 401 path. The cost is
-paid by operators and by anyone debugging an environment, which is exactly who a vague error
-message hurts most.
+**Raised to HIGH by the owner (2026-08-02)** — not because it blocks a learner, but because
+it is a *diagnosability* defect, and those are paid for repeatedly and silently. Real users on
+the correct origin only ever hit the 401 path; the cost lands on operators and on anyone
+debugging an environment, which is exactly who a vague error message hurts most. It already
+cost two full acceptance runs once.
 
 ### 1. Database schema standardization — *remaining phases*
 **OpenSpec:** [`openspec/changes/standardize-db-schema/`](../openspec/changes/standardize-db-schema/) (proposal · design · tasks) — active
