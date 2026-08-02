@@ -42,9 +42,23 @@ def _attach_track_validity(db: Session, user: User) -> User:
     return user
 
 
+def _attach_onboarding_state(db: Session, user: User) -> User:
+    """Set the transient (never persisted) derived onboarding state.
+
+    Attached HERE, on the payload every surface already fetches, rather than behind its own
+    endpoint — the same reasoning as the Journey Authority's act: a second round trip to
+    learn something already derivable from data in hand is how two surfaces start
+    disagreeing about it.
+    """
+    from app.services import onboarding_state
+
+    setattr(user, "onboarding_state", onboarding_state.derive(db, user))
+    return user
+
+
 @router.get("/me", response_model=UserOut)
 def get_my_profile(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return _attach_track_validity(db, current_user)
+    return _attach_onboarding_state(db, _attach_track_validity(db, current_user))
 
 @router.patch("/me", response_model=UserOut)
 def update_my_profile(
@@ -78,7 +92,7 @@ def update_my_profile(
         token = create_email_verify_token(current_user.id, current_user.email)
         send_verification_email(current_user.email, token)
 
-    return _attach_track_validity(db, current_user)
+    return _attach_onboarding_state(db, _attach_track_validity(db, current_user))
 
 
 @router.post("/me/avatar", response_model=UserOut)
