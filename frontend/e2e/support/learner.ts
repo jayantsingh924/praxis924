@@ -122,7 +122,12 @@ export async function loginAsLearner(page: Page, email: string): Promise<void> {
   if (!filled) throw new Error("login fields would not hold their values (hydration revert)")
 
   await page.locator('button[type="submit"]').click()
-  await page.waitForURL(/\/(dashboard|onboarding)/, { timeout: 15_000 })
+  // `waitUntil: "commit"` — the assertion here is that navigation HAPPENED, not that
+  // every asset finished. The default waits for the full `load` event, which the mobile
+  // project (CPU-throttled device emulation, Lucy's artwork on the dashboard) regularly
+  // exceeds; desktop passed the same code. That produced a login timeout reported against
+  // whichever test happened to run first — a failure pointing nowhere near its cause.
+  await page.waitForURL(/\/(dashboard|onboarding)/, { timeout: 30_000, waitUntil: "commit" })
 }
 
 /**
