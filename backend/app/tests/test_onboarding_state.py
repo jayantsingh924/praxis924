@@ -40,12 +40,12 @@ def test_one_answer_is_in_progress_not_nothing(db_session):
     assert "learning_track" in got["missing"]
 
 
-def test_all_facts_but_no_roadmap_is_context_complete_never_ready(db_session):
+def test_all_facts_but_no_roadmap_is_awaiting_roadmap_never_ready(db_session):
     """R3 — never celebrate unverified work. Every answer is in, and the product still
     may not say "you're all set", because the thing it promised does not exist yet."""
     u = _learner(goal="interview_prep", learning_track="python",
                  experience_level="fresher", weekly_commitment="4_6_hrs")
-    assert ob.derive(db_session, u)["state"] == ob.CONTEXT_COMPLETE
+    assert ob.derive(db_session, u)["state"] == ob.AWAITING_ROADMAP
 
 
 def test_ready_requires_a_real_roadmap(db_session):
@@ -64,7 +64,7 @@ def test_a_half_failed_roadmap_is_not_a_roadmap(db_session, roadmap):
     u = _learner(goal="interview_prep", learning_track="python",
                  experience_level="fresher", weekly_commitment="4_6_hrs")
     u.roadmap_data = roadmap
-    assert ob.derive(db_session, u)["state"] == ob.CONTEXT_COMPLETE
+    assert ob.derive(db_session, u)["state"] == ob.AWAITING_ROADMAP
 
 
 def test_onboarding_completed_flag_cannot_manufacture_ready(db_session):
@@ -72,7 +72,7 @@ def test_onboarding_completed_flag_cannot_manufacture_ready(db_session):
     u = _learner(goal="interview_prep", learning_track="python",
                  experience_level="fresher", weekly_commitment="4_6_hrs")
     u.onboarding_completed = True
-    assert ob.derive(db_session, u)["state"] == ob.CONTEXT_COMPLETE
+    assert ob.derive(db_session, u)["state"] == ob.AWAITING_ROADMAP
 
 
 def test_weekly_commitment_is_required_and_weeks_is_not_consulted(db_session):
@@ -89,5 +89,5 @@ def test_the_required_set_and_states_stay_closed():
     """Adding a required fact changes when onboarding is finished for every learner, and
     adding a state changes what surfaces must handle. Both are contract amendments."""
     assert ob.REQUIRED_FACTS == ("goal", "learning_track", "experience_level", "weekly_commitment")
-    assert ob.STATES == ("not_started", "in_progress", "context_complete", "ready")
+    assert ob.STATES == ("not_started", "in_progress", "awaiting_roadmap", "ready")
     assert ob.COMMITMENT_BANDS == ("2_3_hrs", "4_6_hrs", "7_10_hrs", "10_plus_hrs")

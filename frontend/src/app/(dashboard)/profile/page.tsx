@@ -14,6 +14,8 @@ import {
 import { useAuthStore } from "../../../store/use-auth-store"
 import { useChatDockStore } from "../../../store/use-chat-dock-store"
 import { authService } from "../../../services/auth-service"
+import { contentService } from "../../../services/content-service"
+import { GOAL_LABELS, EXPERIENCE_CHOICES, COMMITMENT_CHOICES } from "../../../lib/learner-facts"
 import { GuestWall } from "../../../components/guest-wall"
 import { socialService, FollowCounts, PublicUser } from "../../../services/social-service"
 import { extractError } from "../../../services/admin-service"
@@ -40,6 +42,25 @@ export default function ProfilePage() {
 
   const [fullName, setFullName] = useState(user?.full_name || "")
   const [phone, setPhone] = useState(user?.phone || "")
+  /**
+   * THE LEARNING FACTS — and Profile is their ONLY editable owner (contract §2, owner
+   * ruling R4: "these are onboarding answers, not secrets").
+   *
+   * Lucy may RECOMMEND a change ("you've been studying 8-10 hrs — update your
+   * commitment?") and may open this screen. She may never write them. Neither may the
+   * dashboard, settings, or any future surface. One owner per fact, or ownership drifts
+   * the way the journey's next-action once did.
+   */
+  const [goal, setGoal] = useState(user?.goal || "")
+  const [track, setTrack] = useState(user?.learning_track || "")
+  const [experience, setExperience] = useState(user?.experience_level || "")
+  const [commitment, setCommitment] = useState(user?.weekly_commitment || "")
+  const [techs, setTechs] = useState<{ slug: string; name: string }[]>([])
+  useEffect(() => {
+    contentService.listTechnologies()
+      .then((list) => setTechs(list.map((t) => ({ slug: t.slug, name: t.name }))))
+      .catch(() => {})
+  }, [])
   const [email, setEmail] = useState(user?.email || "")
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -128,7 +149,20 @@ export default function ProfilePage() {
   }
 
   const emailDirty = email.trim() !== (user?.email || "")
-  const dirty = fullName.trim() !== (user?.full_name || "") || phone.trim() !== (user?.phone || "") || emailDirty
+  const dirty =
+    fullName.trim() !== (user?.full_name || "") ||
+    phone.trim() !== (user?.phone || "") ||
+    goal !== (user?.goal || "") ||
+    track !== (user?.learning_track || "") ||
+    experience !== (user?.experience_level || "") ||
+    commitment !== (user?.weekly_commitment || "") ||
+    emailDirty
+
+  /** Q4 — goal and track SHAPE the plan, so changing them makes the current roadmap
+   *  describe a journey the learner is no longer on. Regeneration is offered explicitly
+   *  and never silent: a roadmap is an expensive artifact, and rebuilding one behind
+   *  someone's back is the kind of surprise that costs trust. */
+  const planShapingChanged = goal !== (user?.goal || "") || track !== (user?.learning_track || "")
 
   const handleSave = async () => {
     setSaving(true)
@@ -140,6 +174,10 @@ export default function ProfilePage() {
         full_name: fullName.trim() || user?.full_name,
         phone: phone.trim() || undefined,
         email: emailDirty ? email.trim() : undefined,
+        goal: goal || undefined,
+        learning_track: track || undefined,
+        experience_level: experience || undefined,
+        weekly_commitment: commitment || undefined,
       })
       apply(updated, epoch)
       setSaved(true)
@@ -345,6 +383,55 @@ export default function ProfilePage() {
               className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
             />
           </div>
+          {/* ── The learning facts. Profile is their only editable owner (R4). ── */}
+          <div className="pt-2 border-t border-outline-variant/10">
+            <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant/70 mb-3">
+              Your learning
+            </p>
+            <div className="space-y-4">
+              <div>
+                <label className="block font-body-sm text-on-surface-variant mb-2">Learning goal</label>
+                <select value={goal} onChange={(e) => setGoal(e.target.value)}
+                  className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all">
+                  <option value="">Not set</option>
+                  {Object.entries(GOAL_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block font-body-sm text-on-surface-variant mb-2">Track</label>
+                <select value={track} onChange={(e) => setTrack(e.target.value)}
+                  className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all">
+                  <option value="">Not set</option>
+                  {techs.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block font-body-sm text-on-surface-variant mb-2">Experience</label>
+                <select value={experience} onChange={(e) => setExperience(e.target.value)}
+                  className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all">
+                  <option value="">Not set</option>
+                  {EXPERIENCE_CHOICES.map((e) => <option key={e.value} value={e.value}>{e.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block font-body-sm text-on-surface-variant mb-2">Weekly commitment</label>
+                <select value={commitment} onChange={(e) => setCommitment(e.target.value)}
+                  className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all">
+                  <option value="">Not set</option>
+                  {COMMITMENT_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </div>
+              {planShapingChanged && (
+                /* Q4 — explicit, never silent. The learner is told their plan will need
+                   rebuilding BEFORE they save, not surprised by it afterwards. */
+                <p className="text-xs text-amber-300/90 bg-amber-400/10 border border-amber-400/20 rounded-lg px-3 py-2">
+                  Changing your goal or track means your roadmap no longer matches. You'll
+                  be able to rebuild it after saving.
+                </p>
+              )}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <button
               type="button"

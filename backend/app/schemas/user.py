@@ -23,7 +23,7 @@ class UserBase(BaseModel):
     focus_areas: Optional[str] = ""
     target_timeline_weeks: Optional[int] = None   # deprecated (R5) — read-only legacy
     weekly_commitment: Optional[str] = None
-    # Derived, never stored (contract §3): not_started | in_progress | context_complete |
+    # Derived, never stored (contract §3): not_started | in_progress | awaiting_roadmap |
     # ready. It rides the profile payload every surface already fetches, so no surface
     # needs a second call to know whether onboarding is genuinely finished — and `ready`
     # is the ONLY state that licenses "you're all set" (R3).

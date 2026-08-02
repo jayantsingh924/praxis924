@@ -27,7 +27,7 @@ interface UserProfile {
    *  recompute it from the individual facts — a second derivation is how two things start
    *  disagreeing about whether onboarding is finished. */
   onboarding_state?: {
-    state: "not_started" | "in_progress" | "context_complete" | "ready"
+    state: "not_started" | "in_progress" | "awaiting_roadmap" | "ready"
     missing: string[]
     collected: string[]
   } | null
