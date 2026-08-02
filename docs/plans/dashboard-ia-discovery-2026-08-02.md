@@ -95,6 +95,61 @@ how a contract gets written by accident.
 4. **Ordering.** If the Authority's act is the page's answer to *"what do I do today"*, it
    cannot render fifth. What moves — the card up, or the narrative surfaces down?
 
+## 5a. Owner rulings (2026-08-02) — three of the four questions are now answered
+
+Recorded here in Discovery because they are *rulings*, not findings, and the contract step
+must inherit them rather than re-derive them.
+
+**The contract sentence, verbatim:**
+
+> **Dashboard never decides learner intent. Dashboard only arranges and presents the current
+> learner state.**
+
+Dashboard's job: hierarchy, layout, grouping, emphasis.
+Dashboard's non-job: creating a next action, deciding the journey, offering an alternate CTA.
+
+**R1 — Lucy's two roles are separated.** Lucy Voice *observes, explains, celebrates,
+encourages*. The Journey Authority says *do this next*. These never conflict because they
+answer different questions:
+
+> Lucy: *"Great job finishing HTTP Basics."*
+> Authority: *"Take the Quick Check."*
+
+**R2 — `LucyHost`'s CTA is removed.** Lucy may still sit at the top and may still narrate the
+position (*"You're halfway through HTTP API Design"*), but the `Continue` button belongs to
+the Journey Authority. **Lucy is that button's voice layer, never its owner.**
+
+**R3 — `warming_up` is a PRESENTATION state, never a decision state.** It may shape greeting
+style, tone and animation. It may not produce a CTA. This is the cleanest statement of the
+whole defect: evidence-confidence was being used as journey-certainty, and the two are
+different questions that happen to both feel like "how much do we know about you".
+
+**R4 — the hierarchy is ruled:**
+
+```
+1. Today's Journey   (Journey Authority)
+2. Lucy              (why this matters)
+3. Progress
+4. Learning Map
+5. Timeline
+6. Recent
+```
+
+Lucy may be visually near the top; what moves is the *authority*, not necessarily the pixels.
+
+### Question 5 (owner) — the one that makes this enforceable
+
+> **Which dashboard components are allowed to emit a primary CTA?**
+
+Expected answer: **exactly one — the Journey Authority consumer.** Everything else is
+secondary, informational, celebratory or navigational.
+
+This question is worth more than the other four combined, because it converts a taste
+judgement (*"too many voices"*) into a rule a test can enforce: count the primary CTAs, assert
+it is one, assert it is the Authority's. The D4 rule already gives the rendering half —
+*the control matching the act renders primary, every other control renders quiet and stays
+clickable* — this names who is allowed to be in the running at all.
+
 ## 6. What is explicitly NOT in scope
 
 - Lucy's visual/presence work — that is Phase B and has its own branch.
