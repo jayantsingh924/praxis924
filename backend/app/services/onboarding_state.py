@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 """How far through onboarding a learner is — derived from the facts they gave.
 
-    not_started → in_progress → context_complete → ready
+    not_started → in_progress → awaiting_roadmap → ready
 
 WHY DERIVED, NOT A STORED STEP NUMBER: the learner may edit goal, track, experience or
 weekly commitment from their profile at any time (contract R4). A stored "step 3 of 3"
@@ -10,7 +10,7 @@ drifts from the answers the moment they do, and then two things claim to know wh
 learner is — which is the exact defect the Journey Authority arc spent three slices
 removing. Nothing about *which screen they were on* is durable. The answers are.
 
-WHY `ready` IS SEPARATE FROM `context_complete` (owner R3, "never celebrate unverified
+WHY `ready` IS SEPARATE FROM `awaiting_roadmap` (owner R3, "never celebrate unverified
 work"): onboarding promises a personalised journey. Until the roadmap exists, that promise
 is unkept, and the product may not say "you're all set". Onboarding owns the OUTCOME, not
 the WORK — the Roadmap Service builds it; this state observes whether it arrived.
@@ -25,10 +25,14 @@ from app.models.user import User
 
 NOT_STARTED = "not_started"
 IN_PROGRESS = "in_progress"
-CONTEXT_COMPLETE = "context_complete"
+# Named for what is PENDING, not for what is done (owner, 2026-08-02). "context_complete"
+# described the past; a consumer reading it still had to work out what that meant for the
+# learner. "awaiting_roadmap" tells every surface — profile, dashboard, Lucy — exactly what
+# is outstanding, so none of them has to guess.
+AWAITING_ROADMAP = "awaiting_roadmap"
 READY = "ready"
 
-STATES = (NOT_STARTED, IN_PROGRESS, CONTEXT_COMPLETE, READY)
+STATES = (NOT_STARTED, IN_PROGRESS, AWAITING_ROADMAP, READY)
 
 # The facts onboarding must collect (contract §3 + owner ruling Q1: weekly commitment is
 # REQUIRED — it is the strongest personalisation input, and without it the daily plan and
@@ -92,7 +96,7 @@ def derive(db: Session, user: User) -> dict:
     elif has_roadmap(user):
         state = READY
     else:
-        state = CONTEXT_COMPLETE
+        state = AWAITING_ROADMAP
 
     return {
         "state": state,
