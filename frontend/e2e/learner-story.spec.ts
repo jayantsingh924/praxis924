@@ -46,8 +46,24 @@ async function globalAct(token: string): Promise<string> {
 
 async function loginThroughUI(page: Page, email: string) {
   await page.goto("/login")
-  await page.locator('input[type="email"]').fill(email)
-  await page.locator('input[type="password"]').fill(WALK_PASSWORD)
+  const emailField = page.locator('input[type="email"]')
+  const passwordField = page.locator('input[type="password"]')
+
+  // Fill, then PROVE the value stuck. `fill()` can land before React hydrates, and the
+  // controlled input then mounts with its own empty state and silently discards what was
+  // typed — the form submits blank, login fails, and the failure surfaces 30s later as a
+  // navigation timeout that looks nothing like its cause. A real learner types seconds
+  // after hydration, so this is a harness race, not a product defect; asserting the value
+  // is what keeps that distinction honest, because a genuine "input won't accept text" bug
+  // fails here instead of masquerading as a redirect problem.
+  await expect(emailField).toBeVisible({ timeout: 30_000 })
+  await expect(async () => {
+    await emailField.fill(email)
+    await expect(emailField).toHaveValue(email, { timeout: 1_000 })
+  }).toPass({ timeout: 30_000 })
+  await passwordField.fill(WALK_PASSWORD)
+  await expect(passwordField).toHaveValue(WALK_PASSWORD)
+
   await page.locator('button[type="submit"]').click()
 }
 
