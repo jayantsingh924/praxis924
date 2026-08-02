@@ -231,7 +231,10 @@ test("freshness: a second tab sees the act after the first tab acts", async ({ b
   tl.mark("tab A opened the lesson", `backend act = ${await globalAct(token)}`)
 
   await tabB.goto("/dashboard")
-  await expect(tabB.locator("[data-journey-primary]").first()).toBeVisible()
+  // 30s, not the 10s default: a sibling check in this same file took 52.6s on the mobile
+  // project under load. The wait is about how slow this machine is, not about how long
+  // the product may take — the assertion still fails if the control never appears.
+  await expect(tabB.locator("[data-journey-primary]").first()).toBeVisible({ timeout: 30_000 })
   const beforeB = await renderedAct(tabB)
   tl.mark("tab B (dashboard) initial", `act = ${beforeB}`)
 
@@ -244,7 +247,7 @@ test("freshness: a second tab sees the act after the first tab acts", async ({ b
   // serve the pre-act answer once the learner returns to it, which is when they look.
   await tabB.bringToFront()
   await tabB.reload()
-  await expect(tabB.locator("[data-journey-primary]").first()).toBeVisible()
+  await expect(tabB.locator("[data-journey-primary]").first()).toBeVisible({ timeout: 30_000 })
   const afterB = await renderedAct(tabB)
   tl.mark("tab B after return", `act = ${afterB}`)
 
