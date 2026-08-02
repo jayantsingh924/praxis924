@@ -1,0 +1,188 @@
+/*
+ * Praxis924 — THE LEARNER STORY: onboarding and Journey Authority in ONE flow.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ *
+ * Owner's gate before the onboarding freeze: new account → ready dashboard → first lesson
+ * → the Authority's act. Each foundation is already verified alone; this asks the question
+ * neither can answer by itself — **do they hand over to each other correctly?**
+ *
+ * The seam is precise, and it is where an integration bug would live: onboarding's last
+ * output (a learner with a track and a roadmap) is the Authority's first input. Get that
+ * handover wrong and both subsystems still pass their own suites while the product is
+ * broken for every new learner — which is the only kind of bug neither suite can see.
+ */
+import { test, expect, Page } from "@playwright/test"
+
+import { assertRunningBuild, WALK_PASSWORD } from "./support/learner"
+
+const API = process.env.API_URL || "http://localhost:8000/api/v1"
+
+test.beforeAll(async () => {
+  await assertRunningBuild()
+})
+
+async function registerRaw(email: string): Promise<string> {
+  const reg = await fetch(`${API}/auth/register`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password: WALK_PASSWORD, full_name: "Story Learner" }),
+  })
+  if (!reg.ok) throw new Error(`register failed: ${reg.status}`)
+  const auth = await fetch(`${API}/auth/token`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password: WALK_PASSWORD }),
+  })
+  return (await auth.json()).access_token
+}
+
+async function profile(token: string) {
+  const r = await fetch(`${API}/users/me`, { headers: { Authorization: `Bearer ${token}` } })
+  return r.json()
+}
+
+async function globalAct(token: string): Promise<string> {
+  const r = await fetch(`${API}/learner/resume`, { headers: { Authorization: `Bearer ${token}` } })
+  return (await r.json()).next_action?.act
+}
+
+async function loginThroughUI(page: Page, email: string) {
+  await page.goto("/login")
+  await page.locator('input[type="email"]').fill(email)
+  await page.locator('input[type="password"]').fill(WALK_PASSWORD)
+  await page.locator('button[type="submit"]').click()
+}
+
+test("the learner story: new account → onboarding → dashboard → the Authority agrees", async ({ page }, testInfo) => {
+  test.setTimeout(240_000)
+  const email = `story-${testInfo.project.name}-${Date.now()}@example.com`
+  const token = await registerRaw(email)
+
+  // ── 1. A brand-new account has told us nothing ──────────────────────────────
+  expect((await profile(token)).onboarding_state?.state).toBe("not_started")
+
+  await loginThroughUI(page, email)
+  await page.waitForURL(/\/onboarding/, { timeout: 30_000, waitUntil: "commit" })
+  const intro = page.getByRole("button", { name: /let's begin/i }).first()
+  if (await intro.count()) await intro.click()
+
+  // ── 2. ONE answer, and it is already durable ────────────────────────────────
+  // The single most important behavioural change in this arc: the learner made a
+  // decision, and the product keeps it even if they never come back.
+  await page.getByRole("button", { name: /interview preparation/i }).first().click()
+  await expect
+    .poll(async () => (await profile(token)).goal, { timeout: 20_000 })
+    .toBe("interview_prep")
+  expect(
+    (await profile(token)).onboarding_state?.state,
+    "one answer means in_progress — never 'not_started', which would be the product " +
+      "forgetting a decision the learner made",
+  ).toBe("in_progress")
+
+  // WRITE → READ: the value persisted is the value readable, with no client cache in
+  // between. Pinned explicitly because today it holds via the PATCH response, and the
+  // first optimistic update someone adds would quietly break it.
+  const reread = await profile(token)
+  expect(reread.goal, "what was written is what is read back").toBe("interview_prep")
+
+  // ── 3. Finish the remaining answers ─────────────────────────────────────────
+  await page.getByRole("button", { name: /^continue$/i }).first().click()
+  const track = page.locator("button").filter({ hasText: /python|javascript/i }).first()
+  await expect(track).toBeVisible({ timeout: 30_000 })
+  const chosenTrackName = (await track.innerText()).trim().split("\n")[0].trim()
+  await track.click()
+  await page.getByRole("button", { name: /^continue$/i }).first().click()
+
+  await page.getByRole("button", { name: /^fresher$/i }).first().click()
+  await page.getByRole("button", { name: /^continue$/i }).first().click()
+
+  await page.getByRole("button", { name: /4–6 hrs|4-6 hrs/i }).first().click()
+  await page.getByRole("button", { name: /^done$/i }).first().click()
+
+  // ── 4. Completion is HONEST — the celebration waits for the artifact ────────
+  // `ready` is the server's verdict that a roadmap EXISTS. A 200 from generate() is a
+  // different claim, and the old code celebrated on it.
+  await expect
+    .poll(async () => (await profile(token)).onboarding_state?.state, { timeout: 120_000 })
+    .toMatch(/ready|awaiting_roadmap/)
+  const finished = await profile(token)
+
+  if (finished.onboarding_state?.state === "ready") {
+    await expect(
+      page.getByRole("button", { name: /start learning/i }).first(),
+      "at `ready` the celebration is earned",
+    ).toBeVisible({ timeout: 30_000 })
+  } else {
+    // The honest failure path is a real outcome here, not a test problem: LLM-backed
+    // roadmap generation depends on quota (backlog 0b). What must hold is that the
+    // product does NOT celebrate.
+    await expect(
+      page.getByText(/couldn't finish building your plan/i).first(),
+      "without a roadmap the product must say so, not celebrate",
+    ).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(/now i know where to start/i)).toHaveCount(0)
+  }
+
+  // ── 5. THE SEAM — onboarding's output is the Authority's input ──────────────
+  const act = await globalAct(token)
+  expect(
+    act,
+    "a learner WITH a track must never be told to start a track — that would mean " +
+      "onboarding's result never reached the Authority",
+  ).not.toBe("start_track")
+
+  await page.goto("/dashboard")
+  const primary = page.locator("[data-journey-primary]").first()
+  await expect(primary, "the dashboard shows exactly one primary act").toBeVisible({ timeout: 30_000 })
+  expect(
+    await primary.getAttribute("data-journey-act"),
+    "and it is the act the Authority named — one authority, one screen, one answer",
+  ).toBe(act)
+
+  // ── 6. THE ACTUAL INTEGRATION PROOF (owner, 2026-08-02) ─────────────────────
+  // Reaching a non-`start_track` act only proves SOMETHING was recommended. This proves
+  // the recommendation came from what the learner ACTUALLY chose: pick Python and be sent
+  // to Python, not to JavaScript. A handover can be wired and still be wrong, and this is
+  // the assertion that catches that — the difference between "the pipe is connected" and
+  // "the right thing came through it".
+  const resume = await (await fetch(`${API}/learner/resume`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })).json()
+  const recommendedTech = resume?.current_lesson?.technology?.name ?? null
+
+  if (recommendedTech) {
+    expect(
+      recommendedTech.toLowerCase(),
+      `the learner chose "${chosenTrackName}" and the journey must start THERE — ` +
+        `being sent to "${recommendedTech}" would mean onboarding's answer reached the ` +
+        `Authority in name only`,
+    ).toBe(chosenTrackName.toLowerCase())
+  } else {
+    // No lesson to point at (an empty track). That is a content gap, not an integration
+    // failure — but the act must then be honest about it rather than naming a lesson.
+    expect(["all_caught_up", "start_track", "next_path"]).toContain(act)
+  }
+})
+
+test("the other end of the seam: no track ⇒ the dashboard invites, never blanks", async ({ page }, testInfo) => {
+  test.setTimeout(120_000)
+  const email = `story-blank-${testInfo.project.name}-${Date.now()}@example.com`
+  const token = await registerRaw(email)
+
+  await loginThroughUI(page, email)
+  await page.waitForURL(/\/onboarding/, { timeout: 30_000, waitUntil: "commit" })
+
+  // R1 — a real exit. The learner is not refusing; they are not answering yet.
+  const explore = page.getByRole("button", { name: /explore first/i }).first()
+  await expect(explore, "the intro offers a real way out (R1)").toBeVisible({ timeout: 30_000 })
+  await explore.click()
+  await page.waitForURL(/\/dashboard/, { timeout: 30_000, waitUntil: "commit" })
+
+  expect(await globalAct(token), "no track ⇒ the Authority says start_track").toBe("start_track")
+  await expect(
+    page.locator("[data-journey-primary]").first(),
+    "and the dashboard RENDERS it — this returned `null` before, so the one screen meant " +
+      "to say what matters today said nothing at all",
+  ).toBeVisible({ timeout: 30_000 })
+
+  // Q2 — leaving records nothing. A non-event is never made durable.
+  expect((await profile(token)).onboarding_state?.state).toBe("not_started")
+})
