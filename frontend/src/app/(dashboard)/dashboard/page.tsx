@@ -338,7 +338,7 @@ export default function DashboardPage() {
                     a `next_lesson` act points at the one after it. */}
                 <Link
                   href={`/learn/lessons/${lstate.resume.next_action.lesson_id ?? lstate.resume.current_lesson.lesson.id}`}
-                  {...mark(true)}
+                  {...mark(true, lstate.resume.next_action.act)}
                   className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors shrink-0"
                 >
                   {JOURNEY_ACTS[lstate.resume.next_action.act]?.cta ?? RESUME.cta}

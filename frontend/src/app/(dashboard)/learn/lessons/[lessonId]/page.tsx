@@ -601,7 +601,7 @@ export default function LessonViewerPage() {
                 <button
                   onClick={() => progressService.finishReading(lessonId).then(setLessonState).catch(() => {})}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors"
-                  {...mark(true)}
+                  {...mark(true, "finish_reading")}
                 >
                   <CheckCircle2 className="w-4 h-4" /> {LESSON_FINISH.cta}
                 </button>
@@ -670,7 +670,7 @@ export default function LessonViewerPage() {
                 {nextChapter && (
                   <button
                     onClick={() => router.push(`/learn/lessons/${nextChapter.id}`)}
-                    {...mark(nextIsPrimary)}
+                    {...mark(nextIsPrimary, "next_lesson")}
                     className={`group sm:flex-1 min-w-0 text-left sm:text-right px-4 py-3.5 rounded-xl border transition-colors ${
                       nextIsPrimary
                         ? "border-primary/40 bg-primary/[0.07] hover:bg-primary/15"
@@ -887,7 +887,7 @@ function PracticeCallout({
               // elsewhere the control stays clickable and simply stops shouting.
               <a
                 href={`/practice/${lessonId}`}
-                {...mark(isNext)}
+                {...mark(isNext, action?.act)}
                 className={isNext
                   ? "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-primary-container text-on-primary-container hover:bg-primary transition-all active:scale-[0.99]"
                   : "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold border border-primary/30 text-primary hover:bg-primary/10 transition-colors"}
