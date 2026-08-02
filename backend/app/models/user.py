@@ -22,7 +22,11 @@ class User(Base):
     email = Column(String(255), unique=True, index=True, nullable=False)
     password_hash = Column(String(255), nullable=False)
     full_name = Column(String(255), nullable=False)
-    experience_level = Column(Enum(ExperienceLevel), nullable=False)
+    # NULLABLE since 2026-08-02 (onboarding contract, owner ruling). It was non-nullable
+    # with a registration default of `fresher`, which made "they told us" and "we guessed"
+    # indistinguishable by value — so a brand-new account read as `in_progress` with an
+    # answer nobody had given. The problem was never the requirement; it was the default.
+    experience_level = Column(Enum(ExperienceLevel), nullable=True)
     target_role = Column(String(100), nullable=False)
     target_companies = Column(String(512), default="")
     roadmap_data = Column(String, nullable=True)

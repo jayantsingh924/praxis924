@@ -13,7 +13,7 @@ class UserBase(BaseModel):
     # (UserCreate, UserUpdate, AdminUserCreate) each declare their own EmailStr.
     email: str
     full_name: str
-    experience_level: ExperienceLevel
+    experience_level: Optional[ExperienceLevel] = None
     target_role: str
     target_companies: str = ""
     roadmap_data: Optional[str] = None
@@ -48,7 +48,9 @@ class UserCreate(BaseModel):
     @classmethod
     def _strong_password(cls, v: str) -> str:
         return validate_password_strength(v)
-    experience_level: ExperienceLevel = ExperienceLevel.fresher
+    # No default: registration must not answer an onboarding question on the learner's
+    # behalf. Unanswered is a real, representable state now.
+    experience_level: Optional[ExperienceLevel] = None
     target_role: str = Field(default="", max_length=100)
     target_companies: str = Field(default="", max_length=512)
 
