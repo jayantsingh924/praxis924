@@ -162,6 +162,14 @@ test("journey authority: exactly one primary control at every rung", async ({ pa
  * The act is stripped in the network layer rather than by breaking the backend, so this
  * exercises the real degraded response every surface would actually receive.
  */
+// A service worker is a SECOND network layer, and Playwright's page.route does not see
+// through it — the interception silently matched nothing while the app happily received
+// an intact act. This check is the one place that must control the network, so the worker
+// is blocked here and only here; every other check exercises the app as shipped, PWA
+// included.
+test.describe(() => {
+  test.use({ serviceWorkers: "block" })
+
 test("journey authority: no act ⇒ nothing is primary, and nothing is invented", async ({ page }, testInfo) => {
   const email = `degraded-${testInfo.project.name}-${Date.now()}@example.com`
   const token = await makeLearner(email)
@@ -169,24 +177,66 @@ test("journey authority: no act ⇒ nothing is primary, and nothing is invented"
   attachRuntimeGuard(page)
   await loginAsLearner(page, email)
 
-  await page.route("**/progress/lessons/*/**", async (route) => {
-    const res = await route.fetch()
-    let body: unknown
-    try { body = await res.json() } catch { return route.fulfill({ response: res }) }
-    if (body && typeof body === "object" && "state" in (body as object)) {
-      delete (body as { next_action?: unknown }).next_action
-    }
-    await route.fulfill({ response: res, body: JSON.stringify(body) })
-  })
+  let stripped = 0
+  let seen = 0
+  const observed: string[] = []
+  page.on("request", (r) => { if (r.url().includes("/progress/")) observed.push(r.url()) })
+  // A PREDICATE, not a glob. `**/progress/lessons/**` silently matched nothing: the app
+  // calls its API same-origin on :3000 (Next rewrites to the backend), and the glob never
+  // fired — so this check ran against a FULLY INTACT act and proved nothing. It passed on
+  // desktop anyway, because toHaveCount(0) succeeds the instant the count is 0, which it
+  // is before the state has even arrived. A false pass in both projects, found only by
+  // instrumenting whether the interception fired at all.
+  await page.route(
+    (url) => url.pathname.includes("/progress/lessons/"),
+    async (route) => {
+      seen++
+      const res = await route.fetch()
+      let body: unknown
+      try { body = await res.json() } catch { return route.fulfill({ response: res }) }
+      if (body && typeof body === "object" && "state" in (body as object)) {
+        delete (body as { next_action?: unknown }).next_action
+        stripped++
+      }
+      await route.fulfill({ response: res, body: JSON.stringify(body) })
+    },
+  )
 
   await page.goto(`/learn/lessons/${lessonId}`)
 
   // The lesson itself must still render — degrading the act must not degrade the content.
   await expect(page.locator("h1").first(), "the lesson must still be readable").toBeVisible()
 
+  // Let the page settle BEFORE asserting anything. The state call is in flight while the
+  // heading is already visible, so both the interception counters and the marker count
+  // are meaningless at first paint — an earlier version asserted here and read zeroes
+  // that only meant "not yet".
+  await page.waitForTimeout(3000)
+
+  expect(
+    seen,
+    `the interception must actually fire, or this check proves nothing.
+` +
+      `Progress URLs the page actually requested: ${JSON.stringify(observed, null, 2)}`,
+  ).toBeGreaterThan(0)
+  expect(stripped, "at least one lesson-state response must have had its act removed").toBeGreaterThan(0)
+
+  const stray = page.locator("[data-journey-primary]")
+  const strayCount = await stray.count()
+  const strayInfo = strayCount
+    ? await stray.evaluateAll((els) =>
+        els.map((e) => `<${e.tagName.toLowerCase()} act=${e.getAttribute("data-journey-act")}> ${(e.textContent || "").trim().slice(0, 60)}`),
+      )
+    : []
   await expect(
-    page.locator("[data-journey-primary]"),
-    "with no act, NOTHING may be primary — a surface that guesses is the original bug",
+    stray,
+    `with no act, NOTHING may be primary — a surface that guesses is the original bug.
+` +
+      `Intercepted ${seen} lesson call(s), stripped the act from ${stripped}.
+` +
+      `If seen is 0 the interception never fired (a service worker or an unmatched URL), ` +
+      `which makes this a TEST failure, not a product one.
+Stray: ${JSON.stringify(strayInfo, null, 2)}`,
   ).toHaveCount(0)
 
   // And specifically: no screen may fall back to its old local opinion.
@@ -196,4 +246,6 @@ test("journey authority: no act ⇒ nothing is primary, and nothing is invented"
       next, "Next Lesson must stay reachable and stay quiet — no invented fallback",
     ).not.toHaveAttribute("data-journey-primary", "")
   }
+})
+
 })
