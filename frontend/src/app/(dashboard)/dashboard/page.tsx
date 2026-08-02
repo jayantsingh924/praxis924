@@ -40,7 +40,7 @@ import { progressService, Achievement } from "../../../services/progress-service
 import { learnerService, LearnerState } from "../../../services/learner-service"
 import { mentorService } from "../../../services/mentor-service"
 import { continueBecause, JOURNEY_ACTS, LESSON_STATE_LABELS, RESUME, resumeWhere } from "../../../lib/lucy-voice"
-import { isInLesson, mark } from "../../../services/journey-service"
+import { isInLesson, mark, DASHBOARD_CARD } from "../../../services/journey-service"
 import { socialService, LeaderboardEntry } from "../../../services/social-service"
 import type { Technology } from "../../../services/admin-service"
 import { extractError } from "../../../services/admin-service"
@@ -275,7 +275,7 @@ export default function DashboardPage() {
               The server decides where the learner resumes; this card only paints it. Two shapes:
               a lesson to continue, OR the terminal all_caught_up state (no lesson, but it must
               still be acknowledged — the learner who finished everything gets a card, not silence). */}
-          {lstate.resume.next_action.act === "all_caught_up" ? (
+          {DASHBOARD_CARD[lstate.resume.next_action.act] === "caught_up" ? (
             <section
               className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
               style={{ animationDelay: "90ms" }}
@@ -302,6 +302,33 @@ export default function DashboardPage() {
                   Review progress
                 </Link>
               </div>
+            </section>
+          ) : DASHBOARD_CARD[lstate.resume.next_action.act] === "start_track" ? (
+            /* The learner has not chosen a track yet — a SUPPORTED state since the
+               onboarding rulings (R1/R2), not an error. It used to fall through to `null`,
+               so the one screen that is supposed to say what matters today said nothing at
+               all. The Journey Authority was right; the dashboard simply had no rendering
+               for an act it could receive. */
+            <section
+              className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
+              style={{ animationDelay: "90ms" }}
+            >
+              <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5">
+                {JOURNEY_ACTS[lstate.resume.next_action.act]?.kicker}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-bold text-on-surface text-title-md">
+                  {DASHBOARD_ZERO.startTrackTitle}
+                </h3>
+                <Link
+                  href="/onboarding"
+                  {...mark(true, lstate.resume.next_action.act)}
+                  className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors shrink-0"
+                >
+                  {JOURNEY_ACTS[lstate.resume.next_action.act]?.cta}
+                </Link>
+              </div>
+              <p className="mt-2 text-sm text-on-surface-variant">{DASHBOARD_ZERO.startTrackWhy}</p>
             </section>
           ) : lstate.resume.current_lesson ? (
             <section

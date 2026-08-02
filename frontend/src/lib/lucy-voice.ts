@@ -19,6 +19,8 @@
  * (Experience Pass, Exhibit B); the role is demonstrated by the first exchange instead.
  * Article V honesty survives in three words: "I don't know you yet."
  */
+import type { JourneyAct } from "../services/journey-service"
+
 export const LUCY_WELCOME = {
   title: "Hi — I'm Lucy.",
   lines: [
@@ -39,6 +41,9 @@ export const LUCY_WELCOME = {
  * experience step is a plain question with no second speaker.
  */
 export const LUCY_ONBOARDING = {
+  // Per-answer writes have N failure points where the old terminal PATCH had one. This
+  // line exists so none of them can be silent — the answer stays selected and retryable.
+  saveFailed: "That didn't save — check your connection and tap it again.",
   goal: { prompt: "So — what brings you here?", sub: "This shapes what I watch for. There's no wrong answer." },
   track: { prompt: "Which track should we build around?", sub: "Everything else can change later." },
   experience: { prompt: "How much experience do you have?", sub: "So the first lesson lands at the right depth." },
@@ -275,6 +280,12 @@ export const DASHBOARD_ZERO = {
   insightValue: "After lesson one",
   consistencyLabel: "Consistency",
   consistencyValue: "Starting",
+  // The learner has an account but no track yet. Deliberately an INVITATION, not a
+  // warning: onboarding rulings R1/R2 make this a supported state, so the copy must not
+  // treat it as something the learner got wrong. It also promises nothing about a
+  // roadmap — that promise is only honest once one exists (R3).
+  startTrackTitle: "Let's pick where you're starting",
+  startTrackWhy: "A few quick answers and I can shape this around what you're actually after.",
 } as const
 
 /** Mentor notes — the honest empty card where patterns will appear (owner IA pass;
@@ -540,7 +551,7 @@ export const RESUME = {
  * explains WHY — the Observation Engine owns that (A1), and two why-generators
  * contradicting each other is the audit this came from, in miniature.
  */
-export const JOURNEY_ACTS: Record<string, { kicker: string; cta: string }> = {
+export const JOURNEY_ACTS: Record<JourneyAct, { kicker: string; cta: string }> = {
   read_lesson: { kicker: "Up next", cta: "Start the lesson" },
   finish_reading: { kicker: "Where you left off", cta: "Let's continue" },
   // The line that could not be said before: Resume's finest word was "continue_lesson",

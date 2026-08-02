@@ -100,6 +100,38 @@ export default function OnboardingPage() {
 
   const trackName = technologies.find((t) => t.slug === track)?.name || track
 
+  /**
+   * ONE ANSWER IS ONE WRITE (contract §4). The write IS the act, so it happens when the
+   * learner decides — not batched at the end.
+   *
+   * Runtime-confirmed before this change: a learner who answered the goal question and
+   * left had told the product something and the product kept nothing. That is not a form
+   * being abandoned; it is a decision being discarded.
+   *
+   * `saveError` is per-answer on purpose. The old terminal PATCH had exactly ONE error
+   * surface; per-answer writes have N, and swallowing any of them recreates the original
+   * defect with extra steps — so a failed write is shown on the question that failed and
+   * the answer stays selected for retry.
+   */
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  const persist = async (patch: Record<string, unknown>) => {
+    const epoch = useAuthStore.getState().authEpoch
+    setSaving(true)
+    setSaveError(null)
+    try {
+      const updated = await authService.updateProfile(patch)
+      setUser(updated, epoch)
+      return true
+    } catch {
+      setSaveError(LUCY_ONBOARDING.saveFailed)
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const canContinue =
     (step === 1 && !!goal) ||
     (step === 2 && !!track) ||
@@ -196,8 +228,10 @@ export default function OnboardingPage() {
 
               <div className="glass-card rounded-2xl p-stack-md md:p-stack-lg shadow-2xl relative overflow-hidden">
                 <div className="space-y-stack-lg relative z-10 animate-fade" key={step}>
-                  {error && (
-                    <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-400 text-center">{error}</div>
+                  {(error || saveError) && (
+                    <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-400 text-center">
+                      {error || saveError}
+                    </div>
                   )}
 
                   {/* Step 1: Goal — Lucy asks; the card only holds options. */}
@@ -213,7 +247,7 @@ export default function OnboardingPage() {
                           const Icon = g.icon
                           const active = goal === g.id
                           return (
-                            <button key={g.id} type="button" onClick={() => setGoal(g.id)}
+                            <button key={g.id} type="button" onClick={() => { setGoal(g.id); void persist({ goal: g.id }) }}
                               className={`text-left p-4 rounded-xl border transition-all lift ${active ? "border-primary bg-primary/10" : "border-outline-variant hover:border-primary/50 bg-surface-container-lowest"}`}>
                               <Icon className={`w-6 h-6 mb-2 ${active ? "text-primary" : "text-on-surface-variant"}`} />
                               <h4 className="font-title-md text-on-surface font-bold">{g.title}</h4>
@@ -238,7 +272,7 @@ export default function OnboardingPage() {
                       ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                           {technologies.map((t) => (
-                            <button key={t.id} type="button" onClick={() => setTrack(t.slug)}
+                            <button key={t.id} type="button" onClick={() => { setTrack(t.slug); void persist({ learning_track: t.slug }) }}
                               className={`flex flex-col items-start p-4 rounded-xl border transition-all lift ${track === t.slug ? "border-primary bg-primary/10" : "border-outline-variant hover:border-primary/50 bg-surface-container-lowest"}`}>
                               <Sparkles className={`w-5 h-5 mb-2 ${track === t.slug ? "text-primary" : "text-on-surface-variant"}`} />
                               <span className="font-title-md text-on-surface font-semibold">{t.name}</span>
@@ -263,7 +297,7 @@ export default function OnboardingPage() {
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {EXPERIENCE.map((e) => (
-                          <button key={e.value} type="button" onClick={() => setExperience(e.value)}
+                          <button key={e.value} type="button" onClick={() => { setExperience(e.value); void persist({ experience_level: e.value }) }}
                             className={`px-4 py-3 rounded-lg border text-sm transition-all ${experience === e.value ? "bg-primary/20 border-primary text-primary" : "border-outline-variant hover:border-primary/50"}`}>
                             {e.label}
                           </button>
