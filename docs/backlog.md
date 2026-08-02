@@ -92,6 +92,12 @@ failure-name analysis, run-to-run variance) before the freeze could proceed. A s
 needs an essay to interpret is a suite people learn to skip — and the next real regression
 hides inside that noise.
 
+**Second instance of the same class, found 2026-08-02:** the journey e2e suite mints a
+fresh learner per check and hits `REGISTER_MAX_PER_IP` (20/hour/IP) after ~20 runs, then
+fails with `register failed: 429` — a failure whose message points nowhere near its cause.
+The limit is correct and must NOT be relaxed for tests; the suite needs either a seeded
+pool of learners or a test-only reset hook.
+
 **Target shape:**
 - Unit tests → deterministic, no network.
 - Integration tests → a fake/mocked provider (the failure mode itself is worth testing:

@@ -22,6 +22,19 @@
  * `children` instead of assuming one level.
  */
 
+/**
+ * KNOWN e2e CONSTRAINT — registration is rate-limited at 20 per IP per 60 minutes
+ * (`REGISTER_MAX_PER_IP` / `REGISTER_WINDOW_MINUTES`). That is the app's anti-abuse guard
+ * working correctly, not a bug, but a suite that mints a fresh learner per check will hit
+ * it after ~20 runs and then fail with `register failed: 429` — a failure that looks
+ * nothing like its cause.
+ *
+ * Locally: `docker compose exec redis redis-cli --scan --pattern "auth:register:*"` and
+ * delete the keys. Do NOT relax the production limit to make tests pass.
+ *
+ * Tracked with the deterministic-CI work in docs/backlog.md 0b.
+ */
+
 const API = process.env.API_URL || "http://localhost:8000/api/v1"
 
 export type DemoExercise = { id: string; answer: string }
