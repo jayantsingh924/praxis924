@@ -52,9 +52,19 @@
 ### Current Experience Sprint Status
 - ✅ **Foundation** (Mentor OS, Journey Authority, Onboarding, Dashboard IA, Beta Banner)
 - 🧊 **Lucy Sprint 1 (Frozen)** — Pass 1–4 complete, 400ms stance crossfade + surface integration deployed (`bb2eec6`)
-- ⏳ **Sprint 2 — Dashboard Polish** — **BLOCKED** until Production Verification + Mobile Lesson Layout P0 bug are resolved. Mantra: *"Remove. Don't add."*
+- ⏳ **Sprint 2 — Dashboard Polish** — **BLOCKED** until Learner Initialization verification,
+  Production Verification, and Mobile Lesson Layout P0 are resolved. Mantra: *"Remove. Don't add."*
 - ⏳ **Sprint 3 — Roadmap UX** — Pending Sprint 2
 - ⏳ **Sprint 4 — Mentor Experience** — Pending Sprint 3
+
+---
+
+### Core Journey P0 Rule
+> **No experience sprint may begin while a P0 affecting the learner's core journey remains open.**
+> Core journey: Register → Onboarding → Dashboard → Roadmap → Lesson → Practice.
+
+This is the project governance expression of "Confidence over capability": polishing or expanding
+experience surfaces waits until the learner can reliably move through the core chain.
 
 ---
 
@@ -71,10 +81,15 @@
 
 ### Current Known Issues / High Priority Backlog
 
-#### P0 Pending Closure: Track-specific roadmap cache validation
-- **Status:** Code fix + regression coverage committed; CLOSED only after browser acceptance
-  evidence is captured and retained under
-  `frontend/test-results/p0-acceptance/`.
+#### P0 Learner Initialization: Track-specific roadmap cache validation
+- **Status:** Implementation Complete - Verification Blocked.
+- **Implementation commit:** `28862e5` (`fix(roadmap): validate cached roadmaps by track`).
+- **Verification state:** Browser verification pending; production verification pending.
+- **Blocker:** Local runtime unavailable during verification attempt: Docker daemon was down,
+  backend services were unreachable, and Playwright failed at API login before screenshots could
+  be captured.
+- **Close gate:** CLOSED only after Playwright captures and passes Profile, Dashboard, Roadmap,
+  and Lesson evidence for Python, then the same four surfaces after Python -> JavaScript.
 - **Reason:** LLM-generated roadmap payloads without `lesson_id` could bypass technology
   validation, letting a stale JavaScript roadmap survive after the learner switched to Python.
 - **Solution:** Roadmap payloads now store `_track_slug` metadata and validate it before serving
