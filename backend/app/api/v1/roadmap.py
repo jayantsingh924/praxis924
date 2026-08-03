@@ -1,6 +1,7 @@
 import json
 import logging
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.api.deps import get_current_user
@@ -156,8 +157,10 @@ def _published_paths_for_track(db: Session, track_slug: str) -> list:
     "Python Basics + FastAPI in one stream" defect."""
     if not track_slug:
         return []
-    tech = db.query(Technology).filter(Technology.slug == track_slug,
-                                       Technology.deleted_at.is_(None)).first()
+    tech = db.query(Technology).filter(
+        func.lower(Technology.slug) == track_slug.lower().strip(),
+        Technology.deleted_at.is_(None),
+    ).first()
     if tech is None:
         return []
 
@@ -178,17 +181,22 @@ def _published_paths_for_track(db: Session, track_slug: str) -> list:
                 out.append((fw, ls))
         return out
 
+    def walk_domain(d):
+        out = []
+        out.extend(paths_of(d))
+        for child in (db.query(Domain)
+                      .filter(Domain.parent_domain_id == d.id, Domain.deleted_at.is_(None))
+                      .order_by(Domain.order_index).all()):
+            out.extend(walk_domain(child))
+        return out
+
     result = []
     tops = (db.query(Domain)
             .filter(Domain.technology_id == tech.id, Domain.parent_domain_id.is_(None),
                     Domain.deleted_at.is_(None))
             .order_by(Domain.order_index).all())
     for d in tops:
-        result.extend(paths_of(d))                       # top-level leaf: its paths directly
-        for child in (db.query(Domain)
-                      .filter(Domain.parent_domain_id == d.id, Domain.deleted_at.is_(None))
-                      .order_by(Domain.order_index).all()):
-            result.extend(paths_of(child))               # branch: each library leaf's paths
+        result.extend(walk_domain(d))
     return result
 
 
@@ -288,6 +296,44 @@ def _is_lesson_based(weeks: list) -> bool:
     return any(task.get("lesson_id") for week in weeks for task in week.get("tasks", []))
 
 
+def _is_roadmap_for_track(weeks: list, track_slug: str, db: Session, *, saved_track: str | None = None) -> bool:
+    """Verify whether the cached roadmap was built for user.learning_track.
+
+    Two-layer check:
+      1. If the roadmap was saved with an explicit `_track_slug` metadata key
+         (all roadmaps built after this fix carry it), compare that directly.
+         This covers LLM/fallback roadmaps that carry NO lesson_ids and were
+         previously invisible to the old lesson-only check — the exact gap
+         that let a stale JavaScript roadmap survive a switch to Python.
+      2. Fallback: walk lesson_id links in the roadmap tasks (pre-fix data or
+         curriculum-linked roadmaps) to confirm every linked lesson belongs to
+         the expected technology.
+    """
+    if not track_slug:
+        return True
+    # Layer 1: explicit metadata (always present after fix)
+    if saved_track is not None:
+        return saved_track.lower().strip() == track_slug.lower().strip()
+    # Layer 2: lesson-id walk (legacy / curriculum-linked)
+    from uuid import UUID
+    for week in weeks:
+        for task in week.get("tasks", []):
+            lid = task.get("lesson_id")
+            if lid:
+                try:
+                    lesson_uuid = UUID(lid)
+                    lesson = db.query(ContentItem).filter(ContentItem.id == lesson_uuid).first()
+                    if lesson:
+                        path = db.query(Framework).filter(Framework.id == lesson.framework_id).first()
+                        leaf = db.query(Domain).filter(Domain.id == path.domain_id).first() if path else None
+                        tech = db.query(Technology).filter(Technology.id == leaf.technology_id).first() if leaf else None
+                        if tech and tech.slug.lower() != track_slug.lower().strip():
+                            return False
+                except (ValueError, TypeError):
+                    pass
+    return True
+
+
 def _recompute_weeks(weeks: list) -> None:
     """Sequential unlock: completed weeks stay completed, the first not-finished
     week becomes 'active', and every week after it is 'locked'."""
@@ -327,7 +373,10 @@ def _build_and_save_roadmap(user: User, db: Session) -> list:
         weeks = _generate_llm_roadmap(user)
     _sync_lesson_progress(weeks, db, user)
     _recompute_weeks(weeks)
-    user.roadmap_data = json.dumps(weeks)
+    # Persist with track metadata so _is_roadmap_for_track can validate ALL
+    # roadmap types (LLM/fallback included), not just lesson-linked ones.
+    envelope = {"_track_slug": user.learning_track or "", "weeks": weeks}
+    user.roadmap_data = json.dumps(envelope)
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -344,12 +393,22 @@ def get_roadmap(
     if not current_user.roadmap_data:
         return _build_and_save_roadmap(current_user, db)
     try:
-        weeks = json.loads(current_user.roadmap_data)
+        raw = json.loads(current_user.roadmap_data)
     except Exception:
         return _build_and_save_roadmap(current_user, db)
+    # Support both legacy (bare list) and new envelope ({"_track_slug": ..., "weeks": ...}).
+    saved_track: str | None = None
+    if isinstance(raw, dict) and "weeks" in raw:
+        saved_track = raw.get("_track_slug")
+        weeks = raw["weeks"]
+    else:
+        weeks = raw
     # Stored data can have a bad shape too (e.g. PATCHed via /users/me) — a
     # non-list would crash the sync helpers below on every request forever.
     if not _valid_weeks(weeks):
+        return _build_and_save_roadmap(current_user, db)
+    # Rebuild if existing roadmap does not match current_user.learning_track
+    if not _is_roadmap_for_track(weeks, current_user.learning_track or "", db, saved_track=saved_track):
         return _build_and_save_roadmap(current_user, db)
     # A topical/fallback roadmap was cached before real lessons existed for this
     # track (or the track changed) — upgrade to the real curriculum the moment
@@ -359,7 +418,9 @@ def get_roadmap(
     # Keep lesson-linked tasks and unlock state in sync with real progress.
     _sync_lesson_progress(weeks, db, current_user)
     _recompute_weeks(weeks)
-    current_user.roadmap_data = json.dumps(weeks)
+    # Re-save with track metadata (upgrades legacy bare-list data).
+    envelope = {"_track_slug": current_user.learning_track or "", "weeks": weeks}
+    current_user.roadmap_data = json.dumps(envelope)
     db.add(current_user)
     db.commit()
     return weeks
@@ -385,9 +446,15 @@ def toggle_task_completion(
     if not current_user.roadmap_data:
         raise HTTPException(status_code=404, detail="Roadmap not generated yet")
     try:
-        weeks = json.loads(current_user.roadmap_data)
+        raw = json.loads(current_user.roadmap_data)
     except Exception:
         raise HTTPException(status_code=500, detail="Failed to parse roadmap structure")
+
+    # Support both legacy (bare list) and new envelope.
+    if isinstance(raw, dict) and "weeks" in raw:
+        weeks = raw["weeks"]
+    else:
+        weeks = raw
 
     new_status = status_update.get("status", "pending")
     task_found = False
@@ -404,7 +471,8 @@ def toggle_task_completion(
 
     _sync_lesson_progress(weeks, db, current_user)
     _recompute_weeks(weeks)
-    current_user.roadmap_data = json.dumps(weeks)
+    envelope = {"_track_slug": current_user.learning_track or "", "weeks": weeks}
+    current_user.roadmap_data = json.dumps(envelope)
     db.add(current_user)
     db.commit()
     db.refresh(current_user)

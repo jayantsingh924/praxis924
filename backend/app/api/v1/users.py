@@ -82,6 +82,10 @@ def update_my_profile(
         # verification (if any) no longer means anything for this address.
         current_user.email_verified = False
 
+    new_track = update_data.get("learning_track")
+    if new_track is not None and new_track != current_user.learning_track:
+        current_user.roadmap_data = None
+
     for key, value in update_data.items():
         setattr(current_user, key, value)
     db.add(current_user)

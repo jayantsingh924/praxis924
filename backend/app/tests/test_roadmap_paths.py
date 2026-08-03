@@ -4,7 +4,7 @@
 # Proves the two invariants of the migrated roadmap: canonical ordering (domain tree -> paths ->
 # lessons) and PATH-ALIGNED weeks (a week never mixes two learning paths).
 
-from app.api.v1.roadmap import _published_paths_for_track, _build_roadmap_from_paths
+from app.api.v1.roadmap import _published_paths_for_track, _build_roadmap_from_paths, _is_roadmap_for_track
 from app.models.content import (
     ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology,
 )
@@ -38,7 +38,7 @@ def _seed(db):
     path(fund, "oop", 1, 7)          # 7 lessons -> must split 5 + 2, never merge with neighbors
     path(fund, "ghost", 2, 0)        # no published lessons -> absent
     path(fastapi, "p1", 0, 3)
-    db.commit()
+    db.flush()
 
 
 def test_canonical_ordering_and_pruning(db_session):
@@ -75,3 +75,19 @@ def test_week_contract_kept(db_session):
     assert set(w) == {"id", "title", "subtitle", "status", "path_slug", "tasks"}
     t = w["tasks"][0]
     assert set(t) == {"id", "title", "type", "status", "tag", "lesson_id"}
+
+
+def test_llm_roadmap_track_metadata_rejects_stale_cache(db_session):
+    """LLM/fallback roadmaps have no lesson_id, so metadata must do the track check."""
+    weeks = [
+        {
+            "id": "week-1",
+            "title": "JavaScript Fundamentals",
+            "subtitle": "Start with JS",
+            "status": "active",
+            "tasks": [{"id": "t1", "title": "Variables", "type": "Lesson", "status": "pending", "tag": "concept"}],
+        }
+    ]
+
+    assert _is_roadmap_for_track(weeks, "javascript", db_session, saved_track="javascript")
+    assert not _is_roadmap_for_track(weeks, "python", db_session, saved_track="javascript")

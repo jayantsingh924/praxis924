@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-08-03
+**Last reconciled:** 2026-08-04
 
 ---
 
@@ -70,6 +70,15 @@
 ---
 
 ### Current Known Issues / High Priority Backlog
+
+#### P0 Pending Closure: Track-specific roadmap cache validation
+- **Status:** Code fix + regression coverage committed; CLOSED only after browser acceptance
+  evidence is captured and retained under
+  `frontend/test-results/p0-acceptance/`.
+- **Reason:** LLM-generated roadmap payloads without `lesson_id` could bypass technology
+  validation, letting a stale JavaScript roadmap survive after the learner switched to Python.
+- **Solution:** Roadmap payloads now store `_track_slug` metadata and validate it before serving
+  cached roadmap data; changing `learning_track` clears stale `roadmap_data`.
 
 #### 🔴 BUG (P0): Lesson Mobile Layout Regression
 - **Priority:** P0 (Must be resolved before unblocking Sprint 2)
