@@ -39,8 +39,15 @@
 | Feature-complete (Phase 1) | ~70–75% |
 | Production-ready (Phase 1) | ~55–65% |
 | Production data state | **Python Fundamentals LIVE (2026-07-23)** — 1 technology, 7 learning paths, 62 lessons, 248 sections, 619 exercises, all published. |
-| Active branch | `main` (pushed commit `bb2eec6`) |
+| Active branch | `main` (pushed commit `c52e9b4`) |
 | Current focus | **Experience Phase** — Production Verification & P0 Bug Resolution before Sprint 2 |
+
+### Current Production Version
+- **Frontend Code Commit:** `bb2eec6` (*feat(lucy): complete Sprint 1 Pass 4 polish, stance crossfades & host integration*)
+- **Documentation Commit:** `c52e9b4` (*docs: update project-plan.md with Lucy Sprint 1 freeze, P0 mobile lesson bug & production verification gate*)
+- **Production Status:** ✅ **Synced**
+
+---
 
 ### Current Experience Sprint Status
 - ✅ **Foundation** (Mentor OS, Journey Authority, Onboarding, Dashboard IA, Beta Banner)
