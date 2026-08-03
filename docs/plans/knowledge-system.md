@@ -56,7 +56,7 @@
 ## 1. Executive summary
 
 Praxis924 has **57 markdown files** under `docs/` (plus root `README.md`/`CLAUDE.md`/`CHANGELOG.md`),
-**already well-organized by *kind*** — `architecture/`, `decisions/` (15 ADRs), `features/`, `plans/`,
+**already well-organized by *kind*** — `architecture/`, `decisions/` (30 ADRs), `features/`, `plans/`,
 `ops/`, `product/` — with a solid by-type `docs/README.md`. **The storage is good.** What is missing
 is everything *on top* of it: a way to **read** it in sequence, **find** a topic in one place, **see**
 the whole shape at a glance, and **know what's under-documented**.

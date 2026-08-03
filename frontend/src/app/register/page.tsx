@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react"
 import { authService } from "../../services/auth-service"
 import { useAuthStore } from "../../store/use-auth-store"
 import { BrandLogo } from "../../components/brand-logo"
+import { BetaBanner } from "../../components/beta-banner"
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -91,6 +92,7 @@ export default function RegisterPage() {
       </div>
 
       <div className="relative z-10 flex flex-col min-h-screen">
+        <BetaBanner />
         <header className="w-full h-20 flex items-center justify-between px-gutter max-w-container-max mx-auto">
           <BrandLogo />
           <Link href="/" className="flex items-center gap-1.5 text-sm text-on-surface-variant hover:text-primary transition-colors">

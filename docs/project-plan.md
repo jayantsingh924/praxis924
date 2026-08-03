@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-07-27
+**Last reconciled:** 2026-08-03
 
 ---
 
@@ -911,6 +911,16 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     deferred · D7 consumer. L2: `dashboard-ia-runtime` **20/20** desktop+mobile (incl.
     F4 no-heartbeat → `continue_practice`). Reopen only for correctness.
     **Last reconciled:** 2026-08-03.
+
+- **Experience phase (2026-08-03):** Foundation complete. Design lens:
+  [`product/experience-manifesto.md`](product/experience-manifesto.md). Sprint order: Lucy
+  Presence → Dashboard polish → Roadmap UX → Mentor chat. UX workflow: Reference → Prototype
+  → Browser → Visual review → Ship (no new ADRs for polish-only work).
+  - [~] **Sprint 1 — Lucy Presence** — Pass 1–3 ✅ locked (Guardian · presence · mentor
+    stances). Pass 4 current: 400ms stance crossfade + surface integration (`/studio/pass4`,
+    then live Dashboard / Lesson / Practice / Chat). Reference:
+    [`product/lucy-presence-sprint1-reference.md`](product/lucy-presence-sprint1-reference.md).
+    Emotion: *"I'm not learning alone."* **Last reconciled:** 2026-08-03.
   - [ ] **Step 6 — Mock Interview** (wire or remove — before beta, not sooner)
 
 - **Phase order AFTER the Foundation closes (owner, 2026-08-01):**
@@ -924,7 +934,30 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
 
 ---
 
-### 6.5 Mentor Presence Entry Point — arc OPEN · Last reconciled: 2026-08-02
+### 6.5 Mentor Presence Entry Point — arc OPEN · Last reconciled: 2026-08-03
+
+**Sprint 1 design process LOCKED (owner, 2026-08-03) — docs close, browser open.** No more
+manifestos / ADRs / reference docs for this sprint; the existing lens
+(`experience-manifesto.md`) + screen rules (frozen) + sprint reference are the whole spec.
+Workflow: **Pass 1 Static Guardian (5-second review → Keep/Reject) → Pass 2 Presence (browser,
+Keep/Reject) → Pass 3 Expressions (browser, Keep/Reject) → Pass 4 Final polish → Ship.**
+**No committee design** — ≤4 mockups per iteration, one question per iteration
+(mentor? → calm? → competes with lesson? → trust?). **Stop rule:** if Guardian passes the
+5-second test in the browser, **ship it** — Sprint 1 goal is *"a learner immediately understands
+Lucy is their mentor,"* not a perfect Lucy; 90%-shipped beats a 95% never-shipped. Source of
+truth for the running sprint: [`product/lucy-presence-sprint1-reference.md`](product/lucy-presence-sprint1-reference.md).
+
+**Pass audit 2026-08-03 — code-level compliance verified; owner 5-second review still the
+gate.** Pass 1 **KEEP**: the shipped Guardian IS the canonical product-wide identity (owner
+ruling 2026-08-01), and per the stop rule we ship it rather than chase three asset-less
+directions. Pass 2 compliant: `lib/lucy-motion.ts` (frozen) contains only the allowed
+vocabulary — breathe (`breatheMs`), posture, tilt, turn, gaze — with `guarding` as the
+quietest state (5600ms breath, posture 0.05, "settled stillness"); no waving/bouncing/jumping
+exists anywhere in the motion model. Pass 3 compliant by construction: the entry point shows
+one static `LucyFace` + a 6s greeting moment, never expression churn, and expressions are
+resolved by `expressionFor(mentorState)` (presence map) with `neutral` as home
+(`settleExpression`) — no surface picks artwork, so no surface competes with the lesson.
+Pass 4: pending the owner's 375px/desktop walkthrough (open item below).
 
 Lucy stops being a floating chat button and becomes the product's resident mentor presence.
 Tracked as its own row at owner request (2026-08-02) — it is **identity, not UI polish**: this

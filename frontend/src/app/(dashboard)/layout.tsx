@@ -31,6 +31,7 @@ import { ChatDock } from "../../components/chat-dock"
 import { LucyLauncher } from "../../components/lucy-launcher"
 import { PaywallModal } from "../../components/paywall-modal"
 import { TrialBadge } from "../../components/trial-badge"
+import { BetaBanner } from "../../components/beta-banner"
 
 // How often to ping the backend while a tab is visible. Kept short enough that
 // "last active" / time-spent tracking stays reasonably accurate.
@@ -291,6 +292,7 @@ export default function DashboardLayout({
       {/* Main Content Area. The pb-20 reserves room for the fixed bottom nav —
           drop it when that nav is hidden, or the chat pane ends 5rem short. */}
       <div className={`min-h-screen flex flex-col ${mobileImmersive ? "pb-0" : "pb-[calc(5rem+env(safe-area-inset-bottom))]"} md:pb-0 transition-[margin] duration-200 ${collapsed ? "md:ml-20" : "md:ml-72"}`}>
+        <BetaBanner />
         <header className="w-full sticky top-0 bg-[#0f1714]/60 backdrop-blur-xl border-b border-[#3a4a40]/10 flex items-center justify-between px-gutter h-14 z-40">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <button

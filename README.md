@@ -1,86 +1,321 @@
 # Praxis924
 
-**An AI-powered skill-practice & learning platform.** Admins build a structured
-**syllabus** (Technology → Domain → Framework → Lessons); the system **AI-generates** each lesson
-(4 sections + a review loop + exercises), optionally **grounded** in an uploaded dataset
-via RAG. Learners read published lessons, practice interactive exercises, get an AI-graded
-coding challenge, and ask **Lucy** — the AI mentor, who grounds herself in the lesson you opened
-her from. Underneath sits **Mentor OS**: every answer is evidence, and what the system believes
-about you is derived from that evidence and shown back to you, never guessed.
-
-It also doubles as an **open content pool**: lessons can be **exported to / imported from**
-a git-friendly folder of Markdown + quiz YAML, so curriculum can be shared, forked, and
-grown across instances (DevPedia-style) — independent of any LLM.
+**An AI-powered skill-practice and learning platform for software engineers.** Admins define a
+structured curriculum; the platform **AI-generates** each lesson through a durable, quality-gated
+pipeline — optionally grounded in an uploaded dataset via RAG — and learners practice it with
+quizzes, AI-graded coding challenges, an AI mentor (**Lucy**), and evidence-based progress tracking
+(**Mentor OS**). The curriculum is a portable **content pool** that can be exported and imported as a
+git-friendly folder of Markdown + quiz YAML.
 
 > Proprietary software © 2026 Jayant Singh <jayantsingh924@gmail.com>. See [LICENSE](LICENSE).
 
 ---
 
+## Table of Contents
+
+- [What this is](#what-this-is)
+- [Features](#features)
+- [Architecture](#architecture)
+- [The AI system](#the-ai-system)
+- [Tech stack](#tech-stack)
+- [Quickstart](#quickstart)
+- [Local development](#local-development)
+- [Configuration](#configuration)
+- [Repository layout](#repository-layout)
+- [The Content Pool](#the-content-pool)
+- [Testing](#testing)
+- [Deployment & CI/CD](#deployment--cicd)
+- [Documentation](#documentation)
+- [Security](#security)
+- [License](#license)
+
+---
+
+## What this is
+
+Praxis924 closes an authoring-to-learning loop:
+
+**Admin** defines a syllabus (`Technology → Domain → Framework → Lesson`) → the platform
+AI-generates each lesson (four explanatory sections, each passed through an AI review/improve loop,
+plus interactive exercises), optionally grounded in an uploaded dataset via **RAG** → the admin
+reviews, fills gaps, and publishes.
+
+**Learner** reads published lessons, works interactive exercises, attempts an AI-graded coding
+challenge, chats with **Lucy** (the AI mentor), runs mock interviews, and follows a personalized
+roadmap — while **Mentor OS** derives what the system believes about the learner from real
+evidence (attempts, quizzes, challenges), never guesses.
+
+**Every answer is evidence, and every belief is derived from that evidence and shown back.**
+
+It is also an **open content pool**: the entire curriculum can be exported to / imported from a
+git-friendly folder of Markdown + quiz YAML, so it can be shared, forked, and grown across
+instances — independent of any LLM.
+
+---
+
 ## Features
 
-**Learner**
-- 📚 **Learn** — a single-column focused reading view with a collapsible chapter rail, a
-  basics→advanced **timeline roadmap** per framework, and source **citations** from RAG grounding.
-- 🧪 **Practice** — a dedicated full-screen workspace (`/practice/<lesson>`): the lesson's quiz
-  plus the coding challenge, kept out of the reading view on purpose.
-- 💻 **Coding challenge** — per-lesson challenge graded live by AI (correctness, complexity, style).
-- 🎙️ **Mock interview** — progressive Q&A scoped to a framework, with a `/100` scorecard.
-- 💬 **Lucy** — the mentor chat (LangGraph + read-only tools), streamed over **AG-UI**. Opened
-  from a lesson she is grounded in it; citations are backend-derived, never model-invented.
-- 🧭 **Mentor OS** — a canonical skill graph with per-skill mastery derived from real attempts,
-  surfaced as the **Learning Map**, and an **Observation Engine** whose every recommendation
-  carries its evidence (*observation → evidence → recommendation → because*).
-- 🗺️ **Roadmap** — a personalized week-by-week plan with task tracking.
-- 📊 **Progress** — real lesson completion, exercise accuracy, streaks (no fake stats).
+### Learner
+- **Learn** — a focused, single-column reading view with a collapsible chapter rail, a
+  basics→advanced timeline per learning path, and source **citations** from RAG grounding.
+- **Practice** — a dedicated full-screen workspace per lesson: the checkpoint quiz plus the coding
+  challenge, kept out of the reading view on purpose.
+- **Coding challenge** — per-lesson challenge graded live by AI (correctness, complexity, style).
+- **Mock interview** — progressive Q&A scoped to a framework, with a `/100` scorecard.
+- **Lucy** — the AI mentor chat. A LangGraph agent with read-only tools, streamed over **AG-UI**;
+  opened from a lesson she is grounded in it, and citations are backend-derived, never
+  model-invented.
+- **Mentor OS** — a canonical skill graph with per-skill mastery derived from real attempts
+  (the Learning Map), plus an **Observation Engine** whose every recommendation carries its
+  evidence: *observation → evidence → recommendation → because*.
+- **Roadmap** — a personalized, week-by-week plan built from the real curriculum with task tracking.
+- **Progress** — real lesson completion, exercise accuracy, and streaks. No fabricated stats.
+- **Messaging & notifications** — real-time 1-on-1 and group DMs (WebSocket + Redis pub/sub)
+  between mutually-following users, plus a general notification center.
+- **PWA** — installable, offline-capable, with push notifications.
 
-**Admin**
-- 🏗️ **Content management** — Technology → Domain → Framework → Lesson CRUD (drag-drop domain
-  tree); dataset upload for RAG.
-- 🤖 **Generation** — design a syllabus, then bulk-generate lessons (durable DBOS workflows).
-- ✨ **Fill gaps** — token-frugal regenerate that only fills *missing/empty* sections & exercises.
-- 📦 **Content pool** — **Export / Import** the whole corpus as a shareable zip of Markdown + YAML.
-
----
-
-## Stack
-
-- **Backend:** FastAPI (Python ≥ 3.14), SQLAlchemy, Pydantic, PostgreSQL + **pgvector**, Redis,
-  **DBOS** (durable generation workflows), **Alembic** (migrations). Package manager: **uv**.
-- **Frontend:** Next.js 15 (App Router), React 19, TypeScript, Tailwind, Zustand, Axios, react-markdown.
-- **AI:** generation/chat fail over in priority order **OpenAI → OpenRouter → Groq → NVIDIA →
-  Gemini → Hugging Face**; embeddings always via HF.
-- **Infra:** Docker Compose (db / redis / backend / frontend).
+### Admin
+- **Content management** — `Technology → Domain → Framework → Lesson` CRUD with a drag-drop domain
+  tree, and dataset upload for RAG grounding.
+- **Generation** — design a syllabus, then bulk-generate lessons through durable, resumable
+  workflows.
+- **Fill gaps** — token-frugal regeneration that only fills missing/empty sections and exercises
+  (zero LLM calls when nothing is missing).
+- **Quality gates** — deterministic validators plus an LLM review layer; lessons cannot be published
+  without passing.
+- **Content pool** — export / import the whole corpus as a shareable zip of Markdown + quiz YAML.
 
 ---
 
-## Quickstart (Docker is the source of truth)
+## Architecture
 
-```bash
-cp .env.example .env        # then fill keys (see below)
-docker compose up -d --build
-# Frontend  http://localhost:3000   |   API  http://localhost:8000/docs
-docker compose logs -f backend
+A three-tier architecture on a single Ubuntu EC2 host: all services run inside a private Docker
+bridge network, exposed to the public internet only through Nginx (TLS, rate limits, security
+headers).
+
+```text
+                 Public Internet (80 / 443)
+                          │
+                          ▼
+                  Nginx reverse proxy
+          (TLS · rate limits · security headers · WebSocket upgrade)
+              │                                │
+     "/" ─────┘                                └───── "/api/*"
+              ▼                                ▼
+   ┌────────────────────┐          ┌─────────────────────┐
+   │  praxis924_frontend │          │   praxis924_backend  │
+   │  Next.js 15 (3000)  │          │   FastAPI (8000)     │
+   └────────────────────┘          └──────────┬──────────┘
+                                              │
+                       ┌──────────────────────┼──────────────────────┐
+                       ▼                      ▼                      ▼
+              ┌────────────────┐    ┌────────────────┐      ┌────────────────┐
+              │ praxis924_redis │    │  praxis924_db   │      │   (optional)   │
+              │  cache / queue  │    │ PostgreSQL 16   │      │   LLM APIs     │
+              └────────────────┘    │ + pgvector      │      │  + HF embed    │
+                                    └────────────────┘      └────────────────┘
 ```
 
-- **Login** (seeded admin): `jayantsingh924@gmail.com` / set via `ADMIN_EMAIL`/`ADMIN_PASSWORD`. Admins land on `/admin`.
-- **AI keys** are optional — without any key the app runs in a deterministic dev-fallback mode.
-- Backend deps changed → `up -d --build backend`. Frontend changed → `up -d --build frontend`.
+**Request flow (simplified):**
+
+1. **Auth** — email/password (JWT access + refresh, bcrypt, brute-force throttling) or an
+   LLM/embedding API key in `.env`.
+2. **Content reads** — `/api/v1/content/*` projection endpoints serve the canonical hierarchy
+   (Technology → Domain → Framework → Lesson) from Postgres.
+3. **AI generation** — admin-triggered generation runs as a **DBOS durable workflow**, resumable
+   after restart; concurrency is serialized to respect provider rate limits.
+4. **Real-time** — Lucy streams over **AG-UI/SSE**; direct messaging uses a **WebSocket** with a
+   **Redis pub/sub** backplane for cross-worker fan-out.
+5. **RAG** — during generation, top-K chunks from the framework's uploaded dataset are retrieved
+   via pgvector cosine search (with keyword/first-N fallback) and used to ground the lesson.
+
+---
+
+## The AI system
+
+The AI surface is not a single wrapper around one LLM — it is a layered system with four
+subsystems, each with its own model:
+
+### 1. LLM gateway (`services/llm_service.py`)
+- One singleton routes every LLM call through **`_chat()`**, which fails over across providers in
+  priority order: **OpenAI → OpenRouter → Groq → NVIDIA → Gemini → Hugging Face** (first provider
+  with a configured key wins).
+- Per-call failover with **provider cooldowns** (a provider that just hit quota is skipped), Groq's
+  mandatory `User-Agent` header (Cloudflare 403 without it), and a **Redis response cache**
+  (unchanged input never re-spends tokens).
+- **Paid providers (OpenAI / OpenRouter) are blocked in production** unless
+  `ALLOW_PAID_PROVIDERS=true` — a blast-radius guard against an accidental key silently spending.
+- No key configured → deterministic placeholder content (development fallback).
+- **Embeddings always use Hugging Face** (`all-MiniLM-L6-v2`, 384-dim) — independent of the
+  generation provider.
+- LangChain/LangGraph code reaches the LLM only through `LLMServiceRunnable` (an adapter over
+  `_chat()`); native provider classes are banned and CI enforces it.
+
+### 2. RAG grounding (`services/datasource_service.py`)
+- Admin uploads a dataset per framework → chunked (alpaca-aware) → embedded via HF → stored in
+  **pgvector**.
+- Retrieval = vector cosine search, with `ILIKE` keyword then first-N fallback.
+- The grounded source is capped (`MAX_SOURCE_CHARS`) because it is re-sent in every prompt and
+  blows token-per-minute budgets.
+
+### 3. Content generation (`services/generation_workflow.py`, DBOS)
+- **DBOS durable workflow** per lesson: build grounded source → generate four sections
+  (`main_explanation`, `practical_explanation`, `key_principles`, `summary`), each with an **AI
+  review/improve loop** (score < 7 → improve, max 2 rounds) → generate exercises (10 MCQs, slot-key
+  identified) → persist + citations.
+- **Exercise identity contract** (ADR 0010): exercises are upserted on `(lesson_id, slot_key)`,
+  never delete-then-insert, so regenerating a lesson can never wipe learner attempt history.
+- **Fill gaps** regenerates only what is missing and filters out fallback placeholders so an outage
+  never persists junk.
+- The whole pipeline is deterministic-first: **quality is gated by deterministic validators +
+  advisory LLM review**, with human final authority.
+
+### 4. Lucy + Mentor OS (the learner model)
+- **Lucy** (`services/lucy_graph.py`) — a LangGraph agent with **4 read-only tools**
+  (`search_curriculum`, `recent_mistakes`, `find_practice_exercise`, `current_progress`), tool
+  calls as marker+JSON (works identically across all four providers), one LLM call per turn
+  (answer **or** tool), a hard call budget, bounded token-budgeted history with a persisted summary,
+  per-learner daily limits (fail-open), and a lightweight marker-based safety guardrail. Transport
+  is **AG-UI**, not raw SSE.
+- **Mentor OS** — the evidence engine: a **skill graph** (two-level canonical/framework model,
+  ADR 0018) → a **mastery engine** (skill state derived deterministically from attempts, ADR 0019)
+  → an **observation/recommendation engine** (ADR 0024) whose mandatory chain is *observation →
+  evidence → recommendation → because*, rendered to the learner as the Learning Map, mentor
+  observations, and "Today's Mission".
+- **Journey Authority** (ADR 0027) — a single server-side model answering *"what is the ONE thing
+  to do next, and where?"*, composing resume state + the lesson-state ladder with a closed act
+  vocabulary (`reason_code` + `certainty`). The learning state itself is a **single server-owned
+  model** (ADR 0021) — no feature computes its own progression.
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| **Backend** | Python ≥ 3.14, FastAPI, SQLAlchemy 2, Pydantic v2 (+ pydantic-settings) |
+| **Workflows** | **DBOS** (durable, Postgres-backed generation workflows — not Redis) |
+| **Database** | PostgreSQL 16 + **pgvector** (RAG embeddings), **Alembic** migrations |
+| **Cache / backplane** | Redis (LLM response cache, rate limits, pub/sub for messaging) |
+| **AI / LLM** | OpenAI, OpenRouter, Groq, NVIDIA NIM, Gemini, Hugging Face (failover chain); LangGraph + langchain-core (agent); `ag-ui-protocol` (streaming); HF embeddings |
+| **Code execution** | Wandbox / Piston sandbox (`CODE_RUNNER_PROVIDER`) |
+| **Auth** | JWT (python-jose) + bcrypt/passlib, email verification, brute-force throttling |
+| **Payments** | Razorpay Subscriptions (shipped behind a flag, off by default) |
+| **Frontend** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Zustand, Axios, TanStack Query, Monaco editor, react-markdown, mermaid, dnd-kit |
+| **PWA** | Web app manifest + service worker + push (VAPID) |
+| **Testing** | pytest (backend, 50+ modules incl. live-stack integration), Playwright (frontend e2e) |
+| **Infra** | Docker Compose (db / redis / backend / frontend), Nginx + Let's Encrypt, GitHub Actions CI/CD, GHCR image registry, single Ubuntu EC2 |
+
+---
+
+## Quickstart
+
+```bash
+cp .env.example .env        # then fill keys (see Configuration)
+docker compose up -d --build
+# Frontend  http://localhost:3000   |  API  http://localhost:8000/docs
+docker compose logs -f backend      # live logs
+docker compose down                 # stop (keep data)   |  down -v = reset DB
+```
+
+- **Login** — a seeded admin is created on startup from `ADMIN_EMAIL` / `ADMIN_PASSWORD` and
+  redirected to `/admin`.
+- **AI keys are optional** — without any key the app runs in a deterministic dev-fallback mode
+  (placeholders, no real LLM calls).
+- Backend deps changed → `docker compose up -d --build backend`. Frontend changed →
+  `docker compose up -d --build frontend`.
 
 ### Schema changes
+
 New **tables** are auto-created on startup (`create_all`). To **alter** existing tables, use Alembic:
+
 ```bash
 docker compose exec backend alembic revision --autogenerate -m "what changed"
 docker compose exec backend alembic upgrade head
+```
+
+CI runs a migration-drift check (`scripts/check_migration_drift.sh`) and CD aborts before running
+migrations against an unstamped production database.
+
+---
+
+## Local development
+
+Docker is the source of truth for anything shipped/tested end-to-end, but day-to-day iteration runs
+backend/frontend natively with only `db` + `redis` in Docker:
+
+```bash
+docker compose up -d db redis          # keep these two in Docker
+docker compose stop backend frontend   # free ports 8000/3000
+
+cd backend && uv run uvicorn app.main:app --reload --port 8000    # hot-reload
+cd frontend && npm run dev                                        # next dev, port 3000
+```
+
+Requires `backend/.env` (hostnames pointed at `localhost` instead of `db`/`redis`) and
+`frontend/.env.local` with `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`.
+
+---
+
+## Configuration
+
+All configuration is environment-driven (`.env`; git-ignored). Key settings:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL`, `REDIS_URL` | Postgres + Redis connection strings |
+| `OPENAI_API_KEY` / `OR_API_KEY` / `GROQ_API_KEY` / `NVIDIA_API_KEY` / `GEMINI_API_KEY` / `HF_TOKEN` | LLM providers — first configured wins the failover chain |
+| `ALLOW_PAID_PROVIDERS` | Permit OpenAI/OpenRouter in production (default `False`) |
+| `REVIEW_LLM_PROVIDER` | Force a specific provider for the independent lesson-quality review |
+| `HF_TOKEN`, `EMBED_MODEL`, `EMBED_DIM` | RAG embeddings (Hugging Face) |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Seeded admin account on startup |
+| `CODE_RUNNER_PROVIDER` | `wandbox` (default) or `piston` (self-hosted) for the challenge sandbox |
+| `SEQ_URL`, `SEQ_ADMIN_PASSWORD_HASH`, `SEQ_REQUIRE_INGESTION_AUTH` | Structured logging sink (Seq) |
+| `NEXT_PUBLIC_SITE_URL` | SEO/canonical URLs — a **build-time** ARG, not a runtime env |
+| `SUBSCRIPTION_ENFORCED`, `SUBSCRIPTION_ALLOW_PRODUCTION` | Razorpay subscriptions (off by default) |
+
+See `backend/app/core/config.py` for the full, documented settings model.
+
+---
+
+## Repository layout
+
+```
+backend/app/
+  api/v1/        auth, users, chat (Lucy), messaging, notifications, social, roadmap,
+                 interview, progress, admin (content mgmt), content (learner-facing)
+  core/          config, database, security, exceptions, seed, dbos_instance, utils,
+                 logging_config, middleware
+  models/        user, chat, content (Technology/Domain/Framework/Lesson/...), progress,
+                 skill, mentor_observation, challenge, messaging, notification, engagement
+  repositories/  user_repository, content_repository, progress_repository, ...
+  schemas/       pydantic IO models
+  services/      llm_service (failover gateway), embeddings, datasource_service (RAG),
+                 lucy_service + lucy_graph + lucy_tools (AI mentor),
+                 generation_workflow (DBOS), content_generation, content_ingestion,
+                 pool_service, mastery/practice/observation engines (Mentor OS),
+                 messaging_service + ws_manager, lesson_review, exercise_validators
+  scripts/       export_pool, import_pool, validate_pool, regen helpers
+  migrations/    Alembic env + versions
+  tests/         pytest (unit + live-stack integration)
+frontend/src/
+  app/(dashboard)/   learner: dashboard, learn/*, roadmap, chat (Lucy), messages, progress
+  app/admin/         admin console: technologies → domain tree → frameworks → content/[id]
+  services/          api-client, *-service.ts (content, progress, roadmap, chat, stream, ...)
+  components/        markdown renderer, chat-dock (DMs), badges, ui primitives
+content_pool/      shareable curriculum (Markdown + quiz YAML) — the canonical content store
+docs/              architecture/ decisions/ product/ features/ plans/ ops/ — see docs/README.md
 ```
 
 ---
 
 ## The Content Pool
 
-Praxis924's curriculum lives in Postgres, but it can be serialized to a portable, git-friendly
-folder so anyone can contribute and grow it. See [docs/features/content-pool.md](docs/features/content-pool.md).
+Praxis924's curriculum is the canonical, portably serializable store (ADR 0015): the database is a
+projection of the `content_pool/` folder, and the folder is a faithful, lossless, slug-keyed JSON +
+Markdown + quiz-YAML representation of every lesson.
 
-```
+```text
 content_pool/
   <technology>/<framework>/
     01-<lesson>.md          # reading: front-matter + ## sections
@@ -90,42 +325,71 @@ content_pool/
 - **Export:** Admin → **Export pool**, or `python -m app.scripts.export_pool`.
 - **Import:** Admin → **Import pool** (upload zip), or `python -m app.scripts.import_pool <dir>`.
 - **Validate (pre-PR):** `python -m app.scripts.validate_pool content_pool`.
-- Imports are **idempotent** (existing lessons skipped); contributing = drop files → import → live.
+- Imports are **idempotent** (existing lessons skipped, upserted by slug / `slot_key`); contributing
+  = drop files → import → live.
+
+See [docs/features/content-pool.md](docs/features/content-pool.md).
 
 ---
 
-## Repository layout
+## Testing
 
-```
-backend/app/
-  api/v1/        auth, users, chat, roadmap, interview, progress, admin, content
-  core/          config, database, security, exceptions, seed, dbos_instance, utils
-  models/        user, chat, content (Technology/Domain/Framework/ContentItem/...),
-                 progress, skill, mentor_observation, challenge, messaging, notification
-  repositories/  user_repository, content_repository, progress_repository
-  schemas/       pydantic IO models
-  services/      llm_service, embeddings, datasource_service (RAG),
-                 lucy_service + lucy_graph (the mentor chat), observation_engine,
-                 mastery/practice services (the learner model),
-                 content_generation (+ fill-gaps), generation_workflow (DBOS),
-                 content_ingestion, pool_service (export/import)
-  scripts/       export_pool, import_pool, validate_pool, ingest_python_topics
-  migrations/    Alembic env + versions
-  tests/         pytest (unit + live-stack integration)
-frontend/src/
-  app/(dashboard)/   learner: dashboard, learn/*, roadmap, chat (Lucy), messages, progress
-  app/admin/         admin console: technologies → domain tree → frameworks → content/[id]
-  services/          api-client, *-service.ts (content, progress, roadmap, chat, stream, admin, auth)
-  components/         markdown, chat-dock (DMs), badges
-content_pool/      shareable curriculum (Markdown + quiz YAML)
-docs/              architecture/ decisions/ product/ features/ plans/ ops/ — see docs/README.md
-```
+- **Backend** — `cd backend && uv run pytest -q` (90+ test modules: unit, contract tests for the
+  exercise identity + LLM-runnable AST bans, live-stack integration behind the `integration` marker).
+- **Frontend** — `cd frontend && npm run test:e2e` (Playwright, desktop + mobile 375px specs for the
+  learner journey, admin console, and production acceptance). `next build` type-checks.
+- **CI** (`ci.yml`) — backend pytest + migration-drift check; frontend lint + build (with
+  `NEXT_PUBLIC_SITE_URL` validation); pushes images to GHCR.
+
+See [docs/ops/testing-policy.md](docs/ops/testing-policy.md) for how much to verify at each stage.
 
 ---
 
-## Docs & contributing
+## Deployment & CI/CD
 
-- Architecture, API, DB design, ADRs, product docs, and runbooks live in [`docs/`](docs/) —
-  see [docs/README.md](docs/README.md) for the index and where new docs should go.
-- Engineering conventions and gotchas for contributors (and Claude Code) are in [CLAUDE.md](CLAUDE.md).
-- Changes are tracked in [CHANGELOG.md](CHANGELOG.md). See [CONTRIBUTING.md](.github/CONTRIBUTING.md) and [SECURITY.md](.github/SECURITY.md).
+- **Production** = one Ubuntu EC2 running the same Docker Compose stack behind host-level Nginx +
+  Let's Encrypt. Infrastructure is provisioned manually today (`infra/terraform/` is an unapplied
+  skeleton).
+- **CD** (`.github/workflows/deploy.yml`) runs after CI is green on `main`: SSH → `git reset --hard
+  origin/main` → `docker compose up -d --build` → health check. Requires `DEPLOY_*` repo secrets.
+- Migrations run with a **pre-flight stamp check** that aborts before running against an unstamped
+  production database.
+
+Full runbooks: [docs/ops/production-deployment.md](docs/ops/production-deployment.md) ·
+[plans/aws-ec2-deployment-plan.md](docs/plans/aws-ec2-deployment-plan.md).
+
+---
+
+## Documentation
+
+The canonical work tracker (what is done, next, left) is
+[`docs/project-plan.md`](docs/project-plan.md). The full index lives in
+[docs/README.md](docs/README.md):
+
+- **Architecture** — system / DB / API design, content model, learner projection
+- **Decisions** — 30+ ADRs (RAG, DBOS, exercise identity, content pool, Mentor OS, …)
+- **Ops** — runbooks: production deployment, SRE troubleshooting playbook, structured logging
+- **Product** — PRD, SRS, experience manifesto, journey audits
+- Engineering conventions and traps for contributors: [CLAUDE.md](CLAUDE.md)
+
+---
+
+## Security
+
+- **Auth hardening** — JWT with refresh-token revocation on password change, bcrypt, one shared
+  password-strength policy, email verification enforced at login, Redis-backed login/registration
+  throttling (fails open), registration enumeration closed, API docs gated outside production.
+- **Headers** — CSP + security headers enforced at Nginx; HSTS enabled after TLS is confirmed.
+- **LLM safety** — prompt-injection fencing for Lucy's tools, marker-based content guardrails,
+  per-learner daily limits (fail-open), `chat_audit_log` on every turn, and no native provider
+  classes outside the gateway.
+- **Hardening tracker** — open items (scheduled backups, prod observability, secrets hygiene,
+  rate limiting on AI generation) are tracked in
+  [`docs/project-plan.md` §4](docs/project-plan.md). See also [SECURITY.md](.github/SECURITY.md).
+
+---
+
+## License
+
+Proprietary software © 2026 Jayant Singh <jayantsingh924@gmail.com>. All rights reserved. See
+[LICENSE](LICENSE).

@@ -8,6 +8,7 @@ import { authService } from "../../services/auth-service"
 import { useAuthStore } from "../../store/use-auth-store"
 import { apiClient } from "../../services/api-client"
 import { BrandLogo } from "../../components/brand-logo"
+import { BetaBanner } from "../../components/beta-banner"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -139,6 +140,7 @@ export default function LoginPage() {
 
   return (
     <div className="bg-surface text-on-surface min-h-screen flex flex-col relative overflow-hidden">
+      <BetaBanner />
       {/* Atmospheric Background Elements */}
       <div className="absolute top-[-10%] right-[-5%] w-[400px] h-[400px] bg-primary/10 rounded-full blur-[120px] pointer-events-none"></div>
       <div className="absolute bottom-[-10%] left-[-5%] w-[400px] h-[400px] bg-secondary-container/20 rounded-full blur-[120px] pointer-events-none"></div>

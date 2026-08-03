@@ -20,6 +20,7 @@ headings are reading lists that point into the existing folders.
 [system-map.md](system-map.md) · [architecture/folder-structure-and-strategy.md](architecture/folder-structure-and-strategy.md)
 
 ### 02 · Product
+[product/experience-manifesto.md](product/experience-manifesto.md) — **experience-phase design lens** (read before UX debates) ·
 [product/prd-and-vision.md](product/prd-and-vision.md) · [product/srs.md](product/srs.md) ·
 [product/user-stories.md](product/user-stories.md) · [product/roadmap-and-sprints.md](product/roadmap-and-sprints.md)
 Feature specs: [features/content-pool.md](features/content-pool.md) ·
@@ -38,7 +39,7 @@ Feature specs: [features/content-pool.md](features/content-pool.md) ·
 
 ### 04 · Development
 [`CLAUDE.md`](../CLAUDE.md) — the working contract · [openspec-guide.md](openspec-guide.md) — propose before coding ·
-[decisions/README.md](decisions/README.md) — all 15 ADRs · [ops/migration.md](ops/migration.md) — schema changes ·
+[decisions/README.md](decisions/README.md) — all 30 ADRs · [ops/migration.md](ops/migration.md) — schema changes ·
 [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md)
 
 ### 05 · Testing

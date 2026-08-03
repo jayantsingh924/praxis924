@@ -27,6 +27,7 @@
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { LucyExpression } from "../../components/lucy-expression"
+import { BetaBanner } from "../../components/beta-banner"
 import { expressionFor } from "../../lib/lucy-presence-map"
 import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
@@ -269,6 +270,7 @@ export default function OnboardingPage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-[#0f1714] text-[#eaf2ed] font-body-base">
+      <BetaBanner />
       {/* Onboarding chrome is deliberately near-empty (owner): no skip link, no profile
           icon, no "Onboarding" label. A relationship is starting — the app stays quiet. */}
       <header className="w-full sticky top-0 bg-[#0f1714]/40 backdrop-blur-xl border-b border-outline-variant/10 h-16 flex items-center px-gutter z-50">

@@ -23,12 +23,16 @@
  * pixels (RGB, no alpha) totalling 13MB. They were keyed, trimmed and converted to WebP
  * — 517KB for all eleven. Do not re-add the originals to the app; they are source art.
  *
- * NO NEW ARTWORK, NO ANIMATIONS. These eleven expressions are the complete vocabulary.
+ * NO NEW ARTWORK. These eleven expressions are the complete vocabulary.
  * If a surface seems to need a twelfth, the surface is wrong.
+ *
+ * Pass 4 (Sprint 1): stance changes crossfade 400ms — never abrupt image cuts. Humans
+ * do not snap between mentor states; Lucy must not either. Reduced-motion → instant.
  */
 "use client"
 
 import Image from "next/image"
+import { useEffect, useRef, useState } from "react"
 
 import { LucyFace, LUCY_FACE_SIZES } from "./lucy-face"
 
@@ -65,6 +69,9 @@ export type LucySize = keyof typeof LUCY_SIZES
 /** Above this, the illustrated pack; at or below it, the vector mark. */
 const VECTOR_MAX = 32
 
+/** Pass 4 stance transition — inside the 0.3–0.5s owner window. */
+const STANCE_CROSSFADE_MS = 400
+
 export function LucyExpression({
   expression = "neutral",
   size = "md",
@@ -93,18 +100,125 @@ export function LucyExpression({
     )
   }
 
-  // The pack is portrait; height is the meaningful dimension, width follows the art.
-  // `width` is required by next/image, so it is derived from the pose's REAL ratio.
   return (
-    <Image
-      src={`/lucy/${expression}.webp`}
-      alt="Lucy"
-      height={px}
-      width={Math.round(px * LUCY_RATIOS[expression])}
-      priority={priority}
+    <LucyStanceFigure
+      expression={expression}
+      px={px}
       className={className}
-      style={{ height: px, width: "auto" }}
+      priority={priority}
     />
+  )
+}
+
+/**
+ * Crossfades between pack poses. Remounting `<Image key={expression}>` caused abrupt
+ * cuts — Pass 4 forbids that. Previous pose fades out while the next fades in; the box
+ * holds the wider of the two ratios so the layout does not jump mid-transition.
+ */
+function LucyStanceFigure({
+  expression,
+  px,
+  className,
+  priority,
+}: {
+  expression: LucyExpressionName
+  px: number
+  className: string
+  priority: boolean
+}) {
+  const shownRef = useRef(expression)
+  const [curr, setCurr] = useState(expression)
+  const [prev, setPrev] = useState<LucyExpressionName | null>(null)
+  const [currOpaque, setCurrOpaque] = useState(true)
+  const [prevOpaque, setPrevOpaque] = useState(false)
+
+  useEffect(() => {
+    if (expression === shownRef.current) return
+
+    const from = shownRef.current
+    shownRef.current = expression
+
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (reduce) {
+      setPrev(null)
+      setPrevOpaque(false)
+      setCurr(expression)
+      setCurrOpaque(true)
+      return
+    }
+
+    // Outgoing starts visible; incoming starts invisible — then swap over 400ms.
+    setPrev(from)
+    setPrevOpaque(true)
+    setCurr(expression)
+    setCurrOpaque(false)
+
+    let cancelled = false
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        if (cancelled) return
+        setCurrOpaque(true)
+        setPrevOpaque(false)
+      })
+    })
+    const t = window.setTimeout(() => {
+      if (!cancelled) {
+        setPrev(null)
+        setPrevOpaque(false)
+      }
+    }, STANCE_CROSSFADE_MS)
+
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      window.clearTimeout(t)
+    }
+  }, [expression])
+
+  const w = (name: LucyExpressionName) => Math.round(px * LUCY_RATIOS[name])
+  const boxW = prev ? Math.max(w(curr), w(prev)) : w(curr)
+
+  return (
+    <div
+      className={`relative inline-block overflow-hidden ${className}`}
+      style={{ height: px, width: boxW }}
+      data-lucy-stance={curr}
+    >
+      {prev && (
+        <Image
+          src={`/lucy/${prev}.webp`}
+          alt=""
+          height={px}
+          width={w(prev)}
+          aria-hidden
+          className={`pointer-events-none absolute left-1/2 top-0 h-full w-auto max-w-none -translate-x-1/2 object-contain transition-opacity ease-out ${
+            prevOpaque ? "opacity-100" : "opacity-0"
+          }`}
+          style={{
+            height: px,
+            transitionDuration: `${STANCE_CROSSFADE_MS}ms`,
+          }}
+        />
+      )}
+      <Image
+        src={`/lucy/${curr}.webp`}
+        alt="Lucy"
+        height={px}
+        width={w(curr)}
+        priority={priority}
+        className={`pointer-events-none h-full w-auto max-w-none object-contain transition-opacity ease-out ${
+          prev ? "absolute left-1/2 top-0 -translate-x-1/2" : "relative mx-auto block"
+        } ${currOpaque ? "opacity-100" : "opacity-0"}`}
+        style={{
+          height: px,
+          transitionDuration: `${STANCE_CROSSFADE_MS}ms`,
+        }}
+      />
+    </div>
   )
 }
 

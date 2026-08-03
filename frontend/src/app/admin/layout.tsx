@@ -21,6 +21,7 @@ import { MessageToaster } from "../../components/message-toaster"
 import { MessagesNavBadge } from "../../components/messages-nav-badge"
 import { ProfileSidePanel } from "../../components/profile-side-panel"
 import { ChatDock } from "../../components/chat-dock"
+import { BetaBanner } from "../../components/beta-banner"
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Content Library", icon: Layers },
@@ -230,6 +231,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       )}
 
       <div className="md:ml-72 min-h-screen flex flex-col pb-20 md:pb-0">
+        <BetaBanner />
         <header className="w-full sticky top-0 bg-[#0f1714]/60 backdrop-blur-xl border-b border-[#3a4a40]/10 flex items-center justify-between px-gutter h-14 z-40">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="md:hidden shrink-0">
