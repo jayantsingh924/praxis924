@@ -194,8 +194,11 @@ vocabulary cannot express the truth. It is not a loophole for feature requests.
 [0029](../decisions/0029-dashboard-ia-freeze-lessons-learned.md)
 
 **Contract:** [`dashboard-ia-contract.md`](dashboard-ia-contract.md) (ACCEPTED → implemented →
-acceptance). **Build identity:** freeze commit short SHA (see tag); L2 matrix gated on
-`EXPECTED_GIT_COMMIT` matching `/health`.
+acceptance). **Freeze commit:** `8c19307` (+ tag tip `37d203d` for e2e header). L2 matrix
+20/20 desktop+mobile gated on `EXPECTED_GIT_COMMIT` matching `/health` (ran against
+content-equivalent tree labeled `6ed6611` before the freeze commit landed — same product
+code; re-gate after next `GIT_COMMIT=… docker compose up -d --build` when Docker apk is
+healthy).
 
 **Centre line:** Dashboard is a Journey Authority **consumer**, never a competitor. It does
 not derive, store, or repair journey state.
