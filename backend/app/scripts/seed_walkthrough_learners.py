@@ -53,6 +53,10 @@ def _complete(db, user, lesson):
 
 
 def _open(db, user, lesson, seconds=90):
+    # Ladder "opened" = LessonProgress row (record_open). Heartbeat alone is Resume
+    # activity, not a reading act — without the progress row Authority stays on
+    # read_lesson / LESSON_NOT_OPENED and mid-path walkers never earn finish_reading.
+    db.add(LessonProgress(user_id=user.id, lesson_id=lesson.id, completed=False))
     db.add(LessonTimeSpent(user_id=user.id, lesson_id=lesson.id,
                            total_seconds=seconds, last_heartbeat_at=NOW))
 

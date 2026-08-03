@@ -16,6 +16,7 @@ work**, not amendments.
 | **Attempt Persistence + Quiz Memory** (Step 2A+2B) | 🧊 **FROZEN** | **2026-07-31** (owner-approved) | correctness bug (wrong answer restored, stale not detected, orphan crash) | overlay / visual work — that is 2C |
 | **Checkpoint Overlay** (Step 2C) | 🧊 **FROZEN** | **2026-07-31** (owner, 9.4/10) | a correctness issue | **wording, visuals, animation, interaction polish** |
 | **Finish & Review** (Step 2D) | 🧊 **FROZEN** | **2026-08-01** (owner, closed) | a correctness issue **or** a real emotional gap found in live review | wording, visuals, animation, "while we're here" additions |
+| **Dashboard IA** (Step 5) | 🧊 **FROZEN** | **2026-08-03** | correctness / Authority-consumer regression (incl. F4 no-heartbeat resume) | visual polish, Lucy presence, R7 onboarding→Roadmap exit |
 
 ## Notes per phase
 
@@ -186,6 +187,45 @@ Reasoning and the rejected alternatives:
 change, or runtime evidence invalidating an accepted architectural assumption. The third
 requires showing the assumption, the evidence that disproves it, and why the existing
 vocabulary cannot express the truth. It is not a loophole for feature requests.
+
+## 🧊 Dashboard IA — FROZEN 2026-08-03
+
+**Tag:** `dashboard-ia` · **ADR:**
+[0029](../decisions/0029-dashboard-ia-freeze-lessons-learned.md)
+
+**Contract:** [`dashboard-ia-contract.md`](dashboard-ia-contract.md) (ACCEPTED → implemented →
+acceptance). **Build identity:** freeze commit short SHA (see tag); L2 matrix gated on
+`EXPECTED_GIT_COMMIT` matching `/health`.
+
+**Centre line:** Dashboard is a Journey Authority **consumer**, never a competitor. It does
+not derive, store, or repair journey state.
+
+**Acceptance at freeze** (`e2e/dashboard-ia-runtime.spec.ts`, both projects, 20/20):
+
+| Scenario | Act / pin |
+|---|---|
+| Fresh | `read_lesson` / `start_track` · one primary · Lucy invents 0 |
+| Mid-lesson | `finish_reading` (API open, no heartbeat required) |
+| Quiz | `take_quiz` |
+| Review | `review_answers` |
+| Practice | global `continue_practice` (D1) |
+| All caught up | CTA **"Continue your learning"** → `/roadmap` · not `/learn` |
+| Explore-first | track chosen → one Authority primary · no library directive |
+| **No heartbeat (F4)** | mid-ladder still `continue_practice` after reopen |
+| Refresh | same primary act |
+| Second tab | same primary act |
+
+Backend pin: `test_api_ladder_without_heartbeat_keeps_continue_practice`.
+
+**What is frozen:** Resume-composer F4 fix (prefer mid-ladder debt over legacy completion),
+LucyHost voice-only (no destination CTAs), Learning Map / Learning Library off Dashboard,
+`DASHBOARD_PRIMARY: Record<JourneyAct, …>` + sole `data-journey-primary`, `all_caught_up`
+→ Roadmap wording.
+
+**Deferred (not reopeners):** R7 onboarding → Roadmap-first exit · Dashboard visual polish ·
+Lucy UI polish · Mentor conversation · Roadmap UX.
+
+**Does not reopen** `journey_authority.py`.
 
 ## Onboarding v1 — FROZEN (2026-08-02)
 

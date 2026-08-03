@@ -183,37 +183,70 @@ def _global_action(db: Session, user_id, resume_obj: dict) -> dict:
     def _lid(node) -> str | None:
         return ((node or {}).get("lesson") or {}).get("id")
 
-    # Resume declares a lesson "done" from the LEGACY `completed` bit, which is set the
-    # moment the quiz gate is earned — while the ladder may still have `continue_practice`
-    # pending. So a learner mid-ladder can fall out of `current_lesson` entirely and be
-    # told "all caught up" with practice still owed. That is the audit's two-models bug in
-    # a new place, and composing properly (D1) is the fix: when Resume has moved on, still
-    # consult the ladder of the lesson they last touched. If it is genuinely mastered,
-    # `for_journey` falls through to Resume's own answer, so a finished learner still gets
-    # `all_caught_up`.
-    # ─────────────── LEGACY COMPATIBILITY BRIDGE — not permanent ───────────────
-    # OWNER RULING 2026-08-02: a lesson completed under the OLD rules stays `caught_up`.
-    # The practice rung did not exist when they finished it, so telling them today that
-    # "actually, your practice is pending" retroactively reinterprets a non-event — which
-    # both locked principles forbid (guided default, never forced rewind; a non-event is
-    # never punished later). It would cost credibility to enforce a rule after the fact.
-    #
-    # The bridge is exactly this: fall back to `last_opened`, NEVER `last_completed`.
-    #   · continuing the lesson you were actually reading  → help
-    #   · dragging you back to one you finished months ago → nagging
-    # A legacy learner (completed bit, no acts behind it) therefore has no `last_opened`
-    # to fall back to and keeps reading as caught up — which is what
-    # `test_caught_up_learner_stays_track_scoped` holds.
-    #
-    # REMOVAL CONDITION (this is a bridge, not a design): once historical completions
-    # carry real ladder evidence — a backfill of `reading_finished_at` and attempts, or a
-    # decision that pre-ladder completions are simply mastered — this fallback should be
-    # deleted and `current_lesson` trusted directly. Until then, a learner is only pulled
-    # back to a lesson they demonstrably had open.
-    cur = _lid(resume_obj.get("current_lesson")) or _lid(resume_obj.get("last_opened"))
-    # ancestry() serialises the id as a STRING (it crosses a JSON boundary); the
-    # derivation queries a UUID column and SQLAlchemy will not coerce it.
-    state = lesson_state_service.derive(db, user_id, UUID(cur)) if cur else None
+    def _is_legacy_only_completion(lesson_id: UUID) -> bool:
+        """Pre-ladder `completed` bit with no reading/quiz/practice acts behind it.
+
+        Owner ruling 2026-08-02: do not drag those learners back into continue_practice.
+        A lesson finished under the old rules stays caught_up. Discriminator: any real
+        ladder evidence (reading_finished, quiz_reviewed, or an attempt) means this is
+        a live mid-ladder learner — including the API-only path that never wrote
+        LessonTimeSpent (Dashboard IA Runtime F4).
+        """
+        from app.models.progress import ExerciseAttempt
+        from app.models.content import Exercise
+
+        row = (db.query(LessonProgress)
+               .filter(LessonProgress.user_id == user_id,
+                       LessonProgress.lesson_id == lesson_id).first())
+        if row is None or not row.completed:
+            return False
+        if row.reading_finished_at is not None or row.quiz_reviewed_at is not None:
+            return False
+        ex_ids = [e.id for e in db.query(Exercise.id).filter(Exercise.lesson_id == lesson_id).all()]
+        if not ex_ids:
+            return True
+        has_attempt = (db.query(ExerciseAttempt.id)
+                       .filter(ExerciseAttempt.user_id == user_id,
+                               ExerciseAttempt.exercise_id.in_(ex_ids))
+                       .first())
+        return has_attempt is None
+
+    def _mid_ladder_state(node) -> "lesson_state_service.LessonState | None":
+        """Return derive(state) when this lesson still owes an in-lesson act.
+
+        Resume advances `current_lesson` the moment the legacy `completed` bit flips
+        (quiz gate) — while review/practice may still be owed. Prefer that debt over
+        Resume's next-lesson / all_caught_up answer so JA D2 holds for every consumer
+        (Dashboard IA contract D1 / OQ-1 = Resume composer, not a Dashboard bridge).
+        """
+        lid = _lid(node)
+        if not lid:
+            return None
+        uid = UUID(lid)
+        if _is_legacy_only_completion(uid):
+            return None
+        state = lesson_state_service.derive(db, user_id, uid)
+        if state.state == lesson_state_service.MASTERED:
+            return None
+        preview = ja._from_ladder(state, _lid(resume_obj.get("current_lesson")))
+        if preview.act in (
+            ja.FINISH_READING, ja.TAKE_QUIZ, ja.REVIEW_ANSWERS, ja.CONTINUE_PRACTICE,
+        ):
+            return state
+        return None
+
+    # Mid-ladder debt on a lesson the learner actually touched beats Resume advancement.
+    # Order: last_opened (heartbeat / open), then last_completed (API path with no
+    # LessonTimeSpent still has reading_finished_at → not legacy-only), then current.
+    state = (
+        _mid_ladder_state(resume_obj.get("last_opened"))
+        or _mid_ladder_state(resume_obj.get("last_completed"))
+        or _mid_ladder_state(resume_obj.get("current_lesson"))
+    )
+    if state is None:
+        # No mid-ladder debt — compose from Resume's current (or opened) position as before.
+        cur = _lid(resume_obj.get("current_lesson")) or _lid(resume_obj.get("last_opened"))
+        state = lesson_state_service.derive(db, user_id, UUID(cur)) if cur else None
 
     # OQ-2 lives in the Authority, not in this query: we only report WHETHER a review is
     # due. That the in-progress lesson wins — and that the choice was contested — is the

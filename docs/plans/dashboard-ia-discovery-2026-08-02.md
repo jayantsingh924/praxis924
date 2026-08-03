@@ -1,7 +1,11 @@
-# Dashboard IA — Phase 1: Discovery (2026-08-02)
+# Dashboard IA — Discovery + Runtime (archived at freeze)
 
-**Status:** discovery only — no code, no contract yet. Every claim below is grounded in
-source or in a runtime probe against the running stack, never in a reading of the audit.
+**Status:** 🧊 **Superseded by freeze** 2026-08-03 — contract
+[`dashboard-ia-contract.md`](dashboard-ia-contract.md), tag `dashboard-ia`,
+[ADR 0029](../decisions/0029-dashboard-ia-freeze-lessons-learned.md). Kept as the runtime
+evidence trail (F1–F5); do not treat §1 layout inventory as current UI.
+Every claim below was grounded in source or in a runtime probe against the running stack,
+never in a reading of the audit.
 
 Run as a **new initiative** per the owner's process:
 `Discovery → Runtime → Contract → Implementation → Acceptance → Freeze`.
@@ -124,18 +128,41 @@ style, tone and animation. It may not produce a CTA. This is the cleanest statem
 whole defect: evidence-confidence was being used as journey-certainty, and the two are
 different questions that happen to both feel like "how much do we know about you".
 
-**R4 — the hierarchy is ruled:**
+**R4 — the hierarchy is ruled (rewritten 2026-08-02 — must stay consistent with R5):**
 
 ```
-1. Today's Journey   (Journey Authority)
-2. Lucy              (why this matters)
-3. Progress
-4. Learning Map
-5. Timeline
-6. Recent
+1. Today's Journey
+   (Journey Authority consumer)
+
+2. Lucy
+   (Explanation, encouragement, context — never a competing CTA)
+
+3. Today's Progress
+   (Today's completion, streak, daily momentum)
+
+4. Mentor Observations
+   (Evidence-backed observations only)
+
+5. Recent Activity
+   (Optional history, never a primary action)
 ```
+
+**Explicitly removed from the Dashboard hierarchy (do not re-add):**
+
+- ❌ Learning Map
+- ❌ Week cards
+- ❌ Curriculum hierarchy
+- ❌ Path explorer
+- ❌ Roadmap preview
+
+**R4 invariant — reinforce R5, prevent hierarchy drift:**
+
+> **Every Dashboard section must answer something about *today*. If it primarily answers
+> *what exists in the curriculum*, it belongs to Roadmap, not Dashboard.**
 
 Lucy may be visually near the top; what moves is the *authority*, not necessarily the pixels.
+A hierarchy entry is not permission to reintroduce a removed class of content — if R4 and R5
+ever disagree, **R5 wins**, and R4 must be rewritten again rather than "interpreted around."
 
 ### Question 5 (owner) — the one that makes this enforceable
 
@@ -171,10 +198,12 @@ Temporal = *today*. Structural = *curriculum*. Two different questions, two diff
 > **Can this information change my next action today?**
 > YES → Dashboard. NO (it's curriculum context) → Roadmap.
 
-**R5 — Dashboard must NOT contain:** the full roadmap, week cards, lesson hierarchy, or a
-curriculum explorer. The runtime inventory found the dashboard currently duplicating what the
-roadmap page already renders (overall progress, continue, curriculum preview, learning map) —
-under this ruling that entire class of content has one home, and it is not the dashboard.
+**R5 — Dashboard must NOT contain:** the full roadmap, week cards, lesson hierarchy,
+Learning Map, path explorer, or a curriculum explorer / roadmap preview. The runtime
+inventory found the dashboard currently duplicating what the roadmap page already renders
+(overall progress, continue, curriculum preview, learning map) — under this ruling that
+entire class of content has one home, and it is not the dashboard. R4's hierarchy was
+rewritten to match; do not treat an older hierarchy draft as licence to put any of these back.
 
 **R6 — Lucy lives on the Dashboard, not the Roadmap.** The roadmap is already
 information-dense; a mentor voice there interferes with the workspace. Dashboard is where the
@@ -199,22 +228,150 @@ it must be named in the contract as touching that screen so the freeze register 
 
 - Q3 (`today_focus` vs the act) — mostly dissolved: focus items are mentor observation
   (temporal, allowed) but never a competing CTA (Q5's rule still applies).
-- Q4 (ordering) — superseded by R4's hierarchy *plus* R5's exclusions: much of what the
-  Continue card competed with simply leaves the page.
+- Q4 (ordering) — answered by the rewritten R4 hierarchy. Learning Map / week cards /
+  curriculum explorer are not reordered; they are **gone from the page**.
 - The duplication finding from runtime (roadmap preview + learning map + progress on both
   pages) now has a rule, not a judgement call.
+
+### Runtime pre-checklist (walk every live section through Q6 before Phase 2)
+
+Runtime walkthrough asks **one question per section**. No layout opinions until this table
+is filled against the running page:
+
+| Section | Does it change today's next action? | Belongs |
+|---|---|---|
+| Today's Journey | Yes | Dashboard |
+| Lucy | Yes (explains only, doesn't decide) | Dashboard |
+| Today's Progress | Yes | Dashboard |
+| Mentor Observations | Yes (evidence about today / recent evidence) | Dashboard |
+| Recent Activity | Sometimes | Dashboard |
+| Learning Map | No | Roadmap |
+| Week Cards | No | Roadmap |
+| Curriculum Tree | No | Roadmap |
+
+Any live dashboard section that fails the "today" test is a **removal candidate** for
+implementation — not a restyle candidate. Contract step inherits this table as the
+placement oracle.
 
 ## 6. What is explicitly NOT in scope
 
 - Lucy's visual/presence work — that is Phase B and has its own branch.
-- Rewriting `LucyMentorHome` / `LucyLearningMap` / `LucyTimeline` content. They narrate
-  evidence, which is a different job from naming the next act; they are only implicated here
-  by **position**, not by content.
+- Rewriting the *content* of mentor surfaces (`LucyMentorHome`, `LucyLearningMap`,
+  `LucyTimeline`). Narration copy is a different job from naming the next act. **Placement
+  is in scope:** under R4/R5, `LucyLearningMap` (and any week/curriculum preview) must leave
+  the Dashboard — removal or relocation to Roadmap is an implementation task, not a restyle.
 - Any change to `journey_authority.py`. The Authority is frozen and correct. Every finding
   here is a **consumer** defect, and per ADR 0027 a consumer bug is fixed in the consumer.
 
-## 7. Next step
+## 7. Phase 2 — Runtime (STARTED 2026-08-02)
 
-**Runtime step (Phase 2):** drive the real dashboard in a browser at 375px and desktop for
-each seeded learner, and capture what a learner actually sees above the fold — because the
-count of competing voices matters far less than *which one they meet first*.
+**Gate cleared:** R4 and R5 are one hierarchy; §5b pre-checklist is the placement oracle.
+
+### Objective (not taste)
+
+> **Does the Dashboard only consume the Journey Authority, or does it invent authority
+> of its own?**
+
+Not: *"does the dashboard look good?"*
+
+### Five scenarios
+
+| # | State | Expected Authority act |
+|---|---|---|
+| 1 | Fresh learner | `start_track` / `read_lesson` |
+| 2 | Mid-lesson | `finish_reading` |
+| 3 | Quiz pending | `take_quiz` — no "Next Lesson" primary anywhere |
+| 4 | Practice pending | `continue_practice` — practice is not a side feature |
+| 5 | Completed | `all_caught_up` / `next_path` — Lucy may celebrate; Roadmap stays structural |
+
+### Runtime assertions (same invariant as Journey Authority, applied to Dashboard)
+
+```
+Dashboard: Primary CTA count == 1
+Dashboard: CTA owner == Journey Authority consumer
+Lucy: never invents a destination (lesson / roadmap / library / practice)
+```
+
+Lucy may explain, celebrate, encourage. She may not choose.
+
+### Success criteria (Dashboard IA foundation — PASS only after Implementation)
+
+1. **Dashboard has exactly one primary CTA.**
+2. **That CTA originates from Journey Authority.**
+3. **Every other dashboard section is contextual, not directive.**
+
+Instrument: `frontend/e2e/dashboard-ia-runtime.spec.ts` (measurement + defect pins; no
+version gate). Findings recorded in §8 as the browser decides them.
+
+## 8. Runtime findings (2026-08-02, desktop Chrome)
+
+**Objective tested:** does the Dashboard only consume the Journey Authority, or invent
+authority of its own?
+
+**Instrument:** `frontend/e2e/dashboard-ia-runtime.spec.ts` · desktop project · live stack.
+
+### Verdict against the three success criteria
+
+| # | Criterion | Result |
+|---|---|---|
+| 1 | Dashboard has exactly one primary CTA (`data-journey-primary` count == 1) | **PARTIAL** — holds for continue-card acts (`read_lesson` / `finish_reading` / `take_quiz`); **FAILS** for `all_caught_up` (count = 0 — Explore more is unmarked) |
+| 2 | That CTA originates from the Journey Authority consumer | **PARTIAL** — when the marker exists, `data-journey-act` matches `/learner/resume`. Broken for `all_caught_up` (no marker) and invisible for practice (see F4) |
+| 3 | Every other dashboard section is contextual, not directive | **FAIL** — every scenario |
+| — | Lucy never invents a destination | **FAIL** — every scenario |
+
+**Foundation not yet proved.** Implementation is required. The pins below are the contract's
+input, not taste notes.
+
+### Scenario results
+
+| # | State | Authority act (API) | `data-journey-primary` | Lucy invented destination (above fold) | Criteria |
+|---|---|---|---|---|---|
+| 1 | Fresh (`walk-python`) | `read_lesson` | 1 · `read_lesson` · "Start the lesson" (y≈718, **below fold**) | **"Start learning Python"** (y≈175) | 1–2 PASS · 3/Lucy FAIL |
+| 2 | Mid-lesson (`walk-fastapi`) | `finish_reading` | 1 · `finish_reading` · "Let's continue" (y≈718) | **"Start learning Python"** (y≈175) | 1–2 PASS · 3/Lucy FAIL |
+| 3 | Quiz pending (ephemeral) | `take_quiz` | 1 · `take_quiz` · "Take the Quick Check" (y≈718) | **"Start learning Python"** (y≈175) · no "Next Lesson" primary | 1–2 PASS · 3/Lucy FAIL |
+| 4 | Practice pending (ephemeral) | scoped `continue_practice` / **global `all_caught_up`** | n/a — Dashboard never receives the scoped act | (API finding; see F4) | **cannot hold** until F4 fixed |
+| 5 | Completed (`walk-done`) | `all_caught_up` | **0** · Explore more unmarked at y≈718 | **"Start learning JavaScript"** (y≈175) | ALL FAIL |
+
+### Findings (ordered by severity for the contract)
+
+**F1 — Lucy invents a destination on every dashboard load (R2 violation, live).**
+`LucyHost` still renders a warming CTA (`Start learning {track}` / Browse the curriculum)
+from `presence.warming_up`, with **no** `data-journey-primary`. It sits above the fold
+(~y=175) while the Authority's Continue card sits ~y=718. The learner meets Lucy's invented
+act first. Matches Discovery §2–§4; Runtime proves it on screen for all five states.
+
+**F2 — Authority primary is below the fold; Lucy's CTA is above it (R4 hierarchy not live).**
+Even when criteria 1–2 pass in the DOM, the *first* directive control the learner can click
+is not the Authority's. Ordering ruling (R4) is not yet implemented.
+
+**F3 — `all_caught_up` has no Journey Authority primary marker.**
+The caught-up card's "Explore more" / "Review progress" links are loud (`bg-primary-container`)
+but unmarked. Criterion 1 fails by construction for the terminal act. Contract must require
+`mark(true, "all_caught_up")` on exactly one of those controls (or a quieter redesign).
+
+**F4 — Global Resume drops mid-ladder practice (blocks scenario 4 on the Dashboard).**
+After wrong quiz → review complete:
+- scoped `/progress/lessons/{id}/state` → `continue_practice`
+- global `/learner/resume` → `all_caught_up`
+Dashboard reads only global Resume → practice pending is **invisible**. Root cause already
+named in `learner_state._global_action` (legacy `completed` bit at the quiz gate). This is a
+**consumer-of-Resume** defect for Dashboard IA and a known bridge in learner_state — contract
+must either (a) require global act to preserve mid-ladder rungs, or (b) have the Dashboard
+compose from the current lesson's scoped act when Resume has moved on. Not a layout issue.
+
+**F5 — Structural surfaces still on the Dashboard (R5 not live).**
+`LucyLearningMap`, mentor week narrative, and timeline still render on `/dashboard`. Q6
+pre-checklist: Learning Map → Roadmap. Logged as removal candidates for Implementation;
+not redesigned here.
+
+### What Runtime did NOT need to invent
+
+- The Authority itself is correct on the lesson page (Journey Authority acceptance already
+  proved D4 there). Every failure above is a **Dashboard (or Resume-composition) consumer**
+  defect — same classification as Discovery §4.
+
+### Next step
+
+**Contract proposed** — [`dashboard-ia-contract.md`](dashboard-ia-contract.md)
+(2026-08-03). Written around F1–F5 with owner priorities (F4/F1 = P0). Awaits owner
+review. **No Implementation until accepted.**

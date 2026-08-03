@@ -592,7 +592,7 @@ export const JOURNEY_ACTS: Record<JourneyAct, { kicker: string; cta: string }> =
   next_path: { kicker: "Start your next path", cta: "Begin the path" },
   review_due: { kicker: "Review is due", cta: "Start the review" },
   start_track: { kicker: "Start your track", cta: "Begin" },
-  all_caught_up: { kicker: "All caught up", cta: "Browse the library" },
+  all_caught_up: { kicker: "All caught up", cta: "Continue your learning" },
 }
 
 /** Where the learner stopped, from the ladder's own facts. Empty string = nothing

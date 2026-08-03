@@ -277,6 +277,63 @@ def test_never_says_all_caught_up_while_a_rung_is_still_owed(db_session):
     )
 
 
+def test_api_ladder_without_heartbeat_keeps_continue_practice(db_session):
+    """Dashboard IA Runtime F4 / contract D1 (OQ-1 = Resume composer).
+
+    THE regression the owner named before L2 freeze:
+
+        open → finish-reading → leave (NO heartbeat) → reopen → continue_practice
+
+    Runtime fixture used API-only progress (no LessonTimeSpent). Global Resume used
+    to say `all_caught_up` while scoped Authority said `continue_practice`. Composer
+    must restore JA D2; Dashboard only renders what Resume says.
+    """
+    from app.models.content import Exercise, ExerciseType
+    from app.services import lesson_state_service as lsm
+
+    _, _, _, lessons, user = _seed(db_session, n_paths=1, lessons_per_path=1)
+    lesson = lessons[0]
+    exs = []
+    for i in range(2):
+        ex = Exercise(lesson_id=lesson.id, exercise_type=ExerciseType.mcq,
+                      question=f"Q{i}?", order_index=i)
+        db_session.add(ex); exs.append(ex)
+    db_session.commit()
+    for ex in exs:
+        db_session.refresh(ex)
+
+    # ── open + finish reading (no LessonTimeSpent / heartbeat) ───────────────
+    lsm.record_open(db_session, user.id, lesson.id)
+    lsm.record_reading_finished(db_session, user.id, lesson.id)
+    assert db_session.query(LessonTimeSpent).filter(
+        LessonTimeSpent.user_id == user.id).count() == 0, "fixture must not plant a heartbeat"
+
+    # ── leave the browser: wrong quiz + review, still no heartbeat ───────────
+    for ex in exs:
+        db_session.add(ExerciseAttempt(
+            user_id=user.id, exercise_id=ex.id, lesson_id=lesson.id,
+            is_correct=False, created_at=NOW,
+        ))
+    db_session.commit()
+    lsm.sync_legacy_completed(db_session, user.id, lesson.id)
+    lsm.record_quiz_reviewed(db_session, user.id, lesson.id)
+
+    scoped = lsm.derive(db_session, user.id, lesson.id)
+    assert scoped.state == lsm.REVIEWED
+    assert journey_authority.for_lesson(scoped).act == journey_authority.CONTINUE_PRACTICE
+
+    # ── reopen dashboard: Resume is what the Dashboard consumes ─────────────
+    r = learner_state.resume(db_session, user.id)
+    assert r["next_action"]["act"] == journey_authority.CONTINUE_PRACTICE, (
+        "no-heartbeat reopen must still resume mid-ladder practice — "
+        f"got {r['next_action']['act']!r}"
+    )
+    assert r["next_action"]["lesson_id"] == str(lesson.id)
+    # Payload consistency: the act names a lesson the object admits.
+    assert r["current_lesson"] is not None
+    assert r["current_lesson"]["lesson"]["id"] == str(lesson.id)
+
+
 def test_current_lesson_never_contradicts_the_act(db_session):
     """REGRESSION — the same class, one level up. The act named a lesson while
     `current_lesson` was None on the SAME payload, so every surface that renders from

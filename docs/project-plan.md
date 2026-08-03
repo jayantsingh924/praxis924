@@ -904,9 +904,13 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     **absorbed into 2F step 2**: the dead ends ARE the missing authority.
   - [ ] **Step 4 — Practice Entry register** ("You understood the idea. Now prove it in code.")
     — the register is still needed, but discoverability is 2F step 2, not copy.
-  - [ ] **Step 5 — Dashboard IA cleanup** (Today+Continue / Lucy / Progress / rest) —
-    **first job after the Foundation closes:** the audit's H2 competing voices, which the
-    2E work made concrete (the host greeting can contradict the Continue card's context).
+  - [x] **Step 5 — Dashboard IA cleanup** — 🧊 **FROZEN 2026-08-03** (tag `dashboard-ia`;
+    [ADR 0029](decisions/0029-dashboard-ia-freeze-lessons-learned.md)). Contract
+    [`plans/dashboard-ia-contract.md`](plans/dashboard-ia-contract.md). OQ-1=A Resume
+    composer · OQ-2=`all_caught_up` → "Continue your learning" → `/roadmap` · OQ-3=R7
+    deferred · D7 consumer. L2: `dashboard-ia-runtime` **20/20** desktop+mobile (incl.
+    F4 no-heartbeat → `continue_practice`). Reopen only for correctness.
+    **Last reconciled:** 2026-08-03.
   - [ ] **Step 6 — Mock Interview** (wire or remove — before beta, not sooner)
 
 - **Phase order AFTER the Foundation closes (owner, 2026-08-01):**

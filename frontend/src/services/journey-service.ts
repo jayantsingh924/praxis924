@@ -129,3 +129,49 @@ export const DASHBOARD_CARD: Record<JourneyAct, DashboardCard> = {
   // Terminal: nothing due. It still gets a card; silence would read as breakage.
   all_caught_up: "caught_up",
 }
+
+/**
+ * Dashboard IA contract D4 — every JourneyAct has exactly one canonical primary control.
+ *
+ * `href` is the deterministic destination (no random library explore):
+ *   lesson → /learn/lessons/{id} · practice → /practice/{id}
+ *   onboarding → /onboarding · roadmap → /roadmap
+ * Terminal `all_caught_up` → Roadmap (structural home), never `/learn`.
+ * `next_path` / `review_due` are separate acts on the continue card — Authority
+ * already prefers them over `all_caught_up`, so the caught-up card only fires when
+ * nothing is due.
+ */
+export type DashboardPrimaryHref = "lesson" | "practice" | "onboarding" | "roadmap"
+
+export type DashboardPrimary = {
+  card: DashboardCard
+  primary: true
+  href: DashboardPrimaryHref
+}
+
+export const DASHBOARD_PRIMARY: Record<JourneyAct, DashboardPrimary> = {
+  read_lesson: { card: "continue", primary: true, href: "lesson" },
+  finish_reading: { card: "continue", primary: true, href: "lesson" },
+  take_quiz: { card: "continue", primary: true, href: "practice" },
+  review_answers: { card: "continue", primary: true, href: "practice" },
+  continue_practice: { card: "continue", primary: true, href: "practice" },
+  next_lesson: { card: "continue", primary: true, href: "lesson" },
+  next_path: { card: "continue", primary: true, href: "lesson" },
+  review_due: { card: "continue", primary: true, href: "lesson" },
+  start_track: { card: "start_track", primary: true, href: "onboarding" },
+  all_caught_up: { card: "caught_up", primary: true, href: "roadmap" },
+}
+
+/** Resolve the single primary href for an act. Lesson-scoped acts need `lessonId`. */
+export function dashboardPrimaryHref(act: JourneyAct, lessonId: string | null | undefined): string {
+  switch (DASHBOARD_PRIMARY[act].href) {
+    case "onboarding":
+      return "/onboarding"
+    case "roadmap":
+      return "/roadmap"
+    case "practice":
+      return lessonId ? `/practice/${lessonId}` : "/roadmap"
+    case "lesson":
+      return lessonId ? `/learn/lessons/${lessonId}` : "/roadmap"
+  }
+}
