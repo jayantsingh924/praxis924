@@ -38,15 +38,44 @@
 | Approx version | ~v0.8 |
 | Feature-complete (Phase 1) | ~70–75% |
 | Production-ready (Phase 1) | ~55–65% |
-| Production data state | **Python Fundamentals LIVE (2026-07-23)** — 1 technology, 7 learning paths, 62 lessons, 248 sections, 619 exercises, all published. Imported from the canonical `content_pool` via `import_content_pool`, verified end-to-end (see [migration runbook](ops/python-fundamentals-production-migration-runbook.md)). Pre-migration `pg_dump` retained on the box. |
-| Active branch | `feat/python-fundamentals-content-pool` (merged to `main`, deployed) |
-| Biggest product gap | **Learner Experience (Gate LX)** — the canonical hierarchy never reaches the learner; owner-declared top priority 2026-07-25. (AI quality gate, Gate 1, remains the content-trust gap.) |
-| Biggest engineering gap | **Security & production hardening** — monitoring, backups, rate limiting, secrets, auth-token storage (Gate 3 / §4) |
+| Production data state | **Python Fundamentals LIVE (2026-07-23)** — 1 technology, 7 learning paths, 62 lessons, 248 sections, 619 exercises, all published. |
+| Active branch | `main` (pushed commit `bb2eec6`) |
+| Current focus | **Experience Phase** — Production Verification & P0 Bug Resolution before Sprint 2 |
 
-**Plain-language status:** the *feature surface* is broad and mostly built (auth, admin authoring,
-AI generation, RAG, Lucy, progress, messaging, notifications, PWA — all shipped). What stands
-between "now" and "beta" is **content trustworthiness** and **production/security hardening**, not
-more features.
+### Current Experience Sprint Status
+- ✅ **Foundation** (Mentor OS, Journey Authority, Onboarding, Dashboard IA, Beta Banner)
+- 🧊 **Lucy Sprint 1 (Frozen)** — Pass 1–4 complete, 400ms stance crossfade + surface integration deployed (`bb2eec6`)
+- ⏳ **Sprint 2 — Dashboard Polish** — **BLOCKED** until Production Verification + Mobile Lesson Layout P0 bug are resolved. Mantra: *"Remove. Don't add."*
+- ⏳ **Sprint 3 — Roadmap UX** — Pending Sprint 2
+- ⏳ **Sprint 4 — Mentor Experience** — Pending Sprint 3
+
+---
+
+### Production Verification Tracker
+> **Sprint 2 remains BLOCKED until all production items are verified live.**
+
+- [ ] **Lucy Sprint 1** (Dashboard, Lesson, Practice, Chat)
+- [ ] **Mobile Lesson Layout** (375px+ responsive parity)
+- [ ] **Dashboard**
+- [ ] **Practice**
+- [ ] **Chat**
+
+---
+
+### Current Known Issues / High Priority Backlog
+
+#### 🔴 BUG (P0): Lesson Mobile Layout Regression
+- **Priority:** P0 (Must be resolved before unblocking Sprint 2)
+- **Problem:** Lesson experience on mobile has regressed after recent UI work.
+- **Acceptance Criteria:**
+  - [ ] Lesson fully usable on 375px+ viewports
+  - [ ] No layout overflow or clipped containers
+  - [ ] No broken spacing or misaligned action bars
+  - [ ] Code / editor / lesson content clean and readable
+  - [ ] Lucy presence non-interfering and correctly anchored
+  - [ ] Same experience quality as desktop
+
+---
 
 ---
 
@@ -914,13 +943,11 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
 
 - **Experience phase (2026-08-03):** Foundation complete. Design lens:
   [`product/experience-manifesto.md`](product/experience-manifesto.md). Sprint order: Lucy
-  Presence → Dashboard polish → Roadmap UX → Mentor chat. UX workflow: Reference → Prototype
-  → Browser → Visual review → Ship (no new ADRs for polish-only work).
-  - [~] **Sprint 1 — Lucy Presence** — Pass 1–3 ✅ locked (Guardian · presence · mentor
-    stances). Pass 4 current: 400ms stance crossfade + surface integration (`/studio/pass4`,
-    then live Dashboard / Lesson / Practice / Chat). Reference:
-    [`product/lucy-presence-sprint1-reference.md`](product/lucy-presence-sprint1-reference.md).
-    Emotion: *"I'm not learning alone."* **Last reconciled:** 2026-08-03.
+  Presence → Dashboard polish → Roadmap UX → Mentor chat.
+  - [x] **Sprint 1 — Lucy Presence** — 🧊 **FROZEN 2026-08-03** (tag `main`, commit `bb2eec6`). Pass 1–4 complete, 400ms stance crossfade + surface integration deployed. Emotion: *"I'm not learning alone."*
+  - [ ] **Sprint 2 — Dashboard Polish** — ⏳ **BLOCKED** until Production Verification + Mobile Lesson Layout P0 bug are resolved. Mantra: *"Remove. Don't add."*
+  - [ ] **Sprint 3 — Roadmap UX** — Pending Sprint 2.
+  - [ ] **Sprint 4 — Mentor Experience** — Pending Sprint 3.
   - [ ] **Step 6 — Mock Interview** (wire or remove — before beta, not sooner)
 
 - **Phase order AFTER the Foundation closes (owner, 2026-08-01):**
