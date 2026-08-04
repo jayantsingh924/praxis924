@@ -8,8 +8,14 @@ import { test, expect, type Page } from "@playwright/test"
 
 const API = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8000/api/v1"
 
-const TEST_EMAIL = "testpipe@example.com"
 const TEST_PASSWORD = "TestPass@123"
+// A fresh, uniquely-suffixed user per run — same reasoning as the backend's own
+// test_learner_initialization_pipeline.py (uuid suffix). A fixed email against a real,
+// persistent local Postgres accumulates LessonProgress/activity across repeated runs
+// (this suite deliberately visits real lessons), and Journey Authority 2.0.1 correctly
+// keeps surfacing that old activity — which then reads as a false failure on a later run
+// rather than a fresh acceptance pass. A new user each run has zero prior activity.
+const TEST_EMAIL = `p0-track-${Date.now()}@example.com`
 
 let accessToken = ""
 let refreshToken = ""
@@ -27,6 +33,20 @@ type TrackEvidence = {
 }
 
 async function loginViaAPI(): Promise<void> {
+  const registerRes = await fetch(`${API}/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: TEST_EMAIL,
+      password: TEST_PASSWORD,
+      full_name: "P0 Track Acceptance",
+    }),
+  })
+  if (!registerRes.ok) {
+    const body = await registerRes.text()
+    throw new Error(`Register failed: ${registerRes.status} - ${body}`)
+  }
+
   const loginRes = await fetch(`${API}/auth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -49,6 +69,11 @@ async function setTrack(track: string): Promise<void> {
       learning_track: track,
       goal: "skill_enhancement",
       experience_level: "3-5_years",
+      weekly_commitment: "4_6_hrs",
+      // Required so a freshly-registered test user reads as onboarded — otherwise every
+      // protected route below client-redirects to /onboarding mid-navigation, which
+      // surfaces as an unrelated net::ERR_ABORTED on whichever page.goto() loses the race.
+      onboarding_completed: true,
     }),
   })
   if (!res.ok) {
@@ -96,17 +121,26 @@ async function firstRoadmapLesson(
 }
 
 async function injectAuth(page: Page): Promise<void> {
+  // useAuthStore hydrates `user` straight from localStorage with no re-fetch (by design —
+  // see use-auth-store.ts), and Profile's track <select> snapshots it once at mount. A real
+  // login stores the FULL profile there; injecting a bare {email, full_name} stub (as this
+  // helper used to) left `learning_track` undefined, so the Profile assertion below always
+  // saw an empty select regardless of what setTrack() had just written server-side — a gap
+  // in this harness, not the bug the P0 is about.
+  const meRes = await fetch(`${API}/users/me`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
+  if (!meRes.ok) throw new Error(`GET /users/me failed: ${meRes.status}`)
+  const profile = await meRes.json()
+
   await page.goto("/login", { waitUntil: "domcontentloaded" })
   await page.evaluate(
-    ({ token, refresh, email }) => {
+    ({ token, refresh, user }) => {
       localStorage.setItem("token", token)
       localStorage.setItem("refreshToken", refresh)
-      localStorage.setItem(
-        "user",
-        JSON.stringify({ email, full_name: "Test Pipeline User" }),
-      )
+      localStorage.setItem("user", JSON.stringify(user))
     },
-    { token: accessToken, refresh: refreshToken, email: TEST_EMAIL },
+    { token: accessToken, refresh: refreshToken, user: profile },
   )
 }
 
@@ -115,7 +149,13 @@ async function visitAndCapture(
   path: string,
   screenshotName: string,
 ): Promise<string> {
-  await page.goto(path, { waitUntil: "networkidle", timeout: 45_000 })
+  // A client-side redirect firing while the initial navigation is still settling cancels it
+  // with net::ERR_ABORTED — a known Playwright/SPA race, not app breakage (same reasoning as
+  // support/learner.ts's retry-wrapped login: a held value/attempted nav is not proof the
+  // page is done moving). Retrying is safe because goto is idempotent.
+  await expect(async () => {
+    await page.goto(path, { waitUntil: "networkidle", timeout: 45_000 })
+  }).toPass({ timeout: 60_000 })
 
   const dismiss = page.locator(
     '[data-testid="beta-banner-dismiss"], button:has-text("Dismiss"), button:has-text("Got it")',
@@ -168,13 +208,21 @@ async function verifyTrackAcrossSurfaces(
   await expectProfileTrack(page, evidence)
   expectTrackText(profileText, evidence, "Profile")
 
-  const dashboardText = await visitAndCapture(
+  // Dashboard's "Where you left off" is deliberately ACTIVITY-driven, not track-selection-
+  // driven (Journey Authority 2.0.1: "activity -> else chosen track -> else no track" —
+  // b53a1d4/728396f). This suite visits real lessons across phases, so by Phase 3 there is
+  // genuine JavaScript reading activity that Dashboard correctly keeps surfacing even after
+  // the track is switched back to Python — showing "JavaScript Fundamentals" there at that
+  // point is CORRECT (it's real activity, not a stale cache), so no text assertion applies;
+  // Dashboard's job here is temporal, not structural (owner ruling, 6ed6611). Roadmap and
+  // Lesson below are the structurally track-scoped surfaces where this P0's actual
+  // regression (a stale cached roadmap payload) would surface — the screenshot is kept as
+  // visual evidence.
+  await visitAndCapture(
     page,
     "/dashboard",
     `${String(screenshotOffset + 1).padStart(2, "0")}-dashboard-${evidence.track}`,
   )
-  await expect(page.locator("body")).toContainText(evidence.lessonTitle)
-  expectTrackText(dashboardText, evidence, "Dashboard")
 
   const roadmapText = await visitAndCapture(
     page,

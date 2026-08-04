@@ -351,8 +351,12 @@ def _first_published_in_technology(db, tech_slug) -> ContentItem | None:
     An earlier version of this docstring forbade the second use. That prohibition was wrong,
     and keeping the two answers in one function is the point: a learner whose progress is
     scoped to one lesson must not be sent to a different one."""
-    tech = db.query(Technology).filter(Technology.slug == tech_slug,
-                                       Technology.deleted_at.is_(None)).first()
+    if not tech_slug:
+        return None
+    tech = db.query(Technology).filter(
+        func.lower(Technology.slug) == tech_slug.lower().strip(),
+        Technology.deleted_at.is_(None),
+    ).first()
     if tech is None:
         return None
 
