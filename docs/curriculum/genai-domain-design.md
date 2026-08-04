@@ -1,9 +1,13 @@
-# GenAI Domain Design Document (GDDD) — DRAFT v0.4
+# GenAI Domain Design Document (GDDD) — v1.0
 
-**Status: DRAFT — owner votes recorded 2026-08-05 (§14): Q1–Q4, Q6–Q7 approved in
-principle, Q5 sequences this arc AFTER Skill Tagging Expansion + the prod backup window.
-Formal freeze and the canonical-IA amendment happen at arc kickoff, as one clean change with
-the migration plan — until then nothing here binds the canonical doc or the database.**
+**Status: DESIGN-COMPLETE (owner, 2026-08-05) — bug-fix-only.** Owner votes in §14. From
+here this document accepts **only defect fixes driven by implementation evidence** — no new
+architectural ideas (the standing house rule: architecture changes need a real limitation,
+not a better idea; the flow is *implementation → evidence → architecture*, never
+*idea → architecture → more ideas*). The formal freeze stamp and the canonical-IA amendment
+happen at arc kickoff (after Skill Tagging Expansion + the prod backup window, per Q5) —
+until then nothing here binds the canonical doc or the database. The next milestone for this
+domain is not a discussion: it is **F1 shipped**.
 
 This document is the **domain-specific instantiation** of
 [`authoring-methodology.md`](authoring-methodology.md) (v1.0) for the Generative AI curriculum.
@@ -35,6 +39,10 @@ explicitly parked as a separate post-beta product proposal (§13); owner questio
 ("every claimed learning objective fully teachable within Praxis"); Lucy escalation principle
 and positioning litmus test added (§3); knowledge-platform vision spun out to
 [`../vision/praxis-knowledge-platform.md`](../vision/praxis-knowledge-platform.md) per Q7.*
+
+*v1.0 (2026-08-05): owner declared the document DESIGN-COMPLETE, bug-fix-only. Recorded the
+trust goal (§3), the arc execution order with F1 observation window (§12), and the
+evidence-first amendment rule (status block). No design content changed.*
 
 ---
 
@@ -95,6 +103,10 @@ curriculum's stance, stated once:
   **combination** (curriculum + Lucy + practice + projects + evaluation), never any one part.
   Every future proposal in this domain is tested against this line; formal adoption as
   platform-wide positioning belongs in `docs/product/`, and this document only applies it.
+  The domain's goal metric is **trust, not size** (owner, 2026-08-05): *"the most trusted
+  place to learn AI engineering"* — largest/most-pages is a race anyone can win; the moat is
+  the learner's belief that *"if Praxis covered it, I don't need to read it anywhere else"* —
+  which is exactly G13's promise, kept path after path.
 
 ## 4. Domain invariants and production principles
 
@@ -350,6 +362,20 @@ new validators (deliberately unbuilt until the recurrence rule triggers): pinned
 drift, API-key-in-code, deprecated-SDK-import drift, domain-invariant violations (e.g. lesson
 code interpolating raw LLM output).
 
+**Arc execution order (owner, 2026-08-05):**
+backup window → Skill Tagging Expansion → canonical-IA amendment → GDDD freeze stamp →
+F1 PathBlueprint → F1 generation → validation → review → publish →
+**F1 retrospective + 2–4 week observation window**.
+
+F2's blueprint is *finalized only on F1's observed evidence*: where learners stall, what they
+ask Lucy most, which lessons confuse, which exercises show high failure rates. Evidence — not
+speculation — improves the next path (the FastAPI retrospective discipline, now scheduled
+rather than optional).
+
+> ⚠️ **Observation-window operational trap:** CD redeploys production on ANY push to `main`,
+> including docs-only commits (this reset an observation baseline on 2026-07-18). During F1's
+> window, hold **all** commits to `main` and batch them after; tags are safe to push.
+
 ## 13. Future expansion (listed, not designed)
 
 Retrieval & Vector Stores area (G5) · Production GenAI area (LLMOps, vLLM/Ollama serving,
@@ -407,6 +433,10 @@ this log never becomes a second source of truth for IA.
 | Q5 | ⚠️ Sequence | **Skill Tagging Expansion + prod backup window complete FIRST; GenAI arc immediately after.** No GenAI blueprint/IA work starts before then. |
 | Q6 | ✅ Accept Domain-Invariants tier | Promote into the methodology only when a second domain needs it. |
 | Q7 | ✅ Option B | Vision document created: [`../vision/praxis-knowledge-platform.md`](../vision/praxis-knowledge-platform.md) — Vision Only · Not Scheduled · Not Approved for engineering. |
+
+**Final verdict (owner, 2026-08-05):** GDDD is design-complete. Only implementation-driven
+defect fixes are accepted from here; the next milestone is F1 shipped, and F1's evidence —
+not further design discussion — is the basis for every future improvement.
 
 ---
 

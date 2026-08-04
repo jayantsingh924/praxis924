@@ -1205,12 +1205,13 @@ instead.
 
 Not built yet; do **not** start these before beta. Full tables in [`project-status.md` §8](project-status.md).
 
-- [~] **Curriculum expansion — GenAI domain (Python ▸ AI/ML).** Design stage complete:
-  [`curriculum/genai-domain-design.md`](curriculum/genai-domain-design.md) (GDDD DRAFT v0.4,
-  2026-08-05) — **owner votes recorded** (GDDD §14): restructure/fields/LangGraph-first/F1-only
-  approved in principle; **sequenced AFTER Skill Tagging Expansion + prod backup window**
-  (Q5 — no GenAI blueprint/IA work before then). At arc kickoff: canonical-IA amendment (one
-  clean change with the migration plan) → formal GDDD freeze → F1 PathBlueprint.
+- [x] **GenAI domain DESIGN (Python ▸ AI/ML) — complete.**
+  [`curriculum/genai-domain-design.md`](curriculum/genai-domain-design.md) (GDDD **v1.0**,
+  owner-declared design-complete + bug-fix-only 2026-08-05; votes in GDDD §14).
+  **Execution sequenced AFTER Skill Tagging Expansion + prod backup window** (Q5). Arc order
+  at kickoff: canonical-IA amendment → GDDD freeze stamp → F1 blueprint → generate → validate
+  → review → publish → **F1 retrospective + 2–4 wk observation window** (hold main pushes
+  during the window — CD redeploys on any commit) → F2 blueprint from F1 evidence.
 - **Vision (not scheduled):** [`vision/praxis-knowledge-platform.md`](vision/praxis-knowledge-platform.md)
   (2026-08-05, per GDDD Q7) — knowledge-platform pillars, Vision Only / Not Approved for
   engineering; enters co-founder review + OpenSpec if ever pursued (2027–2028 horizon).
