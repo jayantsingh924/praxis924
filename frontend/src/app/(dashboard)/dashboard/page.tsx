@@ -47,7 +47,7 @@ import { InstallPromptBanner } from "../../../components/install-prompt-banner"
 import { LucyHost } from "../../../components/lucy-host"
 import { LucyMentorHome } from "../../../components/lucy-mentor-home"
 import { LucyTimeline } from "../../../components/lucy-timeline"
-import { DASHBOARD_CREDO, DASHBOARD_ZERO } from "../../../lib/lucy-voice"
+import { DASHBOARD_ZERO } from "../../../lib/lucy-voice"
 
 /**
  * Quiet chips only — never primary (contract D3). Roadmap is the structural escape;
@@ -329,42 +329,22 @@ export default function DashboardPage() {
       {/* 2. Lucy — voice only (contract D2) */}
       <LucyHost />
 
-      {/* 3. Today's Progress */}
+      {/* 3. Today's Progress. Sprint 2 R2 (owner 2026-08-05): the zero state is ONE
+          quiet line, never a strip of three nothing-tiles (the old block was three
+          claims of absence dressed as numbers, and the birthplace of two
+          contradictory-copy bugs). Sprint 2 removal: the Completion% tile duplicated
+          the path X/Y tile — one fact, one tile (three remain: position · XP · habit,
+          each answering "how am I progressing?" differently). */}
       {!coreLoading && lstate && (
         (lstate.progress[0]?.completed ?? 0) === 0 && lstate.xp.xp === 0 && lstate.streak.days === 0 ? (
-          <section className="grid grid-cols-3 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
-            <Stat
-              icon={<Target className="w-4 h-4 text-primary shrink-0" />}
-              label={DASHBOARD_ZERO.evidenceLabel}
-              value={DASHBOARD_ZERO.evidenceValue}
-              colorClass="text-on-surface"
-            />
-            <Stat
-              icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
-              label={DASHBOARD_ZERO.insightLabel}
-              value={DASHBOARD_ZERO.insightValue}
-              colorClass="text-on-surface"
-            />
-            <Stat
-              icon={<Flame className="w-4 h-4 text-primary shrink-0" />}
-              label={DASHBOARD_ZERO.consistencyLabel}
-              value={DASHBOARD_ZERO.consistencyValue}
-              colorClass="text-on-surface"
-            />
-          </section>
+          <p className="text-sm text-on-surface-variant px-1">{DASHBOARD_ZERO.line}</p>
         ) : (
-          <section className="grid grid-cols-2 sm:grid-cols-4 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
+          <section className="grid grid-cols-3 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
             <Stat
               icon={<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
               label={lstate.progress[0]?.scope === "platform" ? "Lessons" : lstate.progress[0].name}
               value={`${lstate.progress[0]?.completed ?? 0}/${lstate.progress[0]?.total ?? 0}`}
               colorClass="text-emerald-400"
-            />
-            <Stat
-              icon={<BookOpen className="w-4 h-4 text-primary shrink-0" />}
-              label="Completion"
-              value={`${lstate.progress[0]?.pct ?? 0}%`}
-              colorClass="text-primary"
             />
             <Stat
               icon={<Target className="w-4 h-4 text-amber-400 shrink-0" />}
@@ -433,8 +413,6 @@ export default function DashboardPage() {
           {tab === "badges" && <BadgesPanel section={badges} onViewAll={() => router.push("/progress")} />}
         </div>
       </section>
-
-      <p className="text-center text-xs text-on-surface-variant/50 pb-2">{DASHBOARD_CREDO}</p>
     </div>
   )
 }

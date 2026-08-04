@@ -297,18 +297,16 @@ export const LUCY_HOST = {
   ask: "Ask Lucy",
 } as const
 
-/** The system's one-line self-explanation — quiet, at the foot of the dashboard. */
-export const DASHBOARD_CREDO = "Nothing here is guessed. Everything grows from evidence."
-
-/** Zero-evidence stat strip (owner IA pass): Mentor OS language instead of a
- * demoralizing 0 XP / 0% / 0-streak row. XP and streaks unlock WITH evidence. */
+/** Zero-evidence dashboard (Sprint 2 R2, owner 2026-08-05): ONE quiet line, never a
+ * stat strip of nothing. The three-tile zero block ("Evidence collected 0 / First
+ * insight / Consistency: Starting") was three claims of absence dressed as numbers —
+ * and the birthplace of two contradictory-copy bugs. Never blank either: an empty
+ * dashboard reads as broken; one line gives direction.
+ *
+ * (The credo line — "Nothing here is guessed…" — was deleted in the same ruling, R4:
+ * the product demonstrates its philosophy through the UI; it does not recite it.) */
 export const DASHBOARD_ZERO = {
-  evidenceLabel: "Evidence collected",
-  evidenceValue: "0",
-  insightLabel: "First insight",
-  insightValue: "After lesson one",
-  consistencyLabel: "Consistency",
-  consistencyValue: "Starting",
+  line: "No evidence yet. It starts with your first lesson.",
   // The learner has an account but no track yet. Deliberately an INVITATION, not a
   // warning: onboarding rulings R1/R2 make this a supported state, so the copy must not
   // treat it as something the learner got wrong. It also promises nothing about a
