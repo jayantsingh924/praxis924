@@ -39,21 +39,21 @@
 | Feature-complete (Phase 1) | ~70–75% |
 | Production-ready (Phase 1) | ~55–65% |
 | Production data state | **Python Fundamentals LIVE (2026-07-23)** — 1 technology, 7 learning paths, 62 lessons, 248 sections, 619 exercises, all published. |
-| Active branch | `main` (pushed commit `c52e9b4`) |
-| Current focus | **Experience Phase** — Production Verification & P0 Bug Resolution before Sprint 2 |
+| Active branch | `main` (pushed commit `9b249ed`) |
+| Current focus | **Experience Phase** — both blocking P0s CLOSED 2026-08-04; Sprint 2 unblocked |
 
 ### Current Production Version
-- **Frontend Code Commit:** `bb2eec6` (*feat(lucy): complete Sprint 1 Pass 4 polish, stance crossfades & host integration*)
-- **Documentation Commit:** `c52e9b4` (*docs: update project-plan.md with Lucy Sprint 1 freeze, P0 mobile lesson bug & production verification gate*)
-- **Production Status:** 🟡 **Deployment completed** · ⏳ **Production verification pending**
+- **Frontend Code Commit:** `9b249ed` (*fix(messaging): don't start the WS Redis subscriber with an empty REDIS_URL*, top of a 3-commit P0 closure series: `29cef7e` mobile-lane fix, `a1e3fa3` roadmap-slug hardening + acceptance-test fix, `9b249ed` WS guard — on top of the already-deployed `28862e5` roadmap-cache fix)
+- **Documentation Commit:** this commit (records the closure below)
+- **Production Status:** ✅ **Deployed and verified live** (CI run `30902457262` green → CD run `30903321204` succeeded; both P0s browser-verified against `https://praxis924.com` post-deploy, 2026-08-04)
 
 ---
 
 ### Current Experience Sprint Status
 - ✅ **Foundation** (Mentor OS, Journey Authority, Onboarding, Dashboard IA, Beta Banner)
 - 🧊 **Lucy Sprint 1 (Frozen)** — Pass 1–4 complete, 400ms stance crossfade + surface integration deployed (`bb2eec6`)
-- ⏳ **Sprint 2 — Dashboard Polish** — **BLOCKED** until Learner Initialization verification,
-  Production Verification, and Mobile Lesson Layout P0 are resolved. Mantra: *"Remove. Don't add."*
+- ✅ **Learner Initialization P0 + Mobile Lesson Layout P0 — CLOSED 2026-08-04** (see below). Sprint 2 is UNBLOCKED.
+- ⏳ **Sprint 2 — Dashboard Polish** — ready to start. Mantra: *"Remove. Don't add."*
 - ⏳ **Sprint 3 — Roadmap UX** — Pending Sprint 2
 - ⏳ **Sprint 4 — Mentor Experience** — Pending Sprint 3
 
@@ -69,42 +69,89 @@ experience surfaces waits until the learner can reliably move through the core c
 ---
 
 ### Production Verification Tracker
-> **Sprint 2 remains BLOCKED until all production items are verified live.**
+> Both blocking P0 items are verified live. Lucy Sprint 1's Dashboard/Practice/Chat surfaces were
+> NOT re-verified this pass (out of scope for the P0 closure work below) and remain open items —
+> not a blocker for Sprint 2, since the Core Journey P0 Rule only gates on P0s, not on this tracker.
 
-- [ ] **Lucy Sprint 1** (Dashboard, Lesson, Practice, Chat)
-- [ ] **Mobile Lesson Layout** (375px+ responsive parity)
-- [ ] **Dashboard**
-- [ ] **Practice**
-- [ ] **Chat**
+- [ ] **Lucy Sprint 1** (Dashboard, Lesson, Practice, Chat) — not verified this pass
+- [x] **Mobile Lesson Layout** (375px+ responsive parity) — verified 2026-08-04, see closure below
+- [ ] **Dashboard** — not verified this pass
+- [ ] **Practice** — not verified this pass
+- [ ] **Chat** — not verified this pass
 
 ---
 
 ### Current Known Issues / High Priority Backlog
 
-#### P0 Learner Initialization: Track-specific roadmap cache validation
-- **Status:** Implementation Complete - Verification Blocked.
-- **Implementation commit:** `28862e5` (`fix(roadmap): validate cached roadmaps by track`).
-- **Verification state:** Browser verification pending; production verification pending.
-- **Blocker:** Local runtime unavailable during verification attempt: Docker daemon was down,
-  backend services were unreachable, and Playwright failed at API login before screenshots could
-  be captured.
-- **Close gate:** CLOSED only after Playwright captures and passes Profile, Dashboard, Roadmap,
-  and Lesson evidence for Python, then the same four surfaces after Python -> JavaScript.
+#### ✅ CLOSED 2026-08-04 — P0 Learner Initialization: Track-specific roadmap cache validation
+- **Implementation commit:** `28862e5` (`fix(roadmap): validate cached roadmaps by track`), hardened
+  by `a1e3fa3` (`fix(roadmap): harden track-slug matching + verify P0 acceptance test`) — brought
+  `_first_published_in_technology`'s slug match (the resume-position path) in line with the
+  case/whitespace-insensitive match `_published_paths_for_track` already had.
 - **Reason:** LLM-generated roadmap payloads without `lesson_id` could bypass technology
   validation, letting a stale JavaScript roadmap survive after the learner switched to Python.
 - **Solution:** Roadmap payloads now store `_track_slug` metadata and validate it before serving
   cached roadmap data; changing `learning_track` clears stale `roadmap_data`.
+- **Runtime evidence:** backend pytest `test_learner_initialization_pipeline.py` +
+  `test_roadmap_paths.py`, 5/5 passed against the rebuilt local stack.
+- **Browser evidence:** `frontend/e2e/p0-track-acceptance.spec.ts` (itself repaired this pass — see
+  commit `a1e3fa3` for why the original version couldn't pass), Python → JavaScript → Python,
+  Profile/Dashboard/Roadmap/Lesson surfaces, both `desktop` and `mobile` Playwright projects, 3/3
+  phases each, against a locally rebuilt Docker stack (backend `git_commit=1614f40` health-gated).
+- **Production evidence:** CI run `30902457262` green → CD run `30903321204` succeeded → live
+  browser pass against `https://praxis924.com` with a throwaway verification account: Python
+  selected → `/roadmap` shows Python/FastAPI content, zero JavaScript mentions → switched to
+  JavaScript → `/roadmap` immediately shows JavaScript/React content, zero stale Python bleed-
+  through → switched back to Python → `/roadmap` correctly reverts, matching the original Python
+  roadmap exactly (110 remaining tasks). No cross-track staleness observed anywhere in the chain.
 
-#### 🔴 BUG (P0): Lesson Mobile Layout Regression
-- **Priority:** P0 (Must be resolved before unblocking Sprint 2)
-- **Problem:** Lesson experience on mobile has regressed after recent UI work.
+#### ✅ CLOSED 2026-08-04 — BUG (P0): Lesson Mobile Layout Regression
+- **Root cause:** `frontend/src/components/lucy-shell.tsx` set the `--lucy-lane` CSS variable (an
+  80px right-hand padding reserved for the floating "Ask Lucy" button's DESKTOP lane) unconditionally
+  on every learner surface, with no viewport-width gate. On mobile this squeezed the entire lesson
+  reading column (headings, prose, code blocks, tables, Discussion) into ~74% of a 375px screen,
+  leaving a permanent blank 80px strip down the right edge — on every learner surface, not just the
+  lesson viewer. Root-caused via a live production browser inspection at 375px, then confirmed
+  directly in code against the design intent already documented in `globals.css`'s `.lucy-anchor`
+  (which correctly branches at `min-width: 768px` for the button's OWN position — the two
+  `paddingRight`/`paddingBottom` CONSUMERS of the variable, in `(dashboard)/layout.tsx` and
+  `practice/[lessonId]/page.tsx`, never got the same gate).
+- **Fix (commit `29cef7e`):** `LucyShell`'s effect now checks
+  `window.matchMedia("(min-width: 768px)")` and only emits a nonzero `--lucy-lane` at 768px+,
+  while `--lucy-lane-bottom` (the phone-appropriate bottom clearance) is only nonzero below 768px.
+  Fixing it at the source (rather than gating each consumer) fixes both `(dashboard)/layout.tsx`
+  and `practice/[lessonId]/page.tsx` simultaneously, since both are pure CSS-var consumers.
 - **Acceptance Criteria:**
-  - [ ] Lesson fully usable on 375px+ viewports
-  - [ ] No layout overflow or clipped containers
-  - [ ] No broken spacing or misaligned action bars
-  - [ ] Code / editor / lesson content clean and readable
-  - [ ] Lucy presence non-interfering and correctly anchored
-  - [ ] Same experience quality as desktop
+  - [x] Lesson fully usable on 375px+ viewports
+  - [x] No layout overflow or clipped containers
+  - [x] No broken spacing or misaligned action bars
+  - [x] Code / editor / lesson content clean and readable
+  - [x] Lucy presence non-interfering and correctly anchored
+  - [x] Same experience quality as desktop (desktop's 80px lane reservation confirmed unaffected)
+- **Runtime evidence:** `npx tsc --noEmit` clean; Docker rebuild (`docker compose up -d --build
+  backend frontend`) healthy.
+- **Browser evidence (local):** 375px + 1280px passes against the rebuilt local stack —
+  `document.documentElement.scrollWidth === window.innerWidth` (no overflow), `main`
+  `padding-right` = 16px on mobile (was 80px) / 80px on desktop (unchanged), content fills the
+  screen edge-to-edge, Ask Lucy button renders correctly via `--lucy-lane-bottom`.
+- **Production evidence:** deployed bundle grepped directly (`app/layout-*.js` on
+  `https://praxis924.com` contains `matchMedia`, `min-width: 768px`, `lucy-lane-bottom` — not a
+  stale-container false pass), then a live 375px browser pass on a real published lesson: no
+  horizontal overflow, `main` padding-right = 16px, content edge-to-edge, Ask Lucy button correctly
+  positioned; 1280px pass on the same URL confirms the desktop 80px lane is untouched.
+- **Non-blocking follow-up noted, not fixed this pass:** the Ask Lucy button can visually overlap a
+  line of lesson text at certain mobile scroll positions (minor, pre-existing FAB behavior, not part
+  of this regression).
+
+#### New finding (not a P0, tracked for follow-up) — Onboarding roadmap-generation UI desync
+- Found incidentally while producing the production evidence above, on a freshly registered account.
+  `POST /api/v1/roadmap/generate` can return `200` with a fully valid roadmap payload while the
+  onboarding wizard's frontend still shows a failure screen ("Your answers are saved. I couldn't
+  finish building your plan yet."). "Try building it again" doesn't clear the stuck state, and
+  reloading `/onboarding` discards wizard progress back to the intro card rather than resuming, which
+  contradicts that screen's own "answers are saved" copy. Workaround exists ("Go to dashboard" loads
+  the already-generated roadmap correctly), so it is not blocking, but it's a rough first-run edge
+  worth its own ticket — not addressed in this session, which was scoped to the two P0s above.
 
 ---
 
@@ -976,7 +1023,9 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
   [`product/experience-manifesto.md`](product/experience-manifesto.md). Sprint order: Lucy
   Presence → Dashboard polish → Roadmap UX → Mentor chat.
   - [x] **Sprint 1 — Lucy Presence** — 🧊 **FROZEN 2026-08-03** (tag `main`, commit `bb2eec6`). Pass 1–4 complete, 400ms stance crossfade + surface integration deployed. Emotion: *"I'm not learning alone."*
-  - [ ] **Sprint 2 — Dashboard Polish** — ⏳ **BLOCKED** until Production Verification + Mobile Lesson Layout P0 bug are resolved. Mantra: *"Remove. Don't add."*
+  - [ ] **Sprint 2 — Dashboard Polish** — ✅ **UNBLOCKED 2026-08-04** (Learner Initialization P0 +
+    Mobile Lesson Layout P0 both closed, production-verified — see §Current Known Issues). Ready to
+    start. Mantra: *"Remove. Don't add."*
   - [ ] **Sprint 3 — Roadmap UX** — Pending Sprint 2.
   - [ ] **Sprint 4 — Mentor Experience** — Pending Sprint 3.
   - [ ] **Step 6 — Mock Interview** (wire or remove — before beta, not sooner)
