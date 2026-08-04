@@ -15,6 +15,10 @@ from app.services import achievement_service
 from app.services.email_service import send_framework_completed_email
 from app.schemas.achievement import AchievementOut
 
+import logging
+
+logger = logging.getLogger("Praxis924.Progress")
+
 
 def _require_lesson(db: Session, lesson_id: UUID) -> None:
     """FK guard: writing progress rows against a nonexistent lesson would
@@ -225,10 +229,16 @@ def set_complete(
     if payload.completed and not was_completed_before:
         for fw in progress_repository.framework_progress(db, user.id):
             if fw["framework_id"] == lesson.framework_id and fw["completion_pct"] == 100:
-                send_framework_completed_email(
-                    user.email, user.full_name,
-                    framework_name=fw["framework_name"], technology_name=fw["technology_name"],
-                )
+                # Best-effort, same rule as the achievement notify (pre-Sprint-2 gate):
+                # the completion row is committed above — a refused SMTP recipient must
+                # cost the congratulations email, never the 200.
+                try:
+                    send_framework_completed_email(
+                        user.email, user.full_name,
+                        framework_name=fw["framework_name"], technology_name=fw["technology_name"],
+                    )
+                except Exception:  # noqa: BLE001 - notification, never the action
+                    logger.exception("framework-completed email failed for %s — completion persisted", user.id)
                 break
     return row
 
