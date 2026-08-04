@@ -188,6 +188,44 @@ change, or runtime evidence invalidating an accepted architectural assumption. T
 requires showing the assumption, the evidence that disproves it, and why the existing
 vocabulary cannot express the truth. It is not a loophole for feature requests.
 
+## Journey Authority 2.0.2 — Contract Correction (owner ruling, 2026-08-04)
+
+**The epic reopened a second time, under condition 3, and this records why.**
+
+2.0.1 corrected "activity alone fully determines the learner's position" and, in doing so,
+wrote down its own sibling assumption without noticing it was one: **activity is always
+activity on the learner's current track.** A deliberate track switch — redo onboarding, or a
+profile track edit — falsifies it. The disproving evidence was one production learner
+(owner-reproduced, 2026-08-04) holding a Python profile, a Python roadmap, and a JavaScript
+Continue card at the same time: intent artifacts (facts, `roadmap_data`) are mutated by the
+switch, but Resume derived position from activity artifacts with no track filter, and 2.0.1's
+strict "activity always wins" let old-track history outrank the learner's own deliberate
+choice on exactly one surface. Every layer behaved as specified; the specification was
+incomplete, again, in the same place.
+
+**Why 2.0.1's pins did not catch it.** They *did* encode it — `test_journey_authority_2_0_1`'s
+"activity always outranks the chosen track" opened a lesson in a *different* technology and
+asserted the cross-track activity won. The disproved assumption was not untested; it was
+pinned as correct. That test is amended (supersession recorded in its docstring), and the
+surviving limit — IN-track activity always beats the bootstrap — keeps its own pin.
+
+**Scope, exactly as ruled** (commit `4c56590`; pins in `test_journey_authority_2_0_2.py`).
+Resume INPUT scoping only — no act, reason code or certainty value added:
+
+```
+in-track activity  →  else chosen track  →  else no track
+```
+
+- When `learning_track` resolves to a live Technology, only in-track activity and in-track
+  due reviews can produce a position. The journey act never points a Python learner at a
+  JavaScript review; the full cross-track review queue stays on `/progress` untouched.
+- Old-track history is **evidence, never invalidated** — no rows are deleted on a switch, and
+  the old position re-activates verbatim the moment the learner switches back.
+- Lucy's no-explicit-scope lesson inference follows the same filter, so "your current lesson"
+  means one thing across chat and dashboard.
+- An unresolvable track slug disables scoping rather than blanking the position — a broken
+  track is the TrackReselectModal's problem, not Resume's.
+
 ## 🧊 Dashboard IA — FROZEN 2026-08-03
 
 **Tag:** `dashboard-ia` · **ADR:**

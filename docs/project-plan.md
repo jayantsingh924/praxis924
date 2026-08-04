@@ -1025,7 +1025,18 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     the disproving evidence, and why the vocabulary cannot already express the truth.
     Sibling ruling: `users.experience_level` is **nullable** and registration supplies nothing
     — a required fact is enforced by asking, never by defaulting.
-    **Last reconciled:** 2026-08-02.
+    ⚠️ **Reopened a SECOND time: Journey Authority 2.0.2 — Contract Correction** (owner
+    ruling, 2026-08-04, condition 3). 2.0.1's own sibling assumption — *activity is always
+    activity on the learner's current track* — was disproved by production: a learner with a
+    Python profile + Python roadmap + JavaScript Continue card after a deliberate track
+    switch. Fix is again **Resume input scoping only** (`in-track activity → else chosen
+    track → else no track`); journey act sees only in-track reviews (full queue stays on
+    /progress); Lucy's lesson inference follows the same filter; old-track history is never
+    deleted and re-activates on switch-back. Commit `4c56590`; pins in
+    `test_journey_authority_2_0_2.py`; the 2.0.1 pin that encoded the disproved assumption is
+    amended with its supersession recorded. Full record:
+    [`plans/phase-freeze-register.md`](plans/phase-freeze-register.md) §2.0.2.
+    **Last reconciled:** 2026-08-04.
   - [x] **Onboarding v1 — FROZEN 2026-08-02** (tag `onboarding-v1`;
     [ADR 0028](decisions/0028-onboarding-freeze-lessons-learned.md)). Ran as a **brand-new
     discovery** per the owner — no assumptions inherited from Journey Authority except its
