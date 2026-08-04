@@ -1,6 +1,9 @@
-# GenAI Domain Design Document (GDDD) — DRAFT v0.3
+# GenAI Domain Design Document (GDDD) — DRAFT v0.4
 
-**Status: DRAFT — owner review pending. Nothing in this document is approved or frozen.**
+**Status: DRAFT — owner votes recorded 2026-08-05 (§14): Q1–Q4, Q6–Q7 approved in
+principle, Q5 sequences this arc AFTER Skill Tagging Expansion + the prod backup window.
+Formal freeze and the canonical-IA amendment happen at arc kickoff, as one clean change with
+the migration plan — until then nothing here binds the canonical doc or the database.**
 
 This document is the **domain-specific instantiation** of
 [`authoring-methodology.md`](authoring-methodology.md) (v1.0) for the Generative AI curriculum.
@@ -27,6 +30,11 @@ Vocabulary (Appendix A, G11) and concept prerequisite graph seed (Appendix B, G1
 *v0.3 (2026-08-05): "primary learning surface" principle scoped and adopted (§3, G13);
 path-vs-lesson granularity rule + depth-on-demand rule (§7); knowledge-platform pillars
 explicitly parked as a separate post-beta product proposal (§13); owner question Q7.*
+
+*v0.4 (2026-08-05): owner votes recorded (§14); G13 strengthened to the measurable form
+("every claimed learning objective fully teachable within Praxis"); Lucy escalation principle
+and positioning litmus test added (§3); knowledge-platform vision spun out to
+[`../vision/praxis-knowledge-platform.md`](../vision/praxis-knowledge-platform.md) per Q7.*
 
 ---
 
@@ -68,15 +76,25 @@ curriculum's stance, stated once:
   probabilistic only where it earns its place, measured always.
 - **Appear intelligent vs remain trustworthy — choose trustworthy.** (The house rule; the
   curriculum teaches the same choice Praxis itself makes.)
-- **Praxis is the primary learning surface (G13).** A learner should never need to leave
-  Praxis to *understand what a path teaches*: every lesson is self-contained — theory,
-  intuition, code, pitfalls in one place — and official docs are cited for reference and
-  latest APIs, never assigned as the teaching. Two deliberate boundaries: the promise covers
-  what the curriculum claims to teach, not all knowledge; and its purpose is **complete
-  teaching, not captured attention** — the platform's transformation philosophy stands (a
-  learner who eventually needs Praxis less is a success, not a churn metric). The in-platform
-  answer to "I need this explained beyond the lesson" is Lucy grounded in the curriculum,
-  not an ever-growing reference wing.
+- **Praxis is the primary learning surface (G13).** The measurable form (owner, 2026-08-05):
+  **every learning objective claimed by Praxis must be fully teachable within Praxis.** Every
+  lesson is self-contained — theory, intuition, code, pitfalls in one place — and official
+  docs are cited for reference and latest APIs, never assigned as the teaching. Two deliberate
+  boundaries: the promise covers what the curriculum *claims* to teach, not all knowledge; and
+  its purpose is **complete teaching, not captured attention** — the platform's
+  transformation philosophy stands (a learner who eventually needs Praxis less is a success,
+  not a churn metric).
+- **The lesson is finite; Lucy is the escalation path.** The formal chain is
+  *lesson → practice → Lucy → mastery*: a lesson teaches its claimed objective completely,
+  and everything beyond it — deeper "why", adjacent concepts, debugging a learner's own
+  variant — is Lucy's job, grounded in the curriculum. This is why no encyclopedia/reference
+  wing is needed for the teaching promise to hold.
+- **Positioning litmus test** (owner, 2026-08-05): *"Praxis is an engineering apprenticeship
+  platform where structured curriculum, deliberate practice, and an AI mentor work together
+  to produce real-world competence — not just course completion."* The moat is the
+  **combination** (curriculum + Lucy + practice + projects + evaluation), never any one part.
+  Every future proposal in this domain is tested against this line; formal adoption as
+  platform-wide positioning belongs in `docs/product/`, and this document only applies it.
 
 ## 4. Domain invariants and production principles
 
@@ -377,6 +395,18 @@ this log never becomes a second source of truth for IA.
 7. **Knowledge-platform pillars (G13)** — parked as a separate post-beta product proposal.
    Confirm the parking, or ask for that proposal to be drafted now as an explicitly
    *unscheduled* vision document?
+
+**Owner votes — recorded 2026-08-05 (formalized at arc kickoff):**
+
+| Q | Vote | Execution note |
+|---|------|----------------|
+| Q1 | ✅ Approve AI/ML restructure | Canonical-doc amendment happens **at arc kickoff**, as one clean change together with the data-migration plan — per Q5's "no architecture change in between". |
+| Q2 | ✅ Approve | Registry stays machine-enforceable; `lesson_count` only with its check. |
+| Q3 | ✅ LangGraph first | Industry demand + Lucy synergy. |
+| Q4 | ✅ Slice 1 = F1 only | Small slices win. |
+| Q5 | ⚠️ Sequence | **Skill Tagging Expansion + prod backup window complete FIRST; GenAI arc immediately after.** No GenAI blueprint/IA work starts before then. |
+| Q6 | ✅ Accept Domain-Invariants tier | Promote into the methodology only when a second domain needs it. |
+| Q7 | ✅ Option B | Vision document created: [`../vision/praxis-knowledge-platform.md`](../vision/praxis-knowledge-platform.md) — Vision Only · Not Scheduled · Not Approved for engineering. |
 
 ---
 
