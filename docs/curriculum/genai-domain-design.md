@@ -1,4 +1,4 @@
-# GenAI Domain Design Document (GDDD) — v1.0
+# GenAI Domain Design Document (GDDD) — v1.0.1
 
 **Status: DESIGN-COMPLETE (owner, 2026-08-05) — bug-fix-only.** Owner votes in §14. From
 here this document accepts **only defect fixes driven by implementation evidence** — no new
@@ -8,6 +8,11 @@ not a better idea; the flow is *implementation → evidence → architecture*, n
 happen at arc kickoff (after Skill Tagging Expansion + the prod backup window, per Q5) —
 until then nothing here binds the canonical doc or the database. The next milestone for this
 domain is not a discussion: it is **F1 shipped**.
+
+**Read-only triage (owner, 2026-08-05):** any new idea aimed at this document gets one
+question first — *"Is this a production defect or implementation evidence?"* If no, it goes
+to the vision backlog ([`../vision/praxis-knowledge-platform.md`](../vision/praxis-knowledge-platform.md)),
+never into this document.
 
 This document is the **domain-specific instantiation** of
 [`authoring-methodology.md`](authoring-methodology.md) (v1.0) for the Generative AI curriculum.
@@ -43,6 +48,10 @@ and positioning litmus test added (§3); knowledge-platform vision spun out to
 *v1.0 (2026-08-05): owner declared the document DESIGN-COMPLETE, bug-fix-only. Recorded the
 trust goal (§3), the arc execution order with F1 observation window (§12), and the
 evidence-first amendment rule (status block). No design content changed.*
+
+*v1.0.1 (2026-08-05): owner execution rulings recorded — read-only triage question (status
+block), G13 canonical phrasing refined (§3), F1 flagship quality bar + formal retrospective
+artifact & triage discipline (§12). No architecture changed.*
 
 ---
 
@@ -84,7 +93,9 @@ curriculum's stance, stated once:
   probabilistic only where it earns its place, measured always.
 - **Appear intelligent vs remain trustworthy — choose trustworthy.** (The house rule; the
   curriculum teaches the same choice Praxis itself makes.)
-- **Praxis is the primary learning surface (G13).** The measurable form (owner, 2026-08-05):
+- **Praxis is the primary learning surface (G13).** The canonical form (owner, 2026-08-05,
+  refined same day): **"Praxis should be the first place a learner goes, and the last place
+  they need, for every learning objective Praxis claims to teach."** The measurable test:
   **every learning objective claimed by Praxis must be fully teachable within Praxis.** Every
   lesson is self-contained — theory, intuition, code, pitfalls in one place — and official
   docs are cited for reference and latest APIs, never assigned as the teaching. Two deliberate
@@ -371,6 +382,21 @@ F2's blueprint is *finalized only on F1's observed evidence*: where learners sta
 ask Lucy most, which lessons confuse, which exercises show high failure rates. Evidence — not
 speculation — improves the next path (the FastAPI retrospective discipline, now scheduled
 rather than optional).
+
+**F1 is the flagship (owner, 2026-08-05) — quality-bar inputs for the F1 blueprint's North
+Star and invariants at kickoff:** every lesson memorable; every explanation opens with visual
+intuition; every code sample production-grade; every assignment meaningful; and each lesson
+designed with **Lucy's expected follow-up questions anticipated in advance** (the lesson and
+the mentor are designed together, not separately). If F1 is exceptional, the rest of the
+domain scales on its pattern.
+
+**The retrospective is a formal artifact** (`f1-retrospective.md` in this folder when it
+exists), minimum template: learners stalled most on · most common Lucy questions ·
+lowest-scoring exercises · highest-confusion concepts · content changes approved ·
+methodology changes approved · architecture changes approved (if any). Triage discipline:
+**content issue → improve F1 · blueprint-pattern issue → consider a methodology update ·
+GDDD-assumption issue → only then touch architecture.** This separation is what keeps the
+freeze honest.
 
 > ⚠️ **Observation-window operational trap:** CD redeploys production on ANY push to `main`,
 > including docs-only commits (this reset an observation baseline on 2026-07-18). During F1's
