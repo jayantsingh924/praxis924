@@ -137,9 +137,23 @@ export function LucyShell() {
   useEffect(() => {
     const root = document.documentElement
     const wantsLane = inRelationship && !hosts
-    root.style.setProperty("--lucy-lane", wantsLane ? `${LANE_PX}px` : "0px")
-    root.style.setProperty("--lucy-lane-bottom", wantsLane ? `${LANE_BOTTOM_PX}px` : "0px")
+    // Desktop and phone reserve DIFFERENT axes (see globals.css SP-5) — `--lucy-lane`
+    // (right-hand padding) only means something at the `.lucy-anchor` desktop breakpoint
+    // (768px); below it there is no side lane, only the bottom strip. Before this media
+    // query, both variables were set together regardless of width, so every mobile
+    // learner surface (including the lesson viewer) carried an 80px right-padding
+    // reserved for a lane that was never actually rendered there — squeezing the whole
+    // reading column into ~74% of a 375px screen.
+    const mq = window.matchMedia("(min-width: 768px)")
+    const apply = () => {
+      const isDesktop = mq.matches
+      root.style.setProperty("--lucy-lane", wantsLane && isDesktop ? `${LANE_PX}px` : "0px")
+      root.style.setProperty("--lucy-lane-bottom", wantsLane && !isDesktop ? `${LANE_BOTTOM_PX}px` : "0px")
+    }
+    apply()
+    mq.addEventListener("change", apply)
     return () => {
+      mq.removeEventListener("change", apply)
       root.style.setProperty("--lucy-lane", "0px")
       root.style.setProperty("--lucy-lane-bottom", "0px")
     }
