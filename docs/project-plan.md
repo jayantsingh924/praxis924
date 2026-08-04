@@ -1206,7 +1206,7 @@ instead.
 Not built yet; do **not** start these before beta. Full tables in [`project-status.md` §8](project-status.md).
 
 - [~] **Curriculum expansion — GenAI domain (Python ▸ AI/ML).** Design stage only:
-  [`curriculum/genai-domain-design.md`](curriculum/genai-domain-design.md) (GDDD DRAFT v0.1,
+  [`curriculum/genai-domain-design.md`](curriculum/genai-domain-design.md) (GDDD DRAFT v0.2,
   2026-08-05) proposes the AI/ML branch restructure, path inventory, and capstone spine —
   **owner review pending**; no blueprints, generation, or IA amendment until approved.
   Sequencing vs Skill Tagging Expansion + backup window is an open owner question (GDDD §12 Q5).

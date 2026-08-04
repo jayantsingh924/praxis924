@@ -1,4 +1,4 @@
-# GenAI Domain Design Document (GDDD) — DRAFT v0.1
+# GenAI Domain Design Document (GDDD) — DRAFT v0.2
 
 **Status: DRAFT — owner review pending. Nothing in this document is approved or frozen.**
 
@@ -7,17 +7,22 @@ This document is the **domain-specific instantiation** of
 It replaces nothing: the methodology stays the universal standard, the
 [canonical IA](../architecture/canonical-product-decisions.md) stays frozen, and the
 [authoring lifecycle](authoring-lifecycle.md) stays the SOP. This document holds **only** the
-decisions the methodology intentionally leaves to a domain: personas, competency map, the IA
-proposal for this domain, path inventory, capstone spine, canonical entities, dependency graph,
-and duplication strategy.
+decisions the methodology intentionally leaves to a domain: philosophy, invariants, personas,
+competency map, the IA proposal for this domain, path inventory, capstone spine, canonical
+entities, dependency graph, duplication strategy, and the domain's canonical vocabulary.
 
-**Approval semantics:** §3 (IA proposal) is a *proposal to amend*
+**Approval semantics:** §5 (IA proposal) is a *proposal to amend*
 `canonical-product-decisions.md` — it takes effect only when the owner approves and that
 document is amended (governance §5). Path blueprints are authored **after** this document is
 approved, one at a time, per the methodology's blueprint template.
 
 Decisions here are numbered **G1…Gn** (not D-numbers, to avoid collision with the canonical
 IA's D9 branch-xor-leaf invariant).
+
+*v0.2 (2026-08-05): added domain philosophy (§3), domain invariants & production principles
+(§4, G9), observable competency map + matrix (§6), product/infrastructure CCO split (§9),
+"Knowledge Worker" concept family (G10), expanded future placeholders (§13), Canonical
+Vocabulary (Appendix A, G11) and concept prerequisite graph seed (Appendix B, G12).*
 
 ---
 
@@ -29,7 +34,7 @@ agents, multi-agent systems, evaluation/safety, and (phase 2) production concern
 
 **Non-goals for v1:** ML research / heavy math, model training from scratch, fine-tuning
 mechanics (overview lesson only), Voice AI, "AI SaaS" business topics, non-Python ecosystems.
-These live in §11 (future expansion), not in the v1 inventory.
+These live in §13 (future expansion), not in the v1 inventory.
 
 ## 2. Learner persona and target roles
 
@@ -44,7 +49,51 @@ Engineer · AI Product Builder.
 production AI applications, per the same "practical engineering over academic proofs" stance
 the owner set for the domain.
 
-## 3. IA proposal (owner decision — amends the canonical doc on approval)
+## 3. Domain philosophy
+
+The methodology's Framework Philosophy section exists per-framework; a multi-framework,
+concept-heavy domain also needs one philosophy that every path inherits. This is the
+curriculum's stance, stated once:
+
+- **AI assists humans; it does not replace them.** Every capstone stage keeps a human in the
+  loop by default; autonomy is something the learner *grants deliberately*, never a default.
+- **Reliable > clever. Grounded > creative. Observable > magical.** A boring pipeline that
+  cites its sources beats an impressive demo that cannot be debugged.
+- **LLMs are probabilistic components inside deterministic systems.** The engineering craft
+  taught here is *reducing and containing uncertainty*: deterministic where possible,
+  probabilistic only where it earns its place, measured always.
+- **Appear intelligent vs remain trustworthy — choose trustworthy.** (The house rule; the
+  curriculum teaches the same choice Praxis itself makes.)
+
+## 4. Domain invariants and production principles
+
+**G9 — a Domain Invariants tier.** The methodology defines Universal Invariants (every
+curriculum) and Framework Invariants (one framework). GenAI is the first *multi-framework
+domain*, and it has truths that are broader than any framework but not universal to, say, a
+FastAPI course. Proposal: this domain defines **Domain Invariants**, inherited by every GenAI
+path the same way Universal Invariants are — referenced, never restated. (If a second domain
+later needs the same tier, promote the tier itself into the methodology — evidence-forced,
+per its own growth rule.)
+
+**Domain Invariants (permanent):**
+
+1. **Every LLM output is untrusted input** — validated, parsed defensively, never executed or
+   interpolated raw.
+2. **Every prompt is user input** — injection is assumed, not hypothetical; fencing and
+   privilege separation are taught from the first tool-calling lesson.
+3. **Every provider can be unavailable** — quota, outage, and deprecation are normal
+   operating conditions; code that cannot fail over or degrade is incomplete.
+4. **Every external tool can fail** — tool results are checked, timeouts exist, and a failed
+   tool never crashes the assistant.
+5. **Every AI feature is observable and measurable** — if its quality cannot be evaluated,
+   it does not ship; logging/tracing of LLM calls is part of the artifact, not an add-on.
+
+**Production principles (threaded through every path, referenced in blueprints):**
+cost awareness · latency budgets · reliability/graceful degradation · observability ·
+safety · security · evaluation · provider independence. These replace the per-blueprint
+temptation to restate them; a blueprint cites the principle it stresses.
+
+## 5. IA proposal (owner decision — amends the canonical doc on approval)
 
 Today `Python ▸ AI / ML` is a declared domain with no children. Proposal: it becomes a
 **branch** (canonical D9: branch xor leaf) with these children:
@@ -86,32 +135,54 @@ Python
   decided then, on evidence of demand. Recommendation: start area-leaf; per-library paths are
   thin and store APIs converge.
 - **G6 — MCP is stored as a framework** (protocol + official Python SDK, real tooling to
-  learn) under Agent Frameworks & Protocols. A2A is future-listed only (§11).
+  learn) under Agent Frameworks & Protocols. A2A is future-listed only (§13).
 
 **Storage mapping (current schema workaround, per canonical doc §3):** each *conceptual
 framework* above is stored as a leaf `Domain` row; each *learning path* as a `Framework` row.
 Reason and describe in canonical terms; store in the workaround shape until the schema change
 lands.
 
-## 4. Competency map
+## 6. Competency map (observable) and matrix
 
-By curriculum end (v1 inventory, both areas), the learner can:
+Each competency is stated as an **observable outcome** — something a reviewer can watch the
+learner do. Numeric thresholds (latency/cost budgets) are deliberately absent here: they are
+blueprint-level North-Star material, set per path where they can be honest, not invented at
+domain level.
 
-1. Drive any major LLM provider through its SDK, and abstract across providers with failover.
-2. Engineer prompts deliberately: roles, few-shot, structured output, sampling parameters.
-3. Implement tool calling / function calling, including provider-portable marker patterns.
-4. Build embeddings-based semantic search and a full RAG pipeline with citations.
-5. Evaluate LLM outputs (deterministic checks + LLM-as-judge, knowing its failure modes),
-   and defend against prompt injection.
-6. Build single agents and multi-agent systems in at least one graph framework (LangGraph)
-   and one crew framework (CrewAI), and expose capability via MCP.
-7. Reason about cost, latency, quotas, and provider outages as first-class design inputs.
+1. **Provider fluency** — given any major provider's SDK, drive chat/streaming/structured
+   calls, and abstract across providers with failover when one is down.
+2. **Deliberate prompting** — given a task and a failing naive prompt, diagnose *why* it
+   fails and fix it with role/few-shot/format/sampling changes, explaining each choice.
+3. **Tool calling** — given a typed capability, expose it to a model portably (native and
+   marker-based), validate the model's call, and handle tool failure without crashing.
+4. **Retrieval & RAG** — given an arbitrary document corpus, design, implement, and debug a
+   RAG pipeline with source attribution, and explain its chunking/retrieval trade-offs.
+5. **Evaluation & safety** — given an AI feature, build deterministic checks plus an
+   LLM-as-judge (knowing its failure modes), and defend the feature against prompt injection.
+6. **Agentic systems** — given a goal, decide *whether* it needs an agent at all; build
+   single agents (graph framework) and a multi-agent crew, with bounded autonomy and
+   human-in-the-loop.
+7. **Production judgment** — given quota limits, latency budgets, and provider outages,
+   design for cost, degradation, and observability as first-class inputs (see §4).
 
-Competencies 1–5 are owned by GenAI Fundamentals; 6 by Agent Frameworks & Protocols; 7 is
-threaded through every path (it is this domain's equivalent of FastAPI's "public contract
-stability" — a candidate universal-invariant extension, decided at blueprint time).
+**Competency matrix** (levels are tied to completed curriculum stages; the curriculum's
+ceiling is *Advanced* — "Expert" comes from production experience, and claiming to mint
+experts would be dishonest):
 
-## 5. Path inventory (v1)
+| Competency | After F1–F3 | After F4–F6 | After 1 agent framework | After multi-agent |
+|---|---|---|---|---|
+| Provider fluency | Practitioner | Practitioner | Advanced | Advanced |
+| Deliberate prompting | Practitioner | Advanced | Advanced | Advanced |
+| Tool calling | Foundation | Practitioner | Advanced | Advanced |
+| Retrieval & RAG | — | Practitioner | Advanced | Advanced |
+| Evaluation & safety | Foundation | Practitioner | Practitioner | Advanced |
+| Agentic systems | — | — | Practitioner | Advanced |
+| Production judgment | Foundation | Practitioner | Practitioner | Advanced |
+
+This matrix is the future seed for certification and adaptive learning; today it is
+documentation only — no engine consumes it (see G12's discipline).
+
+## 7. Path inventory (v1)
 
 Calibration inherited from FastAPI V1: **~6 lessons per path, 10 MCQs per lesson.** Lesson
 titles are deliberately absent — they are authored per-path at blueprint time, per the
@@ -129,7 +200,7 @@ methodology's Lesson Sequence section.
 | F6 | Evaluation, Safety & Guardrails | 6 | F5 |
 
 ≈ 36 lessons / ≈ 360 exercises — deliberately the same order of magnitude as FastAPI V1's
-first arc. This is the **whole of release slice 1's universe**; see §10.
+first arc. This is the **whole of release slice 1's universe**; see §12.
 
 ### Agent Frameworks & Protocols (branch — one framework at a time)
 
@@ -142,16 +213,15 @@ first arc. This is the **whole of release slice 1's universe**; see §10.
 | OpenAI Agents SDK | Agents with the OpenAI SDK | 6 | F1–F3 |
 | MCP (Python SDK) | Building MCP Servers & Clients | 6 | F2 |
 
-Framework sequencing after Fundamentals is an owner call (§12 Q3); the recommendation is
+Framework sequencing after Fundamentals is an owner call (§14 Q3); the recommendation is
 LangGraph first (house expertise — Lucy runs on it — and current industry demand).
 
-## 6. Capstone evolution spine
+## 8. Capstone evolution spine
 
-**G7 — Concept-level spine, artifact-level segments.** The domain's shared product concept is
-the **Research Assistant**. It is NOT one linear artifact chained across all paths — a
-cross-framework hard chain would break framework isolation, block mid-chain insertion of
-future frameworks (DSPy, Haystack), and force every learner through every framework in order.
-Instead:
+**G7 — Concept-level spine, artifact-level segments.** It is NOT one linear artifact chained
+across all paths — a cross-framework hard chain would break framework isolation, block
+mid-chain insertion of future frameworks (DSPy, Haystack), and force every learner through
+every framework in order. Instead:
 
 - **Fundamentals segment (F1→F6):** one artifact, `ResearchAssistant`, evolves linearly —
   prompt-driven CLI assistant → structured tools → provider-abstracted → semantic search over
@@ -162,21 +232,38 @@ Instead:
   or extends it *idiomatically* — the LangGraph agent, the CrewAI research team. Within a
   framework, paths chain; across frameworks, they never do.
 
+**G10 — the "Knowledge Worker" concept family; the artifact stays concrete.** The domain's
+reusable abstraction is the **Knowledge Worker** — an evolving AI product that reads, reasons,
+retrieves, and acts on knowledge. v1's concrete instance is the **Research Assistant**, and
+the *code-level artifact name stays `ResearchAssistant`*: capstone entities are exact names
+the learner sees in code (the `Task`/`TodoItem` precedent), and no learner can build an
+abstraction. Future areas instantiate other family members (Document Assistant, Coding
+Assistant, Workflow Agent, Autonomous Team — §13) as *their own* segment artifacts, sharing
+the family pattern, never one chained codebase.
+
 The learner's felt experience — "I am evolving one product" — is preserved by the shared
 concept and baseline, without hard-coupling the domain.
 
-## 7. Canonical entities (CCO seed list)
+## 9. Canonical entities (CCO seed list)
 
 The retrospective's controlled evidence (pinned `priority` = zero drift; unpinned `tasks` =
-drift in 4/6 lessons) says: pin names early. Seed candidates, to be confirmed/extended per
-blueprint:
+drift in 4/6 lessons) says: pin names early. Seeds are split in two categories — the
+separation matters because product CCOs evolve with the capstone story while infrastructure
+CCOs must stay stable *across* framework segments (they are the vocabulary every framework
+path re-uses):
 
-`ResearchAssistant` · `AssistantConfig` · `Document` · `Chunk` · `retrieve` ·
-`answer_with_sources` · `ToolResult` · `EvalCase` — and, where persistence appears, table
-names `documents`, `chunks`. Provider/model identifiers used in lesson code are pinned per
-blueprint (model names drift fast; each blueprint pins the exact ids its lessons show).
+**Product CCOs** (the capstone's domain objects):
+`ResearchAssistant` · `AssistantConfig` · `Conversation` · `Message` · `Document` · `Chunk` ·
+`Citation` — and, where persistence appears, table names `documents`, `chunks`.
 
-## 8. Dependency graph and suggested order
+**Infrastructure CCOs** (the machinery names, framework-portable):
+`LLMProvider` · `EmbeddingModel` · `VectorStore` · `Tool` · `ToolResult` · `Retriever` ·
+`Memory` · `Evaluator` · `EvalCase` · `retrieve` · `answer_with_sources`
+
+Provider/model identifiers used in lesson code are pinned per blueprint (model names drift
+fast; each blueprint pins the exact ids its lessons show). Confirmed/extended per blueprint.
+
+## 10. Dependency graph and suggested order
 
 ```
 Python Fundamentals (external dependency — existing domain)
@@ -193,12 +280,14 @@ F1 → F2 → F3 ─────────────┐
         MCP · CrewAI (after a first agent framework)
 ```
 
+Path-level dependencies only; the concept-level prerequisite graph lives in **Appendix B**.
+
 **External dependencies (content that lives elsewhere and is referenced, never re-taught):**
 Python Fundamentals (prerequisite), FastAPI under Python ▸ Web Development (referenced by any
 future "serve your assistant as an API" content), PostgreSQL/pgvector material where it
 already exists.
 
-## 9. Duplication strategy
+## 11. Duplication strategy
 
 - **G8 — A concept is taught once, in Fundamentals.** Framework paths teach *the framework's
   idiom* of a concept ("retrieval in LangChain"), never the concept itself. This is the
@@ -206,8 +295,10 @@ already exists.
 - Providers consolidated per G4.
 - Where two frameworks cover the same capability (LangChain memory vs LangGraph state), each
   blueprint's Explicit Exclusions section names what the *other* framework owns.
+- Terminology never drifts between paths: every blueprint uses Appendix A's canonical
+  vocabulary (G11).
 
-## 10. Release sequencing (publish cadence)
+## 12. Release sequencing (publish cadence)
 
 Freeze ≠ publish. **Slice 1 = GenAI Fundamentals F1 only** — blueprint → generate → validate →
 freeze → internal QA, before F2 begins. The full Fundamentals area is the first *release*;
@@ -217,18 +308,21 @@ authoring lifecycle (blueprint freeze → DBOS generation → review → audit �
 **Validation note:** the engine's universal gates (syntax, fences, exercise validity/dedup,
 CCO presence) apply as-is; the SQLAlchemy-specific gates will simply find nothing. Candidate
 new validators (deliberately unbuilt until the recurrence rule triggers): pinned-model-id
-drift, API-key-in-code, deprecated-SDK-import drift.
+drift, API-key-in-code, deprecated-SDK-import drift, domain-invariant violations (e.g. lesson
+code interpolating raw LLM output).
 
-## 11. Future expansion (listed, not designed)
+## 13. Future expansion (listed, not designed)
 
 Retrieval & Vector Stores area (G5) · Production GenAI area (LLMOps, vLLM/Ollama serving,
 deployment, observability, cost) · fine-tuning/LoRA path · DSPy · Haystack · A2A · Voice AI ·
-evaluation-at-scale. Each arrives as a new path/framework under the §3 structure — no
-redesign of this document required, only additions.
+reasoning/thinking models · long-context patterns · vision models · realtime models · browser
+agents / computer use · further Knowledge Worker instances (Document Assistant, Coding
+Assistant, Workflow Agent, Autonomous Team) · evaluation-at-scale. Each arrives as a new
+path/framework under the §5 structure — no redesign of this document required, only additions.
 
-## 12. Decision log and open questions
+## 14. Decision log and open questions
 
-**Decisions proposed (G1–G8):** see inline above. All are DRAFT until owner review.
+**Decisions proposed (G1–G12):** see inline above. All are DRAFT until owner review.
 Structural decisions (G2, G3, G5, G6) are recorded here only as *rationale*; on approval the
 **canonical doc's frozen placements are amended** and this log links to that amendment —
 this log never becomes a second source of truth for IA.
@@ -246,3 +340,67 @@ this log never becomes a second source of truth for IA.
 4. **Slice 1 scope** — Fundamentals F1 only, per publish cadence. Confirm?
 5. **Priority vs existing arcs** — Skill Tagging Expansion and the prod backup window predate
    this arc. Where does GenAI blueprint work sit relative to them?
+6. **G9 Domain-Invariants tier** — accept for this domain now; promote into the methodology
+   only if a second domain needs it?
+
+---
+
+## Appendix A — GenAI Canonical Vocabulary (G11)
+
+**G11 — one canonical definition per term.** The industry uses assistant/agent/workflow/
+copilot interchangeably; Praxis does not. Every blueprint, lesson, and exercise in this
+domain uses these terms with exactly these meanings — the validation engine can later check
+usage, but even unchecked, drift between paths is a defect.
+
+| Term | Canonical definition |
+|---|---|
+| **Prompt** | The full input sent to a model for one call: instructions + context + user input. |
+| **Completion** | One model output for one prompt. Untrusted input to the rest of the system (§4 inv. 1). |
+| **Token** | The model's unit of text; the currency of context windows, cost, and rate limits. |
+| **Context window** | The maximum tokens a model can attend to in one call; a budget to engineer, not a given. |
+| **Structured output** | A completion constrained to a machine-parseable schema, validated before use. |
+| **Tool** | A typed capability (function/API) exposed to a model, executed by *the application*, never by the model. |
+| **Tool calling** | The model *requesting* a tool invocation; the application validates, executes, and returns the result. |
+| **Assistant** | A conversational product surface a human drives turn-by-turn. May use tools; the human steers. |
+| **Agent** | A system where the model *decides the next action* (which tool, whether to continue) in a loop toward a goal, within bounds the application sets. |
+| **Workflow** | Orchestrated LLM calls where *code* decides the control flow, not the model. Not an agent. |
+| **Multi-agent system** | Multiple agents with distinct roles coordinating on one goal under an orchestration layer. |
+| **Embedding** | A vector representation of text enabling similarity comparison. |
+| **Retrieval** | Selecting the most relevant stored content for a query (vector, keyword, or hybrid). |
+| **Grounding** | Constraining generation to supplied source material rather than parametric memory. |
+| **RAG** | Retrieval-Augmented Generation: retrieval + grounding + attribution as one pipeline. |
+| **Memory** | State persisted across turns/sessions and *selectively* re-injected into context. |
+| **Reflection** | A model step that critiques or revises prior output before it is accepted. |
+| **Planning** | A model step that decomposes a goal into ordered actions before executing them. |
+| **Evaluation** | Measuring output quality against defined criteria — deterministic checks first, LLM-as-judge as advisory. |
+| **Guardrail** | A deterministic boundary on model input/output enforced outside the model. |
+| **Hallucination** | A confident completion unsupported by sources or reality; a measured defect class, not a quirk. |
+
+## Appendix B — Concept prerequisite graph (seed only; G12)
+
+**G12 — this is a coarse SEED, not a maintained knowledge graph.** A fine-grained,
+hand-authored concept graph would drift the moment lessons ship, and the standing owner
+ruling is that the skill/concept graph is a **uniform post-beta extraction** over generated
+content — no cheap manual capture. This appendix therefore stays at *path-mapped concept*
+granularity: enough to sanity-check path ordering and seed the future extraction, consumed by
+no engine today.
+
+```
+F1  Token → Tokenization → Context window
+    Prompt → Completion → Sampling (temperature/top-p)
+F2  Completion → Structured output
+    Structured output → Tool calling            (a tool call IS structured output)
+F3  Provider API → Abstraction → Failover → Caching/Cost
+F4  Token → Embedding → Similarity → Vector search
+    Context window → Chunking
+F5  Vector search + Chunking → Retrieval → Ranking
+    Retrieval + Prompt assembly → Grounding → Attribution/Citations
+F6  Grounding → Hallucination measurement → Evaluation
+    Prompt → Injection → Guardrails
+AF  Tool calling + Planning → Agent loop → Reflection
+    Retrieval + State → Memory
+    Agent → Orchestration → Multi-agent
+```
+
+When the post-beta extraction lands, this appendix is superseded by it and reduced to a
+pointer — it must not be grown into a parallel hand-maintained graph.
