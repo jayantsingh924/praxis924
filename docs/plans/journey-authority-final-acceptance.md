@@ -41,15 +41,26 @@ reports; owner may delete them at will).
 | Same Track Regen | **PASS** | Redo-onboarding matrix: same-track redo produces one coherent roadmap, no duplicate weeks, identical task counts |
 | New Account | **PASS** | Full core journey (register → onboarding → dashboard → roadmap → lesson → practice → Lucy) clean on prod, twice (gate + re-verify runs) |
 | Existing Account | **PASS** | Multi-day-old accounts (track-audit, gate accounts) re-used across runs: state consistent, history intact |
-| Next-Day Verification | **PENDING** | Streak rollover, spaced-review scheduling (incl. the /progress cross-track line rendering live), overnight planner rebuild, "today" calculations — needs tomorrow's clock; account `presprint-check-l6qjl3b@example.com` is staged with exactly the state to exercise all four |
+| Next-Day Verification | **PASS** (2026-08-05, post-UTC-midnight) | Streak 2 on both surfaces (sources agree); due review returned by the queue (`next_review_date: 2026-08-05`) with the Authority correctly registering `certainty: competing` against the in-progress lesson; planner/presence rebuilt clean for the new UTC day; backfilled entry groups under YESTERDAY and a fresh completion's timeline entry appeared under TODAY immediately (live-path proof, 9/9 attempt POSTs 200); cross-track review badge visually confirmed on prod: "Reviews waiting outside your current track: JavaScript — 1" (screenshot `cross-track-badge.png`) |
 
-## Open items riding with the PENDING row
+## Closure record (2026-08-05)
 
-1. **Day-transition gate (tomorrow):** streak increments/breaks correctly; ReviewSchedule
-   surfaces after its interval; a new `learner_daily_plan` builds for the new UTC day and
-   presence follows it; "today" boundaries in digest/active-days roll correctly.
-2. **Owner manual check:** Lucy's face on the onboarding celebration screen in a real
-   browser (headless-only rendering gap suspected; not a blocker).
+- **Day-transition gate:** PASS on every check (see matrix row). The gate also caught —
+  before passing — the arc's most consequential bug: completion side-effects
+  (spaced-review scheduling + timeline events) silently dead on the modern path since
+  2026-07-31. Fixed via the shared `record_completion_side_effects()` (`7481213`),
+  events routed through the log's single writer (`0ccd954`).
+- **Owner manual check:** Lucy renders correctly on the celebration screen in a real
+  browser — closed as a headless-only artifact.
+- **Production backfill** (owner-approved on dry-run numbers, run via the dispatch
+  workflow, runbook enforced in-job): backup `pre-backfill-20260805-062640.sql.gz`
+  (655K, non-empty verified) → dry-run **6 learners · 3 lessons · 7 reviews · 7
+  events** (matching the expected QA-account footprint) → execute applied 7+7 →
+  immediate re-scan 0/0 → second full run **0 changes**. The one-off dispatch workflow
+  was deleted after confirmation, as designed.
+
+**STATUS: 🔒 FROZEN** — all required conditions met; the four-condition change rule above
+is now in force.
 
 ## Freeze criteria (owner, 2026-08-04 — verbatim)
 

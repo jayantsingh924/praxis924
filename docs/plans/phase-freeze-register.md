@@ -226,6 +226,23 @@ in-track activity  →  else chosen track  →  else no track
 - An unresolvable track slug disables scoping rather than blanking the position — a broken
   track is the TrackReselectModal's problem, not Resume's.
 
+## 🔒 Learner State / Journey Authority — FROZEN 2026-08-05
+
+**Scope:** `journey_authority.py`, `learner_state.py`, `track_scope.py`, Resume, review
+scoping, Lucy grounding inference. **Record:**
+[`journey-authority-final-acceptance.md`](journey-authority-final-acceptance.md) — 22 PASS,
+2 N/A, every row evidenced by production runs and/or pinned regression tests.
+
+All owner freeze conditions met (2026-08-05): production verified · regression suites
+green · next-day gate PASS · manual Lucy check closed · acceptance report committed ·
+backfill applied with the full runbook (backup → dry-run → execute → 0-proof).
+
+**Change rule (owner, four conditions — nothing else):** production evidence contradicts
+the contract · security · a data migration requires it · an intentional product redesign.
+Every change carries an RCA and a pinned regression test on the exact repro path.
+**No code change in this area without production evidence.** New issues are normal
+regressions against the centralized rules — never a design reopen, never a widget patch.
+
 ## 🧊 Dashboard IA — FROZEN 2026-08-03
 
 **Tag:** `dashboard-ia` · **ADR:**
