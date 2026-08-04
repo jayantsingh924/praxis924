@@ -39,13 +39,20 @@
 | Feature-complete (Phase 1) | ~70–75% |
 | Production-ready (Phase 1) | ~55–65% |
 | Production data state | **Python Fundamentals LIVE (2026-07-23)** — 1 technology, 7 learning paths, 62 lessons, 248 sections, 619 exercises, all published. |
-| Active branch | `main` (pushed commit `9b249ed`) |
-| Current focus | **Experience Phase** — both blocking P0s CLOSED 2026-08-04; Sprint 2 unblocked |
+| Active branch | `main` (pushed commit `992f3c9`) |
+| Current focus | **Experience Phase** — both blocking P0s + one owner-caught regression CLOSED 2026-08-04; Sprint 2 unblocked |
 
 ### Current Production Version
-- **Frontend Code Commit:** `9b249ed` (*fix(messaging): don't start the WS Redis subscriber with an empty REDIS_URL*, top of a 3-commit P0 closure series: `29cef7e` mobile-lane fix, `a1e3fa3` roadmap-slug hardening + acceptance-test fix, `9b249ed` WS guard — on top of the already-deployed `28862e5` roadmap-cache fix)
+- **Backend/Frontend Code Commit:** `992f3c9` (*fix(onboarding): has_roadmap() didn't recognize the
+  envelope roadmap format*) — end of a 5-commit closure series on top of the already-deployed
+  `28862e5` roadmap-cache fix: `29cef7e` mobile-lane fix, `a1e3fa3` roadmap-slug hardening +
+  acceptance-test fix, `9b249ed` WS guard, `b2e9282` docs, `992f3c9` the onboarding regression fix
+  (found by the owner rejecting a premature "verified end-to-end" claim — see the closure entry
+  below).
 - **Documentation Commit:** this commit (records the closure below)
-- **Production Status:** ✅ **Deployed and verified live** (CI run `30902457262` green → CD run `30903321204` succeeded; both P0s browser-verified against `https://praxis924.com` post-deploy, 2026-08-04)
+- **Production Status:** ✅ **Deployed and verified live** (final CI run `30906576959` green → CD run
+  `30907459190` succeeded; all three fixes browser-verified against `https://praxis924.com`
+  post-deploy, 2026-08-04)
 
 ---
 
@@ -143,15 +150,41 @@ experience surfaces waits until the learner can reliably move through the core c
   line of lesson text at certain mobile scroll positions (minor, pre-existing FAB behavior, not part
   of this regression).
 
-#### New finding (not a P0, tracked for follow-up) — Onboarding roadmap-generation UI desync
-- Found incidentally while producing the production evidence above, on a freshly registered account.
-  `POST /api/v1/roadmap/generate` can return `200` with a fully valid roadmap payload while the
-  onboarding wizard's frontend still shows a failure screen ("Your answers are saved. I couldn't
-  finish building your plan yet."). "Try building it again" doesn't clear the stuck state, and
-  reloading `/onboarding` discards wizard progress back to the intro card rather than resuming, which
-  contradicts that screen's own "answers are saved" copy. Workaround exists ("Go to dashboard" loads
-  the already-generated roadmap correctly), so it is not blocking, but it's a rough first-run edge
-  worth its own ticket — not addressed in this session, which was scoped to the two P0s above.
+#### ✅ CLOSED 2026-08-04 — Onboarding could never reach `ready` after a real roadmap was built
+- **How this was found:** first surfaced as an "ancillary, non-blocking" note in this same session's
+  initial P0-closure pass, on a freshly registered verification account — under-scoped at the time as
+  "UI desync." The owner reproduced it independently on the local stack (`127.0.0.1:3000/onboarding`,
+  screenshot evidence: "Your answers are saved. I couldn't finish building your plan yet.") and
+  correctly rejected the "Learner Initialization P0 — verified end-to-end" framing on that basis: a
+  learner who cannot complete onboarding is a core-journey defect regardless of which tracked ticket
+  it files under. That push-back is why this got root-caused and fixed same-session instead of
+  drifting into a backlog item.
+- **Root cause:** `onboarding_state.has_roadmap()` (`backend/app/services/onboarding_state.py`)
+  checked `isinstance(weeks, list)` on the raw parsed `roadmap_data` JSON. `roadmap.py` has persisted
+  `roadmap_data` as an envelope (`{"_track_slug": ..., "weeks": [...]}`) since the Learner
+  Initialization P0's own fix (`28862e5`) — a dict, not a list — so `has_roadmap()` silently returned
+  `False` for every roadmap generated after that fix shipped, no matter how many times a learner
+  retried. The onboarding wizard's `POST /roadmap/generate` genuinely succeeded and saved a real
+  roadmap every time; the re-fetch that decides whether to show the completion screen was checking
+  the wrong shape.
+- **Why the existing tests didn't catch it:** `test_ready_requires_a_real_roadmap` hand-set the OLD
+  bare-list format directly rather than going through `roadmap.py`'s real write path, so it kept
+  passing after that path moved to the envelope. `test_learner_initialization_pipeline.py` exercised
+  the real `_build_and_save_roadmap()` write path but never re-checked `onboarding_state.derive()`
+  afterward — exactly the check that would have caught this. Both gaps are closed (commit `992f3c9`):
+  `has_roadmap()` now unwraps the envelope, a new test pins the envelope shape explicitly, and the
+  pipeline test now asserts `state == "ready"` right after roadmap generation.
+- **Runtime evidence:** 21/21 backend tests green (`test_onboarding_state.py`,
+  `test_learner_initialization_pipeline.py`, `test_roadmap_paths.py`).
+- **Browser evidence (local):** full onboarding wizard driven end-to-end through the real UI —
+  register → answer every question → finish → lands on the genuine completion screen (not the
+  failure screen) with a real roadmap on `/roadmap`; "Redo onboarding" from `/profile` reopens
+  cleanly.
+- **Production evidence:** CI run `30906576959` green → CD run `30907459190` succeeded → live pass
+  on `https://praxis924.com` with a throwaway account, full network trace captured: `POST
+  /roadmap/generate` → 200 with a real 30+ week payload, the immediate `GET /users/me` re-fetch
+  returns `onboarding_state: {"state":"ready",...}`, the completion screen renders (not the failure
+  screen), `/roadmap` shows real content, "Redo onboarding" reopens cleanly.
 
 ---
 
