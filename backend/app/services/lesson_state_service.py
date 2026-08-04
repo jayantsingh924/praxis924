@@ -298,3 +298,10 @@ def sync_legacy_completed(db: Session, user_id: UUID, lesson_id: UUID) -> None:
         row.completed = True
         row.completed_at = datetime.now(timezone.utc)
         db.commit()
+        # Completion is completion regardless of which path flipped it. Flipping the bit
+        # directly (without the side-effects `set_lesson_complete` ran) is what silently
+        # killed spaced repetition + the timeline's "Completed …" entries for every
+        # modern-path learner (day-transition gate, 2026-08-05) — the review schedule and
+        # the Mentor OS event now live in ONE shared method both flip-paths call.
+        from app.repositories.progress_repository import progress_repository
+        progress_repository.record_completion_side_effects(db, user_id, lesson_id)

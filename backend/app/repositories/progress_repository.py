@@ -38,20 +38,34 @@ class ProgressRepository:
             row.completed_at = now if completed else None
         db.commit()
         db.refresh(row)
-        # Auto-schedule the first spaced-repetition review when completing a lesson.
         if completed:
-            self._ensure_review_schedule(db, user_id, lesson_id, reset=False)
-            # Mentor OS emits a contextual event — the learner just finished a lesson. Best-effort.
-            try:
-                from app.services import mentor_events
-                mentor_events.mentor_events.emit(
-                    db, user_id=user_id, event_type=mentor_events.LESSON_COMPLETED,
-                    mode=mentor_events.CONTEXTUAL, lesson_id=lesson_id, payload={},
-                )
-            except Exception:  # noqa: BLE001 - completion is the source of truth
-                logger.exception("lesson_completed emit failed for user=%s lesson=%s", user_id, lesson_id)
-                db.rollback()
+            self.record_completion_side_effects(db, user_id, lesson_id)
         return row
+
+    def record_completion_side_effects(self, db: Session, user_id: UUID, lesson_id: UUID) -> None:
+        """EVERYTHING that happens because a lesson was just completed, in one place:
+        the first spaced-repetition schedule + the Mentor OS LESSON_COMPLETED event.
+
+        Day-transition gate finding (2026-08-05): these used to live inline in
+        `set_lesson_complete` only — the legacy endpoint the Completion State Machine
+        contract removed from the frontend on 2026-07-31. The modern completion path
+        (`lesson_state_service.sync_legacy_completed`, run after every attempt) flipped
+        `completed` directly and never came through here, so spaced repetition and the
+        timeline's "Completed …" entries were silently dead for every learner completing
+        lessons the normal way. Verified empirically: completed=t, 0 review rows,
+        0 events. Both flip-paths now call this one method — a third path some day must
+        do the same, which is why it is public and named for the fact, not the caller."""
+        self._ensure_review_schedule(db, user_id, lesson_id, reset=False)
+        # Best-effort: completion is the source of truth; the event is re-derivable.
+        try:
+            from app.services import mentor_events
+            mentor_events.mentor_events.emit(
+                db, user_id=user_id, event_type=mentor_events.LESSON_COMPLETED,
+                mode=mentor_events.CONTEXTUAL, lesson_id=lesson_id, payload={},
+            )
+        except Exception:  # noqa: BLE001 - completion is the source of truth
+            logger.exception("lesson_completed emit failed for user=%s lesson=%s", user_id, lesson_id)
+            db.rollback()
 
     def _ensure_review_schedule(self, db: Session, user_id: UUID, lesson_id: UUID, reset: bool = False):
         """Create a ReviewSchedule entry (or leave existing untouched unless reset=True)."""

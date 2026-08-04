@@ -393,3 +393,53 @@ def test_act_and_current_lesson_never_disagree_after_a_quiz_with_wrong_answers(d
         "current_lesson must follow the act — naming lesson 2 under a 'Review your "
         "answers' CTA is the exact cross-surface contradiction the gate caught"
     )
+
+
+def test_modern_completion_path_schedules_review_and_records_the_event(db_session):
+    """Day-transition gate finding (2026-08-05), pinned.
+
+    The Completion State Machine removed the frontend's legacy setComplete call
+    (2026-07-31), and `sync_legacy_completed` — the only completion path real learners
+    hit since — flipped `completed` directly, skipping the side-effects that lived
+    inline in `set_lesson_complete`: the first spaced-repetition schedule and the
+    Mentor OS LESSON_COMPLETED event. Result in production: completed lessons with
+    zero review rows and an empty timeline, for everyone. Both flip-paths now share
+    `record_completion_side_effects`; this replays the modern ladder end-to-end and
+    asserts both facts exist — and that re-syncing does not duplicate them."""
+    from app.models.content import Exercise, ExerciseType
+    from app.models.progress import ReviewSchedule
+    from app.repositories.progress_repository import progress_repository
+    from app.services import lesson_state_service, mentor_events
+
+    _, _, _, lessons, user = _seed(db_session)
+    l1 = lessons[0]
+    exs = []
+    for i in range(2):
+        ex = Exercise(lesson_id=l1.id, exercise_type=ExerciseType.mcq, question=f"q{i}",
+                      options='["a","b"]', answer="a", order_index=i)
+        db_session.add(ex); db_session.flush()
+        exs.append(ex)
+
+    lesson_state_service.record_open(db_session, user.id, l1.id)
+    lesson_state_service.record_reading_finished(db_session, user.id, l1.id)
+    for ex in exs:
+        progress_repository.record_attempt(db_session, user_id=user.id, exercise_id=ex.id,
+                                           lesson_id=l1.id, is_correct=True, answer="a")
+    lesson_state_service.sync_legacy_completed(db_session, user.id, l1.id)
+
+    schedules = db_session.query(ReviewSchedule).filter(
+        ReviewSchedule.user_id == user.id, ReviewSchedule.lesson_id == l1.id).all()
+    assert len(schedules) == 1, "the modern path must schedule the first spaced review"
+    events = db_session.query(mentor_events.LearnerEvent).filter(
+        mentor_events.LearnerEvent.user_id == user.id,
+        mentor_events.LearnerEvent.event_type == mentor_events.LESSON_COMPLETED).all()
+    assert len(events) == 1, "the modern path must record the completion in the timeline"
+
+    # Monotonic + idempotent: a later re-sync (every subsequent attempt calls it)
+    # must not reschedule the review or duplicate the event.
+    lesson_state_service.sync_legacy_completed(db_session, user.id, l1.id)
+    assert db_session.query(ReviewSchedule).filter(
+        ReviewSchedule.user_id == user.id, ReviewSchedule.lesson_id == l1.id).count() == 1
+    assert db_session.query(mentor_events.LearnerEvent).filter(
+        mentor_events.LearnerEvent.user_id == user.id,
+        mentor_events.LearnerEvent.event_type == mentor_events.LESSON_COMPLETED).count() == 1
