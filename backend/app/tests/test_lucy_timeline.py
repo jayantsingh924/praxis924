@@ -186,8 +186,12 @@ def test_timeline_writes_nothing(db_session):
 def test_response_schema_freeze():
     from app.api.v1.mentor import MentorTimelineOut, TimelineEntryOut, PresenceItemOut
     assert set(MentorTimelineOut.model_fields) == {"policy_version", "generated_at", "entries"}
+    # `technology_slug`/`technology_name` are the audit-S5 additive extension (owner
+    # ruling 2026-08-04): entries carry their home technology so the client can LABEL
+    # other-track history instead of letting it read as current guidance.
     assert set(TimelineEntryOut.model_fields) == {
         "kind", "occurred_at", "title_seed", "skill_id", "lesson_id",
+        "technology_slug", "technology_name",
     }
     # S2 froze this additive-only; S4's `progressed` is the additive extension.
     assert set(PresenceItemOut.model_fields) == {
