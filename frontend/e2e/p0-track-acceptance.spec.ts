@@ -208,21 +208,18 @@ async function verifyTrackAcrossSurfaces(
   await expectProfileTrack(page, evidence)
   expectTrackText(profileText, evidence, "Profile")
 
-  // Dashboard's "Where you left off" is deliberately ACTIVITY-driven, not track-selection-
-  // driven (Journey Authority 2.0.1: "activity -> else chosen track -> else no track" —
-  // b53a1d4/728396f). This suite visits real lessons across phases, so by Phase 3 there is
-  // genuine JavaScript reading activity that Dashboard correctly keeps surfacing even after
-  // the track is switched back to Python — showing "JavaScript Fundamentals" there at that
-  // point is CORRECT (it's real activity, not a stale cache), so no text assertion applies;
-  // Dashboard's job here is temporal, not structural (owner ruling, 6ed6611). Roadmap and
-  // Lesson below are the structurally track-scoped surfaces where this P0's actual
-  // regression (a stale cached roadmap payload) would surface — the screenshot is kept as
-  // visual evidence.
-  await visitAndCapture(
+  // Journey Authority 2.0.2 (owner ruling 2026-08-04): Resume's activity input is scoped
+  // to the learner's current track, so after a deliberate track switch the Dashboard's
+  // "Where you left off" must show the NEW track — cross-track activity from earlier
+  // phases of this suite no longer owns the position. (An earlier revision of this test
+  // dropped this assertion, reading the old unscoped behavior as intended; production
+  // evidence of a Python roadmap + JavaScript Continue card overruled that.)
+  const dashboardText = await visitAndCapture(
     page,
     "/dashboard",
     `${String(screenshotOffset + 1).padStart(2, "0")}-dashboard-${evidence.track}`,
   )
+  expectTrackText(dashboardText, evidence, "Dashboard")
 
   const roadmapText = await visitAndCapture(
     page,

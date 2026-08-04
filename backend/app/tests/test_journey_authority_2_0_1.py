@@ -80,22 +80,38 @@ def test_the_recommended_lesson_comes_from_the_learners_own_track(db_session):
     assert resume["current_lesson"]["lesson"]["id"] == str(b_lesson.id)
 
 
-def test_activity_always_outranks_the_chosen_track(db_session):
-    """THE LIMIT, and the more important half of the ruling: `activity → else track`.
+def test_in_track_activity_always_outranks_the_chosen_track(db_session):
+    """THE LIMIT, superseded once and amended here — the history matters:
 
-    The learner chose one track and then actually opened a lesson in another. Real evidence
-    beats stated intent every time; a bootstrap able to override activity would drag learners
-    out of work they had already started.
+    As written for 2.0.1 this test opened a lesson in a DIFFERENT technology and asserted
+    that activity won anyway ("activity → else track", unscoped). That pinned an unwritten
+    assumption — *activity is always activity on the learner's current track* — which
+    production disproved on 2026-08-04: after a deliberate track switch, a learner had a
+    Python profile + Python roadmap + a JavaScript Continue card, because cross-track
+    history outranked their stated (and acted-upon) track choice. Journey Authority 2.0.2
+    (owner ruling, same day) scopes Resume's activity input to the current track.
+
+    The LIMIT itself survives intact where it was always right: activity IN the learner's
+    track must beat the bootstrap — a bootstrap able to override in-track activity would
+    drag learners backwards out of lessons they are part-way through.
     """
-    _tech(db_session, "jat-chosen")
-    _, elsewhere = _tech(db_session, "jat-elsewhere")
+    tech, first_lesson = _tech(db_session, "jat-chosen")
+    # A second lesson in the same path, so the bootstrap target (first) and the activity
+    # target (second) are distinguishable.
+    fw = db_session.query(Framework).filter(Framework.slug == "jat-chosen-p1").first()
+    second = ContentItem(
+        framework_id=fw.id, title="Second", slug="jat-chosen-l2", topic="t",
+        level=LessonLevel.basic, order_index=1, content_format="text", raw_content="x",
+        status=ContentStatus.published, generation_status=GenerationStatus.generated)
+    db_session.add(second); db_session.commit()
     user = _user(db_session, "activity@t.dev", track="jat-chosen")
 
-    lesson_state_service.record_open(db_session, user.id, elsewhere.id)
+    lesson_state_service.record_open(db_session, user.id, second.id)
 
     resume = learner_state.resume(db_session, user.id)
-    assert resume["current_lesson"]["lesson"]["id"] == str(elsewhere.id), (
-        "the learner is IN this lesson; their onboarding answer must not pull them back"
+    assert resume["current_lesson"]["lesson"]["id"] == str(second.id), (
+        "the learner is IN this lesson; the track bootstrap must not pull them back to "
+        "the path's first lesson"
     )
     assert resume["resume_reason"] != "track_start"
 

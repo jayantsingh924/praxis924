@@ -224,15 +224,22 @@ def resolve_current_lesson_id(db: Session, user):
     LessonProgress row. Used only when a turn carries NO explicit scope, so an
     explicit `lesson_id` from the client always wins.
 
+    Scoped to the learner's current track (Journey Authority 2.0.2, owner ruling
+    2026-08-04): after a track switch, the most recent row overall can belong to the
+    OLD track, and Lucy opening "in your current lesson…" about a track the learner
+    just left is the same stale-position defect the dashboard had. Same scoping rule
+    as learner_state: an unresolvable track means no scoping, never a blank answer.
+
     Never raises: failing to infer a scope must fall back to an ungrounded reply,
     not break the turn."""
+    from app.services.learner_state import _track_lesson_ids
+
     try:
-        row = (
-            db.query(LessonProgress)
-            .filter(LessonProgress.user_id == user.id)
-            .order_by(LessonProgress.updated_at.desc())
-            .first()
-        )
+        q = db.query(LessonProgress).filter(LessonProgress.user_id == user.id)
+        lesson_ids = _track_lesson_ids(db, getattr(user, "learning_track", None))
+        if lesson_ids is not None:
+            q = q.filter(LessonProgress.lesson_id.in_(lesson_ids))
+        row = q.order_by(LessonProgress.updated_at.desc()).first()
     except Exception:  # pragma: no cover - defensive; grounding is not worth a 500
         logger.warning("current-lesson inference failed; answering ungrounded")
         return None

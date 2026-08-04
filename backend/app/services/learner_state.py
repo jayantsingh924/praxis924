@@ -69,11 +69,49 @@ def _completed_ids(db, user_id) -> set:
     return {r[0] for r in rows}
 
 
-def _latest_activity_lesson(db, user_id):
-    """The learner's most recently touched published lesson + when (opens beat completions on tie)."""
-    opened = (db.query(LessonTimeSpent)
-              .filter(LessonTimeSpent.user_id == user_id)
-              .order_by(LessonTimeSpent.last_heartbeat_at.desc()).first())
+def _track_lesson_ids(db, tech_slug) -> set | None:
+    """All lesson ids under a technology — the scoping set for activity detection.
+
+    Returns None (= DO NOT scope) when the learner has no track or the slug no longer
+    resolves to a live Technology: an unresolvable track is the TrackReselectModal's
+    problem, and blanking the learner's position over it would punish them twice.
+    Deliberately ignores publish status and soft-deleted paths: activity on a draft or
+    since-unpublished lesson is still activity *in this track*.
+
+    ── Journey Authority 2.0.2 — CONTRACT CORRECTION (owner ruling, 2026-08-04) ──────
+    2.0.1 corrected "activity alone determines position" for the no-activity learner,
+    but left its sibling assumption standing: *activity is always activity on the
+    learner's current track*. A deliberate track switch (redo onboarding, profile edit)
+    falsifies it — production showed one learner with a Python profile + Python roadmap
+    and a JavaScript Continue card, because cross-track activity outranked the track
+    bootstrap. Same class of fix as 2.0.1: Resume INPUT scoping only. No act, reason
+    code or certainty value added — in-track activity still always beats the bootstrap,
+    and old-track history is untouched (it re-activates the moment the learner switches
+    back)."""
+    if not tech_slug:
+        return None
+    tech = db.query(Technology).filter(
+        func.lower(Technology.slug) == tech_slug.lower().strip(),
+        Technology.deleted_at.is_(None),
+    ).first()
+    if tech is None:
+        return None
+    rows = (db.query(ContentItem.id)
+            .join(Framework, ContentItem.framework_id == Framework.id)
+            .join(Domain, Framework.domain_id == Domain.id)
+            .filter(Domain.technology_id == tech.id).all())
+    return {r[0] for r in rows}
+
+
+def _latest_activity_lesson(db, user_id, lesson_ids: set | None = None):
+    """The learner's most recently touched published lesson + when (opens beat completions on tie).
+
+    `lesson_ids` (2.0.2): when set, only activity on those lessons counts — the caller
+    passes the current track's lesson set so cross-track history can't own the position."""
+    opened_q = db.query(LessonTimeSpent).filter(LessonTimeSpent.user_id == user_id)
+    if lesson_ids is not None:
+        opened_q = opened_q.filter(LessonTimeSpent.lesson_id.in_(lesson_ids))
+    opened = opened_q.order_by(LessonTimeSpent.last_heartbeat_at.desc()).first()
     # Opening a lesson creates a LessonProgress row (`record_open`) BEFORE the first
     # heartbeat lands — heartbeats are timer-driven, so a learner who opens a lesson and
     # leaves quickly has a ladder row and no LessonTimeSpent at all. Counting only
@@ -89,13 +127,15 @@ def _latest_activity_lesson(db, user_id):
     # an "open" whose row-creation time outranked its own completion time, and a caught-up
     # learner was walked back into a lesson they had finished. A completed row's meaningful
     # timestamp is `completed_at`, and the branch below already owns it.
-    touched = (db.query(LessonProgress)
-               .filter(LessonProgress.user_id == user_id,
-                       LessonProgress.completed_at.is_(None))
-               .order_by(LessonProgress.created_at.desc()).first())
-    completed = (db.query(LessonProgress)
-                 .filter(LessonProgress.user_id == user_id, LessonProgress.completed_at.isnot(None))
-                 .order_by(LessonProgress.completed_at.desc()).first())
+    touched_q = db.query(LessonProgress).filter(LessonProgress.user_id == user_id,
+                                                LessonProgress.completed_at.is_(None))
+    completed_q = db.query(LessonProgress).filter(LessonProgress.user_id == user_id,
+                                                  LessonProgress.completed_at.isnot(None))
+    if lesson_ids is not None:
+        touched_q = touched_q.filter(LessonProgress.lesson_id.in_(lesson_ids))
+        completed_q = completed_q.filter(LessonProgress.lesson_id.in_(lesson_ids))
+    touched = touched_q.order_by(LessonProgress.created_at.desc()).first()
+    completed = completed_q.order_by(LessonProgress.completed_at.desc()).first()
     t_open = opened.last_heartbeat_at if opened else None
     if touched is not None and touched.created_at is not None:
         # Whichever signal is more recent — a heartbeat on an old lesson must not outrank
@@ -144,8 +184,12 @@ def resume(db: Session, user_id) -> dict:
     additive-only, but no new surface may read it: `next_action.reason_code` is the single
     reason vocabulary. Delete it in the window after the consumption slice lands.
     """
-    out = _resume_core(db, user_id)
-    out["next_action"] = _global_action(db, user_id, out)
+    # 2.0.2: the track's lesson set is computed ONCE here and threaded through every
+    # activity/review read below — a second computation is how two inputs drift.
+    track = db.query(_User.learning_track).filter(_User.id == user_id).scalar()
+    lesson_ids = _track_lesson_ids(db, track)
+    out = _resume_core(db, user_id, track, lesson_ids)
+    out["next_action"] = _global_action(db, user_id, out, lesson_ids)
 
     # Keep the object internally consistent. `_resume_core` can leave `current_lesson`
     # empty for a learner the ladder still owes a rung (it reads the legacy `completed`
@@ -167,7 +211,7 @@ def resume(db: Session, user_id) -> dict:
     return out
 
 
-def _global_action(db: Session, user_id, resume_obj: dict) -> dict:
+def _global_action(db: Session, user_id, resume_obj: dict, lesson_ids: set | None = None) -> dict:
     """Compose Resume + the current lesson's ladder into ONE act.
 
     The Authority itself is pure and touches no database (its D1); the DB work — deriving
@@ -251,21 +295,32 @@ def _global_action(db: Session, user_id, resume_obj: dict) -> dict:
     # OQ-2 lives in the Authority, not in this query: we only report WHETHER a review is
     # due. That the in-progress lesson wins — and that the choice was contested — is the
     # Authority's ruling to apply, and it surfaces as `certainty: competing`.
-    review_due = db.query(ReviewSchedule.id).filter(
+    # 2.0.2 (owner ruling 2026-08-04): the JOURNEY act only sees in-track reviews — the
+    # dashboard must never point a Python learner at a JavaScript review. The full
+    # cross-track queue is untouched and stays visible on /progress.
+    review_q = db.query(ReviewSchedule.id).filter(
         ReviewSchedule.user_id == user_id,
         ReviewSchedule.next_review_date <= date.today(),
-    ).first() is not None
+    )
+    if lesson_ids is not None:
+        review_q = review_q.filter(ReviewSchedule.lesson_id.in_(lesson_ids))
+    review_due = review_q.first() is not None
 
     a = ja.for_journey(resume_obj, state, review_due)
     return {"act": a.act, "lesson_id": a.lesson_id,
             "reason_code": a.reason_code, "certainty": a.certainty}
 
 
-def _resume_core(db: Session, user_id) -> dict:
-    """The lesson-granularity resolution (unchanged). Split out so `resume()` has ONE
+def _resume_core(db: Session, user_id, track: str | None = None,
+                 lesson_ids: set | None = None) -> dict:
+    """The lesson-granularity resolution. Split out so `resume()` has ONE
     place to attach the act — this function has six early returns, and decorating each
-    of them is how one of them eventually gets missed."""
-    last, t_open, t_done, opened_id = _latest_activity_lesson(db, user_id)
+    of them is how one of them eventually gets missed.
+
+    2.0.2: `track`/`lesson_ids` arrive from `resume()` so every read below sees the
+    same scope. When the learner has a resolvable track, only in-track activity and
+    in-track reviews can produce a position."""
+    last, t_open, t_done, opened_id = _latest_activity_lesson(db, user_id, lesson_ids)
     completed = _completed_ids(db, user_id)
     out = {"last_opened": None, "last_completed": None, "current_lesson": None,
            "last_activity": None, "resume_reason": "track_start"}
@@ -274,9 +329,13 @@ def _resume_core(db: Session, user_id) -> dict:
         if ol:
             out["last_opened"] = ancestry(db, ol)
     if t_done:
-        lc = (db.query(LessonProgress).filter(LessonProgress.user_id == user_id,
-                                              LessonProgress.completed_at.isnot(None))
-              .order_by(LessonProgress.completed_at.desc()).first())
+        lc_q = db.query(LessonProgress).filter(LessonProgress.user_id == user_id,
+                                               LessonProgress.completed_at.isnot(None))
+        # Same scope as the detector above — an unscoped re-query here would resurrect
+        # exactly the cross-track row the detector just excluded.
+        if lesson_ids is not None:
+            lc_q = lc_q.filter(LessonProgress.lesson_id.in_(lesson_ids))
+        lc = lc_q.order_by(LessonProgress.completed_at.desc()).first()
         cl = db.query(ContentItem).filter(ContentItem.id == lc.lesson_id).first()
         if cl:
             out["last_completed"] = ancestry(db, cl)
@@ -295,11 +354,13 @@ def _resume_core(db: Session, user_id) -> dict:
         # intent is part of it. The Authority's vocabulary was already sufficient
         # (`read_lesson` on an unread lesson); its INPUT was incomplete.
         #
-        # PRIORITY IS STRICT — activity always wins; the track is only a bootstrap:
-        #     activity → else chosen track → else no track
-        # This branch is unreachable once the learner has opened anything, so it can
-        # never override real evidence with a stated preference.
-        track = db.query(_User.learning_track).filter(_User.id == user_id).scalar()
+        # PRIORITY IS STRICT — IN-TRACK activity always wins; the track is only a
+        # bootstrap (2.0.2 refined "activity" to "in-track activity" — see
+        # _track_lesson_ids for the ruling):
+        #     in-track activity → else chosen track → else no track
+        # This branch is unreachable once the learner has opened anything in their
+        # current track, so it can never override real in-track evidence with a stated
+        # preference. Cross-track history no longer reaches this decision at all.
         first = _first_published_in_technology(db, track) if track else None
         if first is not None:
             out["current_lesson"] = ancestry(db, first)
@@ -327,9 +388,13 @@ def _resume_core(db: Session, user_id) -> dict:
             out["current_lesson"] = ancestry(db, first)
             out["resume_reason"] = "next_path"
             return out
-    due = (db.query(ReviewSchedule)
-           .filter(ReviewSchedule.user_id == user_id,
-                   ReviewSchedule.next_review_date <= date.today()).first())
+    due_q = db.query(ReviewSchedule).filter(ReviewSchedule.user_id == user_id,
+                                            ReviewSchedule.next_review_date <= date.today())
+    # 2.0.2: the journey's review position is in-track only — same ruling as the
+    # review_due flag in _global_action. The full queue stays on /progress.
+    if lesson_ids is not None:
+        due_q = due_q.filter(ReviewSchedule.lesson_id.in_(lesson_ids))
+    due = due_q.first()
     if due:
         rl = db.query(ContentItem).filter(ContentItem.id == due.lesson_id).first()
         if rl:
