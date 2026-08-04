@@ -60,6 +60,15 @@
 - ✅ **Foundation** (Mentor OS, Journey Authority, Onboarding, Dashboard IA, Beta Banner)
 - 🧊 **Lucy Sprint 1 (Frozen)** — Pass 1–4 complete, 400ms stance crossfade + surface integration deployed (`bb2eec6`)
 - ✅ **Learner Initialization P0 + Mobile Lesson Layout P0 — CLOSED 2026-08-04** (see below). Sprint 2 is UNBLOCKED.
+- ✅ **Learner State Consumer Audit — CLOSED 2026-08-04** (owner-directed, same day as JA 2.0.2
+  exposed the class): every learner-facing surface now either reflects the active track or labels
+  itself as history — full trace, rulings, and production evidence in
+  [`plans/learner-state-consumer-audit.md`](plans/learner-state-consumer-audit.md). Commits
+  `83907fc`+`62805ca`, deployed + production-verified (JS→Python→JS round-trip, all widgets).
+  Two pre-existing items surfaced and parked there: the skill-tagging coverage gap (~16% of
+  exercises) and the Lucy-presence-vs-Mentor-Notes evidence-floor mismatch (Sprint 4 candidate).
+  Watch item: two transient 500s on a brand-new account's first authenticated writes
+  (attempt/complete), retried clean — check backend logs if it recurs under real load.
 - ⏳ **Sprint 2 — Dashboard Polish** — ready to start. Mantra: *"Remove. Don't add."*
 - ⏳ **Sprint 3 — Roadmap UX** — Pending Sprint 2
 - ⏳ **Sprint 4 — Mentor Experience** — Pending Sprint 3
