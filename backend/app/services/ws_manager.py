@@ -87,6 +87,9 @@ class ConnectionManager:
     async def start(self) -> None:
         if self._task is not None:
             return
+        if not settings.REDIS_URL:
+            logger.warning("Messaging WS subscriber disabled: REDIS_URL is empty.")
+            return
         # The Redis client is (re)created INSIDE the loop so a startup race (backend
         # up before Redis) or a transient outage never leaves the loop dead.
         self._task = asyncio.create_task(self._run())
