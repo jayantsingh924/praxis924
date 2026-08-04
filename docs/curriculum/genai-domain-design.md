@@ -1,13 +1,18 @@
-# GenAI Domain Design Document (GDDD) — v1.0.2
+# GenAI Domain Design Document (GDDD) — v1.1.0
 
 **Status: DESIGN-COMPLETE (owner, 2026-08-05) — bug-fix-only.** Owner votes in §14. From
 here this document accepts **only defect fixes driven by implementation evidence** — no new
 architectural ideas (the standing house rule: architecture changes need a real limitation,
 not a better idea; the flow is *implementation → evidence → architecture*, never
-*idea → architecture → more ideas*). The formal freeze stamp and the canonical-IA amendment
-happen at arc kickoff (after Skill Tagging Expansion + the prod backup window, per Q5) —
-until then nothing here binds the canonical doc or the database. The next milestone for this
-domain is not a discussion: it is **F1 shipped**.
+*idea → architecture → more ideas*). The next milestone for this domain is not a discussion:
+it is **F1 shipped**.
+
+**Q5 amendment (owner, 2026-08-05 — same day, second ruling): content creation is decoupled
+from production integration.** F1 blueprint authoring and **authoring-machine (local)**
+generation/review may proceed immediately, in parallel with the Backup and Skill Tagging
+arcs. What stays gated behind those arcs is **production integration only**: merging the
+canonical-IA amendment, the CCSS pull, and publish. Nothing generated in parallel touches the
+production database or the live canonical doc until those gates clear.
 
 **Read-only triage (owner, 2026-08-05):** any new idea aimed at this document gets one
 question first — *"Is this a production defect or implementation evidence?"* If no, it goes
@@ -54,6 +59,11 @@ block), G13 canonical phrasing refined (§3), F1 flagship quality bar + formal r
 artifact & triage discipline (§12). No architecture changed.*
 
 *v1.0.2 (2026-08-05): Owner Closing Note appended (verbatim). Document closed.*
+
+*v1.1.0 (2026-08-05): Q5 amended by the owner — content creation (blueprint + local
+generation) decoupled from production integration (canonical merge + CCSS + publish, still
+gated behind Backup + Skill Tagging). F1 blueprint drafted:
+[`blueprints/f1-llm-and-prompt-foundations.md`](blueprints/f1-llm-and-prompt-foundations.md).*
 
 ---
 
@@ -458,7 +468,7 @@ this log never becomes a second source of truth for IA.
 | Q2 | ✅ Approve | Registry stays machine-enforceable; `lesson_count` only with its check. |
 | Q3 | ✅ LangGraph first | Industry demand + Lucy synergy. |
 | Q4 | ✅ Slice 1 = F1 only | Small slices win. |
-| Q5 | ⚠️ Sequence | **Skill Tagging Expansion + prod backup window complete FIRST; GenAI arc immediately after.** No GenAI blueprint/IA work starts before then. |
+| Q5 | ⚠️ Sequence | **AMENDED same day:** content creation (F1 blueprint + authoring-machine generation/review) proceeds **in parallel, immediately**; **production integration** (canonical-IA merge, CCSS pull, publish) waits for Skill Tagging Expansion + prod backup window. |
 | Q6 | ✅ Accept Domain-Invariants tier | Promote into the methodology only when a second domain needs it. |
 | Q7 | ✅ Option B | Vision document created: [`../vision/praxis-knowledge-platform.md`](../vision/praxis-knowledge-platform.md) — Vision Only · Not Scheduled · Not Approved for engineering. |
 
