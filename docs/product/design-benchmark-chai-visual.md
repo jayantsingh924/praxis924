@@ -1,18 +1,26 @@
 # Design Benchmark — Chai Visual (ChaiCode) vs Praxis924
 
-> # 🟡 STATUS — PROPOSAL, AWAITING OWNER REVIEW
+> # ✅ STATUS — APPROVED BY OWNER (2026-08-05), priority order fixed
 >
-> **This is a design-direction benchmark + sliced build proposal, NOT a build ticket.**
-> Per the co-founder review process, no slice below starts until the owner reviews and
-> sequences it. Note the owner has already sequenced the GenAI curriculum arc *after*
-> Skill Tagging + prod backup (2026-08-05) — this track needs its own explicit slot and
-> must not jump that queue by default.
+> Owner review complete. Rulings:
+>
+> | Slice | Ruling | Notes |
+> |---|---|---|
+> | 1. Homepage simplification | ✅ **Approved — HIGH priority, build now** | Highest-ROI change. Visitor must "get" Praxis in 5–10 seconds; ONE core idea in the hero ("Learn with an AI mentor that knows what you know."), deeper capabilities revealed progressively down-page. No architecture change. |
+> | 2. Daily dashboard / Today's Mission | ✅ Already on roadmap | Not a new initiative — Chai is *validation* of the existing ADR 0025 direction, nothing to copy. |
+> | 3. Learning Mode vs Mentor Mode | ⚠️ **Approved as ADR proposal only** | Right long-term UX (Simple Mode = first-time learner; Mentor Mode = power-user analytics), but touches dashboard IA / navigation / UX philosophy → own ADR **after current roadmap items complete**. No implementation now. |
+> | 4. Real activity counters | ✅ Approved with one strict rule | **Never fake numbers.** 7 learners / 2 roadmaps / 18 exercises → show exactly that. Honesty over inflated metrics. Ship once meaningful data exists. |
+> | 5. UI Polish initiative (new, §7) | ⏳ Queued | After the functional roadmap stabilizes. |
+>
+> **Owner's standing reminder:** *Praxis should never compete by having more features than
+> course platforms. It should compete by making learners feel guided.* The UI must reinforce
+> the intelligent-mentor difference, not imitate course websites.
 >
 > | | |
 > |---|---|
 > | Author | Claude (from owner's analysis, 2026-08-05) |
-> | Branch | `docs/design-benchmark-chai` |
-> | Decision needed | Approve/reject slices §4; sequence approved slices |
+> | Owner review | 2026-08-05 — approved, priority: 1 → 2 → 3 (ADR) → 4 → 5 |
+> | Branch | `docs/design-benchmark-chai`; Slice 1 build on `feat/landing-simplification` |
 
 ## 1. Framing — good news, not bad news
 
@@ -102,7 +110,20 @@ the widget yet. Sequenced after Slice 1.
 - **Onboarding polish** — Onboarding v1 is frozen (2026-08-02); reopening it requires its own
   proposal against the freeze conditions.
 
-## 6. What stays uniquely Praxis (do not dilute)
+## 6. Owner additions to the quality bar (2026-08-05 review)
+
+Not about copying Chai — about matching its quality bar.
+
+- **Visual hierarchy law:** every screen must answer *"what is the ONE thing the learner
+  should do next?"* — the primary action dominates visually. Today Praxis sometimes surfaces
+  many equally-weighted elements. This law applies to Slice 1 immediately and to every future
+  surface.
+- **Motion & delight → dedicated "UI Polish" initiative (queued):** smooth transitions, hover
+  states, subtle animation, generous spacing, consistent typography. Functionality-neutral but
+  drives perceived quality. Scheduled after the functional roadmap stabilizes; not to be
+  smuggled piecemeal into unrelated slices.
+
+## 7. What stays uniquely Praxis (do not dilute)
 
 Mentor OS · Lucy · Skill Graph · Mastery Engine · Diagnosis Engine · adaptive curriculum ·
 evidence-based progress · weakness-driven daily planning. The benchmark changes how Praxis
