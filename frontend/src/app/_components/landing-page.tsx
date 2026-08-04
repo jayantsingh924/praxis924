@@ -12,7 +12,6 @@ import { BrandLogo } from "../../components/brand-logo"
 import { BlogPreview } from "../../components/blog-preview"
 import { FAQS } from "./landing-faqs"
 import {
-  Zap,
   ArrowRight,
   BookOpen,
   PhoneCall,
@@ -25,17 +24,7 @@ import {
   MessageSquare,
   ChevronRight,
   Sparkles,
-  GraduationCap,
-  BarChart3,
-  Shield,
-  Clock,
-  Layers3,
-  NotebookPen,
-  Heart,
-  MessageCircle,
-  Lightbulb,
   UserPlus,
-  HeartHandshake,
   Route,
   Smartphone,
   BellRing,
@@ -43,135 +32,60 @@ import {
 } from "lucide-react"
 
 // ── Data ────────────────────────────────────────────────────────
-const TICKER_ITEMS = [
-  { dot: true,  text: "New: Personal Lesson Notes" },
-  { text: "New: Discussion Threads on Every Lesson" },
-  { text: "New: Like & Save Lessons for Later" },
-  { text: "New: Suggest an Edit — Flag Anything Wrong" },
-  { dot: true,  text: "Built in the open — early-stage, growing daily" },
-  { text: "AI-Generated Curriculum · RAG-Grounded" },
-  { text: "Mock Interviews Scored Like Real Debriefs" },
-  { text: "Free while we build this together" },
-  { dot: true,  text: "Multi-Provider LLM Routing — no single point of failure" },
-  { text: "Your feedback shapes what ships next" },
-]
-
-const CAPABILITIES = [
-  { value: "Basics → Advanced", label: "AI-Structured Curriculum", icon: <GraduationCap className="w-4 h-4" /> },
-  { value: "Line-Level", label: "AI-Graded Feedback",     icon: <Code2 className="w-4 h-4" /> },
-  { value: "/100 Scored", label: "Mock Interview Debriefs", icon: <BarChart3 className="w-4 h-4" /> },
-  { value: "Always Free", label: "While We Build Together", icon: <HeartHandshake className="w-4 h-4" /> },
-]
-
+// Design ruling (docs/product/design-benchmark-chai-visual.md): the page sells
+// ONE idea — a mentor that knows what you know — and each screen has one
+// dominant action. Copy stays short; deeper capability reveals happen
+// progressively down-page, never in the hero.
 const HOW_IT_WORKS = [
   {
     step: "01",
     icon: <BookOpen className="w-6 h-6 text-primary" />,
-    title: "Pick a topic, get a full syllabus",
-    body: "Choose a technology — Python, Go, System Design, anything. Praxis924 generates a structured syllabus from basics to advanced, grounded in real documentation via RAG. Every lesson is AI-reviewed and scored before you see it. No filler content.",
-    tag: "RAG-grounded lessons",
-    detail: "Each lesson is built from 4 sections: explanation, practical walkthrough, key principles, and a summary — plus MCQ, fill-in-the-blank, and coding exercises.",
+    title: "Learn",
+    body: "Pick a technology. Praxis builds a structured path from basics to advanced — every lesson reviewed and scored before you ever see it.",
+    tag: "A real curriculum",
   },
   {
     step: "02",
     icon: <Code2 className="w-6 h-6 text-secondary" />,
-    title: "Solve challenges with line-level feedback",
-    body: "Every exercise is AI-graded — not just pass/fail. You get line-level feedback, Big-O analysis for coding problems, and a score out of 100. Wrong answer? The AI explains the gap between your solution and the optimal one.",
-    tag: "Auto-graded exercises",
-    detail: "Exercises cover three types: multiple-choice concept checks, fill-in-the-blank for syntax fluency, and open-ended coding for algorithmic depth.",
+    title: "Practice",
+    body: "Every exercise is graded with line-level feedback, not just pass/fail. When you're wrong, you find out exactly why — and what to do about it.",
+    tag: "Feedback that explains",
   },
   {
     step: "03",
     icon: <PhoneCall className="w-6 h-6 text-tertiary" />,
-    title: "Run a full mock interview, get a score",
-    body: "Simulate a real L5 technical loop. The AI adapts follow-up questions to your answers, escalates pressure when you're comfortable, and at the end delivers a structured /100 score with signal breakdown — exactly how a real debrief reads.",
-    tag: "Scored /100 session",
-    detail: "The AI tracks your answers across the full session and calculates sub-scores for correctness, depth, communication, and time management.",
-  },
-]
-
-const FEATURES = [
-  {
-    icon: <GraduationCap className="w-5 h-5 text-primary" />,
-    title: "AI-Generated Curriculum",
-    body: "Admins define a Technology → Framework → Lesson structure. The AI designs the syllabus, writes every section, runs a review loop (score < 7 triggers automatic improvement), then locks the lesson as generated. You always get quality content, not a first draft.",
-  },
-  {
-    icon: <MessageSquare className="w-5 h-5 text-secondary" />,
-    title: "Lucy — Lesson-Anchored AI Teacher",
-    body: "Every lesson has Lucy, a built-in AI teacher that only draws from the lesson's own sections. No hallucinated off-topic answers. Ask Lucy anything in the lesson — she cites the exact section she's drawing from.",
-  },
-  {
-    icon: <BarChart3 className="w-5 h-5 text-tertiary" />,
-    title: "Progress That Means Something",
-    body: "Track completion per lesson, exercise accuracy per topic, coding challenge pass rate, and mock interview scores over time. The dashboard gives you a real signal on readiness — not just a green checkmark.",
-  },
-  {
-    icon: <Layers3 className="w-5 h-5 text-primary" />,
-    title: "Portable Content Pool",
-    body: "Lessons export as Markdown + quiz YAML — a git-friendly curriculum format that can be shared, versioned, and imported into any Praxis924 instance. Contribute to the open content pool or maintain a private company track.",
-  },
-  {
-    icon: <Shield className="w-5 h-5 text-secondary" />,
-    title: "Multi-Provider LLM Routing",
-    body: "Groq first, Gemini as fallback, Hugging Face as final fallback. No single point of API failure. Free-tier quota limits surface as clean errors, not broken pages — and lessons can be re-generated once quota resets.",
-  },
-  {
-    icon: <Clock className="w-5 h-5 text-tertiary" />,
-    title: "Fill Gaps, Don't Regenerate",
-    body: "If generation is interrupted mid-lesson, Fill Gaps regenerates only the missing pieces — 0 LLM calls when the lesson is already complete. Never pays twice for the same content.",
-  },
-]
-
-const NEW_FEATURES = [
-  {
-    icon: <NotebookPen className="w-6 h-6 text-primary" />,
-    title: "Personal Notes",
-    body: "Jot down anything worth remembering while you read — anchored to the exact section, or the whole lesson. Private to you, always there when you come back.",
-  },
-  {
-    icon: <Heart className="w-6 h-6 text-secondary" />,
-    title: "Like & Save",
-    body: "Like a lesson that clicked, save one for later. Your saved list lives on its own page — no more losing a good lesson in a sea of tabs.",
-  },
-  {
-    icon: <MessageCircle className="w-6 h-6 text-tertiary" />,
-    title: "Discussion Threads",
-    body: "Ask a question, reply to someone else's — right under the lesson that prompted it. Every thread is scoped to the lesson, so context never gets lost.",
-  },
-  {
-    icon: <Lightbulb className="w-6 h-6 text-primary" />,
-    title: "Suggest an Edit",
-    body: "Spot something wrong, outdated, or unclear? Flag the exact section. We review every report — your fix requests directly shape what gets improved next.",
+    title: "Prove",
+    body: "A full mock interview that adapts to your answers and ends with a /100 score, broken down the way a real debrief reads.",
+    tag: "Scored /100",
   },
 ]
 
 const PLATFORM_FEATURES = [
   {
     icon: <Route className="w-6 h-6 text-primary" />,
-    title: "Role-based roadmaps",
-    body: "Stop guessing what to learn next. Follow an ordered path built for the level you're targeting — L4, L5, L6 — and share it across a team so everyone's prepping against the same bar.",
+    title: "A personal roadmap",
+    body: "Stop guessing what to learn next. Follow an ordered path built for the level you're targeting — and let it adapt as you go.",
     cta: "See roadmaps",
     href: "/roadmap",
   },
   {
     icon: <Smartphone className="w-6 h-6 text-secondary" />,
     title: "Install it like an app",
-    body: "Praxis924 is a full PWA — add it to your home screen on phone or desktop. Branded icon, native splash screen, no app store, no download wait. It just opens like any other app.",
+    body: "A full PWA — add it to your home screen on phone or desktop. No app store, no download wait.",
     cta: "Start free",
     href: "/register",
   },
   {
     icon: <BellRing className="w-6 h-6 text-tertiary" />,
-    title: "Push reminders that bring you back",
-    body: "Opt in to web push and get a quiet nudge when you've drifted — so a streak doesn't die because life got busy. You control it; turn it off any time.",
+    title: "Quiet reminders",
+    body: "Opt in to web push and get a nudge when you've drifted. You control it; turn it off any time.",
     cta: "Create an account",
     href: "/register",
   },
   {
     icon: <Users className="w-6 h-6 text-primary" />,
     title: "A small, real community",
-    body: "Follow people, message the ones who follow you back, and ask questions in per-lesson discussion threads. It's small today — and we're honest about that. Every new person makes it better.",
+    body: "Follow people, message mutuals, ask questions under any lesson. It's small today — we're honest about that.",
     cta: "Meet the people",
     href: "/messages",
   },
@@ -319,20 +233,6 @@ export default function LandingPage() {
 
       <main className="flex-grow">
 
-        {/* ── Ticker ──────────────────────────────────────────────── */}
-        <div className="w-full bg-surface-container-lowest border-b border-outline-variant/10 py-2.5 overflow-hidden">
-          <div className="max-w-[1280px] mx-auto ticker-container">
-            <div className="flex gap-12 ticker-content whitespace-nowrap">
-              {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
-                <span key={i} className="flex items-center gap-2 text-[10px] font-['JetBrains_Mono'] text-on-surface-variant/50 uppercase tracking-widest flex-shrink-0">
-                  {item.dot && <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />}
-                  {item.text}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-
         {/* ── Hero ────────────────────────────────────────────────── */}
         <section className="relative pt-12 pb-20 sm:pt-16 sm:pb-24 lg:pt-24 lg:pb-32 overflow-hidden">
           {/* Masked animated grid + drifting aurora glows */}
@@ -344,34 +244,31 @@ export default function LandingPage() {
           <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 bento-grid">
             {/* Left */}
             <div className="col-span-12 lg:col-span-6 flex flex-col justify-center" style={{ opacity: 1 }}>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary mb-6 sm:mb-8 w-fit animate-float">
-                <Zap className="w-3.5 h-3.5 fill-primary" />
-                <span className="font-['JetBrains_Mono'] text-[9px] sm:text-[10px] tracking-[0.15em] sm:tracking-[0.2em] uppercase font-bold">Skill Practice, Not Just Interview Prep</span>
-              </div>
-              <h1 className="font-['Geist'] font-bold tracking-tighter text-on-background mb-6" style={{ fontSize: 'clamp(34px, 7vw, 58px)', lineHeight: 1.07 }}>
-                The AI-powered<br />
-                skill-practice<br />
-                <span className="text-gradient bg-[length:200%_auto] animate-gradient-x">learning platform.</span>
+              <h1 className="font-['Geist'] font-bold tracking-tighter text-on-background mb-6" style={{ fontSize: 'clamp(36px, 7vw, 62px)', lineHeight: 1.07 }}>
+                Learn with an AI mentor<br />
+                <span className="text-gradient bg-[length:200%_auto] animate-gradient-x">that knows what you know.</span>
               </h1>
-              <p className="font-['Geist'] text-base sm:text-lg text-on-surface-variant/80 mb-4 max-w-lg leading-relaxed">
-                AI-generated curriculum. A tutor that knows your lesson. Graded challenges. Mock interviews scored like real debriefs.
+              <p className="font-['Geist'] text-base sm:text-lg text-on-surface-variant/80 mb-8 sm:mb-10 max-w-lg leading-relaxed">
+                Praxis follows what you learn and where you struggle — then tells you exactly what to practice next.
               </p>
-              <p className="font-['Geist'] text-sm sm:text-base text-on-surface-variant/60 mb-8 sm:mb-10 max-w-lg leading-relaxed">
-                Pick a technology and learn it from the ground up — not a quiz app, not a flashcard deck. Interview prep is one part of the loop, not the whole product.
-              </p>
-              <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4">
-                <Link href="/learn" className="w-full sm:w-auto bg-primary text-on-primary px-8 py-4 rounded-xl font-bold flex items-center justify-center gap-3 hover:shadow-[0_0_30px_rgba(16,224,160,0.35)] transition-all active:scale-95 group">
-                  Explore Curriculum
-                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                </Link>
-                {!loggedIn && (
-                  <Link href="/register" className="w-full sm:w-auto glass-card px-8 py-4 rounded-xl font-bold text-on-surface-variant hover:text-on-surface flex items-center justify-center gap-2 transition-colors">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
+                {loggedIn ? (
+                  <Link href={appHref} className="w-full sm:w-auto bg-primary text-on-primary px-8 py-4 rounded-xl font-bold flex items-center justify-center gap-3 hover:shadow-[0_0_30px_rgba(16,224,160,0.35)] transition-all active:scale-95 group">
+                    Go to your dashboard
+                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  </Link>
+                ) : (
+                  <Link href="/register" className="w-full sm:w-auto bg-primary text-on-primary px-8 py-4 rounded-xl font-bold flex items-center justify-center gap-3 hover:shadow-[0_0_30px_rgba(16,224,160,0.35)] transition-all active:scale-95 group">
                     Start free
+                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                   </Link>
                 )}
+                <Link href="/learn" className="text-sm font-bold text-on-surface-variant hover:text-primary transition-colors inline-flex items-center gap-1.5">
+                  Browse the curriculum first <ChevronRight className="w-4 h-4" />
+                </Link>
               </div>
               <p className="mt-6 text-[11px] sm:text-xs font-['JetBrains_Mono'] text-on-surface-variant/40 uppercase tracking-widest">
-                No signup needed to browse · No credit card · Free while we&apos;re early
+                No card · Free while we&apos;re early
               </p>
             </div>
 
@@ -434,30 +331,13 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Capabilities Bar ────────────────────────────────────── */}
-        <section className="py-12 sm:py-14 border-y border-outline-variant/10 bg-surface-container-lowest/60 fade-in-up">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 sm:gap-10 md:gap-0 md:divide-x divide-outline-variant/20">
-              {CAPABILITIES.map((s, i) => (
-                <div key={i} className="flex flex-col items-center text-center px-2 sm:px-6 group">
-                  <div className="flex items-center gap-2 text-on-surface-variant/50 mb-2 font-['JetBrains_Mono'] text-[9px] sm:text-[10px] uppercase tracking-widest">
-                    <span className="text-primary group-hover:scale-110 transition-transform">{s.icon}</span>
-                    {s.label}
-                  </div>
-                  <div className="text-lg sm:text-xl font-bold text-on-surface tracking-tight">{s.value}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
         {/* ── How It Works ────────────────────────────────────────── */}
         <section id="platform" className="py-16 sm:py-24 fade-in-up scroll-mt-20">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
             <div className="text-center mb-12 sm:mb-16">
-              <Eyebrow>The Practice Loop</Eyebrow>
-              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">Three steps. One complete practice loop.</h2>
-              <p className="text-on-surface-variant max-w-xl mx-auto text-sm sm:text-base">Learn the material, prove you can use it, then test it under pressure — no busy work, no generic content. The loop closes when you&apos;re actually ready.</p>
+              <Eyebrow>How It Works</Eyebrow>
+              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">Learn. Practice. Prove.</h2>
+              <p className="text-on-surface-variant max-w-xl mx-auto text-sm sm:text-base">Three steps, one loop — with a mentor watching how you move through it.</p>
             </div>
 
             <div className="relative grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -473,8 +353,7 @@ export default function LandingPage() {
                   </div>
                   <div>
                     <h3 className="font-['Geist'] text-lg sm:text-xl font-bold text-on-surface mb-3">{s.title}</h3>
-                    <p className="text-on-surface-variant text-sm leading-relaxed mb-4">{s.body}</p>
-                    <p className="text-on-surface-variant/50 text-xs leading-relaxed italic">{s.detail}</p>
+                    <p className="text-on-surface-variant text-sm leading-relaxed">{s.body}</p>
                   </div>
                   <div className="mt-auto pt-2">
                     <span className="inline-flex items-center gap-1.5 text-[10px] font-['JetBrains_Mono'] uppercase tracking-widest text-primary bg-primary/10 border border-primary/20 px-3 py-1 rounded-full">
@@ -492,13 +371,13 @@ export default function LandingPage() {
         <section id="curriculum" className="py-16 sm:py-24 bg-surface-container-low/20 fade-in-up scroll-mt-20">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
             <div className="text-center mb-12 sm:mb-16">
-              <Eyebrow>Under the Hood</Eyebrow>
-              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">Every feature earned its place.</h2>
-              <p className="text-on-surface-variant max-w-2xl mx-auto text-sm sm:text-base">No feature exists for a demo. Each one solves a specific failure mode engineers hit during interview prep — the AI generating garbage, the tutor hallucinating, progress that tells you nothing.</p>
+              <Eyebrow>The Mentor</Eyebrow>
+              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">Not a course library. A mentor.</h2>
+              <p className="text-on-surface-variant max-w-2xl mx-auto text-sm sm:text-base">Courses hand you content and wish you luck. Praxis pays attention — to what you&apos;ve read, what you got wrong, and what that says about what you need next.</p>
             </div>
 
             {/* Large showcase */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
               <div id="challenges" className="md:col-span-7 glass-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row gap-6 sm:gap-8 scroll-mt-20">
                 <div className="flex-grow flex flex-col justify-between min-w-0">
                   <div>
@@ -559,19 +438,6 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
-
-            {/* Feature grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-              {FEATURES.map((f, i) => (
-                <div key={i} className="glass-card rounded-2xl p-6 flex flex-col gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-surface-container-high/50 flex items-center justify-center border border-primary/15 flex-shrink-0">
-                    {f.icon}
-                  </div>
-                  <h4 className="font-['Geist'] text-base font-bold text-on-surface">{f.title}</h4>
-                  <p className="text-on-surface-variant text-sm leading-relaxed">{f.body}</p>
-                </div>
-              ))}
-            </div>
           </div>
         </section>
 
@@ -580,8 +446,8 @@ export default function LandingPage() {
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
             <div className="text-center mb-12 sm:mb-16">
               <Eyebrow>The Full Platform</Eyebrow>
-              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">More than a lesson library.</h2>
-              <p className="text-on-surface-variant max-w-2xl mx-auto text-sm sm:text-base">A roadmap so you know where to start, an app you can install and get reminders from, and a small community learning the same things you are.</p>
+              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">Everything around the loop.</h2>
+              <p className="text-on-surface-variant max-w-2xl mx-auto text-sm sm:text-base">A roadmap so you know where to start, an app you can install, and a small community learning alongside you.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {PLATFORM_FEATURES.map((f, i) => (
@@ -594,29 +460,6 @@ export default function LandingPage() {
                   <Link href={f.href} className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:gap-2.5 transition-all w-fit">
                     {f.cta} <ArrowRight className="w-4 h-4" />
                   </Link>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── New: engagement features ────────────────────────────── */}
-        <section className="py-16 sm:py-24 fade-in-up">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-            <div className="text-center mb-12 sm:mb-16">
-              <Eyebrow>Just Shipped</Eyebrow>
-              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">Reading a lesson is now a conversation.</h2>
-              <p className="text-on-surface-variant max-w-xl mx-auto text-sm sm:text-base">Four additions that turn the lesson viewer from a one-way read into somewhere you actually work.</p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {NEW_FEATURES.map((f, i) => (
-                <div key={i} className="glass-card rounded-2xl p-6 flex flex-col gap-4 relative overflow-hidden">
-                  <span className="absolute top-4 right-4 text-[9px] font-['JetBrains_Mono'] uppercase tracking-widest text-primary bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-full">New</span>
-                  <div className="w-11 h-11 rounded-xl bg-surface-container-high/60 flex items-center justify-center border border-primary/15 flex-shrink-0">
-                    {f.icon}
-                  </div>
-                  <h4 className="font-['Geist'] text-base font-bold text-on-surface">{f.title}</h4>
-                  <p className="text-on-surface-variant text-sm leading-relaxed">{f.body}</p>
                 </div>
               ))}
             </div>
