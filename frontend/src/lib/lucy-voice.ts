@@ -600,6 +600,13 @@ export const JOURNEY_ACTS: Record<JourneyAct, { kicker: string; cta: string }> =
 export function resumeWhere(
   state: string | undefined,
   facts?: { gradeable_total: number; gradeable_attempted: number; wrong_answers: number },
+  /** The Journey Authority's act, when the caller has it. The canonical ladder has no
+   *  "finished reading" state — `reading` spans until the quiz — so the act is the only
+   *  input that can tell "stopped partway" apart from "told us the read-through is
+   *  done". Pre-Sprint-2 gate finding #1 (2026-08-04): right after Finish Reading, this
+   *  line said "You stopped partway through the reading." under a "Take the Quick
+   *  Check" CTA — contradicting the learner's own explicit act four pixels above. */
+  act?: string,
 ): string {
   if (!state || state === "unread") return ""
   if (state === "reading") {
@@ -607,6 +614,9 @@ export function resumeWhere(
     // Mid-quiz is a different stopping point from mid-reading, and saying the
     // wrong one is worse than saying nothing.
     if ((facts?.gradeable_attempted ?? 0) > 0 && left > 0) return RESUME.quizWaiting(left)
+    // Reading is DONE (the act already moved past it): the kicker + CTA carry the whole
+    // truth, and any "where you stopped" sentence here would either repeat them or lie.
+    if (act === "take_quiz") return ""
     return RESUME.reading
   }
   if (state === "quiz_done") {

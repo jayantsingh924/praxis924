@@ -202,7 +202,7 @@ export default function DashboardPage() {
         if (cancelled) return
         setBecause(continueBecause(lstate.resume.next_action.reason_code, ctx.skills))
         setResumeState(st?.state || ctx.lesson_state || "")
-        setResumeWhereLine(st ? resumeWhere(st.state, st.facts) : "")
+        setResumeWhereLine(st ? resumeWhere(st.state, st.facts, lstate.resume.next_action.act) : "")
       })
       .catch(() => {
         if (!cancelled) { setBecause(""); setResumeState(""); setResumeWhereLine("") }

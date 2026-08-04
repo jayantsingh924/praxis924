@@ -351,3 +351,45 @@ def test_current_lesson_never_contradicts_the_act(db_session):
     if act["lesson_id"]:
         assert r["current_lesson"] is not None, "the act names a lesson the payload denies"
         assert r["current_lesson"]["lesson"]["id"] == act["lesson_id"]
+
+
+def test_act_and_current_lesson_never_disagree_after_a_quiz_with_wrong_answers(db_session):
+    """Pre-Sprint-2 gate finding #2 (2026-08-04), pinned.
+
+    The quiz gate flips legacy `completed`, so `_resume_core` advanced `current_lesson`
+    to the NEXT lesson while the ladder still owed `review_answers` on the one just
+    quizzed — and the dashboard rendered lesson 2's name and a "Not started" badge over
+    a "Review your answers" CTA that belonged to lesson 1. The act is the authority on
+    WHERE, and `resume()` now applies that rule when the two DISAGREE, not only when
+    `current_lesson` is empty."""
+    from app.models.content import Exercise, ExerciseType
+    from app.repositories.progress_repository import progress_repository
+    from app.services import lesson_state_service
+
+    _, _, _, lessons, user = _seed(db_session)
+    l1 = lessons[0]
+    exs = []
+    for i in range(3):
+        ex = Exercise(lesson_id=l1.id, exercise_type=ExerciseType.mcq, question=f"q{i}",
+                      options='["a","b"]', answer="a", order_index=i)
+        db_session.add(ex); db_session.flush()
+        exs.append(ex)
+
+    # The real ladder, in order: open -> finish reading -> answer everything (one right,
+    # two wrong) -> the same legacy-completed sync the attempt endpoint runs.
+    lesson_state_service.record_open(db_session, user.id, l1.id)
+    lesson_state_service.record_reading_finished(db_session, user.id, l1.id)
+    for i, ex in enumerate(exs):
+        progress_repository.record_attempt(db_session, user_id=user.id, exercise_id=ex.id,
+                                           lesson_id=l1.id, is_correct=(i == 0), answer="x")
+    lesson_state_service.sync_legacy_completed(db_session, user.id, l1.id)
+
+    r = learner_state.resume(db_session, user.id)
+    assert r["next_action"]["act"] == journey_authority.REVIEW_ANSWERS
+    assert r["next_action"]["lesson_id"] == str(l1.id), (
+        "the review debt belongs to the lesson that was quizzed"
+    )
+    assert r["current_lesson"]["lesson"]["id"] == str(l1.id), (
+        "current_lesson must follow the act — naming lesson 2 under a 'Review your "
+        "answers' CTA is the exact cross-surface contradiction the gate caught"
+    )

@@ -198,12 +198,21 @@ def resume(db: Session, user_id) -> dict:
     # dashboard's Continue card among them — would show nothing while the journey had a
     # clear next step. The act is the authority on WHERE, so the object follows it.
     #
+    # AND the same rule applies when the two DISAGREE, not just when one is empty
+    # (pre-Sprint-2 gate finding #2, 2026-08-04): the quiz gate flips `completed`, so
+    # `_resume_core` advances `current_lesson` to the NEXT lesson while the ladder still
+    # owes `review_answers` on the one just quizzed — and the dashboard rendered lesson
+    # 2's name and "Not started" badge over a "Review your answers" CTA that belonged to
+    # lesson 1. One authority on WHERE; the object follows it in both cases.
+    #
     # `resume_reason` is deliberately NOT patched to match: it is legacy with no readers
     # left (A1) and is deleted after the consumption slice. Teaching a field we are
     # removing to agree with a field we are keeping is work that ages badly.
-    if out.get("current_lesson") is None and out["next_action"].get("lesson_id"):
+    act_lid = out["next_action"].get("lesson_id")
+    cur_lid = ((out.get("current_lesson") or {}).get("lesson") or {}).get("id")
+    if act_lid and act_lid != cur_lid:
         lesson = db.query(ContentItem).filter(
-            ContentItem.id == UUID(out["next_action"]["lesson_id"]),
+            ContentItem.id == UUID(act_lid),
             ContentItem.deleted_at.is_(None),
         ).first()
         if lesson:
