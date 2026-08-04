@@ -1,4 +1,4 @@
-# GenAI Domain Design Document (GDDD) — v1.0.1
+# GenAI Domain Design Document (GDDD) — v1.0.2
 
 **Status: DESIGN-COMPLETE (owner, 2026-08-05) — bug-fix-only.** Owner votes in §14. From
 here this document accepts **only defect fixes driven by implementation evidence** — no new
@@ -52,6 +52,8 @@ evidence-first amendment rule (status block). No design content changed.*
 *v1.0.1 (2026-08-05): owner execution rulings recorded — read-only triage question (status
 block), G13 canonical phrasing refined (§3), F1 flagship quality bar + formal retrospective
 artifact & triage discipline (§12). No architecture changed.*
+
+*v1.0.2 (2026-08-05): Owner Closing Note appended (verbatim). Document closed.*
 
 ---
 
@@ -525,3 +527,29 @@ AF  Tool calling + Planning → Agent loop → Reflection
 
 When the post-beta extraction lands, this appendix is superseded by it and reduced to a
 pointer — it must not be grown into a parallel hand-maintained graph.
+
+---
+
+## Owner Closing Note (2026-08-05, verbatim)
+
+> The purpose of GDDD is no longer to answer questions. Its purpose is to prevent new ones.
+>
+> From this point onward, the quality of Praxis will not be determined by the elegance of its
+> architecture. It will be determined by the quality of its first shipped learning path.
+>
+> Every future architectural change must earn its place through evidence from real learners.
+> Not opinions. Not intuition. Not exciting ideas. Only evidence.
+>
+> If F1 succeeds, it validates the design. If F1 fails, it teaches us how to improve the
+> design. Either outcome moves Praxis forward.
+>
+> The design phase is complete. The apprenticeship begins now.
+>
+> **Design is finished. Now earn the architecture through execution.**
+
+*One forward-looking line, also the owner's:* this document is not only the GenAI design —
+it is Praxis's **first domain instantiation** of the authoring methodology. If F1 validates
+the pattern, future domains (Cyber Security, DevOps, Cloud, Data Engineering, Rust, Go, …)
+follow the same shape: `authoring-methodology.md` × one `<domain>-design.md`. The pattern
+earns that status the same way everything else here does — through F1's evidence, not by
+declaration.
