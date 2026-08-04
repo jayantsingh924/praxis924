@@ -139,11 +139,14 @@ export default function RegisterPage() {
                   <label className="font-code-label text-code-label text-on-surface-variant uppercase tracking-wider" htmlFor="password">Password</label>
                   <input
                     className="w-full bg-surface-container-highest/30 border border-outline-variant/30 rounded-lg px-4 py-3 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all placeholder:text-outline/50"
-                    id="password" placeholder="At least 8 characters" required type="password" minLength={8}
+                    id="password" placeholder="At least 10 characters" required type="password" minLength={10}
                     value={password} onChange={(e) => setPassword(e.target.value)}
                   />
-                  <p className={`text-xs ${password && password.length < 8 ? "text-amber-400" : "text-on-surface-variant"}`}>
-                    Must be at least 8 characters.
+                  {/* 10, matching core/passwords.py MIN_LENGTH and the submit check above —
+                      this copy said 8 while validation rejected anything under 10, so a
+                      9-character password satisfied everything on screen and still failed. */}
+                  <p className={`text-xs ${password && password.length < 10 ? "text-amber-400" : "text-on-surface-variant"}`}>
+                    Must be at least 10 characters.
                   </p>
                 </div>
 
