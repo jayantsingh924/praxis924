@@ -69,9 +69,11 @@ Rule:
 No changes allowed unless:
 
 1. Production evidence contradicts the contract.
-2. A new feature intentionally changes the contract.
-3. A security/data-loss issue requires modification.
+2. Security requires modification.
+3. A data migration requires it.
+4. An intentional product redesign changes the contract.
 ```
+*(Amended 2026-08-05 by the owner from three conditions to these four.)*
 
 Scope of the freeze: `journey_authority.py`, `learner_state.py`, `track_scope.py`,
 Resume, review scoping, Lucy grounding inference.
