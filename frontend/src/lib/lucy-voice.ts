@@ -655,7 +655,15 @@ export function continueBecause(
   const find = (code: string) => skills.find((s) => s.reason_codes.includes(code))
   // Mid-lesson rungs: the act itself already names what is pending, so the "why" only
   // has to say why it is worth picking back up.
-  if (reason === "READING_NOT_FINISHED" || reason === "LESSON_NOT_OPENED")
+  // LESSON_NOT_OPENED gets its OWN line: it used to share READING_NOT_FINISHED's copy,
+  // which told a learner who had never opened the lesson "you're partway through" —
+  // factually false, and directly beside a correct "Not started" badge. Journey
+  // Authority 2.0.2 made this the standard first card after any track switch, which is
+  // what surfaced it. Truth over warmth (constitution T5): Lucy never claims progress
+  // that does not exist.
+  if (reason === "LESSON_NOT_OPENED")
+    return "A fresh start — this is where your track begins."
+  if (reason === "READING_NOT_FINISHED")
     return "You're partway through — let's pick it back up."
   if (reason === "QUIZ_UNATTEMPTED")
     return "You've read it — the check is what turns that into evidence."
