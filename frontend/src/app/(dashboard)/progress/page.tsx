@@ -15,7 +15,7 @@ import { learnerService, LearnerState } from "../../../services/learner-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { GuestWall } from "../../../components/guest-wall"
 import { AchievementGrid } from "../../../components/achievement-badge"
-import { LucyNarrative, useMentorHome } from "../../../components/lucy-mentor-home"
+import { LucyNarrative, LucyReadinessCard, useMentorHome } from "../../../components/lucy-mentor-home"
 import { LucyCompactCard } from "../../../components/lucy-compact-card"
 import { LucyTimeline } from "../../../components/lucy-timeline"
 
@@ -126,9 +126,14 @@ export default function ProgressPage() {
       {/* S4-2: the mentor's thread, framed as interpretation on this surface. */}
       <LucyCompactCard surface="progress" />
 
-      {/* S3-2: the same weekly narrative as the Mentor Dashboard — percentages below,
-          the story in Lucy's words here (Article VI: one voice everywhere). */}
+      {/* S3-2: the weekly narrative — since Sprint 2 (owner 2026-08-05) this page is its
+          ONLY home (the dashboard copy was a duplicate; one surface, one voice). */}
       <LucyNarrative home={mentorHome} />
+
+      {/* D-4 readiness — relocated here from the dashboard (Sprint 2 proposal #8):
+          a measurement trend belongs on the surface that owns "how am I progressing
+          over time". Renders nothing without a readiness row. */}
+      <LucyReadinessCard home={mentorHome} />
 
       {/* S4-1: the visible history — recorded facts only, grouped by time. */}
       <LucyTimeline />

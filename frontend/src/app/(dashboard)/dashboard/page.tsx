@@ -1,11 +1,13 @@
 /*
  * Praxis924 — learner dashboard (Dashboard IA contract D1–D7).
  *
- * Hierarchy (temporal only — structural content lives on Roadmap):
+ * Hierarchy (temporal only — structural content lives on Roadmap). Order 3↔4 swapped
+ * by Sprint 2 ruling R1 (owner, 2026-08-05, the sanctioned intentional-redesign change):
+ * mentor-guided learning is the promise, so the mentor's insight outranks raw numbers.
  *   1. Today's Journey  (Journey Authority consumer — sole primary CTA)
  *   2. Lucy             (voice only — never a destination)
- *   3. Today's Progress
- *   4. Mentor Observations
+ *   3. Mentor Notes     (one thought, one action)
+ *   4. Today's Progress (three tiles; zero state = one quiet line)
  *   5. Recent Activity
  *
  * Dashboard never derives or repairs journey state (D7). It renders the effective
@@ -268,7 +270,10 @@ export default function DashboardPage() {
       {/* 2. Lucy — voice only (contract D2) */}
       <LucyHost />
 
-      {/* 3. Today's Progress. Sprint 2 R2 (owner 2026-08-05): the zero state is ONE
+      {/* 3. Mentor Notes — above the numbers (R1): the mentor speaks before the stats. */}
+      <LucyMentorHome />
+
+      {/* 4. Today's Progress. Sprint 2 R2 (owner 2026-08-05): the zero state is ONE
           quiet line, never a strip of three nothing-tiles (the old block was three
           claims of absence dressed as numbers, and the birthplace of two
           contradictory-copy bugs). Sprint 2 removal: the Completion% tile duplicated
@@ -301,9 +306,6 @@ export default function DashboardPage() {
           </section>
         )
       )}
-
-      {/* 4. Mentor Observations */}
-      <LucyMentorHome />
 
       {/* 5. Recent Activity */}
       <LucyTimeline recent={3} />
