@@ -1,4 +1,4 @@
-# GenAI Domain Design Document (GDDD) — DRAFT v0.2
+# GenAI Domain Design Document (GDDD) — DRAFT v0.3
 
 **Status: DRAFT — owner review pending. Nothing in this document is approved or frozen.**
 
@@ -23,6 +23,10 @@ IA's D9 branch-xor-leaf invariant).
 (§4, G9), observable competency map + matrix (§6), product/infrastructure CCO split (§9),
 "Knowledge Worker" concept family (G10), expanded future placeholders (§13), Canonical
 Vocabulary (Appendix A, G11) and concept prerequisite graph seed (Appendix B, G12).*
+
+*v0.3 (2026-08-05): "primary learning surface" principle scoped and adopted (§3, G13);
+path-vs-lesson granularity rule + depth-on-demand rule (§7); knowledge-platform pillars
+explicitly parked as a separate post-beta product proposal (§13); owner question Q7.*
 
 ---
 
@@ -64,6 +68,15 @@ curriculum's stance, stated once:
   probabilistic only where it earns its place, measured always.
 - **Appear intelligent vs remain trustworthy — choose trustworthy.** (The house rule; the
   curriculum teaches the same choice Praxis itself makes.)
+- **Praxis is the primary learning surface (G13).** A learner should never need to leave
+  Praxis to *understand what a path teaches*: every lesson is self-contained — theory,
+  intuition, code, pitfalls in one place — and official docs are cited for reference and
+  latest APIs, never assigned as the teaching. Two deliberate boundaries: the promise covers
+  what the curriculum claims to teach, not all knowledge; and its purpose is **complete
+  teaching, not captured attention** — the platform's transformation philosophy stands (a
+  learner who eventually needs Praxis less is a success, not a churn metric). The in-platform
+  answer to "I need this explained beyond the lesson" is Lucy grounded in the curriculum,
+  not an ever-growing reference wing.
 
 ## 4. Domain invariants and production principles
 
@@ -216,6 +229,14 @@ first arc. This is the **whole of release slice 1's universe**; see §12.
 Framework sequencing after Fundamentals is an owner call (§14 Q3); the recommendation is
 LangGraph first (house expertise — Lucy runs on it — and current industry demand).
 
+**Depth and granularity rule.** The v1 inventory is a floor, not a ceiling: full coverage of
+a framework (streaming, interrupts, persistence, production patterns, architecture) arrives
+later as *additional paths under the same framework*, added on demand with no redesign of
+this document. Granularity follows the FastAPI calibration — a path is a ~6-lesson course;
+single concepts (state, nodes, edges, conditional routing) are *lessons inside* a path, never
+paths of their own. Over-fragmenting concepts into paths is the same mistake class as
+topics-as-frameworks (G3).
+
 ## 8. Capstone evolution spine
 
 **G7 — Concept-level spine, artifact-level segments.** It is NOT one linear artifact chained
@@ -320,9 +341,20 @@ agents / computer use · further Knowledge Worker instances (Document Assistant,
 Assistant, Workflow Agent, Autonomous Team) · evaluation-at-scale. Each arrives as a new
 path/framework under the §5 structure — no redesign of this document required, only additions.
 
+**Explicitly out of curriculum scope (G13):** knowledge-platform surfaces — concept
+encyclopedia, documentation-style framework reference, cookbook, troubleshooting guides,
+version/migration notes, a "three pillars" (Learning/Reference/Practice) restructure. These
+are *product* work: new content types, schemas, and surfaces, subject to the feature freeze
+and the co-founder review process, sized far beyond curriculum authoring capacity
+(hand-review scales with paths; the flagship arc was 48 lessons). If pursued, they get their
+own post-beta product proposal; this document only records that the idea exists. Until then:
+Lucy grounded in the curriculum is the reference surface, and content freshness is owned by
+the release/CCSS pipeline plus the §12 validator candidates (deprecated-import / model-id
+drift).
+
 ## 14. Decision log and open questions
 
-**Decisions proposed (G1–G12):** see inline above. All are DRAFT until owner review.
+**Decisions proposed (G1–G13):** see inline above. All are DRAFT until owner review.
 Structural decisions (G2, G3, G5, G6) are recorded here only as *rationale*; on approval the
 **canonical doc's frozen placements are amended** and this log links to that amendment —
 this log never becomes a second source of truth for IA.
@@ -342,6 +374,9 @@ this log never becomes a second source of truth for IA.
    this arc. Where does GenAI blueprint work sit relative to them?
 6. **G9 Domain-Invariants tier** — accept for this domain now; promote into the methodology
    only if a second domain needs it?
+7. **Knowledge-platform pillars (G13)** — parked as a separate post-beta product proposal.
+   Confirm the parking, or ask for that proposal to be drafted now as an explicitly
+   *unscheduled* vision document?
 
 ---
 
