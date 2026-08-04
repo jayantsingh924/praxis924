@@ -11,9 +11,10 @@ timeline event. `completed_at` is the truth that survived; both artifacts derive
   * ReviewSchedule.next_review_date = completed_at.date() + SPACED_INTERVALS[0]
     (a date already in the past means the review is due NOW — that is honest, the
     learner really did complete the lesson that long ago)
-  * LearnerEvent(LESSON_COMPLETED).occurred_at = completed_at
+  * the LESSON_COMPLETED event's occurred_at = completed_at
     (never "now" — a migration that stamps today's date onto yesterday's completion
-    would fabricate history, Article V)
+    would fabricate history, Article V; written via mentor_events.emit, the log's
+    single writer, which grew an occurred_at parameter for exactly this case)
 
 Idempotent by construction: rows are only created where none exist for
 (user_id, lesson_id) [schedule] / (user_id, lesson_id, event_type) [event], so a second
@@ -31,8 +32,9 @@ from datetime import timedelta
 from sqlalchemy import and_
 
 from app.core.database import SessionLocal
+from app.models.learner_event import LearnerEvent
 from app.models.progress import LessonProgress, ReviewSchedule, SPACED_INTERVALS
-from app.services.mentor_events import LearnerEvent, LESSON_COMPLETED, CONTEXTUAL
+from app.services.mentor_events import mentor_events, LESSON_COMPLETED, CONTEXTUAL
 
 
 def find_gaps(db):
@@ -87,14 +89,17 @@ def main() -> int:
                 user_id=lp.user_id, lesson_id=lp.lesson_id, interval_index=0,
                 next_review_date=lp.completed_at.date() + timedelta(days=SPACED_INTERVALS[0]),
             ))
+        db.commit()
+        # Events go through the SINGLE WRITER (mentor_events.emit) — the append-only
+        # log's guard test rejects any direct LearnerEvent construction, migrations
+        # included; emit grew an occurred_at parameter for exactly this case.
         for lp in missing_event:
-            db.add(LearnerEvent(
-                user_id=lp.user_id, lesson_id=lp.lesson_id,
+            mentor_events.emit(
+                db, user_id=lp.user_id, lesson_id=lp.lesson_id,
                 event_type=LESSON_COMPLETED, mode=CONTEXTUAL,
                 payload={"backfilled": True, "source": "backfill_completion_side_effects"},
                 occurred_at=lp.completed_at,
-            ))
-        db.commit()
+            )
         print(f"\nApplied: {len(missing_schedule)} schedules, {len(missing_event)} events.")
 
         # Self-verify idempotency immediately: the same scan must now find nothing.

@@ -42,11 +42,20 @@ class MentorEvents:
         self, db: Session, *, user_id: UUID, event_type: str, mode: str = PUSH,
         skill_id: Optional[UUID] = None, lesson_id: Optional[UUID] = None,
         payload: Optional[dict] = None, engine_version: Optional[str] = None,
+        occurred_at: Optional[datetime] = None,
     ) -> LearnerEvent:
-        """Append one event to the Observe log. The single writer (append-only)."""
+        """Append one event to the Observe log. The single writer (append-only).
+
+        `occurred_at` is for MIGRATIONS ONLY (backfill_completion_side_effects, owner
+        ruling 2026-08-05): recreating a derived event for a completion that really
+        happened at `completed_at` must carry that real timestamp — stamping "now" onto
+        yesterday's completion fabricates history (Article V). Live emitters must keep
+        omitting it; the single-writer guard test is what forces even migrations to come
+        through here instead of constructing rows themselves."""
         ev = LearnerEvent(
             user_id=user_id, event_type=event_type, mode=mode,
             skill_id=skill_id, lesson_id=lesson_id, payload=payload, engine_version=engine_version,
+            **({"occurred_at": occurred_at} if occurred_at is not None else {}),
         )
         db.add(ev)
         db.commit()
