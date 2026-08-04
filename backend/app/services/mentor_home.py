@@ -82,8 +82,13 @@ def _week_attempt_rows(db: Session, user_id: UUID, now: datetime):
     return ex_rows, ch_rows
 
 
-def _narrative(db: Session, user_id: UUID, now: datetime) -> dict:
-    """S3-2: weekly facts — measured activity × current standing. Never a delta."""
+def _narrative(db: Session, user_id: UUID, now: datetime, scope=None) -> dict:
+    """S3-2: weekly facts — measured activity × current standing. Never a delta.
+
+    `scope` (audit S2, owner ruling 2026-08-04): "Your week, as I measured it" names
+    SKILLS, so after a track switch it must not narrate other-track-only ones. Read-time
+    filter over the same attempt rows — the digest (pure counts, names nothing) stays
+    deliberately unfiltered per the same ruling (S6)."""
     ex_rows, ch_rows = _week_attempt_rows(db, user_id, now)
     if not ex_rows and not ch_rows:
         # A silent week produces silence (Article V) — even a standing fact ("Y needs
@@ -92,6 +97,8 @@ def _narrative(db: Session, user_id: UUID, now: datetime) -> dict:
     correct_by_skill: dict = {}
     for skill_id, correct, _at in list(ex_rows) + list(ch_rows):
         if skill_id is None:
+            continue
+        if scope is not None and not scope.allows(skill_id):
             continue
         if correct:
             correct_by_skill[skill_id] = correct_by_skill.get(skill_id, 0) + 1
@@ -122,6 +129,8 @@ def _narrative(db: Session, user_id: UUID, now: datetime) -> dict:
         .filter(LearnerSkillState.user_id == user_id)
         .all()
     )
+    if scope is not None:
+        touched = [(sk, st) for sk, st in touched if scope.allows(sk.id)]
     if touched:
         views = mastery_repository.get_state_views(db, user_id, [sk.id for sk, _ in touched], now)
         weak = [
@@ -234,11 +243,18 @@ def _digest(db: Session, user_id: UUID, now: datetime) -> dict | None:
 
 
 def home(db: Session, user: User, now: datetime) -> dict:
-    """The Mentor Dashboard payload: narrative + readiness + digest, one snapshot (TP-8)."""
+    """The Mentor Dashboard payload: narrative + readiness + digest, one snapshot (TP-8).
+
+    Scope split per the audit rulings (2026-08-04): narrative names skills → track-scoped
+    (S2); digest is pure effort counts → deliberately global (S6); readiness was already
+    track-scoped by construction."""
+    from app.services import track_scope
+
+    scope = track_scope.resolve(db, user)
     return {
         "policy_version": POLICY_VERSION,
         "generated_at": now,
-        "narrative": _narrative(db, user.id, now),
+        "narrative": _narrative(db, user.id, now, scope=scope),
         "readiness": _readiness(db, user, now),
         "digest": _digest(db, user.id, now),
     }

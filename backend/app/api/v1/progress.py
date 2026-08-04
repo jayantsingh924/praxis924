@@ -278,8 +278,25 @@ def get_my_achievements(db: Session = Depends(get_db), user: User = Depends(get_
 
 @router.get("/review-queue", response_model=list[ReviewItemOut])
 def get_review_queue(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Lessons due for review today (or overdue), ordered by due date."""
+    """Lessons due for review today (or overdue), ordered by due date. Deliberately
+    CROSS-TRACK (audit G1): the journey act only surfaces in-track reviews (JA 2.0.2),
+    so this queue is where other-track reviews remain visible — each item carries its
+    technology so the client can label them."""
+    from app.models.content import Domain, Framework, Technology
+
     rows = progress_repository.get_review_queue(db, user.id)
+    lesson_ids = [item.id for _sched, item in rows]
+    tech_by_lesson = dict()
+    if lesson_ids:
+        tech_rows = (
+            db.query(ContentItem.id, Technology.slug, Technology.name)
+            .join(Framework, Framework.id == ContentItem.framework_id)
+            .join(Domain, Domain.id == Framework.domain_id)
+            .join(Technology, Technology.id == Domain.technology_id)
+            .filter(ContentItem.id.in_(lesson_ids))
+            .all()
+        )
+        tech_by_lesson = {lid: (slug, name) for lid, slug, name in tech_rows}
     return [
         ReviewItemOut(
             lesson_id=sched.lesson_id,
@@ -288,6 +305,8 @@ def get_review_queue(db: Session = Depends(get_db), user: User = Depends(get_cur
             next_review_date=sched.next_review_date,
             interval_index=sched.interval_index,
             last_reviewed_at=sched.last_reviewed_at,
+            technology_slug=tech_by_lesson.get(item.id, ("", ""))[0],
+            technology_name=tech_by_lesson.get(item.id, ("", ""))[1],
         )
         for sched, item in rows
     ]

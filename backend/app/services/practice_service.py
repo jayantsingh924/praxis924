@@ -77,12 +77,20 @@ def _skill_entry(sk: SkillNode, view: StateView, eligible: int, solved: int) -> 
     }
 
 
-def skills_index(db: Session, user_id: UUID) -> dict:
+def skills_index(db: Session, user_id: UUID, scope=None) -> dict:
     """TP-1/TP-2: every CANONICAL skill with ≥1 eligible challenge, annotated for the
     caller. Query budget: eligible counts (1) + solved counts (1) + skill rows (1) +
-    bulk state views (1)."""
+    bulk state views (1).
+
+    `scope` (audit S4, owner ruling 2026-08-04): the practice hub lists only skills
+    relevant to the active track — a platform-wide index put other-track topics in a
+    learner's guidance. A `track_scope.TrackScope` (or None ⇒ unscoped, e.g. no track).
+    The topic DETAIL route stays reachable by direct URL on purpose: deep links from
+    history/timeline remain honest."""
     now = datetime.now(timezone.utc)
     eligible = challenge_repository.eligible_counts_by_skill(db)
+    if scope is not None:
+        eligible = {sid: n for sid, n in eligible.items() if scope.allows(sid)}
     if not eligible:
         return {"policy_version": POLICY_VERSION, "generated_at": now, "skills": []}
     solved = challenge_repository.solved_counts_by_skill(db, user_id)

@@ -91,6 +91,10 @@ export interface ReviewItem {
   next_review_date: string
   interval_index: number
   last_reviewed_at?: string | null
+  /** Audit G1: the lesson's home technology — the queue is deliberately cross-track,
+   *  and consumers label items from outside the active track. */
+  technology_slug?: string
+  technology_name?: string
 }
 
 export interface ReviewResult {

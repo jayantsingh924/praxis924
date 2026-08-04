@@ -27,6 +27,10 @@ export interface TimelineEntry {
   title_seed: string
   skill_id: string
   lesson_id: string
+  /** Audit S5: the entry's home technology — the client labels history from another
+   *  track instead of letting it read as current guidance. Empty when unanchored. */
+  technology_slug: string
+  technology_name: string
 }
 
 export interface MentorTimeline {

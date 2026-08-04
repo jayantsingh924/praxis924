@@ -22,12 +22,14 @@ from sqlalchemy.orm import Session
 from app.models.challenge import LessonChallenge, ChallengeAttempt
 from app.models.learner_daily_plan import LearnerDailyPlan
 from app.models.learner_readiness import LearnerReadiness
-from app.models.content import ContentItem, ContentStatus, Technology
+from app.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
 from app.models.skill import ContentItemSkill, SkillNode
+from app.models.user import User
 from app.repositories.mastery_repository import mastery_repository
 from app.services.planner_service import planner_service
 from app.services import mentor_events
 from app.services import assertion_service as asrt
+from app.services import track_scope
 
 DASHBOARD, LEARN, PROGRESS, PRACTICE = "dashboard", "learn", "progress", "practice"
 _PROGRESSED = (asrt.DEVELOPING, asrt.STRONG)
@@ -64,6 +66,13 @@ class TimelineEntry:
     title_seed: str
     skill_id: str = ""
     lesson_id: str = ""
+    # Audit S5 (owner ruling 2026-08-04): history is LABELED, never filtered — the client
+    # shows the technology name when an entry belongs to a different track than the
+    # learner's active one, so "Solved Hello JSX" on a .NET dashboard reads as history
+    # rather than current guidance. Empty when the entry has no lesson anchor (milestones,
+    # readiness — the latter already names its technology in the copy).
+    technology_slug: str = ""
+    technology_name: str = ""
 
 
 @dataclass
@@ -126,16 +135,21 @@ class MentorDelivery:
         skill_names = dict(
             db.query(SkillNode.id, SkillNode.name).filter(SkillNode.id.in_(skill_ids)).all()
         ) if skill_ids else {}
+        lesson_tech = self._technologies_of_lessons(db, lesson_ids)
+        skill_tech = self._technologies_of_skills(db, skill_ids)
         for e in events:
             if e.event_type == mentor_events.LESSON_COMPLETED:
                 title = lesson_titles.get(e.lesson_id)
+                t_slug, t_name = lesson_tech.get(e.lesson_id, ("", ""))
                 entries.append(TimelineEntry(
                     kind="lesson_completed", occurred_at=e.occurred_at,
                     title_seed=f"Completed “{title}”" if title else "Completed a lesson",
                     lesson_id=str(e.lesson_id or ""),
+                    technology_slug=t_slug, technology_name=t_name,
                 ))
             else:
                 name = skill_names.get(e.skill_id)
+                t_slug, t_name = skill_tech.get(e.skill_id, ("", ""))
                 entries.append(TimelineEntry(
                     kind="mastery_milestone", occurred_at=e.occurred_at,
                     title_seed=(
@@ -143,6 +157,7 @@ class MentorDelivery:
                         else "Reached a mastery milestone"
                     ),
                     skill_id=str(e.skill_id or ""),
+                    technology_slug=t_slug, technology_name=t_name,
                 ))
 
         # First-time challenge solves (a re-solve is practice, not a new milestone).
@@ -161,30 +176,38 @@ class MentorDelivery:
             .limit(TIMELINE_CAP)
             .all()
         )
-        ch_titles = dict(
-            db.query(LessonChallenge.id, LessonChallenge.title)
+        ch_rows = (
+            db.query(LessonChallenge.id, LessonChallenge.title, LessonChallenge.lesson_id)
             .filter(LessonChallenge.id.in_([c for c, _ in solves]))
             .all()
-        ) if solves else {}
+        ) if solves else []
+        ch_titles = {cid: title for cid, title, _lid in ch_rows}
+        ch_lessons = {cid: lid for cid, title, lid in ch_rows}
+        ch_tech = self._technologies_of_lessons(db, {lid for lid in ch_lessons.values() if lid})
         for challenge_id, first_at in solves:
             title = ch_titles.get(challenge_id)
+            t_slug, t_name = ch_tech.get(ch_lessons.get(challenge_id), ("", ""))
             entries.append(TimelineEntry(
                 kind="challenge_solved", occurred_at=first_at,
                 title_seed=f"Solved “{title}” in code" if title else "Solved a coding challenge",
+                technology_slug=t_slug, technology_name=t_name,
             ))
 
         # Readiness updates (S3's cache rows — each update was a real rung transition).
         readiness = (
-            db.query(LearnerReadiness, Technology.name)
+            db.query(LearnerReadiness, Technology.slug, Technology.name)
             .join(Technology, Technology.id == LearnerReadiness.technology_id)
             .filter(LearnerReadiness.user_id == user_id)
             .all()
         )
-        for row, tech_name in readiness:
+        for row, tech_slug, tech_name in readiness:
             if row.updated_at is not None:
                 entries.append(TimelineEntry(
                     kind="readiness_updated", occurred_at=row.updated_at,
                     title_seed=f"Lucy updated your {tech_name} readiness",
+                    # The technology was always in the copy; carrying it structurally
+                    # (audit S5 follow-up) lets the client label it like every other kind.
+                    technology_slug=tech_slug, technology_name=tech_name,
                 ))
 
         entries.sort(key=lambda e: e.occurred_at, reverse=True)
@@ -230,7 +253,57 @@ class MentorDelivery:
 
         return notes
 
-    def _attach_lessons(self, db: Session, focus: List[PresenceItem]) -> None:
+    def _technologies_of_skills(self, db: Session, skill_ids) -> dict:
+        """skill_id -> (technology_slug, technology_name), via the lessons that teach it
+        (audit S5 follow-up — verification found mastery_milestone entries unlabelable).
+
+        A skill taught in MORE THAN ONE technology gets NO label on purpose: a genuinely
+        shared canonical skill is not "another track's history", and labeling it with an
+        arbitrary one of its homes would assert something we don't know. Label only when
+        unambiguous."""
+        ids = {sid for sid in (skill_ids or set()) if sid}
+        if not ids:
+            return {}
+        rows = (
+            db.query(ContentItemSkill.skill_id, Technology.slug, Technology.name)
+            .join(ContentItem, ContentItem.id == ContentItemSkill.content_item_id)
+            .join(Framework, Framework.id == ContentItem.framework_id)
+            .join(Domain, Domain.id == Framework.domain_id)
+            .join(Technology, Technology.id == Domain.technology_id)
+            .filter(ContentItemSkill.skill_id.in_(ids))
+            .distinct()
+            .all()
+        )
+        by_skill: dict = {}
+        ambiguous = set()
+        for sid, slug, name in rows:
+            if sid in ambiguous:
+                continue
+            if sid in by_skill and by_skill[sid][0] != slug:
+                del by_skill[sid]
+                ambiguous.add(sid)
+                continue
+            by_skill[sid] = (slug, name)
+        return by_skill
+
+    def _technologies_of_lessons(self, db: Session, lesson_ids) -> dict:
+        """lesson_id -> (technology_slug, technology_name), one bulk read (audit S5).
+        A lesson whose ancestry is broken simply gets no label — history must never 500."""
+        ids = {lid for lid in (lesson_ids or set()) if lid}
+        if not ids:
+            return {}
+        rows = (
+            db.query(ContentItem.id, Technology.slug, Technology.name)
+            .join(Framework, Framework.id == ContentItem.framework_id)
+            .join(Domain, Domain.id == Framework.domain_id)
+            .join(Technology, Technology.id == Domain.technology_id)
+            .filter(ContentItem.id.in_(ids))
+            .all()
+        )
+        return {lid: (slug, name) for lid, slug, name in rows}
+
+    def _attach_lessons(self, db: Session, focus: List[PresenceItem],
+                        technology_id=None) -> None:
         """Make each focus item actionable: resolve a PUBLISHED lesson that teaches its skill (one
         batched query, not N+1), so the learner can open it and practice. A skill with no eligible
         lesson tagged yet leaves the link empty — the card degrades to text, never a dead link
@@ -240,13 +313,20 @@ class MentorDelivery:
         if not focus:
             return
         skill_ids = {UUID(i.skill_id) for i in focus}
-        rows = (
+        q = (
             db.query(ContentItemSkill.skill_id, ContentItem.id, ContentItem.title)
             .join(ContentItem, ContentItem.id == ContentItemSkill.content_item_id)
             .filter(ContentItemSkill.skill_id.in_(skill_ids), ContentItem.status == ContentStatus.published)
-            .order_by(ContentItem.title)   # deterministic pick when several lessons teach a skill
-            .all()
         )
+        # Audit S3: when the learner has an active track, the "act on it" link must live
+        # IN that track — the alphabetical pick used to hand a .NET learner a JS lesson.
+        # Every in-scope skill is taught by ≥1 in-track lesson (that is the scope's
+        # definition), so no fallback query is needed while scoping is active.
+        if technology_id is not None:
+            q = (q.join(Framework, Framework.id == ContentItem.framework_id)
+                 .join(Domain, Domain.id == Framework.domain_id)
+                 .filter(Domain.technology_id == technology_id))
+        rows = q.order_by(ContentItem.title).all()   # deterministic pick when several lessons teach a skill
         lesson_by_skill: dict = {}
         for sk_id, lid, title in rows:
             lesson_by_skill.setdefault(sk_id, (str(lid), title))
@@ -255,7 +335,8 @@ class MentorDelivery:
             if hit:
                 i.lesson_id, i.lesson_title = hit
 
-    def _attach_challenges(self, db: Session, focus: List[PresenceItem]) -> None:
+    def _attach_challenges(self, db: Session, focus: List[PresenceItem],
+                           technology_id=None) -> None:
         """Optionally attach one practice challenge per focus skill (one batched query, like
         `_attach_lessons` — no N+1). Two non-negotiable filters: the challenge's lesson must
         be PUBLISHED (mirrors the draft-leak gate in `_attach_lessons`), and the challenge
@@ -266,7 +347,7 @@ class MentorDelivery:
         if not focus:
             return
         skill_ids = {UUID(i.skill_id) for i in focus}
-        rows = (
+        q = (
             db.query(LessonChallenge.skill_id, LessonChallenge.id, LessonChallenge.title, LessonChallenge.lesson_id)
             .join(ContentItem, ContentItem.id == LessonChallenge.lesson_id)
             .filter(
@@ -274,10 +355,16 @@ class MentorDelivery:
                 LessonChallenge.is_generated.is_(True),
                 ContentItem.status == ContentStatus.published,
             )
-            # Deterministic pick when several challenges match a skill.
-            .order_by(LessonChallenge.title, LessonChallenge.order_index, LessonChallenge.id)
-            .all()
         )
+        # Audit S3: same in-track preference as `_attach_lessons`. Unlike lessons, an
+        # in-track challenge is NOT guaranteed — a missing one simply leaves the item
+        # degrading to its (in-track) lesson link, which is the existing D22 behavior.
+        if technology_id is not None:
+            q = (q.join(Framework, Framework.id == ContentItem.framework_id)
+                 .join(Domain, Domain.id == Framework.domain_id)
+                 .filter(Domain.technology_id == technology_id))
+        # Deterministic pick when several challenges match a skill.
+        rows = q.order_by(LessonChallenge.title, LessonChallenge.order_index, LessonChallenge.id).all()
         challenge_by_skill: dict = {}
         for sk_id, cid, title, lid in rows:
             challenge_by_skill.setdefault(sk_id, (str(cid), title, str(lid)))
@@ -287,18 +374,17 @@ class MentorDelivery:
                 i.challenge_id, i.challenge_title, i.challenge_lesson_id = hit
 
     def get_presence(self, db: Session, user_id: UUID, surface: str, now: datetime) -> MentorPresence:
-        """Assemble the ambient presence for a surface — today's focus + the ongoing story."""
+        """Assemble the ambient presence for a surface — today's focus + the ongoing story.
+
+        Audit S3 (owner ruling 2026-08-04): today's focus shows only track-relevant skills.
+        The filter lives HERE, in delivery — deciding what to PRESENT is this layer's
+        stated job — and deliberately not in the planner: `learner_daily_plan` is a
+        per-day projection that is stable within the day (INV-36), and it stays untouched
+        so a same-day switch-back gets the full plan back verbatim."""
         plan = planner_service.get_or_build_plan(db, user_id, now)
         continuity = self.get_continuity(db, user_id, now)
-
-        if not plan.items:
-            # Cold-start / dormant: honest warming-up (D8) — but continuity (a past milestone,
-            # yesterday's thread) can still make Lucy feel present even with no plan today.
-            return MentorPresence(
-                surface=surface, lead="warming_up", warming_up=True,
-                greeting_seed="I'm still learning how you learn — do a few lessons and I'll start guiding you.",
-                continuity=continuity,
-            )
+        user = db.query(User).filter(User.id == user_id).first()
+        scope = track_scope.resolve(db, user) if user is not None else track_scope.resolve(db, None)
 
         focus = [
             PresenceItem(
@@ -306,9 +392,23 @@ class MentorDelivery:
                 kind=i["kind"], reason=i["reason"], est_minutes=i["est_minutes"],
             )
             for i in plan.items
+            if scope.allows(i["skill_id"])
         ]
-        self._attach_lessons(db, focus)
-        self._attach_challenges(db, focus)
+
+        if not focus:
+            # Cold-start / dormant — or every planned item belongs to another track after
+            # a switch: honest warming-up (D8) either way, never other-track guidance.
+            # Continuity (a past milestone, yesterday's thread) can still make Lucy feel
+            # present even with no presentable plan today.
+            return MentorPresence(
+                surface=surface, lead="warming_up", warming_up=True,
+                greeting_seed="I'm still learning how you learn — do a few lessons and I'll start guiding you.",
+                continuity=continuity,
+            )
+
+        tech_id = scope.technology.id if scope.technology is not None else None
+        self._attach_lessons(db, focus, technology_id=tech_id)
+        self._attach_challenges(db, focus, technology_id=tech_id)
         # S4-2 (additive): mark items whose skill already sits in a progressed state —
         # the same check continuity applies to yesterday's plan, in one bulk read.
         views = mastery_repository.get_state_views(
@@ -322,12 +422,15 @@ class MentorDelivery:
         # The one facet Lucy leads with — a delivery decision (what to present), chosen
         # deterministically from Mentor OS state/events. A fresh milestone → celebrate; else focus.
         lead = "celebration" if any(c.kind == "milestone" for c in continuity) else "focus"
+        # Recomputed from the PRESENTED items, not plan.est_minutes — after the scope
+        # filter the plan's stored total can include items this surface will not show.
+        est = sum(i.est_minutes for i in focus)
         return MentorPresence(
             surface=surface, lead=lead, warming_up=False,
             greeting_seed=greeting,
             today_focus=focus,
-            est_minutes=plan.est_minutes,
-            encouragement=f"A focused {plan.est_minutes} minutes moves you forward.",
+            est_minutes=est,
+            encouragement=f"A focused {est} minutes moves you forward.",
             continuity=continuity,
         )
 

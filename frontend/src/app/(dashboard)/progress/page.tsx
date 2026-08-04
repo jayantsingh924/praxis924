@@ -10,7 +10,7 @@ import {
   Loader2, CheckCircle2, Target, Flame, CalendarDays, BookOpen,
   Trophy, ArrowRight,
 } from "lucide-react"
-import { progressService, ProgressSummary, Achievement } from "../../../services/progress-service"
+import { progressService, ProgressSummary, Achievement, ReviewItem } from "../../../services/progress-service"
 import { learnerService, LearnerState } from "../../../services/learner-service"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { GuestWall } from "../../../components/guest-wall"
@@ -27,6 +27,7 @@ export default function ProgressPage() {
   const [summary, setSummary] = useState<ProgressSummary | null>(null)
   const [lstate, setLstate] = useState<LearnerState | null>(null)
   const [achievements, setAchievements] = useState<Achievement[]>([])
+  const [reviewQueue, setReviewQueue] = useState<ReviewItem[]>([])
   const [loading, setLoading] = useState(true)
 
   // useAuthStore reads localStorage synchronously at store-creation time, so the
@@ -53,6 +54,13 @@ export default function ProgressPage() {
       })
       .catch(() => {})
       .finally(() => setLoading(false))
+    // Audit G1 (owner ruling 2026-08-04): due reviews from OTHER tracks surface here,
+    // labeled — the journey act only shows in-track reviews (JA 2.0.2), and without
+    // this line an old track's earned review schedule would be visible nowhere.
+    // Silent-absent on failure: reviews are a nicety on this page, never a blocker.
+    progressService.getReviewQueue()
+      .then(setReviewQueue)
+      .catch(() => {})
   }, [token])
 
   // Must precede the token branch: this is the render the server and the client's
@@ -124,6 +132,36 @@ export default function ProgressPage() {
 
       {/* S4-1: the visible history — recorded facts only, grouped by time. */}
       <LucyTimeline />
+
+      {/* Audit G1 (owner ruling 2026-08-04): due reviews from OTHER tracks, labeled.
+          The journey act only surfaces in-track reviews (JA 2.0.2); this is the one
+          place an old track's earned review schedule stays visible — explicitly marked
+          as belonging elsewhere, never silently mixed into the active track. */}
+      {(() => {
+        const activeTrack = (user?.learning_track || "").toLowerCase()
+        const elsewhere = reviewQueue.filter(
+          (r) => r.technology_slug && activeTrack && r.technology_slug.toLowerCase() !== activeTrack,
+        )
+        if (elsewhere.length === 0) return null
+        const byTech = new Map<string, number>()
+        for (const r of elsewhere) {
+          const name = r.technology_name || r.technology_slug || "another track"
+          byTech.set(name, (byTech.get(name) ?? 0) + 1)
+        }
+        return (
+          <div className="rounded-xl bg-[#18221d] border border-[#3a4a40]/25 px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <p className="text-xs text-on-surface-variant">
+              <CalendarDays className="w-3.5 h-3.5 inline-block mr-1.5 align-[-2px] text-primary/70" />
+              Reviews waiting outside your current track:
+            </p>
+            {Array.from(byTech.entries()).map(([name, count]) => (
+              <span key={name} className="text-xs font-semibold text-on-surface">
+                {name} <span className="text-on-surface-variant">— {count}</span>
+              </span>
+            ))}
+          </div>
+        )
+      })()}
 
       {noActivity && (
         <div className="rounded-xl bg-[#18221d] border border-primary/20 p-5 flex items-center justify-between gap-4">

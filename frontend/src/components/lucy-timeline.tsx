@@ -50,6 +50,11 @@ function groupLabel(iso: string, now: Date): string {
 
 function Entries({ entries }: { entries: TimelineEntry[] }) {
   const now = new Date()
+  // Audit S5 (owner ruling 2026-08-04): history is LABELED, never filtered. An entry
+  // from a different track than the learner's active one carries its technology name,
+  // so "Solved Hello JSX" on a .NET dashboard reads as the history it is — Lucy's
+  // memory stays complete (Article V cuts both ways: no fabricated past, no erased one).
+  const activeTrack = useAuthStore((s) => (s.user?.learning_track || "").toLowerCase())
   let lastGroup = ""
   return (
     <ol className="space-y-1.5">
@@ -58,6 +63,10 @@ function Entries({ entries }: { entries: TimelineEntry[] }) {
         const group = groupLabel(e.occurred_at, now)
         const header = group !== lastGroup ? group : null
         lastGroup = group
+        const otherTrack =
+          e.technology_slug && activeTrack && e.technology_slug.toLowerCase() !== activeTrack
+            ? e.technology_name || e.technology_slug
+            : null
         return (
           <li key={`${e.kind}-${e.occurred_at}-${i}`}>
             {header && (
@@ -67,7 +76,14 @@ function Entries({ entries }: { entries: TimelineEntry[] }) {
             )}
             <div className="flex items-start gap-2.5 text-sm">
               <Icon className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-              <span className="text-on-surface min-w-0">{e.title_seed}</span>
+              <span className="text-on-surface min-w-0">
+                {e.title_seed}
+                {otherTrack && (
+                  <span className="ml-1.5 align-middle text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#233029] text-on-surface-variant whitespace-nowrap">
+                    {otherTrack}
+                  </span>
+                )}
+              </span>
             </div>
           </li>
         )

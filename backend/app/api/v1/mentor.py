@@ -143,6 +143,11 @@ class TimelineEntryOut(BaseModel):
     title_seed: str
     skill_id: str = ""
     lesson_id: str = ""
+    # Audit S5 (additive): the entry's home technology, so the client can label history
+    # from another track instead of letting it read as current guidance. Empty when the
+    # entry has no lesson anchor.
+    technology_slug: str = ""
+    technology_name: str = ""
 
 
 class MentorTimelineOut(BaseModel):
@@ -228,6 +233,7 @@ def list_observations(
     with confidence and evidence volume attached."""
     from app.models.mentor_observation import MentorObservation
     from app.services import observation_engine as obs
+    from app.services import track_scope
 
     now = datetime.now(timezone.utc)
     obs.refresh_observations(db, user.id, now)
@@ -241,6 +247,13 @@ def list_observations(
         .order_by(MentorObservation.generated_at.desc())
         .all()
     )
+    # Learner State Consumer Audit S1 (owner ruling 2026-08-04): guidance shows only
+    # track-RELEVANT skills. Read-time filter — the persisted observation rows are
+    # evidence, survive untouched, and resurface on switch-back. The engine itself stays
+    # track-blind on purpose (it materializes patterns over evidence; presenting them is
+    # a delivery concern).
+    scope = track_scope.resolve(db, user)
+    rows = [o for o in rows if scope.allows(o.skill_id)]
     return ObservationsOut(
         policy_version=obs.policy_version(), generated_at=now,
         observations=[
@@ -280,9 +293,14 @@ def get_recommendations(
     full because-chain down to attempt ids (D8) — 'based on what, exactly?' is always
     answerable from the payload."""
     from app.services import observation_engine as obs
+    from app.services import track_scope
 
     now = datetime.now(timezone.utc)
     recs = obs.recommendations(db, user.id, now)
+    # Audit S1 — same read-time scope as /observations, so the Mentor Notes card and its
+    # "Practice it now" CTA can never disagree about which skills are in play.
+    scope = track_scope.resolve(db, user)
+    recs = [r for r in recs if scope.allows(r.skill_id)]
     return RecommendationsOut(
         policy_version=obs.policy_version(), generated_at=now,
         recommendations=[

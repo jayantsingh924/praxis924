@@ -63,8 +63,10 @@ def practice_skills_index(
     user: User = Depends(get_current_user),
 ):
     """Every canonical skill with at least one eligible (published + generated) challenge,
-    annotated with the caller's evidence state and reason codes."""
-    return practice_service.skills_index(db, user.id)
+    annotated with the caller's evidence state and reason codes. Scoped to the caller's
+    active track (audit S4) — unscoped only when no track resolves."""
+    from app.services import track_scope
+    return practice_service.skills_index(db, user.id, scope=track_scope.resolve(db, user))
 
 
 @router.get("/skills/{skill_id}", response_model=PracticeTopicOut)

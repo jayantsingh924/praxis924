@@ -45,6 +45,12 @@ class ReviewItemOut(BaseModel):
     next_review_date: date
     interval_index: int
     last_reviewed_at: Optional[datetime] = None
+    # Audit G1 (additive, 2026-08-04): the lesson's home technology, so a consumer can
+    # split "due in your track" from "due elsewhere" and LABEL the latter — the queue
+    # itself stays deliberately cross-track (reviews are earned retention schedules,
+    # never discarded on a track switch).
+    technology_slug: str = ""
+    technology_name: str = ""
 
     class Config:
         from_attributes = True
