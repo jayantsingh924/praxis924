@@ -49,13 +49,31 @@ def test_all_facts_but_no_roadmap_is_awaiting_roadmap_never_ready(db_session):
 
 
 def test_ready_requires_a_real_roadmap(db_session):
+    """Legacy bare-list rows (pre-28862e5, or a hand-authored fixture) still count."""
     u = _learner(goal="interview_prep", learning_track="python",
                  experience_level="fresher", weekly_commitment="4_6_hrs")
     u.roadmap_data = json.dumps([{"week": 1, "tasks": []}])
     assert ob.derive(db_session, u)["state"] == ob.READY
 
 
-@pytest.mark.parametrize("roadmap", ["", "   ", "null", "[]", "{}", "not json at all"])
+def test_ready_recognises_the_envelope_roadmap_format(db_session):
+    """REGRESSION: roadmap.py has written `{"_track_slug": ..., "weeks": [...]}` since the
+    track-cache-validation P0 fix (28862e5), not a bare list. This is what
+    force_generate_roadmap() ACTUALLY persists in production -- has_roadmap() checking only
+    `isinstance(weeks, list)` on the bare parsed JSON meant a freshly, correctly generated
+    roadmap could never be recognised, and onboarding_state got stuck at AWAITING_ROADMAP
+    forever regardless of how many times the learner retried."""
+    u = _learner(goal="interview_prep", learning_track="python",
+                 experience_level="fresher", weekly_commitment="4_6_hrs")
+    u.roadmap_data = json.dumps({"_track_slug": "python", "weeks": [{"week": 1, "tasks": []}]})
+    assert ob.derive(db_session, u)["state"] == ob.READY
+
+
+@pytest.mark.parametrize("roadmap", [
+    "", "   ", "null", "[]", "{}", "not json at all",
+    '{"_track_slug": "python"}',        # envelope with no "weeks" key at all
+    '{"_track_slug": "python", "weeks": []}',  # envelope with an empty weeks list
+])
 def test_a_half_failed_roadmap_is_not_a_roadmap(db_session, roadmap):
     """REGRESSION for the honest-completion rule. Generation can leave the column set but
     meaningless — empty list, literal null, unparseable junk — and each of those reaching

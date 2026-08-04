@@ -80,6 +80,7 @@ def test_learner_initialization_pipeline_end_to_end(db_session):
     update_dto = UserUpdate(
         goal="interview_prep",
         learning_track="py-init-test",
+        experience_level="fresher",
         weekly_commitment="4_6_hrs",
         onboarding_completed=True,
     )
@@ -93,6 +94,17 @@ def test_learner_initialization_pipeline_end_to_end(db_session):
     db_session.refresh(user)
     assert len(rm_weeks) > 0
     assert rm_weeks[0]["tasks"][0]["lesson_id"] == str(py_lesson.id)
+
+    # 5b. REGRESSION: onboarding_state must reach `ready` once the real roadmap-generation
+    # endpoint (force_generate_roadmap, the one the onboarding wizard actually calls) has
+    # run — not just "a roadmap object was returned". This is the exact check the original
+    # version of this test was missing: has_roadmap() read only a bare-list shape, while
+    # _build_and_save_roadmap had already moved to persisting an envelope
+    # ({"_track_slug": ..., "weeks": [...]}) as part of this same P0 fix, so every real
+    # onboarding completion silently got stuck at `awaiting_roadmap` and the wizard reported
+    # a false "I couldn't finish building your plan yet" over a roadmap that had, in fact,
+    # been built and saved correctly.
+    assert onboarding_state.derive(db_session, user)["state"] == "ready"
     assert rm_weeks[0]["tasks"][0]["title"] == "intro-to-python-test"
 
     # 6. Verify GET roadmap returns Python roadmap

@@ -75,9 +75,19 @@ def has_roadmap(user: User) -> bool:
     if not raw:
         return False
     try:
-        weeks = json.loads(raw)
+        parsed = json.loads(raw)
     except (ValueError, TypeError):
         return False
+    # roadmap.py persists an envelope ({"_track_slug": ..., "weeks": [...]}) so cached
+    # roadmaps can be validated against the learner's current track (P0 fix, 28862e5) --
+    # legacy rows and hand-authored test fixtures can still be a bare list. Reading only
+    # the bare-list shape here meant every onboarding completion since that fix wrote a
+    # roadmap the server itself could never recognise as one: `force_generate_roadmap`
+    # returned 200 with real lesson data, but this function still saw a dict where it
+    # expected a list, so onboarding_state never reached READY and the wizard reported a
+    # false failure ("I couldn't finish building your plan yet") over a roadmap that had
+    # actually been built and saved correctly.
+    weeks = parsed.get("weeks") if isinstance(parsed, dict) else parsed
     return isinstance(weeks, list) and len(weeks) > 0
 
 
