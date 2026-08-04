@@ -1205,6 +1205,12 @@ instead.
 
 Not built yet; do **not** start these before beta. Full tables in [`project-status.md` §8](project-status.md).
 
+- [~] **Curriculum expansion — GenAI domain (Python ▸ AI/ML).** Design stage only:
+  [`curriculum/genai-domain-design.md`](curriculum/genai-domain-design.md) (GDDD DRAFT v0.1,
+  2026-08-05) proposes the AI/ML branch restructure, path inventory, and capstone spine —
+  **owner review pending**; no blueprints, generation, or IA amendment until approved.
+  Sequencing vs Skill Tagging Expansion + backup window is an open owner question (GDDD §12 Q5).
+
 - **Phase 2:** `framework_review_runs`, `learning_objectives`, `lesson_versions` (editorial history/rollback), prompt registry, `notification_preferences`, better search ranking.
 - **Phase 3 (SaaS):** `organizations`/`memberships`/`roles` (multi-tenancy), `plans`/`subscriptions`/`invoices` (billing), cohorts/assignments, recommendation + experimentation events, analytics warehouse export.
   - [~] **Subscription billing — BUILT BEHIND A FLAG, ships DISABLED. Go-live pieces completed 2026-07-25.**
