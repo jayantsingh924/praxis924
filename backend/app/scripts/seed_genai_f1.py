@@ -92,6 +92,20 @@ CAPSTONE = (
     "truncates or ignores earlier tokens; trimming a conversation is something the APPLICATION "
     "does before sending (taught in L5).\n"
     "\n"
+    "AUDIENCE & NARRATIVE (owner ruling, 2026-08-05 L1 review — binding for every lesson): write "
+    "for someone who has only ever USED ChatGPT — zero AI vocabulary assumed (they can code "
+    "Python; they know nothing about AI). Every lesson is CURIOSITY-FIRST: open with a concrete "
+    "mystery or hook drawn from the learner's own experience (e.g. 'you ask ChatGPT a question "
+    "and an answer appears in two seconds — where did it come from? It did not Google it, it did "
+    "not look it up in a database...'), build a plain-words mental model BEFORE naming any "
+    "technical term — say 'a very intelligent next-word prediction machine' before ever saying "
+    "'probability engine'; use the friend-who-only-remembers-the-last-20-messages analogy before "
+    "saying 'context window'. Technical terms are introduced AFTER their intuition exists, as "
+    "names for something already understood. SDK/API mechanics (keys, client, MODEL_ID) live "
+    "ONLY in the final ~20% of a lesson, never the opening. TL;DRs promise an outcome in plain "
+    "words ('By the end of this lesson you will understand what actually happens when ChatGPT "
+    "answers your question') — a TL;DR must never be a list of jargon.\n"
+    "\n"
     "DOMAIN INVARIANTS (GDDD §4, all five apply from L1): every LLM output is untrusted input — "
     "it is DISPLAYED, never eval'd or interpolated into commands; every prompt is user input — "
     "the user's text goes in the user message, never spliced into the system prompt; the provider "
@@ -110,14 +124,18 @@ EXCLUSIONS = (
 
 LESSONS = [
     {
-        "title": "Your First LLM Call",
-        "topic": "What actually happens to your text: tokens, the context window, and the completion. "
-                 "Visual model of 'text in -> probability engine -> text out'. KEY-FREE FIRST 70-80%: "
-                 "concepts plus a fully annotated real request/response demo transcript, so the lesson "
-                 "teaches completely before any account exists. Then guided API-key setup "
-                 "(OPENAI_API_KEY) and the first runnable call — client, MODEL_ID, an ask(prompt) "
-                 "function; printing the reply AND the token usage from the response object. Why the "
-                 "same prompt can give different answers.",
+        "title": "How ChatGPT Actually Thinks",
+        "topic": "CURIOSITY-FIRST ORDER (owner-ruled): open with the mystery — you ask ChatGPT a "
+                 "question, an answer appears in two seconds; where did it come from? (not Google, not "
+                 "a database, not browsing). Build the plain-words mental model: a very intelligent "
+                 "next-word prediction machine, shown as a loop (your question -> reads text -> "
+                 "predicts next word -> again -> again -> sentence complete). ONLY THEN name the "
+                 "pieces: what it reads = tokens; how much it can keep in its head = the context "
+                 "window (friend-who-remembers-only-the-last-20-messages analogy first); why the same "
+                 "question gets different answers = sampling/probability. Then the annotated real "
+                 "request/response demo transcript (key-free). ONLY in the final ~20%: guided API-key "
+                 "setup (OPENAI_API_KEY) and the first runnable call — client, MODEL_ID, an "
+                 "ask(prompt) function; printing the reply AND the token usage.",
         "objective": "Explain (key-free) what a token is and where the context window bites; then, "
                      "with a key, make a working LLM call from Python.",
         "lucy_followups": "Why did the same prompt give me a different answer? | Is a token a word? | "
@@ -125,7 +143,7 @@ LESSONS = [
         "level": "basic",
     },
     {
-        "title": "The Anatomy of a Prompt",
+        "title": "Why Prompts Fail",
         "topic": "A prompt is engineered, not typed: system vs user roles; separating instructions from "
                  "input; why the system prompt exists and what belongs in it. The artifact grows up: the "
                  "ResearchAssistant class wraps ask() and carries a system prompt that makes it a "
@@ -138,7 +156,7 @@ LESSONS = [
         "level": "basic",
     },
     {
-        "title": "Controlling the Output",
+        "title": "Taking Control of the Model",
         "topic": "Sampling made visible: temperature and top_p as knobs on the probability engine — "
                  "intuition first, one diagram-in-text, plus a temperature-vs-top_p comparison table. "
                  "When you want determinism (extraction, grading) vs variety (brainstorming); "
@@ -150,7 +168,7 @@ LESSONS = [
         "level": "basic",
     },
     {
-        "title": "Teaching by Example",
+        "title": "Teaching an AI by Example",
         "topic": "Few-shot prompting: showing the model 2-3 worked examples beats describing rules — "
                  "taught through explicit BEFORE/AFTER pairs (bad prompt -> improved prompt). Pinning an "
                  "output FORMAT (a labelled, line-based format — NOT JSON or schemas, which belong to a "
@@ -163,7 +181,7 @@ LESSONS = [
         "level": "basic",
     },
     {
-        "title": "Conversations & Context",
+        "title": "How AI Remembers Conversations",
         "topic": "Statelessness: the API remembers nothing — YOU replay the history. Message (role + "
                  "content) and Conversation (ordered list) added; multi-turn behavior emerges from "
                  "replay. The context budget returns for real: counting conversation tokens, trimming "
@@ -176,7 +194,7 @@ LESSONS = [
         "level": "intermediate",
     },
     {
-        "title": "A Real Assistant",
+        "title": "Building Your First Real AI Assistant",
         "topic": "Capstone assembly: streaming the reply token-by-token for a responsive CLI; a "
                  "per-session token/cost report driven by the configurable PRICING dict — the METHOD is "
                  "the lesson, prices are illustrative and marked as such, never hard-coded in prose. "
