@@ -1,4 +1,4 @@
-# GenAI Domain Design Document (GDDD) — v1.1.0
+# GenAI Domain Design Document (GDDD) — v1.2.0
 
 **Status: DESIGN-COMPLETE (owner, 2026-08-05) — bug-fix-only.** Owner votes in §14. From
 here this document accepts **only defect fixes driven by implementation evidence** — no new
@@ -64,6 +64,10 @@ artifact & triage discipline (§12). No architecture changed.*
 generation) decoupled from production integration (canonical merge + CCSS + publish, still
 gated behind Backup + Skill Tagging). F1 blueprint drafted:
 [`blueprints/f1-llm-and-prompt-foundations.md`](blueprints/f1-llm-and-prompt-foundations.md).*
+
+*v1.2.0 (2026-08-05): Domain Invariant **G14 — zero-vocabulary audience, curiosity first** —
+added via the read-only triage (implementation evidence: the owner's F1-L1 review; owner
+endorsed making it permanent). No other content changed.*
 
 ---
 
@@ -153,6 +157,16 @@ per its own growth rule.)
    tool never crashes the assistant.
 5. **Every AI feature is observable and measurable** — if its quality cannot be evaluated,
    it does not ship; logging/tracing of LLM calls is part of the artifact, not an add-on.
+6. **G14 — Zero-vocabulary audience, curiosity first** *(added 2026-08-05 evening via the
+   read-only triage: implementation evidence from the owner's F1-L1 review, owner-endorsed as
+   permanent — "isko kabhi mat hataana").* Every lesson in this domain is written for someone
+   who has only ever **used** AI products (they can code; they know zero AI vocabulary).
+   Curiosity precedes terminology: open with a concrete mystery from the learner's own
+   experience, build the plain-words mental model first, and introduce a technical term only
+   *after* its intuition exists — as a name for something already understood. Analogies
+   before definitions; SDK/API mechanics only in a lesson's final ~20%; TL;DRs promise
+   outcomes, never list jargon. This invariant is the beginner-experience twin of G13: G13
+   promises the learner never *needs to leave*; G14 promises they never *bounce off*.
 
 **Production principles (threaded through every path, referenced in blueprints):**
 cost awareness · latency budgets · reliability/graceful degradation · observability ·
@@ -436,7 +450,7 @@ drift).
 
 ## 14. Decision log and open questions
 
-**Decisions proposed (G1–G13):** see inline above. All are DRAFT until owner review.
+**Decisions proposed (G1–G14):** see inline above. All are DRAFT until owner review.
 Structural decisions (G2, G3, G5, G6) are recorded here only as *rationale*; on approval the
 **canonical doc's frozen placements are amended** and this log links to that amendment —
 this log never becomes a second source of truth for IA.
