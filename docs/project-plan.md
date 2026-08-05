@@ -811,15 +811,16 @@ existing surfaces only (D6 — UI freeze holds).
   Lucy's system prompt (read-only, no refresh, dismissed rows excluded per D5), so replies
   start from the dashboard's picture. Verified in Docker; pre-existing provider-exhaustion
   test failures cross-checked as unrelated (identical without the change).
-- [~] **Phase E — Mission Composer / "Today's Mission" — IN PROGRESS as LJX Phase A (2026-08-05)**
+- [x] **Phase E — Mission Composer / "Today's Mission" — ✅ SHIPPED & FROZEN as LJX Phase A (closed 2026-08-06)**
   — merged into the LJX arc per LJX-R1 (one planner, two renderers); design brief with owner
   Step-3 rulings: [`plans/ljx-phase-a-mission-design-brief.md`](plans/ljx-phase-a-mission-design-brief.md).
   ALL FIVE SLICES BUILT 2026-08-05 (`0fac479`…`e2bdecd`): A1 composer + `GET /mentor/mission` +
   skip signal (10 pinned tests) · A2 Learning Journey Today renderer (six states) · A3 dashboard
   quiet line · A4 presence re-point (one spine) · A5 D8 promise-safe reflection. Acceptance e2e
   (30-second execution + one-planner agreement) green desktop+mobile against the rebuilt Docker
-  stack; one 375px dense-row fix caught by the browser pass. Remaining: CI → deploy → prod
-  verify → owner checkpoint (5-second confidence test on production).
+  stack; one 375px dense-row fix caught by the browser pass. Closed 2026-08-06: CI green, deployed, prod bundle-verified; hierarchy polish pass
+  accepted (owner ratings: dashboard 9.5 · mission 9.2 · roadmap list 9.1); Phase A FROZEN,
+  deferred micro-polish recorded in the brief. Next: LJX Phase B (Journey View, Mode 2).
   ([ADR 0025](decisions/0025-mission-composer-phase-e-planner.md), contract in
   [`plans/mission-composer-contract.md`](plans/mission-composer-contract.md), D1–D10 all owner-✓).
   Deterministic day-pinned planner over the engine (`GET /mentor/mission`) + dashboard Today's
