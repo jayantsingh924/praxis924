@@ -1,10 +1,47 @@
-# Learning Visual System (LVS) — Proposal
+# Learning Visual System (LVS) — a Teaching Language for the Praxis Curriculum
 
 > **Status: PROPOSAL — awaiting co-founder review (10 lenses) and scheduling. Level 1 is
 > active now (content conventions, zero code). Levels 2–3 are FEATURE work: they enter only
 > through the co-founder review + the feature-freeze/beta gates, per GDDD G15's boundary
 > ("the invariant never authorizes frontend work").** Created 2026-08-05 from the owner's
 > L2 visual review (content 9.8 / flow 9.5 / **visual quality 6.5**).
+
+**Owner reframing (2026-08-05, binding for this proposal):**
+1. **This is not a component library; it is a teaching language.** A library is
+   implementation; a teaching language is pedagogy — the components are merely its renderer.
+2. **Scope is the WHOLE curriculum, permanently** — FastAPI, ASP.NET Core, JavaScript, React,
+   GenAI and every future domain use the same language. It is a curriculum asset at the same
+   altitude as the methodology, not a GenAI feature.
+3. **Evidence-gated evolution:** no further visual ideas are added by intuition. L1/L2 go in
+   front of 10–20 real beginners first — where their eyes stop, where they scroll past, what
+   they ask Lucy — and the LVS evolves from that evidence (the platform's evidence-first
+   rule applied to itself).
+
+## Patterns before components (owner ruling)
+
+The language is defined as **teaching patterns**; components only render them. First
+vocabulary of patterns:
+
+| Pattern | Teaches | Example |
+|---|---|---|
+| **Mystery** | question → wrong intuition → correct intuition | L1's "where does the answer come from?" |
+| **Comparison** | wrong vs correct, before vs after | L2's one-string vs two-boxes |
+| **Flow** | input → process → output | the prediction loop |
+| **Decision** | if → then branches | sampling temperature choices |
+| **Memory** | a bounded bar that fills and trims | the context window |
+| **Timeline** | past → present → future | conversation replay |
+
+A lesson author (human or generator) thinks in patterns; the renderer decides how a pattern
+looks at Level 1 (tables/callouts/text-art) vs Level 2 (components). This keeps 300+ lessons
+consistent even if the rendering tier changes underneath.
+
+## Visual vocabulary (one meaning, one look — forever)
+
+Across every lesson of every domain: SYSTEM always the same color; USER always the same
+color; the LLM always the same icon; TOKEN always the same chip; MEMORY always the same bar;
+ERROR always the red card; SUCCESS always the green card. After enough lessons the learner
+reads the *notation* before the words — the Apple-HIG effect for teaching. (This merges the
+F1-retrospective "Praxis visual language" candidate into the LVS review.)
 
 ## The problem
 
