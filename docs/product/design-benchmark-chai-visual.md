@@ -9,17 +9,17 @@
 > | 1. Homepage simplification | ✅ **BUILT + VERIFIED 2026-08-05** | On `feat/landing-simplification`: one-idea hero, "For developers" eyebrow (added after the owner's four-question first-screen check), single dominant CTA, ticker/stats-bar/engineering-grid/"Just Shipped" deleted. Verified: latest `main` merged in, production `next build`, Playwright at 375px/1280px. **Merge to `main` parked (owner-endorsed)** until the Builder session's `main` worktree is idle. |
 > | 2. Daily dashboard / Today's Mission | ✅ Already on roadmap | Not a new initiative — Chai is *validation* of the existing ADR 0025 direction, nothing to copy. |
 > | 3. Learning Mode vs Mentor Mode | ⚠️ **Approved as ADR proposal only** | Right long-term UX (Simple Mode = first-time learner; Mentor Mode = power-user analytics), but touches dashboard IA / navigation / UX philosophy → own ADR **after current roadmap items complete**. No implementation now. |
-> | 4. Real activity counters | ✅ Approved with one strict rule | **Never fake numbers.** And prefer **product-outcome metrics over vanity counts** (see §8) — "skills diagnosed", not "learners joined". Ship once meaningful data exists. |
+> | 4. Real activity counters | ✅ Approved with one strict rule | **Never fake numbers.** And prefer **product-outcome metrics over vanity counts** (see §9) — "skills diagnosed", not "learners joined". Ship once meaningful data exists. |
 > | 5. UI Polish initiative (§6) | ⏳ Queued | After the functional roadmap stabilizes. |
-> | 6. Product Narrative Audit (§9) | ⏳ Queued | After the landing page ships **and settles**. |
+> | 6. Product Narrative Audit (§10) | ⏳ Queued | After the landing page ships **and settles**. |
 >
 > **Queue RE-SEQUENCED (owner, 2026-08-05 third review) — simplify first, then redesign:**
 >
 > 1. **Merge Slice 1**
 > 2. **Observe real usage for a while** — live with the simplified homepage before deciding anything new
-> 3. **Product Narrative Audit** (§9)
+> 3. **Product Narrative Audit** (§10)
 > 4. **Learning Mode vs Mentor Mode ADR** (§4 Slice 3)
-> 5. **Outcome-metric counters** (§8)
+> 5. **Outcome-metric counters** (§9)
 > 6. **UI Polish** (§6)
 >
 > Rationale: the audit removes UX clutter *before* new interfaces get designed on top of it —
@@ -34,7 +34,7 @@
 >
 > Note what this is *not*: it is not "delete everything." It is a consistent **filter** for
 > design decisions — questioned, then justified or removed. It is the general form of the §6
-> visual-hierarchy law and the operating question of the §9 audit.
+> visual-hierarchy law and the operating question of the §10 audit.
 >
 > **Owner's standing reminder:** *Praxis should never compete by having more features than
 > course platforms. It should compete by making learners feel guided.* The UI must reinforce
@@ -153,7 +153,39 @@ Mentor OS · Lucy · Skill Graph · Mastery Engine · Diagnosis Engine · adapti
 evidence-based progress · weakness-driven daily planning. The benchmark changes how Praxis
 *looks and greets*, never what it *is*.
 
-## 8. Slice 4 metric vocabulary (owner ruling, 2026-08-05 follow-up review)
+## 8. INTEGRATION HANDOFF — merge checklist (owner-authored, 2026-08-05)
+
+> **Status: integration pending, TWO branches.** One holds the implementation, the other holds
+> the governance that explains why the implementation exists. The initiative is complete only
+> when both are integrated.
+
+**Do this when — and only when — the Builder session's `main` worktree is idle.**
+
+1. **Merge `docs/design-benchmark-chai` FIRST.** Brings the benchmark doc, the official UI
+   principle, the queue ordering, the Product Narrative Audit, and the `docs/project-plan.md`
+   updates. It goes first because `project-plan.md` is the contested file — the longer it
+   waits, the more conflicts it accumulates.
+2. **Merge `feat/landing-simplification`.** Brings the homepage simplification: hero copy, CTA
+   cleanup, progressive-disclosure changes. Touches one file no other stream is in.
+3. **Docker rebuild.**
+4. **Manual verification on `localhost:3000`** — desktop *and* mobile, logged out *and* logged
+   in; check navigation, hero, pricing, FAQ, footer.
+5. **Use the new homepage for several days before opening another design initiative.** The next
+   meaningful input comes from using the simplified product, not from another round of theory.
+
+### Operational safeguards (not product decisions — damage prevention)
+
+- **Never merge while the Builder session owns `main`.** Moving `main` under an active session
+  destroys work; see the one-worktree rule in [`CLAUDE.md`](../../CLAUDE.md).
+- **`docs/project-plan.md` is the highest-risk merge file** — multiple streams update it.
+- **Never `rm -rf` the `praxis924-design-benchmark` worktree** while its `node_modules`
+  junction exists: `rm -rf` follows the junction and deletes the real directory in the primary
+  checkout. Remove the junction with `rmdir` first, or leave the worktree intact.
+
+Verified 2026-08-05: both branches merge into `main` with **zero conflicts** and touch disjoint
+files, so order is a risk-management choice, not a technical constraint.
+
+## 9. Slice 4 metric vocabulary (owner ruling, 2026-08-05 follow-up review)
 
 When Slice 4 ships, its counters must reflect **what the platform does**, not how many people
 happened to visit. Preferred vocabulary (all backed by real queries, per the never-fake-numbers
@@ -171,7 +203,7 @@ target register: *"Yesterday Praxis identified 143 prerequisite gaps and generat
 personalized study plans."* These require Mentor OS usage data, so this slice stays sequenced
 behind real adoption.
 
-## 9. Product Narrative Audit (queued initiative, owner-added 2026-08-05)
+## 10. Product Narrative Audit (queued initiative, owner-added 2026-08-05)
 
 **Runs 3rd in the re-sequenced queue — before the Modes ADR, not after.** Simplify the
 existing surfaces first; design new ones on the cleaned-up base.
