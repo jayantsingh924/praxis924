@@ -330,8 +330,9 @@ export const DASHBOARD_ZERO = {
 export const MENTOR_NOTES = {
   heading: "Mentor notes",
   empty: "No evidence yet. I'll begin finding patterns after your first lesson.",
+  // Owner's wording (2026-08-05) — more conversational than the first draft, same truth.
   emptyActive:
-    "Your work is adding up — I can see it. I'll start naming patterns once I have enough evidence on each skill.",
+    "I can already see your progress. I'll start pointing out patterns as I gather more evidence for each skill.",
   /** Law 4 disclosure affordance — "based on what, exactly?" is always one tap away. */
   basis: "based on what?",
   basisClose: "okay",
