@@ -160,7 +160,7 @@ LESSONS = [
         "objective": "Explain (key-free) what a token is and where the context window bites; then, "
                      "with a key, make a working LLM call from Python.",
         "lucy_followups": "Why did the same prompt give me a different answer? | Is a token a word? | "
-                          "What happens if I exceed the context window?",
+                          "What if I exceed the context window?",
         "level": "basic",
     },
     {
@@ -219,8 +219,7 @@ LESSONS = [
         "topic": "Capstone assembly: streaming the reply token-by-token for a responsive CLI; a "
                  "per-session token/cost report driven by the configurable PRICING dict — the METHOD is "
                  "the lesson, prices are illustrative and marked as such, never hard-coded in prose. "
-                 "Catching API failure with an honest user-facing message (one provider, simple "
-                 "handling). The finished ResearchAssistant CLI: config + system prompt + few-shot "
+                 "Catch API failure with an honest user-facing message. The finished ResearchAssistant CLI: config + system prompt + few-shot "
                  "format + conversation + streaming + cost report. Closes with an honest map of what "
                  "this assistant cannot do yet and which later path teaches each missing piece.",
         "objective": "Assemble and run the complete streaming ResearchAssistant CLI, and read its own "
@@ -247,14 +246,14 @@ LESSONS = [
 CONTRACT = (
     "CONTRACT — follow ALL. AUDIENCE: has only ever USED ChatGPT; zero AI vocabulary; codes "
     "Python. CURIOSITY-FIRST: open with a concrete mystery from the learner's experience; "
-    "plain-words mental model BEFORE any technical term; analogies before definitions; "
-    "SDK/API mechanics only in the final ~20%. STYLE: short punchy paragraphs, white space; "
-    "introduce each major concept with a guessable question; TL;DR promises an outcome, never "
-    "lists jargon. VISUALS: never teach a visualizable concept with text alone. GFM TABLES "
-    "for comparisons/before-after; '> **Tip:**'/'> **Note:**' callout blockquotes for asides; "
-    "mermaid for structure; a code fence ONLY for code and the ONE hero visual (box-art "
-    "identity diagram) at the reveal, echoed in the summary — never every visual as a code "
-    "block. CODE: modern "
+    "plain-words mental model BEFORE any technical term; SDK/API mechanics only in the final "
+    "~20%. STYLE: short punchy paragraphs; each major concept opens with a guessable "
+    "question; TL;DR promises an outcome, never jargon. VISUALS ARE MENTAL MOVIES: for each core concept show a concrete SCENE "
+    "before its definition — the learner WATCHES the concept happen, then learns its name "
+    "(one prompt at temperature 0.0 vs 1.0 -> two different stories; top_p = a jar of allowed "
+    "words) — never mere decoration. GFM "
+    "tables for comparisons; callout blockquotes for asides; ONE box-art hero visual at the "
+    "reveal, echoed in the summary; code fences only for code and scene/hero art. CODE: modern "
     "openai>=1.0 ONLY: from openai import OpenAI; client = OpenAI(); "
     "client.chat.completions.create(model=MODEL_ID, messages=[...]); responses are objects "
     "(response.choices[0].message.content, response.usage); NEVER openai.ChatCompletion / "
@@ -276,8 +275,7 @@ EXCLUDE_SHORT = (
 
 # The learner's artifact state per lesson (continuity: extend, never restart).
 ARTIFACT_NOW = [
-    "first script only — MODEL_ID, client, ask(prompt). ResearchAssistant does NOT exist yet "
-    "(it arrives next lesson).",
+    "first script only — MODEL_ID, client, ask(prompt); ResearchAssistant does NOT exist yet.",
     "the ResearchAssistant class is born: it wraps L1's ask() and carries a system prompt. "
     "AssistantConfig does NOT exist yet (next lesson).",
     "ResearchAssistant gains AssistantConfig (a dataclass: temperature, top_p, max_tokens). "
@@ -300,7 +298,7 @@ def _raw_content(lesson: dict) -> str:
         f"brief: {lesson['topic']}\n"
         f"{CONTRACT}\n"
         f"{EXCLUDE_SHORT}\n"
-        f"learner questions to leave answerable: {lesson['lucy_followups']}\n"
+        f"learner questions: {lesson['lucy_followups']}\n"
     )
     # The generator truncates at 3000 chars — a payload past the cap silently
     # loses its tail, which is exactly the failure this layout exists to prevent.

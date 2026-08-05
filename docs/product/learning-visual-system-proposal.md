@@ -114,6 +114,16 @@ below governs)
   Teaching System (how to teach) · Generation System (how lessons are produced) · Review
   System (how quality is maintained).
 
+- **Mental movies, not decorated text (owner, L3 review — a corrected reading of G15, not a
+  new rule):** a "picture" is a SCENE the learner watches (one prompt at temperature 0.0 vs
+  1.0 → two different stories; top_p as a jar of allowed words), never an information
+  graphic decorating prose. Concept structure: hero illustration → one sentence → short
+  explanation → real example → practice. Candidate per-lesson completeness bar (evidence-
+  gated): 1 hero illustration · 2 mental models · 1 flow · 1 before/after · 1 memory hook.
+- **The owner's own caveat, recorded:** "ye AI se automatically nahi aayega" — the teaching
+  language must be *designed* first; the generator follows it. Today the movie layer is the
+  human hand-polish pass; the LVS review decides how it scales.
+
 **EXECUTION FREEZE (owner, 2026-08-05 — binding until the F1 retrospective):** no more
 architecture, no more pedagogy changes, no more visual ideas. Only: L2 finish → L3–L6
 finish → F1 complete → 10–20 real beginners (record: where they stop, which visual they
