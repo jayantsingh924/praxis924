@@ -189,3 +189,23 @@ verification at the end of A3 and A5; per-slice commits — the Sprint 2 rhythm.
 (the daily learning operating system): one planner, one truth, every surface.
 
 **Step 4 is authorized** — slices A1–A5 as specified, Sprint 2 rhythm.
+
+## Phase A — CLOSED & FROZEN (owner acceptance, 2026-08-06)
+
+Shipped to production (`69b0dbe` + hierarchy polish `fef0560`, both CI-green +
+deployed + bundle-verified). Owner ratings at close: **Dashboard 9.5 · Mission 9.2 ·
+Roadmap list 9.1** (was 7.8 before the polish pass). Owner ruling: *"Freeze this
+pass and move to Phase B. Har aur tweak ka return ab kaafi kam hoga."*
+
+**Deferred micro-polish (recorded, NOT scheduled — reopen only inside a future
+owner-approved polish pass):**
+1. Week-card ↔ lesson-list breathing space (slightly tighter than ideal).
+2. Current row's CTA sits far right of its title — could feel more connected to
+   the card content.
+3. Future rows' "Study" text may be a notch too faint — icon or ghost button as
+   alternatives.
+
+Change rule from here: Phase A surfaces (composer, mission renderers, dashboard
+line, presence re-point, reflection) follow the standing frozen-area discipline —
+production contradiction, security, data migration, or intentional owner-approved
+redesign; nothing else.
