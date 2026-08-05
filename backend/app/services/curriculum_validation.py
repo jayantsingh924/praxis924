@@ -339,4 +339,17 @@ BLUEPRINTS = {
         ccos=["App", "ProfileCard", "ProfileForm", "useState", "onChange", "onSubmit"],
         prev_ref="Path 1", capstone_name="ProfileCard",
     ),
+    # GenAI F1 — first path of the GenAI domain (GDDD v1.1.0; blueprint FROZEN v1.0
+    # 2026-08-05, docs/curriculum/blueprints/f1-llm-and-prompt-foundations.md). Concept-
+    # centric foundations path: the continuity artifact is an evolving PROGRAM (the
+    # ResearchAssistant CLI), no persistence. CCOs pin the capstone objects plus the code
+    # stabilizers (MODEL_ID/client/ask/PRICING — the curriculum is model-independent, the
+    # constants only keep code examples stable across lessons).
+    "llm-and-prompt-foundations": PathBlueprint(
+        slug="llm-and-prompt-foundations",
+        expected_persistence_objects=set(),
+        ccos=["ResearchAssistant", "AssistantConfig", "Conversation", "Message",
+              "MODEL_ID", "client", "ask", "PRICING"],
+        prev_ref=None, capstone_name="ResearchAssistant",
+    ),
 }
