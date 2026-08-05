@@ -82,17 +82,88 @@ source under that constraint.
 - **Phase F (Explorer Mode)** — last; structure-only first, dependencies overlay when E
   lands.
 
-## Open rulings requested before Phase A code
+## Owner rulings (2026-08-05 — ALL FIVE RULED; this section is now the contract)
 
-1. **LJX-R1 — Mission coordination:** LJX Today View and the parked Mission Composer
-   arc (`/mentor/mission`, "Today's Mission" card) target the same "today" spine. One
-   planner is law — should LJX Today View *be* the Mission surface (merging the parked
-   arc into LJX Phase A), or a sibling renderer of the same plan?
-2. **LJX-R2 — Journey bands:** accept an interim band derivation (path level/order) with
-   honest labeling, or wait for real curriculum band metadata (coordinate with GDDD)?
-3. **LJX-R3 — Phase E sequencing:** behind Skill Tagging Expansion, or pilot on the
-   tagged React island now?
-4. **LJX-R4 — Outcome/Unlocks metadata:** commission as content-side work in the
-   curriculum arc (fields + authoring/generation), with LJX consuming when present?
-5. **LJX-R5 — Naming:** "Learning Journey Experience (LJX)" vs "Journey Explorer" — pick
-   the one that goes on ADRs and tags.
+1. **LJX-R1 — ONE planner, TWO renderers.** Mission and Today View are the same concept:
+
+   ```
+   Mentor OS Planner
+           │
+           ▼
+   Today's Mission (data)
+           │
+    ┌──────┴──────┐
+    │             │
+   Dashboard     Roadmap
+   (Journey)     (Today)
+   ```
+
+   Dashboard shows "Today's Mission" (compact); the roadmap shows the same mission
+   expanded. Future consumers (mobile, notifications, widgets) read the same planner.
+   The parked Mission Composer arc (ADR 0025) merges into LJX Phase A — coordinate with
+   the Builder session's mid-edit file before touching `/mentor/mission`.
+
+2. **LJX-R2 — NO interim band derivation.** "Truth over pretty": fake metadata is never
+   introduced. Paths render as plain paths until real curriculum band metadata exists
+   (GDDD side); when it lands, Foundation/Intermediate/Professional appear on their own.
+
+3. **LJX-R3 — Dependency graph WAITS.** A 16%-tagged graph gives a wrong impression.
+   Production shows only content relationships ("Unlocks: Authentication · Caching ·
+   Database") once that metadata exists; the skill graph comes later. A React-island
+   pilot may be built INTERNALLY only — never production.
+
+4. **LJX-R4 — Outcome/Unlocks: YES, as curriculum metadata.** Per-Path "You'll build…",
+   per-Lesson "Unlocks…". May be AI-generated — but the CONTENT GENERATOR owns it; LJX
+   only consumes. Commissioned to the curriculum arc.
+
+5. **LJX-R5 — Naming.** External/user-facing: **"Learning Journey"**. Internal: **LJX**
+   — the Mentor OS / Lucy split applied again (internal system name, external human
+   name).
+
+## Three modes (owner addition, 2026-08-05)
+
+- **Mode 1 — Today (default):** Today's Mission — Read · Practice · Review · Challenge.
+- **Mode 2 — Journey:** the learner's normal roadmap — current path, progress, upcoming.
+- **Mode 3 — Explorer:** entire curriculum, dependencies, skills — power users.
+
+Beginners land in Today and are never overwhelmed; Explorer is opt-in depth.
+
+## The One Question Rule (owner golden rule — platform-wide)
+
+Every screen answers exactly ONE question:
+
+| Screen | Its one question |
+|---|---|
+| Dashboard | What should I do now? |
+| Learning Journey (roadmap) | Where am I going? |
+| Lesson | What am I learning? |
+| Practice | Can I prove it? |
+| Review | What am I forgetting? |
+| Progress | How am I improving? |
+
+An element that answers a different screen's question belongs on that screen.
+
+## Revised phase order (owner, supersedes the earlier A–F)
+
+```
+Phase A  Today's Mission        (one planner, two renderers — merges ADR 0025 arc)
+Phase B  Journey View           (Mode 2: current path, progress, upcoming)
+Phase C  Expandable Roadmap     (progressive disclosure, full spine, activity icons)
+Phase D  Calendar               (● completed · ▲ review due · ★ milestone)
+Phase E  Outcome + Unlocks      (renders the curriculum metadata once the generator owns it)
+Phase F  Explorer + Dependency  (Mode 3; graph only when tagging coverage is real)
+```
+
+Rationale: a calendar is useful once a roadmap exists; a dependency graph is useful once
+metadata is complete.
+
+## Acceptance criterion (owner — the sprint's definition of success)
+
+Dashboard sprint's goal was **clarity**. Learning Journey's goal is **confidence**.
+
+> **The 5-second confidence test:** a learner looking at the Learning Journey can say,
+> within five seconds — *"Main yahan hoon, mujhe aaj ye karna hai, aur ye mujhe us goal
+> tak le jayega."* ("I am here, this is what I do today, and it takes me to that goal.")
+
+That test, on production, is Phase-gate acceptance — same role the 3-second test played
+for Sprint 2.
