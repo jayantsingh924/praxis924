@@ -25,6 +25,11 @@ GOAL_ACHIEVED = "goal_achieved"                    # push (Phase B)
 WEEKLY_SUMMARY = "weekly_summary"                  # push (Phase B)
 RISK_DETECTED = "risk_detected"                    # push (Phase C)
 
+# Mission Composer (LJX Phase A, slice A1): the learner declined a mission item today.
+# A skip is a SIGNAL, never an error (ADR 0025 P1/D3) — read back at compose time to
+# mark the item skipped for the rest of the UTC day.
+MISSION_ITEM_SKIPPED = "mission_item_skipped"      # ambient
+
 # Contextual event types (mode='contextual' — action-triggered, in-context, no gate).
 LESSON_COMPLETED = "lesson_completed"
 ASSESSMENT_FAILED = "assessment_failed"

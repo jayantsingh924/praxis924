@@ -811,7 +811,11 @@ existing surfaces only (D6 — UI freeze holds).
   Lucy's system prompt (read-only, no refresh, dismissed rows excluded per D5), so replies
   start from the dashboard's picture. Verified in Docker; pre-existing provider-exhaustion
   test failures cross-checked as unrelated (identical without the change).
-- [ ] **Phase E — Mission Composer / "Today's Mission" — APPROVED 2026-07-30, ready to build**
+- [~] **Phase E — Mission Composer / "Today's Mission" — IN PROGRESS as LJX Phase A (2026-08-05)**
+  — merged into the LJX arc per LJX-R1 (one planner, two renderers); design brief with owner
+  Step-3 rulings: [`plans/ljx-phase-a-mission-design-brief.md`](plans/ljx-phase-a-mission-design-brief.md).
+  Slice A1 (composer + `GET /mentor/mission` + skip signal + 8 pinned tests) built 2026-08-05;
+  renderers (A2 Learning Journey Today, A3 dashboard line, A4 presence re-point, A5 reflection) next.
   ([ADR 0025](decisions/0025-mission-composer-phase-e-planner.md), contract in
   [`plans/mission-composer-contract.md`](plans/mission-composer-contract.md), D1–D10 all owner-✓).
   Deterministic day-pinned planner over the engine (`GET /mentor/mission`) + dashboard Today's

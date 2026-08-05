@@ -314,6 +314,76 @@ def get_recommendations(
     )
 
 
+class MissionItemOut(BaseModel):
+    id: str
+    kind: str                       # continue | recommendation | review
+    title: str
+    because: str                    # REQUIRED (ADR 0025 D3) — renderers phrase the seed
+    est_minutes: int
+    skippable: bool = True          # always true (D3)
+    unlocks: str = ""               # empty until LJX-R4 curriculum metadata exists
+    act: str = ""                   # item 1 only — the Journey Authority's act verbatim
+    lesson_id: str = ""
+    challenge_id: str = ""
+    skill_id: str = ""
+    state: str = "pending"          # pending | done | skipped
+
+
+class EvidenceGoalsOut(BaseModel):
+    done: int
+    total: int
+
+
+class MissionOut(BaseModel):
+    policy_version: str
+    generated_at: datetime
+    day: str                        # UTC day the mission is pinned to
+    warming_up: bool
+    headline_seed: str
+    reason_seed: str
+    budget_minutes: int             # internal cap — the LABEL is what renders (owner Q3)
+    budget_label: str               # light | normal | focused | deep
+    evidence_goals: EvidenceGoalsOut
+    items: List[MissionItemOut]
+
+
+@router.get("/mission", response_model=MissionOut)
+def get_mission(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Today's Mission (LJX Phase A / ADR 0025) — ONE planner, many renderers. Derived
+    on read, day-pinned, no stored table (D1). Item 1 IS the Journey Authority's act,
+    so this list and the dashboard's Journey card cannot disagree by construction."""
+    from app.services.mission_composer import mission_composer
+
+    m = mission_composer.compose(db, user, datetime.now(timezone.utc))
+    return MissionOut(
+        policy_version=m.policy_version, generated_at=m.generated_at,
+        day=m.day.isoformat(), warming_up=m.warming_up,
+        headline_seed=m.headline_seed, reason_seed=m.reason_seed,
+        budget_minutes=m.budget_minutes, budget_label=m.budget_label,
+        evidence_goals=EvidenceGoalsOut(**m.evidence_goals),
+        items=[MissionItemOut(**vars(i)) for i in m.items],
+    )
+
+
+@router.post("/mission/items/{item_id}/skip")
+def skip_mission_item(
+    item_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Decline one mission item for today — a SIGNAL, never an error (D3/P1). 'Done' has
+    no endpoint on purpose: done derives from evidence (D9), it is never posted."""
+    from app.core.exceptions import ResourceNotFoundError
+    from app.services.mission_composer import mission_composer
+
+    if not mission_composer.skip_item(db, user, datetime.now(timezone.utc), item_id):
+        raise ResourceNotFoundError("Mission item not found")
+    return {"ok": True}
+
+
 @router.get("/presence", response_model=MentorPresenceOut)
 def get_presence(
     surface: str = Query(DASHBOARD),
