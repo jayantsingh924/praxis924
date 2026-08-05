@@ -148,17 +148,15 @@ EXCLUSIONS = (
 LESSONS = [
     {
         "title": "How ChatGPT Actually Thinks",
-        "topic": "CURIOSITY-FIRST ORDER (owner-ruled): open with the mystery — you ask ChatGPT a "
-                 "question, an answer appears in two seconds; where did it come from? (not Google, not "
-                 "a database, not browsing). Build the plain-words mental model: a very intelligent "
-                 "next-word prediction machine, shown as a loop (your question -> reads text -> "
-                 "predicts next word -> again -> again -> sentence complete). ONLY THEN name the "
-                 "pieces: what it reads = tokens; how much it can keep in its head = the context "
-                 "window (friend-who-remembers-only-the-last-20-messages analogy first); why the same "
-                 "question gets different answers = sampling/probability. Then the annotated real "
-                 "request/response demo transcript (key-free). ONLY in the final ~20%: guided API-key "
-                 "setup (OPENAI_API_KEY) and the first runnable call — client, MODEL_ID, an "
-                 "ask(prompt) function; printing the reply AND the token usage.",
+        "topic": "Open with the mystery — you ask ChatGPT a question, an answer appears in two "
+                 "seconds; where did it come from? (not Google, not a database, not browsing). Build "
+                 "the mental model: a very intelligent next-word prediction machine, shown as a loop "
+                 "(question -> reads text -> predicts next word -> again -> answer). ONLY THEN name "
+                 "the pieces: what it reads = tokens; how much it keeps in its head = the context "
+                 "window (friend-who-remembers-only-20-messages analogy first); why answers differ = "
+                 "sampling. Then an annotated real request/response demo transcript (key-free). "
+                 "Final ~20%: guided OPENAI_API_KEY setup, then the first call — client, MODEL_ID, "
+                 "ask(prompt); print the reply AND the token usage.",
         "objective": "Explain (key-free) what a token is and where the context window bites; then, "
                      "with a key, make a working LLM call from Python.",
         "lucy_followups": "Why did the same prompt give me a different answer? | Is a token a word? | "
@@ -234,16 +232,77 @@ LESSONS = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# GENERATION PAYLOAD — engineered for the generator's hard cap.
+#
+# _build_source() sends only the FIRST `MAX_SOURCE_CHARS` (3000) characters of
+# raw_content into every prompt (content_generation.py — deliberate, Groq TPM).
+# Discovered 2026-08-05 via L2's first generation: the long CAPSTONE narrative
+# pushed every pin (SDK idiom, MODEL_ID, narrative, visuals) past the cap, so
+# the model NEVER SAW them and drifted exactly like unpinned L1. Therefore the
+# payload is CONTRACT-FIRST and compressed; CAPSTONE above stays as the human-
+# readable blueprint record but is NOT sent. _raw_content() asserts the cap.
+# ---------------------------------------------------------------------------
+
+CONTRACT = (
+    "CONTRACT — follow ALL. AUDIENCE: has only ever USED ChatGPT; zero AI vocabulary; codes "
+    "Python. CURIOSITY-FIRST: open with a concrete mystery from the learner's experience; "
+    "plain-words mental model BEFORE any technical term; analogies before definitions; "
+    "SDK/API mechanics only in the final ~20%. STYLE: short punchy paragraphs, white space; "
+    "introduce each major concept with a guessable question; TL;DR promises an outcome, never "
+    "lists jargon. VISUALS: never teach a visualizable concept with text alone — fenced "
+    "text-art or mermaid; ONE hero visual at the reveal, echoed in the summary. CODE: modern "
+    "openai>=1.0 ONLY: from openai import OpenAI; client = OpenAI(); "
+    "client.chat.completions.create(model=MODEL_ID, messages=[...]); responses are objects "
+    "(response.choices[0].message.content, response.usage); NEVER openai.ChatCompletion / "
+    "openai.api_key / dict access; model id is ALWAYS MODEL_ID = \"gpt-5-mini\" (never "
+    "gpt-3.5-turbo); key ONLY from OPENAI_API_KEY env; samples runnable as-is, complete "
+    "imports, try/except with honest message; plain Python, no async, no LangChain/LiteLLM. "
+    "FACTS: context-window overflow = API error (never silent truncation; trimming is the "
+    "app's job); LLM output is displayed, never executed; user text goes in the user message, "
+    "never into the system prompt. CCOs (exact names): ResearchAssistant, AssistantConfig, "
+    "Conversation, Message, MODEL_ID, client, ask, PRICING. Never wrap a section in a "
+    "```markdown fence."
+)
+
+EXCLUDE_SHORT = (
+    "EXCLUDE (later lessons — name, never teach): structured output/JSON, tool calling; other "
+    "providers, failover, caching; embeddings, RAG; evaluation, guardrails, injection "
+    "defenses; agents, frameworks; fine-tuning, local models; async; web UIs; persistence."
+)
+
+# The learner's artifact state per lesson (continuity: extend, never restart).
+ARTIFACT_NOW = [
+    "first script only — MODEL_ID, client, ask(prompt). ResearchAssistant does NOT exist yet "
+    "(it arrives next lesson).",
+    "the ResearchAssistant class is born: it wraps L1's ask() and carries a system prompt. "
+    "AssistantConfig does NOT exist yet (next lesson).",
+    "ResearchAssistant gains AssistantConfig (a dataclass: temperature, top_p, max_tokens). "
+    "Built on L2's class — extend it, do not rewrite it.",
+    "ResearchAssistant gains few-shot examples and a pinned line-based answer format "
+    "(summary line + key points + confidence). Extends L3's class.",
+    "ResearchAssistant gains Conversation memory: Message (role+content) and Conversation "
+    "(ordered list) with a token budget and oldest-first trimming. Extends L4's class.",
+    "the finished CLI: streaming output, a PRICING-driven cost report, graceful error "
+    "handling. Extends L5's class — the same program, completed.",
+]
+
+
 def _raw_content(lesson: dict) -> str:
-    return (
-        f"path: {PATH_NAME}\n"
-        f"lesson: {lesson['title']}\n"
-        f"topic: {lesson['topic']}\n"
+    i = next(idx for idx, l in enumerate(LESSONS) if l["title"] == lesson["title"])
+    payload = (
+        f"{PATH_NAME} | lesson {i+1}/6: {lesson['title']}\n"
         f"objective: {lesson['objective']}\n"
-        f"anticipated_lucy_followups: {lesson['lucy_followups']}\n"
-        f"capstone: {CAPSTONE}\n"
-        f"exclusions: {EXCLUSIONS}\n"
+        f"artifact: {ARTIFACT_NOW[i]}\n"
+        f"brief: {lesson['topic']}\n"
+        f"{CONTRACT}\n"
+        f"{EXCLUDE_SHORT}\n"
+        f"learner questions to leave answerable: {lesson['lucy_followups']}\n"
     )
+    # The generator truncates at 3000 chars — a payload past the cap silently
+    # loses its tail, which is exactly the failure this layout exists to prevent.
+    assert len(payload) <= 3000, f"L{i+1} payload {len(payload)} chars exceeds the 3000 cap"
+    return payload
 
 
 def _reset_generation(db, lesson) -> None:
