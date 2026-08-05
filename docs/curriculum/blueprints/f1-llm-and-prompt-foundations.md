@@ -191,6 +191,19 @@ the seed prompts):** L3 gets a temperature-vs-top_p comparison table · L4 gets 
 "bad prompt → improved prompt" examples · L5 gets a text-visualization of context trimming
 (what falls off the window and when).
 
+**Retrospective candidates (owner, 2026-08-05 — deliberately NOT invariants: the design is
+frozen, and these are hypotheses awaiting evidence from 20–30 real learners in the F1
+retrospective):**
+- **"G16" Hero Visual** — every lesson carries ONE unforgettable visual (its
+  Feynman-diagram / OSI-model / git-graph equivalent); promoted to an invariant only if
+  retention evidence supports it.
+- **Progressive reveal** — teach by discovery: picture → question → learner's guess →
+  reveal → definition (show "I love AI", ask "how many pieces does the machine read?",
+  pause, then split) instead of presenting the finished visual immediately.
+- **Praxis visual language** — one consistent icon/notation set across all lessons (tokens
+  always `[Hello][World]`, memory always 🧠, API always ⇄) so the notation itself becomes
+  learned vocabulary across 300+ lessons.
+
 ## 8. Freeze checklist (lifecycle stages this blueprint feeds)
 
 - [x] Owner review → **FROZEN v1.0** 2026-08-05; `MODEL_ID` = `"gpt-5-mini"`
