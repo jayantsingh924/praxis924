@@ -335,6 +335,12 @@ class EvidenceGoalsOut(BaseModel):
     total: int
 
 
+class MissionReflectionOut(BaseModel):
+    """A5 (D8): present only when every item is done/skipped. Facts the composer is
+    bound by — never content promises."""
+    reviews_due_tomorrow: int = 0
+
+
 class MissionOut(BaseModel):
     policy_version: str
     generated_at: datetime
@@ -346,6 +352,7 @@ class MissionOut(BaseModel):
     budget_label: str               # light | normal | focused | deep
     evidence_goals: EvidenceGoalsOut
     items: List[MissionItemOut]
+    reflection: MissionReflectionOut | None = None
 
 
 @router.get("/mission", response_model=MissionOut)
@@ -366,6 +373,7 @@ def get_mission(
         budget_minutes=m.budget_minutes, budget_label=m.budget_label,
         evidence_goals=EvidenceGoalsOut(**m.evidence_goals),
         items=[MissionItemOut(**vars(i)) for i in m.items],
+        reflection=MissionReflectionOut(**m.reflection) if m.reflection is not None else None,
     )
 
 

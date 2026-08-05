@@ -822,6 +822,12 @@ export const MISSION = {
   /** All items done/skipped. Promise-safe: states only what happened + the one thing
    *  the composer is BOUND to do (a new mission next day) — nothing about content. */
   complete: "Today's mission is complete. Anything more today is a bonus — tomorrow brings a fresh one.",
+  /** A5 reflection (D8): phrases ONLY composer-bound facts. Zero → empty string —
+   *  absence is silence, never "nothing due tomorrow!" filler. */
+  reflectionTomorrow: (reviewsDue: number) =>
+    reviewsDue > 0
+      ? `${reviewsDue} review${reviewsDue === 1 ? " is" : "s are"} already due by tomorrow — they'll be waiting in your next mission.`
+      : "",
   error: "Your mission didn't load.",
   retry: "Try again",
   skip: "Skip today",

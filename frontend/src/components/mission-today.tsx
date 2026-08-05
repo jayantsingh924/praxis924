@@ -195,11 +195,18 @@ export function MissionToday() {
           </div>
         )}
 
-        {/* Complete: promise-safe closure (A5 deepens this into the D8 reflection) */}
+        {/* Complete: the D8 reflection (A5) — closure + only composer-bound facts */}
         {settled && (
-          <p className="text-sm text-on-surface flex items-center gap-2 mb-4">
-            <CheckCircle2 className="w-4 h-4 text-primary shrink-0" /> {MISSION.complete}
-          </p>
+          <div className="mb-4">
+            <p className="text-sm text-on-surface flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-primary shrink-0" /> {MISSION.complete}
+            </p>
+            {mission.reflection && MISSION.reflectionTomorrow(mission.reflection.reviews_due_tomorrow) && (
+              <p className="text-xs text-on-surface-variant mt-1.5 pl-6">
+                {MISSION.reflectionTomorrow(mission.reflection.reviews_due_tomorrow)}
+              </p>
+            )}
+          </div>
         )}
 
         <ol className="space-y-3">

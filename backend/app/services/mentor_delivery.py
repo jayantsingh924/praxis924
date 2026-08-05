@@ -396,6 +396,28 @@ class MentorDelivery:
         ]
 
         if not focus:
+            # LJX Phase A slice A4 — presence re-points to the mission spine. The
+            # skill-plan can be empty (untagged content, dormant engine) while the
+            # MISSION still has real work: item 1 is the Journey Authority's act, which
+            # exists for every tracked learner. Before this, Lucy's launcher said
+            # "warming up" while the mission list showed a Continue item — the exact
+            # disagree-about-today the one-spine ruling forbids. Local import: the
+            # composer imports this module for its attach helpers, so a top-level
+            # import here would be a cycle.
+            from app.services.mission_composer import PENDING as _M_PENDING
+            from app.services.mission_composer import mission_composer
+            if user is not None:
+                mission = mission_composer.compose(db, user, now)
+                first = next((i for i in mission.items if i.state == _M_PENDING), None)
+                if first is not None:
+                    est = sum(i.est_minutes for i in mission.items if i.state == _M_PENDING)
+                    return MentorPresence(
+                        surface=surface, lead="focus", warming_up=False,
+                        greeting_seed=f"Today's mission starts with {first.title} — pick it up when ready.",
+                        est_minutes=est,
+                        encouragement=f"A focused {est} minutes moves you forward.",
+                        continuity=continuity,
+                    )
             # Cold-start / dormant — or every planned item belongs to another track after
             # a switch: honest warming-up (D8) either way, never other-track guidance.
             # Continuity (a past milestone, yesterday's thread) can still make Lucy feel

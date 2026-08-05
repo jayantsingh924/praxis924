@@ -215,3 +215,37 @@ def test_unlocks_is_empty_until_metadata_exists(db_session, monkeypatch):
     user = _learner(db_session, track_slug=t.slug)
     m = mission_composer.compose(db_session, user, NOW)
     assert all(i.unlocks == "" for i in m.items)   # never fabricated (Article V / LJX-R4)
+
+
+def test_reflection_only_when_settled_and_carries_bound_facts(db_session, monkeypatch):
+    """A5 (D8): reflection appears ONLY when every item is done/skipped, and carries
+    composer-bound facts (in-track reviews already due by tomorrow) — never content."""
+    _no_recs(monkeypatch)
+    t, _fw, lessons = _track(db_session)
+    user = _learner(db_session, track_slug=t.slug)
+    m_open = mission_composer.compose(db_session, user, NOW)
+    assert m_open.reflection is None                      # mission still open
+
+    # Settle the whole mission by skipping item 1, with one review due tomorrow.
+    db_session.add(ReviewSchedule(user_id=user.id, lesson_id=lessons[1].id,
+                                  next_review_date=date(2026, 8, 6), interval_index=0))
+    db_session.commit()
+    assert mission_composer.skip_item(db_session, user, NOW, m_open.items[0].id) is True
+    m = mission_composer.compose(db_session, user, NOW)
+    assert all(i.state != PENDING for i in m.items)
+    assert m.reflection == {"reviews_due_tomorrow": 1}
+
+
+def test_presence_repoints_to_mission_when_skill_plan_is_empty(db_session, monkeypatch):
+    """A4: a tracked learner with an empty skill-plan still has a mission (item 1 =
+    the act) — Lucy must never say 'warming up' beside a mission list showing work."""
+    from app.services.mentor_delivery import mentor_delivery, DASHBOARD
+
+    _no_recs(monkeypatch)
+    t, _fw, lessons = _track(db_session)
+    user = _learner(db_session, track_slug=t.slug)
+    p = mentor_delivery.get_presence(db_session, user.id, DASHBOARD, NOW)
+    assert p.warming_up is False
+    assert p.lead == "focus"
+    mission = mission_composer.compose(db_session, user, NOW)
+    assert mission.items[0].title in p.greeting_seed      # one spine, same first item

@@ -36,7 +36,7 @@ completions, or the next UTC day. Determinism is trust.
 """
 import logging
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import List, Optional
 from uuid import UUID
 
@@ -107,6 +107,11 @@ class Mission:
     budget_minutes: int
     budget_label: str
     items: List[MissionItem] = field(default_factory=list)
+
+    # A5 (D8): set ONLY when every item is done/skipped. Promise-safety: it carries
+    # facts the composer is BOUND by (schedules that fall due by tomorrow), never
+    # predictions about content. None while the mission is still open.
+    reflection: Optional[dict] = None   # {"reviews_due_tomorrow": int}
 
     @property
     def evidence_goals(self) -> dict:
@@ -275,10 +280,28 @@ class MissionComposer:
         headline = first_pending.title if first_pending else ""
         reason = first_pending.because if first_pending else ""
 
+        # ── A5 — deterministic reflection on mission complete (D8, promise-safe) ─────
+        # Only facts the composer is bound by: review schedules already due by
+        # tomorrow's UTC day (in-track, same set tomorrow's composition reads). Never
+        # "tomorrow you'll learn X" — content promises are not ours to make.
+        reflection = None
+        if items and all(i.state != PENDING for i in items):
+            tomorrow = day + timedelta(days=1)
+            due_q = (
+                db.query(ReviewSchedule.lesson_id)
+                .filter(ReviewSchedule.user_id == user.id,
+                        ReviewSchedule.next_review_date <= tomorrow)
+            )
+            due_ids = [r[0] for r in due_q.all()]
+            if lesson_ids is not None:
+                due_ids = [lid for lid in due_ids if lid in lesson_ids]
+            reflection = {"reviews_due_tomorrow": len(due_ids)}
+
         return Mission(
             policy_version=POLICY_VERSION, generated_at=now, day=day,
             warming_up=not items, headline_seed=headline, reason_seed=reason,
             budget_minutes=budget_minutes, budget_label=budget_label, items=items,
+            reflection=reflection,
         )
 
     def skip_item(self, db: Session, user: User, now: datetime, item_id: str) -> bool:

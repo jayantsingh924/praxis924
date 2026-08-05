@@ -180,6 +180,8 @@ export interface Mission {
   budget_label: "light" | "normal" | "focused" | "deep"
   evidence_goals: { done: number; total: number }
   items: MissionItem[]
+  /** A5: present only when every item is done/skipped — composer-bound facts only. */
+  reflection: { reviews_due_tomorrow: number } | null
 }
 
 export const mentorService = {
