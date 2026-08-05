@@ -91,6 +91,7 @@ class MissionItem:
     act: str = ""                   # item 1 only: the Authority's act verbatim
     lesson_id: str = ""
     challenge_id: str = ""
+    challenge_lesson_id: str = ""   # the challenge's own lesson — the practice route needs it
     skill_id: str = ""
     state: str = PENDING
 
@@ -224,6 +225,7 @@ class MissionComposer:
             for item, shim in zip(rec_items, shims):
                 item.lesson_id = shim.lesson_id
                 item.challenge_id = shim.challenge_id
+                item.challenge_lesson_id = shim.challenge_lesson_id
         items.extend(rec_items)
 
         # ── Items 4+ — due IN-TRACK reviews (2.0.2 lesson set; cross-track stays on

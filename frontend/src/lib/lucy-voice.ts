@@ -799,3 +799,34 @@ export function prettyTrack(slug: string): string {
   if (KNOWN[slug]) return KNOWN[slug]
   return slug.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
 }
+
+/* ─────────── LJX Phase A — Today's Mission (one planner, many renderers) ───────────
+ * The mission renderer PHRASES seeds the composer derived; it never invents work,
+ * numbers, or reasons (Article V). Golden rule (owner, 2026-08-05): the mission
+ * never exposes implementation — outcome language only, no "3 MCQs". Budget renders
+ * as a LABEL, never minutes (owner Q3: people can't estimate minutes). */
+export const MISSION = {
+  heading: "Today's Mission",
+  /** Budget labels — the learner-facing face of the internal minute cap. */
+  budget: {
+    light: "A light day",
+    normal: "A normal session",
+    focused: "A focused session",
+    deep: "A deep session",
+  } as Record<string, string>,
+  /** Evidence-framed progress (owner amendment 2) — never a checkbox count. */
+  evidence: (done: number, total: number) =>
+    total === 0 ? "" : `${done} of ${total} evidence goal${total === 1 ? "" : "s"} completed`,
+  /** Honest cold start (D3) — same warming-up stance as presence, mission register. */
+  warmingUp: "I'm still learning how you learn. Do a lesson or two and your first mission will be ready.",
+  /** All items done/skipped. Promise-safe: states only what happened + the one thing
+   *  the composer is BOUND to do (a new mission next day) — nothing about content. */
+  complete: "Today's mission is complete. Anything more today is a bonus — tomorrow brings a fresh one.",
+  error: "Your mission didn't load.",
+  retry: "Try again",
+  skip: "Skip today",
+  skippedLabel: "Skipped for today",
+  doneLabel: "Evidence in",
+  /** The because-line for review items — the composer's `review_due` fact, phrased. */
+  reviewBecause: "Because review is due — this keeps what you built.",
+} as const

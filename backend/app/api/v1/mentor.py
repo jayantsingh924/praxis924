@@ -325,6 +325,7 @@ class MissionItemOut(BaseModel):
     act: str = ""                   # item 1 only — the Journey Authority's act verbatim
     lesson_id: str = ""
     challenge_id: str = ""
+    challenge_lesson_id: str = ""   # the challenge's own lesson — the practice route
     skill_id: str = ""
     state: str = "pending"          # pending | done | skipped
 

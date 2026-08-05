@@ -150,7 +150,44 @@ export interface MentorRecommendations {
   recommendations: MentorRecommendation[]
 }
 
+/** LJX Phase A — Today's Mission (ADR 0025). ONE planner, many renderers: item 1 IS
+ *  the Journey Authority's act verbatim, so this list and the Journey card can never
+ *  disagree. Derived on read, day-pinned; ids are `m-<day>-<ordinal>`. */
+export interface MissionItem {
+  id: string
+  kind: "continue" | "recommendation" | "review"
+  title: string
+  because: string          // seed — the renderer phrases it (reason_code for item 1)
+  est_minutes: number
+  skippable: boolean       // always true (D3)
+  unlocks: string          // empty until curriculum metadata exists (LJX-R4)
+  act: string              // item 1 only — the Authority's act
+  lesson_id: string
+  challenge_id: string
+  challenge_lesson_id: string
+  skill_id: string
+  state: "pending" | "done" | "skipped"
+}
+
+export interface Mission {
+  policy_version: string
+  generated_at: string
+  day: string
+  warming_up: boolean
+  headline_seed: string
+  reason_seed: string
+  budget_minutes: number   // internal cap — render the LABEL, never minutes (owner Q3)
+  budget_label: "light" | "normal" | "focused" | "deep"
+  evidence_goals: { done: number; total: number }
+  items: MissionItem[]
+}
+
 export const mentorService = {
+  mission: (): Promise<Mission> =>
+    apiClient.get("/mentor/mission").then((r) => r.data),
+  /** Decline one mission item for today — a signal, never an error (D3/P1). */
+  skipMissionItem: (id: string): Promise<void> =>
+    apiClient.post(`/mentor/mission/items/${id}/skip`).then(() => undefined),
   presence: (surface: "dashboard" | "learn" | "progress" | "practice" = "dashboard"): Promise<MentorPresence> =>
     apiClient.get("/mentor/presence", { params: { surface } }).then((r) => r.data),
   timeline: (): Promise<MentorTimeline> =>

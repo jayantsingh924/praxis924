@@ -17,6 +17,7 @@ import {
   Clock, CalendarClock, ArrowRight, X, Target, Wrench, Repeat, Award, Swords, Map, RefreshCw,
 } from "lucide-react"
 import { GuestWall } from "../../../components/guest-wall"
+import { MissionToday } from "../../../components/mission-today"
 
 const GOALS = [
   { id: "interview_prep", title: "Interview Prep", icon: Target },
@@ -191,6 +192,12 @@ export default function RoadmapPage() {
 
   return (
     <div className="space-y-6 relative pb-20">
+      {/* LJX Phase A — Mode 1 (Today) is the page's default landing: the mission sits
+          ABOVE the journey (owner charter: "opening the roadmap lands on Today's
+          Work; the full journey sits beneath it"). One planner, two renderers — the
+          dashboard shows one quiet line; this is the expanded render. */}
+      <MissionToday />
+
       {/* Action Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
         <h3 className="font-title-md text-[#eaf2ed] font-semibold text-lg">Curriculum Progress</h3>
