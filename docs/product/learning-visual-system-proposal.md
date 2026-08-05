@@ -95,6 +95,31 @@ content.
 Temperature slider, token animation, context-window animation, prompt playground. Already
 parked by G15/G13 pattern: post-beta product proposal, separate review. Not re-argued here.
 
+## Owner inputs for the post-F1 review (recorded 2026-08-05 — NOT implemented; the freeze
+below governs)
+
+- **Lesson-level teaching patterns are the real reusable asset.** L1's pattern
+  (Mystery → Misconception → Mental Model → Visual → Technical Name → Code) and L2's
+  (Mystery → Wrong Attempt → Failure → Question → Mental Model → Solution → Rule) are not
+  GenAI patterns — they apply to SQL injection, auth, RAG, Docker, anywhere. The
+  retrospective should catalogue them as **Teaching Pattern #1, #2, …** rather than only
+  "the L1 benchmark".
+- **Future generator flow:** *choose the best teaching pattern, then generate the lesson* —
+  the pattern becomes a generation input, which is how pedagogy (the true bottleneck)
+  scales past the hand-polish layer.
+- **Hero visuals derive from the pattern**, not from per-lesson invention: comparison
+  lesson → Before/After; failure lesson → Wrong→Correct; architecture → Flow; decision →
+  Decision Tree.
+- **Four systems are emerging and should stay distinct:** Curriculum (what to teach) ·
+  Teaching System (how to teach) · Generation System (how lessons are produced) · Review
+  System (how quality is maintained).
+
+**EXECUTION FREEZE (owner, 2026-08-05 — binding until the F1 retrospective):** no more
+architecture, no more pedagogy changes, no more visual ideas. Only: L2 finish → L3–L6
+finish → F1 complete → 10–20 real beginners (record: where they stop, which visual they
+remember, what they ask Lucy, which MCQs they fail) → retrospective. Every idea above waits
+for that evidence.
+
 ## Sequencing recommendation
 
 1. **Now:** Level 1 conventions in the F1 seed contract + retrofit L1/L2 (done alongside this
