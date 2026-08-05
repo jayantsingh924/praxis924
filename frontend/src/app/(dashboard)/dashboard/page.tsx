@@ -283,7 +283,7 @@ export default function DashboardPage() {
         (lstate.progress[0]?.completed ?? 0) === 0 && lstate.xp.xp === 0 && lstate.streak.days === 0 ? (
           <p className="text-sm text-on-surface-variant px-1">{DASHBOARD_ZERO.line}</p>
         ) : (
-          <section className="grid grid-cols-3 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
+          <section className="grid grid-cols-1 sm:grid-cols-3 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
             <Stat
               icon={<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
               label={lstate.progress[0]?.scope === "platform" ? "Lessons" : lstate.progress[0].name}
