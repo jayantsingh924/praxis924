@@ -1,4 +1,13 @@
-# PathBlueprint — F1: LLM & Prompt Foundations (v1.0 — FROZEN)
+# PathBlueprint — F1: LLM & Prompt Foundations (v1.0.1 — FROZEN, repair pins added)
+
+*v1.0.1 (2026-08-05, freeze-rule repair — implementation evidence, not new design): L1's
+first generation drifted exactly where the retrospective predicted (Reference Architecture
+Drift): legacy `openai.ChatCompletion` idiom, `gpt-3.5-turbo` instead of `MODEL_ID`,
+hard-coded key, and a false "the model silently truncates" claim. L1 was hand-patched
+(14 update-only patches; engine audit clean) and four **anti-drift pins** were added to the
+seed's invariants: modern openai>=1.0 client idiom only · never any model id but `MODEL_ID`
+(never gpt-3.5-turbo) · key only via `OPENAI_API_KEY` env · context-window overflow = API
+error, never silent truncation. L2–L6 generate with these pins.*
 
 **Status: FROZEN v1.0 — owner verdict "F1 Blueprint Approved for Freeze", 2026-08-05.**
 From here the freeze rule applies: a structural pass means the rest is hand-patchable;
