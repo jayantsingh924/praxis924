@@ -155,11 +155,37 @@ absence is silence, not filler (Article V); skip is a signal, never a guilt mome
 Each slice: L0 typecheck + targeted tests; one browser pass per renderer slice; prod
 verification at the end of A3 and A5; per-slice commits — the Sprint 2 rhythm.
 
-## Open questions for the owner's Step 3 review
+## Step 3 — OWNER REVIEW COMPLETE (2026-08-05): rulings + amendments
 
-- **Q1:** Dashboard rendering as ONE quiet line under the Journey card (vs a second
-  card) — confirm this reading of "compact"?
-- **Q2:** Review items in v1 as review-lesson entries (MCQ-level selection deferred) —
-  acceptable v1 narrowing of D2's "3–5 review MCQs"?
-- **Q3:** Budget band → minutes mapping (20/30/45/60) — adjust numbers?
-- **Q4:** "Refresh Plan" deferred out of v1 — acceptable?
+- **Q1 ✅** One quiet mission line under the Journey card. Dashboard order stays:
+  Journey card → mission line → Lucy → Mentor Notes → Stats → Recently. Expansion
+  lives only in Learning Journey.
+- **Q2 ✅** Review entries only. **Mission says WHAT; the execution engine says HOW** —
+  the planner never reaches into MCQ selection.
+- **Q3 🔄 AMENDED:** user-facing budget labels are **Light / Normal / Focused / Deep**
+  (people can't estimate minutes); internal mapping 20/30/45/60 stands. The API returns
+  both `budget_minutes` (internal cap) and `budget_label`.
+- **Q4 ✅** Refresh deferred to v2. Mission changes ONLY via: new evidence · lesson
+  complete · review complete · next day. Determinism is trust.
+
+**Owner additions (contract amendments):**
+
+1. **`unlocks` field per item** — "Because" explains today; "Unlocks" motivates forward
+   ("Read Python Variables · Because functions depend on variables · Unlocks
+   Functions"). Contract carries the field now; it renders ONLY when the curriculum
+   metadata commissioned under LJX-R4 exists — empty until then, never fabricated
+   (Article V).
+2. **Progress is evidence-framed, never a checkbox count** — "2 of 4 evidence goals
+   completed" / an evidence bar. Payload key renamed:
+   `progress → evidence_goals {done, total}`. Aligns with D9 (success = evidence
+   produced).
+3. **Golden rule — Mission never exposes implementation.** Wrong: "3 MCQs · 1
+   Challenge". Right: "Practice Python Basics". The learner sees OUTCOMES; the engine
+   owns mechanics. Item titles/kinds are outcome-language; counts of internal exercise
+   types never appear. (Added to the Mission Philosophy as should-never #6.)
+
+**Owner positioning:** the Mission System is Praxis924's **third moat** — Mentor OS
+(deterministic intelligence) · Journey Authority (truth & consistency) · Mission System
+(the daily learning operating system): one planner, one truth, every surface.
+
+**Step 4 is authorized** — slices A1–A5 as specified, Sprint 2 rhythm.
