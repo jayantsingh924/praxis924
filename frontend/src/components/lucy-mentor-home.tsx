@@ -194,41 +194,44 @@ function MentorNotesCard({
   )
 }
 
-/** The full Mentor Dashboard section: mentor notes + narrative + readiness. */
+/** The D-4 readiness figure as a standalone card. Sprint 2 relocation (proposal #8,
+ * owner 2026-08-05): readiness is a measurement TREND, not a "what now" — it moved off
+ * the dashboard to /progress, the surface that owns "how am I progressing over time".
+ * Renders nothing without a readiness row (Article V: absent, never faked). */
+export function LucyReadinessCard({ home }: { home: MentorHome | null }) {
+  const readiness = home?.readiness ?? null
+  if (!readiness) return null
+  return (
+    <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-[#18221d] to-[#132a22] p-4 sm:p-5">
+      <div className="flex items-center gap-2">
+        <Gauge className="w-4 h-4 text-primary" />
+        <h3 className="text-sm font-bold text-on-surface">
+          {MENTOR_HOME.readinessTitle(readiness.technology)}
+        </h3>
+      </div>
+      <p className="text-3xl font-extrabold text-on-surface mt-2 tabular-nums">
+        {Math.round(readiness.value * 100)}%
+      </p>
+      <p className="text-xs text-on-surface-variant mt-1">
+        {MENTOR_HOME.readinessBasis(readiness.skill_count)}
+      </p>
+    </div>
+  )
+}
+
+/** The dashboard's mentor block — Mentor Notes ONLY, since Sprint 2 (owner rulings
+ * 2026-08-05): the weekly narrative was a verified duplicate of /progress's copy (one
+ * surface, one voice — proposal #7), and readiness relocated there too (#8). What
+ * remains is exactly one thought and one action: the mentor's current insight with its
+ * "Practice it now" CTA — placed ABOVE the stat tiles by ruling R1, because
+ * mentor-guided learning is the promise and numbers come after the mentor. */
 export function LucyMentorHome() {
-  const home = useMentorHome()
   const { obs, setObs, recs } = useMentorNotes()
   const userId = useAuthStore((s) => s.user?.id)
 
-  // Motion experiment (owner, 2026-07-30): the section fades in ONLY when Lucy
-  // has something to say that this learner hasn't seen yet — new narrative
-  // content or a moved readiness figure. An unchanged dashboard renders
-  // statically: motion here MEANS "new", so it must never fire on a mere reload.
-  // The signature is everything the copy is derived from; read is render-time
-  // (client-only — `home` arrives post-mount), the seen-mark is an effect so
-  // StrictMode's double render can't swallow the flag.
-  const signature = useMemo(() => {
-    if (!home) return null
-    return JSON.stringify([
-      home.narrative.advanced.map((a) => [a.skill_id, a.correct_attempts]),
-      home.narrative.needs_evidence.map((n) => n.skill_id),
-      home.readiness
-        ? [home.readiness.technology, Math.round(home.readiness.value * 100), home.readiness.skill_count]
-        : null,
-    ])
-  }, [home])
-  const seenKey = userId ? `praxis924:motion:notes:${userId}` : null
-  // First-ever content counts as new — it IS Lucy's first note to this learner.
-  const fresh = useMemo(
-    () => !!seenKey && !!signature && readSeen(seenKey) !== signature,
-    [seenKey, signature],
-  )
-  useEffect(() => {
-    if (seenKey && signature) markSeen(seenKey, signature)
-  }, [seenKey, signature])
-
-  // The notes card has its own freshness: it softly appears only when the SET of
-  // active observations changed since this learner last looked.
+  // The notes card's freshness motion: it softly appears only when the SET of
+  // active observations changed since this learner last looked. Motion MEANS "new";
+  // it must never fire on a mere reload (owner, 2026-07-30).
   const notesSig = useMemo(() => (obs ? JSON.stringify(obs.map((o) => o.id).sort()) : null), [obs])
   const notesKey = userId ? `praxis924:motion:notes-card:${userId}` : null
   const notesFresh = useMemo(
@@ -246,28 +249,13 @@ export function LucyMentorHome() {
     mentorService.dismissObservation(id).catch(() => { /* resurfaces next load */ })
   }
 
-  const hasNotes = (obs?.length ?? 0) > 0
-
-  // D6 role separation: the skill the notes narration SPEAKS about must not also get
-  // the narrative card's needs-evidence line + CTA on the same page. narrateMentorNotes
-  // is pure — recomputing it here for the focus id costs nothing and adds no state.
-  const spokenFocusId = useMemo(
-    () => (obs && obs.length > 0 ? narrateMentorNotes(obs, recs?.[0] ?? null).focusSkillId : null),
-    [obs, recs],
-  )
-
-  if (!home && !hasNotes) return null
-
-  const readiness = home?.readiness ?? null
-  const homeEmpty =
-    !home ||
-    (!home.readiness &&
-      home.narrative.advanced.length === 0 && home.narrative.needs_evidence.length === 0)
+  // Silent while loading/failed (obs === null) — Lucy never breaks the dashboard.
+  if (obs === null) return null
 
   // Mentor Notes (owner IA pass): a zero-evidence learner gets the honest empty
   // card, not silence — the place where patterns will appear is visible from day
   // one, and the line explains WHY it is empty (evidence, not neglect).
-  if (homeEmpty && !hasNotes)
+  if (obs.length === 0)
     return (
       <section className="rounded-2xl border border-[#3a4a40]/30 bg-[#18221d] p-4 sm:p-5" data-testid="mentor-notes-empty">
         <div className="flex items-center gap-2 mb-1.5">
@@ -279,29 +267,8 @@ export function LucyMentorHome() {
     )
 
   return (
-    <section className={`space-y-4${fresh ? " motion-soft" : ""}`} data-testid="lucy-mentor-home">
-      {hasNotes && obs && (
-        <MentorNotesCard obs={obs} recs={recs} fresh={notesFresh} onDismiss={dismiss} />
-      )}
-
-      <LucyNarrative home={home} omitSkillIds={spokenFocusId ? [spokenFocusId] : undefined} />
-
-      {readiness && (
-        <div className="rounded-2xl border border-primary/20 bg-gradient-to-br from-[#18221d] to-[#132a22] p-4 sm:p-5">
-          <div className="flex items-center gap-2">
-            <Gauge className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-bold text-on-surface">
-              {MENTOR_HOME.readinessTitle(readiness.technology)}
-            </h3>
-          </div>
-          <p className="text-3xl font-extrabold text-on-surface mt-2 tabular-nums">
-            {Math.round(readiness.value * 100)}%
-          </p>
-          <p className="text-xs text-on-surface-variant mt-1">
-            {MENTOR_HOME.readinessBasis(readiness.skill_count)}
-          </p>
-        </div>
-      )}
+    <section className="space-y-4" data-testid="lucy-mentor-home">
+      <MentorNotesCard obs={obs} recs={recs} fresh={notesFresh} onDismiss={dismiss} />
     </section>
   )
 }
