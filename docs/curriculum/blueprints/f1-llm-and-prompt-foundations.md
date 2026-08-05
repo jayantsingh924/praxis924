@@ -1,8 +1,19 @@
-# PathBlueprint — F1: LLM & Prompt Foundations (v0.2)
+# PathBlueprint — F1: LLM & Prompt Foundations (v1.0 — FROZEN)
 
-**Status: REVIEW PASSED WITH 3 REQUIRED FIXES (owner, 2026-08-05) — all three fixes applied
-in this revision. Awaiting the owner's "F1 Blueprint Approved for Freeze" verdict; freeze =
-that verdict + registry entry, then generation.** First path of the GenAI domain ([GDDD v1.1.0](../genai-domain-design.md)) and
+**Status: FROZEN v1.0 — owner verdict "F1 Blueprint Approved for Freeze", 2026-08-05.**
+From here the freeze rule applies: a structural pass means the rest is hand-patchable;
+changes to this blueprint follow the methodology's authority model, not new design rounds.
+
+**`MODEL_ID` pinned at freeze:** `"gpt-5-mini"` — stable, widely available, cost-effective,
+native to the pinned SDK; swappable at any time per invariant 2 (the curriculum is
+model-independent; this value only stabilizes code examples).
+
+**Owner implementation cautions (recorded at freeze):**
+1. Model choice must stay stable/available/cost-effective; no lesson depends on
+   model-specific behavior (enforced by invariant 2).
+2. **Generation discipline:** L1 → self-review → repair → audit → **owner review** → only
+   then L2–L6. Never generate the whole path in one shot (the methodology's per-path
+   workflow, §2). First path of the GenAI domain ([GDDD v1.1.0](../genai-domain-design.md)) and
 the **flagship**: it proves the methodology on a concept-centric AI path and sets the pattern
 the whole domain scales on. Authored per the
 [methodology blueprint template](../authoring-methodology.md) §1, in its evidence-driven order.
@@ -162,12 +173,12 @@ the seed prompts):** L3 gets a temperature-vs-top_p comparison table · L4 gets 
 
 ## 8. Freeze checklist (lifecycle stages this blueprint feeds)
 
-- [ ] Owner review of this document → **FREEZE** (fix `MODEL_ID`'s concrete value here at
-      that moment)
-- [ ] Registry entry lands in `curriculum_validation.py` (branch)
-- [ ] Seed script `app/scripts/seed_genai_f1.py` encodes this blueprint verbatim
+- [x] Owner review → **FROZEN v1.0** 2026-08-05; `MODEL_ID` = `"gpt-5-mini"`
+- [x] Registry entry in `curriculum_validation.py` (this branch)
+- [x] Seed script `app/scripts/seed_genai_f1.py` encodes this blueprint verbatim
       (CAPSTONE/EXCLUSIONS/LESSONS shape, per the `seed_react_path1.py` precedent), creating
       the AI/ML-branch → `genai-fundamentals` leaf → path rows **locally only**
-- [ ] Local DBOS generation → self-review + repair → audit (0 findings) → export pool
+- [ ] Local DBOS generation — **L1 first, then owner review, then L2–L6** (owner caution #2)
+      → self-review + repair → audit (0 findings) → export pool
 - [ ] **HOLD here** until Backup + Skill Tagging complete → canonical-IA amendment merge →
       CCSS → publish (GDDD §12 arc order)
