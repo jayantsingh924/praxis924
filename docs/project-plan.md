@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-08-04
+**Last reconciled:** 2026-08-05
 
 ---
 
@@ -70,6 +70,12 @@
   Watch item: two transient 500s on a brand-new account's first authenticated writes
   (attempt/complete), retried clean — check backend logs if it recurs under real load.
 - ⏳ **Sprint 2 — Dashboard Polish** — ready to start. Mantra: *"Remove. Don't add."*
+- 🟡 **Design Benchmark → Landing Simplification (Slice 1)** — BUILT + VERIFIED 2026-08-05
+  (`feat/landing-simplification`: one-idea hero, prod build + Playwright 375/1280px green);
+  **merge parked** until the `main` worktree is idle. Owner-fixed queue for the rest of the
+  track: merge → observe real usage → Product Narrative Audit → Learning/Mentor-Mode ADR →
+  outcome-metric counters → UI Polish. Rulings + official UI-element principle:
+  [`product/design-benchmark-chai-visual.md`](product/design-benchmark-chai-visual.md).
 - ⏳ **Sprint 3 — Roadmap UX** — Pending Sprint 2
 - ⏳ **Sprint 4 — Mentor Experience** — Pending Sprint 3
 
