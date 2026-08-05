@@ -244,6 +244,7 @@ export default function LandingPage() {
           <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 bento-grid">
             {/* Left */}
             <div className="col-span-12 lg:col-span-6 flex flex-col justify-center" style={{ opacity: 1 }}>
+              <p className="font-['JetBrains_Mono'] text-[10px] sm:text-[11px] uppercase tracking-[0.25em] text-primary/80 mb-4">For developers</p>
               <h1 className="font-['Geist'] font-bold tracking-tighter text-on-background mb-6" style={{ fontSize: 'clamp(36px, 7vw, 62px)', lineHeight: 1.07 }}>
                 Learn with an AI mentor<br />
                 <span className="text-gradient bg-[length:200%_auto] animate-gradient-x">that knows what you know.</span>
