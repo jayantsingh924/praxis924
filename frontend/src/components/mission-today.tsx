@@ -218,7 +218,11 @@ export function MissionToday() {
             return (
               <li
                 key={item.id}
-                className={`p-4 rounded-xl border flex items-center justify-between gap-3 bg-[#18221d] transition-all ${
+                // Stacked on phones, row on sm+: with a long CTA ("Take the Quick
+                // Check") plus the skip button, a single 375px row squeezes the
+                // min-w-0 title block to zero width — the browser pass caught the
+                // title rendering as hidden (the dense-row bug class from CLAUDE.md).
+                className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-[#18221d] transition-all ${
                   isPrimary ? "border-primary/50 bg-primary/5" : "border-[#3a4a40]/20"
                 } ${inactive ? "opacity-60" : ""}`}
               >
@@ -252,7 +256,7 @@ export function MissionToday() {
                   </div>
                 </div>
                 {item.state === "pending" && (
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
                     <button
                       onClick={() => go(item)}
                       {...(item.kind === "continue" ? mark(true, item.act as JourneyAct) : {})}
