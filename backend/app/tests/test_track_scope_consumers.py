@@ -133,16 +133,29 @@ def test_presence_focus_is_in_track_and_actionable_in_track(db_session, two_trac
 
 
 def test_presence_warms_up_when_the_whole_plan_is_other_track(db_session):
-    """S3: a switch can leave today's persisted plan entirely other-track. Honest
-    warming-up, never other-track guidance — and the plan row is untouched."""
-    tech_a, _ = _tech_with_lesson(db_session, "scopc")
+    """S3: a switch can leave today's persisted plan entirely other-track — and the
+    plan row is untouched. The INVARIANT is: never other-track guidance.
+
+    ── AMENDED by LJX Phase A slice A4 (2026-08-05) ─────────────────────────────────
+    The original pin asserted `warming_up is True` — but that encoded the pre-mission
+    fact "an empty in-track skill-plan means there is nothing to say", which the
+    Mission Composer falsified: item 1 (the Journey Authority's act) is IN-TRACK for
+    every tracked learner, so presence now falls through to the mission instead of
+    conceding warming-up. The invariant this test exists for is unchanged and still
+    asserted: no other-track skill reaches the payload, in any field."""
+    tech_a, lesson_a = _tech_with_lesson(db_session, "scopc")
     _tech_b, lesson_b = _tech_with_lesson(db_session, "scopd")
     skill_b = _canonical_skill(db_session, lesson_b, "Gamma Skill")
     user = _user(db_session, track=tech_a.slug)
     _weak(db_session, user, skill_b)
     p = mentor_delivery.get_presence(db_session, user.id, DASHBOARD, datetime.now(timezone.utc))
-    assert p.warming_up is True
+    # In-track guidance exists (the mission's act), so Lucy is present, not warming up…
+    assert p.warming_up is False
+    assert lesson_a.title in p.greeting_seed        # …and it names the IN-track lesson
+    # …while the other track leaks NOWHERE: no skill items, no other-track names.
     assert p.today_focus == []
+    assert "Gamma Skill" not in p.greeting_seed
+    assert lesson_b.title not in p.greeting_seed
 
 
 def test_observation_rows_survive_but_the_payload_is_scoped(client, db_session, two_tracks, monkeypatch):
