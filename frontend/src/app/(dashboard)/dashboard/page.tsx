@@ -295,11 +295,14 @@ export default function DashboardPage() {
               value={`${lstate.progress[0]?.completed ?? 0}/${lstate.progress[0]?.total ?? 0}`}
               colorClass="text-emerald-400"
             />
+            {/* Muted on purpose (owner 3-second-test verdict, 2026-08-05): XP stays —
+                it is a real earned number — but it must not out-shout position and
+                habit; the amber pulled the eye to the least decision-relevant tile. */}
             <Stat
-              icon={<Target className="w-4 h-4 text-amber-400 shrink-0" />}
+              icon={<Target className="w-4 h-4 text-on-surface-variant shrink-0" />}
               label={`Level ${lstate.xp.level}`}
               value={`${lstate.xp.xp} XP`}
-              colorClass="text-amber-400"
+              colorClass="text-on-surface"
               hint={lstate.xp.title}
             />
             <Stat

@@ -1,6 +1,20 @@
 # Dashboard Deletion Proposal — Sprint 2, first deliverable (2026-08-05)
 
-> **STATUS (2026-08-05): RULED (R1–R5, all approved) and IMPLEMENTED** — slices
+> **STATUS (2026-08-05, end of day): ✅ ACCEPTED — Sprint 2 First Pass passed the
+> owner's 3-second test on production** (clarity, truthfulness, contradictions,
+> simplicity, hierarchy, production quality: all pass). Owner's four follow-up
+> observations, routed by scope:
+> 1. Lucy's greeting is generic → **Sprint 4 (Mentor Experience)** — progress-aware
+>    presence copy is literally that sprint's theme; not patched piecemeal here.
+> 2. Greeting vs Mentor Notes role overlap (motivation vs diagnosis) → **Sprint 4**,
+>    same reasoning — role separation is a voice/presence design decision.
+> 3. XP tile visual weight → **done in this pass** (amber → muted; XP stays, stops
+>    shouting).
+> 4. Recently (grouping + track badges) → praised, no action.
+> Plus one future-sprint note (owner: "abhi zaroori nahi"): visually unify Lucy and
+> Mentor Notes into one section.
+>
+> Original status: RULED (R1–R5, all approved) and IMPLEMENTED — slices
 > (a) `1be86d6`, (b) `151d103`, (c) `91f8736`, plus a verification-caught 375px
 > responsive fix. Net −247 lines, zero additions beyond the one quiet zero-state line.
 > Verified in browser at 1280px and 375px on new-account and active-account states;
