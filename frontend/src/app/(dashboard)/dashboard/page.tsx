@@ -271,7 +271,12 @@ export default function DashboardPage() {
       <LucyHost />
 
       {/* 3. Mentor Notes — above the numbers (R1): the mentor speaks before the stats. */}
-      <LucyMentorHome />
+      {/* `hasActivity` mirrors the tiles' own active/zero branch below, so the empty
+          card can never claim "no evidence" beside tiles that show some (owner ruling
+          2026-08-05 — the platform never contradicts its own data on one screen). */}
+      <LucyMentorHome
+        hasActivity={!!lstate && ((lstate.progress[0]?.completed ?? 0) > 0 || lstate.xp.xp > 0 || lstate.streak.days > 0)}
+      />
 
       {/* 4. Today's Progress. Sprint 2 R2 (owner 2026-08-05): the zero state is ONE
           quiet line, never a strip of three nothing-tiles (the old block was three

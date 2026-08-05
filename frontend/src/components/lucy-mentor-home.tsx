@@ -225,7 +225,7 @@ export function LucyReadinessCard({ home }: { home: MentorHome | null }) {
  * remains is exactly one thought and one action: the mentor's current insight with its
  * "Practice it now" CTA — placed ABOVE the stat tiles by ruling R1, because
  * mentor-guided learning is the promise and numbers come after the mentor. */
-export function LucyMentorHome() {
+export function LucyMentorHome({ hasActivity = false }: { hasActivity?: boolean }) {
   const { obs, setObs, recs } = useMentorNotes()
   const userId = useAuthStore((s) => s.user?.id)
 
@@ -255,6 +255,12 @@ export function LucyMentorHome() {
   // Mentor Notes (owner IA pass): a zero-evidence learner gets the honest empty
   // card, not silence — the place where patterns will appear is visible from day
   // one, and the line explains WHY it is empty (evidence, not neglect).
+  //
+  // Which emptiness is true depends on the learner (owner ruling 2026-08-05, prod
+  // finding): with visible activity on the same screen, "No evidence yet" is a lie —
+  // the card then says what is actually missing (enough skill-attributed evidence for
+  // patterns). `hasActivity` comes from the dashboard's own already-loaded learner
+  // state; the observation engine and its thresholds are untouched.
   if (obs.length === 0)
     return (
       <section className="rounded-2xl border border-[#3a4a40]/30 bg-[#18221d] p-4 sm:p-5" data-testid="mentor-notes-empty">
@@ -262,7 +268,9 @@ export function LucyMentorHome() {
           <LucyFace size="sm" />
           <h3 className="text-sm font-bold text-on-surface">{MENTOR_NOTES.heading}</h3>
         </div>
-        <p className="text-sm text-on-surface-variant">{MENTOR_NOTES.empty}</p>
+        <p className="text-sm text-on-surface-variant">
+          {hasActivity ? MENTOR_NOTES.emptyActive : MENTOR_NOTES.empty}
+        </p>
       </section>
     )
 

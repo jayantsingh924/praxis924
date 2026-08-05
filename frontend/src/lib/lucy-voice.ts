@@ -316,10 +316,22 @@ export const DASHBOARD_ZERO = {
 } as const
 
 /** Mentor notes — the honest empty card where patterns will appear (owner IA pass;
- * replaces the social activity feed as the dashboard's default reflective panel). */
+ * replaces the social activity feed as the dashboard's default reflective panel).
+ *
+ * TWO empty states, because they are different truths (owner ruling 2026-08-05, prod
+ * finding: a learner with 2 completed lessons, 525 XP and a 2-day streak was told "No
+ * evidence yet" ON THE SAME SCREEN as those numbers). Mentor Notes derives from
+ * SKILL-ATTRIBUTED evidence, and most curriculum exercises aren't skill-tagged yet
+ * (the Skill Tagging Expansion gap) — so "the engine has nothing to pattern-match"
+ * and "the learner has done nothing" routinely diverge. `empty` is ONLY for a learner
+ * with no activity at all; `emptyActive` acknowledges the visible work and names what
+ * is actually missing. "No evidence" ≠ "not enough evidence for insights" — the card's
+ * own freeze reopens for exactly one reason: it states something untrue. This did. */
 export const MENTOR_NOTES = {
   heading: "Mentor notes",
   empty: "No evidence yet. I'll begin finding patterns after your first lesson.",
+  emptyActive:
+    "Your work is adding up — I can see it. I'll start naming patterns once I have enough evidence on each skill.",
   /** Law 4 disclosure affordance — "based on what, exactly?" is always one tap away. */
   basis: "based on what?",
   basisClose: "okay",
