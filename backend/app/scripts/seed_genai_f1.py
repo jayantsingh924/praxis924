@@ -106,6 +106,29 @@ CAPSTONE = (
     "words ('By the end of this lesson you will understand what actually happens when ChatGPT "
     "answers your question') — a TL;DR must never be a list of jargon.\n"
     "\n"
+    "VISUAL STANDARD (owner ruling, 2026-08-05 second L1 review — binding for every lesson): "
+    "IF A CONCEPT CAN BE VISUALIZED, IT MUST NEVER BE TAUGHT WITH TEXT ALONE. The teaching order "
+    "for every abstract concept is picture -> analogy -> definition, never definition-first. "
+    "Visuals are plain fenced text-art blocks and mermaid flowcharts (both render in the lesson "
+    "viewer) — e.g. a token split shown as  \"I love AI\" -> [I][ love][ AI] (3 tokens);  the "
+    "context window as a memory bar  [msg1][msg2][msg3][msg4] -> window full -> oldest trimmed "
+    "BEFORE sending;  sampling as a probability tree  Paris 70% / Lyon 20% / Nice 10% with the "
+    "arrow sometimes taking the smaller branch;  an API call as the journey  your script -> SDK "
+    "-> HTTPS -> model -> response -> your script. Minimum per lesson: one hook visual near the "
+    "opening and at least two flow/diagram blocks at the concepts that carry the lesson; add "
+    "more ONLY where a visual makes an abstract idea click — never decoration. Target density: "
+    "far from 90% prose — a beginner should be able to scroll the lesson and follow the story "
+    "from the visuals alone. NO interactive widgets, sliders, GIFs, or images: only text-art "
+    "and mermaid (anything else does not render in the current lesson viewer). REFINEMENTS "
+    "(owner L1 verdict 9.7/10, 2026-08-05): (1) SHORT PARAGRAPHS — break dense sentences into "
+    "punchy lines with white space ('That is all it does. Really. Predict. Add. Predict "
+    "again.'), reading fatigue is a defect; (2) QUESTION-LED CONCEPTS — introduce each major "
+    "concept with a question the learner can guess at before the reveal; (3) ONE HERO VISUAL "
+    "per lesson — a single identity diagram the learner should remember months later (L1: "
+    "Your question -> Tokens -> Predict next token (again and again) -> Answer), placed at "
+    "the lesson's reveal moment and echoed in the summary. Hero-visual is generation "
+    "PRACTICE, not a GDDD invariant — promotion to 'G16' waits for retrospective evidence.\n"
+    "\n"
     "DOMAIN INVARIANTS (GDDD §4, all five apply from L1): every LLM output is untrusted input — "
     "it is DISPLAYED, never eval'd or interpolated into commands; every prompt is user input — "
     "the user's text goes in the user message, never spliced into the system prompt; the provider "
@@ -125,21 +148,19 @@ EXCLUSIONS = (
 LESSONS = [
     {
         "title": "How ChatGPT Actually Thinks",
-        "topic": "CURIOSITY-FIRST ORDER (owner-ruled): open with the mystery — you ask ChatGPT a "
-                 "question, an answer appears in two seconds; where did it come from? (not Google, not "
-                 "a database, not browsing). Build the plain-words mental model: a very intelligent "
-                 "next-word prediction machine, shown as a loop (your question -> reads text -> "
-                 "predicts next word -> again -> again -> sentence complete). ONLY THEN name the "
-                 "pieces: what it reads = tokens; how much it can keep in its head = the context "
-                 "window (friend-who-remembers-only-the-last-20-messages analogy first); why the same "
-                 "question gets different answers = sampling/probability. Then the annotated real "
-                 "request/response demo transcript (key-free). ONLY in the final ~20%: guided API-key "
-                 "setup (OPENAI_API_KEY) and the first runnable call — client, MODEL_ID, an "
-                 "ask(prompt) function; printing the reply AND the token usage.",
+        "topic": "Open with the mystery — you ask ChatGPT a question, an answer appears in two "
+                 "seconds; where from? (not Google, not a database, not browsing). Build "
+                 "the mental model: a very intelligent next-word prediction machine, shown as a "
+                 "predict-again loop. ONLY THEN name the pieces: what it reads = tokens; how much it "
+                 "keeps in its head = the context window (friend-who-remembers-only-20-messages "
+                 "analogy first); why answers differ = sampling. Then a key-free annotated "
+                 "request/response transcript. "
+                 "Final ~20%: guided OPENAI_API_KEY setup, then the first call — client, MODEL_ID, "
+                 "ask(prompt); print reply AND token usage.",
         "objective": "Explain (key-free) what a token is and where the context window bites; then, "
                      "with a key, make a working LLM call from Python.",
         "lucy_followups": "Why did the same prompt give me a different answer? | Is a token a word? | "
-                          "What happens if I exceed the context window?",
+                          "What if I exceed the context window?",
         "level": "basic",
     },
     {
@@ -198,8 +219,7 @@ LESSONS = [
         "topic": "Capstone assembly: streaming the reply token-by-token for a responsive CLI; a "
                  "per-session token/cost report driven by the configurable PRICING dict — the METHOD is "
                  "the lesson, prices are illustrative and marked as such, never hard-coded in prose. "
-                 "Catching API failure with an honest user-facing message (one provider, simple "
-                 "handling). The finished ResearchAssistant CLI: config + system prompt + few-shot "
+                 "Catch API failure with an honest user-facing message. The finished ResearchAssistant CLI: config + system prompt + few-shot "
                  "format + conversation + streaming + cost report. Closes with an honest map of what "
                  "this assistant cannot do yet and which later path teaches each missing piece.",
         "objective": "Assemble and run the complete streaming ResearchAssistant CLI, and read its own "
@@ -211,16 +231,79 @@ LESSONS = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# GENERATION PAYLOAD — engineered for the generator's hard cap.
+#
+# _build_source() sends only the FIRST `MAX_SOURCE_CHARS` (3000) characters of
+# raw_content into every prompt (content_generation.py — deliberate, Groq TPM).
+# Discovered 2026-08-05 via L2's first generation: the long CAPSTONE narrative
+# pushed every pin (SDK idiom, MODEL_ID, narrative, visuals) past the cap, so
+# the model NEVER SAW them and drifted exactly like unpinned L1. Therefore the
+# payload is CONTRACT-FIRST and compressed; CAPSTONE above stays as the human-
+# readable blueprint record but is NOT sent. _raw_content() asserts the cap.
+# ---------------------------------------------------------------------------
+
+CONTRACT = (
+    "CONTRACT — follow ALL. AUDIENCE: has only ever USED ChatGPT; zero AI vocabulary; codes "
+    "Python. CURIOSITY-FIRST: open with a concrete mystery from the learner's experience; "
+    "plain-words mental model BEFORE any technical term; SDK/API mechanics only in the final "
+    "~20%. STYLE: short punchy paragraphs; each major concept opens with a guessable "
+    "question; TL;DR promises an outcome, never jargon. VISUALS ARE MENTAL MOVIES: for each core concept show a concrete SCENE "
+    "before its definition — the learner WATCHES the concept happen, then learns its name "
+    "(one prompt at temperature 0.0 vs 1.0 -> two different stories; top_p = a jar of allowed "
+    "words) — never mere decoration. GFM "
+    "tables for comparisons; callout blockquotes for asides; ONE box-art hero visual at the "
+    "reveal, echoed in the summary; code fences only for code and scene/hero art. CODE: modern "
+    "openai>=1.0 ONLY: from openai import OpenAI; client = OpenAI(); "
+    "client.chat.completions.create(model=MODEL_ID, messages=[...]); responses are objects "
+    "(response.choices[0].message.content, response.usage); NEVER openai.ChatCompletion / "
+    "openai.api_key / dict access; model id is ALWAYS MODEL_ID = \"gpt-5-mini\" (never "
+    "gpt-3.5-turbo); key ONLY from OPENAI_API_KEY env; samples runnable as-is (complete "
+    "imports, try/except, honest errors); plain Python, no async, no LangChain/LiteLLM. "
+    "FACTS: context-window overflow = API error (never silent truncation; trimming is the "
+    "app's job); LLM output is displayed, never executed; user text goes in the user message, "
+    "never into the system prompt. CCOs (exact names): ResearchAssistant, AssistantConfig, "
+    "Conversation, Message, MODEL_ID, client, ask, PRICING. Never wrap a section in a "
+    "```markdown fence."
+)
+
+EXCLUDE_SHORT = (
+    "EXCLUDE (later lessons — name, never teach): structured output/JSON, tool calling; other "
+    "providers, failover, caching; embeddings, RAG; evaluation, guardrails, injection "
+    "defenses; agents, frameworks; fine-tuning, local models; async; web UIs; persistence."
+)
+
+# The learner's artifact state per lesson (continuity: extend, never restart).
+ARTIFACT_NOW = [
+    "first script only — MODEL_ID, client, ask(prompt); ResearchAssistant does NOT exist yet.",
+    "the ResearchAssistant class is born: it wraps L1's ask() and carries a system prompt. "
+    "AssistantConfig does NOT exist yet (next lesson).",
+    "ResearchAssistant gains AssistantConfig (a dataclass: temperature, top_p, max_tokens). "
+    "Built on L2's class — extend it, do not rewrite it.",
+    "ResearchAssistant gains few-shot examples and a pinned line-based answer format "
+    "(summary line + key points + confidence). Extends L3's class.",
+    "ResearchAssistant gains Conversation memory: Message (role+content) and Conversation "
+    "(ordered list) with a token budget and oldest-first trimming. Extends L4's class.",
+    "the finished CLI: streaming output, a PRICING-driven cost report, graceful error "
+    "handling. Extends L5's class — the same program, completed.",
+]
+
+
 def _raw_content(lesson: dict) -> str:
-    return (
-        f"path: {PATH_NAME}\n"
-        f"lesson: {lesson['title']}\n"
-        f"topic: {lesson['topic']}\n"
+    i = next(idx for idx, l in enumerate(LESSONS) if l["title"] == lesson["title"])
+    payload = (
+        f"{PATH_NAME} | lesson {i+1}/6: {lesson['title']}\n"
         f"objective: {lesson['objective']}\n"
-        f"anticipated_lucy_followups: {lesson['lucy_followups']}\n"
-        f"capstone: {CAPSTONE}\n"
-        f"exclusions: {EXCLUSIONS}\n"
+        f"artifact: {ARTIFACT_NOW[i]}\n"
+        f"brief: {lesson['topic']}\n"
+        f"{CONTRACT}\n"
+        f"{EXCLUDE_SHORT}\n"
+        f"learner questions: {lesson['lucy_followups']}\n"
     )
+    # The generator truncates at 3000 chars — a payload past the cap silently
+    # loses its tail, which is exactly the failure this layout exists to prevent.
+    assert len(payload) <= 3000, f"L{i+1} payload {len(payload)} chars exceeds the 3000 cap"
+    return payload
 
 
 def _reset_generation(db, lesson) -> None:

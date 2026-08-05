@@ -1,4 +1,4 @@
-# GenAI Domain Design Document (GDDD) — v1.1.0
+# GenAI Domain Design Document (GDDD) — v1.3.0
 
 **Status: DESIGN-COMPLETE (owner, 2026-08-05) — bug-fix-only.** Owner votes in §14. From
 here this document accepts **only defect fixes driven by implementation evidence** — no new
@@ -64,6 +64,15 @@ artifact & triage discipline (§12). No architecture changed.*
 generation) decoupled from production integration (canonical merge + CCSS + publish, still
 gated behind Backup + Skill Tagging). F1 blueprint drafted:
 [`blueprints/f1-llm-and-prompt-foundations.md`](blueprints/f1-llm-and-prompt-foundations.md).*
+
+*v1.2.0 (2026-08-05): Domain Invariant **G14 — zero-vocabulary audience, curiosity first** —
+added via the read-only triage (implementation evidence: the owner's F1-L1 review; owner
+endorsed making it permanent). No other content changed.*
+
+*v1.3.0 (2026-08-05): Domain Invariant **G15 — visualize before you verbalize** — added via
+the read-only triage (implementation evidence: owner's second L1 read, "text-heavy").
+Scoped to the current renderer (text-art + mermaid); interactive widgets/GIFs explicitly
+parked as a post-beta product feature. G-count now G1–G15.*
 
 ---
 
@@ -153,6 +162,29 @@ per its own growth rule.)
    tool never crashes the assistant.
 5. **Every AI feature is observable and measurable** — if its quality cannot be evaluated,
    it does not ship; logging/tracing of LLM calls is part of the artifact, not an add-on.
+6. **G14 — Zero-vocabulary audience, curiosity first** *(added 2026-08-05 evening via the
+   read-only triage: implementation evidence from the owner's F1-L1 review, owner-endorsed as
+   permanent — "isko kabhi mat hataana").* Every lesson in this domain is written for someone
+   who has only ever **used** AI products (they can code; they know zero AI vocabulary).
+   Curiosity precedes terminology: open with a concrete mystery from the learner's own
+   experience, build the plain-words mental model first, and introduce a technical term only
+   *after* its intuition exists — as a name for something already understood. Analogies
+   before definitions; SDK/API mechanics only in a lesson's final ~20%; TL;DRs promise
+   outcomes, never list jargon. This invariant is the beginner-experience twin of G13: G13
+   promises the learner never *needs to leave*; G14 promises they never *bounce off*.
+7. **G15 — Visualize before you verbalize** *(added 2026-08-05 evening via the read-only
+   triage: implementation evidence from the owner's second L1 read — "content strong, but
+   text-heavy").* **If a concept can be visualized, it must never be taught with text
+   alone.** The order for every abstract concept is *picture → analogy → definition*, never
+   definition-first. Within the current renderer this means fenced text-art blocks and
+   mermaid diagrams (token splits, memory bars, probability trees, request journeys) — a
+   beginner should be able to scroll a lesson and follow the story from the visuals alone.
+   Minimum per lesson: a hook visual plus flow/diagrams at the load-bearing concepts; more
+   only where a visual makes an idea *click* — never decoration. **Interactive widgets,
+   sliders, GIFs and animations are a separate PRODUCT feature** (new component/content
+   types): they enter through the co-founder review post-beta, exactly like the
+   knowledge-platform pillars (G13's parking pattern) — this invariant never authorizes
+   frontend work.
 
 **Production principles (threaded through every path, referenced in blueprints):**
 cost awareness · latency budgets · reliability/graceful degradation · observability ·
@@ -436,7 +468,7 @@ drift).
 
 ## 14. Decision log and open questions
 
-**Decisions proposed (G1–G13):** see inline above. All are DRAFT until owner review.
+**Decisions proposed (G1–G15):** see inline above. All are DRAFT until owner review.
 Structural decisions (G2, G3, G5, G6) are recorded here only as *rationale*; on approval the
 **canonical doc's frozen placements are amended** and this log links to that amendment —
 this log never becomes a second source of truth for IA.
