@@ -1,0 +1,381 @@
+/*
+ * Praxis924 — Lesson visual components (LVS Level-2, slice 1).
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ *
+ * Lessons author these as fenced blocks with a `visual:<kind>` language, e.g.
+ * ```visual:flow ... ``` — markdown.tsx routes them here. The spec inside the
+ * fence is line-based and human-readable ON PURPOSE: any renderer that doesn't
+ * know these components shows a legible plain-text fallback, so lesson content
+ * stays portable (the LVS "graceful fallback" rule).
+ *
+ * Kinds: flow · reveal · memory · bars · compare · tokens
+ * All animation is CSS-only (viz-* classes in globals.css), triggered when the
+ * visual scrolls into view, and disabled under prefers-reduced-motion.
+ */
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { ArrowDown, Check, RefreshCw, X } from "lucide-react"
+
+/** Animate once, when ~a quarter of the visual is on screen. */
+function useInView<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true)
+      return
+    }
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true)
+          obs.disconnect()
+        }
+      },
+      { threshold: 0.25 },
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [])
+  return { ref, inView }
+}
+
+/** First `# ...` line = title; returns [title, remaining non-empty lines]. */
+function splitTitle(spec: string): [string | null, string[]] {
+  const lines = spec.split("\n").map((l) => l.trimEnd())
+  let title: string | null = null
+  const rest: string[] = []
+  for (const line of lines) {
+    if (title === null && line.trim().startsWith("# ")) {
+      title = line.trim().slice(2).trim()
+      continue
+    }
+    rest.push(line)
+  }
+  return [title, rest]
+}
+
+function Frame({
+  title, children, refEl,
+}: { title: string | null; children: React.ReactNode; refEl: React.Ref<HTMLDivElement> }) {
+  return (
+    <div
+      ref={refEl}
+      className="my-5 rounded-2xl border border-[#3a4a40]/40 bg-gradient-to-b from-[#131c17] to-[#0d1512] px-4 py-5 sm:px-6 shadow-[0_10px_36px_-18px_rgba(0,0,0,0.7)]"
+    >
+      {title && (
+        <div className="mb-4 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/70">
+          {title}
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- flow --
+ * # Title
+ * Step one
+ * Step two ~loop        <- gets the "again & again" badge
+ */
+function FlowVisual({ spec }: { spec: string }) {
+  const { ref, inView } = useInView<HTMLDivElement>()
+  const [title, lines] = splitTitle(spec)
+  const steps = lines.filter((l) => l.trim().length > 0)
+  return (
+    <Frame title={title} refEl={ref}>
+      <div className="flex flex-col items-center">
+        {steps.map((raw, i) => {
+          const loop = /~loop\s*$/.test(raw)
+          const label = raw.replace(/~loop\s*$/, "").trim()
+          return (
+            <div
+              key={i}
+              className={`flex w-full flex-col items-center ${inView ? "viz-in" : "opacity-0"}`}
+              style={{ animationDelay: `${i * 220}ms` }}
+            >
+              {i > 0 && <ArrowDown className="my-1.5 h-4 w-4 text-primary/50" />}
+              <div className="relative w-full max-w-md rounded-xl border border-[#3a4a40]/50 bg-[#18221d] px-4 py-3 text-center text-[15px] font-medium text-on-surface sm:text-base">
+                {label}
+                {loop && (
+                  <span className="mt-1 flex items-center justify-center gap-1 text-xs font-normal text-primary/80">
+                    <RefreshCw className="h-3 w-3" /> again &amp; again
+                  </span>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </Frame>
+  )
+}
+
+/* -------------------------------------------------------------- reveal --
+ * # Title
+ * Google? :: no
+ * A database? :: no
+ * => The punchline shown after the checks.
+ */
+function RevealVisual({ spec }: { spec: string }) {
+  const { ref, inView } = useInView<HTMLDivElement>()
+  const [title, lines] = splitTitle(spec)
+  const rows = lines.filter((l) => l.includes("::"))
+  const punch = lines.find((l) => l.trim().startsWith("=>"))?.replace(/^\s*=>\s*/, "")
+  return (
+    <Frame title={title} refEl={ref}>
+      <div className="mx-auto flex max-w-md flex-col gap-2.5">
+        {rows.map((row, i) => {
+          const [q, verdict] = row.split("::").map((s) => s.trim())
+          const yes = /^(yes|y|✓)$/i.test(verdict || "")
+          return (
+            <div
+              key={i}
+              className={`flex items-center justify-between gap-3 rounded-xl border border-[#3a4a40]/50 bg-[#18221d] px-4 py-3 ${inView ? "viz-in" : "opacity-0"}`}
+              style={{ animationDelay: `${i * 300}ms` }}
+            >
+              <span className="text-[15px] text-on-surface sm:text-base">{q}</span>
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${yes ? "bg-emerald-500/15 text-emerald-400" : "bg-red-500/15 text-red-400"} ${inView ? "viz-pop" : "opacity-0"}`}
+                style={{ animationDelay: `${i * 300 + 200}ms` }}
+              >
+                {yes ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
+              </span>
+            </div>
+          )
+        })}
+        {punch && (
+          <div
+            className={`mt-1 rounded-xl border border-primary/30 bg-primary/[0.08] px-4 py-3 text-center text-[15px] font-medium text-on-surface sm:text-base ${inView ? "viz-in" : "opacity-0"}`}
+            style={{ animationDelay: `${rows.length * 300 + 250}ms` }}
+          >
+            {punch}
+          </div>
+        )}
+      </div>
+    </Frame>
+  )
+}
+
+/* -------------------------------------------------------------- memory --
+ * # Title
+ * slots: msg 1, msg 2, msg 3
+ * used: 80
+ * note: what happens on overflow
+ */
+function MemoryVisual({ spec }: { spec: string }) {
+  const { ref, inView } = useInView<HTMLDivElement>()
+  const [title, lines] = splitTitle(spec)
+  const get = (key: string) =>
+    lines.find((l) => l.trim().toLowerCase().startsWith(`${key}:`))?.split(":").slice(1).join(":").trim()
+  const slots = (get("slots") || "").split(",").map((s) => s.trim()).filter(Boolean)
+  const used = Math.max(0, Math.min(100, parseInt(get("used") || "70", 10) || 70))
+  const note = get("note")
+  return (
+    <Frame title={title} refEl={ref}>
+      <div className="mx-auto max-w-md">
+        <div className="flex flex-wrap justify-center gap-1.5">
+          {slots.map((s, i) => (
+            <span
+              key={i}
+              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium sm:text-sm ${i === 0 ? "border-red-500/40 bg-red-500/10 text-red-300 line-through decoration-red-400/70" : "border-[#3a4a40]/50 bg-[#18221d] text-on-surface"} ${inView ? "viz-pop" : "opacity-0"}`}
+              style={{ animationDelay: `${i * 130}ms` }}
+            >
+              {s}
+            </span>
+          ))}
+        </div>
+        <div className="mt-4">
+          <div className="h-3 w-full overflow-hidden rounded-full bg-[#18221d] ring-1 ring-inset ring-[#3a4a40]/40">
+            <div
+              className={`h-full rounded-full bg-gradient-to-r from-primary/70 to-primary ${inView ? "viz-grow" : ""}`}
+              style={{ width: inView ? `${used}%` : 0, animationDelay: `${slots.length * 130 + 150}ms` }}
+            />
+          </div>
+          <div className="mt-1.5 flex justify-between text-[11px] text-on-surface-variant">
+            <span>working memory used</span>
+            <span className="font-semibold text-primary">{used}%</span>
+          </div>
+        </div>
+        {note && (
+          <p
+            className={`mt-3 text-center text-[13px] leading-6 text-on-surface-variant ${inView ? "viz-in" : "opacity-0"}`}
+            style={{ animationDelay: `${slots.length * 130 + 500}ms` }}
+          >
+            {note}
+          </p>
+        )}
+      </div>
+    </Frame>
+  )
+}
+
+/* ---------------------------------------------------------------- bars --
+ * # Title
+ * Paris :: 70 :: usually wins
+ */
+function BarsVisual({ spec }: { spec: string }) {
+  const { ref, inView } = useInView<HTMLDivElement>()
+  const [title, lines] = splitTitle(spec)
+  const rows = lines
+    .filter((l) => l.includes("::"))
+    .map((l) => {
+      const [label, pct, note] = l.split("::").map((s) => s.trim())
+      return { label, pct: Math.max(0, Math.min(100, parseInt(pct, 10) || 0)), note }
+    })
+  const top = Math.max(...rows.map((r) => r.pct), 1)
+  return (
+    <Frame title={title} refEl={ref}>
+      <div className="mx-auto flex max-w-md flex-col gap-3">
+        {rows.map((r, i) => (
+          <div key={i} className={inView ? "viz-in" : "opacity-0"} style={{ animationDelay: `${i * 180}ms` }}>
+            <div className="mb-1 flex items-baseline justify-between gap-2">
+              <span className={`text-[15px] font-semibold sm:text-base ${r.pct === top ? "text-on-surface" : "text-on-surface-variant"}`}>
+                {r.label}
+              </span>
+              <span className={`text-sm font-bold ${r.pct === top ? "text-primary" : "text-on-surface-variant/70"}`}>
+                {r.pct}%
+              </span>
+            </div>
+            <div className="h-4 w-full overflow-hidden rounded-full bg-[#18221d] ring-1 ring-inset ring-[#3a4a40]/40">
+              <div
+                className={`h-full rounded-full ${r.pct === top ? "bg-gradient-to-r from-primary/70 to-primary" : "bg-[#3a4a40]"} ${inView ? "viz-grow" : ""}`}
+                style={{ width: inView ? `${r.pct}%` : 0, animationDelay: `${i * 180 + 120}ms` }}
+              />
+            </div>
+            {r.note && <div className="mt-1 text-[12px] text-on-surface-variant/80">{r.note}</div>}
+          </div>
+        ))}
+      </div>
+    </Frame>
+  )
+}
+
+/* ------------------------------------------------------------- compare --
+ * # Title
+ * [A] Run 1          <- [A]/[B] neutral chip, [ok] green check, [no] red cross
+ * "The Daily Grind"
+ * ---
+ * [B] Run 2
+ * "Bean There, Brewed That"
+ */
+function CompareVisual({ spec }: { spec: string }) {
+  const { ref, inView } = useInView<HTMLDivElement>()
+  const [title, lines] = splitTitle(spec)
+  const sides: { badge: string; head: string; body: string[] }[] = []
+  let current: { badge: string; head: string; body: string[] } | null = null
+  for (const line of lines) {
+    if (line.trim() === "---") {
+      current = null
+      continue
+    }
+    const m = line.match(/^\s*\[(\w+)\]\s*(.*)$/)
+    if (m) {
+      current = { badge: m[1], head: m[2], body: [] }
+      sides.push(current)
+    } else if (current && line.trim()) {
+      current.body.push(line.trim())
+    }
+  }
+  const badge = (b: string, i: number) => {
+    if (/^(ok|yes)$/i.test(b)) return <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400"><Check className="h-3.5 w-3.5" /></span>
+    if (/^(no|x)$/i.test(b)) return <span className="flex h-6 w-6 items-center justify-center rounded-full bg-red-500/15 text-red-400"><X className="h-3.5 w-3.5" /></span>
+    return <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">{b || String.fromCharCode(65 + i)}</span>
+  }
+  return (
+    <Frame title={title} refEl={ref}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {sides.map((s, i) => (
+          <div
+            key={i}
+            className={`rounded-xl border border-[#3a4a40]/50 bg-[#18221d] px-4 py-3.5 ${inView ? "viz-in" : "opacity-0"}`}
+            style={{ animationDelay: `${i * 260}ms` }}
+          >
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-on-surface">
+              {badge(s.badge, i)}
+              {s.head}
+            </div>
+            <div className="space-y-1.5 text-[15px] leading-7 text-on-surface-variant">
+              {s.body.map((b, j) => <p key={j} className="m-0">{b}</p>)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Frame>
+  )
+}
+
+/* -------------------------------------------------------------- tokens --
+ * "I love AI"
+ * I | love| AI
+ * (blank line between examples)
+ */
+function TokensVisual({ spec }: { spec: string }) {
+  const { ref, inView } = useInView<HTMLDivElement>()
+  const [title, lines] = splitTitle(spec)
+  const groups: { text: string; chips: string[] }[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const text = lines[i]?.trim()
+    if (!text) continue
+    const chips = (lines[i + 1] || "").split("|").map((c) => c.replace(/\n$/, ""))
+    groups.push({ text, chips: chips.filter((c) => c.length > 0) })
+    i++
+  }
+  let delay = 0
+  return (
+    <Frame title={title} refEl={ref}>
+      <div className="mx-auto flex max-w-md flex-col gap-4">
+        {groups.map((g, gi) => {
+          const base = delay
+          delay += 200 + g.chips.length * 150
+          return (
+            <div key={gi} className={`flex flex-wrap items-center gap-2 ${inView ? "viz-in" : "opacity-0"}`} style={{ animationDelay: `${base}ms` }}>
+              <span className="text-[15px] text-on-surface">{g.text}</span>
+              <ArrowDown className="h-3.5 w-3.5 -rotate-90 text-primary/50" />
+              <span className="flex flex-wrap gap-1">
+                {g.chips.map((c, ci) => (
+                  <span
+                    key={ci}
+                    className={`rounded-md border border-primary/30 bg-primary/[0.08] px-2 py-0.5 font-mono text-sm text-primary ${inView ? "viz-pop" : "opacity-0"}`}
+                    style={{ animationDelay: `${base + 150 + ci * 150}ms` }}
+                  >
+                    {c}
+                  </span>
+                ))}
+              </span>
+              <span className="rounded-full bg-[#18221d] px-2 py-0.5 text-xs font-semibold text-on-surface-variant ring-1 ring-inset ring-[#3a4a40]/50">
+                {g.chips.length} token{g.chips.length === 1 ? "" : "s"}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </Frame>
+  )
+}
+
+const RENDERERS: Record<string, (p: { spec: string }) => React.ReactElement> = {
+  flow: FlowVisual,
+  reveal: RevealVisual,
+  memory: MemoryVisual,
+  bars: BarsVisual,
+  compare: CompareVisual,
+  tokens: TokensVisual,
+}
+
+/** Dispatcher used by markdown.tsx for ```visual:<kind> fences. Unknown kinds
+ * fall back to a readable pre block — same behavior as a renderer that has
+ * never heard of lesson visuals. */
+export function LessonVisual({ kind, spec }: { kind: string; spec: string }) {
+  const Renderer = RENDERERS[kind]
+  if (!Renderer) {
+    return (
+      <pre className="my-4 overflow-x-auto rounded-xl border border-[#3a4a40]/40 bg-[#0d1512] p-4 text-sm text-on-surface-variant">
+        {spec}
+      </pre>
+    )
+  }
+  return <Renderer spec={spec} />
+}

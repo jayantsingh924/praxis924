@@ -11,6 +11,7 @@ import { Check, Copy, Sparkles, ChevronUp, Info, TriangleAlert, Lightbulb, Zap }
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter"
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism"
 import { streamPost } from "../services/stream"
+import { LessonVisual } from "./lesson-visuals"
 
 /** Recursively flatten a React node tree to its plain text — used only to sniff
  * a blockquote's leading label ("Note:", "Warning:", ...), never for rendering. */
@@ -303,6 +304,12 @@ export function Markdown({
               const lang = (className || "").replace("language-", "").trim().toLowerCase()
               if (lang === "mermaid") {
                 return <MermaidDiagram code={String(children).replace(/\n$/, "")} />
+              }
+              // Lesson visuals (LVS): ```visual:flow / :reveal / :memory / :bars /
+              // :compare / :tokens — line-based specs that stay readable as plain
+              // text in any renderer that doesn't know them.
+              if (lang.startsWith("visual:")) {
+                return <LessonVisual kind={lang.slice("visual:".length)} spec={String(children).replace(/\n$/, "")} />
               }
               return <CodeBlock className={className} explainable={explainable}>{children}</CodeBlock>
             }

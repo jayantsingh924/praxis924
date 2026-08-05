@@ -307,3 +307,24 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(144, 143, 160, 0.3);
 }
+
+/* Lesson visuals (LVS Level-2 slice 1) — entrance animations for lesson-visuals.tsx.
+   Delays are set inline per element; reduced-motion shows everything instantly. */
+@keyframes viz-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes viz-grow {
+  from { width: 0; }
+}
+@keyframes viz-pop {
+  0% { opacity: 0; transform: scale(0.8); }
+  60% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.viz-in { animation: viz-in 0.55s ease-out both; }
+.viz-grow { animation: viz-grow 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.viz-pop { animation: viz-pop 0.45s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .viz-in, .viz-grow, .viz-pop { animation: none !important; opacity: 1 !important; }
+}
