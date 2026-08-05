@@ -1,9 +1,19 @@
 # Dashboard Deletion Proposal — Sprint 2, first deliverable (2026-08-05)
 
-> **Document only — zero code.** Every element of the current dashboard, classified
-> *REMOVE / MERGE / RELOCATE / RENAME / UNTOUCHED*, each with a one-line justification
-> against the 3-second clarity test. Awaits the owner's 10-lens review; implementation
-> begins only after rulings, one slice at a time. Mantra: **"Remove. Don't add."**
+> **STATUS (2026-08-05): RULED (R1–R5, all approved) and IMPLEMENTED** — slices
+> (a) `1be86d6`, (b) `151d103`, (c) `91f8736`, plus a verification-caught 375px
+> responsive fix. Net −247 lines, zero additions beyond the one quiet zero-state line.
+> Verified in browser at 1280px and 375px on new-account and active-account states;
+> owner's own 3-second test on production is the final acceptance.
+>
+> Standing Sprint 2 rules from the ruling: the **three-questions rule** (every element
+> answers "where am I / what next / how am I progressing" or doesn't belong) and **no
+> replacement syndrome** (deleted space stays empty unless an addition independently
+> earns its place).
+>
+> Original brief: every element classified *REMOVE / MERGE / RELOCATE / RENAME /
+> UNTOUCHED* with justification against the 3-second clarity test. Mantra:
+> **"Remove. Don't add."**
 >
 > **The 3-second test** (owner): a learner landing on the dashboard must, within three
 > seconds, know (1) where they are, (2) what to do next, (3) how to do it — one primary

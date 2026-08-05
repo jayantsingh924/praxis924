@@ -132,6 +132,21 @@ the correct origin only ever hit the 401 path; the cost lands on operators and o
 debugging an environment, which is exactly who a vague error message hurts most. It already
 cost two full acceptance runs once.
 
+### 0d. Post-freeze observation — login redirect vs evidence-bearing un-onboarded accounts
+
+**Recorded 2026-08-05 (owner ruling: OBSERVE, do not fix).** `login/page.tsx` redirects any
+account with `onboarding_completed=false` to `/onboarding` on the flat boolean, even one
+carrying real lesson evidence (state reachable via the "Explore first" escape, and held by
+several historical QA accounts). Found during Sprint 2 dashboard verification; it is NOT a
+dashboard issue — it lives inside the frozen Journey Authority / Onboarding area, and the
+owner's ruling is exactly the freeze discipline: *"Don't fix the onboarding redirect now.
+Record it as a post-freeze observation unless you can prove a real production learner can
+naturally reach that state."*
+
+**Bar to act:** production evidence of a real (non-QA) learner stuck in this state. Until
+then this entry is documentation, not a ticket. If that evidence appears, it enters through
+freeze condition 1 with an RCA + pinned repro, per the register.
+
 ### 1. Database schema standardization — *remaining phases*
 **OpenSpec:** [`openspec/changes/standardize-db-schema/`](../openspec/changes/standardize-db-schema/) (proposal · design · tasks) — active
 **Origin:** the 2026-07-13 DB architecture audit. Schema is fundamentally sound (UUID PKs, real FK delete rules, reversible migrations); these items close the consistency gaps.
