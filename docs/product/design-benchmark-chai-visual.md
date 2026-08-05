@@ -6,11 +6,12 @@
 >
 > | Slice | Ruling | Notes |
 > |---|---|---|
-> | 1. Homepage simplification | ✅ **Approved — HIGH priority, build now** | Highest-ROI change. Visitor must "get" Praxis in 5–10 seconds; ONE core idea in the hero ("Learn with an AI mentor that knows what you know."), deeper capabilities revealed progressively down-page. No architecture change. |
+> | 1. Homepage simplification | ✅ **BUILT + VERIFIED 2026-08-05** | On `feat/landing-simplification`: one-idea hero, "For developers" eyebrow (added after the owner's four-question first-screen check), single dominant CTA, ticker/stats-bar/engineering-grid/"Just Shipped" deleted. Verified: latest `main` merged in, production `next build`, Playwright at 375px/1280px. **Merge to `main` parked (owner-endorsed)** until the Builder session's `main` worktree is idle. |
 > | 2. Daily dashboard / Today's Mission | ✅ Already on roadmap | Not a new initiative — Chai is *validation* of the existing ADR 0025 direction, nothing to copy. |
 > | 3. Learning Mode vs Mentor Mode | ⚠️ **Approved as ADR proposal only** | Right long-term UX (Simple Mode = first-time learner; Mentor Mode = power-user analytics), but touches dashboard IA / navigation / UX philosophy → own ADR **after current roadmap items complete**. No implementation now. |
-> | 4. Real activity counters | ✅ Approved with one strict rule | **Never fake numbers.** 7 learners / 2 roadmaps / 18 exercises → show exactly that. Honesty over inflated metrics. Ship once meaningful data exists. |
-> | 5. UI Polish initiative (new, §7) | ⏳ Queued | After the functional roadmap stabilizes. |
+> | 4. Real activity counters | ✅ Approved with one strict rule | **Never fake numbers.** And prefer **product-outcome metrics over vanity counts** (see §8) — "skills diagnosed", not "learners joined". Ship once meaningful data exists. |
+> | 5. UI Polish initiative (§6) | ⏳ Queued | After the functional roadmap stabilizes. |
+> | 6. Product Narrative Audit (new, §9) | ⏳ Queued | After the landing page ships **and settles**. |
 >
 > **Owner's standing reminder:** *Praxis should never compete by having more features than
 > course platforms. It should compete by making learners feel guided.* The UI must reinforce
@@ -128,3 +129,37 @@ Not about copying Chai — about matching its quality bar.
 Mentor OS · Lucy · Skill Graph · Mastery Engine · Diagnosis Engine · adaptive curriculum ·
 evidence-based progress · weakness-driven daily planning. The benchmark changes how Praxis
 *looks and greets*, never what it *is*.
+
+## 8. Slice 4 metric vocabulary (owner ruling, 2026-08-05 follow-up review)
+
+When Slice 4 ships, its counters must reflect **what the platform does**, not how many people
+happened to visit. Preferred vocabulary (all backed by real queries, per the never-fake-numbers
+rule):
+
+- Skills diagnosed
+- Weak prerequisites detected
+- Personalized study plans generated
+- Targeted practice sessions completed
+- Knowledge gaps closed
+- Mentor recommendations delivered
+
+"41 learners joined"-style visitor counts are the *fallback*, not the goal. Example of the
+target register: *"Yesterday Praxis identified 143 prerequisite gaps and generated 89
+personalized study plans."* These require Mentor OS usage data, so this slice stays sequenced
+behind real adoption.
+
+## 9. Product Narrative Audit (queued initiative, owner-added 2026-08-05)
+
+Once the simplified landing page ships and settles, run a dedicated audit across the whole
+application. One question per screen:
+
+> **Is this interface explaining the product, or helping the learner?**
+
+- Explaining the product → candidate for simplification.
+- Helping the learner make their next decision → doing its job.
+
+This is a *narrative/UX* pass — it must not change Mentor OS architecture, the Journey
+Authority contract, or any frozen subsystem. It generalizes the mindset that produced Slice 1
+(the four-question first-screen test) from the landing page to every surface. Composes with
+the §6 visual-hierarchy law and with initiative 5 (UI Polish), but is its own pass: narrative
+first, polish second.
