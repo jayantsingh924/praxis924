@@ -814,8 +814,12 @@ existing surfaces only (D6 — UI freeze holds).
 - [~] **Phase E — Mission Composer / "Today's Mission" — IN PROGRESS as LJX Phase A (2026-08-05)**
   — merged into the LJX arc per LJX-R1 (one planner, two renderers); design brief with owner
   Step-3 rulings: [`plans/ljx-phase-a-mission-design-brief.md`](plans/ljx-phase-a-mission-design-brief.md).
-  Slice A1 (composer + `GET /mentor/mission` + skip signal + 8 pinned tests) built 2026-08-05;
-  renderers (A2 Learning Journey Today, A3 dashboard line, A4 presence re-point, A5 reflection) next.
+  ALL FIVE SLICES BUILT 2026-08-05 (`0fac479`…`e2bdecd`): A1 composer + `GET /mentor/mission` +
+  skip signal (10 pinned tests) · A2 Learning Journey Today renderer (six states) · A3 dashboard
+  quiet line · A4 presence re-point (one spine) · A5 D8 promise-safe reflection. Acceptance e2e
+  (30-second execution + one-planner agreement) green desktop+mobile against the rebuilt Docker
+  stack; one 375px dense-row fix caught by the browser pass. Remaining: CI → deploy → prod
+  verify → owner checkpoint (5-second confidence test on production).
   ([ADR 0025](decisions/0025-mission-composer-phase-e-planner.md), contract in
   [`plans/mission-composer-contract.md`](plans/mission-composer-contract.md), D1–D10 all owner-✓).
   Deterministic day-pinned planner over the engine (`GET /mentor/mission`) + dashboard Today's
