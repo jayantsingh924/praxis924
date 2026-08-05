@@ -295,34 +295,40 @@ export default function RoadmapPage() {
               const eta = fmtMins(week.tasks.reduce((s, t) => s + MINS(t), 0))
               return (
                 <div key={week.id} className="relative">
+                  {/* Hierarchy polish (owner, 2026-08-06): the header is a WAYFINDING
+                      row, not a hero — ~30% shorter so the learner reaches the lesson
+                      list faster (p-4/gap-4/w-10 vs the old p-6/gap-6/w-12). */}
                   <button
-                    className={`w-full flex items-center justify-between p-6 rounded-2xl relative z-10 transition-all border bg-[#18221d] ${
+                    className={`w-full flex items-center justify-between p-4 rounded-2xl relative z-10 transition-all border bg-[#18221d] ${
                       week.status === "active" ? "border-primary/50 bg-primary/5" : "border-[#3a4a40]/20"
                     } ${isLocked ? "opacity-50 cursor-not-allowed grayscale" : "hover:border-primary/40"}`}
                     onClick={() => !isLocked && toggleWeek(week.id)}
                   >
-                    <div className="flex items-center gap-6">
-                      <div className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${
+                    <div className="flex items-center gap-4">
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                         week.status === "completed" ? "bg-primary/20 border border-primary/40 text-primary"
                           : week.status === "active" ? "bg-primary text-[#04261b] shadow-[0_0_20px_rgba(16,224,160,0.4)]"
                           : "bg-slate-800 text-slate-400"
                       }`}>
-                        {week.status === "completed" ? <CheckCircle2 className="w-6 h-6" />
-                          : week.status === "active" ? <Play className="w-5 h-5 fill-current" />
-                          : <Lock className="w-5 h-5" />}
+                        {week.status === "completed" ? <CheckCircle2 className="w-5 h-5" />
+                          : week.status === "active" ? <Play className="w-4 h-4 fill-current" />
+                          : <Lock className="w-4 h-4" />}
                       </div>
                       {/* min-w-0 so the clamp works inside flex; line-clamp guards old saved
                           roadmaps whose week.title still holds a whole topic paragraph. */}
                       <div className="text-left min-w-0 flex-1">
                         <span
-                          className="block text-xs font-bold text-primary tracking-wider uppercase line-clamp-2"
+                          className="block text-xs font-bold text-primary tracking-wider uppercase line-clamp-1"
                           title={week.title}
                         >
                           {week.title}
                         </span>
-                        <h4 className="text-title-md font-bold text-white">{week.subtitle}</h4>
-                        <div className="flex items-center gap-3 mt-0.5 text-xs text-on-surface-variant">
-                          <span className="inline-flex items-center gap-1"><Clock className="w-3 h-3" /> {eta}</span>
+                        {/* Subtitle + eta share one line — two fewer stacked rows. */}
+                        <div className="flex items-baseline gap-3 min-w-0">
+                          <h4 className="text-base font-bold text-white truncate">{week.subtitle}</h4>
+                          <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant shrink-0">
+                            <Clock className="w-3 h-3" /> {eta}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -340,52 +346,67 @@ export default function RoadmapPage() {
                   </button>
 
                   {isOpen && !isLocked && (
-                    <div className="pl-4 sm:pl-16 pr-2 sm:pr-6 pt-4 space-y-4 animate-fade">
+                    /* Hierarchy polish (owner, 2026-08-06): three visual levels, so the
+                       week scans as "✓ done · ▶ continue here · ○ later" without
+                       reading a single row. The page answers ONE question — "what
+                       should I study next?" — everything else got quieter:
+                       - metadata chips ("Lesson"/"basic") deleted — they repeated on
+                         every row and helped no decision; only Checkpoint keeps its
+                         chip (a real differentiator);
+                       - the left accent stripe now marks ONLY the current row;
+                       - only the current row carries a bright CTA. Completed/future
+                         rows keep quiet text actions — guided default, escape
+                         available: everything stays clickable, nothing shouts. */
+                    <div className="pl-4 sm:pl-16 pr-2 sm:pr-6 pt-3 space-y-2 animate-fade">
                       {week.tasks.map((task) => {
                         const isCheckpoint = task.type === "Checkpoint"
+                        const isCurrent = !!task.lesson_id && task.lesson_id === resume?.next_action.lesson_id
+                        const isDone = task.status === "completed"
                         return (
                           <div key={task.id}
-                            className={`p-4 rounded-xl flex items-center justify-between border bg-[#18221d] border-[#3a4a40]/20 lift hover:border-primary/25 ${
-                              isCheckpoint ? "border-l-4 border-l-amber-400/60" : "border-l-4 border-l-primary"
-                            } ${task.status === "pending" ? "opacity-90" : ""}`}>
-                            <div className="flex items-center gap-4 min-w-0">
+                            className={`px-4 py-3 rounded-xl flex items-center justify-between gap-3 border bg-[#18221d] transition-all ${
+                              isCurrent
+                                ? "border-primary/50 bg-primary/5 border-l-4 border-l-primary"
+                                : isDone
+                                  ? "border-[#3a4a40]/15 opacity-60"
+                                  : isCheckpoint
+                                    ? "border-[#3a4a40]/20 border-l-4 border-l-amber-400/40 hover:border-primary/25"
+                                    : "border-[#3a4a40]/20 hover:border-primary/25"
+                            }`}>
+                            <div className="flex items-center gap-3 min-w-0">
                               <button type="button" className="focus:outline-none shrink-0" onClick={() => handleToggleTask(task.id, task.status)}>
-                                {task.status === "completed" ? <CheckCircle2 className="w-5 h-5 text-primary" />
-                                  : <Circle className="w-5 h-5 text-slate-500 hover:text-primary transition-colors" />}
+                                {isDone ? <CheckCircle2 className="w-5 h-5 text-primary/70" />
+                                  : isCurrent ? <Play className="w-5 h-5 text-primary fill-current" />
+                                  : <Circle className="w-5 h-5 text-slate-600 hover:text-primary transition-colors" />}
                               </button>
-                              <div className="text-left min-w-0">
-                                <h5 className="text-on-surface font-medium truncate">{task.title}</h5>
-                                <div className="flex gap-2 mt-1">
-                                  <span className={`px-2 py-0.5 rounded text-[10px] border ${isCheckpoint ? "bg-amber-500/10 border-amber-500/30 text-amber-300" : "bg-slate-800 border-outline-variant/30 text-on-surface-variant"}`}>
-                                    {isCheckpoint && <Swords className="w-3 h-3 inline mr-1" />}{task.type}
+                              <div className="text-left min-w-0 flex items-center gap-2">
+                                <h5 className={`truncate ${isCurrent ? "text-on-surface font-semibold" : isDone ? "text-on-surface-variant font-medium" : "text-on-surface-variant font-medium"}`}>
+                                  {task.title}
+                                </h5>
+                                {isCheckpoint && (
+                                  <span className="shrink-0 px-2 py-0.5 rounded text-[10px] border bg-amber-500/10 border-amber-500/30 text-amber-300">
+                                    <Swords className="w-3 h-3 inline mr-1" />Checkpoint
                                   </span>
-                                  {task.tag && task.tag !== "checkpoint" && (
-                                    <span className="px-2 py-0.5 rounded text-[10px] bg-primary/10 text-primary border border-primary/20">{task.tag}</span>
-                                  )}
-                                </div>
+                                )}
                               </div>
                             </div>
-                            {/* Guided default, escape available (owner ruling): the task the
-                                Journey Authority actually recommends is the loud one; every
-                                other task stays clickable and simply reads as ordinary. The
-                                roadmap gates NOTHING — it is a recommendation surface, never
-                                navigation police (A4). */}
-                            <button
-                              className={`shrink-0 px-4 py-2 rounded-lg text-sm transition-all active:scale-95 ${
-                                task.lesson_id && task.lesson_id === resume?.next_action.lesson_id
-                                  ? "bg-primary text-[#04261b] font-bold shadow-[0_4px_12px_rgba(16,224,160,0.3)]"
-                                  : task.status === "completed"
-                                    ? "border border-primary/40 text-primary hover:bg-primary/10"
-                                    : "border border-[#3a4a40]/40 text-on-surface-variant hover:bg-[#233029]"
-                              }`}
-                              onClick={() => goTask(task)}
-                            >
-                              {task.lesson_id && task.lesson_id === resume?.next_action.lesson_id
-                                ? JOURNEY_ACTS[resume.next_action.act]?.cta
-                                : task.lesson_id ? (task.status === "completed" ? "Review" : "Study Now")
-                                : task.action === "mock_interview" ? (task.status === "completed" ? "Done" : "Start")
-                                : task.status === "completed" ? "Done" : "Mark Done"}
-                            </button>
+                            {isCurrent ? (
+                              <button
+                                className="shrink-0 px-4 py-2 rounded-lg text-sm bg-primary text-[#04261b] font-bold shadow-[0_4px_12px_rgba(16,224,160,0.3)] transition-all active:scale-95"
+                                onClick={() => goTask(task)}
+                              >
+                                {JOURNEY_ACTS[resume!.next_action.act]?.cta}
+                              </button>
+                            ) : (
+                              <button
+                                className="shrink-0 px-2 py-1 text-xs text-on-surface-variant/70 hover:text-primary transition-colors"
+                                onClick={() => goTask(task)}
+                              >
+                                {task.lesson_id ? (isDone ? "Review" : "Study")
+                                  : task.action === "mock_interview" ? (isDone ? "Done" : "Start")
+                                  : isDone ? "Done" : "Mark done"}
+                              </button>
+                            )}
                           </div>
                         )
                       })}
