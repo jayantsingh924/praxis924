@@ -19,7 +19,8 @@
  */
 import { useCallback, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { BookOpen, Brain, Swords, Repeat, CheckCircle2, RefreshCw, X } from "lucide-react"
+import Link from "next/link"
+import { ArrowRight, BookOpen, Brain, Swords, Repeat, CheckCircle2, RefreshCw, X } from "lucide-react"
 import { mentorService, Mission, MissionItem } from "../services/mentor-service"
 import { JOURNEY_ACTS, MISSION, continueBecause } from "../lib/lucy-voice"
 import { mark, JourneyAct } from "../services/journey-service"
@@ -43,6 +44,49 @@ function ctaFor(item: MissionItem): string {
   if (item.kind === "continue") return JOURNEY_ACTS[item.act as keyof typeof JOURNEY_ACTS]?.cta ?? "Continue"
   if (item.kind === "review") return "Start the review"
   return item.challenge_id ? "Practice in code" : "Open the lesson"
+}
+
+/** A3 — the dashboard's compact render (owner Q1): ONE quiet line under the Journey
+ *  card, never a second card competing with it. Opens the Learning Journey, where the
+ *  same mission renders expanded. Truth rules: silent-absent on error AND while
+ *  warming up (the dashboard already owns its zero-state line — a second absence
+ *  claim would duplicate it); the item count is outcome-level, minutes never render
+ *  (owner Q3 — the label carries the size). */
+export function MissionLine() {
+  const [mission, setMission] = useState<Mission | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    mentorService.mission()
+      .then((m) => { if (!cancelled) setMission(m) })
+      .catch(() => { /* silent-absent — the Journey card still answers "what now" */ })
+    return () => { cancelled = true }
+  }, [])
+
+  if (!mission || mission.warming_up || mission.items.length === 0) return null
+
+  const { done, total } = mission.evidence_goals
+  const settled = mission.items.every((i) => i.state !== "pending")
+  const budgetLabel = MISSION.budget[mission.budget_label] ?? ""
+  const summary = settled
+    ? MISSION.complete
+    : [
+        `${mission.items.length} item${mission.items.length === 1 ? "" : "s"}`,
+        budgetLabel.toLowerCase(),
+        done > 0 ? MISSION.evidence(done, total) : "",
+      ].filter(Boolean).join(" · ")
+
+  return (
+    <Link
+      href="/roadmap"
+      className="group flex items-center gap-2 px-1 text-sm text-on-surface-variant hover:text-on-surface transition-colors"
+      data-testid="mission-line"
+    >
+      <span className="text-xs font-bold text-primary tracking-wider uppercase shrink-0">{MISSION.heading}</span>
+      <span className="truncate">{summary}</span>
+      <ArrowRight className="w-3.5 h-3.5 shrink-0 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+    </Link>
+  )
 }
 
 export function MissionToday() {

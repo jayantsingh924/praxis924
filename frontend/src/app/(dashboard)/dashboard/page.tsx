@@ -40,6 +40,7 @@ import { extractError } from "../../../services/admin-service"
 import { InstallPromptBanner } from "../../../components/install-prompt-banner"
 import { LucyHost } from "../../../components/lucy-host"
 import { LucyMentorHome } from "../../../components/lucy-mentor-home"
+import { MissionLine } from "../../../components/mission-today"
 import { LucyTimeline } from "../../../components/lucy-timeline"
 import { DASHBOARD_ZERO } from "../../../lib/lucy-voice"
 
@@ -266,6 +267,12 @@ export default function DashboardPage() {
           )}
         </section>
       ) : null}
+
+      {/* 1b. Today's Mission — ONE quiet line, never a second card (owner Q1, LJX
+          Phase A). The card above and the mission's item 1 are the same act by
+          construction; this line only adds "and here's today's full set" and opens
+          the Learning Journey. Silent-absent on error/warming-up. */}
+      {!coreLoading && lstate && <MissionLine />}
 
       {/* 2. Lucy — voice only (contract D2) */}
       <LucyHost />
