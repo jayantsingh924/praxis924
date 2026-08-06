@@ -90,3 +90,18 @@ the screen level.
 
 **Implementation authorized** — slices B1 (position card + CTA removal), B2
 (naming), B3 (verify + ship).
+
+## Phase B — ACCEPTED (owner verdict, 2026-08-06)
+
+"Learning Journey rename and position card improve orientation. The page now answers
+'Where am I?' much better than before." Phase A = Excellent · Phase B = Pass.
+Micro-polish STOPPED by owner ruling; the three observations below transfer to
+Phase C as DESIGN GOALS (never incremental patches):
+
+1. **Journey card is informational, not orienting** — a fact dump ("theek hai…
+   lekin mujhe kya karna hai?"). It must become an orientation card.
+2. **Journey and Week cards compete visually.** Journey = context, Week = action —
+   action must be the primary visual focus, context quieter.
+3. **Locked future weeks are dead** ("Week 2 🔒" ×N). Progressive disclosure should
+   make the future communicate ANTICIPATION ("Unlocks after Week 1 · Build APIs"),
+   not just unavailability.
