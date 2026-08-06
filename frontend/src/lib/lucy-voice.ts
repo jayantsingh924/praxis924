@@ -851,14 +851,25 @@ export const MISSION = {
  * An unknown code falls SILENT rather than being improvised around (Article V) — which
  * also means the backend can add a code before this map knows it, without ever putting
  * a guess in Lucy's mouth. */
-const PLAN_REASONS: Record<string, string> = {
-  REVIEW_DUE: "this review is due, and a pass now keeps what you built",
-  CURRENT_LESSON: "it continues the lesson you're on",
-  NEXT_IN_SEQUENCE: "it's the next step in your path",
-  CURRENT_PATH: "it belongs to the path you're working through",
-  CHECKPOINT_AFTER_LESSONS: "it checks what these lessons taught you",
-  MATCHES_LEARNER_RHYTHM: "it fits the rhythm you've settled into",
-  USING_STATED_PREFERENCE: "it follows the pace you chose when you started",
+/** Each code carries its phrasing AND its evidence strength (JS-9). The hedge lives
+ *  INSIDE the phrase, never in the arrangement — because JS-8 forbids reordering, and
+ *  grouping clauses by strength would be exactly that. So a soft clause stays soft in
+ *  whatever position the engine put it.
+ *
+ *  - `fact`       — deterministic; state it plainly.
+ *  - `observation`— inferred from behaviour; hedge it ("also", "seem to"). Never assert
+ *                   "this is the best time for you" — the engine measured a pattern,
+ *                   not an optimum.
+ *  - `preference` — the learner's own stated choice; attribute it to them, never claim
+ *                   to know them ("the preference you chose", not "I know you prefer"). */
+const PLAN_REASONS: Record<string, { text: string; strength: "fact" | "observation" | "preference" }> = {
+  REVIEW_DUE: { text: "this review is due, and a pass now keeps what you built", strength: "fact" },
+  CURRENT_LESSON: { text: "it continues the lesson you're on", strength: "fact" },
+  NEXT_IN_SEQUENCE: { text: "it's the next step in your path", strength: "fact" },
+  CURRENT_PATH: { text: "it belongs to the path you're working through", strength: "fact" },
+  CHECKPOINT_AFTER_LESSONS: { text: "it checks what these lessons taught you", strength: "fact" },
+  MATCHES_LEARNER_RHYTHM: { text: "it also seems to match the rhythm you've settled into", strength: "observation" },
+  USING_STATED_PREFERENCE: { text: "I'm following the study preference you chose", strength: "preference" },
 }
 
 export const PLAN = {
@@ -872,10 +883,14 @@ export const PLAN = {
   empty: "Nothing recommended for this day.",
 } as const
 
-/** Translate an item's reason codes into one sentence. Codes with no phrasing are
- *  dropped, never guessed; no codes at all ⇒ empty string ⇒ the caller renders nothing. */
+/** Translate an item's reason codes into one sentence.
+ *
+ *  **JS-8 — order is preserved exactly as the engine emitted it.** The engine's order IS
+ *  the priority (a due review outranks a rhythm note), so re-sorting for smoother prose
+ *  would silently re-rank the reasons. Codes with no phrasing are dropped, never
+ *  guessed; no codes at all ⇒ empty string ⇒ the caller renders nothing. */
 export function explainPlanItem(reasonCodes: string[]): string {
-  const parts = (reasonCodes || []).map((c) => PLAN_REASONS[c]).filter(Boolean)
+  const parts = (reasonCodes || []).map((c) => PLAN_REASONS[c]?.text).filter(Boolean)
   if (parts.length === 0) return ""
   const joined =
     parts.length === 1 ? parts[0]

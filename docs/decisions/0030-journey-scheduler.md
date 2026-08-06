@@ -334,6 +334,25 @@ those are observations Mentor OS never made, and a mentor who invents inner stat
 exactly the trust failure this architecture exists to prevent. A code with no phrasing
 falls silent; it is never improvised around.
 
+**JS-8 — Lucy preserves the engine's order.** The order Plan Projection emits IS the
+priority (a due review outranks a rhythm note). Re-sorting clauses for smoother prose
+would silently re-rank the reasons, so the translation maps in emitted order and never
+sorts.
+
+**JS-9 — explanation strength must match evidence strength.** Three tiers, and the hedge
+lives INSIDE each phrase rather than in the arrangement — grouping clauses by strength
+would itself be the reordering JS-8 forbids:
+
+| Tier | Codes | Lucy may say | Lucy may NOT say |
+|---|---|---|---|
+| `fact` | CURRENT_LESSON · CURRENT_PATH · NEXT_IN_SEQUENCE · REVIEW_DUE · CHECKPOINT_AFTER_LESSONS | "This continues your current lesson." | — |
+| `observation` | MATCHES_LEARNER_RHYTHM | "It **also seems to** match the rhythm you've settled into." | "This is the best time for you." (the engine measured a pattern, not an optimum) |
+| `preference` | USING_STATED_PREFERENCE | "I'm following the study preference **you chose**." | "I know you prefer…" |
+
+Enforced by the same guard that checks JS-7: observation phrases must contain a hedge,
+non-fact phrases must contain no absolute ("best/perfect/ideal/optimal/always"), and
+preference phrases must attribute the choice to the learner.
+
 ## Owner lock-ins (2026-08-06) — all four tuning questions closed
 
 | # | Decision |
