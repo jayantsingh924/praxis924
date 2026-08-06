@@ -88,3 +88,40 @@ regeneration. The LJX session deliberately did not guess.
 
 Twice today CI stopped a bad deploy: once a UI build the owner had explicitly rejected,
 and once this regression. Red CI was the control that protected production both times.
+
+## 8. Acceptance criteria for the fix (owner ruling, 2026-08-06)
+
+> **"ADR 0010 ko weaken mat karna."** A fix that only re-seeds the tests as drafts —
+> so the published path leaves the suite — is **NOT approved**. ADR 0010's purpose was
+> never to be green; it was to answer *"do learner attempts survive when a published
+> lesson is regenerated?"* Remove the published path from the tests and the guarantee
+> leaves with it.
+
+The fix must demonstrate BOTH flows, whatever their new implementation is:
+
+**Flow A — AI regeneration of a published lesson**
+```
+Published lesson → AI regeneration → draft created
+                                   → live lesson UNTOUCHED
+                                   → existing learner attempts INTACT
+```
+
+**Flow B — publishing that draft**
+```
+Draft published → revision created
+                → old attempts PRESERVED
+                → new learners see the new revision
+```
+
+These two flows are the new equivalent of ADR 0010's guarantee under draft-first
+generation. Until they are pinned by tests, the invariant is documented but unprotected
+— and it protects learner history, which cannot be regenerated once lost.
+
+## 9. Sequence after the fix (owner)
+
+```
+authoring fixes → main green → CI green → polished Learning Journey deploys
+→ production verification → phase freeze
+```
+
+The LJX stream stays in **stabilization mode** (no feature work) until `main` is green.
