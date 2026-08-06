@@ -897,3 +897,20 @@ export function explainPlanItem(reasonCodes: string[]): string {
       : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`
   return `Because ${joined}.`
 }
+
+/** Explain a SEQUENCE of items without repeating yourself.
+ *
+ *  Owner review (2026-08-06): the same three clauses on five consecutive days made
+ *  Lucy sound like a form letter — "a learner stops reading after the third line."
+ *  So a reason code is spoken ONCE per plan; later items keep only what is new about
+ *  them, and an item whose reasons have all been said already falls silent rather than
+ *  padding. JS-8 still holds: within each item the engine's order is untouched, and
+ *  suppression only ever REMOVES clauses, never reorders them. */
+export function explainPlanSequence(items: { reason_codes: string[] }[]): string[] {
+  const seen = new Set<string>()
+  return (items || []).map((item) => {
+    const fresh = (item.reason_codes || []).filter((c) => !seen.has(c))
+    fresh.forEach((c) => seen.add(c))
+    return explainPlanItem(fresh)
+  })
+}

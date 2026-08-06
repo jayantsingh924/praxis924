@@ -17,7 +17,6 @@ import {
 } from "lucide-react"
 import { GuestWall } from "../../../components/guest-wall"
 import { MissionToday } from "../../../components/mission-today"
-import { LearningCalendar } from "../../../components/learning-calendar"
 import { YourPlan } from "../../../components/your-plan"
 
 const GOALS = [
@@ -298,8 +297,6 @@ export default function RoadmapPage() {
           {/* ADR 0030 S4 — the middle horizon: Mission owns today, Your Plan owns the
               next few days, the roadmap below owns the long-term map. One question each. */}
           <YourPlan />
-
-          <LearningCalendar />
 
           {/* Accordion */}
           <div className="space-y-6">

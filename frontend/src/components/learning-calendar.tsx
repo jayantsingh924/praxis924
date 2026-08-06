@@ -76,18 +76,18 @@ export function LearningCalendar() {
   const today = todayISO()
 
   return (
-    <section className="rounded-2xl border border-[#3a4a40]/15 bg-[#18221d]/40">
+    <section className="rounded-xl border border-[#3a4a40]/15">
       <button
-        className="w-full flex items-center justify-between p-4 text-left"
+        className="w-full flex items-center justify-between px-3 py-2 text-left"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
       >
-        <span className="text-xs font-bold text-primary tracking-wider uppercase">Your Rhythm</span>
+        <span className="text-xs text-on-surface-variant">Your rhythm</span>
         <ChevronDown className={`w-4 h-4 text-on-surface-variant transition-transform duration-300 ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
-        <div className="px-4 pb-4 animate-fade">
+        <div className="px-3 pb-3 animate-fade">
           {/* Month header + ‹ › navigation (Q3) */}
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm text-on-surface font-medium">{monthLabel(month)}</p>
