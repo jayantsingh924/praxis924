@@ -65,3 +65,17 @@ Tapping a day with facts shows a small popover naming them (lesson titles /
 Acceptance: the calendar passes the "one question" check (rhythm only — a learner
 can say "is hafte main 3 din aaya, Sunday ko 2 reviews due hain" in 5 seconds), and
 adds ZERO pressure copy.
+
+## Owner review — ALL APPROVED (2026-08-06)
+
+- **Q1 ✅** Learning Journey page, below the roadmap, collapsed **"Your Rhythm"**.
+- **Q2 ✅** Three canonical markers ONLY (● ▲ ★) — no XP/streaks/badges/decorations.
+- **Q3 ✅** ‹ › month navigation from v1; current month default.
+- **Q4 ✅** Same month-grid on mobile (compact responsive grid), no "this week" strip.
+
+**New rule (owner): the calendar is an EVIDENCE VIEWER, not an action surface.**
+Selecting a day may show a small fact popover, but it must never duplicate the
+actions Today's Mission owns. No links out of day facts in v1.
+
+**Implementation authorized** — D1 (endpoint + tests) → D2 (grid + placement) → D3
+(verify + ship).
