@@ -820,7 +820,11 @@ existing surfaces only (D6 — UI freeze holds).
   (30-second execution + one-planner agreement) green desktop+mobile against the rebuilt Docker
   stack; one 375px dense-row fix caught by the browser pass. Closed 2026-08-06: CI green, deployed, prod bundle-verified; hierarchy polish pass
   accepted (owner ratings: dashboard 9.5 · mission 9.2 · roadmap list 9.1); Phase A FROZEN,
-  deferred micro-polish recorded in the brief. Next: LJX Phase B (Journey View, Mode 2).
+  deferred micro-polish recorded in the brief. **Phase B (Journey View) B1+B2 SHIPPED
+  2026-08-06 (`b0bbbd8`)**: position card (ancestry headline + Path X of Y + lesson-in-path,
+  Continue CTA removed per Q1, % demoted to quiet secondary per Q3) + "Learning Journey"
+  rename (Q2); one-question-per-section principle recorded. CI green, deployed, prod
+  bundle-verified. Awaiting owner look; then Phase C (Expandable Roadmap) or checkpoint.
   ([ADR 0025](decisions/0025-mission-composer-phase-e-planner.md), contract in
   [`plans/mission-composer-contract.md`](plans/mission-composer-contract.md), D1–D10 all owner-✓).
   Deterministic day-pinned planner over the engine (`GET /mentor/mission`) + dashboard Today's
