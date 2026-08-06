@@ -249,6 +249,11 @@ def save_draft(
     for row in existing:
         if exercises is None and row.exercises:
             carried = row.exercises
+        # Every draft deletion is logged. A draft vanishing without one of these lines
+        # means something outside this module removed it — and an author losing a
+        # proposal silently is the exact class of bug this whole module exists to end.
+        logger.info("Replacing draft v%s on lesson %s (superseded by a new generation)",
+                    row.revision_number, lid)
         db.delete(row)
     if existing:
         db.flush()
@@ -330,6 +335,7 @@ def discard_draft(db: Session, lesson_id: UUID | str, revision_id: UUID | str) -
     )
     if row is None:
         return False
+    logger.info("Discarding draft v%s on lesson %s (author action)", row.revision_number, lesson_id)
     db.delete(row)
     db.commit()
     return True

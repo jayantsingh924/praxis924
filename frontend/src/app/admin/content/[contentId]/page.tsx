@@ -17,7 +17,7 @@ import { CitationsPanel } from "./_components/CitationsPanel"
 import { IssueReportsPanel } from "./_components/IssueReportsPanel"
 import { RunHistory } from "./_components/RunHistory"
 import { LessonHealth } from "./_components/LessonHealth"
-import { VersionHistory } from "./_components/VersionHistory"
+import { Workspace } from "./_components/Workspace"
 
 const sectionAnchor = (id: string) => `section-${id}`
 const EXERCISES_ANCHOR = "exercises"
@@ -212,9 +212,14 @@ export default function AdminLessonDetailPage() {
           {/* Learner-flagged content issues — actionable author work, stays with Verify. */}
           <IssueReportsPanel anchorId={ISSUE_REPORTS_ANCHOR} contentId={lesson.id} />
 
-          {/* Undo for every AI action. Sits with Verify because it is the same job:
-              keep the lesson good — findings fix it forward, history takes it back. */}
-          <VersionHistory contentId={lesson.id} onRestored={lessonState.reload} />
+          {/* The author's workspace: AI drafts awaiting review, and the version history
+              every AI action writes to. Sits with Verify because it is the same job —
+              findings fix the lesson forward, drafts and history keep it safe. */}
+          <Workspace
+            contentId={lesson.id}
+            liveSections={lesson.sections}
+            onChanged={lessonState.reload}
+          />
 
           {/* ===== PRACTICE — exercises + challenges. ===== */}
           {(lesson.exercises.length > 0 || lesson.sections.length > 0) && (

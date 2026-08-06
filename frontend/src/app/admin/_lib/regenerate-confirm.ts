@@ -66,14 +66,11 @@ export function regenerateLessonWarning(target: RegenerateTarget): string | null
   // A published lesson generates into a DRAFT — the backend refuses to let AI overwrite
   // published work — so the copy promises what actually happens instead of warning about
   // a destruction that can no longer occur. Fear was the old dialog's real output.
-  if (live) {
-    return paragraphs(
-      "Generate a new draft?",
-      "✓ The published lesson stays exactly as it is\n" +
-        "✓ Learners keep seeing the current version\n" +
-        "✓ You review the draft and publish it when you are happy",
-    )
-  }
+  // A published lesson generates into a DRAFT — the live lesson cannot change and no
+  // learner can see the result — so there is nothing to confirm. A dialog in front of a
+  // safe action only teaches authors to fear the button; the Workspace banner is what
+  // tells them the draft arrived. Confirmations are for destruction, not for work.
+  if (live) return null
   return paragraphs(
     "Regenerate this lesson?",
     "Its sections and exercise wording will be replaced with newly generated content, including any manual edits.\n" +
