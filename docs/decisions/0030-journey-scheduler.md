@@ -1,7 +1,9 @@
 # ADR 0030 — Journey Schedule: a Mentor OS surface that adapts to observed behaviour
 
-**Status:** Proposed — **v2** (owner review 2026-08-06 rejected v1's peer-authority
-framing and its static-preference pacing; both corrected here). Awaiting sign-off.
+**Status:** **v3 — APPROVED** by the owner (2026-08-06), pending their formal sign-off
+of this text. v1 was rejected for peer-authority framing, v2 left tuning open; both are
+closed here by five owner lock-ins (velocity window, confidence threshold, name,
+horizon, JS-3 + canonical-consumer rule).
 **Supersedes:** the Phase D "evidence viewer" rule *for the Learning Journey surface*
 (it remains correct for Progress/Analytics).
 **Related:** ADR 0020 (Lucy delivery), ADR 0024 (Observation/Recommendation engine),
@@ -31,6 +33,17 @@ measures pace or velocity today** — that is the new capability, and it is deri
 from facts already in the database.
 
 ## Decision
+
+### D0 — Canonical consumer of Mentor OS pacing (owner lock-in)
+
+> **The Journey Scheduler is the canonical consumer of Mentor OS pacing decisions. All
+> time-based learner experiences must consume this authority rather than deriving
+> independent schedules.**
+
+This ADR therefore governs far more than one page: Today's Mission, the Learning
+Journey, Lucy's explanations, notifications, email reminders, widgets and any mobile
+client all read **this** authority. A surface that computes its own "when" is a defect,
+not a shortcut — the rule that closed the Journey Authority epic, applied to time.
 
 ### D1 — The Journey Schedule is a SURFACE of Mentor OS, not a new brain
 
@@ -110,23 +123,50 @@ Mentor OS derives, from already-recorded facts:
 - **Velocity** — lessons genuinely completed per active week.
 - **Effort** — real minutes per lesson (`lesson_time_spent`), not an assumed 20.
 
+**Window (owner lock-in): 30 days, recency-weighted.** Fourteen days is too reactive —
+a vacation, a festival or a release week destroys the pattern. Thirty days shows a real
+habit, with the **last 7 days weighted highest**, so recent change still leads while
+history provides stability.
+
 Precedence, and it inverts over time:
 
-1. **Cold start** → onboarding preference (D7) is the hint.
+1. **Cold start** → the onboarding preference (D7) is the hint.
 2. **Warming up** → preference still leads; observed data accumulates.
-3. **Confident** → **observed behaviour outranks the onboarding answer** and the
+3. **Confident** → **observed behaviour outranks the onboarding answer**, and the
    preference is never asked again.
 
-**Confidence is required before adapting.** Two data points are not a pattern; inferring
-a rhythm from them would produce a confidently wrong calendar. Mentor OS already speaks
-in `warming_up`/confidence terms (ADR 0020 D8) — the scheduler uses the same stance and
-says nothing it cannot support.
+**Confidence threshold (owner lock-in): >=3 active weeks AND >=6 completed lessons.**
+Two weeks is still the experimenting phase; a habit only shows after three or four.
+This is Mentor OS's own standard applied here — **strong claims require strong
+evidence**. Below the threshold the scheduler follows the preference and says nothing it
+cannot support (the `warming_up` stance, ADR 0020 D8).
 
 **Adaptation has two failure modes, and both are ruled out explicitly:**
 - A slowing learner must not silently receive less and less until the plan reads as *"the
   system gave up on me"* — density has a floor, and Lucy explains any reduction.
 - A fast learner must not feel **punished for working hard** by an escalating demand.
   Acceleration is offered as an observation, never imposed as a quota.
+
+### D6b — JS-3: recommendation stability (owner lock-in)
+
+> **Recommendations must not change dramatically from one day to the next unless the
+> learner's behaviour changed dramatically. Adaptive is not the same as unstable.**
+
+Opening the app on Tuesday must never replace Monday's `Lesson 8 / Lesson 9 / Review`
+with `Lesson 12 / Lesson 13`. Three mechanisms make this structural rather than
+aspirational:
+
+1. **Content is anchored to POSITION, not to dates.** Items are always the next
+   unfinished lessons in roadmap order, so finishing one lesson shifts the sequence by
+   exactly one — it can never leap.
+2. **Pace is smoothed** by the 30-day recency-weighted window (D6): one burst day cannot
+   double tomorrow's density.
+3. **Rhythm changes are confidence-gated** (D6) and need sustained new behaviour, never
+   a single off-pattern day.
+
+**Testable invariant (pin it):** with no new evidence, one day passing shifts the plan
+by exactly that day — the content and its order do not change. A single day of unusual
+activity may move recommended density by at most one step.
 
 ### D7 — Pace starts from a PREFERENCE, then behaviour takes over
 Onboarding gains one optional question — a *preference*, not a commitment:
@@ -148,15 +188,20 @@ signals, never invented (ADR 0026):
 Lucy states only what Mentor OS actually observed (D8 promise-safety). No signal ⇒
 silence, never filler.
 
+### D8b — Projection horizon: 7 days (owner lock-in)
+The plan projects **7 days forward**. Nobody realistically reads a detailed two-week
+plan, and the Mission re-derives daily anyway. The layering is:
+**Today -> Mission · Next 7 days -> recommended journey · Beyond -> Roadmap.**
+
 ### D9 — No deadline in v1
 `target_timeline_weeks` stays unused. A deadline manufactures lateness, which D3
 forbids. Any horizon shown must be informational ("at this pace, around March"), never
 a constraint or a countdown.
 
-### D10 — Naming: **"Your Plan"**, not "Calendar"
-"Calendar" reads as Google Calendar — an appointment tool. The learner-facing section on
-the Learning Journey page is **"Your Plan"** (candidate alternative: "Upcoming
-Journey"). *Journey Schedule* stays the internal engine name — the same internal/external
+### D10 — Naming: "Your Plan" (owner lock-in)
+"Calendar" reads as Google Calendar — an appointment tool; "Upcoming Journey" is
+abstract. The learner-facing section is **"Your Plan"** — it speaks directly to the
+learner. *Journey Scheduler* stays the internal engine name — the same internal/external
 split as Mentor OS / Lucy (LJX-R5).
 
 ### D11 — Journey and Progress stay separate
@@ -188,11 +233,26 @@ change to how today's Mission is derived · **no second brain** — the schedule
 intelligence · no invented practice/challenge on future dates · no mixing of Journey
 (forward) with Progress (backward).
 
-## Open for sign-off
+## Owner lock-ins (2026-08-06) — all four tuning questions closed
 
-1. **Velocity window** — trailing 30 days for rhythm/velocity, or 14? (30 is steadier and
-   survives a holiday; 14 reacts faster to a real change.)
-2. **Confidence threshold** — how much evidence before observed behaviour outranks the
-   onboarding preference? Proposal: ≥2 active weeks **and** ≥4 completions.
-3. **Section name** — **"Your Plan"** (recommended) or "Upcoming Journey"?
-4. **Horizon** — how far forward does the plan project: 7 days, 14, or the current path?
+| # | Decision |
+|---|---|
+| 1 | **Velocity window = 30 days**, last 7 days weighted highest (D6) |
+| 2 | **Confidence = >=3 active weeks AND >=6 completed lessons** (D6) |
+| 3 | **Section name = "Your Plan"** (D10) |
+| 4 | **Horizon = 7 days** (D8b) |
+| 5 | **JS-3 stability invariant** (D6b) + **canonical-consumer rule** (D0) |
+
+## Implementation slices (after sign-off)
+
+- **S1 — Mentor OS velocity** (backend): derive study rhythm, velocity and real effort
+  from recorded facts, with the 30-day weighted window and the confidence gate. Pinned
+  tests including the JS-3 stability invariant and the cold-start / warming-up stances.
+- **S2 — `GET /learner/schedule`** (backend): the 7-day projection — position-anchored
+  items, due reviews, estimated effort; past dates carry no recommendations (JS-1).
+- **S3 — "Your Plan"** (frontend): the section takes over the Learning Journey's
+  forward-looking role; three tenses; selecting a day drives the panel.
+- **S4 — Lucy's why-line** (D8) plus the Progress / Journey split housekeeping (D11).
+
+Every slice ships through the local-first gate: local Docker rebuild -> screenshots at
+`127.0.0.1:3000` -> owner approval -> push -> CI/CD -> production verification.
