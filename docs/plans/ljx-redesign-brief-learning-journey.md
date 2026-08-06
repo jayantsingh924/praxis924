@@ -131,3 +131,42 @@ Docker + screenshots  →  approval  →  push
 No implementation begins until the direction is chosen. The backend and Mentor OS work
 is unaffected — every direction above consumes the same `/mentor/mission`,
 `/learner/schedule` and `/learner/state` payloads that already exist.
+
+## Owner rulings (2026-08-07) — Direction D + the separation law
+
+**Direction: D — "The Journey."** A/B/C all rejected for starting from the screen
+instead of the learner. Page flow: **Lucy → Current Step → Next Step → Journey →
+History.** Mission/Plan/Calendar/Roadmap are backend names — **the learner never sees
+these words.** The roadmap stays but as a journey visualization (a vertical path with
+"you are here"), never a week list — *"Week 7" is developer terminology.* The calendar
+moves inside History (it is an evidence viewer, not a planning tool). Greeting approved,
+strictly factual and time-of-day dynamic — no fake emotion. Reasons become short and
+human ("Today's review is ready."), never a stack of "Because…" lines.
+
+**HARD PRODUCT RULE — Dashboard vs Learning Journey:**
+
+| | Dashboard | Learning Journey |
+|---|---|---|
+| Question | **"Aaj kya karna hai?"** | **"Main kahan hoon, aage kya raasta hai?"** |
+| Nature | Decision screen · dynamic · session start | Learning screen · persistent · progression |
+| Holds | Today's Mission · Lucy briefing · reviews due · resume · achievements | Position · journey visualization · milestones · history · plan projection · rhythm |
+
+Routing test for every future feature: if it answers *"aaj kya karna hai?"* → Dashboard;
+if it answers *"main kahan hoon / aage kya?"* → Learning Journey. Same data, different
+questions. Two locks: **the Dashboard never renders the full roadmap**, and **the
+Learning Journey never duplicates Today's Mission** — it may only offer an entry point
+("Go to today's session").
+
+Even Lucy splits by page: Dashboard-Lucy briefs the day ("Aaj 22 minute ka session
+hai"); Journey-Lucy states position ("You're currently in API Fundamentals").
+
+**Deliverable ruling:** no React, no implementation — an interactive prototype first
+(Figma-level; HTML acceptable). Implementation only after the prototype is approved.
+
+**Prototype v1 delivered:** `journey-d.html` (interactive artifact) — one continuous
+spine, five stations, Lucy in a serif voice distinct from the interface, expandable
+path stops, history + study-days grid folded at the end. The v1 hero was corrected
+mid-build after the separation rule arrived: it had opened with the session briefing
+("tonight's session is 22 minutes"), which is Dashboard territory — it now opens with
+POSITION ("You're in API Fundamentals, four lessons in") and the session appears only
+as the "Go to today's session" doorway.
