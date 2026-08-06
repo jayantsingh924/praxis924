@@ -297,11 +297,15 @@ export function Workspace({
           )}
           <div className="ml-auto flex items-center gap-1.5">
             <a
-              href={r.is_draft ? `/learn/lessons/${contentId}?preview=${r.id}` : `/learn/lessons/${contentId}`}
+              // EVERY row previews ITS OWN content — a draft and a three-hour-old version
+              // are both "show me this one as a student sees it". Linking history rows to
+              // the plain lesson URL made every row render the live lesson, so they all
+              // looked identical (caught by the owner, 2026-08-06).
+              href={`/learn/lessons/${contentId}?preview=${r.id}`}
               target="_blank"
               rel="noopener noreferrer"
               className="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-[#3a4a40]/40 text-[11px] text-on-surface-variant hover:text-on-surface transition-colors"
-              title={r.is_draft ? "Open this draft in the real learner UI" : "Open the live lesson as a learner sees it"}
+              title={r.is_draft ? "Open this draft in the real learner UI" : "Open THIS version in the real learner UI"}
             >
               <Eye className="w-3 h-3" /> View as learner
             </a>

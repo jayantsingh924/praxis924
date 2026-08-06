@@ -1569,7 +1569,7 @@ def get_lesson_revision(
         raise ResourceNotFoundError("Revision not found for this lesson")
     return {
         "id": str(rev.id), "revision_number": rev.revision_number, "reason": rev.reason,
-        "note": rev.note, "lesson_status": rev.lesson_status,
+        "note": rev.note, "is_draft": rev.is_draft, "lesson_status": rev.lesson_status,
         "created_at": rev.created_at.isoformat() if rev.created_at else None,
         "sections": rev.sections, "exercises": rev.exercises,
     }

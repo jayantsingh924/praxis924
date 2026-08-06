@@ -163,6 +163,7 @@ export default function LessonViewerPage() {
   const searchParams = useSearchParams()
   const previewRevisionId = searchParams.get("preview")
   const [previewing, setPreviewing] = useState(false)
+  const [previewLabel, setPreviewLabel] = useState("Previewing a saved version")
   const [lesson, setLesson] = useState<LearnerLesson | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -304,6 +305,11 @@ export default function LessonViewerPage() {
                 bySlot.has(sec.section_type) ? { ...sec, content: bySlot.get(sec.section_type)! } : sec,
               ),
             })
+            setPreviewLabel(
+              rev.is_draft
+                ? "Previewing an unpublished AI draft"
+                : `Previewing an older version (v${rev.revision_number})`,
+            )
             setPreviewing(true)
             return
           } catch {
@@ -463,7 +469,7 @@ export default function LessonViewerPage() {
           {previewing && (
             <div className="sticky top-0 z-30 -mt-1 flex flex-wrap items-center gap-2 rounded-b-lg border border-amber-400/40 bg-amber-500/15 px-3 py-2">
               <Eye className="w-4 h-4 text-amber-300 shrink-0" />
-              <span className="text-sm font-semibold text-amber-100">Previewing an unpublished draft</span>
+              <span className="text-sm font-semibold text-amber-100">{previewLabel}</span>
               <span className="text-xs text-amber-100/80">
                 Learners still see the published version.
               </span>
