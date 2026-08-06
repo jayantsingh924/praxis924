@@ -304,8 +304,29 @@ function CompareVisual({ spec }: { spec: string }) {
               {badge(s.badge, i)}
               {s.head}
             </div>
-            <div className="space-y-1 text-sm leading-6 text-on-surface-variant">
-              {s.body.map((b, j) => <p key={j} className="m-0">{b}</p>)}
+            <div className="flex flex-col gap-1 text-sm leading-6 text-on-surface-variant">
+              {s.body.map((b, j) => {
+                // Dialogue styling: "You:" = learner bubble (right), "AI:" =
+                // model bubble (left). Dialogue must look like dialogue — code
+                // fences stay reserved for actual code.
+                const you = b.match(/^You:\s*(.*)$/)
+                const ai = b.match(/^AI:\s*(.*)$/)
+                if (you) {
+                  return (
+                    <p key={j} className="m-0 max-w-[92%] self-end rounded-xl rounded-br-sm border border-primary/25 bg-primary/[0.1] px-2.5 py-1.5 text-on-surface">
+                      {you[1]}
+                    </p>
+                  )
+                }
+                if (ai) {
+                  return (
+                    <p key={j} className="m-0 max-w-[92%] self-start rounded-xl rounded-bl-sm border border-[#3a4a40]/60 bg-[#233029] px-2.5 py-1.5 text-on-surface">
+                      {ai[1]}
+                    </p>
+                  )
+                }
+                return <p key={j} className="m-0">{b}</p>
+              })}
             </div>
           </div>
         ))}
