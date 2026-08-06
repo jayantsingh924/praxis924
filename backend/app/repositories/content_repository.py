@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from uuid import UUID
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 from app.models.content import (
     Technology, Domain, DOMAIN_KINDS, Framework, ContentItem, ContentStatus, LessonSection,
@@ -79,6 +80,35 @@ class ContentRepository:
                 .exists()
             )
         return q.order_by(Technology.order_index, Technology.name).all()
+
+    def technology_content_counts(self, db: Session) -> dict:
+        """{technology_id: (path_count, lesson_count)} for every technology, in TWO
+        grouped queries — never one query per card. Paths and lessons are counted
+        separately because a per-row join would multiply path counts by their lessons.
+        Soft-deleted rows are excluded at every level."""
+        paths = dict(
+            db.query(Domain.technology_id, func.count(func.distinct(Framework.id)))
+            .join(Framework, Framework.domain_id == Domain.id)
+            .filter(Domain.deleted_at.is_(None), Framework.deleted_at.is_(None))
+            .group_by(Domain.technology_id)
+            .all()
+        )
+        lessons = dict(
+            db.query(Domain.technology_id, func.count(ContentItem.id))
+            .join(Framework, Framework.domain_id == Domain.id)
+            .join(ContentItem, ContentItem.framework_id == Framework.id)
+            .filter(
+                Domain.deleted_at.is_(None),
+                Framework.deleted_at.is_(None),
+                ContentItem.deleted_at.is_(None),
+            )
+            .group_by(Domain.technology_id)
+            .all()
+        )
+        return {
+            tid: (paths.get(tid, 0), lessons.get(tid, 0))
+            for tid in set(paths) | set(lessons)
+        }
 
     def get_technology(self, db: Session, tech_id: UUID, *, include_deleted: bool = False) -> Optional[Technology]:
         q = db.query(Technology).filter(Technology.id == tech_id)

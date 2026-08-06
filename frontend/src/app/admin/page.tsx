@@ -16,6 +16,8 @@ export default function AdminTechnologiesPage() {
   const router = useRouter()
   const [items, setItems] = useState<Technology[]>([])
   const [loading, setLoading] = useState(true)
+  // Reported by SyncPanel (backend is the authority; this is display-only).
+  const [pendingSync, setPendingSync] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const [name, setName] = useState("")
@@ -233,24 +235,51 @@ export default function AdminTechnologiesPage() {
           <p className="text-on-surface-variant text-sm mt-1">
             Pick a technology to manage its learning paths and learning content.
           </p>
+          {/* Ecosystem size at a glance. Lessons/paths are summed from the same counts
+              the cards show; pending comes from the sync panel (the backend is the
+              authority — this only re-displays what it reported). */}
+          {!loading && items.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-on-surface-variant bg-[#0f1714] border border-[#3a4a40]/25 px-2 py-0.5 rounded">
+                <b className="text-on-surface">{items.length}</b> technologies
+              </span>
+              <span className="text-[11px] text-on-surface-variant bg-[#0f1714] border border-[#3a4a40]/25 px-2 py-0.5 rounded">
+                <b className="text-on-surface">{items.reduce((n, t) => n + (t.lesson_count ?? 0), 0)}</b> lessons
+              </span>
+              <span className="text-[11px] text-on-surface-variant bg-[#0f1714] border border-[#3a4a40]/25 px-2 py-0.5 rounded">
+                <b className="text-on-surface">{items.reduce((n, t) => n + (t.path_count ?? 0), 0)}</b> paths
+              </span>
+              {pendingSync != null && (
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded border ${
+                    pendingSync > 0
+                      ? "text-amber-300 border-amber-400/30 bg-amber-400/10"
+                      : "text-on-surface-variant border-[#3a4a40]/25 bg-[#0f1714]"
+                  }`}
+                >
+                  <b className={pendingSync > 0 ? "" : "text-on-surface"}>{pendingSync}</b> pending sync
+                </span>
+              )}
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <input ref={fileInputRef} type="file" accept=".zip" className="hidden" onChange={handleImportPool} />
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
-            title="Import a content pool zip (from Export pool or another instance)"
+            title="Import a content library zip (from Export content or another instance)"
             className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-[#3a4a40]/30 text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all disabled:opacity-60 w-fit"
           >
-            <Upload className="w-4 h-4" /> {importing ? "Importing…" : "Import pool"}
+            <Upload className="w-4 h-4" /> {importing ? "Importing…" : "Import content"}
           </button>
           <button
             onClick={handleExportPool}
             disabled={exporting}
-            title="Export all published lessons as a shareable content pool (zip)"
+            title="Export all published lessons as a shareable content library (zip)"
             className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-[#3a4a40]/30 text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all disabled:opacity-60 w-fit"
           >
-            <Download className="w-4 h-4" /> {exporting ? "Exporting…" : "Export pool"}
+            <Download className="w-4 h-4" /> {exporting ? "Exporting…" : "Export content"}
           </button>
           <button
             onClick={() => { setShowCreate(true); setError(null) }}
@@ -431,12 +460,23 @@ export default function AdminTechnologiesPage() {
               <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">
                 {t.description || "No description"}
               </p>
-              <div className="mt-3 flex items-center gap-2">
-                <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
-                  {t.slug}
-                </span>
-                {!t.is_active && (
-                  <span className="text-[10px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded">inactive</span>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-[10px] font-mono text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded truncate">
+                    {t.slug}
+                  </span>
+                  {!t.is_active && (
+                    <span className="text-[10px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded shrink-0">inactive</span>
+                  )}
+                </div>
+                {/* What actually lives here. `undefined` means the route didn't compute
+                    counts — show nothing rather than a misleading zero. */}
+                {t.lesson_count != null && (
+                  <span className="text-[11px] text-on-surface-variant shrink-0">
+                    <b className="text-on-surface">{t.lesson_count}</b> lessons
+                    <span className="opacity-50"> · </span>
+                    <b className="text-on-surface">{t.path_count ?? 0}</b> paths
+                  </span>
                 )}
               </div>
             </button>
@@ -447,7 +487,7 @@ export default function AdminTechnologiesPage() {
       {/* CCSS — Canonical Content Synchronization (ADR 0016). It sits BELOW the
           technologies: managing technologies is the page's primary task, syncing is
           occasional maintenance, and it collapses to one row until needed. */}
-      <SyncPanel />
+      <SyncPanel onPending={setPendingSync} />
 
       {editingTech && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">

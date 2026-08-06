@@ -13,6 +13,10 @@ export interface Technology {
   order_index: number
   is_active: boolean
   created_at: string
+  // Only the admin LIST route computes these (one grouped query for the whole list);
+  // single-technology reads leave them undefined — treat undefined as "unknown", not 0.
+  path_count?: number | null
+  lesson_count?: number | null
 }
 
 // One of DOMAIN_KINDS (backend `models/content.py`) — a validated string, not a PG enum.

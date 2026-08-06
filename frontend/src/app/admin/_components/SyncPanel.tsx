@@ -45,7 +45,7 @@ function Stat({ value, label, tone }: { value: number; label: string; tone: "war
   )
 }
 
-export default function SyncPanel() {
+export default function SyncPanel({ onPending }: { onPending?: (n: number) => void } = {}) {
   const [status, setStatus] = useState<SyncStatus | null>(null)
   const [diffs, setDiffs] = useState<Record<string, SyncDiff>>({})
   const [loading, setLoading] = useState(true)
@@ -57,6 +57,7 @@ export default function SyncPanel() {
   const [applyMsg, setApplyMsg] = useState<string | null>(null)
   const [caps, setCaps] = useState<SyncCapabilities | null>(null)
   const [history, setHistory] = useState<SyncRunRow[]>([])
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null)
 
   const load = async () => {
     setLoading(true)
@@ -68,7 +69,9 @@ export default function SyncPanel() {
       results.forEach((d) => (map[d.scope] = d))
       setDiffs(map)
       setStatus(s)
+      setCheckedAt(new Date())
       setSelected(new Set())
+      onPending?.(s.counts.pool_ahead + s.counts.db_ahead + s.counts.diverged)
       setCaps(await adminService.syncCapabilities().catch(() => null))
       setHistory(await adminService.syncHistory().catch(() => []))
     } catch {
@@ -155,11 +158,22 @@ export default function SyncPanel() {
             <ChevronRight className="w-4 h-4 text-on-surface-variant shrink-0" />
           )}
           <GitBranch className="w-4 h-4 text-on-surface-variant shrink-0" />
-          <h3 className="font-bold text-on-surface truncate group-hover:text-primary transition-colors">
-            Canonical Synchronization
-          </h3>
+          <div className="min-w-0">
+            <h3 className="font-bold text-on-surface truncate group-hover:text-primary transition-colors leading-tight">
+              Sync Status
+            </h3>
+            <p className="text-[11px] text-on-surface-variant truncate">
+              {outOfSync ? `${pending} item${pending === 1 ? "" : "s"} waiting to sync` : "Everything synchronized"}
+            </p>
+          </div>
           {caps && (
-            <span className="hidden sm:inline text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border border-[#3a4a40]/40 text-on-surface-variant shrink-0">
+            <span
+              className={`hidden sm:inline text-[10px] px-2 py-0.5 rounded-full border shrink-0 capitalize ${
+                caps.environment === "production"
+                  ? "text-emerald-300 border-emerald-400/30 bg-emerald-400/10"
+                  : "text-sky-300 border-sky-400/30 bg-sky-400/10"
+              }`}
+            >
               {caps.environment}
             </span>
           )}
@@ -191,11 +205,31 @@ export default function SyncPanel() {
           }`}
         >
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex gap-6">
-              <Stat value={pending} label="Pending" tone="warn" />
-              <Stat value={c.in_sync} label="Synced" tone="ok" />
-              <Stat value={c.diverged} label="Conflicts" tone="bad" />
-            </div>
+            {outOfSync ? (
+              <div className="flex gap-6">
+                <Stat value={pending} label="Pending" tone="warn" />
+                <Stat value={c.in_sync} label="Synced" tone="ok" />
+                <Stat value={c.diverged} label="Conflicts" tone="bad" />
+              </div>
+            ) : (
+              /* Nothing to act on: one calm line beats three counters, two of them zero. */
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-emerald-300">🟢 Everything is synchronized</p>
+                <p className="text-xs text-on-surface-variant mt-0.5">
+                  <b className="text-on-surface">{c.in_sync}</b> items verified
+                  {checkedAt && <> · last checked {checkedAt.toLocaleTimeString()}</>}
+                </p>
+              </div>
+            )}
+            {!outOfSync && (
+              <button
+                onClick={load}
+                disabled={busy}
+                className="h-9 px-3 inline-flex items-center gap-2 rounded-lg border border-[#3a4a40]/30 text-sm text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all disabled:opacity-60"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> Refresh
+              </button>
+            )}
             {outOfSync && (
               <div className="flex items-center gap-2">
                 <button
@@ -343,7 +377,7 @@ export default function SyncPanel() {
                 Recent activity ({history.length})
               </button>
               {historyOpen && (
-                <ul className="mt-2 space-y-1 max-h-[180px] overflow-y-auto">
+                <ul className="mt-2 space-y-1 max-h-[220px] overflow-y-auto">
                   {history.slice(0, 8).map((h) => (
                     <li key={h.id} className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-variant">
                       <span className={h.result === "success" ? "text-emerald-300" : "text-red-300"}>

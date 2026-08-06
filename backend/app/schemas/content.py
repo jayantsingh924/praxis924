@@ -39,6 +39,12 @@ class TechnologyOut(TechnologyBase):
     id: UUID
     slug: str
     created_at: datetime
+    # Admin-list extras: what actually lives under this technology. Populated by the
+    # listing route from ONE grouped query (never per-card), so a card can show its
+    # size without the console firing a request per technology. None = not computed
+    # by this route (a single-technology read doesn't pay for the counts).
+    path_count: Optional[int] = None
+    lesson_count: Optional[int] = None
 
     class Config:
         from_attributes = True

@@ -303,7 +303,18 @@ def create_technology(
 
 @router.get("/technologies", response_model=list[TechnologyOut])
 def list_technologies(db: Session = Depends(get_db), _: User = Depends(require_admin)):
-    return content_repository.list_technologies(db)
+    """Technologies with what lives under each (paths + lessons), so the console can
+    show a card's size. Counts come from ONE grouped query for the whole list, not
+    one per card."""
+    techs = content_repository.list_technologies(db)
+    counts = content_repository.technology_content_counts(db)
+    out = []
+    for t in techs:
+        paths, lessons = counts.get(t.id, (0, 0))
+        row = TechnologyOut.model_validate(t)
+        row.path_count, row.lesson_count = paths, lessons
+        out.append(row)
+    return out
 
 
 @router.post("/technologies/classify", response_model=TaxonomyClassifyResponse)
