@@ -208,6 +208,39 @@ door, contradicting D1). Instead:
 So the feedback the owner describes is real, and it arrives without any surface ever
 becoming a source of truth.
 
+### D6e — JS-6: the scheduler may change TIME, never CURRICULUM (owner addition)
+
+> **The Journey Scheduler may change time, but never curriculum.**
+
+- **Journey Authority** changes *where the learner is*.
+- **Mentor OS** changes *what is recommended*.
+- **Journey Scheduler** only projects those recommendations onto *time*.
+
+Consequence, and it is testable: two learners on the same roadmap at the same position
+receive the **identical item sequence**, differing only in the dates and density that
+sequence is spread across. A learner who studies Mon/Wed/Fri and one who studies
+Sat/Sun both get `Lesson 4 → Lesson 5 → Checkpoint`. **If the sequences differ, the
+scheduler has become a second planner** — the failure this ADR exists to prevent. That
+regression test is mandatory (see S2).
+
+### D6f — Deterministic recommendation priority (owner addition)
+
+The ordering is an invariant, not an implementation detail hidden in code:
+
+```
+1. Due reviews          (time-sensitive — memory decays on a real date)
+2. Current lesson       (the Journey Authority's position)
+3. Checkpoint           (when the current week's lessons are done)
+4. Next lesson          (roadmap sequence)
+5. Further lessons      (same sequence, later days)
+```
+
+Two consequences the code must honour: **dates are advisory, the sequence is not** — if
+velocity changes tomorrow, the *dates* move and the curriculum order does not; and
+**every projected item references a real object** (a lesson, a review schedule, a roadmap
+checkpoint). No synthetic activities, no generated task ids, nothing the learner cannot
+actually open.
+
 ### D7 — Pace starts from a PREFERENCE, then behaviour takes over
 Onboarding gains one optional question — a *preference*, not a commitment:
 
@@ -290,7 +323,8 @@ intelligence · no invented practice/challenge on future dates · no mixing of J
   Pinned tests including the JS-3 stability invariant and the cold-start stance.
 - **S2 — `GET /learner/schedule`** (backend): the 7-day projection — position-anchored
   items, due reviews, estimated effort, `reason_codes` per item (JS-4); past dates carry
-  no recommendations (JS-1).
+  no recommendations (JS-1); the priority order of D6f; **and the mandatory JS-6
+  regression test — two learners, same roadmap, different rhythms, identical sequence.**
 - **S3 — Lucy's explanation** (owner moved this AHEAD of the UI): *"schedule bina
   explanation ke mechanical lagega."* The why-line ships with the data, not after it.
 - **S4 — "Your Plan"** (frontend): the section takes over the Learning Journey's

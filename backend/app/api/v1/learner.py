@@ -26,3 +26,47 @@ def get_state(db: Session = Depends(get_db), user: User = Depends(get_current_us
 def get_resume(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """The canonical Resume object — the ONLY continue/resume source for every surface."""
     return learner_state.resume(db, user.id)
+
+
+# ── Journey Schedule (ADR 0030 slice S2) ──────────────────────────────────────
+
+@router.get("/schedule")
+def get_journey_schedule(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The next 7 days as a PROJECTION, never a plan (ADR 0030).
+
+    Answers *"if nothing changes, what is the most reasonable recommendation over the
+    next 7 days?"* — recomputed on every request, never stored. The horizon starts
+    TODAY: past dates carry no recommendations (JS-1), so nothing can be missed and no
+    learner is ever late. Items carry semantic `reason_codes`; Lucy turns them into
+    language (JS-4). The scheduler changes time, never curriculum (JS-6).
+    """
+    from datetime import datetime, timezone
+
+    from app.services.journey_scheduler import build
+
+    s = build(db, user, datetime.now(timezone.utc))
+    return {
+        "policy_version": s.policy_version,
+        "generated_at": s.generated_at,
+        "horizon_days": s.horizon_days,
+        "confidence": s.confidence,
+        "study_weekdays": s.study_weekdays,
+        "days": [
+            {
+                "date": d.date,
+                "is_today": d.is_today,
+                "items": [
+                    {
+                        "kind": i.kind, "title": i.title, "est_minutes": i.est_minutes,
+                        "reason_codes": i.reason_codes,
+                        "lesson_id": i.lesson_id, "task_id": i.task_id,
+                    }
+                    for i in d.items
+                ],
+            }
+            for d in s.days
+        ],
+    }
