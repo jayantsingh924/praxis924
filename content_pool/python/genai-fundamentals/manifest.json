@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "technology": {
+    "slug": "python",
+    "name": "Python",
+    "description": "Python is a programming language that lets you work quickly and integrate systems more effectively.",
+    "icon": null
+  },
+  "domain": {
+    "slug": "genai-fundamentals",
+    "name": "GenAI Fundamentals",
+    "kind": "core",
+    "description": "The provider-independent foundations of building with LLMs: prompts, sampling, conversations, retrieval-free assistants."
+  },
+  "counts": {
+    "paths": 1,
+    "lessons": 6,
+    "sections": 24,
+    "exercises": 60
+  }
+}

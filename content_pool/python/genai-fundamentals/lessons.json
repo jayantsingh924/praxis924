@@ -1,0 +1,58 @@
+{
+  "llm-and-prompt-foundations": [
+    {
+      "slug": "how-chatgpt-actually-thinks",
+      "title": "How ChatGPT Actually Thinks",
+      "topic": "CURIOSITY-FIRST ORDER (owner-ruled): open with the mystery — you ask ChatGPT a question, an answer appears in two seconds; where did it come from? (not Google, not a database, not browsing). Build the plain-words mental model: a very intelligent next-word",
+      "level": "basic",
+      "objective": "Explain (key-free) what a token is and where the context window bites; then, with a key, make a working LLM call from Python.",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
+      "slug": "why-prompts-fail",
+      "title": "Why Prompts Fail",
+      "topic": "A prompt is engineered, not typed: system vs user roles; separating instructions from input; why the system prompt exists and what belongs in it. The artifact grows up: the ResearchAssistant class wraps ask() and carries a system prompt that makes it a re",
+      "level": "basic",
+      "objective": "Restructure a failing single-string prompt into system+user roles and explain why each piece lives where it does.",
+      "exclusions": [],
+      "order_index": 1
+    },
+    {
+      "slug": "taking-control-of-the-model",
+      "title": "Taking Control of the Model",
+      "topic": "Sampling made visible: temperature and top_p as knobs on the probability engine — intuition first, one diagram-in-text, plus a temperature-vs-top_p comparison table. When you want determinism (extraction, grading) vs variety (brainstorming); max_tokens as",
+      "level": "basic",
+      "objective": "Choose and defend sampling settings for three contrasting tasks, and demonstrate the difference empirically with AssistantConfig.",
+      "exclusions": [],
+      "order_index": 2
+    },
+    {
+      "slug": "teaching-an-ai-by-example",
+      "title": "Teaching an AI by Example",
+      "topic": "Few-shot prompting: showing the model 2-3 worked examples beats describing rules — taught through explicit BEFORE/AFTER pairs (bad prompt -> improved prompt). Pinning an output FORMAT (a labelled, line-based format — NOT JSON or schemas, which belong to a",
+      "level": "basic",
+      "objective": "Convert an unreliable instruction-only prompt into a few-shot prompt with a pinned output format the learner's code can parse by line.",
+      "exclusions": [],
+      "order_index": 3
+    },
+    {
+      "slug": "how-ai-remembers-conversations",
+      "title": "How AI Remembers Conversations",
+      "topic": "Statelessness: the API remembers nothing — YOU replay the history. Message (role + content) and Conversation (ordered list) added; multi-turn behavior emerges from replay. The context budget returns for real: counting conversation tokens, trimming oldest-",
+      "level": "intermediate",
+      "objective": "Extend ResearchAssistant to hold a multi-turn conversation and keep it under an explicit token budget with oldest-first trimming.",
+      "exclusions": [],
+      "order_index": 4
+    },
+    {
+      "slug": "building-your-first-real-ai-assistant",
+      "title": "Building Your First Real AI Assistant",
+      "topic": "Capstone assembly: streaming the reply token-by-token for a responsive CLI; a per-session token/cost report driven by the configurable PRICING dict — the METHOD is the lesson, prices are illustrative and marked as such, never hard-coded in prose. Catching",
+      "level": "intermediate",
+      "objective": "Assemble and run the complete streaming ResearchAssistant CLI, and read its own cost report to say what one session cost and why.",
+      "exclusions": [],
+      "order_index": 5
+    }
+  ]
+}
