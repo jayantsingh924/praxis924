@@ -36,7 +36,7 @@ from sqlalchemy.orm import Session
 from app.models.content import ContentItem
 from app.models.progress import LessonProgress, ReviewSchedule
 from app.models.user import User
-from app.services import learning_capacity_service as lcs
+from app.services import velocity_service as lcs
 
 POLICY_VERSION = "plan-projection-v1"
 

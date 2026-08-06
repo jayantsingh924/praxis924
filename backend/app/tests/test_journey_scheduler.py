@@ -14,7 +14,7 @@ from app.models.content import (
 )
 from app.models.progress import LessonProgress, ReviewSchedule
 from app.models.user import ExperienceLevel, User, UserRole
-from app.services import plan_projection as pp
+from app.services import journey_scheduler as pp
 
 NOW = datetime(2026, 8, 6, 12, 0, tzinfo=timezone.utc)   # a Thursday
 TODAY = NOW.date()

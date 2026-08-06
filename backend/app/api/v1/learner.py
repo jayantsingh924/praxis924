@@ -45,7 +45,7 @@ def get_journey_schedule(
     """
     from datetime import datetime, timezone
 
-    from app.services.plan_projection import build
+    from app.services.journey_scheduler import build
 
     s = build(db, user, datetime.now(timezone.utc))
     return {

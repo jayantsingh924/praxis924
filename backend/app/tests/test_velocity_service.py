@@ -13,7 +13,7 @@ from app.models.content import (
 )
 from app.models.progress import LessonProgress
 from app.models.user import ExperienceLevel, User, UserRole
-from app.services import learning_capacity_service as lcs
+from app.services import velocity_service as lcs
 
 NOW = datetime(2026, 8, 6, 12, 0, tzinfo=timezone.utc)
 
