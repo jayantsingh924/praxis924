@@ -297,7 +297,7 @@ function CompareVisual({ spec }: { spec: string }) {
         {sides.map((s, i) => (
           <div
             key={i}
-            className={`rounded-lg border border-[#3a4a40]/50 bg-[#18221d] px-3.5 py-2.5 ${inView ? "viz-in" : "opacity-0"}`}
+            className={`rounded-lg border border-[#3a4a40]/50 bg-[#18221d] px-3 py-2 ${inView ? "viz-in" : "opacity-0"}`}
             style={{ animationDelay: `${i * 200}ms` }}
           >
             <div className="mb-1 flex items-center gap-2 text-[13px] font-semibold text-on-surface">
@@ -313,14 +313,14 @@ function CompareVisual({ spec }: { spec: string }) {
                 const ai = b.match(/^AI:\s*(.*)$/)
                 if (you) {
                   return (
-                    <p key={j} className="m-0 max-w-[92%] self-end rounded-xl rounded-br-sm border border-primary/25 bg-primary/[0.1] px-2.5 py-1.5 text-on-surface">
+                    <p key={j} className="m-0 w-fit max-w-[85%] self-end rounded-xl rounded-br-sm border border-primary/25 bg-primary/[0.1] px-2 py-1 text-on-surface">
                       {you[1]}
                     </p>
                   )
                 }
                 if (ai) {
                   return (
-                    <p key={j} className="m-0 max-w-[92%] self-start rounded-xl rounded-bl-sm border border-[#3a4a40]/60 bg-[#233029] px-2.5 py-1.5 text-on-surface">
+                    <p key={j} className="m-0 w-fit max-w-[85%] self-start rounded-xl rounded-bl-sm border border-[#3a4a40]/60 bg-[#233029] px-2 py-1 text-on-surface">
                       {ai[1]}
                     </p>
                   )
@@ -384,6 +384,64 @@ function TokensVisual({ spec }: { spec: string }) {
   )
 }
 
+/* ------------------------------------------------------------ spectrum --
+ * # Title
+ * left: Precision — temp 0.0
+ * right: Creativity — temp 1.0+
+ * leftitems: grading, extraction, "always the same"
+ * rightitems: brainstorming, storytelling, "surprise me"
+ * A two-ended dial: gradient track between two labeled poles with example
+ * chips under each. The tradeoff-spine visual (temperature, sync/async,
+ * merge/rebase, ...) — reused across curricula.
+ */
+function SpectrumVisual({ spec }: { spec: string }) {
+  const { ref, inView } = useInView<HTMLDivElement>()
+  const [title, lines] = splitTitle(spec)
+  const get = (key: string) =>
+    lines.find((l) => l.trim().toLowerCase().startsWith(`${key}:`))?.split(":").slice(1).join(":").trim() || ""
+  const items = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean)
+  const left = get("left")
+  const right = get("right")
+  const leftItems = items(get("leftitems"))
+  const rightItems = items(get("rightitems"))
+  const pole = (label: string, chips: string[], side: "l" | "r", delay: number) => (
+    <div
+      className={`flex max-w-[46%] flex-col gap-1.5 ${side === "l" ? "items-start text-left" : "items-end text-right"} ${inView ? "viz-in" : "opacity-0"}`}
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <span className="text-sm font-semibold text-on-surface">{label}</span>
+      <span className={`flex flex-wrap gap-1 ${side === "l" ? "" : "justify-end"}`}>
+        {chips.map((c, i) => (
+          <span key={i} className="rounded-md bg-[#18221d] px-1.5 py-0.5 text-[11px] text-on-surface-variant ring-1 ring-inset ring-[#3a4a40]/50">
+            {c}
+          </span>
+        ))}
+      </span>
+    </div>
+  )
+  return (
+    <Frame title={title} refEl={ref}>
+      <div className="mx-auto max-w-lg">
+        <div className="flex items-start justify-between gap-3">
+          {pole(left, leftItems, "l", 0)}
+          {pole(right, rightItems, "r", 180)}
+        </div>
+        <div className="relative mt-2.5">
+          <div className="h-2.5 w-full rounded-full bg-gradient-to-r from-[#3a4a40] via-primary/40 to-primary ring-1 ring-inset ring-[#3a4a40]/40" />
+          <div
+            className={`absolute -top-[3px] h-4 w-4 rounded-full border-2 border-primary bg-[#0d1512] shadow ${inView ? "viz-pop" : "opacity-0"}`}
+            style={{ left: "38%", animationDelay: "420ms" }}
+          />
+        </div>
+        <div className="mt-1 flex justify-between text-[11px] text-on-surface-variant/70">
+          <span>◄ turn down</span>
+          <span>turn up ►</span>
+        </div>
+      </div>
+    </Frame>
+  )
+}
+
 const RENDERERS: Record<string, (p: { spec: string }) => React.ReactElement> = {
   flow: FlowVisual,
   reveal: RevealVisual,
@@ -391,6 +449,7 @@ const RENDERERS: Record<string, (p: { spec: string }) => React.ReactElement> = {
   bars: BarsVisual,
   compare: CompareVisual,
   tokens: TokensVisual,
+  spectrum: SpectrumVisual,
 }
 
 /** Dispatcher used by markdown.tsx for ```visual:<kind> fences. Unknown kinds
