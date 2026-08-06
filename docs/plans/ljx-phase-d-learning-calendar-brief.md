@@ -79,3 +79,30 @@ actions Today's Mission owns. No links out of day facts in v1.
 
 **Implementation authorized** — D1 (endpoint + tests) → D2 (grid + placement) → D3
 (verify + ship).
+
+## Phase D — IMPLEMENTATION FROZEN, PLACEMENT REOPENED (owner verdict, 2026-08-06)
+
+"Functionality is good, but the placement is weak. The calendar sits at the very
+bottom of the roadmap, after 30+ weeks — most learners will never naturally reach it.
+**Do not redesign the calendar itself.** The issue is placement, not component design.
+Freeze the implementation, but reopen only the page hierarchy in a future UX pass."
+
+**FROZEN:** the component, its endpoint, its markers, its evidence-viewer behaviour —
+untouched except under the standing four-condition rule.
+
+**OPEN (future UX pass only — not now):** where the section lives. Two candidates the
+owner named:
+
+- **Option 1 (owner's preferred):** reorder the Learning Journey page →
+  `Today's Mission · Your Journey · Your Rhythm (collapsed) · Expandable Roadmap`.
+  Cheap (a one-line move of the mount point). Cost to weigh in the pass: it inserts a
+  section between the position strip and the ACTIVE WEEK — and the active week is this
+  page's one next action (golden rule). Collapsed it is ~60px, so the cost is small but
+  real, and it should be re-verified against the 5-second test rather than assumed.
+- **Option 2 (owner: "possibly even better long-term"):** move it to the future
+  Progress page alongside mastery, analytics and learning history. **This is the more
+  principled option under the One Question Rule** — rhythm/history answers *"how am I
+  improving?"* (Progress), not *"where am I going?"* (Journey). It is gated on that
+  Progress page existing in its richer form.
+
+Decision deferred to the UX pass by owner ruling; nothing is patched in the meantime.
