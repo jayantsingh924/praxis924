@@ -287,6 +287,15 @@ export default function RoadmapPage() {
             </p>
           </section>
 
+          {/* Phase D placement (owner ruling, 2026-08-06): "Your Rhythm" sits ABOVE
+              the week list, not after 30+ weeks where no learner would ever reach it.
+              Page order: Today's Mission · Your Journey · Your Rhythm (collapsed) ·
+              Expandable Roadmap. It stays COLLAPSED so the active week — this page's
+              one next action — is still the first thing the eye lands on below the
+              context strip (golden rule). It remains an evidence viewer: facts only,
+              no acts. */}
+          <LearningCalendar />
+
           {/* Accordion */}
           <div className="space-y-6">
             {weeks.map((week, wIdx) => {
@@ -442,10 +451,6 @@ export default function RoadmapPage() {
             })}
           </div>
 
-          {/* Phase D — "Your Rhythm": the journey through TIME, below the journey
-              through content (owner Q1). Collapsed by default; an evidence viewer,
-              never an action surface. */}
-          <LearningCalendar />
         </>
       )}
 
