@@ -4,9 +4,8 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { roadmapService, RoadmapWeek as Week } from "../../../services/roadmap-service"
-import { learnerService, ResumeState } from "../../../services/learner-service"
+import { learnerService, LearnerState } from "../../../services/learner-service"
 import { JOURNEY_ACTS } from "../../../lib/lucy-voice"
-import { mark } from "../../../services/journey-service"
 import { authService } from "../../../services/auth-service"
 import { contentService } from "../../../services/content-service"
 import { Technology } from "../../../services/admin-service"
@@ -153,15 +152,23 @@ export default function RoadmapPage() {
   const completedTasks = weeks.reduce((s, w) => s + w.tasks.filter((t) => t.status === "completed").length, 0)
   const progressPercent = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
 
-  // Continue CTA: the canonical server Resume (ADR 0021) — the roadmap no longer derives its
-  // own "next" from task flags (that feature-local mechanism is deleted).
-  const [resume, setResume] = useState<ResumeState | null>(null)
+  // Phase B: one read (/learner/state) carries Resume + path progress + the ordered
+  // unlocks list — everything the position card states, all canonical (D7: this page
+  // derives nothing). `resume` keeps highlighting the Authority's task row below.
+  const [lstate, setLstate] = useState<LearnerState | null>(null)
   useEffect(() => {
-    learnerService.getResume().then(setResume).catch(() => setResume(null))
+    learnerService.getState().then(setLstate).catch(() => setLstate(null))
   }, [])
-  const nextLesson = resume?.current_lesson
-    ? { lesson_id: resume.current_lesson.lesson.id, title: resume.current_lesson.lesson.name }
-    : null
+  const resume = lstate?.resume ?? null
+
+  // Position facts (all located, none invented — absence renders as silence):
+  const cur = resume?.current_lesson
+  const pathProgress = lstate?.progress.find((p) => p.scope === "path") ?? null
+  const pathIdx = lstate?.unlocks && cur?.path
+    ? lstate.unlocks.findIndex((u) => u.name === cur.path!.name)
+    : -1
+  const nextPathName =
+    pathIdx >= 0 && lstate!.unlocks[pathIdx + 1] ? lstate!.unlocks[pathIdx + 1].name : null
 
   // Target completion date from the chosen timeline
   const targetDate = user?.target_timeline_weeks
@@ -178,7 +185,7 @@ export default function RoadmapPage() {
     return (
       <GuestWall
         icon={<Map className="w-7 h-7 text-primary" />}
-        feature="AI Roadmap"
+        feature="Learning Journey"
         description="Get a personalized week-by-week study plan built around your goal, timeline, and target role. The AI maps your curriculum into an ordered schedule — basics first, system design when you're ready."
         bullets={[
           "Set your goal: interview prep, skill upgrade, or job switch",
@@ -200,7 +207,7 @@ export default function RoadmapPage() {
 
       {/* Action Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-        <h3 className="font-title-md text-[#eaf2ed] font-semibold text-lg">Curriculum Progress</h3>
+        <h3 className="font-title-md text-[#eaf2ed] font-semibold text-lg">Your Journey</h3>
         <div className="flex items-center gap-2">
           <button
             className="inline-flex items-center gap-2 border border-primary/40 text-primary px-4 py-2 rounded-lg font-body-base text-sm font-bold hover:bg-primary/10 transition-colors active:scale-95 disabled:opacity-50"
@@ -238,49 +245,63 @@ export default function RoadmapPage() {
         </div>
       ) : (
         <>
-          {/* Progress Overview */}
+          {/* Position card (Phase B, owner rulings Q1/Q3). One question per section:
+              this section answers "main abhi kahan hoon?" — so it LOCATES, it never
+              re-issues the act. The Continue CTA is gone (Q1): the act's one home on
+              this page is mission item 1; "up next" survives as a located FACT.
+              Position is PRIMARY, the overall % is a quiet secondary line (Q3). */}
           <section className="animate-fade">
-            <div className="p-8 rounded-2xl overflow-hidden relative border border-[#3a4a40]/10 bg-[#18221d]/40">
+            <div className="p-6 rounded-2xl overflow-hidden relative border border-[#3a4a40]/10 bg-[#18221d]/40">
               <div className="absolute -right-10 -top-10 w-40 h-40 bg-primary/10 rounded-full blur-3xl" />
               <div className="relative z-10 w-full">
-                <h3 className="text-on-surface-variant mb-1">Overall Journey Progress</h3>
-                <p className="text-on-surface text-4xl font-bold mb-4">{progressPercent}<span className="text-primary text-2xl">%</span></p>
-                <div className="w-full bg-surface-container-highest rounded-full h-3 max-w-md">
-                  <div className="bg-gradient-to-r from-[#10e0a0] to-[#5eead4] h-3 rounded-full shadow-[0_0_12px_rgba(16,224,160,0.4)] transition-all duration-500" style={{ width: `${progressPercent}%` }} />
-                </div>
-                <div className="flex flex-wrap gap-6 mt-6 items-end">
-                  <div>
-                    <span className="block text-on-surface-variant text-xs mb-1">COMPLETED</span>
-                    <span className="text-on-surface font-bold">{completedTasks} Tasks</span>
-                  </div>
-                  <div>
-                    <span className="block text-on-surface-variant text-xs mb-1">REMAINING</span>
-                    <span className="text-on-surface font-bold">{totalTasks - completedTasks} Tasks</span>
-                  </div>
-                  {targetDate && (
-                    <div>
-                      <span className="block text-on-surface-variant text-xs mb-1 flex items-center gap-1"><CalendarClock className="w-3 h-3" /> TARGET</span>
-                      <span className="text-on-surface font-bold">{targetDate}</span>
+                {cur ? (
+                  <>
+                    {/* Where: the canonical ancestry, rendered as the headline. */}
+                    <p className="text-xs text-on-surface-variant truncate">
+                      {[cur.technology?.name, cur.domain?.name].filter(Boolean).join(" ▸ ")}
+                    </p>
+                    <div className="flex items-baseline gap-3 flex-wrap mt-1">
+                      <h3 className="text-on-surface text-xl font-bold truncate">{cur.path?.name ?? "Your path"}</h3>
+                      {pathIdx >= 0 && lstate && (
+                        <span className="text-sm text-primary font-semibold shrink-0">
+                          Path {pathIdx + 1} of {lstate.unlocks.length}
+                        </span>
+                      )}
                     </div>
-                  )}
-                  {nextLesson && resume && (
-                    // The act names the button and picks the destination. "Continue" was
-                    // a word this screen chose for itself; when the pending act is the
-                    // quiz, "Continue" is the wrong promise.
-                    <button
-                      onClick={() => router.push(`/learn/lessons/${resume.next_action.lesson_id ?? nextLesson.lesson_id}`)}
-                      {...mark(true, resume.next_action.act)}
-                      className="ml-auto inline-flex items-center gap-2 bg-primary text-[#04261b] font-bold px-5 py-2.5 rounded-xl shadow-[0_4px_16px_rgba(16,224,160,0.3)] hover:opacity-90 active:scale-95 transition-all"
-                    >
-                      <Play className="w-4 h-4 fill-current" /> {JOURNEY_ACTS[resume.next_action.act]?.cta}
-                    </button>
-                  )}
-                </div>
-                {nextLesson && resume && (
-                  <p className="text-xs text-on-surface-variant mt-2">
-                    {JOURNEY_ACTS[resume.next_action.act]?.kicker}: <span className="text-on-surface">{nextLesson.title}</span>
-                  </p>
+                    {pathProgress && (
+                      <div className="mt-3 max-w-md">
+                        <p className="text-sm text-on-surface-variant mb-1.5">
+                          Lesson {Math.min(pathProgress.completed + 1, pathProgress.total)} of {pathProgress.total} in this path
+                        </p>
+                        <div className="w-full bg-surface-container-highest rounded-full h-2">
+                          <div className="bg-gradient-to-r from-[#10e0a0] to-[#5eead4] h-2 rounded-full shadow-[0_0_12px_rgba(16,224,160,0.4)] transition-all duration-500" style={{ width: `${pathProgress.pct}%` }} />
+                        </div>
+                      </div>
+                    )}
+                    {/* Located facts, no CTA (Q1): what today points at, what follows. */}
+                    <div className="mt-3 space-y-0.5">
+                      {resume && cur.lesson && (
+                        <p className="text-xs text-on-surface-variant">
+                          {JOURNEY_ACTS[resume.next_action.act]?.kicker}: <span className="text-on-surface">{cur.lesson.name}</span>
+                        </p>
+                      )}
+                      {nextPathName && (
+                        <p className="text-xs text-on-surface-variant">
+                          After this path: <span className="text-on-surface">{nextPathName}</span>
+                        </p>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <h3 className="text-on-surface text-lg font-bold">Your journey starts with the first lesson.</h3>
                 )}
+                {/* Quiet secondary line (Q3): the % stays, it just stops shouting. */}
+                <p className="text-xs text-on-surface-variant/80 mt-4 flex items-center gap-3 flex-wrap">
+                  <span>Overall progress {progressPercent}% · {completedTasks} of {totalTasks} tasks</span>
+                  {targetDate && (
+                    <span className="inline-flex items-center gap-1"><CalendarClock className="w-3 h-3" /> Target {targetDate}</span>
+                  )}
+                </p>
               </div>
             </div>
           </section>

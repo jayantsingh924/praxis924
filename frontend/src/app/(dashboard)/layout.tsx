@@ -47,7 +47,7 @@ const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
   { label: "Messages", href: "/messages", icon: MessageCircle },
-  { label: "Roadmap", href: "/roadmap", icon: Map },
+  { label: "Learning Journey", href: "/roadmap", icon: Map },
 ]
 
 // Messages sits dead centre — it's the most-tapped slot and the easiest to reach
@@ -56,7 +56,7 @@ const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: LayoutDashboard },
   { label: "Messages", href: "/messages", icon: MessageCircle },
   { label: "Search", href: "/search", icon: Search },
-  { label: "Roadmap", href: "/roadmap", icon: Map },
+  { label: "Journey", href: "/roadmap", icon: Map },
 ]
 
 // Account-scoped destinations, surfaced only through the header avatar menu
@@ -78,7 +78,10 @@ function pageTitleSegments(pathname: string | null): string[] {
     (s) => !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s) && !/^\d+$/.test(s)
   )
   if (clean.length === 0) return ["Dashboard"]
-  return clean.map((s) => s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()))
+  // LJX-R5: the external name is "Learning Journey" — /roadmap is an internal URL
+  // segment and must not leak into the header as a page name.
+  const RENAMES: Record<string, string> = { roadmap: "Learning Journey" }
+  return clean.map((s) => RENAMES[s] ?? s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()))
 }
 
 export default function DashboardLayout({
