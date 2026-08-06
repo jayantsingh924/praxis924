@@ -72,3 +72,21 @@ Regenerate / Customize buttons stay (real controls, unchanged behavior).
 
 Acceptance: the 5-second confidence test's middle clause — *"…aur ye mujhe us goal
 tak le jayega"* — must be answerable from the position card alone.
+
+## Owner review — ALL APPROVED (2026-08-06)
+
+- **Q1 ✅** Journey card drops its Continue button — dashboard=Resume, mission=do
+  this now, journey=where am I; three CTAs was competition, journey is informational.
+- **Q2 ✅** "Roadmap" → **"Learning Journey"** everywhere external.
+- **Q3 ✅ AMENDED:** position is PRIMARY (`Python └ Fundamentals └ path` + progress
+  within it); the overall % is NOT deleted — it stays as a QUIET secondary line.
+  "Main kahan hoon?" comes before "main kitne % par hoon?".
+- **Q4 ✅** Stacked sections now; tabs only when 3-4 modes mature (Phase F).
+
+**New standing principle (owner): One question per SECTION** — Today's Mission =
+"aaj kya karna hai?" · Learning Journey = "main abhi kahan hoon?" · Path = "is path
+me kya hai?" · Lesson = "ab agla step kya hai?". Extends the One Question Rule below
+the screen level.
+
+**Implementation authorized** — slices B1 (position card + CTA removal), B2
+(naming), B3 (verify + ship).
