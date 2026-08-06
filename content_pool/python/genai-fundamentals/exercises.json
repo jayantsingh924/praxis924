@@ -155,7 +155,7 @@
           "It defines the user's preferences."
         ],
         "answer": "It establishes the AI's context and expected behavior.",
-        "solution": null
+        "solution": "The system prompt is the rule box: it tells the model who it is and how to behave, in a place the user's text can never reach. The user's question rides in the user message instead."
       },
       {
         "slot_key": "mcq.std.01",
@@ -169,7 +169,7 @@
           "User preferences for tone"
         ],
         "answer": "The desired behavior of the AI",
-        "solution": null
+        "solution": "A system prompt describes the assistant's role and how it should answer — its identity and behaviour. The specific question the user is asking belongs in the user message, never in the system prompt."
       },
       {
         "slot_key": "mcq.std.02",
@@ -183,7 +183,7 @@
           "To make the prompt easier to read"
         ],
         "answer": "To maintain clarity and avoid misinterpretation",
-        "solution": null
+        "solution": "Keeping the two apart is what makes the model's job unambiguous: the rules stay rules and the input stays input. Mixed into one string they are just tokens, and the model has to guess which part is which."
       },
       {
         "slot_key": "mcq.std.03",
@@ -197,7 +197,7 @@
           "Client Initialization"
         ],
         "answer": "System Prompt",
-        "solution": null
+        "solution": "The system prompt defines expected behaviour — 'You are a knowledgeable research assistant.' The ask() method and the client only carry that instruction to the model; they don't define it."
       },
       {
         "slot_key": "mcq.std.04",
@@ -211,7 +211,7 @@
           "messages = [{'role': 'system', 'content': self.system_prompt}, {'role': 'user', 'content': user_input}]"
         ],
         "answer": "self.system_prompt = 'You are a knowledgeable research assistant.'",
-        "solution": null
+        "solution": "`self.system_prompt = \"You are a knowledgeable research assistant.\"` is the line that gives the assistant its identity. Everything else in __init__ is plumbing — this single line turns a generic chatbot into your research assistant."
       },
       {
         "slot_key": "mcq.std.05",
@@ -225,7 +225,7 @@
           "Client initialization"
         ],
         "answer": "User input",
-        "solution": null
+        "solution": "The user's specific question always goes in the user message. That separation is what stops user text from overwriting the assistant's instructions."
       },
       {
         "slot_key": "mcq.std.06",
@@ -239,7 +239,7 @@
           "The temperature setting was too high."
         ],
         "answer": "The model had no way to tell the instruction apart from the input — both were just tokens in one string.",
-        "solution": null
+        "solution": "In one string, 'You are a translator' and 'How are you?' look identical to the model — just tokens. Nothing marks which part is the rule and which is the work, so it answered the question instead of translating it. Two boxes, never one string."
       },
       {
         "slot_key": "mcq.std.07",
@@ -253,7 +253,7 @@
           "To initialize the OpenAI client"
         ],
         "answer": "To separate system instructions from user input",
-        "solution": null
+        "solution": "The messages list is what carries the separation to the API: one entry with role 'system' (the rules) and one with role 'user' (the input). The list is the structure — not just a container."
       },
       {
         "slot_key": "mcq.std.08",
@@ -267,7 +267,7 @@
           "The client initialization"
         ],
         "answer": "The system prompt",
-        "solution": null
+        "solution": "The system prompt holds the instructions in a place user text cannot rewrite, so a user question can never conflict with — or override — the assistant's role."
       },
       {
         "slot_key": "mcq.std.09",
@@ -281,7 +281,7 @@
           "AI Role"
         ],
         "answer": "User Role",
-        "solution": null
+        "solution": "The user role carries the actual request. The system role carries the behaviour; mixing the two is exactly the failure this lesson opened with."
       }
     ],
     "taking-control-of-the-model": [
@@ -297,7 +297,7 @@
           "2.0"
         ],
         "answer": "0.0",
-        "solution": null
+        "solution": "Temperature 0.0 turns the randomness dial all the way down: the model almost always picks the most likely next token, so the same question returns the same answer — what you want for grading and extraction."
       },
       {
         "slot_key": "mcq.std.01",
@@ -311,7 +311,7 @@
           "Highly deterministic responses"
         ],
         "answer": "A wider range of vocabulary and more creative outputs",
-        "solution": null
+        "solution": "top_p decides how many tokens are allowed in the jar. A high value puts the full vocabulary on the table, so replies get more varied and creative."
       },
       {
         "slot_key": "mcq.std.02",
@@ -325,7 +325,7 @@
           "temperature=0.1, top_p=0.1, max_tokens=30"
         ],
         "answer": "temperature=1.0, top_p=1.0, max_tokens=100",
-        "solution": null
+        "solution": "Brainstorming wants variety: temperature 1.0 makes the model pick smaller branches more often, top_p 1.0 keeps the whole vocabulary available, and a larger max_tokens leaves room for the ideas to actually be written out."
       },
       {
         "slot_key": "mcq.std.03",
@@ -339,7 +339,7 @@
           "The size of the model's vocabulary."
         ],
         "answer": "The number of tokens in the response — a hard budget, not a word count.",
-        "solution": null
+        "solution": "max_tokens is a hard budget measured in TOKENS, not words — and remember from Lesson 1 that a word can be several tokens. Hit the budget and the reply stops where it is; the limit is a stop, not a suggestion."
       },
       {
         "slot_key": "mcq.std.04",
@@ -353,7 +353,7 @@
           "Responses become shorter and less detailed."
         ],
         "answer": "Responses become more creative and varied.",
-        "solution": null
+        "solution": "Raising temperature makes the model pick the 2nd- or 3rd-most-likely token more often. Same prompt, different paths — that is the dragon story changing between runs."
       },
       {
         "slot_key": "mcq.std.05",
@@ -367,7 +367,7 @@
           "Reduces the length of the response"
         ],
         "answer": "Increases the range of vocabulary considered",
-        "solution": null
+        "solution": "Raising top_p widens the jar of tokens the model may choose from, so more possibilities become available and answers get more varied."
       },
       {
         "slot_key": "mcq.std.06",
@@ -381,7 +381,7 @@
           "The system prompt was too long."
         ],
         "answer": "max_tokens set too low — the response hit its budget.",
-        "solution": null
+        "solution": "A reply that stops mid-sentence hit its max_tokens budget — the model was cut off, not confused. Temperature and top_p change WHAT is written, never HOW MUCH."
       },
       {
         "slot_key": "mcq.std.07",
@@ -395,7 +395,7 @@
           "300"
         ],
         "answer": "50",
-        "solution": null
+        "solution": "A brief summary needs only a small budget; ~50 tokens is enough for a couple of sentences. Budget generously enough to finish the thought, but no more than the task needs — every token is paid for."
       },
       {
         "slot_key": "mcq.std.08",
@@ -409,7 +409,7 @@
           "Strictly focused on the most likely words"
         ],
         "answer": "Moderately varied and somewhat creative",
-        "solution": null
+        "solution": "0.5 sits in the middle of the Precision ↔ Creativity dial: more variety than 0.0's repeatable answers, more restraint than 1.0's surprises."
       },
       {
         "slot_key": "mcq.std.09",
@@ -423,7 +423,7 @@
           "The responses will be longer in length."
         ],
         "answer": "The responses will be more predictable and focused.",
-        "solution": null
+        "solution": "top_p 0.1 keeps only the most likely tokens in the jar, so the model's choices narrow and replies become predictable and focused compared with 0.9."
       }
     ],
     "teaching-an-ai-by-example": [
