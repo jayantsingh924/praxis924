@@ -37,6 +37,14 @@ solution. The solution is decided when the item is picked up.
   *Explicitly deferred by the owner:* "**Lekin abhi nahi.**" The current goal is to polish
   the existing learner page, not to grow it. Do not start this without a fresh instruction.
 
+- [ ] **D3 — Header actions and the chapter rail compete for attention.**
+  *Observation (owner, 2026-08-07):* the toolbar row (❤ · 🔖 · Lucy · Notes · Share ·
+  Fullscreen) and the right rail are two separate command surfaces on the same screen.
+  *Direction (NOT approved for build):* fold Lucy and the lesson actions into the right
+  rail's ecosystem, so there is one companion surface instead of two.
+  *Explicitly deferred by the owner:* "**Lekin abhi nahi.**" Depends on [[D2]] landing
+  first — the rail has to be a companion rail before actions can live in it.
+
 ## In progress
 
 _(none)_
@@ -51,17 +59,24 @@ _(none)_
   *Resolution:* flex `order` on the two existing children of the lesson layout — no
   component, styling, or DOM-order change. Kept DOM order nav-then-content so keyboard and
   screen-reader behaviour is unchanged.
-  *Commits:* `32bd9ea` (move), `974aca2` (spacing polish)
+  *Commits:* `32bd9ea` (move), `974aca2` (spacing), `28800f0` (visual polish)
   *Follow-up observation (same session):* the move alone was not production quality — the
   page split into two unrelated areas. Pre-existing cause, newly visible: the reading column
   grows (`lg:flex-1`) while its text is capped at the measure, so surplus width became dead
   space *between* the columns (40px gap at 1440 but 400px at 1920). Fixed by capping the
   column at the same `max-w-4xl` token its measure already uses and centring the pair with
   `lg:justify-center`. Gap is now a constant 40px at every width; reading width unchanged.
+  *Third pass (visual polish, owner observations):* rail aligned to the lesson title
+  (`lg:mt-32`, measured 208 vs 207); subtle bordered container using the page's own panel
+  tokens; 15rem → 17rem so chapter titles stop truncating; `.reading-scroll` makes the
+  reading column's scrollbar dimmer so it no longer reads as the rail's.
   *Deliberately NOT changed (flagged for the owner):* the mobile chapter drawer still slides
   in from the left, and the toggle still uses the `PanelLeft*` icons. Both are visible
   changes beyond "sidebar relocation" and were excluded by the frozen-page rule. Say the
   word and either is a one-line change.
+  *Open trade-off:* at 1280/1440 there is no free space, so the wider rail took its 32px
+  from the reading column (760 → 728). Unchanged at 1728+. A `2xl:` breakpoint would keep
+  both if the owner would rather protect the narrow-screen measure.
 
 ---
 
