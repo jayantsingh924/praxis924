@@ -79,3 +79,23 @@ visuals (Phase F) · no mission/dashboard changes (Phase A frozen) · no calenda
 
 Acceptance: owner's 5-second confidence test on production, with the added check
 from G1 — the page should make the learner *want* Week 2.
+
+## Owner review — ALL APPROVED (2026-08-06)
+
+- **Q1 ✅** Strip compression. Page priority: Mission → Current Week (ACTION) →
+  Journey strip (CONTEXT). "Context ko hero mat banao."
+- **Q2 ✅** Formula approved, wording humanized: `You're in <path>` +
+  `N learning paths remain before <goal>.` Progress + destination in two lines.
+- **Q3 ✅** Warm next week + "Unlocks after Week N". "Outcome invent mat karna —
+  jo metadata available hai wahi dikhana."
+- **Q4 ✅** Task-type icons only (📖 lesson · ⚔ checkpoint · 🎤 interview); ladder
+  icons arrive with real metadata later. "Fake icon kabhi mat banana."
+
+**New GOLDEN RULE (owner):** *"Every screen should answer one question, and every
+screen should highlight ONE next action."* However long the page, exactly one element
+should make the learner think "haan, mujhe yehi karna hai" — everything else recedes.
+(On this page mission item 1 and the current-lesson row intentionally carry the SAME
+act — one action, two entry points, zero contradiction.)
+
+**Implementation authorized** — slices C1 (inversion + orientation), C2
+(anticipation), C3 (icons + verify + ship).
