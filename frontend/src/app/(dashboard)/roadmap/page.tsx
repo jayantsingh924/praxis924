@@ -18,6 +18,7 @@ import {
 import { GuestWall } from "../../../components/guest-wall"
 import { MissionToday } from "../../../components/mission-today"
 import { LearningCalendar } from "../../../components/learning-calendar"
+import { YourPlan } from "../../../components/your-plan"
 
 const GOALS = [
   { id: "interview_prep", title: "Interview Prep", icon: Target },
@@ -294,6 +295,10 @@ export default function RoadmapPage() {
               one next action — is still the first thing the eye lands on below the
               context strip (golden rule). It remains an evidence viewer: facts only,
               no acts. */}
+          {/* ADR 0030 S4 — the middle horizon: Mission owns today, Your Plan owns the
+              next few days, the roadmap below owns the long-term map. One question each. */}
+          <YourPlan />
+
           <LearningCalendar />
 
           {/* Accordion */}

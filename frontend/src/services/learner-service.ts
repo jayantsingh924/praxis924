@@ -67,7 +67,34 @@ export interface LearnerState {
   generated_at: string
 }
 
+
+/** ADR 0030 — the 7-day PROJECTION (never a plan, never stored). Items carry semantic
+ *  reason_codes; Lucy translates them (JS-4/JS-7). Past dates never appear (JS-1). */
+export interface PlanItem {
+  kind: "review" | "lesson" | "checkpoint"
+  title: string
+  est_minutes: number
+  reason_codes: string[]
+  lesson_id: string
+  task_id: string
+}
+export interface PlanDay {
+  date: string
+  is_today: boolean
+  items: PlanItem[]
+}
+export interface LearnerPlan {
+  policy_version: string
+  generated_at: string
+  horizon_days: number
+  confidence: "warming_up" | "confident"
+  study_weekdays: number[]
+  days: PlanDay[]
+}
+
 export const learnerService = {
   getState: (): Promise<LearnerState> => apiClient.get("/learner/state").then((r) => r.data),
   getResume: (): Promise<ResumeState> => apiClient.get("/learner/resume").then((r) => r.data),
+  /** ADR 0030 S2: the next 7 days, derived on read. */
+  getPlan: (): Promise<LearnerPlan> => apiClient.get("/learner/schedule").then((r) => r.data),
 }
