@@ -733,3 +733,80 @@ class SyncRun(Base):
     started_at = Column(DateTime(timezone=True), nullable=True)
     finished_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+
+
+class LessonRevision(Base):
+    """An immutable snapshot of a WHOLE lesson's authored content — every section and
+    every exercise — taken immediately BEFORE anything overwrites it.
+
+    Why this table exists: regeneration used to `DELETE` a lesson's sections and
+    re-insert them (`generation_workflow._persist_sections_step`). One accidental
+    click on Regenerate replaced hours of hand-authored teaching with generic
+    output, and nothing could bring it back — it happened in production on
+    2026-08-06 and was only recoverable because that lesson also existed in the
+    canonical pool. A lesson that lives only in the DB had no such luck.
+
+    This is the SECTION-side twin of `ExerciseRevision`. Exercises were protected
+    first (ADR-0010: slot_key identity + upsert, so learner attempts survive
+    regeneration); sections never were. The asymmetry was the bug.
+
+    **Rows are immutable and append-only**, exactly like `ExerciseRevision` and
+    `ChatAuditLog`: no update path exists. Rewriting a revision would silently
+    rewrite the history an author restores from — the failure this table prevents.
+
+    **Whole-lesson, not per-section:** an author restores a *lesson* ("put back
+    what I had before that click"), never one section out of a set that was
+    generated together. Sections and exercises are captured in one row so a
+    restore returns a coherent lesson, not a mix of two generations.
+
+    `actor_id` is SET NULL: a revision outlives the admin account that triggered
+    it — losing the author must never lose the content's history.
+    """
+    __tablename__ = "lesson_revisions"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    lesson_id = Column(
+        UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    # Monotonic per lesson (1, 2, 3…) — what an author actually refers to ("restore
+    # v11"). Assigned by the service under the lesson's row lock, never by the client.
+    revision_number = Column(Integer, nullable=False)
+
+    # WHY this snapshot was taken: "regenerate", "fill_gaps", "revise_section",
+    # "manual_edit", "restore", "sync_pull". A free string, not an enum: new AI
+    # actions must be able to snapshot without a migration, and an unknown reason
+    # is still far better than an unrecorded overwrite.
+    reason = Column(String(40), nullable=False)
+    note = Column(Text, nullable=True)              # human label, e.g. "restored from v9"
+
+    actor_id = Column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True,
+    )
+
+    # The lesson's own state at snapshot time — restoring content into a lesson
+    # that has since been unpublished should not silently republish it, so the
+    # status is recorded but applied only when the author asks for it.
+    lesson_status = Column(String(20), nullable=True)
+    generation_status = Column(String(20), nullable=True)
+
+    # The payload. Sections: [{section_type, content, score, rounds, order_index}].
+    # Exercises: [{slot_key, exercise_type, question, options, answer, solution,
+    # objective, order_index}] — keyed by slot_key so a restore UPSERTS exercises
+    # (preserving row ids and therefore learner attempts) instead of re-creating them.
+    sections = Column(JSONColumn, nullable=False, default=list)
+    exercises = Column(JSONColumn, nullable=False, default=list)
+
+    # Cheap summary for the history list, so rendering it never deserializes payloads.
+    section_count = Column(Integer, nullable=False, default=0)
+    exercise_count = Column(Integer, nullable=False, default=0)
+    content_chars = Column(Integer, nullable=False, default=0)
+
+    created_at = Column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+        server_default=func.now(), index=True,
+    )
+
+    __table_args__ = (
+        UniqueConstraint("lesson_id", "revision_number", name="uq_lesson_revision_number"),
+    )

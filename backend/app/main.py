@@ -36,6 +36,7 @@ from app.models.user import User
 from app.models.chat import ChatSession, ChatMessage
 from app.models.content import (
     Technology, Domain, Framework, ContentItem, LessonSection, Exercise, ExerciseRevision,
+    LessonRevision,
     DataSource, ContentChunk,
     GenerationRun, LessonReviewRun, TaxonomyEntry,
     CurriculumPlanRun, SyncRun,  # noqa: F401 - create_all needs these

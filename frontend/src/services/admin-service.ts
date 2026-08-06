@@ -4,6 +4,26 @@
  */
 import { apiClient } from "./api-client"
 
+/** One entry in a lesson's version history: what the lesson looked like immediately
+ * BEFORE an AI action overwrote it. The list carries counts only — a payload is fetched
+ * per revision, so opening History never ships four sections per row. */
+export interface LessonRevision {
+  id: string
+  revision_number: number
+  reason: string
+  note?: string | null
+  lesson_status?: string | null
+  section_count: number
+  exercise_count: number
+  content_chars: number
+  created_at?: string | null
+}
+
+export interface LessonRevisionDetail extends LessonRevision {
+  sections: { section_type: string; content?: string | null; score?: number | null; order_index?: number }[]
+  exercises: { slot_key?: string | null; question?: string | null }[]
+}
+
 export interface Technology {
   id: string
   name: string
@@ -503,6 +523,17 @@ export const adminService = {
     apiClient.get("/admin/sync/history", { params: { limit } }).then((r) => r.data),
 
   // ---------------- Technologies ----------------
+  // ── Lesson version history (undo for AI actions) ────────────────────────
+  listLessonRevisions: (contentId: string): Promise<LessonRevision[]> =>
+    apiClient.get(`/admin/content/${contentId}/revisions`).then((r) => r.data),
+
+  getLessonRevision: (contentId: string, revisionId: string): Promise<LessonRevisionDetail> =>
+    apiClient.get(`/admin/content/${contentId}/revisions/${revisionId}`).then((r) => r.data),
+
+  /** Restore is itself snapshotted server-side, so this is reversible. */
+  restoreLessonRevision: (contentId: string, revisionId: string): Promise<void> =>
+    apiClient.post(`/admin/content/${contentId}/revisions/${revisionId}/restore`).then(() => undefined),
+
   listTechnologies: (): Promise<Technology[]> =>
     apiClient.get("/admin/technologies").then((r) => r.data),
   getTechnology: (id: string): Promise<Technology> =>

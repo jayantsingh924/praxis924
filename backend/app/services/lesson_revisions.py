@@ -1,0 +1,198 @@
+# Praxis924 — lesson revision snapshots: nothing overwrites a lesson unrecorded.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+#
+# Every path that rewrites a lesson's authored content calls `snapshot_lesson()` FIRST.
+# That is the whole contract: an AI action may replace a lesson, but it may never make the
+# previous version unrecoverable. Restoring is itself snapshotted, so an unwanted restore
+# is undoable too — there is no operation in this module that loses content.
+#
+# Companion to `exercise_revisions` (per-exercise, for learner attempts). This one is
+# per-LESSON, for authors.
+
+from __future__ import annotations
+
+import logging
+from typing import Optional
+from uuid import UUID
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.models.content import (
+    ContentItem, Exercise, ExerciseType, LessonRevision, LessonSection, SectionType,
+)
+
+logger = logging.getLogger("Praxis924.LessonRevisions")
+
+# Reasons in use today. Not an enum on purpose (see the model): a new AI action must be
+# able to snapshot without a migration.
+REASON_REGENERATE = "regenerate"
+REASON_FILL_GAPS = "fill_gaps"
+REASON_REVISE = "revise_section"
+REASON_MANUAL = "manual_edit"
+REASON_RESTORE = "restore"
+REASON_SYNC_PULL = "sync_pull"
+
+
+def _serialize(lesson: ContentItem) -> tuple[list, list, int]:
+    sections = [
+        {
+            "section_type": s.section_type.value if hasattr(s.section_type, "value") else str(s.section_type),
+            "content": s.content,
+            "score": s.score,
+            "rounds": s.rounds,
+            "order_index": s.order_index,
+        }
+        for s in sorted(lesson.sections, key=lambda x: x.order_index)
+    ]
+    exercises = [
+        {
+            "slot_key": e.slot_key,
+            "exercise_type": e.exercise_type.value if hasattr(e.exercise_type, "value") else str(e.exercise_type),
+            "question": e.question,
+            "options": e.options,
+            "answer": e.answer,
+            "solution": e.solution,
+            "objective": e.objective,
+            "order_index": e.order_index,
+        }
+        for e in sorted(lesson.exercises, key=lambda x: x.order_index)
+    ]
+    chars = sum(len(s["content"] or "") for s in sections)
+    return sections, exercises, chars
+
+
+def snapshot_lesson(
+    db: Session, lesson_id: UUID | str, *, reason: str,
+    actor_id: Optional[UUID] = None, note: Optional[str] = None,
+) -> Optional[LessonRevision]:
+    """Record the lesson's CURRENT content, then return the new revision.
+
+    Call this immediately before overwriting anything. Never raises into the caller's
+    critical path: a snapshot failure must not abort a generation the author asked for —
+    it is logged loudly instead. (An empty lesson is skipped; there is nothing to lose.)
+    """
+    try:
+        lid = UUID(str(lesson_id))
+        lesson = db.query(ContentItem).filter(ContentItem.id == lid).first()
+        if lesson is None:
+            return None
+        sections, exercises, chars = _serialize(lesson)
+        if not sections and not exercises:
+            return None  # nothing authored yet — the first generation is not an overwrite
+
+        # Next number under the lesson's own row; the unique constraint is the real guard
+        # against two concurrent snapshots claiming the same number.
+        current_max = (
+            db.query(func.max(LessonRevision.revision_number))
+            .filter(LessonRevision.lesson_id == lid)
+            .scalar()
+        ) or 0
+        rev = LessonRevision(
+            lesson_id=lid,
+            revision_number=current_max + 1,
+            reason=reason,
+            note=note,
+            actor_id=actor_id,
+            lesson_status=getattr(lesson.status, "value", None) or (str(lesson.status) if lesson.status else None),
+            generation_status=getattr(lesson.generation_status, "value", None)
+            or (str(lesson.generation_status) if lesson.generation_status else None),
+            sections=sections,
+            exercises=exercises,
+            section_count=len(sections),
+            exercise_count=len(exercises),
+            content_chars=chars,
+        )
+        db.add(rev)
+        db.flush()
+        return rev
+    except Exception:  # noqa: BLE001 — never block the author's action on history
+        logger.exception("Lesson snapshot failed for %s (reason=%s)", lesson_id, reason)
+        db.rollback()
+        return None
+
+
+def list_revisions(db: Session, lesson_id: UUID | str, limit: int = 50) -> list[LessonRevision]:
+    """Newest first. Payloads are included by the schema only on the detail read —
+    the list is rendered from the cheap counts."""
+    return (
+        db.query(LessonRevision)
+        .filter(LessonRevision.lesson_id == UUID(str(lesson_id)))
+        .order_by(LessonRevision.revision_number.desc())
+        .limit(limit)
+        .all()
+    )
+
+
+def restore_revision(
+    db: Session, lesson_id: UUID | str, revision_id: UUID | str, *,
+    actor_id: Optional[UUID] = None, restore_status: bool = False,
+) -> dict:
+    """Put a revision's content back, after snapshotting what is there now.
+
+    Exercises are UPSERTED by slot_key — the same rule that keeps learner attempts
+    attached across regeneration (ADR-0010). Sections have no learner-facing identity,
+    so they are replaced wholesale; the outgoing set is already in the snapshot taken
+    one line earlier.
+    """
+    lid = UUID(str(lesson_id))
+    rev = (
+        db.query(LessonRevision)
+        .filter(LessonRevision.id == UUID(str(revision_id)), LessonRevision.lesson_id == lid)
+        .first()
+    )
+    if rev is None:
+        raise ValueError("revision not found for this lesson")
+
+    lesson = db.query(ContentItem).filter(ContentItem.id == lid).first()
+    if lesson is None:
+        raise ValueError("lesson not found")
+
+    # The restore is itself undoable.
+    snapshot_lesson(
+        db, lid, reason=REASON_RESTORE, actor_id=actor_id,
+        note=f"before restoring v{rev.revision_number}",
+    )
+
+    db.query(LessonSection).filter(LessonSection.lesson_id == lid).delete()
+    for s in rev.sections or []:
+        db.add(LessonSection(
+            lesson_id=lid,
+            section_type=SectionType(s["section_type"]),
+            content=s.get("content"),
+            score=s.get("score"),
+            rounds=s.get("rounds") or 0,
+            order_index=s.get("order_index") or 0,
+        ))
+
+    by_slot = {e.slot_key: e for e in lesson.exercises if e.slot_key}
+    restored_ex = 0
+    for e in rev.exercises or []:
+        slot = e.get("slot_key")
+        row = by_slot.get(slot) if slot else None
+        if row is None:
+            row = Exercise(
+                lesson_id=lid,
+                slot_key=slot,
+                exercise_type=ExerciseType(e["exercise_type"]),
+            )
+            db.add(row)
+        row.question = e.get("question")
+        row.options = e.get("options")
+        row.answer = e.get("answer")
+        row.solution = e.get("solution")
+        row.objective = e.get("objective")
+        row.order_index = e.get("order_index") or 0
+        restored_ex += 1
+
+    if restore_status and rev.lesson_status:
+        from app.models.content import ContentStatus
+        lesson.status = ContentStatus(rev.lesson_status)
+
+    db.commit()
+    return {
+        "restored_revision": rev.revision_number,
+        "sections": len(rev.sections or []),
+        "exercises": restored_ex,
+        "status_restored": bool(restore_status and rev.lesson_status),
+    }

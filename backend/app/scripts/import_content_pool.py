@@ -127,6 +127,12 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
             db.flush()
 
             # 5. Sections (by lesson + section_type)
+            # A pull overwrites whatever the DB had — including edits made in the admin
+            # console. Snapshot first so a sync is as undoable as a regenerate is.
+            # (New lessons have nothing to lose; snapshot_lesson skips empty ones.)
+            if not is_new:
+                from app.services.lesson_revisions import REASON_SYNC_PULL, snapshot_lesson
+                snapshot_lesson(db, item.id, reason=REASON_SYNC_PULL)
             for s in _secs_for(p["slug"], lesson["slug"]):
                 st = SectionType(s["section_type"])
                 sec = db.query(LessonSection).filter(

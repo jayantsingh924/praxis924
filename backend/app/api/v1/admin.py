@@ -1522,6 +1522,78 @@ def publish_content(content_id: UUID, db: Session = Depends(get_db), _: User = D
     return content_repository.update_content(db, item, {"status": ContentStatus.published})
 
 
+# ---------------------------- Lesson revisions ----------------------------
+# Version history for authored content. Every AI action snapshots the lesson before
+# overwriting it (services/lesson_revisions.py), so nothing an author wrote is ever
+# unrecoverable — the production incident of 2026-08-06 is what these exist for.
+@router.get("/content/{content_id}/revisions")
+def list_lesson_revisions(
+    content_id: UUID, limit: int = 50, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """History for the lesson, newest first. Payloads are omitted — the list renders
+    from the stored counts, so opening History never ships four sections per row."""
+    from app.services.lesson_revisions import list_revisions
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    rows = list_revisions(db, content_id, limit=min(max(limit, 1), 200))
+    return [
+        {
+            "id": str(r.id),
+            "revision_number": r.revision_number,
+            "reason": r.reason,
+            "note": r.note,
+            "lesson_status": r.lesson_status,
+            "section_count": r.section_count,
+            "exercise_count": r.exercise_count,
+            "content_chars": r.content_chars,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+        }
+        for r in rows
+    ]
+
+
+@router.get("/content/{content_id}/revisions/{revision_id}")
+def get_lesson_revision(
+    content_id: UUID, revision_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """One revision WITH its payload — for Preview and for the Compare view."""
+    from app.models.content import LessonRevision
+    rev = (
+        db.query(LessonRevision)
+        .filter(LessonRevision.id == revision_id, LessonRevision.lesson_id == content_id)
+        .first()
+    )
+    if not rev:
+        raise ResourceNotFoundError("Revision not found for this lesson")
+    return {
+        "id": str(rev.id), "revision_number": rev.revision_number, "reason": rev.reason,
+        "note": rev.note, "lesson_status": rev.lesson_status,
+        "created_at": rev.created_at.isoformat() if rev.created_at else None,
+        "sections": rev.sections, "exercises": rev.exercises,
+    }
+
+
+@router.post("/content/{content_id}/revisions/{revision_id}/restore", response_model=ContentOut)
+def restore_lesson_revision(
+    content_id: UUID, revision_id: UUID, restore_status: bool = False,
+    db: Session = Depends(get_db), admin: User = Depends(require_admin),
+):
+    """Put a revision's content back. The current content is snapshotted first, so an
+    unwanted restore is itself undoable. `restore_status=true` also restores the
+    published/draft state the lesson had then (off by default: restoring content into
+    an unpublished lesson must not silently republish it)."""
+    from app.services.lesson_revisions import restore_revision
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    try:
+        restore_revision(db, content_id, revision_id, actor_id=admin.id, restore_status=restore_status)
+    except ValueError as e:
+        raise ResourceNotFoundError(str(e))
+    return content_repository.get_content(db, content_id)
+
+
 @router.post("/content/{content_id}/fill-gaps", response_model=ContentOut, status_code=status.HTTP_202_ACCEPTED)
 def fill_gaps(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     """Token-frugal regenerate, run as a durable DBOS workflow: generate ONLY the

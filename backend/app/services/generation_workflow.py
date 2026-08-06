@@ -31,6 +31,9 @@ from app.services.content_generation import (
 from app.services.exercise_planner import exercise_planner
 from app.services.exercise_validators import is_clean_exercise_item, validate_exercise_item
 from app.services.exercise_revisions import get_or_create_revision
+from app.services.lesson_revisions import (
+    snapshot_lesson, REASON_REGENERATE, REASON_FILL_GAPS, REASON_REVISE,
+)
 from app.services.presentation_order import allocate_presentation_order
 from app.services.lesson_review import compute_review
 from app.repositories.review_repository import review_repository
@@ -304,10 +307,17 @@ def _review_exercises_step(slot_results: list, *, title: str, topic: str, source
 
 @DBOS.step()
 def _persist_sections_step(content_id: str, sections: list) -> None:
-    """Idempotent: replace any existing sections for this lesson."""
+    """Idempotent: replace any existing sections for this lesson.
+
+    The replace is DESTRUCTIVE, so it snapshots first. Before this, one accidental
+    Regenerate could erase hand-authored teaching with no way back (it happened in
+    production on 2026-08-06). The snapshot is what makes that click undoable —
+    never remove it, and never add another path that deletes sections without one.
+    """
     db = SessionLocal()
     try:
         lid = UUID(content_id)
+        snapshot_lesson(db, lid, reason=REASON_REGENERATE)
         db.query(LessonSection).filter(LessonSection.lesson_id == lid).delete()
         for s in sections:
             db.add(LessonSection(
@@ -739,6 +749,7 @@ def _persist_fill_section_step(
     db = SessionLocal()
     try:
         lid = UUID(content_id)
+        snapshot_lesson(db, lid, reason=REASON_FILL_GAPS)
         stype = SectionType(section_type)
         existing = (
             db.query(LessonSection)
@@ -921,6 +932,7 @@ def _persist_revised_section_step(section_id: str, content: str, score: int) -> 
     try:
         section = db.query(LessonSection).filter(LessonSection.id == UUID(section_id)).first()
         if section:
+            snapshot_lesson(db, section.lesson_id, reason=REASON_REVISE)
             section.content = content
             section.score = score
             db.add(section)

@@ -17,6 +17,7 @@ import { CitationsPanel } from "./_components/CitationsPanel"
 import { IssueReportsPanel } from "./_components/IssueReportsPanel"
 import { RunHistory } from "./_components/RunHistory"
 import { LessonHealth } from "./_components/LessonHealth"
+import { VersionHistory } from "./_components/VersionHistory"
 
 const sectionAnchor = (id: string) => `section-${id}`
 const EXERCISES_ANCHOR = "exercises"
@@ -210,6 +211,10 @@ export default function AdminLessonDetailPage() {
 
           {/* Learner-flagged content issues — actionable author work, stays with Verify. */}
           <IssueReportsPanel anchorId={ISSUE_REPORTS_ANCHOR} contentId={lesson.id} />
+
+          {/* Undo for every AI action. Sits with Verify because it is the same job:
+              keep the lesson good — findings fix it forward, history takes it back. */}
+          <VersionHistory contentId={lesson.id} onRestored={lessonState.reload} />
 
           {/* ===== PRACTICE — exercises + challenges. ===== */}
           {(lesson.exercises.length > 0 || lesson.sections.length > 0) && (
