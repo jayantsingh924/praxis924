@@ -13,7 +13,7 @@ import {
   // Loader2: the `mounted` hydration gate (PR #8). MessageSquare is gone with the
   // page-local "Ask Lucy" button — it lives in the app-wide launcher now.
   CheckCircle2, Lock, Play, ChevronDown, Circle, Loader2,
-  Clock, CalendarClock, ArrowRight, X, Target, Wrench, Repeat, Award, Swords, Map, RefreshCw,
+  Clock, CalendarClock, ArrowRight, X, Target, Wrench, Repeat, Award, Swords, Map, RefreshCw, BookOpen, Mic,
 } from "lucide-react"
 import { GuestWall } from "../../../components/guest-wall"
 import { MissionToday } from "../../../components/mission-today"
@@ -167,8 +167,8 @@ export default function RoadmapPage() {
   const pathIdx = lstate?.unlocks && cur?.path
     ? lstate.unlocks.findIndex((u) => u.name === cur.path!.name)
     : -1
-  const nextPathName =
-    pathIdx >= 0 && lstate!.unlocks[pathIdx + 1] ? lstate!.unlocks[pathIdx + 1].name : null
+  // C-2 orientation: destination is the learner's own chosen goal — a recorded fact.
+  const goalTitle = GOALS.find((g) => g.id === user?.goal)?.title ?? null
 
   // Target completion date from the chosen timeline
   const targetDate = user?.target_timeline_weeks
@@ -245,72 +245,56 @@ export default function RoadmapPage() {
         </div>
       ) : (
         <>
-          {/* Position card (Phase B, owner rulings Q1/Q3). One question per section:
-              this section answers "main abhi kahan hoon?" — so it LOCATES, it never
-              re-issues the act. The Continue CTA is gone (Q1): the act's one home on
-              this page is mission item 1; "up next" survives as a located FACT.
-              Position is PRIMARY, the overall % is a quiet secondary line (Q3). */}
-          <section className="animate-fade">
-            <div className="p-6 rounded-2xl overflow-hidden relative border border-[#3a4a40]/10 bg-[#18221d]/40">
-              <div className="absolute -right-10 -top-10 w-40 h-40 bg-primary/10 rounded-full blur-3xl" />
-              <div className="relative z-10 w-full">
-                {cur ? (
-                  <>
-                    {/* Where: the canonical ancestry, rendered as the headline. */}
-                    <p className="text-xs text-on-surface-variant truncate">
-                      {[cur.technology?.name, cur.domain?.name].filter(Boolean).join(" ▸ ")}
-                    </p>
-                    <div className="flex items-baseline gap-3 flex-wrap mt-1">
-                      <h3 className="text-on-surface text-xl font-bold truncate">{cur.path?.name ?? "Your path"}</h3>
-                      {pathIdx >= 0 && lstate && (
-                        <span className="text-sm text-primary font-semibold shrink-0">
-                          Path {pathIdx + 1} of {lstate.unlocks.length}
-                        </span>
-                      )}
-                    </div>
-                    {pathProgress && (
-                      <div className="mt-3 max-w-md">
-                        <p className="text-sm text-on-surface-variant mb-1.5">
-                          Lesson {Math.min(pathProgress.completed + 1, pathProgress.total)} of {pathProgress.total} in this path
-                        </p>
-                        <div className="w-full bg-surface-container-highest rounded-full h-2">
-                          <div className="bg-gradient-to-r from-[#10e0a0] to-[#5eead4] h-2 rounded-full shadow-[0_0_12px_rgba(16,224,160,0.4)] transition-all duration-500" style={{ width: `${pathProgress.pct}%` }} />
-                        </div>
-                      </div>
-                    )}
-                    {/* Located facts, no CTA (Q1): what today points at, what follows. */}
-                    <div className="mt-3 space-y-0.5">
-                      {resume && cur.lesson && (
-                        <p className="text-xs text-on-surface-variant">
-                          {JOURNEY_ACTS[resume.next_action.act]?.kicker}: <span className="text-on-surface">{cur.lesson.name}</span>
-                        </p>
-                      )}
-                      {nextPathName && (
-                        <p className="text-xs text-on-surface-variant">
-                          After this path: <span className="text-on-surface">{nextPathName}</span>
-                        </p>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <h3 className="text-on-surface text-lg font-bold">Your journey starts with the first lesson.</h3>
-                )}
-                {/* Quiet secondary line (Q3): the % stays, it just stops shouting. */}
-                <p className="text-xs text-on-surface-variant/80 mt-4 flex items-center gap-3 flex-wrap">
-                  <span>Overall progress {progressPercent}% · {completedTasks} of {totalTasks} tasks</span>
-                  {targetDate && (
-                    <span className="inline-flex items-center gap-1"><CalendarClock className="w-3 h-3" /> Target {targetDate}</span>
+          {/* Context STRIP (Phase C C-1/C-2, owner rulings). Page priority: Mission →
+              current week (ACTION) → this strip (CONTEXT) — "context ko hero mat
+              banao". Orientation first (You're in X · N paths remain before <goal>),
+              then position + thin bar, then the quiet % line. Every word a recorded
+              fact; the act renders NOWHERE here (one next action per screen). */}
+          <section className="animate-fade px-1">
+            {cur ? (
+              <>
+                <div className="flex items-baseline gap-3 flex-wrap">
+                  <h3 className="text-on-surface text-base font-semibold truncate">
+                    You&apos;re in {cur.path?.name ?? "your path"}
+                  </h3>
+                  {pathIdx >= 0 && lstate && (
+                    <span className="text-xs text-on-surface-variant shrink-0">
+                      Path {pathIdx + 1} of {lstate.unlocks.length}
+                      {pathProgress && ` · Lesson ${Math.min(pathProgress.completed + 1, pathProgress.total)} of ${pathProgress.total}`}
+                    </span>
                   )}
-                </p>
-              </div>
-            </div>
+                </div>
+                {pathIdx >= 0 && lstate && goalTitle && lstate.unlocks.length - (pathIdx + 1) > 0 && (
+                  <p className="text-sm text-on-surface-variant mt-0.5">
+                    {lstate.unlocks.length - (pathIdx + 1)} learning path{lstate.unlocks.length - (pathIdx + 1) === 1 ? "" : "s"} remain before {goalTitle}.
+                  </p>
+                )}
+                {pathProgress && (
+                  <div className="w-full max-w-xs bg-surface-container-highest rounded-full h-1.5 mt-2">
+                    <div className="bg-gradient-to-r from-[#10e0a0] to-[#5eead4] h-1.5 rounded-full transition-all duration-500" style={{ width: `${pathProgress.pct}%` }} />
+                  </div>
+                )}
+              </>
+            ) : (
+              <h3 className="text-on-surface text-base font-semibold">Your journey starts with the first lesson.</h3>
+            )}
+            <p className="text-xs text-on-surface-variant/70 mt-2 flex items-center gap-3 flex-wrap">
+              <span>{[cur?.technology?.name, cur?.domain?.name].filter(Boolean).join(" ▸ ")}{cur ? " · " : ""}Overall progress {progressPercent}% · {completedTasks} of {totalTasks} tasks</span>
+              {targetDate && (
+                <span className="inline-flex items-center gap-1"><CalendarClock className="w-3 h-3" /> Target {targetDate}</span>
+              )}
+            </p>
           </section>
 
           {/* Accordion */}
           <div className="space-y-6">
-            {weeks.map((week) => {
+            {weeks.map((week, wIdx) => {
               const isOpen = openWeeks[week.id]
               const isLocked = week.status === "locked"
+              // C-2 anticipation: the FIRST locked week is "up next" — warmer, front
+              // row. Every locked week names its unlock condition (an order fact).
+              const firstLockedIdx = weeks.findIndex((w) => w.status === "locked")
+              const isNextLocked = isLocked && wIdx === firstLockedIdx
               const done = week.tasks.filter((t) => t.status === "completed").length
               const pct = week.tasks.length ? Math.round((done / week.tasks.length) * 100) : 0
               const eta = fmtMins(week.tasks.reduce((s, t) => s + MINS(t), 0))
@@ -321,15 +305,18 @@ export default function RoadmapPage() {
                       list faster (p-4/gap-4/w-10 vs the old p-6/gap-6/w-12). */}
                   <button
                     className={`w-full flex items-center justify-between p-4 rounded-2xl relative z-10 transition-all border bg-[#18221d] ${
-                      week.status === "active" ? "border-primary/50 bg-primary/5" : "border-[#3a4a40]/20"
-                    } ${isLocked ? "opacity-50 cursor-not-allowed grayscale" : "hover:border-primary/40"}`}
+                      week.status === "active"
+                        ? "border-primary/50 bg-primary/5 shadow-[0_0_24px_rgba(16,224,160,0.10)]"
+                        : isNextLocked ? "border-primary/20" : "border-[#3a4a40]/20"
+                    } ${isLocked ? "cursor-not-allowed opacity-80" : "hover:border-primary/40"}`}
                     onClick={() => !isLocked && toggleWeek(week.id)}
                   >
                     <div className="flex items-center gap-4">
                       <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                         week.status === "completed" ? "bg-primary/20 border border-primary/40 text-primary"
                           : week.status === "active" ? "bg-primary text-[#04261b] shadow-[0_0_20px_rgba(16,224,160,0.4)]"
-                          : "bg-slate-800 text-slate-400"
+                          : isNextLocked ? "bg-slate-800 text-primary/60"
+                          : "bg-slate-800 text-slate-500"
                       }`}>
                         {week.status === "completed" ? <CheckCircle2 className="w-5 h-5" />
                           : week.status === "active" ? <Play className="w-4 h-4 fill-current" />
@@ -346,11 +333,18 @@ export default function RoadmapPage() {
                         </span>
                         {/* Subtitle + eta share one line — two fewer stacked rows. */}
                         <div className="flex items-baseline gap-3 min-w-0">
-                          <h4 className="text-base font-bold text-white truncate">{week.subtitle}</h4>
+                          <h4 className={`text-base font-bold truncate ${isLocked && !isNextLocked ? "text-on-surface-variant" : "text-white"}`}>{week.subtitle}</h4>
                           <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant shrink-0">
                             <Clock className="w-3 h-3" /> {eta}
                           </span>
                         </div>
+                        {/* Anticipation, not absence (C-2): the future names its
+                            unlock condition — an order fact, nothing invented. */}
+                        {isLocked && (
+                          <p className={`text-xs mt-0.5 ${isNextLocked ? "text-primary/70" : "text-on-surface-variant/70"}`}>
+                            {isNextLocked ? "Up next after this week" : `Unlocks after Week ${wIdx}`}
+                          </p>
+                        )}
                       </div>
                     </div>
                     {!isLocked && (
@@ -401,6 +395,15 @@ export default function RoadmapPage() {
                                   : <Circle className="w-5 h-5 text-slate-600 hover:text-primary transition-colors" />}
                               </button>
                               <div className="text-left min-w-0 flex items-center gap-2">
+                                {/* C-4: the KIND of work, visible without opening
+                                    anything — from task facts only (Q4: no fake
+                                    icons; ladder-state icons arrive with their
+                                    metadata). Checkpoint's chip already says it. */}
+                                {!isCheckpoint && (task.lesson_id
+                                  ? <BookOpen className="w-3.5 h-3.5 text-on-surface-variant/60 shrink-0" />
+                                  : task.action === "mock_interview"
+                                    ? <Mic className="w-3.5 h-3.5 text-on-surface-variant/60 shrink-0" />
+                                    : null)}
                                 <h5 className={`truncate ${isCurrent ? "text-on-surface font-semibold" : isDone ? "text-on-surface-variant font-medium" : "text-on-surface-variant font-medium"}`}>
                                   {task.title}
                                 </h5>
