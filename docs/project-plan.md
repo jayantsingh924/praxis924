@@ -828,7 +828,9 @@ existing surfaces only (D6 — UI freeze holds).
   SHIPPED 2026-08-06 (`8604204`)**: hierarchy inversion (context strip, active week =
   hero), locked-week anticipation ("Unlocks after Week N" + warm next week), task-type
   icons; one-next-action golden rule recorded. CI green, deployed, prod bundle-verified.
-  Awaiting owner 5-second test (G1 check: page should make the learner WANT Week 2).
+  Phase C ACCEPTED & FROZEN (9.6; 5-second + G1
+  both PASS; 3 metadata-gated observations recorded). **Phase D (Learning Calendar) brief
+  delivered — awaiting owner rulings Q1-Q4 (placement / markers / navigation / mobile).**
   ([ADR 0025](decisions/0025-mission-composer-phase-e-planner.md), contract in
   [`plans/mission-composer-contract.md`](plans/mission-composer-contract.md), D1–D10 all owner-✓).
   Deterministic day-pinned planner over the engine (`GET /mentor/mission`) + dashboard Today's
