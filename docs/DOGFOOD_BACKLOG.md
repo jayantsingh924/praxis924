@@ -29,6 +29,16 @@ solution. The solution is decided when the item is picked up.
 
 ## Open
 
+- [ ] **D4 — The lesson header has awkward vertical rhythm; the top of the page feels empty.**
+  ⭐ **NEXT TASK** (owner, 2026-08-07). *"The next dogfooding task is no longer the rail. It is
+  the lesson content/header spacing and reading rhythm."*
+  *Observation:* the stack before the article starts —
+  `progress line → Back → toolbar → badges → TITLE` — reads as five separate bands, and the
+  spacing between them is uneven. The page's top portion feels empty as a result.
+  *Constraint:* this is the same dogfooding mode — spacing and rhythm only, no redesign of
+  the toolbar, no removing controls, no new components. Measure before and after.
+  *Explicitly NOT part of this:* the chapter rail. [[D1]] is closed.
+
 - [ ] **D2 — The right rail should become a learning companion rail, not just chapters.**
   *Observation (owner, 2026-08-07):* with chapters on the right, the left side of a wide
   screen now feels empty. A rail holding only a chapter list does not justify that space.
@@ -74,9 +84,16 @@ _(none)_
   in from the left, and the toggle still uses the `PanelLeft*` icons. Both are visible
   changes beyond "sidebar relocation" and were excluded by the frozen-page rule. Say the
   word and either is a one-line change.
-  *Open trade-off:* at 1280/1440 there is no free space, so the wider rail took its 32px
-  from the reading column (760 → 728). Unchanged at 1728+. A `2xl:` breakpoint would keep
-  both if the owner would rather protect the narrow-screen measure.
+  *Trade-off — RULED, closed:* at 1280/1440 the wider rail took 32px from the reading column
+  (760 → 728). Owner ruled 2026-08-07: **272px is locked.** "Readability practically affect
+  nahi ho raha hai, lekin chapter names bahut better dikh rahe hain." Do not re-open this
+  with a `2xl:` breakpoint.
+  *Rail height — RULED:* the panel looks tall and empty at the bottom. **Leave it.** That
+  space is deliberate: it is where [[D2]]'s companion rail (progress, notes, resources,
+  lesson files, related lessons) will live. Filling or shrinking it now would have to be
+  undone.
+  **Status: APPROVED by the owner 2026-08-07 — the chapter rail is COMPLETE. No further
+  polish.** Any new rail work needs a new item, not another pass on D1.
 
 ---
 
