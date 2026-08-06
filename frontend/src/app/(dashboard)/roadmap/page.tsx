@@ -18,6 +18,7 @@ import {
 import { GuestWall } from "../../../components/guest-wall"
 import { MissionToday } from "../../../components/mission-today"
 import { YourPlan } from "../../../components/your-plan"
+import { LearningCalendar } from "../../../components/learning-calendar"
 
 const GOALS = [
   { id: "interview_prep", title: "Interview Prep", icon: Target },
@@ -199,35 +200,12 @@ export default function RoadmapPage() {
   }
 
   return (
-    <div className="space-y-6 relative pb-20">
+    <div className="space-y-4 relative pb-20">
       {/* LJX Phase A — Mode 1 (Today) is the page's default landing: the mission sits
           ABOVE the journey (owner charter: "opening the roadmap lands on Today's
           Work; the full journey sits beneath it"). One planner, two renderers — the
           dashboard shows one quiet line; this is the expanded render. */}
       <MissionToday />
-
-      {/* Action Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-        <h3 className="font-title-md text-[#eaf2ed] font-semibold text-lg">Your Journey</h3>
-        <div className="flex items-center gap-2">
-          <button
-            className="inline-flex items-center gap-2 border border-primary/40 text-primary px-4 py-2 rounded-lg font-body-base text-sm font-bold hover:bg-primary/10 transition-colors active:scale-95 disabled:opacity-50"
-            onClick={regenerate}
-            disabled={loading || regenerating || saving}
-            aria-busy={regenerating}
-          >
-            <RefreshCw className={`w-4 h-4 ${regenerating ? "animate-spin" : ""}`} />
-            {regenerating ? "Regenerating…" : "Regenerate"}
-          </button>
-          <button
-            className="bg-primary text-[#04261b] px-4 py-2 rounded-lg font-body-base text-sm font-bold hover:opacity-90 transition-opacity active:scale-95 shadow-[0_0_20px_rgba(16,224,160,0.2)] disabled:opacity-50"
-            onClick={openCustomize}
-            disabled={loading || regenerating}
-          >
-            Customize Path
-          </button>
-        </div>
-      </div>
 
       {error && (
         <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-400 text-center">{error}</div>
@@ -246,60 +224,10 @@ export default function RoadmapPage() {
         </div>
       ) : (
         <>
-          {/* Context STRIP (Phase C C-1/C-2, owner rulings). Page priority: Mission →
-              current week (ACTION) → this strip (CONTEXT) — "context ko hero mat
-              banao". Orientation first (You're in X · N paths remain before <goal>),
-              then position + thin bar, then the quiet % line. Every word a recorded
-              fact; the act renders NOWHERE here (one next action per screen). */}
-          <section className="animate-fade px-1">
-            {cur ? (
-              <>
-                <div className="flex items-baseline gap-3 flex-wrap">
-                  <h3 className="text-on-surface text-base font-semibold truncate">
-                    You&apos;re in {cur.path?.name ?? "your path"}
-                  </h3>
-                  {pathIdx >= 0 && lstate && (
-                    <span className="text-xs text-on-surface-variant shrink-0">
-                      Path {pathIdx + 1} of {lstate.unlocks.length}
-                      {pathProgress && ` · Lesson ${Math.min(pathProgress.completed + 1, pathProgress.total)} of ${pathProgress.total}`}
-                    </span>
-                  )}
-                </div>
-                {pathIdx >= 0 && lstate && goalTitle && lstate.unlocks.length - (pathIdx + 1) > 0 && (
-                  <p className="text-sm text-on-surface-variant mt-0.5">
-                    {lstate.unlocks.length - (pathIdx + 1)} learning path{lstate.unlocks.length - (pathIdx + 1) === 1 ? "" : "s"} remain before {goalTitle}.
-                  </p>
-                )}
-                {pathProgress && (
-                  <div className="w-full max-w-xs bg-surface-container-highest rounded-full h-1.5 mt-2">
-                    <div className="bg-gradient-to-r from-[#10e0a0] to-[#5eead4] h-1.5 rounded-full transition-all duration-500" style={{ width: `${pathProgress.pct}%` }} />
-                  </div>
-                )}
-              </>
-            ) : (
-              <h3 className="text-on-surface text-base font-semibold">Your journey starts with the first lesson.</h3>
-            )}
-            <p className="text-xs text-on-surface-variant/70 mt-2 flex items-center gap-3 flex-wrap">
-              <span>{[cur?.technology?.name, cur?.domain?.name].filter(Boolean).join(" ▸ ")}{cur ? " · " : ""}Overall progress {progressPercent}% · {completedTasks} of {totalTasks} tasks</span>
-              {targetDate && (
-                <span className="inline-flex items-center gap-1"><CalendarClock className="w-3 h-3" /> Target {targetDate}</span>
-              )}
-            </p>
-          </section>
-
-          {/* Phase D placement (owner ruling, 2026-08-06): "Your Rhythm" sits ABOVE
-              the week list, not after 30+ weeks where no learner would ever reach it.
-              Page order: Today's Mission · Your Journey · Your Rhythm (collapsed) ·
-              Expandable Roadmap. It stays COLLAPSED so the active week — this page's
-              one next action — is still the first thing the eye lands on below the
-              context strip (golden rule). It remains an evidence viewer: facts only,
-              no acts. */}
-          {/* ADR 0030 S4 — the middle horizon: Mission owns today, Your Plan owns the
-              next few days, the roadmap below owns the long-term map. One question each. */}
           <YourPlan />
 
           {/* Accordion */}
-          <div className="space-y-6">
+          <div className="space-y-3">
             {weeks.map((week, wIdx) => {
               const isOpen = openWeeks[week.id]
               const isLocked = week.status === "locked"
@@ -453,6 +381,81 @@ export default function RoadmapPage() {
             })}
           </div>
 
+          {/* Level 3 done. Everything below supports the page's one question rather
+              than answering it: where you stand, then the rhythm widget. Owner,
+              2026-08-06 — "jo is sawal ka answer nahi deta, wo secondary hona chahiye". */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+            <h3 className="font-title-md text-[#eaf2ed] font-semibold text-base">Your Journey</h3>
+            <div className="flex items-center gap-2">
+              <button
+                className="inline-flex items-center gap-2 border border-primary/40 text-primary px-4 py-2 rounded-lg font-body-base text-sm font-bold hover:bg-primary/10 transition-colors active:scale-95 disabled:opacity-50"
+                onClick={regenerate}
+                disabled={loading || regenerating || saving}
+                aria-busy={regenerating}
+              >
+                <RefreshCw className={`w-4 h-4 ${regenerating ? "animate-spin" : ""}`} />
+                {regenerating ? "Regenerating…" : "Regenerate"}
+              </button>
+              <button
+                className="bg-primary text-[#04261b] px-4 py-2 rounded-lg font-body-base text-sm font-bold hover:opacity-90 transition-opacity active:scale-95 shadow-[0_0_20px_rgba(16,224,160,0.2)] disabled:opacity-50"
+                onClick={openCustomize}
+                disabled={loading || regenerating}
+              >
+                Customize Path
+              </button>
+            </div>
+          </div>
+          {/* Context STRIP (Phase C C-1/C-2, owner rulings). Page priority: Mission →
+              current week (ACTION) → this strip (CONTEXT) — "context ko hero mat
+              banao". Orientation first (You're in X · N paths remain before <goal>),
+              then position + thin bar, then the quiet % line. Every word a recorded
+              fact; the act renders NOWHERE here (one next action per screen). */}
+          <section className="animate-fade px-1">
+            {cur ? (
+              <>
+                <div className="flex items-baseline gap-3 flex-wrap">
+                  <h3 className="text-on-surface text-base font-semibold truncate">
+                    You&apos;re in {cur.path?.name ?? "your path"}
+                  </h3>
+                  {pathIdx >= 0 && lstate && (
+                    <span className="text-xs text-on-surface-variant shrink-0">
+                      Path {pathIdx + 1} of {lstate.unlocks.length}
+                      {pathProgress && ` · Lesson ${Math.min(pathProgress.completed + 1, pathProgress.total)} of ${pathProgress.total}`}
+                    </span>
+                  )}
+                </div>
+                {pathIdx >= 0 && lstate && goalTitle && lstate.unlocks.length - (pathIdx + 1) > 0 && (
+                  <p className="text-sm text-on-surface-variant mt-0.5">
+                    {lstate.unlocks.length - (pathIdx + 1)} learning path{lstate.unlocks.length - (pathIdx + 1) === 1 ? "" : "s"} remain before {goalTitle}.
+                  </p>
+                )}
+                {pathProgress && (
+                  <div className="w-full max-w-xs bg-surface-container-highest rounded-full h-1.5 mt-2">
+                    <div className="bg-gradient-to-r from-[#10e0a0] to-[#5eead4] h-1.5 rounded-full transition-all duration-500" style={{ width: `${pathProgress.pct}%` }} />
+                  </div>
+                )}
+              </>
+            ) : (
+              <h3 className="text-on-surface text-base font-semibold">Your journey starts with the first lesson.</h3>
+            )}
+            <p className="text-xs text-on-surface-variant/70 mt-2 flex items-center gap-3 flex-wrap">
+              <span>{[cur?.technology?.name, cur?.domain?.name].filter(Boolean).join(" ▸ ")}{cur ? " · " : ""}Overall progress {progressPercent}% · {completedTasks} of {totalTasks} tasks</span>
+              {targetDate && (
+                <span className="inline-flex items-center gap-1"><CalendarClock className="w-3 h-3" /> Target {targetDate}</span>
+              )}
+            </p>
+          </section>
+
+          {/* Phase D placement (owner ruling, 2026-08-06): "Your Rhythm" sits ABOVE
+              the week list, not after 30+ weeks where no learner would ever reach it.
+              Page order: Today's Mission · Your Journey · Your Rhythm (collapsed) ·
+              Expandable Roadmap. It stays COLLAPSED so the active week — this page's
+              one next action — is still the first thing the eye lands on below the
+              context strip (golden rule). It remains an evidence viewer: facts only,
+              no acts. */}
+          {/* ADR 0030 S4 — the middle horizon: Mission owns today, Your Plan owns the
+              next few days, the roadmap below owns the long-term map. One question each. */}
+          <LearningCalendar />
         </>
       )}
 
