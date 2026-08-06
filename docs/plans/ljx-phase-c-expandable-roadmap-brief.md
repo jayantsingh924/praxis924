@@ -99,3 +99,21 @@ act — one action, two entry points, zero contradiction.)
 
 **Implementation authorized** — slices C1 (inversion + orientation), C2
 (anticipation), C3 (icons + verify + ship).
+
+## Phase C — ACCEPTED & FROZEN (owner verdict, 2026-08-06)
+
+Ratings: Phase A 9.5 · Phase B 9.3 · **Phase C 9.6**. 5-second test PASS; G1 ("do I
+want to continue?") PASS — "Up next after this week" called out as the best
+improvement ("future ko locked nahi, coming soon feel karwati hai"). Owner: "roadmap
+ab functional se product-quality zone me aa gaya hai." **Frozen — do not reopen for
+micro-polish.**
+
+**Three future observations (recorded only, none block Phase D):**
+1. "Unlocks after Week X" repeats mechanically down a long roadmap — replace with
+   metadata-driven unlock descriptions ("You'll start APIs") WHEN curriculum
+   metadata exists (Phase E territory; no fake content meanwhile).
+2. Current lesson could be slightly more dominant than the active week card — a
+   future visual polish pass.
+3. Long roadmaps need higher-level separators (Foundation / Intermediate /
+   Professional) — WHEN curriculum band metadata exists (LJX-R2 holds: no interim
+   band derivation).
