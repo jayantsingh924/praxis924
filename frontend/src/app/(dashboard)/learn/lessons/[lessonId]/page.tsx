@@ -414,9 +414,13 @@ export default function LessonViewerPage() {
         </button>
       )}
 
-      {/* Chapter rail: docs-style table of contents (desktop, collapsible) */}
+      {/* Chapter rail: docs-style table of contents (desktop, collapsible).
+          RIGHT-HAND rail (dogfooding, 2026-08-07). Moved with flex `order` rather than by
+          reordering the JSX, deliberately: DOM order stays nav-then-content, so tab order
+          and screen-reader order are byte-for-byte what they were. Reordering the markup
+          would have moved the rail visually AND changed keyboard behaviour. */}
       {!focusMode && showChapters && (
-        <aside className="hidden lg:block lg:w-60 lg:shrink-0 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
+        <aside className="hidden lg:block lg:order-2 lg:w-60 lg:shrink-0 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
           <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} frameworkId={lesson?.framework_id} />
         </aside>
       )}
@@ -448,7 +452,7 @@ export default function LessonViewerPage() {
           own internal horizontal scroll. min-w-0 lets the column shrink inside the flex row. */}
       <div
         ref={readRef}
-        className={focusMode ? "w-full min-w-0" : "w-full min-w-0 lg:flex-1 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto overflow-x-hidden"}
+        className={focusMode ? "w-full min-w-0" : "w-full min-w-0 lg:order-1 lg:flex-1 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto overflow-x-hidden"}
       >
         {/* Reading measure: fills the available width rather than capping to a
             fixed narrow measure — hugs the chapters rail when it's open (no
