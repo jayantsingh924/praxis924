@@ -829,8 +829,13 @@ existing surfaces only (D6 — UI freeze holds).
   hero), locked-week anticipation ("Unlocks after Week N" + warm next week), task-type
   icons; one-next-action golden rule recorded. CI green, deployed, prod bundle-verified.
   Phase C ACCEPTED & FROZEN (9.6; 5-second + G1
-  both PASS; 3 metadata-gated observations recorded). **Phase D (Learning Calendar) brief
-  delivered — awaiting owner rulings Q1-Q4 (placement / markers / navigation / mobile).**
+  both PASS; 3 metadata-gated observations recorded). **Phase D (Learning Calendar)
+  SHIPPED 2026-08-06 (`27f7e6a`)**: `GET /progress/calendar` (3 pinned tests: UTC-day
+  bucketing incl. naive datetimes, in-track review scoping, empty-day absence, month
+  validation) + the collapsed "Your Rhythm" grid below the roadmap — three canonical
+  markers (● ▲ ★) only, ‹ › month navigation, evidence-viewer day panel carrying facts
+  and NO acts (owner rule). CI green, deployed, prod-verified (endpoint 401-not-404,
+  renderer present in the served bundle). Awaiting owner look.
   ([ADR 0025](decisions/0025-mission-composer-phase-e-planner.md), contract in
   [`plans/mission-composer-contract.md`](plans/mission-composer-contract.md), D1–D10 all owner-✓).
   Deterministic day-pinned planner over the engine (`GET /mentor/mission`) + dashboard Today's
