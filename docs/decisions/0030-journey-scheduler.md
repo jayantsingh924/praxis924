@@ -1,6 +1,10 @@
 # ADR 0030 — Journey Schedule: a Mentor OS surface that adapts to observed behaviour
 
 **Status:** **ACCEPTED — formally signed off by the owner, 2026-08-06.**
+**Amendment 1 (2026-08-06):** naming lock-in — the observation is
+`learning_capacity_service` / `LearningCapacity`; the internal engine name is
+**Plan Projection**, not "Journey Scheduler". See *Amendment 1* below. Throughout the
+body of this ADR, read "Journey Scheduler" as **Plan Projection**.
 Sign-off note: *"Ye sirf ek feature ADR nahi raha, balki Learning Journey ka
 foundational architecture ban gaya hai"* — ranked by the owner alongside Journey
 Authority, Mentor OS and Mission Composer, as the layer that moves Praxis924 from an
@@ -39,7 +43,7 @@ from facts already in the database.
 
 ### D0 — Canonical consumer of Mentor OS pacing (owner lock-in)
 
-> **The Journey Scheduler is the canonical consumer of Mentor OS pacing decisions. All
+> **Plan Projection is the canonical consumer of Mentor OS pacing decisions. All
 > time-based learner experiences must consume this authority rather than deriving
 > independent schedules.**
 
@@ -210,11 +214,11 @@ becoming a source of truth.
 
 ### D6e — JS-6: the scheduler may change TIME, never CURRICULUM (owner addition)
 
-> **The Journey Scheduler may change time, but never curriculum.**
+> **Plan Projection may change time, but never curriculum.**
 
 - **Journey Authority** changes *where the learner is*.
 - **Mentor OS** changes *what is recommended*.
-- **Journey Scheduler** only projects those recommendations onto *time*.
+- **Plan Projection** only projects those recommendations onto *time*.
 
 Consequence, and it is testable: two learners on the same roadmap at the same position
 receive the **identical item sequence**, differing only in the dates and density that
@@ -274,8 +278,8 @@ a constraint or a countdown.
 ### D10 — Naming: "Your Plan" (owner lock-in)
 "Calendar" reads as Google Calendar — an appointment tool; "Upcoming Journey" is
 abstract. The learner-facing section is **"Your Plan"** — it speaks directly to the
-learner. *Journey Scheduler* stays the internal engine name — the same internal/external
-split as Mentor OS / Lucy (LJX-R5).
+learner. **Plan Projection** is the internal engine name (Amendment 1) — the same
+internal/external split as Mentor OS / Lucy (LJX-R5).
 
 ### D11 — Journey and Progress stay separate
 Journey = recommendations (forward). Progress = analytics (backward: mastery, history,
@@ -306,6 +310,30 @@ change to how today's Mission is derived · **no second brain** — the schedule
 intelligence · no invented practice/challenge on future dates · no mixing of Journey
 (forward) with Progress (backward).
 
+## Amendment 1 addenda (2026-08-06)
+
+**`policy_version` metadata updated** — `journey-scheduler-v1` → `plan-projection-v1`.
+Metadata identifier updated to reflect the renamed projection policy. **No behavioural
+change**: the projection itself, the API shape, the item fields and the algorithm
+constants are untouched (verified by diff — the rename commit is `R100`, byte-identical,
+and the follow-up diff touches no tuning constant). A version string that names a module
+which no longer exists would misreport which policy produced the output.
+
+**Rename provenance** — the rename originated inside another workstream and was later
+audited independently: `R100` on both files, the JS-6 regression test survived intact,
+no endpoint/payload/algorithm change beyond the metadata string above. It landed folded
+into an unrelated authoring commit; **history is deliberately not rewritten** (the risk
+of rewriting shared history far exceeds the value of a tidier log). Recorded here
+instead, which is what a bisecting developer will actually read.
+
+**JS-7 — Lucy translates reason codes, she never interprets them.** (Owner rule.)
+Given `CURRENT_LESSON` + `MATCHES_LEARNER_RHYTHM`, Lucy may say *"this continues your
+current lesson and fits the rhythm you've settled into."* She may **never** add
+*"you'll probably enjoy this"*, *"you're motivated today"* or *"you seem excited"* —
+those are observations Mentor OS never made, and a mentor who invents inner states is
+exactly the trust failure this architecture exists to prevent. A code with no phrasing
+falls silent; it is never improvised around.
+
 ## Owner lock-ins (2026-08-06) — all four tuning questions closed
 
 | # | Decision |
@@ -316,12 +344,43 @@ intelligence · no invented practice/challenge on future dates · no mixing of J
 | 4 | **Horizon = 7 days** (D8b) |
 | 5 | **JS-3 stability invariant** (D6b) + **canonical-consumer rule** (D0) |
 
+## Amendment 1 (2026-08-06) — naming lock-in, taken at the last cheap moment
+
+Two names were closed the day S1 shipped, on the owner's reasoning that *"ab har naya naam
+2–3 saal project me rahega"* — so lock them before the consumers exist.
+
+**It was very nearly too late.** The decision was taken while `observe()` had zero callers;
+S2 landed from a parallel session minutes later, so the rename ended up touching S2 as well
+(one import, one module, one test file — still cheap). Had it waited until S3 and S4, it
+would have reached Lucy's contract and the frontend too. The general rule this is evidence
+for: **a name is free to change only until something consumes it, and that window closes
+without warning.**
+
+| Was | Is | Why |
+|---|---|---|
+| `velocity_service` · `Velocity` | **`learning_capacity_service` · `LearningCapacity`** | The observation will grow past pace: fatigue, consistency, confidence and difficulty are the expected next signals (owner, 2026-08-06). "Velocity" would have forced either a later rename across every consumer, or a second module beside it — which is the split brain D1 forbids. Capacity is the umbrella the signals join. |
+| "Journey Scheduler" (internal) | **Plan Projection** (`plan_projection`) | *It does not build a schedule.* It projects Mentor OS's recommendation onto days. "Scheduler" names an authority this module must never hold, and D1 had to spend a paragraph denying what its own name implied. |
+
+**This resolves the D1/D10 contradiction.** D10 called *Journey Scheduler* the "internal
+engine name" while D1 states it is not an engine — an invitation for a future contributor
+to put intelligence there. `plan_projection` states the constraint in the name: a
+projection has nothing to compute. `journey_projection` was rejected to avoid reading as a
+sibling of [`journey_authority`](../../backend/app/services/journey_authority.py), which
+answers a different question (*which act next*, not *which day*).
+
+**External naming is untouched** — the learner-facing section stays **"Your Plan"** (D10),
+and that name is now *closer* to the internal one, not further from it.
+
 ## Implementation slices (owner-ordered)
 
-- **S1 — Mentor OS velocity** (backend): study rhythm, velocity and real effort as
-  first-class observations, with the 30-day weighted window and the confidence gate.
-  Pinned tests including the JS-3 stability invariant and the cold-start stance.
-- **S2 — `GET /learner/schedule`** (backend): the 7-day projection — position-anchored
+- **S1 — Mentor OS learning capacity** ✅ **SHIPPED 2026-08-06** (`c094afd`, renamed by
+  Amendment 1): study rhythm, pace and real effort as first-class observations, with the
+  30-day weighted window and the confidence gate. 7 pinned tests including the JS-3
+  stability invariant, the cold-start stance, and the no-lateness structural check.
+  Live at [`learning_capacity_service.py`](../../backend/app/services/learning_capacity_service.py).
+- **S2 — `GET /learner/schedule`** ✅ **SHIPPED 2026-08-06** (`033c031`, module renamed by
+  Amendment 1 to [`plan_projection.py`](../../backend/app/services/plan_projection.py)):
+  the 7-day projection — position-anchored
   items, due reviews, estimated effort, `reason_codes` per item (JS-4); past dates carry
   no recommendations (JS-1); the priority order of D6f; **and the mandatory JS-6
   regression test — two learners, same roadmap, different rhythms, identical sequence.**
@@ -334,7 +393,7 @@ intelligence · no invented practice/challenge on future dates · no mixing of J
 ## Governance after this ADR freezes (owner rule)
 
 No new feature is added to the Learning Journey directly. Every proposal must first be
-classified — is this a concern of **Roadmap · Mission · Journey Scheduler · Mentor OS ·
+classified — is this a concern of **Roadmap · Mission · Plan Projection · Mentor OS ·
 Lucy**? The answer names its owner, and the feature is built there. Making that
 classification mandatory is what stops the architecture from drifting later.
 
