@@ -26,6 +26,23 @@ REVERSED an earlier same-day "deploy first, review on the server" instruction �
 section is the current rule. Note that *any* push to `main` redeploys production (CD is
 gated on the branch, not on what changed), so a docs-only push is a production event too.
 
+### Shared checkouts are banned for production-bound work (owner, 2026-08-06)
+
+**One workstream ⇒ one worktree ⇒ one branch ⇒ its own CI.** Two sessions sharing a
+checkout on `main` produced a live incident: one session was holding its commits pending
+the owner's approval, the other pushed its own work, and **the held commits went with
+it** — a version the owner had explicitly rejected reached `origin/main`. *Holding your
+own push is not protection on a shared branch.*
+
+The same day, the same cause produced a second defect: a rename was committed for the
+files while its import fixes sat uncommitted in the shared tree, so `origin/main` had
+tests importing modules that no longer existed. Local runs passed (they saw the
+uncommitted fixes); CI went red — and because Deploy is `workflow_run`-gated on CI, that
+red build is the only reason the rejected version never deployed.
+
+Before every commit on any shared tree: `git status -sb` **and** `git log --oneline -1`.
+HEAD is not where you left it.
+
 ## Why this exists
 
 Foundation arcs (Journey Authority, Onboarding) genuinely earned full validation — they
