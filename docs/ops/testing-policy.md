@@ -5,6 +5,27 @@
 
 > **The rule:** *Do not run release-grade validation for edit-loop changes.*
 
+## ⛔ Deployment gate — LOCAL FIRST (owner ruling, 2026-08-06)
+
+**No UI change is pushed straight to production.** Every feature follows this order, and
+step 5 is a hard stop:
+
+1. Implement the change.
+2. **Rebuild the local Docker images** (`docker compose up -d --build <service>`).
+3. **Verify on `localhost:3000` — with screenshots.** (Use `127.0.0.1:3000` to be certain
+   you are hitting Docker and not a stray native dev server on the same port.)
+4. Fix everything found locally.
+5. **Owner's local approval.** Only then push to `main`.
+6. Wait for CI/CD.
+7. Verify the production deployment (bundle/endpoint probe — a green deploy is not proof).
+
+> **"Production is for final confirmation, not the first review."**
+
+Approval is **per change**; an earlier approval never carries to the next one. This
+REVERSED an earlier same-day "deploy first, review on the server" instruction — this
+section is the current rule. Note that *any* push to `main` redeploys production (CD is
+gated on the branch, not on what changed), so a docs-only push is a production event too.
+
 ## Why this exists
 
 Foundation arcs (Journey Authority, Onboarding) genuinely earned full validation — they
