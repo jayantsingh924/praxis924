@@ -63,11 +63,22 @@ export function regenerateLessonWarning(target: RegenerateTarget): string | null
   if (!hasContentAtRisk(target)) return null
 
   const live = target.status === "published"
+  // A published lesson generates into a DRAFT — the backend refuses to let AI overwrite
+  // published work — so the copy promises what actually happens instead of warning about
+  // a destruction that can no longer occur. Fear was the old dialog's real output.
+  if (live) {
+    return paragraphs(
+      "Generate a new draft?",
+      "✓ The published lesson stays exactly as it is\n" +
+        "✓ Learners keep seeing the current version\n" +
+        "✓ You review the draft and publish it when you are happy",
+    )
+  }
   return paragraphs(
-    live ? "Regenerate this published lesson?" : "Regenerate this lesson?",
+    "Regenerate this lesson?",
     "Its sections and exercise wording will be replaced with newly generated content, including any manual edits.\n" +
-      PRESERVED,
-    live && "Learners will see the new content immediately.",
+      PRESERVED +
+      "\n✓ The current version is saved to Version history first, so you can restore it.",
   )
 }
 

@@ -12,7 +12,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { History, RotateCcw, ChevronDown, ChevronRight, Loader2, FileText } from "lucide-react"
+import { History, RotateCcw, ChevronDown, ChevronRight, Loader2, FileText, Send, Trash2, Sparkles } from "lucide-react"
 import { adminService, extractError, LessonRevision, LessonRevisionDetail } from "../../../../../services/admin-service"
 
 const REASON_LABEL: Record<string, { label: string; cls: string }> = {
@@ -21,6 +21,7 @@ const REASON_LABEL: Record<string, { label: string; cls: string }> = {
   revise_section: { label: "AI revise", cls: "text-sky-300 bg-sky-500/15" },
   manual_edit: { label: "Manual edit", cls: "text-emerald-300 bg-emerald-500/15" },
   restore: { label: "Restore", cls: "text-primary bg-primary/15" },
+  ai_draft: { label: "AI draft", cls: "text-primary bg-primary/15" },
   sync_pull: { label: "Content sync", cls: "text-slate-300 bg-slate-500/15" },
 }
 
@@ -76,6 +77,33 @@ export function VersionHistory({ contentId, onRestored }: { contentId: string; o
     }
   }
 
+  const publishDraft = async (rev: LessonRevision) => {
+    if (!confirm(`Publish v${rev.revision_number} to learners? The current live content is saved to history first, so you can undo this.`)) return
+    setRestoring(rev.id)
+    try {
+      await adminService.publishLessonDraft(contentId, rev.id)
+      await load()
+      onRestored()
+    } catch (e) {
+      setError(extractError(e, "Could not publish the draft"))
+    } finally {
+      setRestoring(null)
+    }
+  }
+
+  const discardDraft = async (rev: LessonRevision) => {
+    if (!confirm(`Discard this AI draft? It was never live, so nothing learners saw is affected.`)) return
+    setRestoring(rev.id)
+    try {
+      await adminService.discardLessonDraft(contentId, rev.id)
+      await load()
+    } catch (e) {
+      setError(extractError(e, "Could not discard the draft"))
+    } finally {
+      setRestoring(null)
+    }
+  }
+
   const restore = async (rev: LessonRevision) => {
     // The restore is snapshotted server-side, so this is reversible — the confirm is
     // about intent ("you are replacing what's on screen"), not about danger.
@@ -119,6 +147,15 @@ export function VersionHistory({ contentId, onRestored }: { contentId: string; o
       {open && (
         <div className="border-t border-[#3a4a40]/20 px-4 py-3">
           {error && <p className="text-xs text-red-300 mb-2">{error}</p>}
+          {rows.some((r) => r.is_draft) && (
+            <div className="mb-2 flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/[0.08] px-3 py-2">
+              <Sparkles className="w-3.5 h-3.5 text-primary mt-0.5 shrink-0" />
+              <p className="text-[12px] text-on-surface">
+                An AI draft is waiting. Learners still see the published version — preview it, then
+                Publish when you are happy, or Discard it.
+              </p>
+            </div>
+          )}
           {loading ? (
             <p className="text-sm text-on-surface-variant">Loading…</p>
           ) : rows.length === 0 ? (
@@ -131,7 +168,10 @@ export function VersionHistory({ contentId, onRestored }: { contentId: string; o
                 const meta = REASON_LABEL[r.reason] ?? { label: r.reason, cls: "text-slate-300 bg-slate-500/15" }
                 const isPreview = preview?.id === r.id
                 return (
-                  <li key={r.id} className="rounded-lg border border-[#3a4a40]/25 bg-[#0f1714]">
+                  <li
+                    key={r.id}
+                    className={`rounded-lg border bg-[#0f1714] ${r.is_draft ? "border-primary/40 ring-1 ring-primary/20" : "border-[#3a4a40]/25"}`}
+                  >
                     <div className="flex flex-wrap items-center gap-2 px-3 py-2">
                       <span className="text-sm font-bold text-on-surface shrink-0">v{r.revision_number}</span>
                       <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${meta.cls}`}>
@@ -150,14 +190,34 @@ export function VersionHistory({ contentId, onRestored }: { contentId: string; o
                           {previewing === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileText className="w-3 h-3" />}
                           {isPreview ? "Hide" : "Preview"}
                         </button>
-                        <button
-                          onClick={() => restore(r)}
-                          disabled={restoring === r.id}
-                          className="h-7 px-2 inline-flex items-center gap-1 rounded-md bg-primary/15 text-primary text-[11px] font-semibold hover:bg-primary/25 transition-colors disabled:opacity-50"
-                        >
-                          {restoring === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
-                          Restore
-                        </button>
+                        {r.is_draft ? (
+                          <>
+                            <button
+                              onClick={() => publishDraft(r)}
+                              disabled={restoring === r.id}
+                              className="h-7 px-2 inline-flex items-center gap-1 rounded-md bg-primary text-on-surface text-[11px] font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+                            >
+                              {restoring === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+                              Publish
+                            </button>
+                            <button
+                              onClick={() => discardDraft(r)}
+                              disabled={restoring === r.id}
+                              className="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-[#3a4a40]/40 text-[11px] text-on-surface-variant hover:text-red-300 transition-colors disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3 h-3" /> Discard
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            onClick={() => restore(r)}
+                            disabled={restoring === r.id}
+                            className="h-7 px-2 inline-flex items-center gap-1 rounded-md bg-primary/15 text-primary text-[11px] font-semibold hover:bg-primary/25 transition-colors disabled:opacity-50"
+                          >
+                            {restoring === r.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+                            Restore
+                          </button>
+                        )}
                       </div>
                     </div>
                     {isPreview && preview && (

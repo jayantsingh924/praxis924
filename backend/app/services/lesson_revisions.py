@@ -196,3 +196,140 @@ def restore_revision(
         "exercises": restored_ex,
         "status_restored": bool(restore_status and rev.lesson_status),
     }
+
+
+# ---------------------------------------------------------------------------
+# Draft-first generation
+#
+# Architecture rule (owner, 2026-08-06):
+#   "AI can never overwrite published work. AI only proposes changes.
+#    Authors publish them."
+#
+# So when a lesson is PUBLISHED, generation writes its output into a draft
+# revision instead of the live sections/exercises. Learners keep reading the
+# approved version until an author publishes the draft. An unpublished lesson
+# has no audience, so generation writes straight through — a draft there would
+# be ceremony without a reader.
+# ---------------------------------------------------------------------------
+
+REASON_AI_DRAFT = "ai_draft"
+
+
+def lesson_is_published(db: Session, lesson_id: UUID | str) -> bool:
+    lesson = db.query(ContentItem).filter(ContentItem.id == UUID(str(lesson_id))).first()
+    if lesson is None:
+        return False
+    return (getattr(lesson.status, "value", None) or str(lesson.status)) == "published"
+
+
+def save_draft(
+    db: Session, lesson_id: UUID | str, *, sections: list, exercises: Optional[list] = None,
+    reason: str = REASON_AI_DRAFT, note: Optional[str] = None, actor_id: Optional[UUID] = None,
+) -> Optional[LessonRevision]:
+    """Store PROPOSED content without touching anything learners can see.
+
+    Only one open draft per lesson: a second generation replaces the first, because
+    two competing proposals give an author a merge problem they never asked for. The
+    replaced draft is deleted, not archived — it was never live, so nothing is lost
+    that history is supposed to protect.
+    """
+    lid = UUID(str(lesson_id))
+    lesson = db.query(ContentItem).filter(ContentItem.id == lid).first()
+    if lesson is None:
+        return None
+
+    existing = (
+        db.query(LessonRevision)
+        .filter(LessonRevision.lesson_id == lid, LessonRevision.is_draft.is_(True))
+        .all()
+    )
+    # Carry the exercises of the draft being replaced when this call only has sections
+    # (the workflow persists sections and exercises in two separate steps).
+    carried = None
+    for row in existing:
+        if exercises is None and row.exercises:
+            carried = row.exercises
+        db.delete(row)
+    if existing:
+        db.flush()
+
+    payload_exercises = exercises if exercises is not None else (carried or [])
+    current_max = (
+        db.query(func.max(LessonRevision.revision_number))
+        .filter(LessonRevision.lesson_id == lid)
+        .scalar()
+    ) or 0
+    draft = LessonRevision(
+        lesson_id=lid,
+        revision_number=current_max + 1,
+        reason=reason,
+        note=note,
+        actor_id=actor_id,
+        is_draft=True,
+        lesson_status=getattr(lesson.status, "value", None) or (str(lesson.status) if lesson.status else None),
+        generation_status=getattr(lesson.generation_status, "value", None)
+        or (str(lesson.generation_status) if lesson.generation_status else None),
+        sections=sections,
+        exercises=payload_exercises,
+        section_count=len(sections),
+        exercise_count=len(payload_exercises),
+        content_chars=sum(len((s.get("content") or "")) for s in sections),
+    )
+    db.add(draft)
+    db.commit()
+    logger.info("Saved AI draft v%s for lesson %s (%s sections)", draft.revision_number, lid, len(sections))
+    return draft
+
+
+def get_open_draft(db: Session, lesson_id: UUID | str) -> Optional[LessonRevision]:
+    return (
+        db.query(LessonRevision)
+        .filter(LessonRevision.lesson_id == UUID(str(lesson_id)), LessonRevision.is_draft.is_(True))
+        .order_by(LessonRevision.revision_number.desc())
+        .first()
+    )
+
+
+def publish_draft(
+    db: Session, lesson_id: UUID | str, revision_id: UUID | str, *, actor_id: Optional[UUID] = None,
+) -> dict:
+    """Apply a draft to the live lesson — the author's deliberate act.
+
+    Reuses `restore_revision`, so publishing a draft snapshots the live content first
+    and upserts exercises by slot_key exactly like a restore. The draft row stops
+    being a draft afterwards: it is now history, because it IS what went live.
+    """
+    lid = UUID(str(lesson_id))
+    rid = UUID(str(revision_id))
+    draft = (
+        db.query(LessonRevision)
+        .filter(LessonRevision.id == rid, LessonRevision.lesson_id == lid, LessonRevision.is_draft.is_(True))
+        .first()
+    )
+    if draft is None:
+        raise ValueError("no such draft for this lesson")
+    result = restore_revision(db, lid, rid, actor_id=actor_id)
+    draft.is_draft = False
+    draft.note = (draft.note or "") + " · published by author"
+    db.commit()
+    result["published_draft"] = draft.revision_number
+    return result
+
+
+def discard_draft(db: Session, lesson_id: UUID | str, revision_id: UUID | str) -> bool:
+    """Throw a proposal away. Deleting is correct here: a draft was never live, so it
+    is not history — keeping rejected AI output would only clutter the timeline."""
+    row = (
+        db.query(LessonRevision)
+        .filter(
+            LessonRevision.id == UUID(str(revision_id)),
+            LessonRevision.lesson_id == UUID(str(lesson_id)),
+            LessonRevision.is_draft.is_(True),
+        )
+        .first()
+    )
+    if row is None:
+        return False
+    db.delete(row)
+    db.commit()
+    return True

@@ -797,6 +797,13 @@ class LessonRevision(Base):
     sections = Column(JSONColumn, nullable=False, default=list)
     exercises = Column(JSONColumn, nullable=False, default=list)
 
+    # A DRAFT is proposed content that has never been live: AI generates into one
+    # whenever the lesson is published, so learners keep reading the approved version
+    # until an author publishes the draft. False = this row is history (it WAS live).
+    # The architecture rule this enforces (owner, 2026-08-06): "AI can never overwrite
+    # published work. AI only proposes changes. Authors publish them."
+    is_draft = Column(Boolean, nullable=False, default=False, server_default="false", index=True)
+
     # Cheap summary for the history list, so rendering it never deserializes payloads.
     section_count = Column(Integer, nullable=False, default=0)
     exercise_count = Column(Integer, nullable=False, default=0)

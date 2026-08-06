@@ -12,6 +12,9 @@ export interface LessonRevision {
   revision_number: number
   reason: string
   note?: string | null
+  /** True = proposed AI content that has never been live (a draft an author may
+   * publish or discard). False = history: this content WAS live at some point. */
+  is_draft?: boolean
   lesson_status?: string | null
   section_count: number
   exercise_count: number
@@ -529,6 +532,14 @@ export const adminService = {
 
   getLessonRevision: (contentId: string, revisionId: string): Promise<LessonRevisionDetail> =>
     apiClient.get(`/admin/content/${contentId}/revisions/${revisionId}`).then((r) => r.data),
+
+  /** Put an AI draft live. Snapshots the current content first, so it is reversible. */
+  publishLessonDraft: (contentId: string, revisionId: string): Promise<void> =>
+    apiClient.post(`/admin/content/${contentId}/revisions/${revisionId}/publish-draft`).then(() => undefined),
+
+  /** Throw an AI proposal away. Only drafts can be discarded — history is immutable. */
+  discardLessonDraft: (contentId: string, revisionId: string): Promise<void> =>
+    apiClient.delete(`/admin/content/${contentId}/revisions/${revisionId}/draft`).then(() => undefined),
 
   /** Restore is itself snapshotted server-side, so this is reversible. */
   restoreLessonRevision: (contentId: string, revisionId: string): Promise<void> =>

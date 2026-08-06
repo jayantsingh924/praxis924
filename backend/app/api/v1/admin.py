@@ -1543,6 +1543,7 @@ def list_lesson_revisions(
             "revision_number": r.revision_number,
             "reason": r.reason,
             "note": r.note,
+            "is_draft": r.is_draft,
             "lesson_status": r.lesson_status,
             "section_count": r.section_count,
             "exercise_count": r.exercise_count,
@@ -1572,6 +1573,33 @@ def get_lesson_revision(
         "created_at": rev.created_at.isoformat() if rev.created_at else None,
         "sections": rev.sections, "exercises": rev.exercises,
     }
+
+
+@router.post("/content/{content_id}/revisions/{revision_id}/publish-draft", response_model=ContentOut)
+def publish_lesson_draft(
+    content_id: UUID, revision_id: UUID, db: Session = Depends(get_db), admin: User = Depends(require_admin),
+):
+    """Put an AI draft live — the author's deliberate act, the only way generated
+    content reaches learners on a published lesson. Snapshots what is live first."""
+    from app.services.lesson_revisions import publish_draft
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    try:
+        publish_draft(db, content_id, revision_id, actor_id=admin.id)
+    except ValueError as e:
+        raise ResourceNotFoundError(str(e))
+    return content_repository.get_content(db, content_id)
+
+
+@router.delete("/content/{content_id}/revisions/{revision_id}/draft", status_code=status.HTTP_204_NO_CONTENT)
+def discard_lesson_draft(
+    content_id: UUID, revision_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """Throw an AI proposal away. Only drafts can be discarded — history is immutable."""
+    from app.services.lesson_revisions import discard_draft
+    if not discard_draft(db, content_id, revision_id):
+        raise ResourceNotFoundError("No such draft for this lesson")
 
 
 @router.post("/content/{content_id}/revisions/{revision_id}/restore", response_model=ContentOut)
