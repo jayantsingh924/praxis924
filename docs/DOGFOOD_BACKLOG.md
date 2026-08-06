@@ -29,7 +29,13 @@ solution. The solution is decided when the item is picked up.
 
 ## Open
 
-_(none — add new observations here as they are noticed)_
+- [ ] **D2 — The right rail should become a learning companion rail, not just chapters.**
+  *Observation (owner, 2026-08-07):* with chapters on the right, the left side of a wide
+  screen now feels empty. A rail holding only a chapter list does not justify that space.
+  *Direction (NOT approved for build — recorded so it is not lost):* Chapters → Lesson
+  progress → Notes → Resources, stacked in the one rail.
+  *Explicitly deferred by the owner:* "**Lekin abhi nahi.**" The current goal is to polish
+  the existing learner page, not to grow it. Do not start this without a fresh instruction.
 
 ## In progress
 
@@ -45,7 +51,13 @@ _(none)_
   *Resolution:* flex `order` on the two existing children of the lesson layout — no
   component, styling, or DOM-order change. Kept DOM order nav-then-content so keyboard and
   screen-reader behaviour is unchanged.
-  *Commit:* `32bd9ea`
+  *Commits:* `32bd9ea` (move), `974aca2` (spacing polish)
+  *Follow-up observation (same session):* the move alone was not production quality — the
+  page split into two unrelated areas. Pre-existing cause, newly visible: the reading column
+  grows (`lg:flex-1`) while its text is capped at the measure, so surplus width became dead
+  space *between* the columns (40px gap at 1440 but 400px at 1920). Fixed by capping the
+  column at the same `max-w-4xl` token its measure already uses and centring the pair with
+  `lg:justify-center`. Gap is now a constant 40px at every width; reading width unchanged.
   *Deliberately NOT changed (flagged for the owner):* the mobile chapter drawer still slides
   in from the left, and the toggle still uses the `PanelLeft*` icons. Both are visible
   changes beyond "sidebar relocation" and were excluded by the frozen-page rule. Say the
