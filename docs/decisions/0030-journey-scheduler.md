@@ -1,7 +1,10 @@
 # ADR 0030 — Journey Schedule: a Mentor OS surface that adapts to observed behaviour
 
-**Status:** **v3 — APPROVED** by the owner (2026-08-06), pending their formal sign-off
-of this text. v1 was rejected for peer-authority framing, v2 left tuning open; both are
+**Status:** **ACCEPTED — formally signed off by the owner, 2026-08-06.**
+Sign-off note: *"Ye sirf ek feature ADR nahi raha, balki Learning Journey ka
+foundational architecture ban gaya hai"* — ranked by the owner alongside Journey
+Authority, Mentor OS and Mission Composer, as the layer that moves Praxis924 from an
+*AI Learning Platform* to an *AI Learning Mentor*. v1 was rejected for peer-authority framing, v2 left tuning open; both are
 closed here by five owner lock-ins (velocity window, confidence threshold, name,
 horizon, JS-3 + canonical-consumer rule).
 **Supersedes:** the Phase D "evidence viewer" rule *for the Learning Journey surface*
@@ -168,6 +171,43 @@ aspirational:
 by exactly that day — the content and its order do not change. A single day of unusual
 activity may move recommended density by at most one step.
 
+### D6c — JS-4: every recommendation carries its reason (owner addition)
+
+> **Explainability is not optional. Every recommended item must arrive with the reason
+> it was recommended.**
+
+Never a bare `Lesson 8`. Always the item plus its because-chain:
+
+> **Recommended because** — this continues your current path · no review is due today ·
+> it fits your usual 30-minute session
+
+The reasons are **Mentor OS's**, emitted as structured facts (`reason_codes`), never
+prose invented at the surface; Lucy turns them into human language (ADR 0026: engine
+decides, evidence proves, Lucy speaks). This is the same contract the Mission already
+honours — `because` is REQUIRED there too (ADR 0025 D3) — so the two surfaces explain
+themselves in one vocabulary. No true reason to give ⇒ the item still renders, the
+reason line stays silent (Article V); a fabricated reason is worse than none.
+
+### D6d — JS-5: the scheduler also FEEDS Mentor OS (owner addition)
+
+The scheduler is not only a consumer. The rhythm it works from — *"three weeks of
+weekend-only study, never a Tuesday"* — is real knowledge about the learner and must
+become visible, so Lucy can say: *"Weekends work much better for you — I'll keep
+recommendations around that rhythm."*
+
+**Architectural care, so this does not become a cycle:** the scheduler must NOT compute
+knowledge and hand it back to the brain (that would be a second intelligence by the back
+door, contradicting D1). Instead:
+
+- **Rhythm and velocity are Mentor OS observations** — first-class, derived by the
+  engine from recorded evidence, exactly like the observations of ADR 0024.
+- The **scheduler consumes** them to place items on days; **Lucy consumes** the same
+  observations to explain. Neither invents.
+- Data flows one way: evidence → Mentor OS observation → {schedule, Lucy, mission}.
+
+So the feedback the owner describes is real, and it arrives without any surface ever
+becoming a source of truth.
+
 ### D7 — Pace starts from a PREFERENCE, then behaviour takes over
 Onboarding gains one optional question — a *preference*, not a commitment:
 
@@ -243,16 +283,26 @@ intelligence · no invented practice/challenge on future dates · no mixing of J
 | 4 | **Horizon = 7 days** (D8b) |
 | 5 | **JS-3 stability invariant** (D6b) + **canonical-consumer rule** (D0) |
 
-## Implementation slices (after sign-off)
+## Implementation slices (owner-ordered)
 
-- **S1 — Mentor OS velocity** (backend): derive study rhythm, velocity and real effort
-  from recorded facts, with the 30-day weighted window and the confidence gate. Pinned
-  tests including the JS-3 stability invariant and the cold-start / warming-up stances.
+- **S1 — Mentor OS velocity** (backend): study rhythm, velocity and real effort as
+  first-class observations, with the 30-day weighted window and the confidence gate.
+  Pinned tests including the JS-3 stability invariant and the cold-start stance.
 - **S2 — `GET /learner/schedule`** (backend): the 7-day projection — position-anchored
-  items, due reviews, estimated effort; past dates carry no recommendations (JS-1).
-- **S3 — "Your Plan"** (frontend): the section takes over the Learning Journey's
+  items, due reviews, estimated effort, `reason_codes` per item (JS-4); past dates carry
+  no recommendations (JS-1).
+- **S3 — Lucy's explanation** (owner moved this AHEAD of the UI): *"schedule bina
+  explanation ke mechanical lagega."* The why-line ships with the data, not after it.
+- **S4 — "Your Plan"** (frontend): the section takes over the Learning Journey's
   forward-looking role; three tenses; selecting a day drives the panel.
-- **S4 — Lucy's why-line** (D8) plus the Progress / Journey split housekeeping (D11).
+- **S5 — Notifications / email / widgets**: later, and as consumers of D0 only.
+
+## Governance after this ADR freezes (owner rule)
+
+No new feature is added to the Learning Journey directly. Every proposal must first be
+classified — is this a concern of **Roadmap · Mission · Journey Scheduler · Mentor OS ·
+Lucy**? The answer names its owner, and the feature is built there. Making that
+classification mandatory is what stops the architecture from drifting later.
 
 Every slice ships through the local-first gate: local Docker rebuild -> screenshots at
 `127.0.0.1:3000` -> owner approval -> push -> CI/CD -> production verification.
