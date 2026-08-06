@@ -308,6 +308,29 @@
   background: rgba(144, 143, 160, 0.3);
 }
 
+/* The lesson reading column scrolls independently, so its scrollbar lands in the gutter
+   right beside the chapter rail — where it reads as the RAIL's scrollbar, or worse as a
+   divider between two unrelated panes. Thinner and dimmer until you actually interact
+   with it: the reading column is the thing being scrolled, and its affordance should not
+   compete with a bordered panel sitting 40px away. */
+.reading-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.reading-scroll::-webkit-scrollbar-thumb {
+  background: rgba(144, 143, 160, 0.07);
+}
+.reading-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(144, 143, 160, 0.18);
+}
+.reading-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(144, 143, 160, 0.32);
+}
+/* Firefox has no ::-webkit pseudo-elements; these are the equivalent two knobs. */
+.reading-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(144, 143, 160, 0.12) transparent;
+}
+
 /* Lesson visuals (LVS Level-2 slice 1) — entrance animations for lesson-visuals.tsx.
    Delays are set inline per element; reduced-motion shows everything instantly. */
 @keyframes viz-in {

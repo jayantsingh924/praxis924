@@ -424,9 +424,19 @@ export default function LessonViewerPage() {
           RIGHT-HAND rail (dogfooding, 2026-08-07). Moved with flex `order` rather than by
           reordering the JSX, deliberately: DOM order stays nav-then-content, so tab order
           and screen-reader order are byte-for-byte what they were. Reordering the markup
-          would have moved the rail visually AND changed keyboard behaviour. */}
+          would have moved the rail visually AND changed keyboard behaviour.
+
+          Polish pass (D1, same day):
+          - `lg:mt-32` drops the rail to the lesson title's baseline instead of the browser
+            top. Starting level with the viewport made the rail read as a second page next
+            to the article rather than part of it. `h-` shrinks by the same 8rem so the
+            panel still ends where it did — the offset is spent, not added.
+          - border + tinted surface + radius (the page's own `#3a4a40`/`#18221d` tokens,
+            same as every other panel here) so the list looks placed rather than floating.
+          - 17rem wide: 15rem truncated chapter titles ("How AI Remembers Convers…"), and
+            the extra 32px buys most of them back. */}
       {!focusMode && showChapters && (
-        <aside className="hidden lg:block lg:order-2 lg:w-60 lg:shrink-0 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto lg:pr-1">
+        <aside className="hidden lg:block lg:order-2 lg:w-[17rem] lg:shrink-0 lg:mt-32 lg:h-[calc(100vh-14rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-[#3a4a40]/20 lg:bg-[#18221d]/40 lg:p-3">
           <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} frameworkId={lesson?.framework_id} />
         </aside>
       )}
@@ -462,7 +472,7 @@ export default function LessonViewerPage() {
           as before, so that state is untouched. */}
       <div
         ref={readRef}
-        className={`${focusMode ? "w-full min-w-0" : "w-full min-w-0 lg:order-1 lg:flex-1 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto overflow-x-hidden"}${!focusMode && showChapters ? " lg:max-w-4xl" : ""}`}
+        className={`${focusMode ? "w-full min-w-0" : "reading-scroll w-full min-w-0 lg:order-1 lg:flex-1 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto overflow-x-hidden"}${!focusMode && showChapters ? " lg:max-w-4xl" : ""}`}
       >
         {/* Reading measure: fills the available width rather than capping to a
             fixed narrow measure — hugs the chapters rail when it's open (no
