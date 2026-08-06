@@ -1,0 +1,17 @@
+{
+  "paths": [
+    {
+      "slug": "llm-and-prompt-foundations",
+      "name": "LLM & Prompt Foundations",
+      "description": "Go from 'I have used ChatGPT' to 'I can build with an LLM' — tokens, prompts, sampling, few-shot, conversations, and a streaming CLI ResearchAssistant you build yourself.",
+      "learning_outcome": "Learner can make and control LLM calls from Python, engineer prompts deliberately, manage a multi-turn conversation inside a context budget, and ship a streaming, cost-aware ResearchAssistant CLI.",
+      "learning_level": "Foundation",
+      "difficulty": null,
+      "path_type": null,
+      "estimated_duration": null,
+      "order_index": 0,
+      "display_order": 1,
+      "icon": null
+    }
+  ]
+}
