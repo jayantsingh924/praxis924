@@ -131,6 +131,13 @@ services:
       - REGISTER_WINDOW_MINUTES=${REGISTER_WINDOW_MINUTES:-60}
       - REQUIRE_VERIFIED_EMAIL_FOR_LOGIN=${REQUIRE_VERIFIED_EMAIL_FOR_LOGIN:-false}
       - ENABLE_API_DOCS=${ENABLE_API_DOCS:-true}
+      # CCSS (ADR 0016): is THIS box the authoring machine? It decides whether the
+      # admin may push DB → Pool (`can_push`) and what the console's environment
+      # badge says. Same allowlist rule as above — without this line the value in
+      # .env never reaches the container, so a dev box silently calls itself
+      # "production" and cannot author. Default false keeps PRODUCTION pull-only,
+      # which is the invariant that protects canonical content.
+      - CONTENT_AUTHORING_ENV=${CONTENT_AUTHORING_ENV:-false}
       # Observability. Same allowlist rule as the rest of this block: a value set
       # in .env never reaches the container unless it is listed here. SEQ_URL
       # empty (the default) = console logging only, no Seq sink, no behaviour

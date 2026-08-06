@@ -233,3 +233,8 @@ override.tf.json
 # SQLite database files
 backend/test.db
 praxis924.pem
+
+# Local UI-verification screenshots (owner pipeline step 3) — review artifacts, not source.
+screenshots/
+frontend/screenshots/
+test-results/
