@@ -120,11 +120,28 @@ export function LessonHeader({
           <button
             onClick={handleGenerate}
             disabled={busy !== null || generating}
-            title={generated ? "Regenerate — replaces all sections and exercises" : undefined}
+            title={
+              published
+                ? "Generate a new AI draft — the published lesson stays live until you publish the draft"
+                : generated
+                  ? "Regenerate — replaces all sections and exercises (the current version is saved to the Workspace first)"
+                  : undefined
+            }
             className="inline-flex items-center gap-2 px-4 h-10 rounded-lg bg-primary-container text-on-primary-container font-bold hover:bg-primary transition-all disabled:opacity-60"
           >
             {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : generated || failed ? <RefreshCw className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
-            {generating ? "Generating…" : failed ? "Retry" : generated ? "Regenerate" : "Generate with AI"}
+            {generating
+              ? "Generating…"
+              : failed
+                ? "Retry"
+                // On a published lesson this creates a DRAFT — "Regenerate" carried a
+                // fear of overwriting that the backend no longer permits, and a button
+                // should name what it does (owner, 2026-08-06).
+                : published
+                  ? "Generate AI draft"
+                  : generated
+                    ? "Regenerate"
+                    : "Generate with AI"}
           </button>
           <button
             onClick={onFillGaps}

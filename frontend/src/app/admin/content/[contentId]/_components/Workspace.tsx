@@ -45,6 +45,17 @@ function when(iso?: string | null): string {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" })
 }
 
+/** Group by age, so an author scans "today / yesterday / earlier" instead of scrolling a
+ * flat list of fifty versions. */
+function ageBucket(iso?: string | null): string {
+  if (!iso) return "Earlier"
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
+  if (days <= 0) return "Today"
+  if (days === 1) return "Yesterday"
+  if (days <= 7) return "This week"
+  return "Earlier"
+}
+
 const SECTION_LABEL: Record<string, string> = {
   main_explanation: "Main explanation",
   practical_explanation: "Practical",
@@ -126,6 +137,7 @@ function changeSummary(live: LessonSection[], rev: LessonRevisionDetail): string
 }
 
 function CompareView({ live, revision }: { live: LessonSection[]; revision: LessonRevisionDetail }) {
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const liveByType = new Map(live.map((s) => [String(s.section_type), s.content || ""]))
   const revByType = new Map((revision.sections || []).map((s) => [s.section_type, s.content || ""]))
   // Array.from on each side, not spread: the project's TS target predates
@@ -150,17 +162,34 @@ function CompareView({ live, revision }: { live: LessonSection[]; revision: Less
         const rows = withContext(diffLines(before, after))
         const added = rows.filter((r) => r.kind === "add").length
         const removed = rows.filter((r) => r.kind === "del").length
+        const showLines = expanded.has(t)
         return (
           <div key={t} className="rounded-lg border border-[#3a4a40]/30 overflow-hidden">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-[#152019] text-[12px]">
+            <div className="flex items-center gap-2 px-3 py-2 bg-[#152019] text-[12px]">
               <span className="font-semibold text-on-surface">{SECTION_LABEL[t] ?? t}</span>
-              {!before && <span className="text-emerald-300">new section</span>}
-              {!after && <span className="text-red-300">removed</span>}
-              <span className="ml-auto font-mono">
-                <span className="text-emerald-300">+{added}</span>{" "}
-                <span className="text-red-300">−{removed}</span>
+              <span className="text-amber-300">
+                {!before ? "new section" : !after ? "removed" : "changed"}
               </span>
+              {/* The line diff is opt-in: most authors want to know WHICH section moved,
+                  not to read a patch. Only the few who want the patch should get one. */}
+              <button
+                onClick={() =>
+                  setExpanded((prev) => {
+                    const n = new Set(prev)
+                    n.has(t) ? n.delete(t) : n.add(t)
+                    return n
+                  })
+                }
+                className="ml-auto inline-flex items-center gap-1 text-[11px] text-on-surface-variant hover:text-on-surface transition-colors"
+              >
+                {showLines ? "Hide lines" : "See changes"}
+                <span className="font-mono">
+                  <span className="text-emerald-300">+{added}</span>{" "}
+                  <span className="text-red-300">−{removed}</span>
+                </span>
+              </button>
             </div>
+            {showLines && (
             <div className="max-h-[280px] overflow-y-auto bg-[#0b120f] font-mono text-[11px] leading-5">
               {rows.map((r, i) =>
                 r.kind === "gap" ? (
@@ -186,6 +215,7 @@ function CompareView({ live, revision }: { live: LessonSection[]; revision: Less
                 ),
               )}
             </div>
+            )}
           </div>
         )
       })}
@@ -447,11 +477,24 @@ export function Workspace({
               No earlier versions yet. Every AI action saves one automatically before it changes anything.
             </p>
           ) : (
-            <ul className="space-y-1.5 max-h-[340px] overflow-y-auto">
-              {history.map((r) => (
-                <Row key={r.id} r={r} />
-              ))}
-            </ul>
+            <div className="space-y-3 max-h-[340px] overflow-y-auto">
+              {["Today", "Yesterday", "This week", "Earlier"].map((bucket) => {
+                const inBucket = history.filter((r) => ageBucket(r.created_at) === bucket)
+                if (inBucket.length === 0) return null
+                return (
+                  <div key={bucket}>
+                    <p className="mb-1 text-[10px] uppercase tracking-wide text-on-surface-variant/60">
+                      {bucket}
+                    </p>
+                    <ul className="space-y-1.5">
+                      {inBucket.map((r) => (
+                        <Row key={r.id} r={r} />
+                      ))}
+                    </ul>
+                  </div>
+                )
+              })}
+            </div>
           )}
         </div>
       )}
