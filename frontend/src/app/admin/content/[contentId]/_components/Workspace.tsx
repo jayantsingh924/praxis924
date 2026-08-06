@@ -16,7 +16,7 @@
 
 import { useEffect, useState } from "react"
 import {
-  History, RotateCcw, ChevronDown, ChevronRight, Loader2, GitCompare, Send, Trash2, Sparkles,
+  History, RotateCcw, ChevronDown, ChevronRight, Loader2, GitCompare, Send, Trash2, Sparkles, Eye,
 } from "lucide-react"
 import {
   adminService, extractError, LessonRevision, LessonRevisionDetail, LessonSection,
@@ -111,6 +111,20 @@ function withContext(lines: DiffLine[], context = 2): (DiffLine | { kind: "gap";
   return out
 }
 
+/** Which sections a revision changes, in one line. Shown instead of the diff, because an
+ * author needs "what moved?" before "show me every line". */
+function changeSummary(live: LessonSection[], rev: LessonRevisionDetail): string {
+  const liveByType = new Map(live.map((s) => [String(s.section_type), s.content || ""]))
+  const changed: string[] = []
+  for (const s of rev.sections || []) {
+    const before = liveByType.get(s.section_type)
+    if (before === undefined) changed.push(`${SECTION_LABEL[s.section_type] ?? s.section_type} (new)`)
+    else if (before !== (s.content || "")) changed.push(SECTION_LABEL[s.section_type] ?? s.section_type)
+  }
+  if (changed.length === 0) return "No changes to the lesson text"
+  return `Changes: ${changed.join(" · ")}`
+}
+
 function CompareView({ live, revision }: { live: LessonSection[]; revision: LessonRevisionDetail }) {
   const liveByType = new Map(live.map((s) => [String(s.section_type), s.content || ""]))
   const revByType = new Map((revision.sections || []).map((s) => [s.section_type, s.content || ""]))
@@ -193,6 +207,7 @@ export function Workspace({
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [compare, setCompare] = useState<LessonRevisionDetail | null>(null)
+  const [draftDetail, setDraftDetail] = useState<LessonRevisionDetail | null>(null)
 
   const load = async () => {
     setLoading(true)
@@ -215,6 +230,18 @@ export function Workspace({
 
   const drafts = rows.filter((r) => r.is_draft)
   const history = rows.filter((r) => !r.is_draft)
+
+  // A draft's payload is fetched eagerly (there is at most one) so the row can say WHAT
+  // changed without the author opening a diff they may not need.
+  useEffect(() => {
+    const d = drafts[0]
+    if (!open || !d || draftDetail?.id === d.id) return
+    adminService
+      .getLessonRevision(contentId, d.id)
+      .then(setDraftDetail)
+      .catch(() => setDraftDetail(null))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, rows])
 
   const showCompare = async (id: string) => {
     if (compare?.id === id) {
@@ -263,7 +290,21 @@ export function Workspace({
           {r.note && !r.is_draft && (
             <span className="text-[11px] text-on-surface-variant/60 italic">{r.note}</span>
           )}
+          {r.is_draft && draftDetail?.id === r.id && (
+            <span className="basis-full text-[11px] text-on-surface-variant">
+              {changeSummary(liveSections, draftDetail)}
+            </span>
+          )}
           <div className="ml-auto flex items-center gap-1.5">
+            <a
+              href={r.is_draft ? `/learn/lessons/${contentId}?preview=${r.id}` : `/learn/lessons/${contentId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-[#3a4a40]/40 text-[11px] text-on-surface-variant hover:text-on-surface transition-colors"
+              title={r.is_draft ? "Open this draft in the real learner UI" : "Open the live lesson as a learner sees it"}
+            >
+              <Eye className="w-3 h-3" /> View as learner
+            </a>
             <button
               onClick={() => showCompare(r.id)}
               className="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-[#3a4a40]/40 text-[11px] text-on-surface-variant hover:text-on-surface transition-colors"
@@ -284,7 +325,7 @@ export function Workspace({
                   disabled={busyId === r.id}
                   className="h-7 px-2 inline-flex items-center gap-1 rounded-md bg-primary text-on-surface text-[11px] font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
-                  <Send className="w-3 h-3" /> Publish
+                  <Send className="w-3 h-3" /> Publish draft
                 </button>
                 <button
                   onClick={() => {
@@ -385,8 +426,9 @@ export function Workspace({
                 <div className="mb-2 flex items-start gap-2 rounded-lg border border-primary/30 bg-primary/[0.08] px-3 py-2">
                   <Sparkles className="w-3.5 h-3.5 text-primary mt-0.5 shrink-0" />
                   <p className="text-[12px] text-on-surface">
-                    AI wrote a new version. Compare it with what is live, then publish it — or discard it.
-                    Learners are unaffected either way.
+                    AI wrote a new version. View it as a learner, compare it with what is live, then
+                    publish — or discard it. <b className="text-on-surface">Publishing shows it to learners
+                    immediately.</b> Until then they are unaffected.
                   </p>
                 </div>
                 <ul className="space-y-1.5">

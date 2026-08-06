@@ -196,6 +196,19 @@ export default function AdminLessonDetailPage() {
             )}
           </div>
 
+
+          {/* Learner-flagged content issues — actionable author work, stays with Verify. */}
+          <IssueReportsPanel anchorId={ISSUE_REPORTS_ANCHOR} contentId={lesson.id} />
+
+          {/* The author's workspace: AI drafts awaiting review, and the version history
+              every AI action writes to. Sits with Verify because it is the same job —
+              findings fix the lesson forward, drafts and history keep it safe. */}
+          <Workspace
+            contentId={lesson.id}
+            liveSections={lesson.sections}
+            onChanged={lessonState.reload}
+          />
+
           {/* ===== VERIFY — surfaced right after content so findings are fixed
                in-context (design D2), before exercises/challenges. Advisory only. ===== */}
           {lesson.sections.length > 0 && (
@@ -209,17 +222,6 @@ export default function AdminLessonDetailPage() {
             />
           )}
 
-          {/* Learner-flagged content issues — actionable author work, stays with Verify. */}
-          <IssueReportsPanel anchorId={ISSUE_REPORTS_ANCHOR} contentId={lesson.id} />
-
-          {/* The author's workspace: AI drafts awaiting review, and the version history
-              every AI action writes to. Sits with Verify because it is the same job —
-              findings fix the lesson forward, drafts and history keep it safe. */}
-          <Workspace
-            contentId={lesson.id}
-            liveSections={lesson.sections}
-            onChanged={lessonState.reload}
-          />
 
           {/* ===== PRACTICE — exercises + challenges. ===== */}
           {(lesson.exercises.length > 0 || lesson.sections.length > 0) && (

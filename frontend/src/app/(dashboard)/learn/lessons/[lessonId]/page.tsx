@@ -5,7 +5,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -25,9 +25,10 @@ import {
   Sparkles,
   BadgeCheck,
   CheckCircle2,
+  Eye,
 } from "lucide-react"
 import { contentService, LearnerLesson } from "../../../../../services/content-service"
-import { SECTION_LABELS, extractError, Citation, ContentSummary } from "../../../../../services/admin-service"
+import { SECTION_LABELS, extractError, Citation, ContentSummary, adminService } from "../../../../../services/admin-service"
 import { Markdown } from "../../../../../components/markdown"
 import { LessonChapters } from "../../../../../components/lesson-chapters"
 import { InstagramShare } from "../../../../../components/instagram-share"
@@ -159,6 +160,9 @@ export default function LessonViewerPage() {
   const [mounted, setMounted] = useState(false)
   useEffect(() => { setMounted(true) }, [])
   const isAuthed = mounted && !!token
+  const searchParams = useSearchParams()
+  const previewRevisionId = searchParams.get("preview")
+  const [previewing, setPreviewing] = useState(false)
   const [lesson, setLesson] = useState<LearnerLesson | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -282,11 +286,36 @@ export default function LessonViewerPage() {
     setError(null)
     contentService
       .getLesson(lessonId)
-      .then((l) => { if (active) setLesson(l) })
+      .then(async (l) => {
+        if (!active) return
+        // PREVIEW MODE (?preview=<revisionId>): render an unpublished draft through the
+        // REAL learner UI — the author's actual question is "how will a student see
+        // this?", not "what changed on line 142". Only the lesson's PROSE is swapped;
+        // everything else (progress, exercises, chapters) stays live, because the draft
+        // is content, not a parallel universe. The revision endpoint is admin-only, so a
+        // learner who guesses the URL simply gets the published lesson.
+        if (previewRevisionId) {
+          try {
+            const rev = await adminService.getLessonRevision(lessonId, previewRevisionId)
+            const bySlot = new Map((rev.sections || []).map((r) => [r.section_type, r.content || ""]))
+            setLesson({
+              ...l,
+              sections: l.sections.map((sec) =>
+                bySlot.has(sec.section_type) ? { ...sec, content: bySlot.get(sec.section_type)! } : sec,
+              ),
+            })
+            setPreviewing(true)
+            return
+          } catch {
+            setPreviewing(false)   // not an admin, or the draft is gone: show what learners see
+          }
+        }
+        setLesson(l)
+      })
       .catch((e) => { if (active) { setLesson(null); setError(extractError(e, "Lesson not found")) } })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [lessonId])
+  }, [lessonId, previewRevisionId])
 
   // Fetch siblings once the lesson (and its framework_id) is known — feeds both the
   // Previous/Next nav below and the <LessonChapters> rail/drawer.
@@ -429,6 +458,23 @@ export default function LessonViewerPage() {
               layout's h-14 sticky header — offset by top-14 there. Desktop (lg)
               scrolls the column internally → top-0 is correct; focus mode has no
               app header at all → top-0 everywhere. */}
+          {/* Preview mode: unmistakable, and one click out. An author must never be
+              unsure whether they are looking at the draft or at what learners see. */}
+          {previewing && (
+            <div className="sticky top-0 z-30 -mt-1 flex flex-wrap items-center gap-2 rounded-b-lg border border-amber-400/40 bg-amber-500/15 px-3 py-2">
+              <Eye className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="text-sm font-semibold text-amber-100">Previewing an unpublished draft</span>
+              <span className="text-xs text-amber-100/80">
+                Learners still see the published version.
+              </span>
+              <button
+                onClick={() => router.push(`/learn/lessons/${lessonId}`)}
+                className="ml-auto h-8 px-3 rounded-md border border-amber-400/40 text-xs font-semibold text-amber-100 hover:bg-amber-500/20 transition-colors"
+              >
+                Exit preview
+              </button>
+            </div>
+          )}
           <div className={`sticky ${focusMode ? "top-0" : "top-14 lg:top-0"} z-20 -mt-1 pt-1 bg-[#0f1714]/85 backdrop-blur-md`}>
             <ReadingProgressBar containerRef={readRef} articleRef={articleRef} />
             {/* The two groups both used to be shrink-0 inside an overflow-x-auto
