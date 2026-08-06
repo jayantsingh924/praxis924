@@ -836,3 +836,49 @@ export const MISSION = {
   /** The because-line for review items — the composer's `review_due` fact, phrased. */
   reviewBecause: "Because review is due — this keeps what you built.",
 } as const
+
+/* ─────────── ADR 0030 S3 — Lucy explains the plan (JS-4 + JS-7) ───────────
+ * The projection API stays SEMANTIC: it returns `reason_codes`, never prose. This
+ * layer is the only place those codes become language.
+ *
+ * **JS-7 — Lucy TRANSLATES reason codes; she never INTERPRETS them (owner rule).**
+ * Every sentence below restates a fact Mentor OS actually recorded. She must never add
+ * an inner state she was never told — no "you'll probably enjoy this", no "you're
+ * motivated today", no "you seem excited". Those are observations the engine never
+ * made, and a mentor who invents feelings is the trust failure this architecture exists
+ * to prevent.
+ *
+ * An unknown code falls SILENT rather than being improvised around (Article V) — which
+ * also means the backend can add a code before this map knows it, without ever putting
+ * a guess in Lucy's mouth. */
+const PLAN_REASONS: Record<string, string> = {
+  REVIEW_DUE: "this review is due, and a pass now keeps what you built",
+  CURRENT_LESSON: "it continues the lesson you're on",
+  NEXT_IN_SEQUENCE: "it's the next step in your path",
+  CURRENT_PATH: "it belongs to the path you're working through",
+  CHECKPOINT_AFTER_LESSONS: "it checks what these lessons taught you",
+  MATCHES_LEARNER_RHYTHM: "it fits the rhythm you've settled into",
+  USING_STATED_PREFERENCE: "it follows the pace you chose when you started",
+}
+
+export const PLAN = {
+  heading: "Your Plan",
+  /** Honest cold start — the projection exists, the rhythm claim does not yet. */
+  warmingUp: "I'm still learning your rhythm. For now I'm spacing things evenly.",
+  /** Rendered beside a date the learner selected in the future. */
+  recommended: "Recommended",
+  /** Never "due"/"overdue"/"late" — those concepts do not exist (JS-1/D3). */
+  today: "Today",
+  empty: "Nothing recommended for this day.",
+} as const
+
+/** Translate an item's reason codes into one sentence. Codes with no phrasing are
+ *  dropped, never guessed; no codes at all ⇒ empty string ⇒ the caller renders nothing. */
+export function explainPlanItem(reasonCodes: string[]): string {
+  const parts = (reasonCodes || []).map((c) => PLAN_REASONS[c]).filter(Boolean)
+  if (parts.length === 0) return ""
+  const joined =
+    parts.length === 1 ? parts[0]
+      : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`
+  return `Because ${joined}.`
+}
