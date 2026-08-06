@@ -4,13 +4,19 @@
  *
  * PURE RENDERER. It renders exactly what the /admin/sync/* endpoints return — state, selectable,
  * recommended_action — and never computes sync state itself (Developer Contract §2). The only
- * local state is presentation: the hide-in-sync toggle and the selection set. Refreshes keep the
- * current view and dim it (no full blank), so applying/re-checking feels smooth, not jumpy.
+ * local state is presentation: expansion, the hide-in-sync toggle and the selection set. Refreshes
+ * keep the current view and dim it (no full blank), so applying/re-checking feels smooth.
+ *
+ * LAYOUT RULE (owner, 2026-08-06): sync is a MAINTENANCE task, not the page's primary one — it
+ * collapses to a single summary row and only opens on demand. The pending list scrolls inside a
+ * bounded box, so 6 pending items and 600 cost the same page height.
  */
 "use client"
 
 import { useEffect, useState } from "react"
-import { GitBranch, RefreshCw, AlertTriangle } from "lucide-react"
+import {
+  GitBranch, RefreshCw, AlertTriangle, ChevronDown, ChevronRight, BookOpen, X,
+} from "lucide-react"
 import {
   adminService, extractError, SyncStatus, SyncDiff, SyncArtifact, SyncCapabilities, SyncRunRow,
 } from "../../../services/admin-service"
@@ -24,10 +30,27 @@ const STATE_META: Record<string, { label: string; cls: string }> = {
 const changedCount = (s: { pool_ahead: number; db_ahead: number; diverged: number }) =>
   s.pool_ahead + s.db_ahead + s.diverged
 
+/** One headline number. Pending leads (it is the only actionable one); conflicts only
+ * shout when they exist — a permanent red "0" trains people to ignore red. */
+function Stat({ value, label, tone }: { value: number; label: string; tone: "warn" | "ok" | "bad" }) {
+  const cls =
+    tone === "warn" ? "text-amber-300" : tone === "bad" ? "text-red-300" : "text-emerald-300"
+  return (
+    <div className="min-w-[84px]">
+      <p className={`text-2xl font-bold leading-none ${value === 0 && tone !== "ok" ? "text-on-surface-variant/50" : cls}`}>
+        {value}
+      </p>
+      <p className="text-[11px] uppercase tracking-wide text-on-surface-variant mt-1">{label}</p>
+    </div>
+  )
+}
+
 export default function SyncPanel() {
   const [status, setStatus] = useState<SyncStatus | null>(null)
   const [diffs, setDiffs] = useState<Record<string, SyncDiff>>({})
   const [loading, setLoading] = useState(true)
+  const [open, setOpen] = useState(false)          // maintenance task → closed by default
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [hideInSync, setHideInSync] = useState(true)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [applying, setApplying] = useState(false)
@@ -61,12 +84,13 @@ export default function SyncPanel() {
   // First load only shows a light placeholder; every later refresh keeps the view (dims it).
   if (!status)
     return (
-      <div className="rounded-xl border border-[#3a4a40]/30 p-5 text-sm text-on-surface-variant">
+      <div className="rounded-xl border border-[#3a4a40]/30 p-4 text-sm text-on-surface-variant">
         {loading ? "Checking content-pool sync status…" : null}
       </div>
     )
 
   const c = status.counts
+  const pending = c.pool_ahead + c.db_ahead + c.diverged
   const outOfSync = !status.synced
   const busy = loading || applying
   const keyOf = (scope: string, a: SyncArtifact) => `${scope}::${a.path}/${a.slug}`
@@ -117,17 +141,38 @@ export default function SyncPanel() {
   }
 
   return (
-    <div className="rounded-xl border border-[#3a4a40]/30 bg-surface p-5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <GitBranch className="w-5 h-5 text-on-surface-variant shrink-0" />
-          <h3 className="font-bold text-on-surface truncate">Canonical Content Synchronization</h3>
+    <div className="rounded-xl border border-[#3a4a40]/30 bg-surface">
+      {/* ── Summary row: the whole panel when collapsed ─────────────────────── */}
+      <div className="flex items-center gap-3 px-4 py-3">
+        <button
+          onClick={() => setOpen((v) => !v)}
+          className="flex items-center gap-2 min-w-0 flex-1 text-left group"
+          aria-expanded={open}
+        >
+          {open ? (
+            <ChevronDown className="w-4 h-4 text-on-surface-variant shrink-0" />
+          ) : (
+            <ChevronRight className="w-4 h-4 text-on-surface-variant shrink-0" />
+          )}
+          <GitBranch className="w-4 h-4 text-on-surface-variant shrink-0" />
+          <h3 className="font-bold text-on-surface truncate group-hover:text-primary transition-colors">
+            Canonical Synchronization
+          </h3>
           {caps && (
-            <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border border-[#3a4a40]/40 text-on-surface-variant shrink-0">
+            <span className="hidden sm:inline text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded border border-[#3a4a40]/40 text-on-surface-variant shrink-0">
               {caps.environment}
             </span>
           )}
-        </div>
+        </button>
+        <span
+          className={`text-xs font-bold px-2.5 py-1 rounded-full border shrink-0 ${
+            outOfSync
+              ? "text-amber-300 border-amber-400/40 bg-amber-400/10"
+              : "text-emerald-300 border-emerald-400/40 bg-emerald-400/10"
+          }`}
+        >
+          {outOfSync ? `⚠ ${pending} Pending` : "🟢 Synced"}
+        </span>
         <button
           onClick={load}
           disabled={busy}
@@ -138,151 +183,187 @@ export default function SyncPanel() {
         </button>
       </div>
 
-      {/* Content dims + locks during a refresh/apply instead of blanking — smooth, not jumpy. */}
-      <div className={`transition-opacity duration-300 ${busy ? "opacity-50 pointer-events-none" : "opacity-100"}`}>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <span
-            className={`text-xs font-bold px-2.5 py-1 rounded-full border transition-colors ${
-              outOfSync
-                ? "text-amber-300 border-amber-400/40 bg-amber-400/10"
-                : "text-emerald-300 border-emerald-400/40 bg-emerald-400/10"
-            }`}
-          >
-            {outOfSync ? "🟡 Out of Sync" : "🟢 Synced"}
-          </span>
-          <span className="text-xs text-on-surface-variant">
-            Pool → DB: <b className="text-on-surface">{c.pool_ahead}</b>
-          </span>
-          <span className="text-xs text-on-surface-variant">
-            DB → Pool: <b className="text-on-surface">{c.db_ahead}</b>
-          </span>
-          {c.diverged > 0 && (
-            <span className="text-xs text-red-300">
-              Diverged: <b>{c.diverged}</b>
-            </span>
-          )}
-          <span className="text-xs text-on-surface-variant">
-            In Sync: <b className="text-on-surface">{c.in_sync}</b>
-          </span>
-        </div>
-
-        {outOfSync && (
-          <>
-            <div className="mt-3 flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  ref={(el) => { if (el) el.indeterminate = someSel && !allSel }}
-                  checked={allSel}
-                  disabled={allSelectable.length === 0}
-                  onChange={(e) => setKeys(allSelectable, e.target.checked)}
-                />
-                Select all ({allSelectable.length})
-              </label>
-              <label className="flex items-center gap-2 text-xs text-on-surface-variant cursor-pointer select-none">
-                <input type="checkbox" checked={hideInSync} onChange={(e) => setHideInSync(e.target.checked)} />
-                Hide in-sync
-              </label>
+      {/* ── Everything below opens on demand ────────────────────────────────── */}
+      {open && (
+        <div
+          className={`border-t border-[#3a4a40]/20 px-4 py-4 transition-opacity duration-300 ${
+            busy ? "opacity-50 pointer-events-none" : "opacity-100"
+          }`}
+        >
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex gap-6">
+              <Stat value={pending} label="Pending" tone="warn" />
+              <Stat value={c.in_sync} label="Synced" tone="ok" />
+              <Stat value={c.diverged} label="Conflicts" tone="bad" />
             </div>
-
-            <div className="mt-3 space-y-4">
-              {status.scopes.map((sc) => {
-                const changed = changedCount(sc.summary)
-                if (hideInSync && changed === 0) return null
-                const d = diffs[sc.scope]
-                const scopeKeys = selectableInScope(sc.scope)
-                return (
-                  <div key={sc.scope}>
-                    <label className="flex items-center gap-2 mb-1.5 cursor-pointer select-none w-fit">
-                      <input
-                        type="checkbox"
-                        ref={(el) => { if (el) el.indeterminate = scopeSome(sc.scope) && !scopeAll(sc.scope) }}
-                        checked={scopeAll(sc.scope)}
-                        disabled={scopeKeys.length === 0}
-                        onChange={(e) => setKeys(scopeKeys, e.target.checked)}
-                      />
-                      <span className="text-xs font-mono text-on-surface-variant">{sc.scope}</span>
-                      <span className="text-[10px] text-on-surface-variant/50">({changed})</span>
-                    </label>
-                    {!d || d.artifacts.length === 0 ? (
-                      <p className="text-xs text-emerald-300/70 pl-6">in sync</p>
-                    ) : (
-                      <ul className="space-y-1 pl-6">
-                        {d.artifacts.map((a) => {
-                          const k = keyOf(sc.scope, a)
-                          const m = STATE_META[a.state]
-                          return (
-                            <li
-                              key={k}
-                              className="flex items-center gap-2 text-sm rounded px-1 -mx-1 hover:bg-[#1d2a23]/60 transition-colors"
-                            >
-                              <input
-                                type="checkbox"
-                                disabled={!a.selectable}
-                                checked={selected.has(k)}
-                                onChange={() => toggle(k)}
-                                className="disabled:opacity-30 shrink-0"
-                                title={a.selectable ? a.recommended_action : "manual review required"}
-                              />
-                              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${m.cls}`}>
-                                {m.label}
-                              </span>
-                              <span className="text-on-surface font-mono text-xs truncate">
-                                {a.path}/{a.slug}
-                              </span>
-                              {a.state === "diverged" && (
-                                <span className="inline-flex items-center gap-1 text-[10px] text-red-300 shrink-0">
-                                  <AlertTriangle className="w-3 h-3" /> manual review
-                                </span>
-                              )}
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                onClick={apply}
-                disabled={applying || selected.size === 0}
-                className="px-3 py-1.5 rounded-lg bg-primary text-on-surface text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {applying ? "Syncing…" : `Sync Selected (${selected.size})`}
-              </button>
-              <span className="text-[11px] text-on-surface-variant">
-                Runs server-side Verify. Push (DB → Pool) is authoring-only.
-              </span>
-              {applyMsg && <span className="text-xs text-on-surface">{applyMsg}</span>}
-            </div>
-          </>
-        )}
-
-        {history.length > 0 && (
-          <div className="mt-5 border-t border-[#3a4a40]/20 pt-3">
-            <p className="text-xs font-semibold text-on-surface-variant mb-2">Recent syncs</p>
-            <ul className="space-y-1">
-              {history.slice(0, 8).map((h) => (
-                <li key={h.id} className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-variant">
-                  <span className={h.result === "success" ? "text-emerald-300" : "text-red-300"}>
-                    {h.result === "success" ? "✓" : "✕"}
-                  </span>
-                  <span className="uppercase font-semibold">{h.direction}</span>
-                  <span className="font-mono">{h.scope}</span>
-                  <span>
-                    {h.verified}/{h.selected} verified
-                  </span>
-                  {h.duration_ms != null && <span>{h.duration_ms}ms</span>}
-                  {h.finished_at && <span className="opacity-60">{new Date(h.finished_at).toLocaleString()}</span>}
-                </li>
-              ))}
-            </ul>
+            {outOfSync && (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={load}
+                  disabled={busy}
+                  className="h-9 px-3 inline-flex items-center gap-2 rounded-lg border border-[#3a4a40]/30 text-sm text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all disabled:opacity-60"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Refresh
+                </button>
+                <button
+                  onClick={apply}
+                  disabled={applying || selected.size === 0}
+                  className="h-9 px-3.5 rounded-lg bg-primary text-on-surface text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {applying ? "Syncing…" : `Review & Sync${selected.size ? ` (${selected.size})` : ""}`}
+                </button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+
+          {outOfSync && (
+            <>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs font-semibold text-on-surface-variant">Pending changes</p>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      ref={(el) => { if (el) el.indeterminate = someSel && !allSel }}
+                      checked={allSel}
+                      disabled={allSelectable.length === 0}
+                      onChange={(e) => setKeys(allSelectable, e.target.checked)}
+                    />
+                    Select all ({allSelectable.length})
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-on-surface-variant cursor-pointer select-none">
+                    <input type="checkbox" checked={hideInSync} onChange={(e) => setHideInSync(e.target.checked)} />
+                    Hide in-sync
+                  </label>
+                </div>
+              </div>
+
+              {/* Bounded, scrollable — 6 pending items and 600 cost the same page height. */}
+              <div className="mt-2 max-h-[300px] overflow-y-auto rounded-lg border border-[#3a4a40]/25 bg-[#0f1714]">
+                {/* Sticky selection bar: stays visible while the list scrolls under it. */}
+                {selected.size > 0 && (
+                  <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-3 py-2 bg-[#152019] border-b border-[#3a4a40]/30 backdrop-blur">
+                    <span className="text-xs font-semibold text-on-surface">{selected.size} selected</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={apply}
+                        disabled={applying}
+                        className="h-7 px-3 rounded-md bg-primary text-on-surface text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+                      >
+                        {applying ? "Syncing…" : "Sync"}
+                      </button>
+                      <button
+                        onClick={() => setSelected(new Set())}
+                        className="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-[#3a4a40]/40 text-xs text-on-surface-variant hover:text-on-surface transition-colors"
+                      >
+                        <X className="w-3 h-3" /> Clear
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="p-3 space-y-3">
+                  {status.scopes.map((sc) => {
+                    const changed = changedCount(sc.summary)
+                    if (hideInSync && changed === 0) return null
+                    const d = diffs[sc.scope]
+                    const scopeKeys = selectableInScope(sc.scope)
+                    return (
+                      <div key={sc.scope}>
+                        <label className="flex items-center gap-2 mb-1.5 cursor-pointer select-none w-fit">
+                          <input
+                            type="checkbox"
+                            ref={(el) => { if (el) el.indeterminate = scopeSome(sc.scope) && !scopeAll(sc.scope) }}
+                            checked={scopeAll(sc.scope)}
+                            disabled={scopeKeys.length === 0}
+                            onChange={(e) => setKeys(scopeKeys, e.target.checked)}
+                          />
+                          <span className="text-xs font-mono text-on-surface-variant">{sc.scope}</span>
+                          <span className="text-[10px] text-on-surface-variant/50">({changed})</span>
+                        </label>
+                        {!d || d.artifacts.length === 0 ? (
+                          <p className="text-xs text-emerald-300/70 pl-6">in sync</p>
+                        ) : (
+                          <ul className="space-y-0.5 pl-6">
+                            {d.artifacts.map((a) => {
+                              const k = keyOf(sc.scope, a)
+                              const m = STATE_META[a.state]
+                              return (
+                                <li
+                                  key={k}
+                                  className="flex items-center gap-2 text-sm rounded px-1.5 py-1 -mx-1.5 hover:bg-[#1d2a23]/60 transition-colors"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    disabled={!a.selectable}
+                                    checked={selected.has(k)}
+                                    onChange={() => toggle(k)}
+                                    className="disabled:opacity-30 shrink-0"
+                                    title={a.selectable ? a.recommended_action : "manual review required"}
+                                  />
+                                  <BookOpen className="w-3.5 h-3.5 text-primary/60 shrink-0" />
+                                  <span className="text-on-surface text-xs truncate min-w-0 flex-1">
+                                    <span className="font-medium">{a.slug}</span>
+                                    <span className="text-on-surface-variant/60 font-mono ml-1.5">{a.path}</span>
+                                  </span>
+                                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${m.cls}`}>
+                                    {m.label}
+                                  </span>
+                                  {a.state === "diverged" && (
+                                    <AlertTriangle className="w-3.5 h-3.5 text-red-300 shrink-0" aria-label="manual review" />
+                                  )}
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                <span className="text-[11px] text-on-surface-variant">
+                  Runs server-side Verify. Push (DB → Pool) is authoring-only.
+                </span>
+                {applyMsg && <span className="text-xs text-on-surface">{applyMsg}</span>}
+              </div>
+            </>
+          )}
+
+          {history.length > 0 && (
+            <div className="mt-4 border-t border-[#3a4a40]/20 pt-3">
+              <button
+                onClick={() => setHistoryOpen((v) => !v)}
+                className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface transition-colors"
+                aria-expanded={historyOpen}
+              >
+                {historyOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                Recent activity ({history.length})
+              </button>
+              {historyOpen && (
+                <ul className="mt-2 space-y-1 max-h-[180px] overflow-y-auto">
+                  {history.slice(0, 8).map((h) => (
+                    <li key={h.id} className="flex flex-wrap items-center gap-2 text-[11px] text-on-surface-variant">
+                      <span className={h.result === "success" ? "text-emerald-300" : "text-red-300"}>
+                        {h.result === "success" ? "✓" : "✕"}
+                      </span>
+                      <span className="uppercase font-semibold">{h.direction}</span>
+                      <span className="font-mono">{h.scope}</span>
+                      <span>
+                        {h.verified}/{h.selected} verified
+                      </span>
+                      {h.duration_ms != null && <span>{h.duration_ms}ms</span>}
+                      {h.finished_at && <span className="opacity-60">{new Date(h.finished_at).toLocaleString()}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

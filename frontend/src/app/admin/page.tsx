@@ -261,11 +261,6 @@ export default function AdminTechnologiesPage() {
         </div>
       </div>
 
-      {/* CCSS — Canonical Content Synchronization (ADR 0016), read-only preview */}
-      <div className="mb-4">
-        <SyncPanel />
-      </div>
-
       {scan && scan.total_new > 0 && (
         <div className="rounded-xl border border-primary/40 bg-primary/10 p-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -448,6 +443,11 @@ export default function AdminTechnologiesPage() {
           ))}
         </div>
       )}
+
+      {/* CCSS — Canonical Content Synchronization (ADR 0016). It sits BELOW the
+          technologies: managing technologies is the page's primary task, syncing is
+          occasional maintenance, and it collapses to one row until needed. */}
+      <SyncPanel />
 
       {editingTech && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
