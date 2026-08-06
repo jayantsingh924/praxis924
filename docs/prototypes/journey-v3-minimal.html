@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journey v3 — Minimal, refined ("The Story")</title>
+<style>
+  /* v3 of the Quiet Ledger — the owner's five refinements applied:
+     1. The current node is the HERO — larger type, live dot, its own room.
+     2. Momentum: the travelled spine GLOWS and draws in; the future is a thin hairline.
+     3. Lucy narrates in two short lines, never explains.
+     4. One door: "Continue the journey →". No "session/mission" vocabulary.
+     5. No DONE/NEXT labels — ✓ ⬤ ○ carry state; text carries story.
+     Plus the story ruling: every node speaks in TENSE — past nodes in past tense,
+     the current in present, the future in future. The journey reads as a sentence
+     about the learner, not a list of topics. */
+  :root{
+    --bg:#0e1210; --ink:#e9efec; --soft:#9db0a7; --mute:#5c6e65; --faint:#41514a;
+    --line:#26312b; --acc:#10e0a0; --acc-soft:#0a6b4d; --glow:rgba(16,224,160,.16);
+    --voice:ui-serif,"Iowan Old Style",Palatino,Georgia,serif;
+    --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--ui);-webkit-font-smoothing:antialiased}
+  .page{max-width:560px;margin:0 auto;padding:64px 24px 140px;animation:in .6s ease both}
+  @keyframes in{from{opacity:0}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  /* ── Lucy — two lines, narrator ─────────────────────────────── */
+  .narr{font-family:var(--voice);font-size:clamp(24px,5vw,31px);line-height:1.28;letter-spacing:-.01em;margin:0;text-wrap:balance}
+  .narr b{font-weight:400;color:var(--acc)}
+  .narr2{font-family:var(--voice);font-size:17px;color:var(--soft);margin:12px 0 0;max-width:44ch}
+
+  /* ── The story ──────────────────────────────────────────────── */
+  .story{margin-top:64px;position:relative;padding-left:30px}
+  .seg{position:absolute;left:7px;width:2px}
+  .seg.lit{background:linear-gradient(var(--acc-soft),var(--acc));box-shadow:0 0 12px var(--glow);
+           animation:draw 1s cubic-bezier(.22,.61,.36,1) both}
+  @keyframes draw{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  .seg.lit{transform-origin:top}
+  .seg.dim{width:1px;left:7.5px;background:var(--line)}
+  .seg.fade{width:1px;left:7.5px;background:linear-gradient(var(--line),transparent)}
+
+  .node{position:relative;padding:0 0 44px}
+  .dot{position:absolute;left:-30px;top:4px;width:16px;height:16px;border-radius:50%;
+       display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--bg)}
+  .past .dot{background:var(--acc-soft)}
+  .future .dot{width:12px;height:12px;left:-28px;border:1px solid var(--faint);background:var(--bg)}
+
+  .past .nm{font-size:15px;font-weight:600;color:var(--soft);margin:0}
+  .past .say{font-family:var(--voice);font-size:14px;color:var(--mute);margin:2px 0 0}
+  .future .nm{font-size:15px;font-weight:500;color:var(--mute);margin:0}
+  .future .say{font-family:var(--voice);font-size:13.5px;color:var(--faint);margin:2px 0 0}
+
+  /* ── The current node — the hero, alive ─────────────────────── */
+  .now{padding:6px 0 52px}
+  .now .dot{width:22px;height:22px;left:-33px;top:8px;background:var(--acc);
+            box-shadow:0 0 0 6px var(--glow),0 0 30px var(--glow);animation:breathe 3.2s ease-in-out infinite}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 6px var(--glow),0 0 26px var(--glow)}
+                     50%{box-shadow:0 0 0 9px var(--glow),0 0 40px var(--glow)}}
+  .now .nm{font-family:var(--voice);font-size:clamp(21px,4.4vw,26px);font-weight:400;margin:0;letter-spacing:-.01em}
+  .now .say{font-family:var(--voice);font-size:15.5px;color:var(--soft);margin:5px 0 0}
+  .thread{margin-top:14px}
+  .tbar{height:2px;background:var(--line);border-radius:2px;max-width:230px;overflow:hidden}
+  .tbar i{display:block;height:100%;width:66%;background:var(--acc);border-radius:2px}
+  .tmeta{font-size:12px;color:var(--mute);margin-top:7px;font-variant-numeric:tabular-nums}
+  .go{display:inline-flex;align-items:center;gap:9px;margin-top:20px;background:var(--acc);color:#04261b;
+      border:0;cursor:pointer;font:600 14.5px/1 var(--ui);padding:13px 22px;border-radius:999px;text-decoration:none;
+      transition:transform .12s,filter .12s}
+  .go:hover{filter:brightness(1.07)} .go:active{transform:scale(.975)}
+  .peek{border:0;background:none;color:var(--mute);font:inherit;font-size:12.5px;cursor:pointer;
+        padding:0;margin:18px 0 0;display:block}
+  .peek:hover{color:var(--soft)}
+  .inside{display:none;margin-top:12px;border-left:1px solid var(--line);padding-left:16px}
+  .inside.open{display:block}
+  .ls{display:flex;gap:10px;align-items:baseline;font-size:14px;color:var(--soft);padding:4px 0}
+  .ls .k{font-size:11px;color:var(--acc)}
+  .ls .k.mut{color:var(--faint)}
+  .ls b{font-weight:500;color:var(--ink)}
+  .ls.dimmed b{color:var(--mute);font-weight:400}
+
+  /* ── history ticks on the past (no separate section) ────────── */
+  .ticks{display:flex;gap:6px;margin-top:8px}
+  .tick{width:7px;height:7px;border-radius:2px;background:var(--acc-soft);border:0;padding:0;cursor:pointer}
+  .tick.star{border-radius:50%;background:var(--acc)}
+  .tick:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
+  .fact{font-size:12px;color:var(--soft);margin-top:7px;display:none}
+  .fact.on{display:block}
+
+  /* ── the unfinished distance ────────────────────────────────── */
+  .far{filter:blur(1.2px);opacity:.4;pointer-events:none}
+  .ellip{color:var(--faint);letter-spacing:.2em;margin:2px 0 0 -2px;font-size:13px}
+  :focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:4px}
+</style></head><body>
+<div class="page">
+
+  <!-- Lucy: narrator. Two lines. Nothing explained, nothing recommended. -->
+  <p class="narr">You've crossed the foundations.<br>Now you're building <b>real&nbsp;APIs</b>.</p>
+  <p class="narr2">Everything ahead assumes Python — and you already have it.</p>
+
+  <div class="story">
+    <!-- spine segments: travelled glows, current-to-next hairline, then fade -->
+    <span class="seg lit" style="top:6px;height:96px"></span>
+    <span class="seg dim" style="top:102px;height:308px"></span>
+    <span class="seg fade" style="top:410px;height:190px"></span>
+
+    <!-- PAST — past tense. State is the ✓, not a label. -->
+    <div class="node past">
+      <span class="dot">✓</span>
+      <p class="nm">Python Basics</p>
+      <p class="say">You learned to read and write Python.</p>
+      <div class="ticks">
+        <button class="tick" data-f="Jul 28 — Getting Started"></button>
+        <button class="tick" data-f="Jul 30 — Variables &amp; Syntax"></button>
+        <button class="tick star" data-f="Aug 1 — first skill milestone ★"></button>
+      </div>
+      <p class="fact"></p>
+    </div>
+
+    <!-- NOW — present tense. The hero. Expanded by default reality: bar + door. -->
+    <div class="node now">
+      <span class="dot"></span>
+      <p class="nm">API Fundamentals</p>
+      <p class="say">You're turning requests into endpoints.</p>
+      <div class="thread">
+        <div class="tbar"><i></i></div>
+        <p class="tmeta">4 of 6</p>
+      </div>
+      <a class="go" href="#">Continue the journey →</a>
+      <button class="peek" aria-expanded="false">What's left in this chapter ▾</button>
+      <div class="inside">
+        <p class="ls"><span class="k">→</span><b>Dependency Injection</b></p>
+        <p class="ls dimmed"><span class="k mut">·</span><b>Recap — Your First Working API</b></p>
+        <p class="ls dimmed"><span class="k mut">·</span><b>Checkpoint</b></p>
+      </div>
+    </div>
+
+    <!-- FUTURE — future tense. Thin, quiet, unlabeled. -->
+    <div class="node future">
+      <span class="dot"></span>
+      <p class="nm">Authentication</p>
+      <p class="say">Next, you'll secure them.</p>
+    </div>
+
+    <div class="node future">
+      <span class="dot"></span>
+      <p class="nm">Production</p>
+      <p class="say">Then you'll ship them.</p>
+    </div>
+
+    <!-- the distance — present, out of focus, unfinished -->
+    <div class="node future far" style="padding-bottom:8px">
+      <span class="dot"></span>
+      <p class="nm">AI Engineering</p>
+      <p class="say">And after that, systems that reason.</p>
+    </div>
+    <p class="ellip">···</p>
+  </div>
+</div>
+<script>
+  document.querySelectorAll(".tick").forEach(t=>t.addEventListener("click",()=>{
+    const f=t.parentElement.nextElementSibling;
+    const same=f.textContent===t.dataset.f&&f.classList.contains("on");
+    f.textContent=t.dataset.f; f.classList.toggle("on",!same);
+  }));
+  const peek=document.querySelector(".peek"), inside=document.querySelector(".inside");
+  peek.addEventListener("click",()=>{
+    const open=inside.classList.toggle("open");
+    peek.setAttribute("aria-expanded",String(open));
+    peek.textContent=open?"What's left in this chapter ▴":"What's left in this chapter ▾";
+  });
+</script>
+</body></html>
