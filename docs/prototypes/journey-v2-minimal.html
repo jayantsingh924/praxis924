@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journey v2 — Experiment 1: MINIMAL ("The Quiet Ledger")</title>
+<style>
+  /* EXPERIMENT 1 — MINIMAL. Emotion: calm competence.
+     One hairline, one accent, typography does everything. No icons, no cards,
+     no motion beyond a fade. If Linear made a journey, it would look like this. */
+  :root{
+    --bg:#0e1210; --ink:#e9efec; --soft:#9db0a7; --mute:#5f7168;
+    --line:#26312b; --acc:#10e0a0; --acc-dim:#0a6b4d;
+    --voice:ui-serif,"Iowan Old Style",Palatino,Georgia,serif;
+    --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--ui);-webkit-font-smoothing:antialiased}
+  .page{max-width:560px;margin:0 auto;padding:64px 24px 120px;animation:in .5s ease both}
+  @keyframes in{from{opacity:0}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  .narr{font-family:var(--voice);font-size:clamp(24px,5vw,32px);line-height:1.25;letter-spacing:-.01em;margin:0 0 10px;text-wrap:balance}
+  .narr b{font-weight:400;color:var(--acc)}
+  .sub{font-family:var(--voice);color:var(--soft);font-size:16px;margin:0}
+  .door{display:inline-block;margin:26px 0 0;color:var(--acc);text-decoration:none;font-weight:600;font-size:14px;border-bottom:1px solid var(--acc-dim);padding-bottom:2px}
+  .door:hover{border-color:var(--acc)}
+
+  .ledger{margin-top:72px}
+  .cap{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);margin:0 0 18px}
+  .row{display:grid;grid-template-columns:16px 1fr auto;gap:0 16px;position:relative;padding:0 0 34px}
+  .row::before{content:"";position:absolute;left:7px;top:16px;bottom:-2px;width:1px;background:var(--line)}
+  .row:last-child::before{background:linear-gradient(var(--line),transparent)}
+  .row.done::before{background:var(--acc-dim)}
+  .pt{width:15px;height:15px;border-radius:50%;border:1px solid var(--line);background:var(--bg);margin-top:3px;position:relative;z-index:1;
+      display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--bg)}
+  .done .pt{background:var(--acc-dim);border-color:var(--acc-dim)}
+  .here .pt{background:var(--acc);border-color:var(--acc);box-shadow:0 0 0 4px rgba(16,224,160,.14)}
+  .name{font-size:16px;font-weight:600;margin:0}
+  .ahead .name{color:var(--mute);font-weight:500}
+  .idty{font-size:13.5px;color:var(--soft);margin:2px 0 0;font-family:var(--voice)}
+  .ahead .idty{color:var(--mute)}
+  .st{font-size:11px;color:var(--mute);letter-spacing:.08em;text-transform:uppercase;padding-top:4px;white-space:nowrap}
+  .here .st{color:var(--acc)}
+
+  /* History lives ON the line: small ticks under a stop, dates on demand. */
+  .marks{grid-column:2/4;display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+  .mk{width:7px;height:7px;border-radius:2px;background:var(--acc-dim);border:0;cursor:pointer;padding:0}
+  .mk.star{background:var(--acc);border-radius:50%}
+  .mk:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
+  .fact{grid-column:2/4;font-size:12px;color:var(--soft);margin-top:8px;display:none}
+  .fact.on{display:block}
+
+  .far{margin-top:6px;filter:blur(1.1px);opacity:.45;pointer-events:none}
+  .more{color:var(--mute);font-size:12px;margin:4px 0 0 32px;letter-spacing:.14em}
+</style></head><body>
+<div class="page">
+
+  <!-- Lucy narrates position. Three short lines. Nothing instructs. -->
+  <p class="narr">You're here — <b>API Fundamentals</b>, four lessons in.</p>
+  <p class="sub">Python is behind you. You've already built enough for what comes next.</p>
+  <a class="door" href="#">Go to today's session →</a>
+
+  <div class="ledger">
+    <p class="cap">The journey</p>
+
+    <div class="row done">
+      <span class="pt">✓</span>
+      <div>
+        <p class="name">Python Basics</p>
+        <p class="idty">You can now read Python code.</p>
+        <div class="marks">
+          <button class="mk" data-f="Jul 28 — completed Getting Started"></button>
+          <button class="mk" data-f="Jul 30 — completed Variables & Syntax"></button>
+          <button class="mk star" data-f="Aug 1 — first skill milestone"></button>
+        </div>
+        <p class="fact"></p>
+      </div>
+      <span class="st">done</span>
+    </div>
+
+    <div class="row here">
+      <span class="pt"></span>
+      <div>
+        <p class="name">API Fundamentals</p>
+        <p class="idty">This is where requests become endpoints.</p>
+        <div class="marks">
+          <button class="mk" data-f="Aug 4 — completed What FastAPI Is"></button>
+          <button class="mk" data-f="Aug 6 — review passed: Path Parameters"></button>
+        </div>
+        <p class="fact"></p>
+      </div>
+      <span class="st">you are here</span>
+    </div>
+
+    <div class="row ahead">
+      <span class="pt"></span>
+      <div>
+        <p class="name">Authentication</p>
+        <p class="idty">Unlock secure APIs.</p>
+      </div>
+      <span class="st">next</span>
+    </div>
+
+    <div class="row ahead">
+      <span class="pt"></span>
+      <div>
+        <p class="name">Production</p>
+        <p class="idty">Deploy real applications.</p>
+      </div>
+      <span class="st"></span>
+    </div>
+
+    <!-- The journey never ends: the next world is present, out of focus. -->
+    <div class="row ahead far">
+      <span class="pt"></span>
+      <div>
+        <p class="name">AI Engineering</p>
+        <p class="idty">Build systems that reason.</p>
+      </div>
+      <span class="st"></span>
+    </div>
+    <p class="more">···</p>
+  </div>
+</div>
+<script>
+  document.querySelectorAll(".mk").forEach(m=>m.addEventListener("click",()=>{
+    const f=m.parentElement.nextElementSibling;
+    const same=f.textContent===m.dataset.f&&f.classList.contains("on");
+    f.textContent=m.dataset.f; f.classList.toggle("on",!same);
+  }));
+</script>
+</body></html>

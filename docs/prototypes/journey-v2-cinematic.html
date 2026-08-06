@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journey v2 — Experiment 3: CINEMATIC ("The Ascent")</title>
+<style>
+  /* EXPERIMENT 3 — CINEMATIC. Emotion: gravity. The page is scenes, not sections.
+     Each chapter of the journey is nearly a full viewport; the spine draws itself
+     as you scroll; Lucy's narration is set like a film title. Scroll IS the journey. */
+  :root{
+    --bg:#070c0a; --ink:#edf5f0; --soft:#9fb4a9; --mute:#5c6f65;
+    --line:#1f2d26; --lit:#10e0a0; --dim:#0a6b4d;
+    --voice:ui-serif,"Iowan Old Style",Palatino,Georgia,serif;
+    --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box} html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--ui);-webkit-font-smoothing:antialiased}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.scene{opacity:1!important;transform:none!important}}
+
+  .rail{position:fixed;left:max(18px,calc(50vw - 340px));top:0;bottom:0;width:2px;background:var(--line);z-index:0}
+  .rail i{position:absolute;top:0;left:0;width:100%;height:0;background:linear-gradient(var(--dim),var(--lit));transition:height .18s linear}
+
+  .scene{min-height:88vh;display:flex;flex-direction:column;justify-content:center;
+         max-width:600px;margin:0 auto;padding:48px 24px 48px 56px;position:relative;
+         opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s ease}
+  .scene.lit{opacity:1;transform:none}
+  .scene .pt{position:absolute;left:calc(max(18px,50vw - 340px) - max(18px,50vw - 340px));}
+  .node{position:absolute;left:-45px;top:50%;width:15px;height:15px;border-radius:50%;
+        background:var(--bg);border:2px solid var(--line)}
+  .done .node{background:var(--dim);border-color:var(--dim)}
+  .here .node{background:var(--lit);border-color:var(--lit);box-shadow:0 0 0 7px rgba(16,224,160,.13),0 0 34px rgba(16,224,160,.4)}
+
+  .chap{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--mute);margin:0 0 16px}
+  .title{font-family:var(--voice);font-size:clamp(34px,7vw,54px);line-height:1.08;letter-spacing:-.02em;margin:0 0 18px;text-wrap:balance}
+  .title b{font-weight:400;color:var(--lit)}
+  .narr{font-family:var(--voice);font-size:18px;color:var(--soft);margin:0;max-width:42ch}
+  .idty{font-family:var(--voice);font-size:15px;color:var(--mute);margin:14px 0 0;font-style:italic}
+  .door{display:inline-flex;align-items:center;gap:10px;margin-top:30px;background:var(--lit);color:#04261b;
+        font:600 15px/1 var(--ui);padding:15px 24px;border-radius:999px;text-decoration:none;width:max-content}
+  .hint{margin-top:44px;color:var(--mute);font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+
+  .facts{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+  .fx{display:flex;gap:14px;align-items:baseline;font-size:14px;color:var(--soft)}
+  .fx b{color:var(--ink);font-weight:500}
+  .fx .d{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px;width:52px;flex:none}
+  .fx .s{color:var(--lit)}
+
+  .foggy{filter:blur(2.6px);opacity:.42}
+  .foggy2{filter:blur(4px);opacity:.24}
+  .end{min-height:70vh}
+</style></head><body>
+<div class="rail"><i id="fill"></i></div>
+
+<!-- Scene 1 — Lucy speaks position, like an opening title. -->
+<section class="scene here lit">
+  <span class="node"></span>
+  <p class="chap">Your journey · FastAPI</p>
+  <h1 class="title">You're here.<br><b>API Fundamentals.</b></h1>
+  <p class="narr">Four lessons in. Python is behind you — you've already built enough for what comes next.</p>
+  <a class="door" href="#">Go to today's session →</a>
+  <p class="hint">scroll — the path continues ↓</p>
+</section>
+
+<!-- Scene 2 — where you came from, with the evidence ON the chapter. -->
+<section class="scene done">
+  <span class="node"></span>
+  <p class="chap">Behind you</p>
+  <h2 class="title">Python Basics</h2>
+  <p class="idty">You can now read Python code.</p>
+  <div class="facts">
+    <div class="fx"><span class="d">Jul 28</span><b>Getting Started</b><span>completed</span></div>
+    <div class="fx"><span class="d">Jul 30</span><b>Variables &amp; Syntax</b><span>completed</span></div>
+    <div class="fx"><span class="d">Aug 1</span><b>First skill milestone</b><span class="s">★</span></div>
+  </div>
+</section>
+
+<!-- Scene 3 — the current chapter. -->
+<section class="scene here">
+  <span class="node"></span>
+  <p class="chap">This chapter</p>
+  <h2 class="title"><b>API Fundamentals</b></h2>
+  <p class="idty">Where requests become endpoints.</p>
+  <div class="facts">
+    <div class="fx"><span class="d">Aug 4</span><b>What FastAPI Is</b><span>completed</span></div>
+    <div class="fx"><span class="d">Aug 6</span><b>Path Parameters</b><span>review passed</span></div>
+    <div class="fx"><span class="d">—</span><b>Dependency Injection</b><span class="s">you are here</span></div>
+  </div>
+</section>
+
+<!-- Scene 4 — what the road ahead makes of you. -->
+<section class="scene">
+  <span class="node"></span>
+  <p class="chap">Ahead</p>
+  <h2 class="title">Authentication</h2>
+  <p class="idty">Unlock secure APIs.</p>
+  <p class="narr" style="margin-top:16px">Then <b style="color:var(--ink);font-weight:500">Production</b> — deploy real applications.</p>
+</section>
+
+<!-- Scene 5 — the journey never ends: the next world, out of focus. -->
+<section class="scene end">
+  <span class="node"></span>
+  <p class="chap">And after that</p>
+  <h2 class="title foggy">AI Engineering</h2>
+  <p class="idty foggy">Build systems that reason.</p>
+  <h2 class="title foggy2" style="font-size:clamp(26px,5vw,38px);margin-top:26px">Agents · Distributed Systems · …</h2>
+  <p class="hint">the path keeps going</p>
+</section>
+
+<script>
+  const scenes=[...document.querySelectorAll(".scene")], fill=document.getElementById("fill");
+  const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting) e.target.classList.add("lit"); }),{threshold:.35});
+  scenes.forEach(s=>io.observe(s));
+  addEventListener("scroll",()=>{ const h=document.documentElement;
+    fill.style.height=(h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+"%"; },{passive:true});
+</script>
+</body></html>
