@@ -123,6 +123,30 @@ the same stable key to compute the diff against, so it is the upsert plus extra 
   This is an assignment, not a recovery, and it is why the backfill migration verifies itself
   (raising on any NULL or duplicate) instead of letting the constraint fail opaquely later.
 
+## Amendment 1 (2026-08-06) — the mutation point moved to publish
+
+Draft-first generation ("AI can never overwrite published work. AI only proposes changes.
+Authors publish them.") means generation no longer writes live content on a **published**
+lesson at all — it lands in a `LessonRevision` draft, and the live rows change only when an
+author **publishes** the draft, or **restores** a revision.
+
+The decision above is unchanged: `slot_key` is still the business identity and persistence is
+still an upsert on `(lesson_id, slot_key)`. What moved is *where the guarantee is observed*.
+The contract tests that asserted "regenerate a published lesson, attempts survive" were
+correct to fail — they were watching a boundary that no longer mutates anything. They now
+assert the same guarantee at the two paths that can change what a learner sees:
+
+* `publish_draft` — exercise primary keys are preserved, so attempts stay attached.
+* `restore_revision` — same, and it snapshots before restoring so the restore is itself undoable.
+
+Regeneration on an **unpublished** lesson still writes through (no audience, no ceremony), and
+the original tests cover that path with a `draft` fixture. Proof lives in
+`backend/app/tests/test_draft_first_learner_safety.py`.
+
+The rule for new code is therefore stricter than before: any path that writes lesson content
+must (a) `snapshot_lesson` before overwriting, and (b) route through `save_draft` when the
+lesson is published.
+
 ## Reversal condition
 
 This decision is load-bearing for Stage 3 (revisions hang off slot identity) and for anything
@@ -135,5 +159,7 @@ never regenerated — the dual identity buys nothing and the UUID alone suffices
 * `openspec/changes/preserve-exercise-attempts-on-regeneration/design.md` — D1, D2, D3, D7
 * `backend/app/tests/test_exercise_identity_contract.py` — the pinned contract
 * `backend/app/tests/test_exercise_regeneration_regression.py` — `{slot_key: UUID}` stability
+* `backend/app/tests/test_draft_first_learner_safety.py` — the same guarantee at publish/restore
+  (Amendment 1)
 * [ADR 0004](0004-dbos-durable-generation-workflow.md) — why planning must be a step
 * [ADR 0002](0002-hybrid-schema-migrations.md) — the expand/contract migration discipline used here

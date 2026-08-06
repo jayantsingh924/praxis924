@@ -64,7 +64,11 @@ def _seed_lesson(db) -> ContentItem:
         framework_id=fw.id,
         title="Loops",
         slug=f"loops-{uuid.uuid4().hex[:8]}",
-        status=ContentStatus.published,
+        # DRAFT, not published: after the draft-first change (2026-08-06) generation only
+        # writes live content on a lesson with no audience. The published-lesson guarantee
+        # now lives at the publish/restore boundary — see
+        # test_draft_first_learner_safety.py.
+        status=ContentStatus.draft,
         generation_status=GenerationStatus.generated,
     )
     db.add(lesson)
