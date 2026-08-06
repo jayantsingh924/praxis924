@@ -401,8 +401,14 @@ export default function LessonViewerPage() {
   const exerciseCount = lesson.exercises.length
   const citationCount = lesson.citations.length
 
+  // lg:justify-center — the reading column and the rail are ONE layout block, centred
+  // together in whatever width is left. Without it the column (lg:flex-1) ate every surplus
+  // pixel while its text stayed capped at the measure, so the two columns drifted apart: a
+  // 40px gap at 1440 became 208 at 1728, 400 at 1920, 1040 at 2560. With the rail on the
+  // left that dead space landed at the page edge and read as a margin; on the right it reads
+  // as a split page. Capping the column (below) is what leaves free space for this to centre.
   return (
-    <div className={focusMode ? "" : "flex gap-6 lg:gap-8"}>
+    <div className={focusMode ? "" : "flex gap-6 lg:gap-8 lg:justify-center"}>
       {/* Floating exit button while in focus mode (app chrome is hidden) */}
       {focusMode && (
         <button
@@ -450,9 +456,13 @@ export default function LessonViewerPage() {
           line, an unbreakable URL) would add a horizontal scrollbar to the whole pane. A reading
           column should only scroll vertically; genuinely-wide children (code blocks) keep their
           own internal horizontal scroll. min-w-0 lets the column shrink inside the flex row. */}
+      {/* lg:max-w-4xl is the SAME token the reading measure below already caps at, not a new
+          number: the column may no longer grow past the text it holds. Applied only when the
+          rail is open — collapsed, the column still fills and centres its own measure exactly
+          as before, so that state is untouched. */}
       <div
         ref={readRef}
-        className={focusMode ? "w-full min-w-0" : "w-full min-w-0 lg:order-1 lg:flex-1 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto overflow-x-hidden"}
+        className={`${focusMode ? "w-full min-w-0" : "w-full min-w-0 lg:order-1 lg:flex-1 lg:h-[calc(100vh-7rem)] lg:overflow-y-auto overflow-x-hidden"}${!focusMode && showChapters ? " lg:max-w-4xl" : ""}`}
       >
         {/* Reading measure: fills the available width rather than capping to a
             fixed narrow measure — hugs the chapters rail when it's open (no
