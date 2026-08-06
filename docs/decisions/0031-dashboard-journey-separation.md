@@ -52,3 +52,27 @@ architecture serve two distinct human moments: *deciding* and *becoming*.
   across the boundary needs this ADR amended first.
 - The redesign (Direction D, "The Journey") builds on this: its hero states position,
   never the day's briefing.
+
+## Amendment 1 (owner, 2026-08-07) — the final IA, and "Your Plan" retired
+
+**The defining sentence (add to every design review):**
+
+> **A learner should never leave the Journey page feeling that they viewed a
+> curriculum. They should leave feeling that they advanced through one.**
+
+**Final IA — three screens, never overlapping:**
+
+| Screen | Voice | Holds |
+|---|---|---|
+| **Dashboard** | "Good evening. Today's focus. Continue learning." | The decision moment |
+| **Journey** | "Your journey → current chapter → today's step → the road ahead" | The story of becoming |
+| **Library** (learn/roadmap-of-everything) | "Everything available." | The catalogue |
+
+**"Your Plan" is retired as a surface.** The v5 prototype dissolved it: the page IS the
+plan — the chapter shows today's steps as part of the story. The Plan Projection engine
+(ADR 0030) is unchanged; only the standalone UI section and its name go.
+
+**Rule 3 refined (was: "Journey never duplicates Today's Mission").** The chapter MAY
+show today's steps — they are the story's present tense — but as narrative lines, not
+an action list: the page keeps exactly ONE call to action ("Continue →"). Per-item
+CTAs, skip buttons and mission chrome belong to the Dashboard's decision surface.
