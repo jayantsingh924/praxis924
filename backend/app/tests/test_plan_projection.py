@@ -1,4 +1,4 @@
-# Praxis924 — Journey Scheduler tests (ADR 0030 slice S2).
+# Praxis924 — Plan Projection tests (ADR 0030 slice S2).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 """Pins the owner's S2 review: projection not plan · real objects only · deterministic
 priority (D6f) · dates advisory, sequence never · reason_codes not prose ·
@@ -14,7 +14,7 @@ from app.models.content import (
 )
 from app.models.progress import LessonProgress, ReviewSchedule
 from app.models.user import ExperienceLevel, User, UserRole
-from app.services import journey_scheduler as js
+from app.services import plan_projection as pp
 
 NOW = datetime(2026, 8, 6, 12, 0, tzinfo=timezone.utc)   # a Thursday
 TODAY = NOW.date()
@@ -105,8 +105,8 @@ def test_js6_same_roadmap_different_rhythm_gives_the_identical_sequence(db_sessi
     b = _learner(db_session, roadmap)
     _seed(b, {5, 6})                                # Sat / Sun
 
-    sched_a = js.build(db_session, a, NOW)
-    sched_b = js.build(db_session, b, NOW)
+    sched_a = pp.build(db_session, a, NOW)
+    sched_b = pp.build(db_session, b, NOW)
 
     # Rhythms genuinely differ...
     assert sched_a.study_weekdays != sched_b.study_weekdays
@@ -124,11 +124,11 @@ def test_js1_the_past_carries_no_recommendations(db_session):
                                   interval_index=0))
     db_session.commit()
 
-    s = js.build(db_session, user, NOW)
+    s = pp.build(db_session, user, NOW)
     assert all(date.fromisoformat(d.date) >= TODAY for d in s.days)
     # The overdue review surfaces TODAY, not on its original past date.
     today_items = [i for d in s.days if d.is_today for i in d.items]
-    assert any(i.kind == js.REVIEW and i.lesson_id == str(lessons[0].id) for i in today_items)
+    assert any(i.kind == pp.REVIEW and i.lesson_id == str(lessons[0].id) for i in today_items)
 
 
 def test_d6f_priority_reviews_come_before_lessons(db_session):
@@ -137,24 +137,24 @@ def test_d6f_priority_reviews_come_before_lessons(db_session):
     db_session.add(ReviewSchedule(user_id=user.id, lesson_id=lessons[3].id,
                                   next_review_date=TODAY, interval_index=1))
     db_session.commit()
-    s = js.build(db_session, user, NOW)
+    s = pp.build(db_session, user, NOW)
     first_day = s.days[0]
-    assert first_day.items[0].kind == js.REVIEW      # reviews lead (D6f)
+    assert first_day.items[0].kind == pp.REVIEW      # reviews lead (D6f)
 
 
 def test_items_reference_real_objects_and_carry_reason_codes(db_session):
     """No synthetic activities, no invented ids; semantic codes, never prose (JS-4)."""
     lessons = _lessons(db_session)
     user = _learner(db_session, _roadmap(lessons))
-    s = js.build(db_session, user, NOW)
+    s = pp.build(db_session, user, NOW)
     all_items = [i for d in s.days for i in d.items]
     assert all_items
     real_lesson_ids = {str(l.id) for l in lessons}
     for i in all_items:
         assert i.reason_codes and all(c.isupper() or "_" in c for c in i.reason_codes)
-        if i.kind == js.LESSON:
+        if i.kind == pp.LESSON:
             assert i.lesson_id in real_lesson_ids    # a lesson the learner can open
-        if i.kind == js.CHECKPOINT:
+        if i.kind == pp.CHECKPOINT:
             assert i.task_id == "cp1"                # the REAL roadmap task id
 
 
@@ -162,9 +162,9 @@ def test_completed_lessons_leave_the_projection(db_session):
     """Position-anchored: finishing a lesson shifts the sequence by exactly one (JS-3)."""
     lessons = _lessons(db_session)
     user = _learner(db_session, _roadmap(lessons))
-    before = _sequence(js.build(db_session, user, NOW))
+    before = _sequence(pp.build(db_session, user, NOW))
     _complete(db_session, user, lessons[0], NOW)
-    after = _sequence(js.build(db_session, user, NOW))
+    after = _sequence(pp.build(db_session, user, NOW))
     assert before[0][1] == str(lessons[0].id)
     assert str(lessons[0].id) not in [ident for _k, ident in after]
     # Everything else keeps its order — the tail did not reshuffle.
@@ -174,8 +174,8 @@ def test_completed_lessons_leave_the_projection(db_session):
 def test_projection_is_deterministic_and_stored_nowhere(db_session):
     lessons = _lessons(db_session)
     user = _learner(db_session, _roadmap(lessons))
-    a = js.build(db_session, user, NOW)
-    b = js.build(db_session, user, NOW)
+    a = pp.build(db_session, user, NOW)
+    b = pp.build(db_session, user, NOW)
     assert _sequence(a) == _sequence(b)
     assert [d.date for d in a.days] == [d.date for d in b.days]
     assert a.horizon_days == 7                       # owner lock-in
@@ -186,9 +186,9 @@ def test_cold_start_uses_flexible_rhythm_and_stays_gentle(db_session):
     density at one meaningful item per day — never a pile."""
     lessons = _lessons(db_session)
     user = _learner(db_session, _roadmap(lessons))
-    s = js.build(db_session, user, NOW)
+    s = pp.build(db_session, user, NOW)
     assert s.confidence == "warming_up"
     assert s.study_weekdays == []                    # flexible: no rhythm claimed
-    assert all(len(d.items) <= js.DEFAULT_ITEMS_PER_DAY for d in s.days)
-    assert all(js.R_USING_STATED_PREFERENCE in i.reason_codes
-               for d in s.days for i in d.items if i.kind != js.REVIEW)
+    assert all(len(d.items) <= pp.DEFAULT_ITEMS_PER_DAY for d in s.days)
+    assert all(pp.R_USING_STATED_PREFERENCE in i.reason_codes
+               for d in s.days for i in d.items if i.kind != pp.REVIEW)

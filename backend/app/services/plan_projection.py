@@ -1,12 +1,16 @@
-# Praxis924 — Journey Scheduler: projects Mentor OS recommendations onto time (ADR 0030, S2).
+# Praxis924 — Plan Projection: projects Mentor OS recommendations onto time (ADR 0030, S2).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
-"""**The scheduler may change TIME, never CURRICULUM (JS-6).**
+"""**The projection may change TIME, never CURRICULUM (JS-6).**
 
 Journey Authority changes *where the learner is*. Mentor OS changes *what is
 recommended*. This module only decides *which day* those recommendations appear on. Two
 learners on the same roadmap at the same position get the IDENTICAL sequence — only the
-dates and density differ. If that ever stops being true, the scheduler has become a
+dates and density differ. If that ever stops being true, the projection has become a
 second planner, which is the failure ADR 0030 exists to prevent.
+
+**Named a projection, not a scheduler** (ADR 0030 Amendment 1): it builds no schedule of
+its own, so the name states the constraint the module must never break. Learner-facing,
+this surface is **"Your Plan"** (D10).
 
 Bound by:
 - **Projection, never a plan (D5).** It answers *"if nothing changes, what is the most
@@ -32,9 +36,9 @@ from sqlalchemy.orm import Session
 from app.models.content import ContentItem
 from app.models.progress import LessonProgress, ReviewSchedule
 from app.models.user import User
-from app.services import velocity_service as vs
+from app.services import learning_capacity_service as lcs
 
-POLICY_VERSION = "journey-scheduler-v1"
+POLICY_VERSION = "plan-projection-v1"
 
 HORIZON_DAYS = 7            # owner lock-in (D8b)
 DEFAULT_ITEMS_PER_DAY = 1   # cold start: one meaningful thing, never a pile
@@ -72,11 +76,11 @@ class ScheduleDay:
 
 
 @dataclass
-class JourneySchedule:
+class PlanProjection:
     policy_version: str
     generated_at: datetime
     horizon_days: int
-    confidence: str                 # velocity confidence — warming_up | confident
+    confidence: str                 # capacity confidence — warming_up | confident
     study_weekdays: List[int]       # the rhythm this projection assumes
     days: List[ScheduleDay] = field(default_factory=list)
 
@@ -84,7 +88,7 @@ class JourneySchedule:
 def _roadmap_sequence(user: User) -> List[dict]:
     """The learner's roadmap tasks in curriculum order, unfinished ones only.
 
-    This is the SEQUENCE — the scheduler never reorders it (JS-6). Weeks are ordinal and
+    This is the SEQUENCE — the projection never reorders it (JS-6). Weeks are ordinal and
     already ordered; tasks within a week keep their authored order."""
     if not user.roadmap_data:
         return []
@@ -113,29 +117,29 @@ def _study_dates(start: date, weekdays: List[int], horizon: int) -> List[date]:
     return [d for d in days if d.weekday() in weekdays or d == start]
 
 
-def build(db: Session, user: User, now: Optional[datetime] = None) -> JourneySchedule:
+def build(db: Session, user: User, now: Optional[datetime] = None) -> PlanProjection:
     """Project Mentor OS's recommendations onto the next 7 days. Derived on read."""
     now = now or datetime.now(timezone.utc)
     today = now.astimezone(timezone.utc).date()
     horizon_end = today + timedelta(days=HORIZON_DAYS - 1)
 
-    velocity = vs.observe(db, user.id, now)
+    capacity = lcs.observe(db, user.id, now)
 
     # Rhythm: observed behaviour once confident (JS-2), else the stated preference.
     # `study_preference` is not a column yet (it arrives with the onboarding slice) —
     # until then the honest default is Flexible: every day is a candidate.
-    if velocity.is_confident and velocity.study_weekdays:
-        weekdays = velocity.study_weekdays
+    if capacity.is_confident and capacity.study_weekdays:
+        weekdays = capacity.study_weekdays
         rhythm_reason = R_MATCHES_LEARNER_RHYTHM
     else:
         weekdays = []
         rhythm_reason = R_USING_STATED_PREFERENCE
 
     per_day = DEFAULT_ITEMS_PER_DAY
-    if velocity.is_confident and velocity.study_weekdays:
+    if capacity.is_confident and capacity.study_weekdays:
         # Density follows observed pace, clamped. A burst cannot turn the plan into a
         # quota, and a slowdown cannot starve it to nothing (JS-2 failure modes).
-        weekly = max(1.0, velocity.lessons_per_active_week)
+        weekly = max(1.0, capacity.lessons_per_active_week)
         per_day = max(1, min(MAX_ITEMS_PER_DAY, round(weekly / max(1, len(weekdays)))))
 
     dates = _study_dates(today, weekdays, HORIZON_DAYS)
@@ -175,13 +179,13 @@ def build(db: Session, user: User, now: Optional[datetime] = None) -> JourneySch
             codes = [R_CURRENT_LESSON if not queue else R_NEXT_IN_SEQUENCE, R_CURRENT_PATH]
             queue.append(ScheduleItem(
                 kind=LESSON, title=task.get("title", "Lesson"),
-                est_minutes=velocity.typical_lesson_minutes,
+                est_minutes=capacity.typical_lesson_minutes,
                 reason_codes=codes, lesson_id=lesson_id,
             ))
         elif (task.get("type") or "").lower() == "checkpoint" or task.get("action"):
             queue.append(ScheduleItem(
                 kind=CHECKPOINT, title=task.get("title", "Checkpoint"),
-                est_minutes=velocity.typical_lesson_minutes,
+                est_minutes=capacity.typical_lesson_minutes,
                 reason_codes=[R_CHECKPOINT_AFTER_LESSONS],
                 task_id=str(task.get("id") or ""),
             ))
@@ -203,7 +207,7 @@ def build(db: Session, user: User, now: Optional[datetime] = None) -> JourneySch
         if day.items:
             days.append(day)
 
-    return JourneySchedule(
+    return PlanProjection(
         policy_version=POLICY_VERSION, generated_at=now, horizon_days=HORIZON_DAYS,
-        confidence=velocity.confidence, study_weekdays=weekdays, days=days,
+        confidence=capacity.confidence, study_weekdays=weekdays, days=days,
     )

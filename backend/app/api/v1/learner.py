@@ -41,11 +41,11 @@ def get_journey_schedule(
     next 7 days?"* — recomputed on every request, never stored. The horizon starts
     TODAY: past dates carry no recommendations (JS-1), so nothing can be missed and no
     learner is ever late. Items carry semantic `reason_codes`; Lucy turns them into
-    language (JS-4). The scheduler changes time, never curriculum (JS-6).
+    language (JS-4). The projection changes time, never curriculum (JS-6).
     """
     from datetime import datetime, timezone
 
-    from app.services.journey_scheduler import build
+    from app.services.plan_projection import build
 
     s = build(db, user, datetime.now(timezone.utc))
     return {

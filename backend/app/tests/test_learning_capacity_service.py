@@ -1,4 +1,4 @@
-# Praxis924 — Mentor OS velocity tests (ADR 0030 slice S1).
+# Praxis924 — Mentor OS learning-capacity tests (ADR 0030 slice S1).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 """Pins the owner's lock-ins: 30-day recency-weighted window; confidence gate of
 >=3 active weeks AND >=6 completions; rhythm derived from real study signals; measured
@@ -13,7 +13,7 @@ from app.models.content import (
 )
 from app.models.progress import LessonProgress
 from app.models.user import ExperienceLevel, User, UserRole
-from app.services import velocity_service as vs
+from app.services import learning_capacity_service as lcs
 
 NOW = datetime(2026, 8, 6, 12, 0, tzinfo=timezone.utc)
 
@@ -56,13 +56,13 @@ def _complete(db, user, lesson, when):
 
 def test_cold_start_is_warming_up_and_claims_nothing(db_session):
     user = _learner(db_session)
-    v = vs.observe(db_session, user.id, NOW)
-    assert v.confidence == vs.WARMING_UP
+    v = lcs.observe(db_session, user.id, NOW)
+    assert v.confidence == lcs.WARMING_UP
     assert v.is_confident is False
     assert v.active_weeks == 0 and v.completions == 0
     assert v.study_weekdays == []                       # no rhythm claimed
     assert v.reason_codes == ["WARMING_UP"]
-    assert v.typical_lesson_minutes == vs.DEFAULT_LESSON_MINUTES
+    assert v.typical_lesson_minutes == lcs.DEFAULT_LESSON_MINUTES
 
 
 def test_confidence_gate_needs_three_weeks_AND_six_completions(db_session):
@@ -73,26 +73,26 @@ def test_confidence_gate_needs_three_weeks_AND_six_completions(db_session):
         _complete(db_session, user_a, lessons[i], NOW - timedelta(days=1, hours=i))
     for i in range(3, 6):
         _complete(db_session, user_a, lessons[i], NOW - timedelta(days=8, hours=i))
-    va = vs.observe(db_session, user_a.id, NOW)
+    va = lcs.observe(db_session, user_a.id, NOW)
     assert va.completions == 6
     assert va.active_weeks == 2
-    assert va.confidence == vs.WARMING_UP               # weeks gate holds
+    assert va.confidence == lcs.WARMING_UP               # weeks gate holds
 
     # Three weeks but only FIVE completions — below the gate on volume.
     user_b = _learner(db_session)
     for i, days in enumerate([1, 2, 8, 15, 16]):
         _complete(db_session, user_b, lessons[i], NOW - timedelta(days=days))
-    vb = vs.observe(db_session, user_b.id, NOW)
+    vb = lcs.observe(db_session, user_b.id, NOW)
     assert vb.completions == 5 and vb.active_weeks >= 3
-    assert vb.confidence == vs.WARMING_UP               # volume gate holds
+    assert vb.confidence == lcs.WARMING_UP               # volume gate holds
 
     # Three weeks AND six completions — confident.
     user_c = _learner(db_session)
     for i, days in enumerate([1, 2, 8, 9, 15, 16]):
         _complete(db_session, user_c, lessons[i], NOW - timedelta(days=days))
-    vc = vs.observe(db_session, user_c.id, NOW)
+    vc = lcs.observe(db_session, user_c.id, NOW)
     assert vc.completions == 6 and vc.active_weeks >= 3
-    assert vc.confidence == vs.CONFIDENT
+    assert vc.confidence == lcs.CONFIDENT
     assert "OBSERVED_RHYTHM" in vc.reason_codes
 
 
@@ -102,9 +102,9 @@ def test_window_is_30_days_so_older_evidence_cannot_prop_up_a_claim(db_session):
     # Plenty of work, but ALL of it older than the window.
     for i in range(8):
         _complete(db_session, user, lessons[i], NOW - timedelta(days=40 + i))
-    v = vs.observe(db_session, user.id, NOW)
+    v = lcs.observe(db_session, user.id, NOW)
     assert v.completions == 0
-    assert v.confidence == vs.WARMING_UP
+    assert v.confidence == lcs.WARMING_UP
 
 
 def test_weekend_rhythm_is_detected_and_a_stray_day_does_not_join_it(db_session):
@@ -124,8 +124,8 @@ def test_weekend_rhythm_is_detected_and_a_stray_day_does_not_join_it(db_session)
         stray_tuesday -= timedelta(days=1)
     _complete(db_session, user, lessons[n], stray_tuesday)
 
-    v = vs.observe(db_session, user.id, NOW)
-    assert v.confidence == vs.CONFIDENT
+    v = lcs.observe(db_session, user.id, NOW)
+    assert v.confidence == lcs.CONFIDENT
     assert 5 in v.study_weekdays and 6 in v.study_weekdays     # weekend rhythm found
     assert 1 not in v.study_weekdays                           # stray Tuesday excluded
 
@@ -139,11 +139,11 @@ def test_effort_uses_measured_time_and_clamps_an_abandoned_tab(db_session):
     db_session.add(LessonTimeSpent(user_id=user.id, lesson_id=lessons[3].id,
                                    total_seconds=9 * 3600, last_heartbeat_at=NOW))
     db_session.commit()
-    v = vs.observe(db_session, user.id, NOW)
+    v = lcs.observe(db_session, user.id, NOW)
     # True median of 25/30/35/540 = 32.5 min. The 9-hour abandoned tab moves it by
     # half a minute instead of owning the estimate.
     assert v.typical_lesson_minutes == 32
-    assert v.typical_lesson_minutes <= vs.MAX_LESSON_MINUTES
+    assert v.typical_lesson_minutes <= lcs.MAX_LESSON_MINUTES
 
 
 def test_js3_stability_no_new_evidence_means_no_change(db_session):
@@ -153,10 +153,10 @@ def test_js3_stability_no_new_evidence_means_no_change(db_session):
     user = _learner(db_session)
     for i, days in enumerate([1, 2, 8, 9, 15, 16]):
         _complete(db_session, user, lessons[i], NOW - timedelta(days=days))
-    a = vs.observe(db_session, user.id, NOW)
-    b = vs.observe(db_session, user.id, NOW)
+    a = lcs.observe(db_session, user.id, NOW)
+    b = lcs.observe(db_session, user.id, NOW)
     assert vars(a) == vars(b)                           # deterministic within a moment
-    c = vs.observe(db_session, user.id, NOW + timedelta(days=1))
+    c = lcs.observe(db_session, user.id, NOW + timedelta(days=1))
     assert c.confidence == a.confidence
     assert c.study_weekdays == a.study_weekdays         # rhythm does not lurch
 
@@ -165,7 +165,7 @@ def test_no_lateness_concept_exists_in_the_payload(db_session):
     """D3/JS-1: this module reports pace, never 'behind'. A quiet learner simply has
     less evidence — there is no field that could express lateness."""
     user = _learner(db_session)
-    v = vs.observe(db_session, user.id, NOW)
+    v = lcs.observe(db_session, user.id, NOW)
     forbidden = {"late", "missed", "overdue", "behind", "deadline", "streak"}
     assert not (forbidden & set(vars(v)))
     assert not any(any(f in r.lower() for f in forbidden) for r in v.reason_codes)

@@ -1,10 +1,15 @@
-# Praxis924 — Mentor OS: observed learning velocity & rhythm (ADR 0030, slice S1).
+# Praxis924 — Mentor OS: the learner's observed learning capacity (ADR 0030, slice S1).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 """**JS-2**: how the learner ACTUALLY studies, derived from recorded evidence.
 
-This is Mentor OS knowledge, not a scheduler internal (ADR 0030 D1/D6d): the Journey
-Scheduler and Lucy both consume it, neither computes it. Data flows one way —
-evidence → this observation → {schedule, Lucy, mission}.
+This is Mentor OS knowledge, not a projection internal (ADR 0030 D1/D6d): the Plan
+Projection and Lucy both consume it, neither computes it. Data flows one way —
+evidence → this observation → {plan projection, Lucy, mission}.
+
+**Named for what it will hold, not only what it holds today** (ADR 0030 Amendment 1).
+Capacity today = pace + rhythm + real effort. Fatigue, consistency and confidence are
+the expected next signals, and they belong *here* — a consumer that derives any of them
+itself is the second brain D1 forbids.
 
 Owner lock-ins encoded here:
 
@@ -30,7 +35,7 @@ from sqlalchemy.orm import Session
 from app.models.activity import LessonTimeSpent
 from app.models.progress import ExerciseAttempt, LessonProgress
 
-POLICY_VERSION = "velocity-v1"
+POLICY_VERSION = "learning-capacity-v1"
 
 WINDOW_DAYS = 30            # owner lock-in
 RECENT_DAYS = 7             # the heavily-weighted tail
@@ -52,9 +57,9 @@ MIN_LESSON_MINUTES, MAX_LESSON_MINUTES = 3, 90
 
 
 @dataclass
-class Velocity:
-    """Observed pace. `confidence == warming_up` ⇒ callers MUST fall back to the
-    learner's stated preference; the numbers here are then informational only."""
+class LearningCapacity:
+    """Observed capacity to learn. `confidence == warming_up` ⇒ callers MUST fall back
+    to the learner's stated preference; the numbers here are then informational only."""
     policy_version: str
     confidence: str                       # warming_up | confident
     active_weeks: int                     # distinct ISO weeks with real study in-window
@@ -144,8 +149,8 @@ def _typical_minutes(db: Session, user_id: UUID) -> int:
     return max(MIN_LESSON_MINUTES, min(MAX_LESSON_MINUTES, minutes))
 
 
-def observe(db: Session, user_id: UUID, now: Optional[datetime] = None) -> Velocity:
-    """Derive the learner's observed pace and rhythm. Read-only, never stored."""
+def observe(db: Session, user_id: UUID, now: Optional[datetime] = None) -> LearningCapacity:
+    """Derive the learner's observed capacity — pace, rhythm, effort. Never stored."""
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(days=WINDOW_DAYS)
 
@@ -186,7 +191,7 @@ def observe(db: Session, user_id: UUID, now: Optional[datetime] = None) -> Veloc
     else:
         reasons.append("WARMING_UP")
 
-    return Velocity(
+    return LearningCapacity(
         policy_version=POLICY_VERSION,
         confidence=CONFIDENT if confident else WARMING_UP,
         active_weeks=active_weeks,
