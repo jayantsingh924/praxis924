@@ -147,6 +147,18 @@ The rule for new code is therefore stricter than before: any path that writes le
 must (a) `snapshot_lesson` before overwriting, and (b) route through `save_draft` when the
 lesson is published.
 
+**Regression requirement — read this before "simplifying" the pipeline:**
+
+> **Removing draft-first from the generation pipeline MUST fail the Flow A tests.**
+
+If someone deletes the `lesson_is_published(...)` branch in `_persist_sections_step` /
+`_persist_exercises_step` on the reasoning that "a draft is an extra hop, just write straight
+through", `test_ai_regeneration_of_a_published_lesson_leaves_the_live_lesson_untouched` fails
+immediately with `regeneration deleted live learner-facing rows`. That is the test doing its
+job, not an obstacle to route around. It drives the **real** persistence steps for exactly this
+reason: a test that only exercises `save_draft` would stay green while published content was
+being destroyed.
+
 ## Reversal condition
 
 This decision is load-bearing for Stage 3 (revisions hang off slot identity) and for anything

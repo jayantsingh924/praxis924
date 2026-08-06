@@ -13,6 +13,7 @@
 # publishing a draft, and restoring a revision.
 
 import json
+import re
 import uuid
 
 import pytest
@@ -21,6 +22,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
 from app.core.security import get_password_hash
+from app.services import generation_workflow as gw
 from app.models.content import (
     ContentItem, ContentStatus, Exercise, ExerciseType, Framework, GenerationStatus,
     LessonRevision, LessonSection, SectionType, Technology,
@@ -51,6 +53,33 @@ def wf_db():
     session = sessionmaker(autocommit=False, autoflush=False, bind=engine)()
     try:
         yield session
+    finally:
+        session.close()
+        engine.dispose()
+
+
+@pytest.fixture
+def workflow_db(monkeypatch):
+    """The workflow module's own `SessionLocal`, pointed at an isolated engine, so the
+    tests below can drive the REAL generation persistence steps rather than a stand-in.
+
+    `statements` records every SQL string the engine executes — that is how a DELETE
+    against live content is caught even if the row counts happen to come out right.
+    """
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    monkeypatch.setattr(gw, "SessionLocal", factory)
+
+    statements: list = []
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def _capture(_conn, _cursor, statement, _params, _context, _executemany):
+        statements.append(statement)
+
+    session = factory()
+    try:
+        yield session, statements
     finally:
         session.close()
         engine.dispose()
@@ -150,6 +179,64 @@ def test_generating_a_draft_does_not_modify_the_live_published_lesson(wf_db):
         "the live section text must be untouched while a draft exists"
     assert wf_db.query(ExerciseAttempt).filter(ExerciseAttempt.lesson_id == lesson.id).count() == attempts_before
     assert get_open_draft(wf_db, lesson.id) is not None, "the proposal must be waiting for review"
+
+
+def test_ai_regeneration_of_a_published_lesson_leaves_the_live_lesson_untouched(workflow_db):
+    """FLOW A, driven through the REAL persistence steps (`_persist_sections_step` /
+    `_persist_exercises_step`), not through `save_draft` directly.
+
+    This is the test that actually protects the rule. Asserting on `save_draft` only
+    proves the draft mechanism works; it says nothing about whether *generation* still
+    routes into it. Someone restoring a write-through branch in the workflow would leave
+    the mechanism-level test green and destroy published content — which is the exact
+    accident this whole change came from.
+    """
+    db, statements = workflow_db
+    lesson, exercises, _ = _seed_published_lesson_with_attempts(db)
+    live_questions = {e.slot_key: e.question for e in exercises}
+    live_ids = {e.id for e in exercises}
+    attempts_before = db.query(ExerciseAttempt).filter(ExerciseAttempt.lesson_id == lesson.id).count()
+    del statements[:]  # only what regeneration itself issues is interesting
+
+    gw._persist_sections_step(str(lesson.id), [
+        {"section_type": "main_explanation", "content": "REGENERATED explanation.",
+         "score": 9, "rounds": 1, "order_index": 0},
+    ])
+    slot_results = [
+        ({"slot_key": ex.slot_key, "type": "mcq", "kind": "mcq", "kind_label": "MCQ",
+          "objective": "obj"},
+         [{"question": f"REGENERATED question for {ex.slot_key}?",
+           "options": ["a", "b", "c", "d"], "answer": "b", "solution": "because b"}])
+        for ex in exercises
+    ]
+    gw._persist_exercises_step(str(lesson.id), lesson.title, slot_results)
+
+    db.expire_all()
+    # Match "DELETE FROM <table>", not a bare "DELETE" — every SELECT on content_items
+    # carries a `content_items_deleted_at` column label and would false-positive.
+    deleted_tables = {
+        m.group(1).lower()
+        for m in (re.match(r"\s*DELETE FROM\s+(\w+)", s, re.I) for s in statements) if m
+    }
+    assert not (deleted_tables & {"exercises", "lesson_sections", "exercise_attempts"}), (
+        f"regeneration deleted live learner-facing rows: {deleted_tables}"
+    )
+    live_now = db.query(Exercise).filter(Exercise.lesson_id == lesson.id).all()
+    assert {e.slot_key: e.question for e in live_now} == live_questions, \
+        "the live questions a learner is answering must be unchanged"
+    assert {e.id for e in live_now} == live_ids
+    section = db.query(LessonSection).filter(LessonSection.lesson_id == lesson.id).one()
+    assert section.content == "LIVE explanation the learner is reading.", \
+        "regeneration must not overwrite published teaching"
+    assert db.query(ExerciseAttempt).filter(ExerciseAttempt.lesson_id == lesson.id).count() == attempts_before, \
+        "ADR-0010's guarantee, unchanged: learner attempts survive regeneration"
+
+    draft = get_open_draft(db, lesson.id)
+    assert draft is not None, "regeneration must leave a draft for the author to review"
+    assert any("REGENERATED" in (s.get("content") or "") for s in (draft.sections or [])), \
+        "the generated sections must actually be in the draft, not discarded"
+    assert len(draft.exercises or []) == len(exercises), \
+        "every generated exercise must be in the draft"
 
 
 def test_publishing_a_draft_preserves_learner_attempts(wf_db):
