@@ -17,6 +17,7 @@ import {
 } from "lucide-react"
 import { GuestWall } from "../../../components/guest-wall"
 import { MissionToday } from "../../../components/mission-today"
+import { LearningCalendar } from "../../../components/learning-calendar"
 
 const GOALS = [
   { id: "interview_prep", title: "Interview Prep", icon: Target },
@@ -440,6 +441,11 @@ export default function RoadmapPage() {
               )
             })}
           </div>
+
+          {/* Phase D — "Your Rhythm": the journey through TIME, below the journey
+              through content (owner Q1). Collapsed by default; an evidence viewer,
+              never an action surface. */}
+          <LearningCalendar />
         </>
       )}
 

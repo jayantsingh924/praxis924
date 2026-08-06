@@ -104,6 +104,22 @@ export interface ReviewResult {
   last_reviewed_at?: string | null
 }
 
+
+/** LJX Phase D — the learner's rhythm for one month. An EVIDENCE VIEWER payload:
+ *  three canonical markers, recorded facts only, no acts/CTAs (owner rule). */
+export interface CalendarDay {
+  date: string
+  completed: number
+  completed_titles: string[]
+  reviews_due: number
+  review_titles: string[]
+  milestones: number
+}
+export interface LearningCalendar {
+  month: string          // YYYY-MM
+  days: CalendarDay[]    // days with nothing recorded are ABSENT
+}
+
 export const progressService = {
   summary: (): Promise<ProgressSummary> =>
     apiClient.get("/progress/summary").then((r) => r.data),
@@ -148,4 +164,7 @@ export const progressService = {
    * revisited quiz shows what they answered instead of a blank slate. */
   lessonAttempts: (lessonId: string): Promise<{ lesson_id: string; attempts: PriorAttempt[] }> =>
     apiClient.get(`/progress/lessons/${lessonId}/attempts`).then((r) => r.data),
+  /** Phase D: one month of rhythm facts (● completed · ▲ review due · ★ milestone). */
+  calendar: (month?: string): Promise<LearningCalendar> =>
+    apiClient.get("/progress/calendar", { params: month ? { month } : {} }).then((r) => r.data),
 }

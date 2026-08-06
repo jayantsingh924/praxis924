@@ -339,3 +339,106 @@ def mark_reviewed(
         next_review_date=row.next_review_date,
         last_reviewed_at=row.last_reviewed_at,
     )
+
+
+# ── Learning Calendar (LJX Phase D) ───────────────────────────────────────────
+
+@router.get("/calendar")
+def get_learning_calendar(
+    month: str | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The learner's rhythm for one month — an EVIDENCE VIEWER, never an action
+    surface (owner rule, 2026-08-06): three canonical markers only, all recorded
+    facts, no acts/CTAs/streak copy.
+
+    ● completed  — LessonProgress.completed_at bucketed by UTC day (all tracks:
+                   history is evidence and is never filtered, only guidance is).
+    ▲ reviews_due — ReviewSchedule.next_review_date, IN-TRACK per JA 2.0.2's lesson
+                   set (guidance-flavored; the cross-track queue stays on the
+                   review-queue endpoint, audit G1).
+    ★ milestones — MASTERY_MILESTONE events by their real occurred_at.
+
+    Days with nothing recorded are ABSENT from the payload — absence is silence.
+    """
+    import re
+    from datetime import date as _date, datetime as _dt, timedelta, timezone as _tz
+
+    from app.models.progress import LessonProgress, ReviewSchedule
+    from app.services import learner_state, mentor_events
+
+    now = _dt.now(_tz.utc)
+    if month is None:
+        month = now.strftime("%Y-%m")
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        raise ResourceNotFoundError("Invalid month")
+    y, m = int(month[:4]), int(month[5:7])
+    start = _date(y, m, 1)
+    end = _date(y + (1 if m == 12 else 0), 1 if m == 12 else m + 1, 1)
+    start_dt = _dt(y, m, 1, tzinfo=_tz.utc)
+    end_dt = _dt(end.year, end.month, 1, tzinfo=_tz.utc)
+
+    def _aware(dt):
+        # SQLite returns naive datetimes despite DateTime(timezone=True) — normalize
+        # before bucketing (the /activity/heartbeat TypeError class).
+        return dt.replace(tzinfo=_tz.utc) if dt is not None and dt.tzinfo is None else dt
+
+    days: dict = {}
+
+    def _day(d: _date) -> dict:
+        return days.setdefault(d.isoformat(), {
+            "date": d.isoformat(), "completed": 0, "completed_titles": [],
+            "reviews_due": 0, "review_titles": [], "milestones": 0,
+        })
+
+    # ● completions (titles capped — the popover names a few, the count says the rest)
+    comp_rows = (
+        db.query(LessonProgress.completed_at, ContentItem.title)
+        .join(ContentItem, ContentItem.id == LessonProgress.lesson_id)
+        .filter(LessonProgress.user_id == user.id,
+                LessonProgress.completed.is_(True),
+                LessonProgress.completed_at.isnot(None))
+        .all()
+    )
+    for completed_at, title in comp_rows:
+        d = _aware(completed_at)
+        if d is None or not (start_dt <= d < end_dt):
+            continue
+        bucket = _day(d.date())
+        bucket["completed"] += 1
+        if len(bucket["completed_titles"]) < 5:
+            bucket["completed_titles"].append(title)
+
+    # ▲ reviews due — in-track (2.0.2 lesson set); unresolvable track ⇒ unscoped
+    lesson_ids = learner_state._track_lesson_ids(db, (user.learning_track or ""))
+    rev_rows = (
+        db.query(ReviewSchedule.next_review_date, ReviewSchedule.lesson_id, ContentItem.title)
+        .join(ContentItem, ContentItem.id == ReviewSchedule.lesson_id)
+        .filter(ReviewSchedule.user_id == user.id,
+                ReviewSchedule.next_review_date >= start,
+                ReviewSchedule.next_review_date < end)
+        .all()
+    )
+    for due, lid, title in rev_rows:
+        if lesson_ids is not None and lid not in lesson_ids:
+            continue
+        bucket = _day(due)
+        bucket["reviews_due"] += 1
+        if len(bucket["review_titles"]) < 5:
+            bucket["review_titles"].append(title)
+
+    # ★ milestones — by real occurred_at
+    ms_rows = (
+        db.query(mentor_events.LearnerEvent.occurred_at)
+        .filter(mentor_events.LearnerEvent.user_id == user.id,
+                mentor_events.LearnerEvent.event_type == mentor_events.MASTERY_MILESTONE)
+        .all()
+    )
+    for (occurred_at,) in ms_rows:
+        d = _aware(occurred_at)
+        if d is None or not (start_dt <= d < end_dt):
+            continue
+        _day(d.date())["milestones"] += 1
+
+    return {"month": month, "days": sorted(days.values(), key=lambda x: x["date"])}
