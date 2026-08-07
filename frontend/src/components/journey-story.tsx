@@ -101,7 +101,7 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
   if (!current) return null
 
   return (
-    <div ref={wrap} className="relative pl-11 max-w-[600px]">
+    <div ref={wrap} className="relative pl-11 max-w-[760px] mx-auto">
       {/* the rail — travelled glows, ahead is a hairline */}
       <svg className="absolute left-0 top-0 w-6 pointer-events-none" width="24" height={rail.h || 4}
            viewBox={`0 0 24 ${rail.h || 4}`} preserveAspectRatio="none" aria-hidden="true">
@@ -122,6 +122,9 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
                                      flex items-center justify-center text-[8px] text-[#0e1210]">✓</span>
           <p className="text-[15px] font-semibold text-on-surface-variant m-0">{p.name}</p>
           {p.identity && <p className="font-serif text-sm text-on-surface-variant/60 mt-1">{p.identity}</p>}
+          {p.total > 0 && (
+            <p className="text-[11px] text-on-surface-variant/40 mt-1 tabular-nums">{p.done} of {p.total}</p>
+          )}
         </div>
       ))}
 
@@ -152,7 +155,7 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
         </Link>
 
         {items.length > 0 && (
-          <div className="mt-12">
+          <div className="mt-10 pl-5 border-l border-[#3a4a40]/25">
             <p className="text-[10px] tracking-[0.22em] uppercase text-on-surface-variant/70 mb-3 flex items-baseline gap-3">
               {STORY.todayLabel}
               <span className="tracking-[0.08em] text-on-surface-variant/50 tabular-nums normal-case">
@@ -184,8 +187,11 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
         </div>
       ))}
 
-      {/* the road does not end */}
-      <p className="font-serif text-sm text-on-surface-variant/50 tracking-wide">{STORY.ending}</p>
+      {/* the road does not end — the last stop is unnamed, and that is the point */}
+      <div className="relative">
+        <span data-dot className="absolute -left-[34px] top-[7px] w-[7px] h-[7px] rounded-full bg-on-surface-variant/25" />
+        <p className="font-serif text-sm text-on-surface-variant/45 tracking-wide">{STORY.ending}</p>
+      </div>
 
       <style>{`
         .j-breathe { box-shadow: 0 0 0 6px rgba(16,224,160,.15), 0 0 28px rgba(16,224,160,.15);
