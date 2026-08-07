@@ -29,6 +29,19 @@ The owner's framing of the underlying problem: *"The biggest issue isn't UI. It'
 continuity**."* Review the journey (Dashboard → Lesson → Lucy → Quiz → Challenge → Dashboard),
 do not fix screens independently.
 
+## ENGINEERING PRINCIPLE — Verify before rebuilding (owner, 2026-08-07)
+
+> **1. Verify. 2. Scope. 3. Fix.**
+> Not: *1. Assume broken. 2. Rewrite.*
+
+Earned, not theoretical: in this workstream two features were filed as "incomplete" and both
+turned out to be **fully built** — Suggest Edit needed zero work, and Discussion needed one
+admin view rather than a feature. Rebuilding either would have been days spent re-creating
+working code and re-introducing its bugs.
+
+A backlog item describes a **symptom the owner experienced**, never a diagnosis. Read the code
+and probe the running system before estimating anything.
+
 ## Working agreement — TWO modes, do not mix them
 
 **Mode A — dogfooding polish** (items D1–D4). The learner experience is approved and frozen:
@@ -113,7 +126,30 @@ No duplicate facts unless repetition serves a learning purpose. Any new feature 
 table first. (This is why "6 lessons remaining" was removed from the Mentor Notes facts —
 the Progress card owns it.)
 
-## 🔒 DASHBOARD FROZEN (owner, 2026-08-07)
+## 🔒 DASHBOARD — ACCEPTED · DEPLOYED · FROZEN (owner sign-off, 2026-08-07)
+
+**Status: ACCEPTED · Production: DEPLOYED (`4fe41ce`) · Verification: SUFFICIENT · Freeze: APPROVED.**
+
+**LOCKED DECISIONS — do not re-open these in discussion** unless a fundamental product
+direction changes:
+
+1. Lucy-first hierarchy
+2. Compact resume card
+3. Journey-facts fallback
+4. No inferred encouragement
+5. Greeting ≠ Mentor Notes (separate registers)
+6. Single-home information architecture (A2)
+7. Journey Authority owns journey state (A1)
+8. Consumers never derive
+
+**The dashboard now gets BUG FIXES ONLY.** Owner's reasoning, worth keeping because it is a
+failure mode and not just a preference:
+
+> *"Maine projects me dekha hai ki successful screens ko log unnecessary polish karte rehte
+> hain."* New features or visual experiments enter the dashboard only with a clear product
+> justification — not because someone had an idea while looking at it.
+
+
 
 The Dashboard UX workstream is **CLOSED and approved for ship**. Hierarchy, resume card,
 progress interpretation, journey-facts fallback, register separation, no-flattery and the
@@ -123,14 +159,30 @@ hai, isliye usse dubara churn karne ki zarurat nahi dikhti."*
 **Do not churn the dashboard again** without a fresh owner instruction. New dashboard
 observations get filed here as items — they do not become work.
 
-### Next three workstreams (owner order, 2026-08-07)
+### Workstream priorities (owner, 2026-08-07 — final order)
 
-1. **Lesson flow** — [[D17]] Finish Reading (under R1: reading stays self-declared, the
-   sequence after it is what changes) · [[D15]] Lucy card · [[D16]] Summary · checkpoint flow
-2. **Quiz experience** — [[D22]] one question at a time · [[D24]] Lucy during quiz ·
-   [[D23]] learn-after-wrong-answer · better mobile interaction
-3. **Lucy navigation** — [[D10]] ✅ **already shipped** (`b54f8b7` + `c0c34cd`) · context
-   preservation · [[D13]] multimodal roadmap (deferred to a future ADR by R3)
+**WS1 — Lesson Experience (HIGHEST)**
+[[D17]] Finish Reading · evidence-based completion · [[D15]] Lucy lesson card · [[D4]] reduce
+whitespace · [[D16]] Summary redesign · [[D21]] Suggest Edit · [[D20]] Discussion ·
+[[D19]] lesson navigation · [[D31]] Quick Check repeated in practice *(unruled — 3 options)*
+
+> ✅ **SETTLED by R8 (owner, 2026-08-07) — this is the canonical WS1 interpretation.**
+> "Finish Reading" is **not removed**. Reading stays a learner declaration because scroll is
+> not evidence of reading. What changes: that declaration no longer marks the lesson complete.
+> **Lesson completion becomes evidence-based** through the flow that follows it:
+> `Lesson → Finish Reading (self-declared) → Quick Check (mandatory) → Quiz → Exercise →
+> Challenge (optional/path-dependent) → Lesson Completed (system-determined)`.
+
+**WS2 — Quiz Experience**
+[[D22]] one question per screen · [[D23]] learn-after-wrong-answer · [[D24]] Lucy during quiz ·
+better mobile interaction · quiz-driven progression *(bounded by R2: the challenge never gates)*
+
+**WS3 — Lucy Experience**
+context preservation · [[D10]] return navigation ✅ **shipped** (`b54f8b7` + `c0c34cd`) ·
+[[D13]] multimodal *(deferred to a future ADR by R3)* · conversational continuity ([[D14]])
+
+*Note: D20/D21 moved from Sprint 4 into WS1 by this ordering. Both are already fully built —
+see their evidence notes; D21 is likely zero work.*
 
 ## OWNER RULINGS — round 2 (2026-08-07, after the dashboard pass)
 
@@ -167,6 +219,22 @@ This resolves the apparent clash between the core principle and C5: the principl
 be is the final word on whether the learner understood. The shape:
 `✓ I have finished reading → OK, now let's verify understanding → Quick Check → Quiz → Exercise
 → Challenge (optional)`.
+
+**R8 — THE CANONICAL RULE (owner, 2026-08-07), resolving the "Remove Finish Reading" wording:**
+
+> **The learner declares that they have finished reading.
+> The platform determines whether the lesson has been completed.**
+
+Two different concepts, and conflating them is what made the wording look contradictory:
+
+| | Who decides | Why |
+|---|---|---|
+| **Reading completion** | the LEARNER, by declaration | scroll ≠ reading; we never pretend otherwise (R1) |
+| **Lesson completion** | the PLATFORM, from evidence | Quick Check → Quiz → Exercise → Challenge (optional) |
+
+**"Finish Reading" is NOT removed.** What changes is that the declaration no longer *marks the
+lesson complete* — it hands off to the verification flow. Owner: *"The mistake meri wording me
+thi jab maine 'Remove Finish Reading' likh diya tha."*
 
 **R2 — OQ-3 UNCHANGED. The challenge stays optional and never gates.**
 > `Lesson Complete → Mastered → Challenge Proven (optional)`.
@@ -243,7 +311,22 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   *Options to put to the owner:* (a) hide already-answered checkpoint questions in practice;
   (b) show them, marked "already answered at the checkpoint"; (c) leave as-is (revisit is
   intentional practice).
-  *Not started — needs a ruling on which of the three.*
+  **Owner's recommendation (2026-08-07):** *option (a)* — **hide already-completed Quick Checks
+  in Practice.** Reasoning worth keeping, because it is a purpose distinction, not a preference:
+  > Quick Check asks *"did you understand before moving forward?"*
+  > Practice asks *"reinforce what you know."*
+  > They are not the same, so repeating the checkpoint verbatim is friction, not practice.
+
+  ⚠️ **ONE THING TO CONFIRM BEFORE CODE — "hide" means display only, right?**
+  - **Display-only** (safe, ~small): the two checkpoint questions stop appearing in the practice
+    list. The quiz gate is untouched — those answers still count as attempts, exactly as today.
+  - **Also stop counting** (contract change): the ratified gate is *"every gradeable exercise has
+    ≥1 attempt"* (`lesson_state_service.py:132`), and checkpoint answers already satisfy part of
+    it. Changing that touches the state machine and needs an ADR amendment.
+
+  The owner's stated reasoning is about what the learner *sees*, so display-only is the reading
+  I would implement — but it is one word of confirmation, and getting it wrong means either a
+  silent contract change or a wasted implementation.
 
 ## 1. Dashboard
 
@@ -391,13 +474,18 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   hide/unhide/delete. Admin UI: `app/admin/discussions/page.tsx` EXISTS. It is a **moderation
   queue, not an inbox** — its own header says *"reported comments"*, so an ordinary post is
   invisible until somebody reports it.
-  **Scope: one "all recent comments" view. Not "finish or hide". Sprint 4 (admin-only).**
+  **VERIFIED END-TO-END (2026-08-07, live stack):** posted a comment as a learner → `HTTP 200`,
+  row persisted, visible to learners. Database right now: **1 comment, 0 reports.**
+  `discussion_repository.list_reported_comments` does an **INNER JOIN on `discussion_reports`**,
+  so with zero reports the admin queue returns **zero rows** — the learner's post is real and
+  invisible at the same time. Nothing is broken; the admin surface is a moderation queue by
+  design and there is no inbox.
+  **RE-SCOPED by the owner (2026-08-07).** This was never "Discussion is broken". The real
+  problem is one sentence: **admin moderation queue ≠ admin discussion inbox.**
+  *Old scope:* finish the Discussion feature. *New scope:* **add an "All Recent Discussion"
+  admin view alongside the existing moderation queue.** Small and precise; the queue stays.
 
-- [ ] **D21 — Suggest Edit has a popup but no completed backend flow.**
-  *Owner's instruction: finish it or hide it.*
-  **EVIDENCE (2026-08-07) — NOT incomplete. LIKELY ZERO WORK.** `contributions.py` implements
-  submit · my · admin list · detail · **approve** · **reject**, and `app/admin/contributions/page.tsx`
-  exists. Verify by submitting one and opening `/admin/contributions` before writing any code.
+
 
 ## 4. Quiz
 
@@ -453,6 +541,24 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   real context in. The missing half is precisely the return path, i.e. [[D10]]. After R1/R2,
   D29's acceptance test is **D10 + D11 + D19**, not D17/D25.
 
+---
+
+---
+
+## ✅ CLOSED — VERIFIED. Do not re-open without a regression.
+
+Kept here rather than deleted **on purpose**: the owner asked to remove D21 from the backlog,
+and deleting it would delete the evidence that stops someone rebuilding it in six months. The
+intent — *"dobara discuss mat karna jab tak koi regression na aaye"* — is served by moving it
+out of the working list, not by erasing what was proven.
+
+- [x] **D21 — Suggest Edit has a popup but no completed backend flow.**
+  *Owner's instruction: finish it or hide it.*
+  **VERIFIED END-TO-END (2026-08-07, live stack) — ZERO WORK NEEDED.** Submitted a real
+  contribution as a learner: `POST /contributions` → **HTTP 201**, row created with
+  `status: "pending"`; `GET /contributions/my` returns it; `GET /contributions/admin` is
+  present and correctly guarded (**401** unauthenticated). Backend + admin UI both complete.
+  **Do not rebuild this.** If a gap ever appears it is in the admin UI, not the flow.
 ---
 
 ## In progress
