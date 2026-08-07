@@ -56,6 +56,13 @@ export interface LessonState {
   challenge_proven: boolean
   facts: {
     reading_finished: boolean
+    /** R9 — checkpoint membership, decided by lesson_state_service and RENDERED here.
+     *  No surface re-derives which exercises form the checkpoint (rule A1); before this,
+     *  the lesson viewer and the practice list each computed "first two MCQs" separately. */
+    checkpoint_ids?: string[]
+    checkpoint_total?: number
+    /** ATTEMPTED, never passed (R9). */
+    checkpoint_attempted?: boolean
     gradeable_total: number
     gradeable_attempted: number
     wrong_answers: number

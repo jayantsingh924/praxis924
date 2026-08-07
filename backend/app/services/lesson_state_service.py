@@ -45,6 +45,31 @@ LADDER = [UNREAD, READING, QUIZ_DONE, REVIEWED, PRACTICED, MASTERED]
 # set (practice workspace) or the two would disagree about quiz_done.
 _GRADEABLE_TYPES = (ExerciseType.mcq, ExerciseType.fill_blank)
 
+# ---- CHECKPOINT MEMBERSHIP — this service is the AUTHORITY (owner, 2026-08-07) -----
+# The in-lesson checkpoint ("Quick Check") used to be derived in the frontend, in TWO
+# places: the lesson viewer and the practice list. That is the A1 defect class — one
+# truth, two derivations — and it meant a change to the rule ("3 questions", "adaptive",
+# "not only MCQs") had to be made twice and could silently disagree.
+#
+# The rule itself is deliberately NOT the contract. What is contract: *this function
+# decides membership, everything else consumes it* — Journey Authority, the lesson
+# viewer, the practice workspace. Change the body freely; do not re-derive it elsewhere.
+#
+# `_CHECKPOINT_SIZE` is a tuning knob, not an identity (contrast slot_key, ADR 0010):
+# nothing is keyed on it, so it can move without a migration.
+_CHECKPOINT_SIZE = 2
+
+
+def checkpoint_exercise_ids(exercises: List[Exercise]) -> List:
+    """Which exercises form this lesson's checkpoint, in presentation order.
+
+    Ordered by `order_index` (never by insertion order) so the set is stable across
+    reads — an unordered `.all()` can return rows in any order, which would make the
+    checkpoint a different pair on different requests.
+    """
+    ordered = sorted(exercises, key=lambda e: (e.order_index if e.order_index is not None else 0, str(e.id)))
+    return [e.id for e in ordered if e.exercise_type == ExerciseType.mcq][:_CHECKPOINT_SIZE]
+
 
 @dataclass
 class LessonState:
@@ -106,6 +131,17 @@ def derive(db: Session, user_id: UUID, lesson_id: UUID, now: Optional[datetime] 
     )
     gradeable_ids = [e.id for e in gradeable]
     latest, first = _attempts_per_exercise(db, user_id, gradeable_ids)
+
+    # ---- fact: checkpoint (R9) ----------------------------------------------
+    # Deliberately generic in NAME and SHAPE: "checkpoint", not "quick_check", and a
+    # membership list rather than a question count, so the model survives a checkpoint
+    # that is drag-and-drop, code-prediction or flash cards rather than two MCQs
+    # (owner refinement, 2026-08-07).
+    #
+    # ATTEMPTED, never PASSED (R9): a wrong answer must not block. The checkpoint is
+    # reflection; the quiz is the evidence gate.
+    checkpoint_ids = checkpoint_exercise_ids(gradeable)
+    checkpoint_attempted = all(eid in latest for eid in checkpoint_ids) if checkpoint_ids else True
 
     # ---- fact: reading -------------------------------------------------------
     # Row exists = the learner opened the lesson (an act).
@@ -225,6 +261,10 @@ def derive(db: Session, user_id: UUID, lesson_id: UUID, now: Optional[datetime] 
         challenge_proven=challenge_proven,
         facts={
             "reading_finished": reading_finished,
+            # R9: consumers RENDER these; no surface re-derives checkpoint membership.
+            "checkpoint_ids": [str(i) for i in checkpoint_ids],
+            "checkpoint_total": len(checkpoint_ids),
+            "checkpoint_attempted": checkpoint_attempted,
             "gradeable_total": len(gradeable_ids),
             "gradeable_attempted": len(latest),
             "wrong_answers": wrong_count,

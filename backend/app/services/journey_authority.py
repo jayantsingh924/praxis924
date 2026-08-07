@@ -54,6 +54,12 @@ from app.services import lesson_state_service as ladder
 # happen in a codebase that already shipped five words for one state.
 READ_LESSON = "read_lesson"
 FINISH_READING = "finish_reading"
+# R9 (owner ruling, 2026-08-07): the checkpoint is a canonical step in the learner
+# journey, not a UI flourish — so the Authority owns it. Reopening this closed
+# vocabulary was an explicit owner decision: "Agar Journey Authority ko hi nahi pata ki
+# learner ko next kya karna hai, to phir Authority incomplete hai."
+# Named for the CONCEPT (checkpoint), not today's rendering (a two-MCQ "Quick Check").
+TAKE_CHECKPOINT = "take_checkpoint"
 TAKE_QUIZ = "take_quiz"
 REVIEW_ANSWERS = "review_answers"
 CONTINUE_PRACTICE = "continue_practice"
@@ -64,7 +70,8 @@ START_TRACK = "start_track"
 ALL_CAUGHT_UP = "all_caught_up"
 
 ACTS = (
-    READ_LESSON, FINISH_READING, TAKE_QUIZ, REVIEW_ANSWERS, CONTINUE_PRACTICE,
+    READ_LESSON, FINISH_READING, TAKE_CHECKPOINT, TAKE_QUIZ, REVIEW_ANSWERS,
+    CONTINUE_PRACTICE,
     NEXT_LESSON, NEXT_PATH, REVIEW_DUE, START_TRACK, ALL_CAUGHT_UP,
 )
 
@@ -73,6 +80,7 @@ ACTS = (
 # reason is undebuggable six months later ("why did it say practice?").
 LESSON_NOT_OPENED = "LESSON_NOT_OPENED"
 READING_NOT_FINISHED = "READING_NOT_FINISHED"
+CHECKPOINT_UNATTEMPTED = "CHECKPOINT_UNATTEMPTED"
 QUIZ_UNATTEMPTED = "QUIZ_UNATTEMPTED"
 WRONG_ANSWERS_UNREVIEWED = "WRONG_ANSWERS_UNREVIEWED"
 PRACTICE_NOT_STARTED = "PRACTICE_NOT_STARTED"
@@ -85,7 +93,8 @@ NO_TRACK_STARTED = "NO_TRACK_STARTED"
 NOTHING_DUE = "NOTHING_DUE"
 
 REASON_CODES = (
-    LESSON_NOT_OPENED, READING_NOT_FINISHED, QUIZ_UNATTEMPTED, WRONG_ANSWERS_UNREVIEWED,
+    LESSON_NOT_OPENED, READING_NOT_FINISHED, CHECKPOINT_UNATTEMPTED, QUIZ_UNATTEMPTED,
+    WRONG_ANSWERS_UNREVIEWED,
     PRACTICE_NOT_STARTED, PRACTICE_NOT_MASTERED, MASTERY_EVIDENCE_UNAVAILABLE,
     LESSON_MASTERED, PATH_COMPLETE, REVIEW_SCHEDULED, NO_TRACK_STARTED, NOTHING_DUE,
 )
@@ -147,6 +156,14 @@ def _from_ladder(state: ladder.LessonState, next_lesson_id: Optional[str]) -> Ne
         # dashboard said "Continue Reading" to someone who had finished reading.
         if not facts.get("reading_finished"):
             return NextAction(FINISH_READING, here, READING_NOT_FINISHED, CERTAIN)
+        # R9: the checkpoint must be ATTEMPTED before the quiz — never passed. A wrong
+        # answer moves the learner on exactly like a right one; blocking on score would
+        # turn a confidence check into a second exam, and the quiz is the exam.
+        # Membership comes from lesson_state_service (the authority); this reads the
+        # fact and never computes it. A lesson with no checkpoint reports True, so
+        # nothing new can stall.
+        if not facts.get("checkpoint_attempted", True):
+            return NextAction(TAKE_CHECKPOINT, here, CHECKPOINT_UNATTEMPTED, CERTAIN)
         return NextAction(TAKE_QUIZ, here, QUIZ_UNATTEMPTED, CERTAIN)
 
     if state.state == ladder.QUIZ_DONE:

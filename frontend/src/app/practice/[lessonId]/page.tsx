@@ -418,31 +418,19 @@ export default function PracticePage() {
       .catch(() => {})
   }
 
-  // D31 (owner, 2026-08-07): the lesson's Quick Check questions must not reappear here as
-  // fresh work. The two purposes are different — Quick Check asks "did you understand before
-  // moving forward?", Practice asks "reinforce what you know" — so repeating a checkpoint the
-  // learner already answered is friction, not practice.
+  // D31 + R9/A1: the checkpoint questions the learner already answered are not repeated
+  // here. Membership comes from the AUTHORITY (lesson_state_service via lessonState.facts)
+  // — the local "first two MCQs" copy that shipped with D31 was itself the A1 defect class
+  // (one truth, two derivations) and has been deleted.
   //
-  // DISPLAY ONLY. The quiz gate is "every gradeable exercise has >= 1 attempt"
-  // (lesson_state_service.py, RATIFIED) and those checkpoint answers still count exactly as
-  // they did — hiding a question the learner ALREADY ANSWERED cannot change a gate that only
-  // asks whether it was attempted. Nothing here touches the state machine.
-  //
-  // Which two: the lesson viewer takes `(mcq exercises).slice(0, 2)` as its checkpoints — the
-  // same derivation, kept in sync deliberately rather than passed around, because a mismatch
-  // would hide the wrong question. If that slice ever changes, change it here too.
-  const CHECKPOINT_COUNT = 2
+  // DISPLAY ONLY. The quiz gate is "every gradeable exercise has >= 1 attempt"; hiding a
+  // question the learner ALREADY ANSWERED cannot change a gate that asks only whether it
+  // was attempted.
   const checkpointIds = useMemo(
-    () => new Set(
-      (lesson?.exercises ?? [])
-        .filter((e) => e.exercise_type === "mcq")
-        .slice(0, CHECKPOINT_COUNT)
-        .map((e) => e.id),
-    ),
-    [lesson],
+    () => new Set(lessonState?.facts?.checkpoint_ids ?? []),
+    [lessonState],
   )
-  /** Practice list = everything except checkpoints the learner has ALREADY answered.
-   *  An unanswered checkpoint still appears: skipping it in the lesson must not make the
+  /** An UNANSWERED checkpoint still appears: skipping it in the lesson must not make the
    *  question vanish from the platform entirely. */
   const practiceExercises = useMemo(
     () => (lesson?.exercises ?? []).filter((ex) => !(checkpointIds.has(ex.id) && !!priors[ex.id])),

@@ -373,10 +373,16 @@ export default function LessonViewerPage() {
   // The loop's Check beats: the lesson's own first two MCQs, one after each core
   // explanation section. Real exercises, real evidence (recordAttempt) — the same
   // question later in /practice is a revisit, and attempts are attempts.
-  const checkpointExercises = useMemo(
-    () => (lesson?.exercises || []).filter((e) => e.exercise_type === "mcq").slice(0, 2),
-    [lesson],
-  )
+  // R9 / A1: membership comes from the AUTHORITY (lesson_state_service), never from a
+  // local "first two MCQs" rule. Two surfaces used to derive this independently, so a
+  // change to the rule had to be made twice and could silently disagree. Empty until the
+  // state lands — a consumer renders what it is told and invents nothing in the meantime.
+  const checkpointExercises = useMemo(() => {
+    const ids = lessonState?.facts?.checkpoint_ids
+    if (!ids?.length) return []
+    const byId = new Map((lesson?.exercises || []).map((e) => [e.id, e]))
+    return ids.map((id) => byId.get(id)).filter((e): e is NonNullable<typeof e> => !!e)
+  }, [lesson, lessonState])
 
   // D10 return-to-question: Lucy sends the learner back with ?checkpoint=<n> when they
   // asked from inside a checkpoint. Reopening waits for `checkpointExercises` — the

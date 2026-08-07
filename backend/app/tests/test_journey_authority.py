@@ -64,10 +64,51 @@ def test_reading_finished_is_the_distinction_resume_cannot_make():
 
 
 def test_act_and_reason_vocabularies_stay_closed():
-    """D3/A1: adding a value is a contract amendment, not a code change."""
-    assert len(ja.ACTS) == 10 and len(set(ja.ACTS)) == 10
-    assert len(ja.REASON_CODES) == 12 and len(set(ja.REASON_CODES)) == 12
+    """D3/A1: adding a value is a contract amendment, not a code change.
+
+    AMENDED ONCE (owner ruling R9, 2026-08-07): `take_checkpoint` was added, taking the
+    vocabulary from 10 acts to 11 and 12 reason codes to 13. The owner reopened it
+    deliberately, and the reasoning is the reason this test exists rather than a number:
+
+        "R9 ek UI behavior nahi hai. Ye learner journey ka canonical step hai. Agar
+         Journey Authority ko hi nahi pata ki learner ko next kya karna hai, to phir
+         Authority incomplete hai."
+
+    This counter failing is CORRECT behaviour for any unsanctioned addition. Do not bump
+    it to make a build green — an act added without a ruling is the defect it catches.
+    """
+    assert len(ja.ACTS) == 11 and len(set(ja.ACTS)) == 11
+    assert len(ja.REASON_CODES) == 13 and len(set(ja.REASON_CODES)) == 13
     assert set(ja.CERTAINTIES) == {"certain", "competing", "assumed"}
+    # The amendment itself, pinned: R9's step exists and sits between reading and quiz.
+    assert ja.TAKE_CHECKPOINT in ja.ACTS
+    assert ja.CHECKPOINT_UNATTEMPTED in ja.REASON_CODES
+
+
+# ── R9: the checkpoint step (owner ruling, 2026-08-07) ─────────────────────────
+
+def test_finished_reading_goes_to_the_checkpoint_before_the_quiz():
+    """R9: attempted, not passed. The checkpoint sits between the declaration and the
+    quiz, so a learner who says "I've finished reading" is asked to check their
+    understanding before being assessed on it."""
+    a = ja.for_lesson(_state(ladder.READING, reading_finished=True, checkpoint_attempted=False), RESUME_NEXT)
+    assert a.act == ja.TAKE_CHECKPOINT
+    assert a.reason_code == ja.CHECKPOINT_UNATTEMPTED
+
+
+def test_attempted_checkpoint_releases_the_quiz_even_when_answered_wrong():
+    """The gate is ATTEMPTED, never PASSED (R9). `checkpoint_attempted` is true once every
+    checkpoint exercise has an attempt — correctness is not consulted here at all, because
+    blocking on a wrong answer would turn a confidence check into a second exam."""
+    a = ja.for_lesson(_state(ladder.READING, reading_finished=True, checkpoint_attempted=True), RESUME_NEXT)
+    assert a.act == ja.TAKE_QUIZ
+
+
+def test_a_lesson_with_no_checkpoint_is_never_stalled_by_the_new_step():
+    """Absent fact ⇒ treated as satisfied. A lesson with no checkpoint exercises must not
+    acquire an unclearable gate the moment R9 ships."""
+    a = ja.for_lesson(_state(ladder.READING, reading_finished=True), RESUME_NEXT)
+    assert a.act == ja.TAKE_QUIZ
 
 
 # ── A3: the untagged branch — the regression the owner's rule needs ─────────────
