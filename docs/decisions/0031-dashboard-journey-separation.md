@@ -76,3 +76,101 @@ plan — the chapter shows today's steps as part of the story. The Plan Projecti
 show today's steps — they are the story's present tense — but as narrative lines, not
 an action list: the page keeps exactly ONE call to action ("Continue →"). Per-item
 CTAs, skip buttons and mission chrome belong to the Dashboard's decision surface.
+
+---
+
+## Amendment 2 — the Journey is a narrative surface, not a curriculum browser
+
+**Status: accepted 2026-08-08. Written after v1 shipped the exact thing this ADR already
+forbade.**
+
+### What happened
+
+v1 rendered the whole track above the hero:
+
+```
+Getting Started with FastAPI   0/6
+Modules and Packages           0/7
+Best Practices                 0/8
+Python Basics                  1/9
+Control Structures             0/10
+Object-Oriented Programming    0/12
+        ↓  (hero, somewhere below the fold)
+```
+
+Owner's reading: *"Ye Journey nahi rahi. Ye Roadmap ban gayi hai."* The page stopped
+answering *"where am I becoming better?"* and started answering *"here is your syllabus."*
+
+**This ADR already contained the law it broke** — *"a learner should never leave feeling
+they viewed a curriculum"* — so **restating the philosophy is not the fix.** The
+philosophy was never missing. It was unenforceable. Amendment 2 exists to make it fail a
+test instead of failing a review.
+
+### Root cause
+
+Two defects in `journey-story.tsx`, and the second is the interesting one:
+
+1. **Asymmetric curation.** The future was capped (`future.slice(0, 3)`); the past was
+   not (`past.map(...)`). Curation was applied to one half of the spine and forgotten on
+   the other.
+2. **Section membership is positional, not earned.** `past = stops.slice(0, idx)` puts
+   every stop that *sorts* before the chapter into the settled past — including ones the
+   learner never opened. v1 fixed the **tick** to be earned and left the **classification**
+   positional, so an untouched path rendered as history reading `0 of 6`.
+
+The deeper cause: `journey_paths()` returns the whole track, and the component rendered
+what it was given. **Backend data is not UI.** A projection endpoint answers "what
+exists"; the surface decides what deserves the learner's eye. A component that renders
+its payload one-to-one has no editorial layer, and every backend addition silently
+becomes UI.
+
+### The curation law (v2, binding)
+
+The Journey shows **the learner's neighbourhood, not the catalogue.**
+
+| Region | Contents | Cap |
+|---|---|---|
+| Past | **completed** stops only, most recent first | 2 |
+| Chapter | the current stop, with identity + today's steps + the single CTA | 1 |
+| Future | the next stops, in order | 3 |
+| Ending | "The journey continues…" | always |
+
+Rules that follow from it, each stated so it can be checked:
+
+- **CL-1 — Past means finished.** A stop is past **iff** it is completed. An unstarted
+  stop that sorts before the chapter belongs to the future, never to history. The page may
+  never present unearned work as the learner's own past.
+- **CL-2 — The chapter is visible without scrolling.** The current hero must be within
+  the first viewport at 1440 **and** 375. Making the learner hunt for their present is the
+  failure this amendment names.
+- **CL-3 — No counts in the narrative.** `0 of 6` is LMS language and is emotionally
+  dead; identity lines exist precisely to replace it. Progress counts live on
+  Dashboard/Progress (single-home IA, rule A2). The chapter may show today's steps as
+  prose.
+- **CL-4 — Collapse, never enumerate.** Everything beyond the caps is not rendered
+  shorter — it is **not rendered**. The catalogue already has a home: the Library.
+- **CL-5 — The spine is straight.** The curve was a symptom; stretching it across 20 stops
+  made it obvious. Straight spine, ruled by the owner as Designer (2026-08-07),
+  now folded in as v2 work rather than a deferred backlog item.
+
+### Enforcement — the part that actually prevents recurrence
+
+The e2e spec pins the law, not the pixels: at most 2 past + 1 chapter + 3 future stops;
+zero `\d+ of \d+` strings anywhere on the page; the chapter heading inside the first
+viewport at both widths; exactly one CTA. A future change that re-widens the page fails
+the build instead of reaching the owner's screen.
+
+**And the general rule this buys, beyond this page:** when a surface renders a projection
+endpoint, the cap belongs in the **component**, and it is asserted in a test. "The backend
+returned N, so we showed N" is not a design.
+
+### v2 scope
+
+**P0 — Journey ≠ Roadmap:** current hero first · collapse distant history · collapse
+distant future · past means completed.
+**P1:** straight spine · stronger hero↔rail connection · remove counts · identity over
+syllabus.
+
+Out of scope: everything else. This is a correction, not a redesign — the v1 design
+(one spine, past above, chapter on the line, future flowing out, one CTA) was approved and
+stands.
