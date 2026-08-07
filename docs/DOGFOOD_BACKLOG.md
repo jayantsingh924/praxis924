@@ -169,9 +169,18 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   there is no return path. *Wanted:* "Return to Lesson / Quiz / Dashboard", preserving the
   originating context.
   **EVIDENCE (2026-08-07):** grep for `from=` / `returnTo=` / `return_to=` / `backTo=` across
-  `frontend/src` returns **zero occurrences**. Context flows INTO Lucy from every entry point
-  (`?lesson_id=`, `&exercise_attempt_id=`) and nothing carries the learner back. Callers already
-  know their origin. No contract governs "how you get back". **Sprint 1, first.**
+  `frontend/src` returned **zero occurrences**. Context flowed INTO Lucy from every entry point
+  (`?lesson_id=`, `&exercise_attempt_id=`) and nothing carried the learner back.
+  **DONE — `b54f8b7`.** `lib/lucy-return.ts` (pure resolver, closed `lesson|practice`
+  vocabulary), origin captured before `router.replace` strips the query, control rendered in the
+  existing grounding banner, four entry points updated.
+  *Design note worth keeping:* the label is honest about its source. "Return to lesson" is only
+  said when a caller told us the origin; after a refresh the session's own lesson gets "Open this
+  lesson", which claims nothing about history — the same discipline as R1's ban on inferring that
+  someone read a page.
+  *Verified on the running app as a logged-in learner:* from=lesson → link + click lands on the
+  lesson · from=practice → "Return to practice" · no origin → "Open this lesson" and ZERO false
+  "Return to" links · 375px → link fully visible, no overflow · 0 page errors.
 
 - [ ] **D11 — Lucy does not continue from the lesson the learner is in.**
   *Observation:* she already knows the lesson; opening chat should continue it, not ask
