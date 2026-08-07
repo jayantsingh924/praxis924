@@ -64,9 +64,12 @@ solution. The solution is decided when the item is picked up.
 
 ## Open
 
-- [ ] **D4 — The lesson header has awkward vertical rhythm; the top of the page feels empty.**
-  ⭐ **NEXT TASK** (owner, 2026-08-07). *"The next dogfooding task is no longer the rail. It is
-  the lesson content/header spacing and reading rhythm."*
+- [x] **D4 — The lesson header has awkward vertical rhythm; the top of the page feels empty.** — DONE
+  **DONE** — owner ruled: attach the badges to the title block, not the toolbar. Measurement
+  found the void was ABOVE the group (toolbar y=144 → title y=207, badges floating between at
+  32px-above / 8px-below). Final: 16px above badges, 8px to title, chapter rail realigned to
+  1px of the title. Two traps recorded in the code: a bare `-mt-3` loses to `space-y-6`'s
+  specificity and changes nothing, and the rail's offset is PAIRED with the header margin.
   *Observation:* the stack before the article starts —
   `progress line → Back → toolbar → badges → TITLE` — reads as five separate bands, and the
   spacing between them is uneven. The page's top portion feels empty as a result.
