@@ -220,6 +220,22 @@ be is the final word on whether the learner understood. The shape:
 `✓ I have finished reading → OK, now let's verify understanding → Quick Check → Quiz → Exercise
 → Challenge (optional)`.
 
+**R9 — QUICK CHECK IS MANDATORY TO ATTEMPT, NOT TO PASS (owner, 2026-08-07).**
+> * Quick Check is **mandatory to attempt** before the Quiz.
+> * **Passing it is NOT required.**
+> * The **Quiz remains the evidence gate** for lesson completion.
+>
+> *"Quick Check ka objective: reflection. Not gating mastery. Mastery quiz se prove hogi."*
+
+Must attempt · need not score. A learner who gets it wrong is never blocked — that would turn
+a confidence check into an exam, which is what the Quiz is for. **This is the ONLY remaining
+architectural item in WS1**; it introduces a blocking gate the state machine has no concept of,
+so it needs an amendment when picked up.
+
+**R8 — CLOSED (owner, 2026-08-07): already implemented correctly.** Verified live; nothing to
+build. The residual work was presentation only, and shipped: the button now reads "I've
+Finished Reading" with a handoff line naming the quiz as what completes the lesson.
+
 **R8 — THE CANONICAL RULE (owner, 2026-08-07), resolving the "Remove Finish Reading" wording:**
 
 > **The learner declares that they have finished reading.
