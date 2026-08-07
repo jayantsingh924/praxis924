@@ -1,14 +1,23 @@
 /*
  * Praxis924 — learner dashboard (Dashboard IA contract D1–D7).
  *
- * Hierarchy (temporal only — structural content lives on Roadmap). Order 3↔4 swapped
- * by Sprint 2 ruling R1 (owner, 2026-08-05, the sanctioned intentional-redesign change):
- * mentor-guided learning is the promise, so the mentor's insight outranks raw numbers.
- *   1. Today's Journey  (Journey Authority consumer — sole primary CTA)
- *   2. Lucy             (voice only — never a destination)
- *   3. Mentor Notes     (one thought, one action)
- *   4. Today's Progress (three tiles; zero state = one quiet line)
+ * Hierarchy (temporal only — structural content lives on Roadmap). Sprint 2 ruling R1
+ * put the mentor above the numbers; the owner's beta review (2026-08-07, D-UX-02/04/06)
+ * finished the thought and put the mentor FIRST:
+ *
+ *   "User app kholta hai. Pehla sawal: mujhe aaj kya karna hai? — na ki main kaha ruk
+ *    gaya tha. Resume card important hai, lekin emotional anchor nahi hai."
+ *
+ * That is ADR 0031's invariant applied to pixel order — the Dashboard answers "what
+ * deserves my attention today?", and the mentor owns that answer.
+ *   1. Lucy + Mentor Notes (voice only — never a destination)
+ *   2. Today's Mission     (one quiet line)
+ *   3. Continue Learning   (Journey Authority consumer — STILL the sole primary CTA)
+ *   4. Today's Progress    (three tiles + one interpretation line; zero state = one line)
  *   5. Recent Activity
+ *
+ * Moving Lucy up does NOT create a competing CTA: she gains no button, so the contract's
+ * real invariant (one primary action) is untouched by the reorder.
  *
  * Dashboard never derives or repairs journey state (D7). It renders the effective
  * act from Resume only.
@@ -35,6 +44,7 @@ import { progressService } from "../../../services/progress-service"
 import { learnerService, LearnerState } from "../../../services/learner-service"
 import { mentorService } from "../../../services/mentor-service"
 import { continueBecause, JOURNEY_ACTS, LESSON_STATE_LABELS, RESUME, resumeWhere } from "../../../lib/lucy-voice"
+import { progressMeaning } from "../../../lib/progress-meaning"
 import { isInLesson, mark, DASHBOARD_PRIMARY, dashboardPrimaryHref } from "../../../services/journey-service"
 import { extractError } from "../../../services/admin-service"
 import { InstallPromptBanner } from "../../../components/install-prompt-banner"
@@ -173,12 +183,32 @@ export default function DashboardPage() {
 
       <InstallPromptBanner />
 
-      {/* 1. Today's Journey — sole primary CTA (contract D3 / D5: above the fold) */}
+      {/* 1. LUCY — the hero (owner D-UX-02/04/06, 2026-08-07). ADR 0031: the Dashboard
+          answers "what deserves my attention today?", and that answer is the mentor's,
+          not a resume button. Lucy is still VOICE ONLY (contract D2) — she gains no CTA
+          by moving up, so Today's Journey below remains the sole primary CTA. */}
+      <LucyHost />
+
+      {/* 3. Mentor Notes — above the numbers (R1): the mentor speaks before the stats. */}
+      {/* `hasActivity` mirrors the tiles' own active/zero branch below, so the empty
+          card can never claim "no evidence" beside tiles that show some (owner ruling
+          2026-08-05 — the platform never contradicts its own data on one screen). */}
+      <LucyMentorHome
+        hasActivity={!!lstate && ((lstate.progress[0]?.completed ?? 0) > 0 || lstate.xp.xp > 0 || lstate.streak.days > 0)}
+      />
+
+      {/* 2. Today's Mission — ONE quiet line, never a second card (owner Q1, LJX
+          Phase A). The card above and the mission's item 1 are the same act by
+          construction; this line only adds "and here's today's full set" and opens
+          the Learning Journey. Silent-absent on error/warming-up. */}
+      {!coreLoading && lstate && <MissionLine />}
+      {/* 3. Continue Learning — still the SOLE primary CTA, now answering "where was I?"
+          after Lucy has answered "why today?" (owner D-UX-02). */}
       {coreLoading ? (
         <Skeleton className="h-[140px]" />
       ) : lstate && card === "caught_up" ? (
         <section
-          className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
+          className="rounded-xl border border-primary/30 bg-primary/5 p-4 animate-rise"
           data-testid="todays-journey"
         >
           <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5">
@@ -201,7 +231,7 @@ export default function DashboardPage() {
         </section>
       ) : lstate && card === "start_track" ? (
         <section
-          className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
+          className="rounded-xl border border-primary/30 bg-primary/5 p-4 animate-rise"
           data-testid="todays-journey"
         >
           <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5">
@@ -226,7 +256,7 @@ export default function DashboardPage() {
         </section>
       ) : lstate?.resume.current_lesson ? (
         <section
-          className="rounded-xl border border-primary/30 bg-primary/5 p-5 animate-rise"
+          className="rounded-xl border border-primary/30 bg-primary/5 p-4 animate-rise"
           data-testid="todays-journey"
         >
           <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5 flex items-center gap-2 flex-wrap">
@@ -237,13 +267,10 @@ export default function DashboardPage() {
               </span>
             )}
           </p>
-          <p className="text-sm text-on-surface-variant truncate">
-            {[lstate.resume.current_lesson.technology?.name,
-              lstate.resume.current_lesson.domain?.name,
-              lstate.resume.current_lesson.path?.name]
-              .filter(Boolean)
-              .join(" ▸ ")}
-          </p>
+          {/* D7 (owner D-UX-03): the breadcrumb path, the where-line and the because-line
+              are GONE. The card was ~40-50% of the viewport to say one thing — "continue
+              this". Kicker, title, button. The path is one tap away on the lesson itself,
+              and Lucy above already carries the "why". */}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
             <h3 className="font-bold text-on-surface text-title-md truncate">
               {lstate.resume.current_lesson.lesson.name}
@@ -259,31 +286,9 @@ export default function DashboardPage() {
               {JOURNEY_ACTS[lstate.resume.next_action.act]?.cta ?? RESUME.cta}
             </Link>
           </div>
-          {resumeWhereLine && (
-            <p className="mt-2 text-sm text-on-surface">{resumeWhereLine}</p>
-          )}
-          {because && !(resumeWhereLine && isInLesson(lstate.resume.next_action)) && (
-            <p className="mt-1 text-xs text-on-surface-variant/80">{because}</p>
-          )}
         </section>
       ) : null}
 
-      {/* 1b. Today's Mission — ONE quiet line, never a second card (owner Q1, LJX
-          Phase A). The card above and the mission's item 1 are the same act by
-          construction; this line only adds "and here's today's full set" and opens
-          the Learning Journey. Silent-absent on error/warming-up. */}
-      {!coreLoading && lstate && <MissionLine />}
-
-      {/* 2. Lucy — voice only (contract D2) */}
-      <LucyHost />
-
-      {/* 3. Mentor Notes — above the numbers (R1): the mentor speaks before the stats. */}
-      {/* `hasActivity` mirrors the tiles' own active/zero branch below, so the empty
-          card can never claim "no evidence" beside tiles that show some (owner ruling
-          2026-08-05 — the platform never contradicts its own data on one screen). */}
-      <LucyMentorHome
-        hasActivity={!!lstate && ((lstate.progress[0]?.completed ?? 0) > 0 || lstate.xp.xp > 0 || lstate.streak.days > 0)}
-      />
 
       {/* 4. Today's Progress. Sprint 2 R2 (owner 2026-08-05): the zero state is ONE
           quiet line, never a strip of three nothing-tiles (the old block was three
@@ -322,6 +327,14 @@ export default function DashboardPage() {
         )
       )}
 
+      {/* D9 (owner D-UX-07): the same numbers, said in words. "3/9" is data; "One-third of
+          Python Basics complete — 6 lessons remaining" is meaning. It restates only what the
+          tiles already show, so it can never contradict them. */}
+      {!coreLoading && lstate && progressMeaning(lstate.progress[0]) && (
+        <p className="text-sm text-on-surface-variant px-1 -mt-1">
+          {progressMeaning(lstate.progress[0])}
+        </p>
+      )}
       {/* 5. Recent Activity */}
       <LucyTimeline recent={3} />
 
