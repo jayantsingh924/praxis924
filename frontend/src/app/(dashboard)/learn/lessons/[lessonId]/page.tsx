@@ -452,16 +452,21 @@ export default function LessonViewerPage() {
           would have moved the rail visually AND changed keyboard behaviour.
 
           Polish pass (D1, same day):
-          - `lg:mt-32` drops the rail to the lesson title's baseline instead of the browser
-            top. Starting level with the viewport made the rail read as a second page next
-            to the article rather than part of it. `h-` shrinks by the same 8rem so the
-            panel still ends where it did — the offset is spent, not added.
+          - The rail drops to the lesson title's baseline instead of the browser top.
+            Starting level with the viewport made it read as a second page next to the
+            article rather than part of it. `h-` shrinks by the same amount so the panel
+            still ends where it did — the offset is spent, not added.
+            ⚠️ This offset is PAIRED with the header's own top margin: D4 pulled the title
+            up 36px and the rail did not follow, so it sat 37px low until this was retuned
+            (8rem → 7rem, height 14rem → 13rem). Change one, re-measure the other — and measure
+            the rail RELATIVE to the title, never by absolute y: the dismissible beta banner
+            shifts every absolute coordinate on the page by ~20px.
           - border + tinted surface + radius (the page's own `#3a4a40`/`#18221d` tokens,
             same as every other panel here) so the list looks placed rather than floating.
           - 17rem wide: 15rem truncated chapter titles ("How AI Remembers Convers…"), and
             the extra 32px buys most of them back. */}
       {!focusMode && showChapters && (
-        <aside className="hidden lg:block lg:order-2 lg:w-[17rem] lg:shrink-0 lg:mt-32 lg:h-[calc(100vh-14rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-[#3a4a40]/20 lg:bg-[#18221d]/40 lg:p-3">
+        <aside className="hidden lg:block lg:order-2 lg:w-[17rem] lg:shrink-0 lg:mt-[7rem] lg:h-[calc(100vh-13rem)] lg:overflow-y-auto lg:rounded-xl lg:border lg:border-[#3a4a40]/20 lg:bg-[#18221d]/40 lg:p-3">
           <LessonChapters items={siblingChapters} loading={siblingLoading} currentId={lessonId} frameworkId={lesson?.framework_id} />
         </aside>
       )}
@@ -599,7 +604,23 @@ export default function LessonViewerPage() {
             </div>
           </div>
 
-          <div ref={articleRef} className="space-y-8">
+          {/* D4 (owner ruling, 2026-08-07): the badges describe the LESSON, not the page
+              chrome, so they belong to the title block — and measurement showed the empty
+              band was ABOVE the group, not inside it: the toolbar ended at y=144 and the
+              title began at y=207, with the badges floating in between at a 24px-above /
+              8px-below asymmetry. `-mt-3` closes that band so chrome → badges → title →
+              summary reads as one descent instead of four separate strips. Nothing inside
+              the group moves; the space-y-8 below it is untouched.
+
+              `!` is required, not sloppiness: the parent is `space-y-6`, which Tailwind emits
+              as `.space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.5rem }` —
+              specificity 0,3,0 against a bare utility's 0,1,0. A plain `-mt-3` here compiles
+              fine, ships, and changes nothing (measured: identical 63px both ways).
+
+              Tuned by measurement, not taste: `space-y-6` (24px) put 32px above the badges;
+              `-mt-3` overshot to -4px (they overlapped the Back button); `mt-2` lands ~16px —
+              attached to the title block, clearly separated from the chrome. */}
+          <div ref={articleRef} className="space-y-8 !mt-2">
             {/* Lesson header — position, level, and read time up top; the long topic string
                 moves into a "What you'll learn" card below the title instead of overflowing
                 the meta row (it used to render inline there and wrapped into a wall of text). */}
