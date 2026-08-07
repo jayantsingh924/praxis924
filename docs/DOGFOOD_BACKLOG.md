@@ -129,6 +129,37 @@ ADR**. This is Option D from the assessment: zero architectural cost, no failove
 **D5 precondition:** *"Before implementing D5, first tag the GenAI lessons with the appropriate
 skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
 
+## 0. Found while dogfooding the fixes themselves
+
+- [x] **D30 — Returning from Lucy sent an in-lesson Quick Check to the practice page.**
+  *Observation (owner, 2026-08-07, real use):* opened Lucy from the lesson's quiz checkpoint;
+  [[D10]]'s return button landed on `/practice`. Expected: back to the lesson, at the same
+  popup.
+  *Root cause — my bug in D10:* `ExerciseItem` renders in TWO hosts (the lesson's checkpoint
+  overlay and the practice workspace) and I hard-coded `from=practice` inside the shared
+  component. A shared component does not know where it is; its host does.
+  *Fix:* host passes `askLucyReturn`; the checkpoint sends `&from=lesson&checkpoint=<n>`; the
+  link reads **"Back to the question"** and reopens that exact overlay.
+  *Commit:* `c0c34cd` — verified on the rebuilt Docker image (overlay reopens, URL cleaned,
+  0 page errors).
+
+- [ ] **D31 — The in-lesson Quick Check questions appear AGAIN in the practice workspace.**
+  *Observation (owner, 2026-08-07):* *"jo quiz hum lession me kar lete hai use practice me
+  dikhana hi nahi chahiye"* — a question already answered at the lesson checkpoint should not
+  reappear as new work in practice.
+  **EVIDENCE — this is deliberate today, not an oversight.** `lessons/[lessonId]/page.tsx:376`
+  takes the first 2 MCQs as checkpoints, and its own comment states the intent:
+  *"the same question later in /practice is a revisit, and attempts are attempts."*
+  **Why this needs an owner decision, not a quick fix:** the quiz gate in the ratified state
+  machine is *"every gradeable exercise has ≥1 attempt"* (`lesson_state_service.py:132`).
+  Checkpoint answers already satisfy part of that gate. Hiding those two in practice is a
+  presentation change and safe; but if the intent is "they should not count twice", that
+  touches the gate itself — a contract change.
+  *Options to put to the owner:* (a) hide already-answered checkpoint questions in practice;
+  (b) show them, marked "already answered at the checkpoint"; (c) leave as-is (revisit is
+  intentional practice).
+  *Not started — needs a ruling on which of the three.*
+
 ## 1. Dashboard
 
 - [ ] **D5 — Lucy's state is stale; she is still showing the onboarding message.**
