@@ -126,6 +126,28 @@ ADR**. This is Option D from the assessment: zero architectural cost, no failove
 | 3 | **D9**, **D7** | dashboard polish |
 | 4 | **D20** | admin-only, not learner-facing |
 
+### Owner's D-UX numbering → backlog IDs (2026-08-07)
+
+The owner filed a second dashboard pass using its own numbering. Same items, mapped here so
+neither list drifts. **None of these are done.**
+
+| Owner | Backlog | Status |
+|---|---|---|
+| D-UX-01 stale Lucy | [[D5]] | 🔴 blocked on content tagging (ruled: don't touch Lucy) |
+| D-UX-02 Lucy is the hero, resume card down | [[D6]] | open |
+| D-UX-03 resume card too large | [[D7]] | open · Sprint 3 |
+| D-UX-04 Lucy-first hierarchy | [[D6]] | open (same item as D-UX-02) |
+| D-UX-05 merge greeting + Mentor Notes | [[D8]] | open · ⚠️ ADR 0026 registers |
+| D-UX-06 dashboard information flow | [[D6]] | open (same item) |
+| D-UX-07 progress needs interpretation | [[D9]] | open · Sprint 3 |
+
+Owner's intent: *"Kal Claude ke saath ek hi pass me fix karna better rahega instead of
+chhote-chhote changes."* → **do D6+D7+D9 as ONE dashboard pass**, not three commits.
+
+Owner's standing instruction: *"tum normal learner ki tarah app use karte raho"* — keep using
+the app as a learner and file anything awkward, repetitive, or unnatural. Real usage beats
+design review.
+
 **D5 precondition:** *"Before implementing D5, first tag the GenAI lessons with the appropriate
 skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
 
@@ -171,6 +193,14 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   skill plan is empty because the lessons carry no skill tags. Measured: **7 of 21** published
   lessons tagged; **0 of the 6 GenAI F1 lessons**. Lucy is not static — she has no evidence to
   speak from.
+  **CONFIRMED with the exact string (2026-08-07):** the message the owner saw —
+  *"I can already see your progress. I'll start pointing out patterns as I gather more evidence
+  for each skill."* — is `MENTOR_NOTES.emptyActive` (`lucy-voice.ts:335`). That string's own
+  comment already names the cause: *"Mentor Notes derives from SKILL-ATTRIBUTED evidence, and
+  most curriculum exercises aren't skill-tagged yet (the Skill Tagging Expansion gap)."*
+  It is also ALREADY the improved copy from an owner ruling on 2026-08-05 (it used to say "No
+  evidence yet" next to visible progress). So the card is not failing to update — it is
+  correctly reporting "not enough evidence for insights", and there is none to have.
   **Owner ruling:** tag the curriculum first. *"Don't touch Lucy."* Modifying Lucy to sound
   livelier without evidence is exactly what ADR 0026 (engine decides, evidence proves, Lucy
   speaks) forbids.
