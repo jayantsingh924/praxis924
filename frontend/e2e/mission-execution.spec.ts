@@ -83,6 +83,9 @@ test.describe("The Journey — philosophy acceptance", () => {
     })).json()
     const first = (m.items ?? []).find((i: { state: string }) => i.state === "pending") ?? m.items?.[0]
 
+    // The mobile tab bar is fixed; scroll the CTA clear before clicking so the
+    // test measures the product, not an obscured hit target.
+    await cta.scrollIntoViewIfNeeded()
     await cta.click()
     if (first?.lesson_id) {
       await expect(page).toHaveURL(new RegExp(`/learn/lessons/${first.lesson_id}`), { timeout: 20_000 })

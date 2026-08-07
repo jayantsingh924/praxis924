@@ -80,9 +80,22 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
   const chapterRef = useRef<HTMLElement>(null)
 
   const currentPathName = lstate.resume.current_lesson?.path?.name ?? null
-  const stops = lstate.journey?.length ? lstate.journey : []
+  // Fall back to `unlocks` when `journey` is absent: during a rolling deploy the
+  // frontend can be newer than the API for a few seconds, and a blank page is a
+  // worse answer than a shorter road. Same shape, leaf-scoped instead of
+  // track-scoped. (Found when a stale backend served no `journey` at all.)
+  const stops: Stop[] = lstate.journey?.length
+    ? lstate.journey
+    : (lstate.unlocks ?? []).map((u) => ({
+        path: u.path, name: u.name, done: u.done ?? 0, total: u.total ?? 0,
+        completed: u.completed, identity: u.identity ?? "", identity_future: u.identity_future ?? "",
+      }))
   const { past, current, future } = splitJourney(stops, currentPathName)
-  const prevName = past.length ? past[past.length - 1].name : ""
+  // "X is crossed" may only name a stop the learner ACTUALLY finished. Journey
+  // stops are ordered curriculum, so the one just above can legitimately be
+  // unfinished — claiming it as crossed is the same lie the tick bug told.
+  const lastDone = [...past].reverse().find((s) => s.completed)
+  const prevName = lastDone ? lastDone.name : ""
 
   const items = mission?.items ?? []
   const first = items.find((i) => i.state === "pending") ?? items[0] ?? null
