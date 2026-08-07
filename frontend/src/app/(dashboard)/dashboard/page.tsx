@@ -195,6 +195,18 @@ export default function DashboardPage() {
           2026-08-05 — the platform never contradicts its own data on one screen). */}
       <LucyMentorHome
         hasActivity={!!lstate && ((lstate.progress[0]?.completed ?? 0) > 0 || lstate.xp.xp > 0 || lstate.streak.days > 0)}
+        /* RULING 1: verified journey facts for the no-skill-evidence case. Every value
+           here is already rendered elsewhere on this screen, so the card can restate but
+           never out-claim it. */
+        facts={lstate ? {
+          scopeName: lstate.progress[0]?.scope === "platform" ? null : lstate.progress[0]?.name,
+          completed: lstate.progress[0]?.completed,
+          total: lstate.progress[0]?.total,
+          streakDays: lstate.streak.days,
+          currentLessonName: lstate.resume.current_lesson?.lesson.name ?? null,
+          xp: lstate.xp.xp,
+          level: lstate.xp.level,
+        } : undefined}
       />
 
       {/* 2. Today's Mission — ONE quiet line, never a second card (owner Q1, LJX

@@ -29,6 +29,7 @@ import {
 } from "../lib/lucy-voice"
 import { readSeen, markSeen } from "../lib/motion-experiment"
 import { LucyFace } from "./lucy-face"
+import { journeyFacts, violatesJourneyFactRules, type JourneyFactsInput } from "../lib/journey-facts"
 // The weekly digest card ("Attempts 1 / Correct 1 / …") is GONE — owner: those are
 // LMS stats, not the learner model; a number row answers no mentor question. The
 // narrative (observations) and readiness (diagnosis) stay; raw counts do not.
@@ -225,7 +226,16 @@ export function LucyReadinessCard({ home }: { home: MentorHome | null }) {
  * remains is exactly one thought and one action: the mentor's current insight with its
  * "Practice it now" CTA — placed ABOVE the stat tiles by ruling R1, because
  * mentor-guided learning is the promise and numbers come after the mentor. */
-export function LucyMentorHome({ hasActivity = false }: { hasActivity?: boolean }) {
+export function LucyMentorHome({
+  hasActivity = false,
+  facts,
+}: {
+  hasActivity?: boolean
+  /** RULING 1 (owner, 2026-08-07): verified journey facts, used ONLY when the skill
+   *  engine has nothing. Passed down from the dashboard's already-loaded learner state —
+   *  this component derives nothing and asks for nothing extra. */
+  facts?: JourneyFactsInput
+}) {
   const { obs, setObs, recs } = useMentorNotes()
   const userId = useAuthStore((s) => s.user?.id)
 
@@ -261,18 +271,38 @@ export function LucyMentorHome({ hasActivity = false }: { hasActivity?: boolean 
   // the card then says what is actually missing (enough skill-attributed evidence for
   // patterns). `hasActivity` comes from the dashboard's own already-loaded learner
   // state; the observation engine and its thresholds are untouched.
-  if (obs.length === 0)
+  if (obs.length === 0) {
+    // RULING 1 (owner, 2026-08-07): with no skill evidence, speak from verified journey
+    // facts rather than repeating "I'll start pointing out patterns" — true, but frozen
+    // until the curriculum is skill-tagged. Facts are counts the learner can check
+    // against the tiles on this same screen; nothing here interprets or judges skill.
+    const lines = (facts ? journeyFacts(facts) : []).filter((l) => !violatesJourneyFactRules(l))
     return (
-      <section className="rounded-2xl border border-[#3a4a40]/30 bg-[#18221d] p-4 sm:p-5" data-testid="mentor-notes-empty">
-        <div className="flex items-center gap-2 mb-1.5">
-          <LucyFace size="sm" />
-          <h3 className="text-sm font-bold text-on-surface">{MENTOR_NOTES.heading}</h3>
-        </div>
-        <p className="text-sm text-on-surface-variant">
-          {hasActivity ? MENTOR_NOTES.emptyActive : MENTOR_NOTES.empty}
+      <section
+        className="rounded-2xl border border-[#3a4a40]/30 bg-[#18221d] p-4 sm:p-5"
+        data-testid="mentor-notes-empty"
+      >
+        {/* RULING 2: NOT merged with the greeting — a different register must LOOK
+            different. The greeting is Lucy's face and voice; this is a ledger. No face
+            here, a quiet mono label instead, and facts as rows. Same register contract
+            (ADR 0026), less visual duplication. */}
+        <p className="font-code-label text-code-label uppercase tracking-widest text-on-surface-variant/70 mb-2">
+          {MENTOR_NOTES.heading}
         </p>
+        {lines.length > 0 ? (
+          <ul className="space-y-1" data-testid="mentor-notes-facts">
+            {lines.map((l) => (
+              <li key={l} className="text-sm text-on-surface tabular-nums">{l}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-on-surface-variant">
+            {hasActivity ? MENTOR_NOTES.emptyActive : MENTOR_NOTES.empty}
+          </p>
+        )}
       </section>
     )
+  }
 
   return (
     <section className="space-y-4" data-testid="lucy-mentor-home">
