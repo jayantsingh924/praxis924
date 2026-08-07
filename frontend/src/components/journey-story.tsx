@@ -1,0 +1,199 @@
+// Praxis924 — The Journey: one spine, the learner's story (J1/J2). © 2026 Jayant Singh. All Rights Reserved.
+"use client"
+
+/**
+ * The v5-approved philosophy, implemented (never the pixels — owner's condition):
+ * - ONE spine runs the page: settled past above, THE CHAPTER on the line, the
+ *   future flowing out of it. No sections, no cards, no hero/journey boundary.
+ * - The learner reads their story in TENSE: identity lines (owner-authored
+ *   curriculum assets) speak as "You build…", futures as "You'll…". Absent line ⇒
+ *   silence (Article V) — never invented copy.
+ * - Exactly ONE call to action on the page: `Continue →` (text, not a button).
+ *   Today's steps render as narrative lines — no per-item CTAs, no skip chrome
+ *   (ADR 0031 Am.1 rule 3: the Dashboard owns the decision surface).
+ * - ONE motion: the breathing dot. Everything else is still.
+ * - Scroll memory: the page opens at the chapter (deep-links win over it).
+ * - Never "Week N", never backend nouns, never a completion state — the page
+ *   closes with "The journey continues…".
+ */
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { LearnerState } from "../services/learner-service"
+import { Mission } from "../services/mentor-service"
+import { STORY } from "../lib/lucy-voice"
+
+type Unlock = LearnerState["unlocks"][number]
+
+function splitJourney(unlocks: Unlock[], currentPathName: string | null) {
+  // The chapter is the named current path when it's in the leaf list; else the
+  // first incomplete unlocked path; else (everything done) the last path.
+  let idx = currentPathName ? unlocks.findIndex((u) => u.name === currentPathName) : -1
+  if (idx < 0) idx = unlocks.findIndex((u) => u.unlocked && !u.completed)
+  if (idx < 0) idx = unlocks.length - 1
+  return { past: unlocks.slice(0, Math.max(0, idx)), current: unlocks[idx] ?? null, future: unlocks.slice(idx + 1) }
+}
+
+/** The gently-curved rail (J2): measured after layout, drawn through the real dot
+ *  positions with a soft alternating lean — never a mechanical rule. */
+function useRail(container: React.RefObject<HTMLDivElement | null>, deps: unknown[]) {
+  const [d, setD] = useState<{ lit: string; thin: string; h: number }>({ lit: "", thin: "", h: 0 })
+  useLayoutEffect(() => {
+    const el = container.current
+    if (!el) return
+    const draw = () => {
+      const dots = Array.from(el.querySelectorAll<HTMLElement>("[data-dot]"))
+      if (dots.length < 2) return
+      const base = el.getBoundingClientRect()
+      const pts = dots.map((n) => {
+        const r = n.getBoundingClientRect()
+        return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, here: n.dataset.dot === "here" }
+      })
+      const seg = (a: { x: number; y: number }, b: { x: number; y: number }, lean: number) =>
+        ` C ${a.x + lean} ${a.y + (b.y - a.y) / 3}, ${b.x - lean} ${b.y - (b.y - a.y) / 3}, ${b.x} ${b.y}`
+      // Travelled (lit) runs only UP TO the here-dot; everything after is a
+      // hairline. With no past at all, nothing is lit — the journey is ahead.
+      let reachedHere = pts[0].here
+      let lit = reachedHere ? "" : `M ${pts[0].x} ${pts[0].y}`
+      let thin = reachedHere ? `M ${pts[0].x} ${pts[0].y}` : ""
+      for (let i = 1; i < pts.length; i++) {
+        const lean = i % 2 ? 7 : -7
+        if (!reachedHere) {
+          lit += seg(pts[i - 1], pts[i], lean)
+          if (pts[i].here) { reachedHere = true; thin = `M ${pts[i].x} ${pts[i].y}` }
+        } else thin += seg(pts[i - 1], pts[i], lean)
+      }
+      if (!reachedHere) thin = ""
+      setD({ lit, thin, h: el.scrollHeight })
+    }
+    draw()
+    const ro = new ResizeObserver(draw)
+    ro.observe(el)
+    return () => ro.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  return d
+}
+
+export function JourneyStory({ lstate, mission }: { lstate: LearnerState; mission: Mission | null }) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const chapterRef = useRef<HTMLElement>(null)
+
+  const currentPathName = lstate.resume.current_lesson?.path?.name ?? null
+  const { past, current, future } = splitJourney(lstate.unlocks, currentPathName)
+  const prevName = past.length ? past[past.length - 1].name : ""
+
+  const items = mission?.items ?? []
+  const first = items.find((i) => i.state === "pending") ?? items[0] ?? null
+  const rest = items.filter((i) => i !== first).slice(0, 2)
+  const continueHref = first?.lesson_id ? `/learn/lessons/${first.lesson_id}` : "/learn"
+
+  const rail = useRail(wrap, [past.length, future.length, current?.path, items.length])
+
+  // Scroll memory (J2): open at the chapter; a real deep-link wins.
+  useEffect(() => {
+    if (window.location.hash) return
+    const t = setTimeout(() => chapterRef.current?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior }), 60)
+    return () => clearTimeout(t)
+  }, [])
+
+  if (!current) return null
+
+  return (
+    <div ref={wrap} className="relative pl-11 max-w-[600px]">
+      {/* the rail — travelled glows, ahead is a hairline */}
+      <svg className="absolute left-0 top-0 w-6 pointer-events-none" width="24" height={rail.h || 4}
+           viewBox={`0 0 24 ${rail.h || 4}`} preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="jlit" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#0a6b4d" /><stop offset="1" stopColor="#10e0a0" />
+          </linearGradient>
+        </defs>
+        {rail.lit && <path d={rail.lit} fill="none" stroke="url(#jlit)" strokeWidth="2.5" strokeLinecap="round"
+                           style={{ filter: "drop-shadow(0 0 6px rgba(16,224,160,.15))" }} />}
+        {rail.thin && <path d={rail.thin} fill="none" stroke="#26312b" strokeWidth="1.4" strokeLinecap="round" />}
+      </svg>
+
+      {/* ── the settled past ─────────────────────────────────────────── */}
+      {past.map((p) => (
+        <div key={p.path} className="relative pb-16">
+          <span data-dot className="absolute -left-[38px] top-[5px] w-[14px] h-[14px] rounded-full bg-[#0a6b4d]
+                                     flex items-center justify-center text-[8px] text-[#0e1210]">✓</span>
+          <p className="text-[15px] font-semibold text-on-surface-variant m-0">{p.name}</p>
+          {p.identity && <p className="font-serif text-sm text-on-surface-variant/60 mt-1">{p.identity}</p>}
+        </div>
+      ))}
+
+      {/* ── THE CHAPTER — hero and current node are one thing ───────── */}
+      <section ref={chapterRef} className="relative pt-1 pb-20 scroll-mt-24">
+        <span data-dot="here" className="absolute -left-[42px] top-[14px] w-[22px] h-[22px] rounded-full bg-primary j-breathe" />
+        <h1 className="font-serif text-[clamp(28px,5.6vw,38px)] font-normal leading-[1.16] tracking-[-0.015em] text-on-surface m-0 text-balance">
+          {current.name}.
+        </h1>
+        {STORY.crossed(prevName) && (
+          <p className="font-serif text-[clamp(16px,3.4vw,19px)] text-on-surface-variant leading-relaxed mt-4 max-w-[42ch] text-balance">
+            {STORY.crossed(prevName)}
+          </p>
+        )}
+        {current.identity && (
+          <p className="font-serif text-[15px] text-on-surface-variant/80 mt-3">{current.identity}</p>
+        )}
+        {first && STORY.observation(first.title) && (
+          <p className="font-serif text-[18px] text-on-surface mt-8 max-w-[40ch]
+                        before:content-[''] before:block before:w-9 before:h-px before:bg-primary before:mb-4">
+            {STORY.observation(first.title)}
+          </p>
+        )}
+        <Link href={continueHref}
+              className="inline-flex items-center gap-2 mt-7 text-primary font-semibold text-[15px]
+                         border-b border-primary/40 pb-0.5 hover:border-primary transition-colors w-max">
+          {STORY.continueCta}
+        </Link>
+
+        {items.length > 0 && (
+          <div className="mt-12">
+            <p className="text-[10px] tracking-[0.22em] uppercase text-on-surface-variant/70 mb-3 flex items-baseline gap-3">
+              {STORY.todayLabel}
+              <span className="tracking-[0.08em] text-on-surface-variant/50 tabular-nums normal-case">
+                {current.done} / {current.total}
+              </span>
+            </p>
+            {first && (
+              <p className="flex gap-3.5 items-baseline py-1.5 text-[15.5px] text-on-surface">
+                <span className="text-primary text-xs w-3.5 shrink-0">→</span>
+                <span className="font-medium">{first.title}</span>
+              </p>
+            )}
+            {rest.map((i) => (
+              <p key={i.id} className="flex gap-3.5 items-baseline py-1.5 text-[15px] text-on-surface-variant/70">
+                <span className="text-on-surface-variant/40 text-xs w-3.5 shrink-0">·</span>
+                <span>{i.title}</span>
+              </p>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* ── the future, in future tense — visible hope ──────────────── */}
+      {future.map((f, i) => (
+        <div key={f.path} className={`relative pb-14 ${i === 0 ? "" : i === 1 ? "opacity-60" : "opacity-40"}`}>
+          <span data-dot className="absolute -left-[36px] top-[6px] w-[11px] h-[11px] rounded-full border border-on-surface-variant/50 bg-transparent" />
+          <p className="text-[16px] font-medium text-on-surface-variant m-0">{f.name}</p>
+          {f.identity_future && <p className="font-serif text-sm text-on-surface-variant/60 mt-1">{f.identity_future}</p>}
+        </div>
+      ))}
+
+      {/* the road does not end */}
+      <p className="font-serif text-sm text-on-surface-variant/50 tracking-wide">{STORY.ending}</p>
+
+      <style>{`
+        .j-breathe { box-shadow: 0 0 0 6px rgba(16,224,160,.15), 0 0 28px rgba(16,224,160,.15);
+                     animation: j-breathe 3.6s ease-in-out infinite; }
+        @keyframes j-breathe {
+          0%,100% { box-shadow: 0 0 0 6px rgba(16,224,160,.15), 0 0 24px rgba(16,224,160,.15); }
+          50%     { box-shadow: 0 0 0 10px rgba(16,224,160,.15), 0 0 40px rgba(16,224,160,.15); }
+        }
+        @media (prefers-reduced-motion: reduce) { .j-breathe { animation: none; } }
+      `}</style>
+    </div>
+  )
+}

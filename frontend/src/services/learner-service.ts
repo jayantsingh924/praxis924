@@ -62,7 +62,11 @@ export interface LearnerState {
   xp: XpState
   streak: { days: number; active_days: number }
   accuracy_pct: number
-  unlocks: { path: string; name: string; unlocked: boolean; completed: boolean }[]
+  /** Ordered paths in the learner's current leaf. `identity`/`identity_future` are
+   *  owner-authored curriculum assets (ADR 0031 Am.1) — empty string renders as
+   *  silence, never invented copy. `done`/`total` count published lessons. */
+  unlocks: { path: string; name: string; unlocked: boolean; completed: boolean;
+             done: number; total: number; identity: string; identity_future: string }[]
   recommendations: Record<string, unknown>[]
   generated_at: string
 }

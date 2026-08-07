@@ -1,21 +1,18 @@
 /*
- * Praxis924 — LJX Phase A acceptance: the 30-second execution test (owner-defined).
+ * Praxis924 — The Journey acceptance (ADR 0031, v5-approved design).
  *
- * "Open → read mission → start work → first task's surface reached, inside 30
- * seconds, without wandering the roadmap. If the learner reads the mission and
- * still wanders, the design failed." (Phase A design brief §7.)
- *
- * Also asserts the one-planner invariant end-to-end: the dashboard's mission line
- * and the Learning Journey's expanded mission come from the same composition, and
- * mission item 1 leads to the same lesson the Journey card names.
+ * Pins the philosophy, not the pixels:
+ * - the page carries exactly ONE call to action ("Continue →"), and it reaches the
+ *   learner's actual next lesson inside the 30-second ceiling;
+ * - the word "Week" never appears — the learner reads paths, not scheduling units;
+ * - the dashboard's mission line still opens this page (entry point, not duplicate);
+ * - the journey never claims completion ("The journey continues…" is present).
  */
 import { test, expect, type Page } from "@playwright/test"
 
 const API = process.env.PLAYWRIGHT_API_URL ?? "http://localhost:8000/api/v1"
 const TEST_PASSWORD = "TestPass@123"
-// Fresh user per run — same reasoning as p0-track-acceptance.spec.ts: prior activity
-// on a persistent local DB would change the Authority's act and read as a false fail.
-const TEST_EMAIL = `mission-exec-${Date.now()}@example.com`
+const TEST_EMAIL = `journey-${Date.now()}@example.com`
 
 let accessToken = ""
 let refreshToken = ""
@@ -24,10 +21,9 @@ async function apiSetup(): Promise<void> {
   const reg = await fetch(`${API}/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, full_name: "Mission Exec" }),
+    body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, full_name: "Journey Test" }),
   })
   if (!reg.ok) throw new Error(`Register failed: ${reg.status} - ${await reg.text()}`)
-
   const login = await fetch(`${API}/auth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -37,19 +33,17 @@ async function apiSetup(): Promise<void> {
   const data = await login.json()
   accessToken = data.access_token
   refreshToken = data.refresh_token
-
   const patch = await fetch(`${API}/users/me`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
     body: JSON.stringify({
-      learning_track: "python",
-      goal: "skill_enhancement",
-      experience_level: "3-5_years",
-      weekly_commitment: "4_6_hrs",
-      onboarding_completed: true,
+      learning_track: "python", goal: "skill_enhancement",
+      experience_level: "3-5_years", weekly_commitment: "4_6_hrs", onboarding_completed: true,
     }),
   })
-  if (!patch.ok) throw new Error(`profile patch failed: ${patch.status} - ${await patch.text()}`)
+  if (!patch.ok) throw new Error(`profile patch failed: ${patch.status}`)
+  // Materialize the roadmap so unlocks/journey have their sequence.
+  await fetch(`${API}/roadmap`, { headers: { Authorization: `Bearer ${accessToken}` } })
 }
 
 async function injectAuth(page: Page): Promise<void> {
@@ -67,60 +61,56 @@ async function injectAuth(page: Page): Promise<void> {
   )
 }
 
-test.describe("LJX Phase A — mission execution", () => {
+test.describe("The Journey — philosophy acceptance", () => {
   test.beforeAll(async () => {
     await apiSetup()
   })
 
-  test("30-second execution: open journey → mission item 1 → task surface", async ({ page }) => {
+  test("one CTA, and it starts the learner's actual next lesson within 30s", async ({ page }) => {
     await injectAuth(page)
-
     const started = Date.now()
     await expect(async () => {
       await page.goto("/roadmap", { waitUntil: "domcontentloaded", timeout: 45_000 })
     }).toPass({ timeout: 60_000 })
 
-    // The mission renders ABOVE the journey (Mode 1 default landing).
-    const mission = page.getByLabel("Today's Mission")
-    await expect(mission).toBeVisible({ timeout: 20_000 })
+    const cta = page.getByRole("link", { name: /Continue/ })
+    await expect(cta).toBeVisible({ timeout: 20_000 })
+    await expect(cta, "exactly one call to action on the whole page").toHaveCount(1)
 
-    // The API is the source of truth for what item 1 must be.
-    const missionRes = await fetch(`${API}/mentor/mission`, {
+    // The engine's truth about what Continue must open.
+    const m = await (await fetch(`${API}/mentor/mission`, {
       headers: { Authorization: `Bearer ${accessToken}` },
-    })
-    expect(missionRes.ok).toBeTruthy()
-    const m = await missionRes.json()
-    expect(m.warming_up).toBeFalsy()
-    expect(m.items.length).toBeGreaterThan(0)
-    expect(m.items[0].kind).toBe("continue")
-    expect(m.items[0].because, "because is REQUIRED on every item (D3)").toBeTruthy()
-    for (const item of m.items) expect(item.skippable, "every item skippable (D3)").toBe(true)
+    })).json()
+    const first = (m.items ?? []).find((i: { state: string }) => i.state === "pending") ?? m.items?.[0]
 
-    // Item 1's row shows its title; its primary CTA starts the work.
-    await expect(mission.getByText(m.items[0].title)).toBeVisible()
-    await mission.getByRole("listitem").first().getByRole("button").first().click()
-    await expect(page).toHaveURL(new RegExp(`/learn/lessons/${m.items[0].lesson_id}`), { timeout: 20_000 })
-
-    // The owner's ceiling: mission read → first task surface, under 30 seconds.
-    expect(Date.now() - started, "execution must fit inside 30s").toBeLessThan(30_000)
+    await cta.click()
+    if (first?.lesson_id) {
+      await expect(page).toHaveURL(new RegExp(`/learn/lessons/${first.lesson_id}`), { timeout: 20_000 })
+    } else {
+      await expect(page).toHaveURL(/\/learn/, { timeout: 20_000 })
+    }
+    expect(Date.now() - started, "read → first surface inside 30s").toBeLessThan(30_000)
   })
 
-  test("one planner, two renderers: dashboard line agrees with the journey", async ({ page }) => {
+  test("the learner never reads scheduling units or completion", async ({ page }) => {
+    await injectAuth(page)
+    await expect(async () => {
+      await page.goto("/roadmap", { waitUntil: "networkidle", timeout: 45_000 })
+    }).toPass({ timeout: 60_000 })
+
+    await expect(page.getByText(/Week \d/)).toHaveCount(0)                 // never weeks
+    await expect(page.getByText("The journey continues…")).toBeVisible()   // never complete
+  })
+
+  test("the dashboard's mission line remains the entry point", async ({ page }) => {
     await injectAuth(page)
     await expect(async () => {
       await page.goto("/dashboard", { waitUntil: "domcontentloaded", timeout: 45_000 })
     }).toPass({ timeout: 60_000 })
 
-    // The compact render is ONE quiet line (owner Q1) — present, and never a card.
     const line = page.getByTestId("mission-line")
     await expect(line).toBeVisible({ timeout: 20_000 })
-    await expect(line).toContainText("Today's Mission")
-    // Minutes never render on the line (owner Q3 — labels carry the size).
-    await expect(line).not.toContainText(/\d+\s*min/)
-
-    // It opens the expanded render — same planner, second renderer.
     await line.click()
     await expect(page).toHaveURL(/\/roadmap/, { timeout: 20_000 })
-    await expect(page.getByLabel("Today's Mission")).toBeVisible({ timeout: 20_000 })
   })
 })

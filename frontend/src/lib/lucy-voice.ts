@@ -914,3 +914,22 @@ export function explainPlanSequence(items: { reason_codes: string[] }[]): string
     return explainPlanItem(fresh)
   })
 }
+
+/* ─────────── The Journey — narrator copy (ADR 0031 Am.1, v5 approved) ───────────
+ * Journey-Lucy NARRATES position; she never briefs the day (that voice belongs to
+ * the Dashboard) and never says "I". Identity lines are owner-authored curriculum
+ * assets rendered verbatim; everything else here is a template over engine facts.
+ * The defining sentence this copy serves: the learner should leave feeling they
+ * ADVANCED THROUGH a curriculum, not viewed one. */
+export const STORY = {
+  kicker: "Your journey",
+  /** v1 observation: a plain fact over today's first step. The aspirational form
+   *  ("Today you'll make your first endpoint") arrives with outcome metadata. */
+  observation: (title: string) => (title ? `Today: ${title}.` : ""),
+  continueCta: "Continue →",
+  todayLabel: "Today",
+  /** The page never ends with completion — the road keeps going (owner rule). */
+  ending: "The journey continues…",
+  /** Chapter sub-line when the previous path is crossed — position, not praise. */
+  crossed: (prevName: string) => (prevName ? `${prevName} is crossed — everything ahead assumes it.` : ""),
+} as const

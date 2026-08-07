@@ -546,8 +546,14 @@ def unlocks(db: Session, user_id, position_lesson: ContentItem | None) -> list:
                        # not a real destination, so it never appears as an unlocked next step.
         done = sum(1 for l in ls if l.id in completed)
         complete = done == len(ls)
+        # Journey identity lines (ADR 0031 Am.1) — additive fields, curriculum-owned:
+        # `identity` = who the learner is once this path is theirs; `identity_future`
+        # = who they'll be while it's ahead. Empty string ⇒ the UI renders silence.
         out.append({"path": p.slug, "name": p.name, "unlocked": prev_complete,
-                    "completed": complete})
+                    "completed": complete,
+                    "done": done, "total": len(ls),
+                    "identity": p.identity or "",
+                    "identity_future": p.identity_future or ""})
         prev_complete = complete
     return out
 
