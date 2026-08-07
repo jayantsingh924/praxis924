@@ -47,7 +47,7 @@ const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
   { label: "Messages", href: "/messages", icon: MessageCircle },
-  { label: "Learning Journey", href: "/roadmap", icon: Map },
+  { label: "Your Journey", href: "/roadmap", icon: Map },
 ]
 
 // Messages sits dead centre — it's the most-tapped slot and the easiest to reach
@@ -80,7 +80,7 @@ function pageTitleSegments(pathname: string | null): string[] {
   if (clean.length === 0) return ["Dashboard"]
   // LJX-R5: the external name is "Learning Journey" — /roadmap is an internal URL
   // segment and must not leak into the header as a page name.
-  const RENAMES: Record<string, string> = { roadmap: "Learning Journey" }
+  const RENAMES: Record<string, string> = { roadmap: "Your Journey" }
   return clean.map((s) => RENAMES[s] ?? s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()))
 }
 
