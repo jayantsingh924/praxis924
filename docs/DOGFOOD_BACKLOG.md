@@ -113,6 +113,11 @@ This is why Mentor Notes and the resume card can never disagree about the curren
 they read the same `lstate.resume` object. A duplicated derivation is the biggest source of
 future bugs — a consumer bug is fixed in the CONSUMER, never by adding a rule to the Authority.
 
+**A3 — The canonical learner journey belongs to Journey Authority.** Dashboard, Lesson,
+Practice and Lucy all CONSUME it. **No screen invents a learner journey step.** (Owner,
+2026-08-07, while ruling R9 — the reason `take_checkpoint` went into the Authority rather than
+being gated in the frontend.)
+
 **A2 — Single-home information architecture. Every learner fact has ONE canonical home.**
 
 | Information | Canonical home |
@@ -481,7 +486,7 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   auto-completes lessons nobody read") is worse.
   **The ONLY unbuilt piece of the owner's R8 flow is the MANDATORY Quick Check — see [[D18]].**
 
-- [ ] **D18 — Quick Check is skippable, so learners skip it.**
+- [x] **D18 — Quick Check is skippable, so learners skip it.** — DONE `6e4a8b5` (R9)
   *Wanted:* a mandatory checkpoint before continuing.
   **STATUS after R1:** compatible in principle — nothing in the contract says Quick Check must
   stay skippable — but "mandatory" introduces a blocking gate the state machine has no concept

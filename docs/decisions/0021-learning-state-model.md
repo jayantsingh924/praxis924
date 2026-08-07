@@ -101,3 +101,35 @@ surviving the migration.
 ```
 As each surface flips, its old feature-local computation is **deleted in the same PR** (inventory's
 "To Be Removed" column is the checklist).
+
+## Amendment 2 (2026-08-07) — the checkpoint act, and who owns membership
+
+Owner ruling **R9**: the in-lesson checkpoint ("Quick Check") is **mandatory to attempt**
+before the quiz, **never** to pass; the **quiz remains the evidence gate** for completion.
+
+**This reopened the closed act vocabulary deliberately** (ACTS 10 → 11, REASON_CODES 12 → 13),
+on the owner's reasoning that the checkpoint is a canonical journey step rather than a UI
+concern: *"Agar Journey Authority ko hi nahi pata ki learner ko next kya karna hai, to phir
+Authority incomplete hai."* The act is `take_checkpoint`, reason `CHECKPOINT_UNATTEMPTED`, and
+it sits between `finish_reading` and `take_quiz`.
+
+**Membership is NOT part of this contract — ownership is.** The wording matters, so it is
+stated the way the owner asked for it:
+
+> **Checkpoint membership is defined by Lesson State Service and consumed by Journey
+> Authority and all presentation layers.**
+
+Today that function returns the first two MCQs by `order_index`. That rule is an
+implementation detail and may change freely — to three questions, to an adaptive set, to
+formats that are not MCQs at all — without touching this ADR. What may **not** change is that
+one service decides and everything else consumes: before this amendment the lesson viewer and
+the practice list each derived the set independently, which is the A1 defect class.
+
+The facts are named generically (`checkpoint_ids`, `checkpoint_total`, `checkpoint_attempted`)
+for the same reason.
+
+**The ladder is unchanged.** No rung was added; `quiz_done` still requires every gradeable
+exercise to have ≥1 attempt, mastery still needs skill evidence, and the challenge still never
+gates (OQ-3 / R2). A lesson with no checkpoint reports `checkpoint_attempted: true`, so the new
+step can never stall a learner.
+
