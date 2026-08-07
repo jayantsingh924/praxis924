@@ -418,6 +418,38 @@ export default function PracticePage() {
       .catch(() => {})
   }
 
+  // D31 (owner, 2026-08-07): the lesson's Quick Check questions must not reappear here as
+  // fresh work. The two purposes are different — Quick Check asks "did you understand before
+  // moving forward?", Practice asks "reinforce what you know" — so repeating a checkpoint the
+  // learner already answered is friction, not practice.
+  //
+  // DISPLAY ONLY. The quiz gate is "every gradeable exercise has >= 1 attempt"
+  // (lesson_state_service.py, RATIFIED) and those checkpoint answers still count exactly as
+  // they did — hiding a question the learner ALREADY ANSWERED cannot change a gate that only
+  // asks whether it was attempted. Nothing here touches the state machine.
+  //
+  // Which two: the lesson viewer takes `(mcq exercises).slice(0, 2)` as its checkpoints — the
+  // same derivation, kept in sync deliberately rather than passed around, because a mismatch
+  // would hide the wrong question. If that slice ever changes, change it here too.
+  const CHECKPOINT_COUNT = 2
+  const checkpointIds = useMemo(
+    () => new Set(
+      (lesson?.exercises ?? [])
+        .filter((e) => e.exercise_type === "mcq")
+        .slice(0, CHECKPOINT_COUNT)
+        .map((e) => e.id),
+    ),
+    [lesson],
+  )
+  /** Practice list = everything except checkpoints the learner has ALREADY answered.
+   *  An unanswered checkpoint still appears: skipping it in the lesson must not make the
+   *  question vanish from the platform entirely. */
+  const practiceExercises = useMemo(
+    () => (lesson?.exercises ?? []).filter((ex) => !(checkpointIds.has(ex.id) && !!priors[ex.id])),
+    [lesson, checkpointIds, priors],
+  )
+  const hiddenCheckpointCount = (lesson?.exercises?.length ?? 0) - practiceExercises.length
+
   // The ones that slipped, in question order — the review walk's material.
   const wrongForReview = useMemo(
     () =>
@@ -651,8 +683,17 @@ export default function PracticePage() {
                       </div>
                     )}
                   </div>
+                  {/* Say WHY the list is shorter. A silently-shrinking question count reads
+                      as missing content; one line turns it into a courtesy. */}
+                  {hiddenCheckpointCount > 0 && (
+                    <p className="text-xs text-on-surface-variant/80 mb-3">
+                      {hiddenCheckpointCount === 1
+                        ? "1 question you already answered at the lesson checkpoint is not repeated here."
+                        : `${hiddenCheckpointCount} questions you already answered at the lesson checkpoint are not repeated here.`}
+                    </p>
+                  )}
                   <div className="space-y-4">
-                    {lesson.exercises.map((ex, i) => (
+                    {practiceExercises.map((ex, i) => (
                       // The key carries `priorsReady`: ExerciseItem hydrates in its
                       // useState initialisers (mount-only), so it must remount once
                       // the learner's prior attempts land.
