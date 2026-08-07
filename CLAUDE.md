@@ -462,6 +462,21 @@ they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot
   `TypeError` (this caused a `/activity/heartbeat` 500). The broader schema-standardization
   (enums→strings, JSON→JSONB, naming) is tracked in `openspec/changes/standardize-db-schema` +
   `docs/backlog.md`.
+- **⚠️ `docker compose up -d --build <svc>` can report success and still run the OLD code.**
+  Seen twice on 2026-08-07, on both services. The command printed `Container ... Started` and
+  the container was `healthy`, but the image had not been rebuilt — the API kept returning
+  pre-change responses (`checkpoint = {}` from a field that existed in the source), and on the
+  frontend a failed `next build` left the previous container serving happily. **A started,
+  healthy container is NOT proof the code shipped.** Two habits:
+  - Build and start as SEPARATE steps: `docker compose build <svc>` (watch it actually build),
+    then `docker compose up -d --no-deps <svc>`. `--no-deps` also stops a sibling being
+    recreated — rebuilding `backend` removed the running `frontend` container once.
+  - **Prove it, don't trust it:** `docker compose exec -T <svc> sh -c "grep -c '<new string>'
+    <file>"` for the backend, or grep the served bundle for the frontend (see
+    `docs/ops/testing-policy.md`). Cheap, and it has caught a false "deployed" three times.
+  - NB for the frontend: strings built from template literals (`` `${n} lessons` ``) never
+    appear contiguously in the bundle — grep for a literal that survives minification, or
+    compare the chunk byte-for-byte against the local build.
 - **Run the backend via Docker (or `uv run`), never bare `uvicorn`.** Deps live in the `uv` venv /
   the Docker image, not system Python — bare `uvicorn` fails with `ModuleNotFoundError: bcrypt`. The
   native `uv run uvicorn` backend can also hang at `DBOS.launch()` in some local envs; **Docker is the
