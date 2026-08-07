@@ -668,6 +668,7 @@ export default function PracticePage() {
                         // walking the learner through these questions, the list
                         // behind it must not teach the same thing at the same time.
                         teachingSuppressed={finishOpen}
+                        askLucyReturn="&from=practice"
                       />
                     ))}
                   </div>

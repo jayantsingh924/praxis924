@@ -117,7 +117,7 @@ function ChatPageContent() {
   // the entry-point effect calls router.replace("/chat") to keep the address clean, so
   // the query is gone a tick later. Lost on refresh by design; lucyReturn() then falls
   // back to the session's own lesson and labels it honestly.
-  const [origin, setOrigin] = useState<{ origin: LucyOrigin; lessonId: string } | null>(null)
+  const [origin, setOrigin] = useState<{ origin: LucyOrigin; lessonId: string; checkpoint: number | null } | null>(null)
   const [opener, setOpener] = useState<string | null>(null)
   useEffect(() => {
     if (!token) return
@@ -174,7 +174,11 @@ function ChatPageContent() {
       // D10: capture the origin BEFORE the router.replace below strips the query —
       // otherwise the one moment we know where the learner came from is thrown away.
       const originParam = parseOrigin(searchParams.get("from"))
-      if (originParam && lessonIdParam) setOrigin({ origin: originParam, lessonId: lessonIdParam })
+      const cpRaw = searchParams.get("checkpoint")
+      const cp = cpRaw !== null && /^\d+$/.test(cpRaw) ? Number(cpRaw) : null
+      if (originParam && lessonIdParam) {
+        setOrigin({ origin: originParam, lessonId: lessonIdParam, checkpoint: cp })
+      }
       if (lessonIdParam) {
         const existing = data.find((s) => s.lesson_id === lessonIdParam)
         if (existing) await loadSession(existing.id)
@@ -576,6 +580,7 @@ function ChatPageContent() {
                 origin?.origin ?? null,
                 origin?.lessonId,
                 sessions.find((s) => s.id === activeId)?.lesson_id,
+                origin?.checkpoint,
               )
               if (!back && !sessions.find((s) => s.id === activeId)?.lesson_id) return null
               return (

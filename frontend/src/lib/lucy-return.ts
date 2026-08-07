@@ -46,12 +46,22 @@ export function lucyReturn(
   origin: LucyOrigin | null,
   originLessonId: string | null | undefined,
   sessionLessonId: string | null | undefined,
+  /** Index of the in-lesson checkpoint the learner was answering, if any. */
+  checkpoint?: number | null,
 ): LucyReturn | null {
   if (origin === "practice" && originLessonId) {
     return { href: `/practice/${originLessonId}`, label: "Return to practice" }
   }
   if (origin === "lesson" && originLessonId) {
-    return { href: `/learn/lessons/${originLessonId}`, label: "Return to lesson" }
+    // Back to the exact checkpoint they were answering, not the top of the article.
+    // Asking Lucy mid-question and being returned to paragraph one means finding your
+    // place again — which is the disconnection D10 exists to remove (found in real
+    // use, 2026-08-07).
+    const at = typeof checkpoint === "number" && checkpoint >= 0 ? `?checkpoint=${checkpoint}` : ""
+    return {
+      href: `/learn/lessons/${originLessonId}${at}`,
+      label: at ? "Back to the question" : "Return to lesson",
+    }
   }
   // No explicit origin: the session still knows which lesson it is grounded in, which
   // is worth offering — but as an invitation, never as a claim about where they were.

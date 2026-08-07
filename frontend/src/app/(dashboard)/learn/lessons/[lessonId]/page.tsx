@@ -378,6 +378,25 @@ export default function LessonViewerPage() {
     [lesson],
   )
 
+  // D10 return-to-question: Lucy sends the learner back with ?checkpoint=<n> when they
+  // asked from inside a checkpoint. Reopening waits for `checkpointExercises` — the
+  // lesson loads async, so acting on the param at mount would find an empty list and
+  // silently drop the learner at the top of the article, which is the very thing this
+  // fixes. Runs once per arrival: `restoredCheckpoint` latches so closing the overlay
+  // does not immediately reopen it.
+  const restoredCheckpoint = useRef(false)
+  useEffect(() => {
+    if (restoredCheckpoint.current) return
+    const raw = searchParams.get("checkpoint")
+    if (raw === null || !/^\d+$/.test(raw)) return
+    const idx = Number(raw)
+    if (!checkpointExercises[idx]) return    // not loaded yet, or out of range
+    restoredCheckpoint.current = true
+    setOpenCheckpoint(idx)
+    // Drop the param so a later refresh does not reopen a question already answered.
+    router.replace(`/learn/lessons/${lessonId}`, { scroll: false })
+  }, [checkpointExercises, searchParams, lessonId, router])
+
   // Lucy's lesson context (Lucy Everywhere S2) — silent-absent on failure (S2-5).
   const lucyCtx = useLessonContext(isAuthed ? lessonId : "", evidenceKey)
   const prevCompleted = prevChapter
@@ -824,6 +843,10 @@ export default function LessonViewerPage() {
             onAnswered={onCheckpointAnswered}
             onRecorded={onCheckpointRecorded}
             prior={priors[checkpointExercises[openCheckpoint].id] ?? null}
+            /* Back to THIS checkpoint, not just the lesson: the learner asked Lucy
+               from inside the overlay, so returning to the article top would make
+               them find their place again. */
+            askLucyReturn={`&from=lesson&checkpoint=${openCheckpoint}`}
           />
         </CheckpointOverlay>
       )}

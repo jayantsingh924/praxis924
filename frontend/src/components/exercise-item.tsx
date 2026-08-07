@@ -67,10 +67,18 @@ export function ExerciseItem({
   variant = "inline",
   prior = null,
   teachingSuppressed = false,
+  askLucyReturn,
 }: {
   ex: Exercise
   index: number
   lessonId: string
+  /** Where an "Ask Lucy" link from THIS instance should send the learner back to.
+   *  Required from the host, never guessed here: this component renders in the
+   *  lesson's checkpoint overlay AND in the practice workspace, and hard-coding
+   *  `from=practice` here sent a learner who asked Lucy mid-lesson to the practice
+   *  page instead of back to their checkpoint (found in real use, 2026-08-07).
+   *  A shared component does not know where it is; its host does. */
+  askLucyReturn?: string
   /** Fired once, when the learner gives a definitive answer (MCQ pick / fill-blank check).
    *  IMMEDIATE — for in-session UI only. The attempt is not on the server yet. */
   onAnswered?: (exerciseId: string, correct: boolean) => void
@@ -423,7 +431,7 @@ export function ExerciseItem({
         // workspace and re-boots the app to reach a route that is already loaded.
         // (Review, 2026-08-01.)
         <Link
-          href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}&from=practice`}
+          href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}${askLucyReturn ?? ""}`}
           className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
         >
           <LucyFace size="xs" /> Ask Lucy about this
