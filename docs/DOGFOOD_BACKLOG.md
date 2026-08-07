@@ -448,10 +448,22 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   (C5)"*, and at `:113` *"PURE ACT: reading is only ever TOLD, never inferred (C5/D4)."* A prior
   inference bug already "claimed a learner finished reading a lesson they never said they read"
   (walkthrough D, 2026-07-31).
-  **What remains of D17 after the ruling:** nothing to build for the reading act. The other three
-  signals the item asked for — quick check, quiz, challenge — are ALREADY automatic. The residual
-  product idea is the *sequence*: after the declaration, verify understanding rather than treating
-  the declaration as the end. That is covered by [[D18]] and [[D19]].
+  **VERIFIED 2026-08-07 — R8 IS ALREADY THE SHIPPED ARCHITECTURE. Nothing to build here.**
+  Proven on a clean lesson with 10 gradeable exercises, live stack:
+  ```
+  open           -> state: reading
+  Finish Reading -> state: reading        <- the declaration does NOT complete the lesson
+                    next_action: take_quiz
+  ```
+  Both halves of R8 already hold: `finishReading` writes only `reading_finished_at` (a pure
+  act — the button's own copy says *"You tell me when the read-through is done — I never track
+  it"*), and completion is derived: `lessonCompleted = stateAtLeast(state, "quiz_done")`, where
+  `quiz_done` requires every gradeable exercise to have ≥1 attempt. The button even disappears
+  once the quiz gate is earned.
+  *One documented exception, deliberate:* a lesson with NO gradeable exercises completes on the
+  declaration alone — there is no other evidence to have, and the alternative ("an empty quiz
+  auto-completes lessons nobody read") is worse.
+  **The ONLY unbuilt piece of the owner's R8 flow is the MANDATORY Quick Check — see [[D18]].**
 
 - [ ] **D18 — Quick Check is skippable, so learners skip it.**
   *Wanted:* a mandatory checkpoint before continuing.
@@ -462,10 +474,13 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
 - [ ] **D19 — Previous/Next lesson cards sit at the end of the lesson content.**
   *Observation:* progression is offered before anything has been proven.
   *Wanted:* progression after quiz/challenge.
-  **EVIDENCE — CONTRACT-CLEAN, no ⚠️.** Where a navigation card is *rendered* is presentation.
-  Journey Authority already owns "what next" and `isPrimary()` owns which control is primary;
-  moving these cards changes no derivation. **Sprint 2** — the only member of the
-  D17/D18/D19/D25 cluster buildable without any ruling.
+  **VERIFIED ALREADY BUILT (2026-08-07) — no work needed.** The nav already sits BELOW the
+  practice callout, and "Next" is primary only when Journey Authority says `next_lesson`. The
+  code documents the very fix this item asked for:
+  > *"It used to be 'the primary action of the whole page bottom' unconditionally, which is the
+  > single line the walkthrough's biggest finding traces to: a learner who had just finished
+  > reading was pulled past the quiz by the loudest thing on the page."*
+  **CLOSED by owner ruling 2026-08-07.** Third feature saved from rebuilding by verify-first.
 
 - [ ] **D20 — Discussion is incomplete: posts do not reach an admin.**
   *Owner's instruction: finish it or hide it.*
