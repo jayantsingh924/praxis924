@@ -546,7 +546,7 @@ export default function LessonViewerPage() {
                 {!focusMode && isAuthed && <LessonEngagementBar lessonId={lessonId} />}
                 {!focusMode && isAuthed && (
                   <a
-                    href={`/chat?lesson_id=${lessonId}`}
+                    href={`/chat?lesson_id=${lessonId}&from=lesson`}
                     title="Ask Lucy about this lesson"
                     className="inline-flex items-center justify-center gap-1.5 text-xs font-bold min-h-11 md:min-h-0 px-2.5 py-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors"
                   >

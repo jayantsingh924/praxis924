@@ -423,7 +423,7 @@ export function ExerciseItem({
         // workspace and re-boots the app to reach a route that is already loaded.
         // (Review, 2026-08-01.)
         <Link
-          href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}`}
+          href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}&from=practice`}
           className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
         >
           <LucyFace size="xs" /> Ask Lucy about this

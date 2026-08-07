@@ -161,7 +161,7 @@ export function LucyLauncher() {
       )}
 
       <button
-        onClick={() => router.push(activeLessonId ? `/chat?lesson_id=${activeLessonId}` : "/chat")}
+        onClick={() => router.push(activeLessonId ? `/chat?lesson_id=${activeLessonId}&from=lesson` : "/chat")}
         aria-label="Ask Lucy"
         title="Ask Lucy"
         // A dark disc rather than the old solid-primary fill: her face is photographic, and

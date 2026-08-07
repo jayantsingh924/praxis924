@@ -6,7 +6,8 @@
 
 import React, { Suspense, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Plus, Send, GraduationCap, Trash2, Check, Copy, BookOpen, Menu, X, Download, ShieldAlert } from "lucide-react"
+import { Plus, Send, GraduationCap, Trash2, Check, Copy, BookOpen, Menu, X, Download, ShieldAlert, ArrowRight } from "lucide-react"
+import Link from "next/link"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { useUIStore } from "../../../store/use-ui-store"
 import { chatService } from "../../../services/chat-service"
@@ -20,6 +21,7 @@ import { LucyFace } from "../../../components/lucy-face"
 import { LucyExpression } from "../../../components/lucy-expression"
 import { expressionFor } from "../../../lib/lucy-presence-map"
 import { LUCY_CHAT, prettyTrack, chatOpener } from "../../../lib/lucy-voice"
+import { lucyReturn, parseOrigin, type LucyOrigin } from "../../../lib/lucy-return"
 import { useMentorPresence } from "../../../services/use-mentor-presence"
 import { mentorService } from "../../../services/mentor-service"
 
@@ -111,6 +113,11 @@ function ChatPageContent() {
   // the same active observations Mentor Notes narrates, in chat's own register (a
   // question, never the notes' insight sentence). Silent-absent: any failure keeps
   // the default opener.
+  // D10: where the learner was when they opened Lucy. Held in state, not the URL —
+  // the entry-point effect calls router.replace("/chat") to keep the address clean, so
+  // the query is gone a tick later. Lost on refresh by design; lucyReturn() then falls
+  // back to the session's own lesson and labels it honestly.
+  const [origin, setOrigin] = useState<{ origin: LucyOrigin; lessonId: string } | null>(null)
   const [opener, setOpener] = useState<string | null>(null)
   useEffect(() => {
     if (!token) return
@@ -164,6 +171,10 @@ function ChatPageContent() {
       // rather than piling up a fresh one every time the learner clicks the button.
       const lessonIdParam = searchParams.get("lesson_id")
       const exerciseAttemptIdParam = searchParams.get("exercise_attempt_id")
+      // D10: capture the origin BEFORE the router.replace below strips the query —
+      // otherwise the one moment we know where the learner came from is thrown away.
+      const originParam = parseOrigin(searchParams.get("from"))
+      if (originParam && lessonIdParam) setOrigin({ origin: originParam, lessonId: lessonIdParam })
       if (lessonIdParam) {
         const existing = data.find((s) => s.lesson_id === lessonIdParam)
         if (existing) await loadSession(existing.id)
@@ -555,12 +566,35 @@ function ChatPageContent() {
           </div>
         ) : (
           <>
-            {sessions.find((s) => s.id === activeId)?.lesson_id && (
-              <div className="flex items-center gap-1.5 px-4 py-2 text-xs text-primary bg-primary/5 border-b border-primary/10">
-                <BookOpen className="w-3.5 h-3.5" />
-                Grounded in this lesson — Lucy already knows what you're studying.
-              </div>
-            )}
+            {/* D10: the way back. The banner already said Lucy knows the lesson; it now
+                also says how to get back to it. Same row on purpose — a learner deep in a
+                lesson should not have to find the app nav to return to what they were
+                doing. `min-w-0`/`truncate` keep the sentence from pushing the link off a
+                375px screen; the link itself never wraps or shrinks. */}
+            {(() => {
+              const back = lucyReturn(
+                origin?.origin ?? null,
+                origin?.lessonId,
+                sessions.find((s) => s.id === activeId)?.lesson_id,
+              )
+              if (!back && !sessions.find((s) => s.id === activeId)?.lesson_id) return null
+              return (
+                <div className="flex items-center gap-2 px-4 py-2 text-xs text-primary bg-primary/5 border-b border-primary/10">
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span className="min-w-0 truncate">
+                    Grounded in this lesson — Lucy already knows what you&apos;re studying.
+                  </span>
+                  {back && (
+                    <Link
+                      href={back.href}
+                      className="ml-auto shrink-0 inline-flex items-center gap-1 font-bold rounded-lg px-2 py-1 hover:bg-primary/10 transition-colors"
+                    >
+                      {back.label} <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  )}
+                </div>
+              )
+            })()}
             <div ref={scrollRef} className="flex-1 overflow-y-auto p-6 space-y-4">
               {messages.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center text-on-surface-variant">

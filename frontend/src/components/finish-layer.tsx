@@ -182,7 +182,7 @@ export function FinishLayer({
               `prefetch={false}` because most learners take the CTA instead, and this
               overlay should not pull the chat route down speculatively. */}
           <Link
-            href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${current.prior.attempt_id}`}
+            href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${current.prior.attempt_id}&from=practice`}
             prefetch={false}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary/90 hover:text-primary transition-colors"
           >
