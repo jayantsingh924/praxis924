@@ -90,6 +90,27 @@ Numbering is permanent; items are referenced from commit messages.
 Flagging these is not a refusal — a frozen contract is changed by a new ruling, never quietly
 by a UX task.
 
+## OWNER RULINGS — round 2 (2026-08-07, after the dashboard pass)
+
+**R5 — Mentor Notes may speak from VERIFIED JOURNEY FACTS when skill evidence is absent.**
+> Allowed: lessons completed · streak · current lesson · remaining lessons · XP · level
+> Forbidden: strengths · weaknesses · mastery · patterns · confidence · skill judgments
+>
+> *"It must never infer skill or mastery."*
+
+Not an ADR 0026 violation: a count the learner can verify on the same screen is an
+observation, not an inference. **Shipped `6f8bb3f`** — `lib/journey-facts.ts`, with the
+forbidden vocabulary as data + a guard the render filters through.
+
+**R6 — Greeting and Mentor Notes are NOT merged. ADR 0026 stands.** Differentiate them
+visually instead: *greeting = emotional presence · Mentor Notes = factual learning state*.
+**Shipped `6f8bb3f`** — the greeting keeps Lucy's face and voice; Mentor Notes lost the face
+and became a quiet mono-labelled ledger.
+
+**R7 — "building consistency" stays out.** *"Mentor Notes should never encourage beyond what
+evidence proves."* A 1-day or accidental streak would make it flattery — the Discovery-session
+rule was **never overstate**.
+
 ## OWNER RULINGS (2026-08-07) — after the evidence report. All ⚠️ items are now settled.
 
 **R1 — C5 STANDS. Reading is self-declared; understanding is evidenced.**
