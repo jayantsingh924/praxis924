@@ -218,6 +218,16 @@ class Framework(Base):
     slug = Column(String(120), nullable=False, index=True)
     description = Column(Text, nullable=True)
     learning_outcome = Column(Text, nullable=True)
+    # ── Identity lines (owner ruling 2026-08-07, Journey plan §2 option A) ──────
+    # CURRICULUM assets, not UI copy: who the learner IS once this path is theirs
+    # ("You build HTTP APIs") and who they WILL be while it is still ahead ("You'll
+    # protect your APIs"). Handcrafted by the owner today; the curriculum generator
+    # fills the same fields later (LJX-R4 — generator owns curriculum metadata, the
+    # UI only renders). NULL ⇒ the Journey renders silence, never invented copy
+    # (Article V). Nullable + no server_default, so create_all and the migration
+    # produce identical schemas.
+    identity = Column(String(160), nullable=True)
+    identity_future = Column(String(160), nullable=True)
     order_index = Column(Integer, nullable=False, default=0)
     learning_level = Column(
         Enum(LearningLevel),
