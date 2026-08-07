@@ -90,6 +90,48 @@ Numbering is permanent; items are referenced from commit messages.
 Flagging these is not a refusal — a frozen contract is changed by a new ruling, never quietly
 by a UX task.
 
+## LOCKED ARCHITECTURE RULES (owner, 2026-08-07) — check these before ANY new feature
+
+**A1 — Journey Authority owns journey state. Consumers render; consumers never derive.**
+> One Authority → many consumers. Never `Resume calculates X` **and** `Mentor Notes
+> calculates X` **and** `Dashboard calculates X`.
+
+This is why Mentor Notes and the resume card can never disagree about the current lesson:
+they read the same `lstate.resume` object. A duplicated derivation is the biggest source of
+future bugs — a consumer bug is fixed in the CONSUMER, never by adding a rule to the Authority.
+
+**A2 — Single-home information architecture. Every learner fact has ONE canonical home.**
+
+| Information | Canonical home |
+|---|---|
+| Lessons completed · streak · current lesson · XP · level | **Mentor Notes** |
+| Completion % · remaining lessons | **Progress** |
+| Chronological history | **Recent** |
+| Today's task | **Mission** |
+
+No duplicate facts unless repetition serves a learning purpose. Any new feature checks this
+table first. (This is why "6 lessons remaining" was removed from the Mentor Notes facts —
+the Progress card owns it.)
+
+## 🔒 DASHBOARD FROZEN (owner, 2026-08-07)
+
+The Dashboard UX workstream is **CLOSED and approved for ship**. Hierarchy, resume card,
+progress interpretation, journey-facts fallback, register separation, no-flattery and the
+single-home IA are all done and owner-approved. *"Dashboard ab kaafi mature state me lag raha
+hai, isliye usse dubara churn karne ki zarurat nahi dikhti."*
+
+**Do not churn the dashboard again** without a fresh owner instruction. New dashboard
+observations get filed here as items — they do not become work.
+
+### Next three workstreams (owner order, 2026-08-07)
+
+1. **Lesson flow** — [[D17]] Finish Reading (under R1: reading stays self-declared, the
+   sequence after it is what changes) · [[D15]] Lucy card · [[D16]] Summary · checkpoint flow
+2. **Quiz experience** — [[D22]] one question at a time · [[D24]] Lucy during quiz ·
+   [[D23]] learn-after-wrong-answer · better mobile interaction
+3. **Lucy navigation** — [[D10]] ✅ **already shipped** (`b54f8b7` + `c0c34cd`) · context
+   preservation · [[D13]] multimodal roadmap (deferred to a future ADR by R3)
+
 ## OWNER RULINGS — round 2 (2026-08-07, after the dashboard pass)
 
 **R5 — Mentor Notes may speak from VERIFIED JOURNEY FACTS when skill evidence is absent.**
