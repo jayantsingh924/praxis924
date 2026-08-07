@@ -205,23 +205,33 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   livelier without evidence is exactly what ADR 0026 (engine decides, evidence proves, Lucy
   speaks) forbids.
 
-- [ ] **D6 — Dashboard hierarchy is wrong; Lucy should be first.**
+- [x] **D6 — Dashboard hierarchy is wrong; Lucy should be first.** — DONE `121dbad`
   *Observed order:* Where you left off → Today's Mission → Lucy → Mentor Notes → Progress →
   Recent Activity.
   *Wanted:* Lucy Hero → Today's Mission → Continue Learning → Progress → Recent Activity.
+  *Shipped exactly that.* Contract-clean: ADR 0031 says the Dashboard answers "what deserves my
+  attention today", Lucy gains no CTA, so Today's Journey stays the sole primary action.
+  Measured: Lucy y=141, Journey y=493.
   *Consistent with* the Sprint 2 ruling "mentor above stats" — this extends it, not reverses it.
 
-- [ ] **D7 — The "Where you left off" card is too large for what it does.**
+- [x] **D7 — The "Where you left off" card is too large for what it does.** — DONE `121dbad`
   *Direction:* compact resume card. It should not own that much vertical space.
+  *Shipped:* breadcrumb path, where-line and because-line removed — kicker, title, button
+  remain. Measured 98px (was ~140+).
 
 - [ ] **D8 — Mentor Notes is redundant next to Lucy's greeting.**
   *Direction:* consider merging greeting + notes into one intelligent card.
   *⚠️ Check first:* ADR 0026 defines these as distinct registers. Merging them may be a
   register change, not a layout change.
 
-- [ ] **D9 — The Progress card shows numbers with no interpretation.**
+- [x] **D9 — The Progress card shows numbers with no interpretation.** — DONE `121dbad`
   *Observation:* "3/9 · Level 3 · 800 XP" means nothing to a learner.
   *Wanted:* "One-third complete · 6 lessons remaining · building consistency."
+  *Shipped:* `lib/progress-meaning.ts` → **"One-third of Python Basics complete — 6 lessons
+  remaining."** Restates only what the tiles show, so it cannot contradict them. Plain
+  fractions only on exact multiples; otherwise a percentage. **"building consistency" was
+  deliberately NOT included** — a streak claim is encouragement, not a restatement, and on a
+  1-day streak it reads as flattery. Say the word if you want it anyway.
 
 ## 2. Lucy chat
 
