@@ -118,8 +118,15 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
       {/* ── the settled past ─────────────────────────────────────────── */}
       {past.map((p) => (
         <div key={p.path} className="relative pb-16">
-          <span data-dot className="absolute -left-[38px] top-[5px] w-[14px] h-[14px] rounded-full bg-[#0a6b4d]
-                                     flex items-center justify-center text-[8px] text-[#0e1210]">✓</span>
+          {/* The tick is EARNED, never positional. A stop that sits before the chapter
+              but was never finished shows an open dot and its real count — the page
+              may not congratulate the learner for work they did not do. */}
+          <span data-dot className={`absolute -left-[38px] top-[5px] rounded-full flex items-center justify-center
+                                     text-[8px] text-[#0e1210] ${p.completed
+                                       ? "w-[14px] h-[14px] bg-[#0a6b4d]"
+                                       : "w-[11px] h-[11px] mt-[2px] border border-on-surface-variant/40 bg-transparent"}`}>
+            {p.completed ? "✓" : ""}
+          </span>
           <p className="text-[15px] font-semibold text-on-surface-variant m-0">{p.name}</p>
           {p.identity && <p className="font-serif text-sm text-on-surface-variant/60 mt-1">{p.identity}</p>}
           {p.total > 0 && (
