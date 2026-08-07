@@ -558,6 +558,41 @@ def unlocks(db: Session, user_id, position_lesson: ContentItem | None) -> list:
     return out
 
 
+def journey_paths(db: Session, user_id, tech_slug: str | None) -> list:
+    """The WHOLE track's paths in canonical order — the Journey page's story spine
+    (ADR 0031 Am.1). Distinct from `unlocks` on purpose: unlocks answer a leaf's
+    gating question; the journey answers "where am I in the whole becoming". The
+    owner's account surfaced the gap — a leaf with one path rendered a journey with
+    no past and no future, i.e. no journey at all.
+
+    Read-only, published-pruned, ordered Domain.order_index → Framework.order_index.
+    Additive payload; identity lines are curriculum assets (empty = silence)."""
+    if not tech_slug:
+        return []
+    tech = db.query(Technology).filter(
+        func.lower(Technology.slug) == tech_slug.lower().strip(),
+        Technology.deleted_at.is_(None)).first()
+    if tech is None:
+        return []
+    completed = _completed_ids(db, user_id)
+    rows = (db.query(Framework, Domain)
+            .join(Domain, Framework.domain_id == Domain.id)
+            .filter(Domain.technology_id == tech.id,
+                    Framework.deleted_at.is_(None))
+            .order_by(Domain.order_index, Framework.order_index).all())
+    out = []
+    for fw, _dom in rows:
+        ls = _published(db, fw.id)
+        if not ls:
+            continue
+        done = sum(1 for l in ls if l.id in completed)
+        out.append({"path": fw.slug, "name": fw.name,
+                    "done": done, "total": len(ls), "completed": done == len(ls),
+                    "identity": fw.identity or "",
+                    "identity_future": fw.identity_future or ""})
+    return out
+
+
 def recommendations(db: Session, user_id, resume_obj: dict) -> list:
     """v1 (ADR 0021): Learning State -> Recommendation service -> cards. Continue-Position first,
     then due reviews. Mentor OS feeds this slot later; nothing bypasses it."""
@@ -592,6 +627,8 @@ def state(db: Session, user) -> dict:
                    "active_days": summary.get("active_days", 0)},
         "accuracy_pct": summary.get("accuracy_pct", 0),
         "unlocks": unlocks(db, user.id, anchor),
+        # The Journey page reads the WHOLE track (additive; ADR 0031 Am.1).
+        "journey": journey_paths(db, user.id, user.learning_track),
         "recommendations": recommendations(db, user.id, r),
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }

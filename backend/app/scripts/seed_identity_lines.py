@@ -15,8 +15,8 @@ import sys
 from app.core.database import SessionLocal
 from app.models.content import Domain, Framework, Technology
 
-# ── The owner-approved table. DRAFTS pending the owner's wording are marked;     ──
-# ── replace text freely — rerunning updates rows to whatever is written here.   ──
+# ── OWNER-APPROVED wording (2026-08-07). Principle: an identity line states a
+# ── MEASURABLE CAPABILITY ("what kind of person do I become"), never marketing. ──
 LINES: dict[tuple[str, str], tuple[str, str]] = {
     # (tech slug, path name): (identity, identity_future)
     ("python", "Python Basics"): (
@@ -24,7 +24,7 @@ LINES: dict[tuple[str, str], tuple[str, str]] = {
         "You'll read and write Python.",
     ),
     ("python", "Getting Started with FastAPI"): (
-        "You build HTTP APIs.",
+        "You can build HTTP APIs.",
         "You'll build your first HTTP APIs.",
     ),
     ("python", "Building REST APIs with FastAPI"): (
@@ -32,8 +32,8 @@ LINES: dict[tuple[str, str], tuple[str, str]] = {
         "You'll design real REST services.",
     ),
     ("python", "LLM & Prompt Foundations"): (
-        "You speak to AI models fluently.",
-        "You'll learn to speak to AI models.",
+        "You can communicate effectively with AI models.",
+        "You'll learn to communicate with AI models.",
     ),
     ("javascript", "JavaScript Basics"): (
         "You can read and write JavaScript.",

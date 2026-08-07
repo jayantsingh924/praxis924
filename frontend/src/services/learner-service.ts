@@ -67,6 +67,10 @@ export interface LearnerState {
    *  silence, never invented copy. `done`/`total` count published lessons. */
   unlocks: { path: string; name: string; unlocked: boolean; completed: boolean;
              done: number; total: number; identity: string; identity_future: string }[]
+  /** The WHOLE track's paths, canonical order — the Journey page's spine (ADR 0031
+   *  Am.1). Distinct from `unlocks`, which answers a single leaf's gating question. */
+  journey: { path: string; name: string; done: number; total: number; completed: boolean;
+             identity: string; identity_future: string }[]
   recommendations: Record<string, unknown>[]
   generated_at: string
 }

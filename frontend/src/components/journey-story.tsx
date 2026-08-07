@@ -22,15 +22,16 @@ import { LearnerState } from "../services/learner-service"
 import { Mission } from "../services/mentor-service"
 import { STORY } from "../lib/lucy-voice"
 
-type Unlock = LearnerState["unlocks"][number]
+type Stop = LearnerState["journey"][number]
 
-function splitJourney(unlocks: Unlock[], currentPathName: string | null) {
-  // The chapter is the named current path when it's in the leaf list; else the
-  // first incomplete unlocked path; else (everything done) the last path.
-  let idx = currentPathName ? unlocks.findIndex((u) => u.name === currentPathName) : -1
-  if (idx < 0) idx = unlocks.findIndex((u) => u.unlocked && !u.completed)
-  if (idx < 0) idx = unlocks.length - 1
-  return { past: unlocks.slice(0, Math.max(0, idx)), current: unlocks[idx] ?? null, future: unlocks.slice(idx + 1) }
+function splitJourney(stops: Stop[], currentPathName: string | null) {
+  // The chapter is the named current path; else the first unfinished one; else the
+  // last. The list is the WHOLE track, so there is always a road behind and ahead —
+  // a single-path leaf used to render a "journey" with neither.
+  let idx = currentPathName ? stops.findIndex((s) => s.name === currentPathName) : -1
+  if (idx < 0) idx = stops.findIndex((s) => !s.completed)
+  if (idx < 0) idx = stops.length - 1
+  return { past: stops.slice(0, Math.max(0, idx)), current: stops[idx] ?? null, future: stops.slice(idx + 1) }
 }
 
 /** The gently-curved rail (J2): measured after layout, drawn through the real dot
@@ -79,7 +80,8 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
   const chapterRef = useRef<HTMLElement>(null)
 
   const currentPathName = lstate.resume.current_lesson?.path?.name ?? null
-  const { past, current, future } = splitJourney(lstate.unlocks, currentPathName)
+  const stops = lstate.journey?.length ? lstate.journey : []
+  const { past, current, future } = splitJourney(stops, currentPathName)
   const prevName = past.length ? past[past.length - 1].name : ""
 
   const items = mission?.items ?? []
@@ -174,7 +176,7 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
       </section>
 
       {/* ── the future, in future tense — visible hope ──────────────── */}
-      {future.map((f, i) => (
+      {future.slice(0, 3).map((f, i) => (
         <div key={f.path} className={`relative pb-14 ${i === 0 ? "" : i === 1 ? "opacity-60" : "opacity-40"}`}>
           <span data-dot className="absolute -left-[36px] top-[6px] w-[11px] h-[11px] rounded-full border border-on-surface-variant/50 bg-transparent" />
           <p className="text-[16px] font-medium text-on-surface-variant m-0">{f.name}</p>
