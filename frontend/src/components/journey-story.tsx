@@ -101,7 +101,7 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
   if (!current) return null
 
   return (
-    <div ref={wrap} className="relative pl-11 max-w-[760px] mx-auto">
+    <div ref={wrap} className="relative pl-14 max-w-[760px] mx-auto">
       {/* the rail — travelled glows, ahead is a hairline */}
       <svg className="absolute left-0 top-0 w-6 pointer-events-none" width="24" height={rail.h || 4}
            viewBox={`0 0 24 ${rail.h || 4}`} preserveAspectRatio="none" aria-hidden="true">
@@ -117,18 +117,18 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
 
       {/* ── the settled past ─────────────────────────────────────────── */}
       {past.map((p) => (
-        <div key={p.path} className="relative pb-16">
+        <div key={p.path} className="relative pb-11">
           {/* The tick is EARNED, never positional. A stop that sits before the chapter
               but was never finished shows an open dot and its real count — the page
               may not congratulate the learner for work they did not do. */}
-          <span data-dot className={`absolute -left-[38px] top-[5px] rounded-full flex items-center justify-center
+          <span data-dot className={`absolute -left-[46px] top-[5px] rounded-full flex items-center justify-center
                                      text-[8px] text-[#0e1210] ${p.completed
                                        ? "w-[14px] h-[14px] bg-[#0a6b4d]"
                                        : "w-[11px] h-[11px] mt-[2px] border border-on-surface-variant/40 bg-transparent"}`}>
             {p.completed ? "✓" : ""}
           </span>
-          <p className="text-[15px] font-semibold text-on-surface-variant m-0">{p.name}</p>
-          {p.identity && <p className="font-serif text-sm text-on-surface-variant/60 mt-1">{p.identity}</p>}
+          <p className="font-serif text-[17px] font-normal text-on-surface-variant m-0">{p.name}</p>
+          {p.identity && <p className="font-serif text-[14px] text-on-surface-variant/60 mt-1">{p.identity}</p>}
           {p.total > 0 && (
             <p className="text-[11px] text-on-surface-variant/40 mt-1 tabular-nums">{p.done} of {p.total}</p>
           )}
@@ -136,8 +136,11 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
       ))}
 
       {/* ── THE CHAPTER — hero and current node are one thing ───────── */}
-      <section ref={chapterRef} className="relative pt-1 pb-20 scroll-mt-24">
-        <span data-dot="here" className="absolute -left-[42px] top-[14px] w-[22px] h-[22px] rounded-full bg-primary j-breathe" />
+      <section ref={chapterRef} className="relative pt-1 pb-16 scroll-mt-24">
+        <span data-dot="here" className="absolute -left-[50px] top-[16px] w-[22px] h-[22px] rounded-full bg-primary j-breathe" />
+        {/* The chapter is not beside the rail, it grows out of it. */}
+        <span aria-hidden className="absolute -left-[28px] top-[26px] w-[22px] h-[2px] rounded-full
+                                     bg-gradient-to-r from-primary to-transparent" />
         <h1 className="font-serif text-[clamp(28px,5.6vw,38px)] font-normal leading-[1.16] tracking-[-0.015em] text-on-surface m-0 text-balance">
           {current.name}.
         </h1>
@@ -187,16 +190,16 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
 
       {/* ── the future, in future tense — visible hope ──────────────── */}
       {future.slice(0, 3).map((f, i) => (
-        <div key={f.path} className={`relative pb-14 ${i === 0 ? "" : i === 1 ? "opacity-60" : "opacity-40"}`}>
-          <span data-dot className="absolute -left-[36px] top-[6px] w-[11px] h-[11px] rounded-full border border-on-surface-variant/50 bg-transparent" />
-          <p className="text-[16px] font-medium text-on-surface-variant m-0">{f.name}</p>
-          {f.identity_future && <p className="font-serif text-sm text-on-surface-variant/60 mt-1">{f.identity_future}</p>}
+        <div key={f.path} className={`relative pb-10 ${i === 0 ? "" : i === 1 ? "opacity-80" : "opacity-65"}`}>
+          <span data-dot className="absolute -left-[44px] top-[7px] w-[11px] h-[11px] rounded-full border border-on-surface-variant/60 bg-transparent" />
+          <p className="font-serif text-[19px] font-normal text-on-surface/85 m-0 tracking-[-0.005em]">{f.name}</p>
+          {f.identity_future && <p className="font-serif text-[14.5px] text-on-surface-variant/75 mt-1.5">{f.identity_future}</p>}
         </div>
       ))}
 
       {/* the road does not end — the last stop is unnamed, and that is the point */}
-      <div className="relative">
-        <span data-dot className="absolute -left-[34px] top-[7px] w-[7px] h-[7px] rounded-full bg-on-surface-variant/25" />
+      <div className="relative mt-10">
+        <span data-dot className="absolute -left-[42px] top-[8px] w-[7px] h-[7px] rounded-full bg-on-surface-variant/25" />
         <p className="font-serif text-sm text-on-surface-variant/45 tracking-wide">{STORY.ending}</p>
       </div>
 
