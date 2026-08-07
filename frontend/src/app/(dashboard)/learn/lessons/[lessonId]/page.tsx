@@ -700,7 +700,12 @@ export default function LessonViewerPage() {
                 >
                   <CheckCircle2 className="w-4 h-4" /> {LESSON_FINISH.cta}
                 </button>
-                <span className="text-xs text-on-surface-variant/70">{LESSON_FINISH.note}</span>
+                {/* Two lines, two different jobs: `note` keeps the C5 promise (we never track
+                    reading), `handoff` kills the "this button finished the lesson" reading. */}
+                <div className="min-w-0">
+                  <p className="text-xs text-on-surface-variant/70">{LESSON_FINISH.note}</p>
+                  <p className="text-xs text-primary/90 font-semibold mt-0.5">{LESSON_FINISH.handoff}</p>
+                </div>
               </div>
             )}
             {isAuthed && isPrimary(lessonState?.next_action, "take_quiz") && (

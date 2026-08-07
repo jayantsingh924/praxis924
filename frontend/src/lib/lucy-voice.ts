@@ -473,9 +473,21 @@ export const MENTOR_NOTES_CTA = "Practice it now"
 
 /** The explicit finish-reading act (state machine D4). The learner says it; Lucy
  * only explains why she asks — reading is never tracked (C5), only told. */
+/* The declaration, and what it is NOT (owner, 2026-08-07).
+ *
+ * The mechanism was always right — `finishReading` records an ACT and nothing else, and the
+ * lesson completes from evidence (quiz_done). But learners read "Finish Reading" as "finish
+ * the lesson", so the owner's diagnosis was exact: *"Hum UX problem ko implementation problem
+ * samajh rahe the. Asal me woh presentation problem thi."*
+ *
+ * Two fixes, both copy: the button speaks in the learner's voice so it reads as a claim they
+ * are making ("I've finished reading"), not a state the system is setting; and `handoff` says
+ * outright what completes the lesson, so the button cannot be mistaken for the end. */
 export const LESSON_FINISH = {
-  cta: "Finish Reading",
+  cta: "I've Finished Reading",
   note: "You tell me when the read-through is done — I never track it.",
+  /** Stated plainly, because the whole confusion was an unstated handoff. */
+  handoff: "Next: check your understanding — the quiz is what completes this lesson.",
   done: "Reading complete",
   next: "Ready for your checkpoint?",
 } as const
