@@ -90,14 +90,59 @@ Numbering is permanent; items are referenced from commit messages.
 Flagging these is not a refusal — a frozen contract is changed by a new ruling, never quietly
 by a UX task.
 
+## OWNER RULINGS (2026-08-07) — after the evidence report. All ⚠️ items are now settled.
+
+**R1 — C5 STANDS. Reading is self-declared; understanding is evidenced.**
+> "Reading itself is **self-declared**. Understanding is **evidence-based**."
+> Scroll ≠ reading · Time ≠ reading · Visibility ≠ reading.
+> Quiz · Exercise · Checkpoint **are** evidence of understanding.
+>
+> **Do NOT introduce reading telemetry or inferred reading completion.**
+
+This resolves the apparent clash between the core principle and C5: the principle applies to
+*understanding*, not to the reading act. "Finish Reading" stays a declaration; what it must not
+be is the final word on whether the learner understood. The shape:
+`✓ I have finished reading → OK, now let's verify understanding → Quick Check → Quiz → Exercise
+→ Challenge (optional)`.
+
+**R2 — OQ-3 UNCHANGED. The challenge stays optional and never gates.**
+> `Lesson Complete → Mastered → Challenge Proven (optional)`.
+> The challenge does not gate lesson completion or mastery; it continues to set the separate
+> `challenge_proven` marker.
+
+**R3 — D13 RE-SCOPED to pasted code.** The immediate requirement is excellent pasted-code
+support — formatting, syntax highlighting, large code blocks. *"90% learner ye karega: Lucy, ye
+code dekhna… / Exception aa rahi hai…"*. Full image/multimodal support is **deferred to a future
+ADR**. This is Option D from the assessment: zero architectural cost, no failover risk.
+
+**R4 — Do not amend any ADR unless explicitly instructed.** Evidence-first stays the philosophy.
+
+### Ruled implementation order
+
+| Sprint | Items | Why |
+|---|---|---|
+| 1 | **D10**, **D11** | make Lucy immediately feel smarter |
+| 2 | **D19** | reading flow matters more than dashboard polish |
+| 3 | **D9**, **D7** | dashboard polish |
+| 4 | **D20** | admin-only, not learner-facing |
+
+**D5 precondition:** *"Before implementing D5, first tag the GenAI lessons with the appropriate
+skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
+
 ## 1. Dashboard
 
 - [ ] **D5 — Lucy's state is stale; she is still showing the onboarding message.**
   *Observation:* after completing three lessons Lucy said the same thing as on day one.
   *Direction:* Lucy evolves on evidence — lessons completed, streak, current topic, "building
   consistency". *"Lucy should never feel static."*
-  *Note:* the Observation Engine already derives these registers; this is likely a
-  consumption gap on the dashboard, not new derivation. Check before building anything.
+  **EVIDENCE (2026-08-07) — this is a DATA gap, not a UI bug. BLOCKED on content tagging.**
+  `mentor_delivery.py:426` returns the warming-up greeting when the skill plan is empty, and the
+  skill plan is empty because the lessons carry no skill tags. Measured: **7 of 21** published
+  lessons tagged; **0 of the 6 GenAI F1 lessons**. Lucy is not static — she has no evidence to
+  speak from.
+  **Owner ruling:** tag the curriculum first. *"Don't touch Lucy."* Modifying Lucy to sound
+  livelier without evidence is exactly what ADR 0026 (engine decides, evidence proves, Lucy
+  speaks) forbids.
 
 - [ ] **D6 — Dashboard hierarchy is wrong; Lucy should be first.**
   *Observed order:* Where you left off → Today's Mission → Lucy → Mentor Notes → Progress →
@@ -123,20 +168,33 @@ by a UX task.
   *Observation:* Lucy opens from dashboard, lesson, quiz, review and mission — and once inside
   there is no return path. *Wanted:* "Return to Lesson / Quiz / Dashboard", preserving the
   originating context.
+  **EVIDENCE (2026-08-07):** grep for `from=` / `returnTo=` / `return_to=` / `backTo=` across
+  `frontend/src` returns **zero occurrences**. Context flows INTO Lucy from every entry point
+  (`?lesson_id=`, `&exercise_attempt_id=`) and nothing carries the learner back. Callers already
+  know their origin. No contract governs "how you get back". **Sprint 1, first.**
 
 - [ ] **D11 — Lucy does not continue from the lesson the learner is in.**
   *Observation:* she already knows the lesson; opening chat should continue it, not ask
   generic questions.
-  *Note:* `ChatSession.lesson_id` grounding and the LessonProgress inference already exist —
-  verify whether this is a grounding bug or an opener-copy problem before designing anything.
+  **EVIDENCE (2026-08-07) — the grounding WORKS; the STARTERS are generic.**
+  `lucy_service.resolve_current_lesson_id():222` infers the lesson, explicit `?lesson_id=` wins
+  (`:400`), sections are folded into the system prompt, and `chat/page.tsx:558` already renders
+  *"Grounded in this lesson — Lucy already knows what you're studying."* But the empty state then
+  shows the fixed `LUCY_CHAT.starters` (`lucy-voice.ts:745`): "I'm stuck." / "Test me on today's
+  lesson." The banner claims she knows the lesson; the buttons ask the learner to construct a
+  prompt anyway. **Scope: copy + 2–3 lesson-derived starters. Not a feature.**
 
 - [ ] **D12 — The chat input and Send button heights do not match.** (The only pure polish
   item in this batch.)
 
 - [ ] **D13 — Lucy should become multimodal (screenshots, pasted code, images, files).**
-  *⚠️ Architectural:* `_chat` fails over across Groq → NVIDIA → Gemini → HF, and those four do
-  **not** share an image API. Multimodal either breaks the failover chain or needs a declared
-  capability-aware path. Needs a design decision, not an implementation ticket.
+  **RE-SCOPED by owner ruling R3 — immediate need is PASTED CODE, not images.** Syntax
+  highlighting, large code blocks, proper formatting. Images deferred to a future ADR.
+  **EVIDENCE:** `_chat(messages)` takes `content` as a plain `str` and the Gemini adapter
+  hard-codes `types.Part.from_text(...)` (`llm_service.py:554`) — an image cannot travel through
+  the signature at all. Of the production chain (Groq → NVIDIA → Gemini → HF) only Gemini's
+  configured model is natively multimodal, so an image turn would either lose failover or be
+  silently dropped. The re-scope costs nothing architecturally.
 
 - [ ] **D14 — Lucy ends the conversation instead of continuing the learning.**
   *Observation:* saying "Thanks" ended it. *Wanted:* "Want one quick practice question?",
@@ -146,6 +204,10 @@ by a UX task.
 
 - [ ] **D15 — The Lucy card on the lesson page needs to be concise.**
   *Observation:* floating Lucy image + too much text + oversized card.
+  **EVIDENCE (2026-08-07) — could not reproduce on the lesson page.** `lucy-compact-card.tsx`
+  exists, and the lesson header's Lucy entry point is a single icon + label
+  (`lessons/[lessonId]/page.tsx:548`). **Needs a screenshot from the owner before any work** —
+  the description may belong to the dashboard card ([[D6]]/[[D7]]).
 
 - [ ] **D16 — The Summary section reads like a second lesson.**
   *Wanted:* a quick revision, not a re-teach.
@@ -155,24 +217,44 @@ by a UX task.
 - [ ] **D17 — "Finish Reading" asks the learner to confirm what the system can infer.** ⭐
   *Observation:* *"What happens if I never press it?"* / *"I can simply lie."*
   *Wanted:* completion determined from evidence — reading progress, quick check, quiz, challenge.
-  *⚠️ FROZEN CONTRACT:* the Journey state machine and Journey Authority define how a lesson
-  advances, and the Authority is the SOLE authority on "what next". This is the highest-value
-  item in the review **and** the one most likely to break a ratified contract. Needs an owner
-  ruling + almost certainly an ADR amendment first.
+  **RULED (R1) — C5 STANDS. Reading stays self-declared; do NOT infer it.**
+  **EVIDENCE:** `lesson_state_service.py` header: *"No reading-time or scroll telemetry, ever
+  (C5)"*, and at `:113` *"PURE ACT: reading is only ever TOLD, never inferred (C5/D4)."* A prior
+  inference bug already "claimed a learner finished reading a lesson they never said they read"
+  (walkthrough D, 2026-07-31).
+  **What remains of D17 after the ruling:** nothing to build for the reading act. The other three
+  signals the item asked for — quick check, quiz, challenge — are ALREADY automatic. The residual
+  product idea is the *sequence*: after the declaration, verify understanding rather than treating
+  the declaration as the end. That is covered by [[D18]] and [[D19]].
 
 - [ ] **D18 — Quick Check is skippable, so learners skip it.**
-  *Wanted:* a mandatory checkpoint before continuing. *⚠️ Same frozen contract as [[D17]].*
+  *Wanted:* a mandatory checkpoint before continuing.
+  **STATUS after R1:** compatible in principle — nothing in the contract says Quick Check must
+  stay skippable — but "mandatory" introduces a blocking gate the state machine has no concept
+  of, so it still needs an amendment when picked up. Not in the ruled sprint order yet.
 
 - [ ] **D19 — Previous/Next lesson cards sit at the end of the lesson content.**
   *Observation:* progression is offered before anything has been proven.
-  *Wanted:* progression after quiz/challenge. *⚠️ Same frozen contract as [[D17]].*
+  *Wanted:* progression after quiz/challenge.
+  **EVIDENCE — CONTRACT-CLEAN, no ⚠️.** Where a navigation card is *rendered* is presentation.
+  Journey Authority already owns "what next" and `isPrimary()` owns which control is primary;
+  moving these cards changes no derivation. **Sprint 2** — the only member of the
+  D17/D18/D19/D25 cluster buildable without any ruling.
 
 - [ ] **D20 — Discussion is incomplete: posts do not reach an admin.**
-  *Owner's instruction: finish it or hide it.* **Beta blocker** — a control that silently does
-  nothing is worse than no control.
+  *Owner's instruction: finish it or hide it.*
+  **EVIDENCE (2026-08-07) — NOT incomplete. Fully built, but admin-invisible by design.**
+  Backend: `engagement.py:173` post · `:204` list · `:209` report; `admin.py:1914` reports +
+  hide/unhide/delete. Admin UI: `app/admin/discussions/page.tsx` EXISTS. It is a **moderation
+  queue, not an inbox** — its own header says *"reported comments"*, so an ordinary post is
+  invisible until somebody reports it.
+  **Scope: one "all recent comments" view. Not "finish or hide". Sprint 4 (admin-only).**
 
 - [ ] **D21 — Suggest Edit has a popup but no completed backend flow.**
-  *Owner's instruction: finish it or hide it.* **Beta blocker**, same reason as [[D20]].
+  *Owner's instruction: finish it or hide it.*
+  **EVIDENCE (2026-08-07) — NOT incomplete. LIKELY ZERO WORK.** `contributions.py` implements
+  submit · my · admin list · detail · **approve** · **reject**, and `app/admin/contributions/page.tsx`
+  exists. Verify by submitting one and opening `/admin/contributions` before writing any code.
 
 ## 4. Quiz
 
@@ -189,9 +271,13 @@ by a UX task.
 - [ ] **D25 — The quiz should control progression.**
   *Owner's proposed flow:* Lesson → Quick Check → Quiz Pass → Challenge Unlock → Challenge
   Pass → Lesson Complete → Next Lesson.
-  *⚠️ DIRECT CONFLICT:* the ratified state-machine contract says **the challenge never gates
-  mastery** (it records a `challenge_proven` marker instead). This proposal makes the challenge
-  a gate. One of the two has to change — owner ruling required, no code either way until then.
+  **RULED (R2) — REJECTED. OQ-3 stands: the challenge stays optional and never gates.**
+  Owner: *"Challenge gate nahi banega."* The ladder remains
+  `Lesson Complete → Mastered → Challenge Proven (optional)`.
+  **EVIDENCE that made this the right call:** `challenge_proven` is consumed by `mentor.py`,
+  `progress.py`, `practice_service.py` and `schemas/progress.py` — turning a marker into a gate
+  would have moved a load-bearing concept, not changed a screen.
+  *The rest of the item's flow (Lesson → Quick Check → Quiz) is untouched by this rejection.*
 
 ## 5. Terms tab
 
@@ -219,7 +305,10 @@ by a UX task.
   *Observation:* Dashboard → Lesson → Lucy → Lesson → Quiz → Dashboard reads as six unrelated
   screens rather than one journey.
   *This is the epic that D5–D28 are symptoms of.* Do not treat it as a ticket; treat it as the
-  acceptance test for the others. When D10/D11/D17/D25 are resolved coherently, D29 closes.
+  acceptance test for the others.
+  **EVIDENCE (2026-08-07):** the journey is already half-built — every Lucy entry point passes
+  real context in. The missing half is precisely the return path, i.e. [[D10]]. After R1/R2,
+  D29's acceptance test is **D10 + D11 + D19**, not D17/D25.
 
 ---
 
