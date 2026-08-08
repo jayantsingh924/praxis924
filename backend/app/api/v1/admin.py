@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 from uuid import UUID
-from fastapi import APIRouter, Depends, UploadFile, File, Form, BackgroundTasks, HTTPException, status
+from fastapi import APIRouter, Depends, UploadFile, File, Form, BackgroundTasks, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -1920,6 +1920,32 @@ def list_discussion_reports(db: Session = Depends(get_db), _: User = Depends(req
             created_at=c.created_at, author=c.author, report_count=count, reasons=reasons,
         )
         for c, count, reasons in rows
+    ]
+
+
+@router.get("/discussions/recent", response_model=list[ReportedCommentOut])
+def list_recent_discussion(
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """The discussion INBOX — every recent comment, reported or not.
+
+    `/discussions/reports` is a moderation queue and always will be; it answers "what needs
+    my attention?". This answers "what are learners actually saying?", which is the question
+    that had no endpoint: a learner's post was real, persisted and visible to other learners
+    while being invisible to every admin.
+
+    Reuses ReportedCommentOut deliberately — the shape is identical and `report_count: 0` is
+    the honest value for an unreported comment, so the admin UI needs no second type.
+    """
+    rows = discussion_repository.list_recent_comments(db, limit=limit)
+    return [
+        ReportedCommentOut(
+            id=c.id, content_id=c.content_id, content=c.content, is_hidden=c.is_hidden,
+            created_at=c.created_at, author=c.author, report_count=n, reasons=[],
+        )
+        for c, n in rows
     ]
 
 

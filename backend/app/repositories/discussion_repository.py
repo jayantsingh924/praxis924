@@ -82,6 +82,27 @@ class DiscussionRepository:
             results.append((comment, count, reasons))
         return results
 
+    def list_recent_comments(self, db: Session, limit: int = 100) -> list[tuple]:
+        """(comment, report_count) for the newest comments — REPORTED OR NOT.
+
+        `list_reported_comments` INNER JOINs reports, which makes it a moderation QUEUE:
+        a comment nobody reported is invisible to admins by construction. The owner hit
+        exactly that in real use — posted a comment, it persisted, learners could see it,
+        and it never reached an admin (measured: 1 comment, 0 reports, queue returned 0).
+        This is the inbox that was missing; the queue keeps its own, narrower job.
+
+        OUTER JOIN so the report count rides along without filtering anything out.
+        """
+        rows = (
+            db.query(DiscussionComment, func.count(DiscussionReport.id))
+            .outerjoin(DiscussionReport, DiscussionReport.comment_id == DiscussionComment.id)
+            .group_by(DiscussionComment.id)
+            .order_by(DiscussionComment.created_at.desc())
+            .limit(limit)
+            .all()
+        )
+        return [(c, int(n or 0)) for c, n in rows]
+
     def set_hidden(self, db: Session, comment: DiscussionComment, hidden: bool) -> DiscussionComment:
         comment.is_hidden = hidden
         db.commit()

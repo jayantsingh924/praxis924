@@ -815,6 +815,11 @@ export const adminService = {
   // Discussion moderation
   listDiscussionReports: (): Promise<ReportedCommentOut[]> =>
     apiClient.get("/admin/discussions/reports").then((r) => r.data),
+  /** The INBOX — every recent comment, reported or not. `/reports` is the moderation
+   *  QUEUE and shows only reported ones, which is why a learner's ordinary post never
+   *  reached an admin (dogfood D20). Same response shape; report_count is 0 for most. */
+  listRecentDiscussion: (limit = 100): Promise<ReportedCommentOut[]> =>
+    apiClient.get(`/admin/discussions/recent?limit=${limit}`).then((r) => r.data),
   hideComment: (commentId: string): Promise<void> =>
     apiClient.post(`/admin/discussions/comments/${commentId}/hide`).then(() => undefined),
   unhideComment: (commentId: string): Promise<void> =>

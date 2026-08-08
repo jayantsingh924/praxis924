@@ -1,5 +1,14 @@
 /*
- * Praxis924 — admin: discussion moderation queue (reported comments).
+ * Praxis924 — admin: discussion. TWO tabs, because they answer different questions.
+ *
+ * "Reported" is the moderation QUEUE — what needs attention. It INNER JOINs reports, so a
+ * comment nobody reported is invisible by construction. That is correct for a queue and was
+ * the whole of this page until 2026-08-07, which is why the owner posted a comment in real
+ * use and it never reached an admin: real, persisted, visible to learners, invisible here
+ * (measured at the time: 1 comment, 0 reports, queue returned 0 rows).
+ *
+ * "All recent" is the INBOX — what learners are actually saying. Not a replacement for the
+ * queue; the missing half of it (dogfood D20).
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
 "use client"
@@ -8,17 +17,26 @@ import { useEffect, useState } from "react"
 import { Loader2, MessageCircle, Flag, EyeOff, Eye, Trash2 } from "lucide-react"
 import { adminService, ReportedCommentOut } from "../../../services/admin-service"
 
+type Tab = "reported" | "recent"
+
 export default function AdminDiscussionsPage() {
   const [items, setItems] = useState<ReportedCommentOut[]>([])
   const [loading, setLoading] = useState(true)
   const [acting, setActing] = useState<string | null>(null)
+  const [tab, setTab] = useState<Tab>("recent")
 
   const load = () => {
     setLoading(true)
-    adminService.listDiscussionReports().then(setItems).finally(() => setLoading(false))
+    const fetcher = tab === "reported"
+      ? adminService.listDiscussionReports()
+      : adminService.listRecentDiscussion()
+    fetcher.then(setItems).finally(() => setLoading(false))
   }
 
-  useEffect(load, [])
+  // Refetch when the tab changes — the two tabs are different endpoints, not a filter
+  // over one list, because the queue's INNER JOIN cannot produce the inbox's rows.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [tab])
 
   const hide = async (id: string) => {
     setActing(id)
@@ -54,8 +72,34 @@ export default function AdminDiscussionsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-on-surface">Discussion Moderation</h1>
-        <p className="text-on-surface-variant text-sm mt-1">Lesson comments with at least one learner report.</p>
+        <h1 className="text-2xl font-bold text-on-surface">Discussion</h1>
+        <p className="text-on-surface-variant text-sm mt-1">
+          {tab === "reported"
+            ? "Lesson comments with at least one learner report."
+            : "Everything learners have posted recently — reported or not."}
+        </p>
+      </div>
+
+      {/* Two tabs, not a filter: they are different queries, and only one of them can show
+          an unreported comment. "All recent" leads because the common need is seeing what
+          learners said; the queue is for when something needs action. */}
+      <div className="flex items-center gap-1 border-b border-[#3a4a40]/20">
+        {([
+          ["recent", "All recent"],
+          ["reported", "Reported"],
+        ] as [Tab, string][]).map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            className={`px-3 py-2 text-sm font-semibold -mb-px border-b-2 transition-colors ${
+              tab === key
+                ? "border-primary text-primary"
+                : "border-transparent text-on-surface-variant hover:text-on-surface"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {loading ? (
@@ -63,7 +107,7 @@ export default function AdminDiscussionsPage() {
       ) : items.length === 0 ? (
         <div className="text-center py-16 text-on-surface-variant">
           <MessageCircle className="w-10 h-10 mx-auto mb-3 opacity-50" />
-          No reported comments right now.
+          {tab === "reported" ? "No reported comments right now." : "No comments yet."}
         </div>
       ) : (
         <div className="space-y-3">
