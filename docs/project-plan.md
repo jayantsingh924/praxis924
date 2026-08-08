@@ -674,6 +674,11 @@ retention purge, no checkpointer (deliberately, to avoid a 4th uncovered store o
 - [ ] Legal pages reviewed against what is actually collected *(Gate 4)*
 - [ ] Account deletion / data export **beyond Lucy** (progress, messages, attempts)
 - [ ] Data-retention policy written down; move the boot-only purge to a scheduled job *(§4 Low)*
+- [ ] **R10 — what learner-derived data may an ADMIN surface consume?** *(opened 2026-08-08,
+  UNRULED)* — `recent_mistakes`, diagnoses, mastery and learner events are not public content.
+  **Gates candidate C1** (Mentor OS admin observability); no admin Mentor OS code until ruled.
+  Seven questions + why Lucy's no-checkpointer boundary is load-bearing:
+  [`DOGFOOD_BACKLOG.md`](DOGFOOD_BACKLOG.md) → *Candidate workstreams*.
 
 ---
 
@@ -704,6 +709,15 @@ This closes the *engine*, not the Praxis924 AI Mentor *experience* — see §7 b
 **Not yet built (Phase B+, not started, tracked in the dashboard):** proactive push producers +
 `PROACTIVE_ENABLED` flag-ON, Spec 6 Justification Object, Spec 8 Measurement, Spec 9 Lucy chat
 tools. None of these block calling v1 complete — they were never in its scope.
+
+**Known gap, candidate C1 — no ADMIN observability surface** *(recorded 2026-08-08, NOT
+scheduled).* Code-verified: `api/v1/mentor.py` has **zero admin routes** — every endpoint is
+learner-scoped, so the engine's decisions are invisible to an operator. The candidate's first
+surface is a **decision/evidence inspector** (`evidence → engine decision → Lucy output`, making
+ADR 0026 auditable), explicitly **not** a KPI dashboard, and explicitly excluding aggregation,
+confidence scoring and admin nav restructure. **Gated on R10** (§5.16) and sequenced **after the
+ruled WS2 → WS3**. Shape + exclusions + the false "missing feature" claims it corrected:
+[`DOGFOOD_BACKLOG.md`](DOGFOOD_BACKLOG.md) → *Candidate workstreams*.
 
 ### 6.1 SHIPPED — `add-challenge-skill-evidence` (deployed + archived 2026-07-27)
 

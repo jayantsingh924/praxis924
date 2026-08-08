@@ -171,6 +171,19 @@ export const LUCY_QUIZ = {
   /** The exercise was regenerated since — the old answer belongs to a question
    *  the learner can no longer see, so we say that instead of restoring it. */
   priorStale: "You answered an earlier version of this question — it's changed since.",
+
+  /* D24 — Lucy stays reachable DURING the quiz, not only after a miss.
+   *
+   * Before this, her only entry point in practice appeared after a wrong recorded attempt.
+   * A learner stuck BEFORE answering had nowhere to go, which is the moment help is worth
+   * most — and the moment they are most likely to guess, poisoning the evidence the quiz
+   * exists to collect.
+   *
+   * Phrased as the learner's own words, not an offer of service ("How can I help you?" is
+   * the support-widget register the voice guide bans). It is a quiet link, never a button:
+   * the primary action on this screen is answering the question. */
+  stuck: "I'm stuck",
+  stuckHint: "Ask Lucy — your attempt is saved.",
 } as const
 
 /**
