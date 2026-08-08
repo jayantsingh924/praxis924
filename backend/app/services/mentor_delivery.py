@@ -12,7 +12,7 @@ narrates the story." Ambient presence is free (no gate); when there's nothing ye
 honestly **warming up** (D8), never faking.
 """
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List
 from uuid import UUID
 
@@ -20,6 +20,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.challenge import LessonChallenge, ChallengeAttempt
+from app.models.activity import LessonTimeSpent
 from app.models.learner_daily_plan import LearnerDailyPlan
 from app.models.learner_readiness import LearnerReadiness
 from app.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
@@ -33,6 +34,15 @@ from app.services import track_scope
 
 DASHBOARD, LEARN, PROGRESS, PRACTICE = "dashboard", "learn", "progress", "practice"
 _PROGRESSED = (asrt.DEVELOPING, asrt.STRONG)
+
+# Return-after-gap (Lucy Presence LP-6). A gap must be REAL before Lucy mentions it:
+# one quiet day is a weekend, not an absence, and greeting someone back who never left
+# is the same class of untruth as congratulating unearned work. Three days is the floor.
+_GAP_DAYS = 3
+# Past this, "where you left off" stops being a memory and becomes a stranger reciting
+# your file. The note still fires — the learner is still welcomed back — but it drops the
+# specific position rather than pretending the thread is still warm.
+_STALE_GAP_DAYS = 45
 TIMELINE_CAP = 30
 
 
@@ -79,7 +89,7 @@ class TimelineEntry:
 class ContinuityNote:
     """A thread of the ongoing relationship, derived from the longitudinal record.
     `text_seed` is deterministic; the LLM prose layer phrases it naturally later."""
-    kind: str        # 'plan_followup' | 'milestone'
+    kind: str        # 'plan_followup' | 'milestone' | 'return_after_gap'
     text_seed: str
 
 
@@ -239,6 +249,21 @@ class MentorDelivery:
                 text = f"Yesterday we planned {total} {noun}; you've moved {progressed} forward already."
             notes.append(ContinuityNote("plan_followup", text))
 
+        # Return after a gap, and the memory of where they stopped.
+        #
+        # This lives HERE, in Mentor OS, and not in Lucy: it is a fact about the learner's
+        # record, and a Lucy-side store would be a second memory that can disagree with the
+        # first (north-star: Mentor OS remembers, Lucy speaks).
+        #
+        # LP-6 — memory, not surveillance. The note never quantifies the absence back at
+        # the learner ("you've been gone 12 days" scolds; the voice guide forbids pressure
+        # copy), and it never fires without a real last position to name. No position ⇒
+        # no memory sentence, because "I remember where you left off" with nothing to
+        # point at is exactly the unsupported claim this workstream treats as P0.
+        gap = self._return_after_gap(db, user_id, now)
+        if gap is not None:
+            notes.append(gap)
+
         # A recent milestone → celebrate the achievement (from the event log). MASTERY_MILESTONE
         # (mastery_repository) is the only producer that exists today. MILESTONE_REACHED is
         # reserved for a broader future milestone (e.g. framework/path completion, Phase B) with
@@ -252,6 +277,44 @@ class MentorDelivery:
             notes.append(ContinuityNote("milestone", "You just reached a mastery milestone — nice work."))
 
         return notes
+
+    def _return_after_gap(self, db: Session, user_id: UUID, now: datetime) -> "ContinuityNote | None":
+        """A welcome back that names a real place, or nothing at all.
+
+        Returns None for: an active learner, a learner with no history, and a learner
+        whose last position cannot be resolved. Each of those is silence on purpose —
+        Article V — rather than a generic re-engagement line.
+        """
+        from app.services import learner_state
+
+        last = (
+            db.query(func.max(LessonTimeSpent.last_heartbeat_at))
+            .filter(LessonTimeSpent.user_id == user_id)
+            .scalar()
+        )
+        if last is None:
+            return None
+        # DB-read datetimes are naive on SQLite despite DateTime(timezone=True); comparing
+        # one against an aware `now` raises TypeError (the /activity/heartbeat 500).
+        if last.tzinfo is None:
+            last = last.replace(tzinfo=timezone.utc)
+
+        days = (now - last).days
+        if days < _GAP_DAYS:
+            return None
+
+        # The place is read from the canonical Resume — never re-derived here, or the
+        # welcome-back could name a different lesson than the Continue card.
+        try:
+            r = learner_state.resume(db, user_id)
+        except Exception:
+            return None
+        lesson = (r or {}).get("current_lesson") or {}
+        name = lesson.get("name") or lesson.get("title")
+
+        if days >= _STALE_GAP_DAYS or not name:
+            return ContinuityNote("return_after_gap", "Good to see you again — start wherever feels right.")
+        return ContinuityNote("return_after_gap", f"Good to see you again. You left off in {name}.")
 
     def _technologies_of_skills(self, db: Session, skill_ids) -> dict:
         """skill_id -> (technology_slug, technology_name), via the lessons that teach it
