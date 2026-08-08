@@ -106,39 +106,21 @@ Numbering is permanent; items are referenced from commit messages.
 Flagging these is not a refusal — a frozen contract is changed by a new ruling, never quietly
 by a UX task.
 
-## LOCKED ARCHITECTURE RULES (owner, 2026-08-07) — check these before ANY new feature
+## Architecture principles — A1–A4
 
-**A1 — Journey Authority owns journey state. Consumers render; consumers never derive.**
-> One Authority → many consumers. Never `Resume calculates X` **and** `Mentor Notes
-> calculates X` **and** `Dashboard calculates X`.
+**Canonical home: [`architecture/architecture-principles.md`](architecture/architecture-principles.md).**
+They are foundational rules, not backlog notes; this file references them and must never
+become their home. In one line each:
 
-This is why Mentor Notes and the resume card can never disagree about the current lesson:
-they read the same `lstate.resume` object. A duplicated derivation is the biggest source of
-future bugs — a consumer bug is fixed in the CONSUMER, never by adding a rule to the Authority.
-
-**A4 — Semantic design tokens: tokens represent MEANING, not appearance.** (Owner,
-2026-08-07.) `Lucy md` means *"accompanying presence"* — not *96px*. If `md` becomes 92px
-globally tomorrow, nothing breaks; but no surface may write `size={88}`. Meaning first,
-implementation second. This is why D15 was solved by reducing density rather than by
-shrinking her.
-
-**A3 — The canonical learner journey belongs to Journey Authority.** Dashboard, Lesson,
-Practice and Lucy all CONSUME it. **No screen invents a learner journey step.** (Owner,
-2026-08-07, while ruling R9 — the reason `take_checkpoint` went into the Authority rather than
-being gated in the frontend.)
-
-**A2 — Single-home information architecture. Every learner fact has ONE canonical home.**
-
-| Information | Canonical home |
+| | |
 |---|---|
-| Lessons completed · streak · current lesson · XP · level | **Mentor Notes** |
-| Completion % · remaining lessons | **Progress** |
-| Chronological history | **Recent** |
-| Today's task | **Mission** |
+| **A1** | One Authority, Many Consumers — truth is derived in one place; everything else renders |
+| **A2** | One Fact, One Home — no duplicate facts on screen |
+| **A3** | The canonical learner journey belongs to Journey Authority — no screen invents a step |
+| **A4** | Design tokens express meaning, not appearance — `Lucy md` means a role, not 96px |
 
-No duplicate facts unless repetition serves a learning purpose. Any new feature checks this
-table first. (This is why "6 lessons remaining" was removed from the Mentor Notes facts —
-the Progress card owns it.)
+**Check A2's table before building any new feature.** Lesson-flow rules R8/R9 live in the same
+document.
 
 ## 🔒 DASHBOARD — ACCEPTED · DEPLOYED · FROZEN (owner sign-off, 2026-08-07)
 
