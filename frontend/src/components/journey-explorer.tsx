@@ -40,11 +40,16 @@ function LessonRow({ lesson, dim }: { lesson: LessonNode; dim: boolean }) {
     </>
   )
   const cls = "flex items-baseline gap-3 py-[7px] text-[14px] leading-snug transition-colors"
-  // A locked path's lessons stay readable but are not links — seeing what is ahead is
-  // the point of an explorer; pretending it is openable would be a lie.
-  if (!lesson.lessonId || dim) return <div className={`${cls} opacity-60`}>{body}</div>
+  // Every published lesson is a link, including one in a path the learner has not
+  // reached. The lock marker states SEQUENCE — "this is not where you are" — it does
+  // not forbid navigation, and the product has no such restriction anyway: the Library
+  // opens any published lesson. An earlier version made these plain text, which
+  // invented a rule that does not exist and broke "can I jump to another chapter".
+  // Only a lesson with no id is unlinkable, because there is genuinely nothing to open.
+  if (!lesson.lessonId) return <div className={`${cls} opacity-60`}>{body}</div>
   return (
-    <Link href={`/learn/lessons/${lesson.lessonId}`} className={`${cls} hover:text-primary group/lesson`}>
+    <Link href={`/learn/lessons/${lesson.lessonId}`}
+          className={`${cls} hover:text-primary rounded-sm focus-visible:outline focus-visible:outline-1 focus-visible:outline-primary/60 ${dim ? "opacity-70 hover:opacity-100" : ""}`}>
       {body}
     </Link>
   )

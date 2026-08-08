@@ -10,7 +10,12 @@
  */
 import { test, expect } from "@playwright/test"
 const API = process.env.PLAYWRIGHT_API_URL!
-const EM = `dod-${Date.now()}@example.com`, PW = "TestPass@123"
+// Per-WORKER identity. Both projects (desktop + mobile) run this file, and with one
+// shared email they raced each other's progress writes — one run saw no active week and
+// "where am I" came back unanswerable. A shared fixture across parallel projects is a
+// harness bug that reads exactly like a product failure.
+const EM = `dod-${Date.now()}-${process.env.TEST_WORKER_INDEX ?? "0"}@example.com`
+const PW = "TestPass@123"
 const VPS = [
   { n: "ultrawide", w: 2560, h: 1080 }, { n: "desktop", w: 1440, h: 900 },
   { n: "laptop", w: 1280, h: 800 }, { n: "tablet", w: 768, h: 1024 }, { n: "mobile", w: 375, h: 667 },
@@ -51,6 +56,12 @@ test("Definition of Done — F visual QA + G product QA", async ({ page }) => {
   // ── G — the seven questions, answered without leaving the page ──
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto("/journey", { waitUntil: "networkidle" })
+  // Wait for BOTH folds before reading the page. `networkidle` says the requests
+  // finished, not that React rendered — reading innerText straight after it caught the
+  // page mid-render on the slower project and reported "what's next" as unanswerable
+  // when the CTA was simply not painted yet.
+  await page.locator("[data-journey-chapter]").waitFor({ timeout: 25000 })
+  await page.locator("[data-explorer-path]").first().waitFor({ timeout: 25000 })
   const txt = await page.locator("body").innerText()
   const g: Record<string, boolean> = {}
   g["where am I"] = (await page.locator('[data-explorer-path][data-state="current"]').count()) === 1

@@ -66,6 +66,26 @@ test.describe("Journey Explorer model", () => {
     expect(bare[0].milestone).toBe("")
   })
 
+  test("the road never reads backwards — a locked path cannot sit above a completed one", () => {
+    // Caught by a screenshot, not by a test: the explorer took ORDER from `journey`
+    // (canonical curriculum) and STATUS from /roadmap (this learner's plan). The two
+    // sequence the same paths differently, so a locked path rendered above a completed
+    // one. Sequence and status must come from the same source.
+    const weeks = [week("basics", "w1", "completed", 2, 2), week("llm", "w2", "locked", 6)]
+    const journeyOtherOrder = [journey[1], journey[0]] // curriculum happens to list LLM first
+    const nodes = buildExplorer(weeks, journeyOtherOrder, null)
+
+    expect(nodes.map((n) => n.slug), "order follows the plan the learner is walking")
+      .toEqual(["basics", "llm"])
+
+    const firstLocked = nodes.findIndex((n) => n.state === "locked")
+    const lastDone = nodes.map((n) => n.state).lastIndexOf("completed")
+    expect(lastDone, "every completed path sits above the first locked one").toBeLessThan(firstLocked)
+
+    // Identity still comes from the journey, so reordering costs nothing.
+    expect(nodes[0].milestone).toBe("You can read and write Python.")
+  })
+
   test("a path present only in /roadmap is appended, never dropped", () => {
     const weeks = [week("basics", "w1", "completed", 2, 2), week("orphan", "w2", "active", 3)]
     const nodes = buildExplorer(weeks, [journey[0]], null)

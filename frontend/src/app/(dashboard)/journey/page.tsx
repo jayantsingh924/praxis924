@@ -245,7 +245,7 @@ export default function RoadmapPage() {
 
             {/* Right rail: time. The calendar navigates the explorer (Am.3 R2); it
                 still owns no CTA, so the page keeps exactly one. */}
-            <aside className="mt-12 lg:mt-0 lg:sticky lg:top-24 space-y-6">
+            <aside data-journey-rail className="mt-12 lg:mt-0 lg:sticky lg:top-24 space-y-6">
               {tomorrow && (
                 <div>
                   <p className="text-[10px] tracking-[0.22em] uppercase text-on-surface-variant/60 mb-2">Next up</p>

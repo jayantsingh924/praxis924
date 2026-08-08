@@ -65,13 +65,22 @@ export function buildExplorer(weeks: RoadmapWeek[], journey: JourneyStop[], curr
     statesBySlug.set(w.path_slug, st)
   }
 
-  // Canonical order comes from the journey; any path present only in /roadmap is
-  // appended rather than dropped — a missing stop is worse than an unordered one.
-  const ordered: JourneyStop[] = [...(journey ?? [])]
+  // ORDER COMES FROM /roadmap, not from the journey.
+  //
+  // Both describe the same paths but sequence them differently: `journey` is canonical
+  // curriculum order, /roadmap is the order this learner will actually walk. Taking
+  // order from one and status from the other put a LOCKED path above a COMPLETED one —
+  // a road that reads backwards. Sequence and status must come from the same source or
+  // they will disagree, and here that source is the plan the learner is following.
+  // `journey` still supplies the owner-authored identity lines; a path it names but the
+  // roadmap does not is appended rather than dropped.
+  const byPath = new Map((journey ?? []).map((s) => [s.path, s]))
+  const ordered: JourneyStop[] = []
   for (const slug of Array.from(bySlug.keys())) {
-    if (!ordered.some((s) => s.path === slug)) {
-      ordered.push({ path: slug, name: slug.replace(/-/g, " "), completed: false })
-    }
+    ordered.push(byPath.get(slug) ?? { path: slug, name: slug.replace(/-/g, " "), completed: false })
+  }
+  for (const s of journey ?? []) {
+    if (!bySlug.has(s.path)) ordered.push(s)
   }
 
   const nodes: PathNode[] = ordered.map((stop) => {
