@@ -98,6 +98,9 @@ export interface LearnerPlan {
   confidence: "warming_up" | "confident"
   study_weekdays: number[]
   days: PlanDay[]
+  /** Observed pace. Only meaningful when `confidence === "confident"` — the Journey
+   *  stays silent about time otherwise rather than inventing an estimate (JS-9). */
+  pace?: { lessons_per_active_week: number; typical_lesson_minutes: number }
 }
 
 export const learnerService = {

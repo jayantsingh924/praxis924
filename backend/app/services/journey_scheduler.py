@@ -82,6 +82,12 @@ class PlanProjection:
     horizon_days: int
     confidence: str                 # capacity confidence — warming_up | confident
     study_weekdays: List[int]       # the rhythm this projection assumes
+    # Observed pace, surfaced so a caller can answer "how long remains" WITHOUT
+    # re-deriving it (a second deriver is the defect class). Meaningless while
+    # `confidence == warming_up` — callers must then stay silent rather than guess
+    # (JS-9: explanation strength matches evidence strength).
+    lessons_per_active_week: float = 0.0
+    typical_lesson_minutes: int = 0
     days: List[ScheduleDay] = field(default_factory=list)
 
 
@@ -210,4 +216,6 @@ def build(db: Session, user: User, now: Optional[datetime] = None) -> PlanProjec
     return PlanProjection(
         policy_version=POLICY_VERSION, generated_at=now, horizon_days=HORIZON_DAYS,
         confidence=capacity.confidence, study_weekdays=weekdays, days=days,
+        lessons_per_active_week=capacity.lessons_per_active_week,
+        typical_lesson_minutes=capacity.typical_lesson_minutes,
     )

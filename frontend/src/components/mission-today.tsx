@@ -78,7 +78,7 @@ export function MissionLine() {
 
   return (
     <Link
-      href="/roadmap"
+      href="/journey"
       className="group flex items-center gap-2 px-1 text-sm text-on-surface-variant hover:text-on-surface transition-colors"
       data-testid="mission-line"
     >

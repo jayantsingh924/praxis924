@@ -36,7 +36,8 @@ export default function robots(): MetadataRoute.Robots {
           "/saved",
           "/profile",
           "/progress",
-          "/roadmap",
+          "/journey",
+          "/roadmap",   // the pre-Am.3 URL; still redirects, still private
           "/search",
           "/contribute",
           "/practice/",

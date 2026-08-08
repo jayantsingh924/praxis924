@@ -59,7 +59,7 @@ import { DASHBOARD_ZERO } from "../../../lib/lucy-voice"
  * Mock Interview is a side tool. No curriculum browser here (R5).
  */
 const SHORTCUTS = [
-  { label: "Your Roadmap", href: "/roadmap", icon: Map },
+  { label: "Your Journey", href: "/journey", icon: Map },
   { label: "Mock Interview", href: "/mock-interview", icon: Swords },
 ] as const
 

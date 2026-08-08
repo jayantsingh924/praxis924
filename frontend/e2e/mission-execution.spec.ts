@@ -70,7 +70,7 @@ test.describe("The Journey — philosophy acceptance", () => {
     await injectAuth(page)
     const started = Date.now()
     await expect(async () => {
-      await page.goto("/roadmap", { waitUntil: "domcontentloaded", timeout: 45_000 })
+      await page.goto("/journey", { waitUntil: "domcontentloaded", timeout: 45_000 })
     }).toPass({ timeout: 60_000 })
 
     const cta = page.getByRole("link", { name: /Continue/ })
@@ -98,7 +98,7 @@ test.describe("The Journey — philosophy acceptance", () => {
   test("the learner never reads scheduling units or completion", async ({ page }) => {
     await injectAuth(page)
     await expect(async () => {
-      await page.goto("/roadmap", { waitUntil: "networkidle", timeout: 45_000 })
+      await page.goto("/journey", { waitUntil: "networkidle", timeout: 45_000 })
     }).toPass({ timeout: 60_000 })
 
     await expect(page.getByText(/Week \d/)).toHaveCount(0)                 // never weeks
@@ -114,6 +114,6 @@ test.describe("The Journey — philosophy acceptance", () => {
     const line = page.getByTestId("mission-line")
     await expect(line).toBeVisible({ timeout: 20_000 })
     await line.click()
-    await expect(page).toHaveURL(/\/roadmap/, { timeout: 20_000 })
+    await expect(page).toHaveURL(/\/journey/, { timeout: 20_000 })
   })
 })

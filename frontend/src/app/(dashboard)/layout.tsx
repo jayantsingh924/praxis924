@@ -47,7 +47,7 @@ const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
   { label: "Messages", href: "/messages", icon: MessageCircle },
-  { label: "Your Journey", href: "/roadmap", icon: Map },
+  { label: "Your Journey", href: "/journey", icon: Map },
 ]
 
 // Messages sits dead centre — it's the most-tapped slot and the easiest to reach
@@ -56,7 +56,7 @@ const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: LayoutDashboard },
   { label: "Messages", href: "/messages", icon: MessageCircle },
   { label: "Search", href: "/search", icon: Search },
-  { label: "Journey", href: "/roadmap", icon: Map },
+  { label: "Journey", href: "/journey", icon: Map },
 ]
 
 // Account-scoped destinations, surfaced only through the header avatar menu

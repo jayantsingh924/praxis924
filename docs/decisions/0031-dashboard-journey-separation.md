@@ -195,3 +195,106 @@ syllabus.
 Out of scope: everything else. This is a correction, not a redesign — the v1 design
 (one spine, past above, chapter on the line, future flowing out, one CTA) was approved and
 stands.
+
+---
+
+## Amendment 3 — the IA divided responsibility, not workflow (owner, 2026-08-08)
+
+**Status: accepted. ⚠️ SEQUENCE SUPERSEDED SAME DAY — see Amendment 4. v3 is built
+FIRST, before Lucy Presence.**
+
+### The correction to this ADR
+
+> *"ADR yahan galat nahi, **incomplete** hai. ADR ne responsibility divide ki, lekin
+> **user workflow divide nahi kiya.** Ye dono alag cheezein hain."*
+
+This ADR gave each surface a clean responsibility (decision moment / story of becoming /
+catalogue) and that division still holds internally. What it never checked is that a
+learner does not hold three mental models. When someone clicks **Your Journey** they
+expect one thing:
+
+> *Main kahan hoon · kitna baaki hai · aaj kya karna hai · aage kya aayega · pichhle
+> lessons kya the · kisi bhi chapter par jump kar sakta hoon?*
+
+Splitting that across Journey, Library and Progress is correct engineering and wrong
+product. A responsibility split is not automatically a **workflow** split, and this ADR
+assumed it was.
+
+### Journey v3 — Hero + Explorer on one page
+
+**Not polish. A new product surface**, deliberately scheduled after Lucy rather than
+competing with it, so it gets real discovery time.
+
+| Fold | Contents |
+|---|---|
+| **1 — Hero** | Unchanged from v2: who you are becoming · today · one `Continue`. Approved, do not redesign. |
+| **2 — Full Journey** | The complete graph: expand/collapse per path, lesson-level deep links, milestones, per-path progress bars, calendar navigation, restrained motion. |
+
+### Rulings that come with it
+
+- **R1 — URL: `/roadmap` → `/journey` (Option A).** The nav says "Your Journey", the URL
+  says `/roadmap`. Everyone opening it — including this project's own sessions — expects
+  both, which is a standing cause of the drift. One page, both folds. Option B (a separate
+  "Roadmap" nav item) was rejected: it splits navigation.
+- **R2 — The calendar lives on this surface, NOT on Progress.** *"Calendar **time
+  navigation** hai. Progress **performance** hai."* Note this reverses the LJX Phase D
+  ruling that the calendar is an evidence viewer, not an action surface — deliberately.
+  `components/learning-calendar.tsx` still exists (currently imported by the roadmap page
+  but never rendered — a dead import to clean up), so v3 does not start from scratch.
+- **R3 — Progress numbers: none in the hero, bars in the explorer.** A per-path bar is
+  **navigation metadata**, not motivation, so it does not violate single-home IA (rule A2)
+  the way a hero percentage would. A2 stands; the hero stays free of counts (CL-3).
+- **R4 — CL-1..CL-7 continue to govern FOLD 1 only.** The explorer is allowed to be
+  exhaustive — that is its job. The caps exist so the *story* stays a story; applying them
+  to a catalogue would be a misreading. Any v3 work states which fold a change belongs to
+  before touching code.
+
+### Sequence (owner) — SUPERSEDED, kept for the record
+
+1. Fix the current Journey visual regressions → 2. Lucy Presence → 3. Journey v3.
+
+*"Journey page Lucy ka stage hai, lekin Lucy product ka differentiator hai."*
+
+**Replaced hours later by Amendment 4.** Recorded rather than deleted: the reasoning was
+sound and may return once the Journey is genuinely finished.
+
+---
+
+## Amendment 4 — finish the Journey first (owner, 2026-08-08)
+
+**Journey v3 is built BEFORE Lucy Presence.** The owner replaced their own sequencing
+explicitly, and the reason is the useful part:
+
+> *"Iska matlab **Journey complete nahi hui hai, sirf merge hui hai.**"*
+
+Fifteen-plus review rounds each surfaced a different break — overlap, a bent rail, a
+syllabus, a collapse, a missing explorer, dot misalignment, broken hierarchy. A feature
+that needs a new review round per screenshot is not finished; it is being merged in
+pieces. So the Journey does not hand over to Lucy until a **Definition of Done** passes.
+
+### Definition of Done — all of it, or the Journey is not complete
+
+| | Requirement |
+|---|---|
+| **A Hero** | no overlap · spacing · typography hierarchy · always above the fold · one CTA |
+| **B Explorer** | start→end visible · expand/collapse · completed / current / locked nodes · milestones · lesson counts · click opens the lesson. **Two or three future items is not an explorer.** |
+| **C Calendar** | revived as **navigation**, not decoration: a date opens that day's lesson and moves the explorer to the matching node |
+| **D Motion** | expand/collapse · smooth scroll · current-node pulse · progress fill · line growth · hover. Subtle, never flashy |
+| **E Navigation** | URL and page purpose agree. No mixed terminology |
+| **F Visual QA** | desktop · laptop · tablet · mobile · ultrawide |
+| **G Product QA** | the learner answers ALL of these without leaving the page: where am I · what have I completed · what's next · how long remains · what happens tomorrow · can I jump to another chapter · can I inspect a milestone |
+
+**Any "no" in G means the Journey is not complete.** Then, and only then:
+`Journey → Freeze → Lucy Presence`.
+
+### Working mode for this phase (owner instruction)
+
+> *"Discussion ke liye mat rukna. Agar implementation ke dauran koi UX ya engineering
+> decision lena pade, to existing ADRs aur approved philosophy ke hisaab se **khud decision
+> lo**. Sirf tab rukna jab **do equally valid product directions** hon jinmein owner ka
+> product decision zaroori ho."*
+
+So: decide from the ADRs, close bugs, polish and integration gaps end-to-end, and report
+once — **"Journey complete"** — not every two hours. Escalate only a genuine fork.
+
+**No Lucy, Mentor OS, Dashboard or other feature code in this phase.**

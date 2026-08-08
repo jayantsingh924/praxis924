@@ -101,7 +101,8 @@ backend/app/
   tests/         pytest (+ live-stack integration, marker: integration)
 frontend/src/
   app/(dashboard)/   learner shell: dashboard, learn/* (library + timeline + lesson viewer),
-                     roadmap, chat (AI Teacher), messages (DM inbox; threads open in the
+                     journey (the two-fold Journey page — story + explorer; `/roadmap`
+                     redirects here, ADR 0031 Am.3 R1), chat (AI Teacher), messages (DM inbox; threads open in the
                      floating ChatDock mounted app-wide), progress
   app/admin/         admin console: technologies → domain tree (drag-drop) → frameworks →
                      content/[id] (generate, fill-gaps), Export/Import pool

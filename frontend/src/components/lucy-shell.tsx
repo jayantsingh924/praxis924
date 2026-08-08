@@ -56,7 +56,7 @@ const LEARNER_SURFACES = [
   "/learn",
   "/practice",
   "/progress",
-  "/roadmap", // the daily plan
+  "/journey", // the daily plan
   "/mock-interview",
   "/onboarding",
 ]
@@ -70,7 +70,7 @@ const SIDEBAR_SURFACES = [
   "/dashboard",
   "/learn",
   "/chat",
-  "/roadmap",
+  "/journey",
   "/progress",
   "/search",
   "/messages",
