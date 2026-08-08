@@ -123,6 +123,25 @@ solution. The solution is decided when the item is picked up.
 
 ---
 
+## CARRY-OVER & OWNERSHIP (owner, 2026-08-08) — read before picking up WS2
+
+**D11 — unverified carry-over.** Implemented (`2c1e9b7`), held, never validly tested. When
+port 3000 is free: run the runtime sanity check (CLAUDE.md), then the four scenarios,
+**without touching the existing D11 code**. It is not known to be wrong.
+
+**WS2 / D22 — owned by the OTHER SESSION, already built (`db744dc`).** Do NOT rebuild it.
+Owner's sequence:
+
+> D22 (already built) → **verify** → then evidence-first check D23–D25 against the existing
+> architecture and contracts → implement **only genuine gaps**.
+
+Duplicating D22 would cost merge conflicts, competing UX decisions, and two answers to one
+question — the exact failure A1/A2 exist to prevent, applied to people rather than code.
+
+**The most valuable output of 2026-08-08 was not code.** It was the rule that a runtime must
+be validated before UI behaviour counts as evidence — earned by two confident root-cause
+reports that both turned out to be artefacts of the test harness.
+
 # Beta UX review — real learner testing on mobile (owner, 2026-08-07)
 
 Collected by the owner using the app *as a learner, not as a developer*. Grouped by surface.
