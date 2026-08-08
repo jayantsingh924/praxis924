@@ -50,19 +50,23 @@ export function LucyLessonIntro({
   if (!ctx) return null
   const past = lessonIntroPast(prevTitle, prevCompleted)
   return (
-    <section className="rounded-2xl border border-primary/20 bg-gradient-to-br from-[#18221d] to-[#132a22] p-4 sm:p-5 animate-rise">
-      <div className="flex items-start gap-3.5">
-        {/* Companion size (screen rules: lesson = md). The intro IS the lesson_intro
-            mentor state — teaching — resolved by the presence map, never named here.
-            This card used to render a sparkle-in-a-circle as her avatar: the exact
-            Exhibit-A failure, surviving on the surface learners use most. */}
-        <LucyExpression expression={expressionFor("lesson_intro")} size={88} className="shrink-0 -mt-1" />
-        <div className="min-w-0 space-y-1.5 pt-1">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-on-surface text-sm">Lucy</span>
-            {/* Mentor Loop: the lesson opens as a MISSION, not a document. */}
-            <span className="text-xs text-on-surface-variant">{MENTOR_LOOP.missionTag}</span>
-          </div>
+    <section className="rounded-2xl border border-primary/20 bg-gradient-to-br from-[#18221d] to-[#132a22] p-3 sm:p-4 animate-rise">
+      <div className="flex items-start gap-3">
+        {/* D15 (owner ruling, Option 1): the card was too DENSE, not too big. Her size is
+            unchanged and is now cited as the ROLE it means — `md` = "accompanying presence"
+            (rule A4: design tokens represent meaning, not appearance). The old `size={88}`
+            was an invented pixel value, exactly what the named vocabulary exists to prevent.
+            Rejected on the owner's instruction: a new size role between sm and md, and
+            dropping any evidence line. */}
+        <LucyExpression expression={expressionFor("lesson_intro")} size="md" className="shrink-0 -mt-1" />
+        <div className="min-w-0 space-y-1">
+          {/* Her FACE is the identity (Face Ruling) — the literal word "Lucy" beside it was
+              chrome saying what the portrait already says, so it goes and the mission framing
+              becomes the kicker. Three evidence registers (past · present · next) all stay:
+              they are Mentor OS output, and removing one is a product decision, not polish. */}
+          <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/70">
+            {MENTOR_LOOP.missionTag}
+          </p>
           {past && <p className="text-sm text-on-surface-variant">{past}</p>}
           <p className="text-sm text-on-surface">{lessonIntroCurrent(ctx.skills)}</p>
           <p className="text-xs text-on-surface-variant">{lessonIntroFuture(nextTitle)}</p>
