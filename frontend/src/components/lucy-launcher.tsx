@@ -135,6 +135,7 @@ export function LucyLauncher() {
       {greeting && (
         <div
           role="status"
+          data-lucy-nudge
           // Capped by the presence map's row, not by a number chosen here — `maxLines` is a
           // HARD CAP on what Lucy may say in a state, and greeting_seed is model-adjacent
           // copy that can run long.
@@ -143,7 +144,16 @@ export function LucyLauncher() {
           // beside the corner body — without it the bubble rendered flush against x=0 at
           // 375px, with no margin at all. Now the column is at the true corner, so the space
           // available really is `100vw - 2.5rem` again.
-          className="pointer-events-auto max-w-[min(17rem,calc(100vw-2.5rem))] rounded-2xl rounded-br-md border border-primary/25 bg-[#18221d] px-3.5 py-2.5 text-sm text-on-surface shadow-lg"
+          // POINTER-TRANSPARENT, deliberately. This is a `role="status"` announcement
+          // with nothing clickable inside it, and it is `fixed` in the corner — so for the
+          // six seconds it is up it was swallowing clicks meant for whatever the page has
+          // under that corner. On the Journey that is the calendar rail; on any surface it
+          // is whatever happens to sit bottom-right. An ambient greeting must never be able
+          // to take an interaction the learner aimed at the product.
+          //
+          // Only the launcher button below keeps pointer events: it is the one thing here
+          // a learner can actually mean to press.
+          className="pointer-events-none max-w-[min(17rem,calc(100vw-2.5rem))] rounded-2xl rounded-br-md border border-primary/25 bg-[#18221d] px-3.5 py-2.5 text-sm text-on-surface shadow-lg"
         >
           {/* The clamp lives on an INNER element, and that element must NOT be given a
               `display` of its own — two traps here, both found by probing computed style
@@ -176,7 +186,7 @@ export function LucyLauncher() {
             tall portrait above it, and per make-lucy-face.mjs the eleven expressions do not
             share a framing, so per-expression face crops need eleven measured boxes. The
             mentor state therefore reaches the learner through the GREETING, not the art. */}
-        <LucyFace size="lg" />
+        <LucyFace size="lg" decorative />
         {/* Ambient "Lucy has something for you today" — a quiet ring dot, not a badge.
             12px, down from 14px: on a 48px disc the larger dot read as a notification
             badge, which is the one thing this signal must never look like. */}

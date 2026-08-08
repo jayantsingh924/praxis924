@@ -175,3 +175,35 @@ def test_unknown_learner_is_silent_rather_than_guessing(db_session):
     now = datetime.now(timezone.utc)
     notes = mentor_delivery.get_continuity(db_session, uuid4(), now)
     assert not [n for n in notes if n.kind == "return_after_gap"]
+
+
+def test_coming_back_outranks_yesterdays_plan(db_session, learner_with_activity):
+    """Salience order, asserted where it is decided.
+
+    Consumers take `notes[0]`. If a returning learner's first line were "yesterday's
+    plan had 3 focus items", Lucy would be answering a question nobody asked with
+    information that is three weeks stale. The welcome comes first.
+    """
+    from app.models.learner_daily_plan import LearnerDailyPlan
+
+    user_id, now = learner_with_activity
+    _at(db_session, user_id, _GAP_DAYS + 4, now)
+
+    # Give them a plan for yesterday too, so both notes are eligible at once.
+    db_session.add(LearnerDailyPlan(
+        user_id=user_id, plan_date=(now.date() - timedelta(days=1)),
+        items=[{"skill_id": str(uuid4()), "kind": "practice", "reason": "x", "est_minutes": 10}],
+        est_minutes=10, engine_version="test", rule_version="test",
+    ))
+    db_session.commit()
+
+    notes = mentor_delivery.get_continuity(db_session, user_id, now)
+    kinds = [n.kind for n in notes]
+    assert "return_after_gap" in kinds, "the gap note must still be produced"
+    if "plan_followup" in kinds:
+        assert kinds.index("return_after_gap") < kinds.index("plan_followup"), (
+            f"coming back outranks yesterday's plan; got {kinds}"
+        )
+    assert notes[0].kind == "return_after_gap", (
+        "surfaces read notes[0]; the welcome must be the line they get"
+    )

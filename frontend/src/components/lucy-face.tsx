@@ -67,18 +67,24 @@ export function LucyFace({
   size = "sm",
   className = "",
   priority = false,
+  decorative = false,
 }: {
   /** A named role, or an explicit pixel box when a layout genuinely needs one. */
   size?: LucyFaceSize | number
   className?: string
   priority?: boolean
+  /** Set when the face sits INSIDE something already labelled — a button whose
+   *  accessible name is "Ask Lucy", say. Without it a screen reader announces her
+   *  twice ("Ask Lucy, Lucy"), which is the caller's context read out as content. */
+  decorative?: boolean
 }) {
   const px = typeof size === "number" ? size : LUCY_FACE_SIZES[size]
 
   return (
     <Image
       src={FACE_SRC}
-      alt="Lucy"
+      alt={decorative ? "" : "Lucy"}
+      aria-hidden={decorative || undefined}
       width={px}
       height={px}
       priority={priority}
