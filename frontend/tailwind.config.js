@@ -57,6 +57,15 @@ module.exports = {
         "on-tertiary-container": "#452000",
         "on-tertiary-fixed": "#301400",
         "on-tertiary-fixed-variant": "#703700",
+        // Progress semantics. These existed as hardcoded hexes scattered through the
+        // Journey ("#0a6b4d" for a finished path, "#26312b" for the untravelled spine)
+        // — which meant a theme change would have updated the whole app and quietly
+        // skipped one page. They live here so there is ONE place to change them.
+        "progress-done": "#0a6b4d",        // settled, earned — a deeper emerald than `primary`
+        "on-progress-done": "#0e1210",     // the tick inside it
+        "track": "#233029",                // an unfilled progress track / muted rule
+        "track-dim": "#1c231f",            // the quietest divider in a list
+        "hairline": "#26312b",             // a 1px line that is present but not a border
         // Error (semantic red — unchanged)
         "error": "#ffb4ab",
         "error-container": "#93000a",
@@ -72,6 +81,11 @@ module.exports = {
         "stack-sm": "8px"
       },
       fontFamily: {
+        // The app is Geist end to end. `narrative` exists so a surface can ask for the
+        // page's storytelling voice by NAME instead of reaching for Tailwind's built-in
+        // `font-serif`, which is not a token at all — it resolves to the browser's
+        // Georgia and is why the Journey read as a different product.
+        "narrative": ["Geist"],
         "display-lg": ["Geist"],
         "headline-lg": ["Geist"],
         "title-md": ["Geist"],

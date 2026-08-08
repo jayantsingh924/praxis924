@@ -48,7 +48,11 @@ function todayISO(): string {
 }
 
 export function LearningCalendar({ onDaySelected }: { onDaySelected?: (day: CalendarDay) => void } = {}) {
-  const [open, setOpen] = useState(false)
+  // Open by default. Collapsed-by-default made sense when this sat under a long roadmap
+  // as a secondary view; in the Journey's rail it is one of two things in the column,
+  // and a learner had to open it before it could tell them anything. Collapsing is still
+  // theirs to do — this is only the starting state, not a forced one.
+  const [open, setOpen] = useState(true)
   const [month, setMonth] = useState(currentMonth)
   const [data, setData] = useState<CalendarData | null>(null)
   const [loading, setLoading] = useState(false)
