@@ -194,20 +194,32 @@ export function JourneyExplorer({
   }, [])
 
   // Deep link: /journey#path-<slug> opens that path and scrolls to it. Every path row
-  // carries a stable id, so a link into a specific chapter is shareable — otherwise
-  // the anchor would land on a collapsed row and look broken.
+  // carries a stable id, so a link into a specific chapter is shareable — otherwise the
+  // anchor lands on a collapsed row and looks broken.
+  //
+  // It listens for `hashchange` as well as running on mount, because those are two
+  // different journeys to the same URL. Arriving fresh remounts the component; following
+  // a link while already ON the page changes only the hash, so nothing remounts and a
+  // mount-only effect silently does nothing. Production acceptance caught exactly that:
+  // the deep link worked from a new tab and not from the page itself.
   useEffect(() => {
-    const hash = window.location.hash
-    if (!hash.startsWith("#path-")) return
-    const slug = hash.slice(6)
-    if (!nodes.some((n) => n.slug === slug)) return
-    setOpen((s) => new Set(s).add(slug))
-    const t = window.setTimeout(() => {
-      const el = document.getElementById(`path-${slug}`)
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      el?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" })
-    }, 120)
-    return () => window.clearTimeout(t)
+    let timer = 0
+    const reveal = () => {
+      const hash = window.location.hash
+      if (!hash.startsWith("#path-")) return
+      const slug = decodeURIComponent(hash.slice(6))
+      if (!nodes.some((n) => n.slug === slug)) return
+      setOpen((s) => new Set(s).add(slug))
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        const el = document.getElementById(`path-${slug}`)
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        el?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" })
+      }, 120)
+    }
+    reveal()
+    window.addEventListener("hashchange", reveal)
+    return () => { window.clearTimeout(timer); window.removeEventListener("hashchange", reveal) }
   }, [nodes])
 
   // Calendar → explorer navigation (Am.3 R2: the calendar is navigation, not decoration).
