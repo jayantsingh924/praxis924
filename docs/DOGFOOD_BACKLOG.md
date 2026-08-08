@@ -116,6 +116,12 @@ This is why Mentor Notes and the resume card can never disagree about the curren
 they read the same `lstate.resume` object. A duplicated derivation is the biggest source of
 future bugs — a consumer bug is fixed in the CONSUMER, never by adding a rule to the Authority.
 
+**A4 — Semantic design tokens: tokens represent MEANING, not appearance.** (Owner,
+2026-08-07.) `Lucy md` means *"accompanying presence"* — not *96px*. If `md` becomes 92px
+globally tomorrow, nothing breaks; but no surface may write `size={88}`. Meaning first,
+implementation second. This is why D15 was solved by reducing density rather than by
+shrinking her.
+
 **A3 — The canonical learner journey belongs to Journey Authority.** Dashboard, Lesson,
 Practice and Lucy all CONSUME it. **No screen invents a learner journey step.** (Owner,
 2026-08-07, while ruling R9 — the reason `take_checkpoint` went into the Authority rather than
@@ -452,17 +458,27 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
 
 ## 3. Lesson page
 
-- [ ] **D15 — The Lucy card on the lesson page needs to be concise.**
+- [x] **D15 — The Lucy card on the lesson page needs to be concise.** — DONE `74b9371`
   *Observation:* floating Lucy image + too much text + oversized card.
-  **EVIDENCE (2026-08-07) — could not reproduce on the lesson page.** `lucy-compact-card.tsx`
-  exists, and the lesson header's Lucy entry point is a single icon + label
-  (`lessons/[lessonId]/page.tsx:548`). **Needs a screenshot from the owner before any work** —
-  the description may belong to the dashboard card ([[D6]]/[[D7]]).
+  **FOUND on the second pass:** it is `LucyLessonIntro` (not the header entry point) — 88px
+  Lucy + name + mission tag + three text lines in a gradient card.
+  **Owner ruling — Option 1, text only.** Her size is a SEMANTIC ROLE ([[A4]]); shrinking her
+  would let every screen invent a size and erode the Presence Constitution. Rejected: a new
+  size role, and dropping an evidence register.
+  *Shipped:* `size={88}` → `size="md"` (the raw value was the drift the vocabulary exists to
+  prevent), tighter padding/gaps, and the literal word "Lucy" removed — her face is the
+  identity, so the label restated the portrait. All three evidence registers kept.
 
-- [ ] **D16 — The Summary section reads like a second lesson.**
+- [-] **D16 — The Summary section reads like a second lesson.** — **MOVED OUT OF WS1**
   *Wanted:* a quick revision, not a re-teach.
-  *Note:* Summary is one of the four generated sections — this may be a generator-prompt
-  change, which makes it a curriculum item, not a frontend one.
+  **RECLASSIFIED to the Curriculum Generator arc (owner, 2026-08-07).** Measured across every
+  lesson in the database: summary averages **1219 chars** (max 2962) — the shortest of the four
+  sections and still far too long to read as revision. **The renderer is not the problem**; the
+  generator prompt is. Fixing it in the frontend would have produced truncation or collapse
+  panels over content that is wrong at the source.
+  *New generator rule (owner):* 4–6 bullets · 150–300 words max · revision-focused · no new
+  teaching · no long paragraphs. Published lessons are NOT overwritten — future generations use
+  the new format; migrating existing lessons is a separate decision.
 
 - [ ] **D17 — "Finish Reading" asks the learner to confirm what the system can infer.** ⭐
   *Observation:* *"What happens if I never press it?"* / *"I can simply lie."*
@@ -506,7 +522,7 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   > reading was pulled past the quiz by the loudest thing on the page."*
   **CLOSED by owner ruling 2026-08-07.** Third feature saved from rebuilding by verify-first.
 
-- [ ] **D20 — Discussion is incomplete: posts do not reach an admin.**
+- [x] **D20 — Discussion is incomplete: posts do not reach an admin.** — DONE `5e6ea65`
   *Owner's instruction: finish it or hide it.*
   **EVIDENCE (2026-08-07) — NOT incomplete. Fully built, but admin-invisible by design.**
   Backend: `engagement.py:173` post · `:204` list · `:209` report; `admin.py:1914` reports +
@@ -523,6 +539,10 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   problem is one sentence: **admin moderation queue ≠ admin discussion inbox.**
   *Old scope:* finish the Discussion feature. *New scope:* **add an "All Recent Discussion"
   admin view alongside the existing moderation queue.** Small and precise; the queue stays.
+  *Shipped:* `list_recent_comments` (OUTER JOIN), `GET /admin/discussions/recent`, and two
+  tabs on the admin page — "All recent" leading, "Reported" keeping its narrower job.
+  *Proven side by side* with 1 comment / 0 reports in the DB: queue → **0 rows**, inbox →
+  **1 row**. That gap was the owner's exact experience.
 
 
 
