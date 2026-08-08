@@ -118,6 +118,11 @@ function ChatPageContent() {
   // the query is gone a tick later. Lost on refresh by design; lucyReturn() then falls
   // back to the session's own lesson and labels it honestly.
   const [origin, setOrigin] = useState<{ origin: LucyOrigin; lessonId: string; checkpoint: number | null } | null>(null)
+  // D11: the title of the lesson THIS session is grounded in. Deliberately not
+  // `presence.today_focus[0].lesson_title` — a learner can open Lucy from a lesson that is
+  // not today's focus, and naming the wrong lesson is worse than naming none. Fetched from
+  // the session's own `lesson_id`; any failure leaves it null and the generic starters stand.
+  const [groundedTitle, setGroundedTitle] = useState<string | null>(null)
   const [opener, setOpener] = useState<string | null>(null)
   useEffect(() => {
     if (!token) return
@@ -155,6 +160,16 @@ function ChatPageContent() {
   // finishes) where the state captured at call-time could be stale if the
   // learner switched conversations while the request was still in flight.
   const activeIdRef = useRef<string | null>(null)
+
+  const activeLessonId = sessions.find((x) => x.id === activeId)?.lesson_id ?? null
+  useEffect(() => {
+    if (!activeLessonId) { setGroundedTitle(null); return }
+    let alive = true
+    contentService.getLesson(activeLessonId)
+      .then((l) => { if (alive) setGroundedTitle(l?.title || null) })
+      .catch(() => { if (alive) setGroundedTitle(null) })   // silent: generic starters stand
+    return () => { alive = false }
+  }, [activeLessonId])
 
   // Cancel any in-flight stream on unmount so tokens stop arriving (and stop
   // calling setMessages) after the user navigates away.
@@ -557,7 +572,7 @@ function ChatPageContent() {
               <p className="text-sm mt-1.5 text-on-surface-variant">{LUCY_CHAT.studying(studyingLabel)}</p>
             )}
             <div className="mt-6 grid sm:grid-cols-2 gap-2 max-w-lg w-full">
-              {LUCY_CHAT.starters.map((p) => (
+              {LUCY_CHAT.starters(groundedTitle).map((p) => (
                 <button
                   key={p}
                   onClick={() => sendText(p)}
@@ -606,7 +621,7 @@ function ChatPageContent() {
                   <LucyExpression expression={expressionFor("unprompted_question")} size={104} className="mb-3" />
                   <p className="text-sm font-bold text-on-surface mb-4">{openingLine}</p>
                   <div className="grid sm:grid-cols-2 gap-2 max-w-lg w-full">
-                    {LUCY_CHAT.starters.map((p) => (
+                    {LUCY_CHAT.starters(groundedTitle).map((p) => (
                       <button
                         key={p}
                         onClick={() => sendText(p)}

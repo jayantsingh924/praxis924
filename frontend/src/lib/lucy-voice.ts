@@ -754,13 +754,37 @@ export const LUCY_CHAT = {
   /** Her opening line on an empty chat — a question, not a role announcement. */
   emptyLine: "What are we working on?",
   studying: (label: string) => `You're studying ${label}.`,
-  starters: [
-    "I'm stuck.",
-    "Test me on today's lesson.",
-    "Show me another example from this lesson.",
-    "Why is this important?",
-    "Review my understanding.",
-  ],
+
+  /**
+   * D11 (dogfood, 2026-08-07): the starters were five fixed strings shown directly beneath
+   * a banner reading "Grounded in this lesson — Lucy already knows what you're studying."
+   * The banner was telling the truth (the grounding works: `ChatSession.lesson_id` folds the
+   * sections into the system prompt, and an absent scope infers the lesson from
+   * LessonProgress) — but the buttons underneath asked the learner to construct a prompt as
+   * if she knew nothing. That contradiction is what made Lucy feel like she had forgotten
+   * the lesson.
+   *
+   * `title` NAMES the lesson only when we actually have it. With no title the generic set
+   * stands, unchanged — a starter that says "this lesson" when Lucy could not resolve one
+   * would be the same class of claim as "Return to lesson" after a refresh: confident about
+   * something unknown. Honesty over apparent intelligence.
+   */
+  starters: (title?: string | null): string[] =>
+    title
+      ? [
+          `Explain ${title} in simple terms.`,
+          `Test me on ${title}.`,
+          `Show me another example from ${title}.`,
+          "I'm stuck.",
+          "Review my understanding.",
+        ]
+      : [
+          "I'm stuck.",
+          "Test me on today's lesson.",
+          "Show me another example from this lesson.",
+          "Why is this important?",
+          "Review my understanding.",
+        ],
 } as const
 
 /** S3-2 — a fact about sustained correct evidence this week. Activity, not a trend. */
