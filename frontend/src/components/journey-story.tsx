@@ -102,23 +102,23 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
          className="relative [--pad:36px] sm:[--pad:64px] [--rail:14px] sm:[--rail:22px]
                     [--dotx:calc(var(--rail)-var(--pad))] pl-[var(--pad)] max-w-[820px] mx-auto pb-4">
       {/* CL-5 — the spine: one straight line, travelled part lit up to the chapter. */}
-      <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 w-px -translate-x-1/2 bg-[#26312b]
+      <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 w-px -translate-x-1/2 bg-hairline
                                   [mask-image:linear-gradient(to_bottom,black_80%,transparent_100%)]" style={{ left: "var(--rail)" }} />
       {spineTop > 0 && (
-        <span aria-hidden className="pointer-events-none absolute top-0 w-px -translate-x-1/2 bg-gradient-to-b from-[#0a6b4d] to-[#10e0a0]"
+        <span aria-hidden className="pointer-events-none absolute top-0 w-px -translate-x-1/2 bg-gradient-to-b from-progress-done to-primary"
               style={{ left: "var(--rail)", height: spineTop }} />
       )}
 
       {/* ── the settled past — CL-1: every stop here is FINISHED ────── */}
       {past.map((p) => (
         <div key={p.path} data-journey-stop="past" className="relative pb-8">
-          <span className="absolute top-[5px] w-[14px] h-[14px] -translate-x-1/2 rounded-full bg-[#0a6b4d]
-                           flex items-center justify-center text-[8px] text-[#0e1210]"
+          <span className="absolute top-[5px] w-[14px] h-[14px] -translate-x-1/2 rounded-full bg-progress-done
+                           flex items-center justify-center text-[8px] text-on-progress-done"
                 style={{ left: "var(--dotx)" }}>✓</span>
-          <p className="font-serif text-[17px] font-normal text-on-surface-variant m-0">{p.name}</p>
+          <p className="font-narrative text-[17px] font-normal text-on-surface-variant m-0">{p.name}</p>
           {/* CL-3: identity, never a count. "0 of 6" is Library language and is
               emotionally dead here — the identity line exists to replace it. */}
-          {p.identity && <p className="font-serif text-[14px] text-on-surface-variant/60 mt-1">{p.identity}</p>}
+          {p.identity && <p className="font-narrative text-[14px] text-on-surface-variant/60 mt-1">{p.identity}</p>}
         </div>
       ))}
 
@@ -126,25 +126,25 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
       <section ref={chapterRef} data-journey-chapter className="relative mt-7 pb-16">
         <span ref={chapterDotRef}
               className="absolute top-[10px] sm:top-[16px] w-[18px] h-[18px] sm:w-[22px] sm:h-[22px] -translate-x-1/2 rounded-full bg-primary j-breathe
-                         ring-4 ring-[#0e1210] shadow-[0_0_0_1px_rgba(16,224,160,.35)]"
+                         ring-4 ring-surface shadow-[0_0_0_1px_rgba(16,224,160,.35)]"
               style={{ left: "var(--dotx)" }} />
         {/* The chapter is not beside the spine, it grows out of it. */}
         <span aria-hidden className="absolute top-[18px] sm:top-[26px] w-[14px] sm:w-[24px] h-[2px] rounded-full
                                      bg-gradient-to-r from-primary to-transparent"
               style={{ left: "calc(var(--dotx) + 11px)", width: "calc(var(--pad) - var(--rail) - 20px)" }} />
-        <h1 className="font-serif text-[clamp(28px,5.6vw,38px)] font-normal leading-[1.16] tracking-[-0.015em] text-on-surface m-0 text-balance">
+        <h1 className="font-narrative text-[clamp(28px,5.6vw,38px)] font-normal leading-[1.16] tracking-[-0.015em] text-on-surface m-0 text-balance">
           {current.name}.
         </h1>
         {STORY.crossed(prevName) && (
-          <p className="font-serif text-[clamp(16px,3.4vw,19px)] text-on-surface-variant leading-relaxed mt-3 max-w-[42ch] text-balance">
+          <p className="font-narrative text-[clamp(16px,3.4vw,19px)] text-on-surface-variant leading-relaxed mt-3 max-w-[42ch] text-balance">
             {STORY.crossed(prevName)}
           </p>
         )}
         {current.identity && (
-          <p className="font-serif text-[15px] text-on-surface-variant/80 mt-2">{current.identity}</p>
+          <p className="font-narrative text-[15px] text-on-surface-variant/80 mt-2">{current.identity}</p>
         )}
         {first && STORY.observation(first.title) && (
-          <p className="font-serif text-[18px] text-on-surface mt-6 max-w-[40ch]
+          <p className="font-narrative text-[18px] text-on-surface mt-6 max-w-[40ch]
                         before:content-[''] before:block before:w-9 before:h-px before:bg-primary before:mb-4">
             {STORY.observation(first.title)}
           </p>
@@ -156,7 +156,7 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
         </Link>
 
         {items.length > 0 && (
-          <div className="mt-8 pl-5 border-l border-[#3a4a40]/25">
+          <div className="mt-8 pl-5 border-l border-outline-variant/25">
             {/* CL-3 — the count that used to sit here ("3 / 9") was the last piece
                 of Library language on the page. Progress numbers have one home. */}
             <p className="text-[10px] tracking-[0.22em] uppercase text-on-surface-variant/70 mb-3">
@@ -182,10 +182,10 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
       {future.map((f, i) => (
         <div key={f.path} data-journey-stop="future"
              className={`relative pb-10 ${i === 0 ? "" : i === 1 ? "opacity-80" : "opacity-65"}`}>
-          <span className="absolute top-[7px] w-[9px] h-[9px] -translate-x-1/2 rounded-full border border-on-surface-variant/50 bg-[#0e1210]"
+          <span className="absolute top-[7px] w-[9px] h-[9px] -translate-x-1/2 rounded-full border border-on-surface-variant/50 bg-surface"
                 style={{ left: "var(--dotx)" }} />
-          <p className="font-serif text-[19px] font-normal text-on-surface/85 m-0 tracking-[-0.005em]">{f.name}</p>
-          {f.identity_future && <p className="font-serif text-[14.5px] text-on-surface-variant/75 mt-1.5">{f.identity_future}</p>}
+          <p className="font-narrative text-[19px] font-normal text-on-surface/85 m-0 tracking-[-0.005em]">{f.name}</p>
+          {f.identity_future && <p className="font-narrative text-[14.5px] text-on-surface-variant/75 mt-1.5">{f.identity_future}</p>}
         </div>
       ))}
 
@@ -193,7 +193,7 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
       <div className="relative mt-10">
         <span className="absolute top-[8px] w-[5px] h-[5px] -translate-x-1/2 rounded-full bg-on-surface-variant/25"
               style={{ left: "var(--dotx)" }} />
-        <p className="font-serif text-sm text-on-surface-variant/45 tracking-wide pb-16 sm:pb-0">{STORY.ending}</p>
+        <p className="font-narrative text-sm text-on-surface-variant/45 tracking-wide pb-16 sm:pb-0">{STORY.ending}</p>
       </div>
 
       <style>{`

@@ -18,14 +18,14 @@ import { RefreshCw, AlertCircle } from "lucide-react"
  *  the explorer waits on /roadmap. Mirrors the real row rhythm so nothing jumps. */
 export function ExplorerSkeleton() {
   return (
-    <div aria-hidden className="divide-y divide-[#1c231f]">
+    <div aria-hidden className="divide-y divide-track-dim">
       {[0, 1, 2, 3].map((i) => (
         <div key={i} className="flex items-start gap-3 py-3.5" style={{ opacity: 1 - i * 0.18 }}>
-          <span className="mt-[3px] w-[18px] h-[18px] shrink-0 rounded-full bg-[#232c27] j-shimmer" />
+          <span className="mt-[3px] w-[18px] h-[18px] shrink-0 rounded-full bg-track j-shimmer" />
           <span className="flex-1 min-w-0">
-            <span className="block h-[15px] w-[46%] rounded bg-[#232c27] j-shimmer" />
-            <span className="block h-[3px] w-[190px] rounded-full bg-[#232c27] mt-3 j-shimmer" />
-            <span className="block h-[11px] w-[62%] rounded bg-[#1e2622] mt-3 j-shimmer" />
+            <span className="block h-[15px] w-[46%] rounded bg-track j-shimmer" />
+            <span className="block h-[3px] w-[190px] rounded-full bg-track mt-3 j-shimmer" />
+            <span className="block h-[11px] w-[62%] rounded bg-track-dim mt-3 j-shimmer" />
           </span>
         </div>
       ))}
@@ -42,7 +42,7 @@ export function ExplorerSkeleton() {
 export function ExplorerEmpty({ onBuild, busy }: { onBuild: () => void; busy: boolean }) {
   return (
     <div className="py-10 max-w-[46ch]">
-      <p className="font-serif text-[17px] text-on-surface m-0">Your road hasn&rsquo;t been mapped yet.</p>
+      <p className="font-narrative text-[17px] text-on-surface m-0">Your road hasn&rsquo;t been mapped yet.</p>
       <p className="text-[14px] text-on-surface-variant/70 mt-2 leading-relaxed">
         Once it is, every path and lesson appears here — finished, current and still ahead.
       </p>
@@ -65,8 +65,8 @@ export function ExplorerEmpty({ onBuild, busy }: { onBuild: () => void; busy: bo
 export function ExplorerError({ onRetry, busy }: { onRetry: () => void; busy: boolean }) {
   return (
     <div role="alert" className="py-10 max-w-[46ch]">
-      <p className="flex items-center gap-2 font-serif text-[17px] text-on-surface m-0">
-        <AlertCircle className="w-4 h-4 text-[#d9a441]" aria-hidden />
+      <p className="flex items-center gap-2 font-narrative text-[17px] text-on-surface m-0">
+        <AlertCircle className="w-4 h-4 text-tertiary" aria-hidden />
         We couldn&rsquo;t load your road.
       </p>
       <p className="text-[14px] text-on-surface-variant/70 mt-2 leading-relaxed">
@@ -92,7 +92,7 @@ export function ExplorerError({ onRetry, busy }: { onRetry: () => void; busy: bo
 export function StoryUnavailable({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" className="py-16 max-w-[48ch]">
-      <p className="font-serif text-[22px] text-on-surface m-0">Your journey is here — we just can&rsquo;t reach it.</p>
+      <p className="font-narrative text-[22px] text-on-surface m-0">Your journey is here — we just can&rsquo;t reach it.</p>
       <p className="text-[14.5px] text-on-surface-variant/70 mt-3 leading-relaxed">
         Nothing has been lost. Refresh, or try again in a moment.
       </p>

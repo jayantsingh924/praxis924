@@ -250,10 +250,10 @@ export default function RoadmapPage() {
           <JourneyStory lstate={lstate} mission={mission} />
 
           {/* ── FOLD 2 — the whole road. Exhaustive on purpose (Am.3 R4). ───── */}
-          <div className="mt-24 pt-10 border-t border-[#3a4a40]/15 lg:grid lg:grid-cols-[minmax(0,1fr)_268px] lg:gap-12 lg:items-start">
+          <div className="mt-24 pt-10 border-t border-outline-variant/15 lg:grid lg:grid-cols-[minmax(0,1fr)_268px] lg:gap-12 lg:items-start">
             <div className="min-w-0">
               <div className="flex items-baseline justify-between gap-4 flex-wrap mb-1">
-                <h2 className="font-serif text-[22px] text-on-surface m-0">The whole journey</h2>
+                <h2 className="font-narrative text-[22px] text-on-surface m-0">The whole journey</h2>
                 {hasRoad && (
                   <p className="text-[12px] text-on-surface-variant/60 tabular-nums">
                     {totals.done} of {totals.total} lessons
@@ -305,7 +305,7 @@ export default function RoadmapPage() {
 
       {/* Utility, deliberately last and quiet — these manage the journey, they are
           not part of reading it. */}
-      <div className="mt-20 pt-6 border-t border-[#3a4a40]/15 flex items-center gap-5">
+      <div className="mt-20 pt-6 border-t border-outline-variant/15 flex items-center gap-5">
         <button
           className="inline-flex items-center gap-2 text-xs text-on-surface-variant/70 hover:text-on-surface transition-colors disabled:opacity-40"
           onClick={regenerate} disabled={loading || regenerating || saving} aria-busy={regenerating}
@@ -327,7 +327,7 @@ export default function RoadmapPage() {
           {/* max-h + internal scroll: with many track chips (or a short/keyboard-
               shrunk phone viewport) the stack outgrows the screen — without this
               the fixed wrapper clips it and the Generate button is unreachable. */}
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#151b15] border border-[#3a4a40]/40 rounded-2xl shadow-2xl p-6 space-y-5 animate-rise" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-surface-container-low border border-outline-variant/40 rounded-2xl shadow-2xl p-6 space-y-5 animate-rise" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-on-surface">Customize your path</h3>
               <button onClick={() => !saving && setShowModal(false)} className="text-on-surface-variant hover:text-on-surface"><X className="w-5 h-5" /></button>
@@ -374,10 +374,10 @@ export default function RoadmapPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#3a4a40]/20">
+            <div className="flex items-center justify-between pt-2 border-t border-outline-variant/20">
               <p className="text-xs text-on-surface-variant max-w-[60%]">Rebuilds your plan. Lesson progress is preserved.</p>
               <button onClick={confirmCustomize} disabled={saving || !mGoal || !mTrack}
-                className="inline-flex items-center gap-2 bg-primary text-[#04261b] font-bold px-5 py-2.5 rounded-lg disabled:opacity-40 active:scale-95 transition-all">
+                className="inline-flex items-center gap-2 bg-primary text-on-primary font-bold px-5 py-2.5 rounded-lg disabled:opacity-40 active:scale-95 transition-all">
                 {saving ? "Generating…" : <>Generate <ArrowRight className="w-4 h-4" /></>}
               </button>
             </div>

@@ -87,8 +87,8 @@ function PathRow({ node, expanded, onToggle }: { node: PathNode; expanded: boole
       >
         <span
           className={`mt-[3px] w-[18px] h-[18px] shrink-0 rounded-full flex items-center justify-center transition-all
-                      ${isDone ? "bg-[#0a6b4d] text-[#0e1210]"
-                        : isCurrent ? "bg-primary text-[#0e1210] j-pulse"
+                      ${isDone ? "bg-progress-done text-on-progress-done"
+                        : isCurrent ? "bg-primary text-on-progress-done j-pulse"
                         : "border border-on-surface-variant/35 text-on-surface-variant/50"}`}
         >
           {isDone ? <Check size={11} strokeWidth={3} aria-hidden /> : isLocked ? <Lock size={9} aria-hidden /> : null}
@@ -97,7 +97,7 @@ function PathRow({ node, expanded, onToggle }: { node: PathNode; expanded: boole
 
         <span className="flex-1 min-w-0">
           <span className="flex items-baseline gap-2 flex-wrap">
-            <span className={`font-serif text-[17px] leading-tight ${isCurrent ? "text-on-surface" : "text-on-surface/85"}`}>
+            <span className={`font-narrative text-[17px] leading-tight ${isCurrent ? "text-on-surface" : "text-on-surface/85"}`}>
               {node.name}
             </span>
             {isCurrent && (
@@ -107,10 +107,10 @@ function PathRow({ node, expanded, onToggle }: { node: PathNode; expanded: boole
 
           {/* Navigation metadata: where this path stands, so the learner can choose. */}
           <span className="flex items-center gap-2.5 mt-2">
-            <span className="h-[3px] flex-1 max-w-[190px] rounded-full bg-[#232c27] overflow-hidden">
+            <span className="h-[3px] flex-1 max-w-[190px] rounded-full bg-track overflow-hidden">
               <span
                 className={`block h-full rounded-full transition-[width] duration-700 ease-out
-                            ${isDone ? "bg-[#0a6b4d]" : "bg-primary/80"}`}
+                            ${isDone ? "bg-progress-done" : "bg-primary/80"}`}
                 style={{ width: `${pct}%` }}
               />
             </span>
@@ -124,11 +124,11 @@ function PathRow({ node, expanded, onToggle }: { node: PathNode; expanded: boole
           {node.milestone && isDone && (
             <span className="flex items-baseline gap-2 mt-2 text-[12.5px] text-primary/75">
               <span aria-hidden>★</span><span className="sr-only">Milestone: </span>
-              <span className="font-serif italic">{node.milestone}</span>
+              <span className="font-narrative italic">{node.milestone}</span>
             </span>
           )}
           {!isDone && node.identityFuture && (
-            <span className="block mt-1.5 font-serif text-[13px] text-on-surface-variant/55">{node.identityFuture}</span>
+            <span className="block mt-1.5 font-narrative text-[13px] text-on-surface-variant/55">{node.identityFuture}</span>
           )}
         </span>
 
@@ -154,7 +154,7 @@ function PathRow({ node, expanded, onToggle }: { node: PathNode; expanded: boole
         className="overflow-hidden transition-[height,opacity] duration-300 ease-out"
         style={{ height: expanded ? h : 0, opacity: expanded ? 1 : 0 }}
       >
-        <div ref={bodyRef} className="pl-[30px] pb-3 border-l border-[#232c27] ml-[8px]">
+        <div ref={bodyRef} className="pl-[30px] pb-3 border-l border-track ml-[8px]">
           {node.lessons.length === 0 ? (
             <p className="text-[13px] text-on-surface-variant/45 py-2">No lessons published here yet.</p>
           ) : (
@@ -180,8 +180,16 @@ export function JourneyExplorer({
   // dumps every lesson on arrival is the syllabus wall this page already escaped once.
   const currentSlug = useMemo(() => nodes.find((n) => n.state === "current")?.slug, [nodes])
   const [open, setOpen] = useState<Set<string>>(() => new Set(currentSlug ? [currentSlug] : []))
+
+  // The current path opens ONCE, the first time we know which one it is. The previous
+  // version re-opened it whenever the set was empty — so a learner who deliberately
+  // collapsed their current chapter had it spring back open on the next update. A
+  // default is a starting state; re-applying it is overriding the learner.
+  const defaultApplied = useRef(false)
   useEffect(() => {
-    if (currentSlug) setOpen((s) => (s.size ? s : new Set([currentSlug])))
+    if (defaultApplied.current || !currentSlug) return
+    defaultApplied.current = true
+    setOpen((s) => (s.has(currentSlug) ? s : new Set(s).add(currentSlug)))
   }, [currentSlug])
 
   const toggle = useCallback((slug: string) => {
@@ -241,7 +249,7 @@ export function JourneyExplorer({
   }, [focusSlug, onFocusHandled])
 
   return (
-    <section aria-label="The whole journey" className="divide-y divide-[#1c231f]">
+    <section aria-label="The whole journey" className="divide-y divide-track-dim">
       {nodes.map((n) => (
         <PathRow key={n.slug} node={n} expanded={open.has(n.slug)} onToggle={() => toggle(n.slug)} />
       ))}
