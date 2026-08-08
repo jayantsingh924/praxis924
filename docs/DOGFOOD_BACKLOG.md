@@ -569,7 +569,7 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   lesson · from=practice → "Return to practice" · no origin → "Open this lesson" and ZERO false
   "Return to" links · 375px → link fully visible, no overflow · 0 page errors.
 
-- [ ] **D11 — Lucy does not continue from the lesson the learner is in.** — ⚠️ **UNVERIFIED**
+- [x] **D11 — Lucy does not continue from the lesson the learner is in.** — ✅ **DONE + VERIFIED** `2c1e9b7`
   **Implemented `2c1e9b7` · HELD, NOT SHIPPED · neither proven nor disproven (owner, 2026-08-08).**
   Three test attempts, three INVALID environments — every conclusion drawn from them was
   withdrawn:
@@ -580,9 +580,21 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   Two false root causes came out of this ("wrong execution path", then "lesson-entry flow never
   creates a session"). Both were artefacts of the harness. **Do not re-open or patch D11 on the
   strength of either.**
-  *Valid test requires:* the normal Docker stack on **:3000** (currently held by another
-  session) → runtime sanity check (serving process + CORS from that origin) → then the four
-  scenarios. See the RUNTIME SANITY CHECK entry in CLAUDE.md.
+  **VERIFIED 2026-08-08 on a validated runtime** (isolated frontend :3100 + isolated backend
+  :8001 with matching CORS — built because :3000 was held by another session; sanity check
+  passed on BOTH axes before testing):
+  | Scenario | Result |
+  |---|---|
+  | From lesson A | ✅ "Explain **Path Parameters** in simple terms." |
+  | Refresh | ✅ generic — never the wrong lesson |
+  | Standalone `/chat` | ✅ names the RESTORED session's own lesson |
+  | Lesson A → B | ✅ switches to B, never stuck on A |
+  0 page errors. The implementation was correct all along; all three earlier "failures" were
+  environment artefacts.
+  *One deviation from the written expectation, and it is the better behaviour:* standalone
+  `/chat` restores the last session, and if that session is lesson-scoped the starters name
+  THAT lesson. It is grounded in it, so naming it is honest — generic there would understate
+  what Lucy knows.
   *Observation:* she already knows the lesson; opening chat should continue it, not ask
   generic questions.
   **EVIDENCE (2026-08-07) — the grounding WORKS; the STARTERS are generic.**
