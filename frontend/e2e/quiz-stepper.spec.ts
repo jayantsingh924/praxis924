@@ -60,6 +60,10 @@ async function freshLearner(handle: string): Promise<{ email: string; token: str
 }
 
 const position = (p: Page) => p.getByText(/^Question \d+ of \d+$/)
+/** The feedback panel actually DISPLAYED at this viewport. The desktop aside and the mobile
+ *  sheet are both in the DOM — CSS shows exactly one — so an unscoped text query hits both
+ *  and trips strict mode. `:visible` picks the live one at either width. */
+const panel = (p: Page) => p.locator("[data-feedback-panel]:visible")
 // By ACCESSIBLE NAME, not text: FocusLayer passes "Quiz complete" as `aria-label`, and the
 // layer's visible copy is the evidence line ("10 of 10.") — so a `hasText` filter never matches.
 const finishLayer = (p: Page) => p.getByRole("dialog", { name: /quiz complete/i })
@@ -84,6 +88,10 @@ async function answerCurrent(page: Page, exercises: DemoExercise[]) {
   throw new Error("No option on screen matched any known answer — fixture drift, not a D22 failure.")
 }
 
+// Walking a 10-question quiz is a lot of round trips, and the default 30s budget expires
+// mid-walk on a loaded machine — a timeout that says nothing about the feature.
+test.describe.configure({ timeout: 120_000 })
+
 test.describe("D22 — practice quiz stepper", () => {
   test("one question per screen; the FINAL NEXT completes the quiz, not the final answer", async ({ page }) => {
     const guard = attachRuntimeGuard(page)
@@ -106,7 +114,7 @@ test.describe("D22 — practice quiz stepper", () => {
     // ── answer → feedback → Next ────────────────────────────────────────────────
     await answerCurrent(page, exercises)
     // Feedback is immediate: the picked option resolves to a verdict on the card.
-    await expect(page.getByText(/Show explanation|Correct!|Not quite/i).first()).toBeVisible()
+    await expect(panel(page).getByText(/Show explanation|Correct!|Not quite/i).first()).toBeVisible()
     await page.getByRole("button", { name: /^Next$/ }).click()
     await expect(position(page)).toHaveText(`Question 2 of ${total}`)
 
@@ -142,6 +150,62 @@ test.describe("D22 — practice quiz stepper", () => {
     await expect(finishLayer(page)).toBeVisible()
 
     expect(guard.pageErrors, "uncaught page errors").toEqual([])
+  })
+
+  test("feedback lands in the panel without moving the question, and a wrong answer can be retried (D23)", async ({ page }) => {
+    const { email, token } = await freshLearner(`d22-panel-${test.info().project.name}`)
+    const { lessonId, exercises } = await findQuizLesson(token, 3)
+
+    await loginAsLearner(page, email)
+    await page.goto(`/practice/${lessonId}`)
+    await expect(position(page)).toBeVisible()
+
+    // The panel exists BEFORE answering — that reserved space is what stops the reflow.
+    // On desktop only: below `lg` the panel is a sheet that appears once there is feedback,
+    // so "reserved space" is a desktop-layout property by design.
+    if (test.info().project.name === "desktop") {
+      await expect(panel(page)).toBeVisible()
+      await expect(panel(page).getByText(/answer to see the explanation/i)).toBeVisible()
+    }
+
+    // The distance from the question to its first option, BEFORE answering.
+    //
+    // Deliberately a GAP, not an absolute y: the quiz scrolls inside a div, so a
+    // viewport-relative coordinate moves whenever the container scrolls and would report a
+    // reflow that never happened (it did — 266px of pure scroll on mobile). The gap is
+    // scroll-invariant and is exactly the claim under test: answering must not insert
+    // anything into the flow between the question and its answers.
+    const question = page.locator("p.font-medium").first()
+    const firstOption = page.locator("li button").first()
+    const gap = async () =>
+      ((await firstOption.boundingBox())?.y ?? 0) - ((await question.boundingBox())?.y ?? 0)
+    const before = await gap()
+
+    // Answer WRONG so both the explanation and the retry affordance are in play.
+    const answers = new Set(exercises.map((e) => e.answer.trim()))
+    const options = page.locator("li button")
+    const count = await options.count()
+    let clicked = false
+    for (let i = 0; i < count; i++) {
+      const text = (await options.nth(i).textContent())?.replace(/^[A-Z]\s*/, "").trim() ?? ""
+      if (text && !answers.has(text)) { await options.nth(i).click(); clicked = true; break }
+    }
+    test.skip(!clicked, "every option here is a known answer — fixture, not the layout")
+
+    await expect(panel(page).getByText(/^Not quite\.$/)).toBeVisible()
+    // …and after. THE assertion for this change: the question and its answers stay put.
+    expect(Math.abs((await gap()) - before), "answering must not reflow the question block").toBeLessThanOrEqual(2)
+
+    // ── D23: retry is reachable IN SESSION, without leaving and coming back ──
+    const again = panel(page).getByRole("button", { name: /answer again/i })
+    await expect(again, "a wrong answer must be retryable in place (D23)").toBeVisible()
+    await again.click()
+    // The question is live again: options re-enabled and the verdict cleared.
+    await expect(page.getByText(/^Not quite\.$/)).toHaveCount(0)
+    await expect(options.first()).toBeEnabled()
+    // And the retry can actually be answered — unlimited by ruling, an ordinary new attempt.
+    await answerCurrent(page, exercises)
+    await expect(panel(page).getByText(/^Correct!$/)).toBeVisible()
   })
 
   test("a wrong answer still offers 'Ask Lucy about this'", async ({ page }) => {

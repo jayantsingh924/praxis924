@@ -7,7 +7,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { CheckCircle2, XCircle, Eye, PenLine } from "lucide-react"
+import { CheckCircle2, XCircle, Eye, PenLine, RotateCcw } from "lucide-react"
 import { LucyFace } from "./lucy-face"
 import { LUCY_QUIZ } from "../lib/lucy-voice"
 import { Exercise } from "../services/admin-service"
@@ -69,6 +69,7 @@ export function ExerciseItem({
   teachingSuppressed = false,
   askLucyReturn,
   stagger = true,
+  layout = "stacked",
 }: {
   ex: Exercise
   index: number
@@ -124,6 +125,15 @@ export function ExerciseItem({
    * only: pass `false` when this card is the only one on screen.
    */
   stagger?: boolean
+  /**
+   * "stacked" — feedback appears under the options, in flow (lesson viewer, checkpoint).
+   *             This is the frozen 2C layout; it must render exactly as it always has.
+   * "split"   — the practice stepper. Question + options hold a stable left column and the
+   *             explanation lands in a reserved right panel, so answering never pushes the
+   *             card (and the Next control) down the screen. Below `lg` the panel becomes a
+   *             pinned bottom sheet, with a matching spacer so it covers nothing.
+   */
+  layout?: "stacked" | "split"
 }) {
   const restorable = prior && !prior.stale && prior.answer !== null
   const [picked, setPicked] = useState<string | null>(
@@ -158,7 +168,23 @@ export function ExerciseItem({
     restorable ? prior!.is_correct : null,
   )
 
-  /** Clear the restored answer so the learner can attempt it again for real. */
+  /**
+   * D23 — the verdict of the attempt recorded in THIS sitting.
+   *
+   * `restoredOutcome` answers the same question for an attempt hydrated from the server, and
+   * that asymmetry was the whole gap: retry ("Answer again") only ever rendered under
+   * `restorable`, so a learner who answered wrong right here had every option disabled and no
+   * way back in — they had to leave the page and return so the attempt came back as a *prior*.
+   * Seeded from the prior so a restored-and-wrong attempt keeps its retry, then overwritten by
+   * the SERVER's verdict once the attempt lands (the client's grading is provisional).
+   */
+  const [attemptOutcome, setAttemptOutcome] = useState<boolean | null>(
+    restorable ? prior!.is_correct : null,
+  )
+
+  /** Clear the answer so the learner can attempt it again for real. Unlimited by ruling
+   *  (owner, 2026-08-08): the backend already records repeat attempts, and each retry stays
+   *  an ordinary new attempt in the existing evidence stream — no cap, no special-casing. */
   const answerAgain = () => {
     setPicked(null)
     setRevealed(false)
@@ -166,6 +192,7 @@ export function ExerciseItem({
     setRecorded(false)
     setWrongAttemptId(null)
     setRestoredOutcome(null)
+    setAttemptOutcome(null)
   }
 
   const isTyped = ex.exercise_type === "fill_blank" || ex.exercise_type === "calculation"
@@ -212,9 +239,11 @@ export function ExerciseItem({
   const recordOnce = (correct: boolean, answer: string) => {
     if (recorded) return
     setRecorded(true)
+    setAttemptOutcome(correct) // provisional; the server's verdict replaces it below
     onAnswered?.(ex.id, correct)
     progressService.recordAttempt(ex.id, correct, lessonId, answer)
       .then(({ attemptId, isCorrect: recordedCorrect }) => {
+        setAttemptOutcome(recordedCorrect)
         if (!recordedCorrect) setWrongAttemptId(attemptId)
         // Now — and only now — server-derived truth reflects this answer.
         onRecorded?.(ex.id, recordedCorrect)
@@ -230,8 +259,116 @@ export function ExerciseItem({
       })
   }
 
+  const split = layout === "split"
+
+  /**
+   * Everything that appears BECAUSE the learner answered. Built once and placed by layout —
+   * in flow for "stacked" (unchanged), in the reserved panel for "split". Extracting it is
+   * what stops the explanation from pushing the options (and the Next control) down the page.
+   */
+  const mcqOutcome = picked ? (restoredOutcome ?? isCorrect(picked)) : null
+
+  const feedbackNode = (
+    <>
+      {/* The verdict, stated once. In "split" this is the panel's lead — a correct answer gets
+          feedback too, not just a wrong one, so the panel is never empty after answering. */}
+      {split && picked && ex.exercise_type === "mcq" && (
+        <p className={`flex items-center gap-1.5 text-sm font-bold ${mcqOutcome ? "text-emerald-300" : "text-red-300"}`}>
+          {mcqOutcome ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <XCircle className="w-4 h-4 shrink-0" />}
+          {mcqOutcome ? "Correct!" : "Not quite."}
+        </p>
+      )}
+
+      {/* MCQ explanation (the correct option is already highlighted in the options list).
+          Suppressed while another surface teaches this same question — see `teachingSuppressed`. */}
+      {!teachingSuppressed && picked && ex.exercise_type === "mcq" && (ex.solution || ex.answer) && (
+        <div>
+          {!revealed ? (
+            <button
+              onClick={() => setRevealed(true)}
+              className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+            >
+              <Eye className="w-3.5 h-3.5" /> Show explanation
+            </button>
+          ) : (
+            <div className="text-sm text-on-surface-variant space-y-1.5">
+              {split && (
+                <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/60">
+                  Why this is right
+                </p>
+              )}
+              {/* Lesson v2: a miss is met by the MENTOR, not by an answer key. Her lead line
+                  frames the explanation as diagnosis of the mistake — object: the work,
+                  never the learner (A3). */}
+              {!mcqOutcome && (
+                <p className="flex items-start gap-1.5 text-primary/90">
+                  {/* ONE FACE PER BLOCK: her face lands on the Ask Lucy action below, so this
+                      lead takes the neutral glyph. */}
+                  <span aria-hidden className="shrink-0">💡</span>
+                  <span>{LUCY_QUIZ.wrongLead}</span>
+                </p>
+              )}
+              {ex.solution && <p>{ex.solution}</p>}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* D23 — retry, in session. Offered only after a WRONG recorded attempt: re-opening a
+          question the learner already got right invites answer-churn for no learning. */}
+      {recorded && attemptOutcome === false && (
+        <button
+          type="button"
+          onClick={answerAgain}
+          className="inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 rounded-xl border border-primary/30 bg-primary/10 text-primary text-sm font-bold hover:bg-primary/20 transition-colors"
+        >
+          <RotateCcw className="w-4 h-4" /> {LUCY_QUIZ.answerAgain}
+        </button>
+      )}
+
+      {wrongAttemptId && (
+        // `Link`, not a raw anchor: a bare href hard-navigates, which tears down the
+        // workspace and re-boots the app to reach a route that is already loaded.
+        <Link
+          href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}${askLucyReturn ?? ""}`}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+        >
+          <LucyFace size="xs" /> Ask Lucy about this
+        </Link>
+      )}
+    </>
+  )
+
+  /** True once there is something for the panel to hold. Drives the mobile sheet, and the
+   *  desktop panel's placeholder — the column itself is always rendered, so its width never
+   *  changes and the left column never reflows. */
+  const hasFeedback = Boolean(
+    (picked && ex.exercise_type === "mcq") ||
+    (recorded && attemptOutcome === false) ||
+    wrongAttemptId,
+  )
+
+  /** The right-hand panel (desktop) / bottom sheet (mobile). Always RENDERED on desktop, even
+   *  when empty — a column that appears on answering would reflow the options, which is the
+   *  entire bug this layout exists to remove. */
+  const feedbackPanel = (
+    <div className="space-y-3">
+      <p className="text-[10px] font-bold uppercase tracking-widest text-primary/80">Feedback</p>
+      {hasFeedback ? (
+        feedbackNode
+      ) : (
+        <p className="text-xs text-on-surface-variant/60">Answer to see the explanation.</p>
+      )}
+    </div>
+  )
+
   return (
     <div style={stagger ? { animationDelay: `${(index - 1) * 60}ms` } : undefined} className="animate-rise lift bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 hover:border-primary/25">
+      {/* Two columns in "split", one in "stacked". `items-start` keeps the panel from
+          stretching to the options' height; `min-w-0` lets the left column actually shrink
+          instead of forcing the grid wider than the card. */}
+      <div className={split ? "lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6 lg:items-start" : undefined}>
+      <div className={split ? "min-w-0" : undefined}>
       <div className="flex items-center justify-between mb-2">
         <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-primary/15 text-primary font-bold">
           {EX_LABELS[ex.exercise_type] || ex.exercise_type}
@@ -402,48 +539,38 @@ export function ExerciseItem({
         </Modal>
       )}
 
-      {/* MCQ explanation reveal (the correct option is already highlighted above).
-          Suppressed while another surface is teaching this same question — see
-          `teachingSuppressed`. */}
-      {!teachingSuppressed && picked && ex.exercise_type === "mcq" && (ex.solution || ex.answer) && (
-        <div className="mt-3">
-          {!revealed ? (
-            <button
-              onClick={() => setRevealed(true)}
-              className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
-            >
-              <Eye className="w-3.5 h-3.5" /> Show explanation
-            </button>
-          ) : (
-            <div className="text-sm text-on-surface-variant border-t border-[#3a4a40]/20 pt-2 mt-1 space-y-1.5">
-              {/* Lesson v2: a miss is met by the MENTOR, not by an answer key. Her
-                  lead line frames the explanation as diagnosis of the mistake —
-                  object: the work, never the learner (A3). */}
-              {!(restoredOutcome ?? isCorrect(picked)) && (
-                <p className="flex items-start gap-1.5 text-primary/90">
-                  {/* ONE FACE PER BLOCK: her face lands on the Ask Lucy action a few
-                      lines below, so this lead takes the neutral glyph. Two mascots
-                      three lines apart in one card is repetition, not identity. */}
-                  <span aria-hidden className="shrink-0">💡</span>
-                  <span>{LUCY_QUIZ.wrongLead}</span>
-                </p>
-              )}
-              {ex.solution && <p>{ex.solution}</p>}
-            </div>
-          )}
-        </div>
-      )}
+      {/* STACKED keeps the original in-flow placement, unchanged. */}
+      {!split && <div className="mt-3 space-y-3">{feedbackNode}</div>}
 
-      {wrongAttemptId && (
-        // `Link`, not a raw anchor: a bare href hard-navigates, which tears down the
-        // workspace and re-boots the app to reach a route that is already loaded.
-        // (Review, 2026-08-01.)
-        <Link
-          href={`/chat?lesson_id=${lessonId}&exercise_attempt_id=${wrongAttemptId}${askLucyReturn ?? ""}`}
-          className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-        >
-          <LucyFace size="xs" /> Ask Lucy about this
-        </Link>
+      </div>{/* /left column */}
+
+      {/* SPLIT · desktop — the reserved panel. `sticky` so a long explanation stays with the
+          question while the left column scrolls. */}
+      {split && (
+        <aside data-feedback-panel className="hidden lg:block lg:sticky lg:top-2 rounded-xl border border-[#3a4a40]/25 bg-[#0f1714]/60 p-4">
+          {feedbackPanel}
+        </aside>
+      )}
+      </div>{/* /grid */}
+
+      {/* SPLIT · below lg — a pinned bottom sheet (the mockup's mobile behaviour), plus a
+          spacer of the same order of height INSIDE the card so the sheet covers neither the
+          rest of the card nor the stepper's Previous/Next row beneath it. The sheet is
+          deliberately NOT a <Modal>: it must not trap focus or lock scrolling — the learner
+          reads the explanation and the options at the same time. */}
+      {split && hasFeedback && (
+        <>
+          {/* Matches the sheet's max height exactly — a shorter spacer would let a tall
+              explanation cover the stepper's Previous/Next row. */}
+          <div aria-hidden className="lg:hidden h-[45vh]" />
+          <div
+            data-feedback-panel
+            className="lg:hidden fixed inset-x-0 z-40 border-t border-[#3a4a40]/40 bg-[#18221d] shadow-[0_-8px_24px_rgba(0,0,0,0.45)] max-h-[45vh] overflow-y-auto px-4 py-3"
+            style={{ bottom: "var(--lucy-lane-bottom, 0px)" }}
+          >
+            {feedbackPanel}
+          </div>
+        </>
       )}
     </div>
   )
