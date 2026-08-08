@@ -149,6 +149,10 @@ Rules that follow from it, each stated so it can be checked:
   prose.
 - **CL-4 — Collapse, never enumerate.** Everything beyond the caps is not rendered
   shorter — it is **not rendered**. The catalogue already has a home: the Library.
+- **CL-6 — A chapter always exists.** A Journey rendering only past, or only future,
+  is an **invalid** state, not an empty one — `Past/Past/Past/Future` means the learner
+  model is wrong, and silently rendering nothing turns a broken model into what looks
+  like an empty page. Fail fast and loudly.
 - **CL-5 — The spine is straight.** The curve was a symptom; stretching it across 20 stops
   made it obvious. Straight spine, ruled by the owner as Designer (2026-08-07),
   now folded in as v2 work rather than a deferred backlog item.
@@ -160,9 +164,26 @@ zero `\d+ of \d+` strings anywhere on the page; the chapter heading inside the f
 viewport at both widths; exactly one CTA. A future change that re-widens the page fails
 the build instead of reaching the owner's screen.
 
-**And the general rule this buys, beyond this page:** when a surface renders a projection
-endpoint, the cap belongs in the **component**, and it is asserted in a test. "The backend
-returned N, so we showed N" is not a design.
+### The principle this generalizes to (owner, 2026-08-08)
+
+> **Every learner-facing surface owns its editorial model.**
+
+One backend, four surfaces, four different answers — and none of them is the payload:
+
+| Backend | 27 paths · 193 lessons · 480 exercises |
+|---|---|
+| **Journey** | 2 completed · 1 current · 3 next · "the journey continues…" |
+| **Dashboard** | today's mission |
+| **Progress** | mastery graph |
+| **Library** | everything available |
+
+A surface that renders its payload one-to-one has no editorial layer, so every backend
+addition silently becomes UI — which is precisely how this page grew into a curriculum
+browser without anyone deciding it should. The cap belongs in the **component**, and it is
+asserted in a **test**. *"The backend returned N, so we showed N"* is not a design.
+
+This is the companion to "one authority, many consumers": that rule stops a second
+component **deriving** the same truth; this one stops a consumer **dumping** it.
 
 ### v2 scope
 
