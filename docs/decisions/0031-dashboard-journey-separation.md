@@ -195,3 +195,62 @@ syllabus.
 Out of scope: everything else. This is a correction, not a redesign — the v1 design
 (one spine, past above, chapter on the line, future flowing out, one CTA) was approved and
 stands.
+
+---
+
+## Amendment 3 — the IA divided responsibility, not workflow (owner, 2026-08-08)
+
+**Status: accepted as a DECISION RECORD. Journey v3 is not scheduled yet — it comes
+after Lucy Presence, as its own workstream.**
+
+### The correction to this ADR
+
+> *"ADR yahan galat nahi, **incomplete** hai. ADR ne responsibility divide ki, lekin
+> **user workflow divide nahi kiya.** Ye dono alag cheezein hain."*
+
+This ADR gave each surface a clean responsibility (decision moment / story of becoming /
+catalogue) and that division still holds internally. What it never checked is that a
+learner does not hold three mental models. When someone clicks **Your Journey** they
+expect one thing:
+
+> *Main kahan hoon · kitna baaki hai · aaj kya karna hai · aage kya aayega · pichhle
+> lessons kya the · kisi bhi chapter par jump kar sakta hoon?*
+
+Splitting that across Journey, Library and Progress is correct engineering and wrong
+product. A responsibility split is not automatically a **workflow** split, and this ADR
+assumed it was.
+
+### Journey v3 — Hero + Explorer on one page
+
+**Not polish. A new product surface**, deliberately scheduled after Lucy rather than
+competing with it, so it gets real discovery time.
+
+| Fold | Contents |
+|---|---|
+| **1 — Hero** | Unchanged from v2: who you are becoming · today · one `Continue`. Approved, do not redesign. |
+| **2 — Full Journey** | The complete graph: expand/collapse per path, lesson-level deep links, milestones, per-path progress bars, calendar navigation, restrained motion. |
+
+### Rulings that come with it
+
+- **R1 — URL: `/roadmap` → `/journey` (Option A).** The nav says "Your Journey", the URL
+  says `/roadmap`. Everyone opening it — including this project's own sessions — expects
+  both, which is a standing cause of the drift. One page, both folds. Option B (a separate
+  "Roadmap" nav item) was rejected: it splits navigation.
+- **R2 — The calendar lives on this surface, NOT on Progress.** *"Calendar **time
+  navigation** hai. Progress **performance** hai."* Note this reverses the LJX Phase D
+  ruling that the calendar is an evidence viewer, not an action surface — deliberately.
+  `components/learning-calendar.tsx` still exists (currently imported by the roadmap page
+  but never rendered — a dead import to clean up), so v3 does not start from scratch.
+- **R3 — Progress numbers: none in the hero, bars in the explorer.** A per-path bar is
+  **navigation metadata**, not motivation, so it does not violate single-home IA (rule A2)
+  the way a hero percentage would. A2 stands; the hero stays free of counts (CL-3).
+- **R4 — CL-1..CL-7 continue to govern FOLD 1 only.** The explorer is allowed to be
+  exhaustive — that is its job. The caps exist so the *story* stays a story; applying them
+  to a catalogue would be a misreading. Any v3 work states which fold a change belongs to
+  before touching code.
+
+### Sequence (owner)
+
+1. Fix the current Journey visual regressions → **2. Lucy Presence** → 3. Journey v3.
+
+*"Journey page Lucy ka stage hai, lekin Lucy product ka differentiator hai."*
