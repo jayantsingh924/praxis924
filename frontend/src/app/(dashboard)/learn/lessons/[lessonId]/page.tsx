@@ -513,11 +513,11 @@ export default function LessonViewerPage() {
             rail-collapsed max-w-[96rem] stretched paragraphs across ~1500px — reading
             felt like a blog stretched thin. Medium-article measure everywhere now. */}
         <div className={`w-full min-w-0 space-y-6 transition-[max-width] duration-300 pb-24 lg:pb-8 ${focusMode ? "mx-auto max-w-3xl px-4 py-8" : showChapters ? "max-w-4xl px-4 lg:px-2" : "mx-auto max-w-3xl px-4 lg:px-8"}`}>
-          {/* Sticky top bar: reading progress + actions. Mobile scrolls the PAGE
-              (not this column), so sticking to top-0 buries this bar under the
-              layout's h-14 sticky header — offset by top-14 there. Desktop (lg)
-              scrolls the column internally → top-0 is correct; focus mode has no
-              app header at all → top-0 everywhere. */}
+          {/* Reading progress + actions. Desktop scrolls the reading column internally,
+              so the bar can stick to that pane. Mobile scrolls the PAGE under the app
+              header; making this a second sticky layer created a dead band at the top
+              and let the icon row paint over the lesson title while scrolling. On
+              phones it stays in normal flow; the title gets real spacing below it. */}
           {/* Preview mode: unmistakable, and one click out. An author must never be
               unsure whether they are looking at the draft or at what learners see. */}
           {previewing && (
@@ -535,7 +535,7 @@ export default function LessonViewerPage() {
               </button>
             </div>
           )}
-          <div className={`sticky ${focusMode ? "top-0" : "top-14 lg:top-0"} z-20 -mt-1 pt-1 bg-[#0f1714]/85 backdrop-blur-md`}>
+          <div className={`${focusMode ? "sticky top-0" : "lg:sticky lg:top-0"} z-20 mt-0 mb-4 pt-1 bg-[#0f1714]/85 backdrop-blur-md`}>
             <ReadingProgressBar containerRef={readRef} articleRef={articleRef} />
             {/* The two groups both used to be shrink-0 inside an overflow-x-auto
                 row: at 412px they intrinsically needed ~391px against ~348px of
@@ -620,7 +620,7 @@ export default function LessonViewerPage() {
               Tuned by measurement, not taste: `space-y-6` (24px) put 32px above the badges;
               `-mt-3` overshot to -4px (they overlapped the Back button); `mt-2` lands ~16px —
               attached to the title block, clearly separated from the chrome. */}
-          <div ref={articleRef} className="space-y-8 !mt-2">
+          <div ref={articleRef} className="space-y-8 !mt-0 lg:!mt-2">
             {/* Lesson header — position, level, and read time up top; the long topic string
                 moves into a "What you'll learn" card below the title instead of overflowing
                 the meta row (it used to render inline there and wrapped into a wall of text). */}
@@ -636,7 +636,7 @@ export default function LessonViewerPage() {
                   <Clock className="w-3.5 h-3.5" /> ~{readMinutes} min read
                 </span>
               </div>
-              <h1 className="text-3xl font-extrabold mt-2 tracking-tight bg-gradient-to-r from-[#10e0a0] via-[#5eead4] to-[#10c98c] bg-clip-text text-transparent animate-gradient-x bg-[length:200%_auto]">{lesson.title}</h1>
+              <h1 className="text-[2rem] sm:text-3xl leading-[1.08] pb-1 font-extrabold mt-2 tracking-tight break-words bg-gradient-to-r from-[#10e0a0] via-[#5eead4] to-[#10c98c] bg-clip-text text-transparent animate-gradient-x bg-[length:200%_auto]">{lesson.title}</h1>
               {lesson.summary && <p className="text-on-surface-variant mt-2 leading-7">{lesson.summary}</p>}
               {lesson.topic && <LessonObjectives topic={lesson.topic} />}
             </div>
