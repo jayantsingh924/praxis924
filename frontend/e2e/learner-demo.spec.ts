@@ -119,14 +119,29 @@ test("learner demo: read → finish → quiz → the platform remembers", async 
   await page.waitForLoadState("networkidle")
   await capture(page, "practice-quiz")
 
-  // ── 4b. THE FINISH MOMENT: answer the last graded question in the UI, and
-  //        the ladder crossing into quiz_done opens it (never a page guess) ──
+  // ── 4b. THE FINISH MOMENT: answer the last graded question in the UI, then
+  //        ADVANCE past it — the final Next is what opens the moment ─────────
   // One is answered through the interface so the crossing fires the way it does
   // for a learner; the rest are seeded above.
-  // Every other question is already answered, so the only ENABLED option buttons
-  // belong to the last one. Answer it WRONG on purpose: the review walk is the
-  // half of the finish moment worth demonstrating, and options are shuffled, so
-  // "click the first option" would exercise it only by luck.
+  //
+  // UPDATED for D22 (owner ruling, 2026-08-08). Two things this block used to be
+  // able to assume, and can't any more:
+  //  1. The quiz is a STEPPER, so the questions are no longer all on screen at
+  //     once. "the only enabled options belong to the last one" was true of a
+  //     list; now the last question has to be walked to.
+  //  2. The recorded answer no longer opens the moment. *"It fires when the
+  //     learner advances from the final question via the final Next action."*
+  //     So the dialog is expected AFTER Finish — and asserting it right after the
+  //     click would now be asserting the superseded contract.
+  const stepNext = page.getByRole("button", { name: /^Next$/ })
+  while (await stepNext.count()) {
+    await stepNext.click()
+    await page.waitForTimeout(150)
+  }
+
+  // Answer it WRONG on purpose: the review walk is the half of the finish moment
+  // worth demonstrating, and options are shuffled, so "click the first option"
+  // would exercise it only by luck.
   const correctText = exercises[exercises.length - 1].answer.trim()
   const options = page.locator("li > button:not([disabled])")
   const optionCount = await options.count()
@@ -139,6 +154,9 @@ test("learner demo: read → finish → quiz → the platform remembers", async 
     await option.scrollIntoViewIfNeeded()
     await option.click()
     const finish = page.getByRole("dialog", { name: /quiz complete/i })
+    // The ruling, asserted as an absence first: the answer alone must NOT open it.
+    await expect(finish, "the recorded answer must not open the finish moment (D22)").toBeHidden()
+    await page.getByRole("button", { name: /^Finish$/ }).click()
     await expect(finish, "finishing the quiz must be an event, not a pill flip").toBeVisible({
       timeout: 20_000,
     })

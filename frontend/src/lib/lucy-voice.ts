@@ -669,6 +669,24 @@ export const QUIZ_REVIEW = {
     `${wrong} ${wrong === 1 ? "answer" : "answers"} still worth a look.`,
 } as const
 
+/** D22 — the quiz stepper's own chrome. One question per screen, so the surface
+ *  needs words for POSITION and for MOVEMENT, which no other register owned.
+ *
+ *  `last` is deliberately not "Finish quiz": the final Next is also reachable with
+ *  questions skipped (skipping stays a non-event here, exactly as at the checkpoint),
+ *  and a label that promises completion would be a claim the ladder hasn't made. */
+export const QUIZ_NAV = {
+  position: (i: number, n: number) => `Question ${i} of ${n}`,
+  prev: "Previous",
+  next: "Next",
+  last: "Finish",
+  backToQuestions: "Back to the questions",
+  /** The end panel, when the learner stepped past questions without answering.
+   *  States the fact; never scolds, never blocks. */
+  unanswered: (n: number) =>
+    `${n} ${n === 1 ? "question is" : "questions are"} still unanswered — they're waiting whenever you are.`,
+} as const
+
 /* ─────────── Slice 3 registers — same engine, one character, distinct voices (D6) ───────────
  * Mentor Notes states the INSIGHT. The map holds per-skill STATUS + its move. The
  * Continue card answers WHY THIS LESSON NOW. Chat INVITES. No surface repeats

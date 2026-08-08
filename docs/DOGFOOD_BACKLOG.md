@@ -95,6 +95,20 @@ solution. The solution is decided when the item is picked up.
   *Explicitly deferred by the owner:* "**Lekin abhi nahi.**" Depends on [[D2]] landing
   first — the rail has to be a companion rail before actions can live in it.
 
+- [ ] **D33 — `learner-demo.spec.ts` never reaches the lesson; it dies on the Lessons library.**
+  *Found by:* the [[D22]] verification run, 2026-08-08 (by tooling, not by dogfooding).
+  *Observation:* the spec times out at step 3 waiting for **Finish reading**, with the page still
+  on the **Lessons library** — it never entered the lesson viewer. Reproduced identically on
+  **both** `desktop` and `mobile`, ~4.2 min each. First thing to look at: step 2 closes the
+  checkpoint with `getByRole("button", {name: /keep reading|back to the lesson/i}).last()`, and
+  `.last()` matching a control that LEAVES the lesson would land exactly here.
+  *NOT attributable to [[D22]]:* the failure precedes any D22 code path, and the D22 diff touches
+  no lesson-viewer, checkpoint-overlay or focus-layer file.
+  *Why it matters:* the walkthrough that documents the whole learner journey is red, and D22's
+  update to its section 4b is therefore **unverified**.
+  *Caveat:* the machine was memory-starved throughout (~0.3–0.9 GB available). A slow-environment
+  timeout is not ruled out — re-run on a healthy machine before digging.
+
 ---
 
 # Beta UX review — real learner testing on mobile (owner, 2026-08-07)
@@ -563,9 +577,121 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
 
 ## 4. Quiz
 
-- [ ] **D22 — The quiz is a long scrolling form; on mobile it is tiring.**
+- [x] **D22 — The quiz is a long scrolling form; on mobile it is tiring.** — **DONE** · **WS2 opens here**
+  (owner, 2026-08-08). Sequence ruled: **D22 → D23 → D24.** D22 first because it establishes the
+  interaction surface the other two plug into; D23 is Lucy behaviour + quota, D24 builds on both.
   *Wanted:* one question per screen — `Question 1/10 → Submit → immediate feedback → Next`,
   with Previous/Next navigation.
+
+  **VERIFIED 2026-08-08 (code read, no code written).** The symptom is real and the mechanism
+  already exists — this is an *application* of a frozen pattern, not a new one.
+  - **Surface:** [`app/practice/[lessonId]/page.tsx`](../frontend/src/app/practice/[lessonId]/page.tsx),
+    `tab === "quiz"` → `practiceExercises.map(...)` inside `space-y-4`. Every question renders at
+    once in one scroller. Confirmed.
+  - **Per-question state lives in [`ExerciseItem`](../frontend/src/components/exercise-item.tsx)**,
+    not the page: `picked` / `typed` / `revealed` / `recorded` / `shuffledOptions`. The page owns
+    only the list. **There is no quiz-level cursor anywhere** — that is the one genuinely new
+    piece of state D22 needs.
+  - **One-question-at-a-time ALREADY EXISTS — twice**, on a shared, owner-approved, FROZEN
+    primitive [`ui/focus-layer.tsx`](../frontend/src/components/ui/focus-layer.tsx):
+    [`CheckpointOverlay`](../frontend/src/components/checkpoint-overlay.tsx) (Quick Check, renders
+    `1 of 2` + one `ExerciseItem`) and [`FinishLayer`](../frontend/src/components/finish-layer.tsx)
+    (the review walk — `cursor`, `advance()`, `x of y`, Next/Last footer). **D22 must reuse this,
+    not hand-roll a third.** CLAUDE.md: hand-rolled overlays shipped the same layout bug ~17×.
+  - **Backend: ZERO change.** Attempts are per-exercise POSTs; the lesson returns all exercises in
+    one payload. Nothing is paginated server-side and nothing needs to be.
+  - **Scoring/progress is already server-derived** and must stay that way ([[A1]]):
+    `answeredCount = lessonState.facts.gradeable_attempted`, `quizDone = stateAtLeast(…,
+    "quiz_done")`. The client must not start counting locally to drive a `1/10` label — derive the
+    position from the list index, the *completion* from the state machine.
+  - **Immediate feedback already works** — MCQ grades on pick, typed answers on Check, and
+    `AnswerFeedback` / the explanation reveal render inline. D22 does **not** need to build it.
+
+  **MUST NOT REGRESS** (each of these is a fix that already cost a cycle):
+  | | |
+  |---|---|
+  | `key={`${ex.id}-${priorsReady}`}` | `ExerciseItem` hydrates in `useState` initialisers, so it must remount when priors land |
+  | D31 checkpoint filter | `practiceExercises` hides already-answered checkpoint questions + says why |
+  | `onRecorded` vs `onAnswered` | the ladder re-derives only after the POST lands, or the finish crossing is missed |
+  | `teachingSuppressed` | one moment, one teacher — the list must not teach while `FinishLayer` is walking |
+  | `askLucyReturn="&from=practice"` | a shared component does not know where it is; its host tells it |
+  | MCQ never gets numeric tolerance | `5` vs `5.0` was graded correct and written into learner evidence |
+  | shuffle-unless-restored | restored answers keep stored option order |
+
+  **⚠️ Open interaction question — needs a decision before build, not during:** the finish moment
+  fires on the ladder crossing into `quiz_done`, i.e. the moment the LAST question is answered.
+  In a scrolling list that lands behind the learner; in a one-at-a-time flow it fires **while the
+  learner is still on the final question's feedback**. Options: let it open over the last card,
+  hold it until the learner presses Next, or make the last Next *be* the finish. This is a flow
+  decision, not an implementation detail.
+
+  *Test coverage today:* no e2e asserts the quiz list's shape. `learner-demo.spec.ts` asserts the
+  **ladder crossing** opens the finish moment — that behaviour is what a D22 change can break, and
+  it is the spec to run.
+
+  **RULED (owner, 2026-08-08) — the last Next is the finish.**
+  > *"The quiz completion moment must not fire merely because the final answer was recorded. It
+  > fires when the learner advances from the final question via the final Next action."*
+
+  `Q → answer → feedback → Next → … → final question → answer → feedback → **Next** → finish`.
+
+  **BUILT 2026-08-08 — NOT visually verified (see below). Uncommitted.**
+  | File | Change |
+  |---|---|
+  | `app/practice/[lessonId]/page.tsx` | list → stepper: `cursor` + `goPrev`/`goNext`, an END panel at `cursor === length`, finish trigger moved off `handleRecorded` onto the final Next |
+  | `components/exercise-item.tsx` | **additive only** — optional `stagger` prop; answer/feedback behaviour untouched |
+  | `lib/lucy-voice.ts` | new `QUIZ_NAV` register (position / prev / next / last / end-panel copy) |
+  | backend | **none** |
+
+  Ruling implemented as a **latch, not a re-check**: `crossedRef` records the ladder crossing at
+  record time and acts on nothing; the final Next opens the moment. Keying on the *crossing*
+  (never on `quizDone`) preserves the original contract that the finish cannot fire on a revisit.
+  The reverse race is covered too — if the learner reaches the end panel before the refetch lands,
+  the crossing opens it there instead; `finishSeenRef` guarantees exactly one path wins.
+
+  **Two hazards found and closed during the build** (neither was in the verification report):
+  - *The question list could shrink under the cursor.* `practiceExercises` filtered on **live**
+    priors, so answering a not-yet-answered checkpoint question dropped it mid-quiz and slid the
+    next question in under the feedback being read. The filter now reads a **frozen
+    `initialPriors`** snapshot — same reasoning that already makes `priors` a load-time fetch.
+  - *`ExerciseItem`'s rise animation is staggered by index* — fine for a list, but in a stepper
+    question 8 would wait 420ms to appear. Hence the `stagger` prop.
+
+  **One documented deviation from the build boundaries:** the stepper is **inline, not wrapped in
+  `FocusLayer`**. FocusLayer dims and blurs *a page you stepped out of*; the practice workspace IS
+  the page (its own `h-screen` shell, header and tabs), so there is nothing behind it to preserve
+  and portalling would hide the workspace's own chrome. What is reused is `FinishLayer`'s
+  cursor/advance shape, and `FocusLayer` still owns the finish moment itself, untouched.
+
+  **✅ VERIFIED IN A REAL BROWSER 2026-08-08 — desktop + 375px (iPhone SE), 4/4 green.**
+  New spec [`e2e/quiz-stepper.spec.ts`](../frontend/e2e/quiz-stepper.spec.ts) — written because the
+  verification pass found **no spec asserted the quiz surface at all**, so it could have reverted to
+  a scrolling list with every test still passing. Proven, on the rebuilt image:
+  one card on screen (`toHaveCount(1)`) · `Question 1 of 10` · answer → immediate feedback → Next ·
+  Previous/Next · cursor stable across back-and-forward · Previous disabled on Q1 ·
+  **final answer → finish layer ABSENT (asserted, and re-asserted after a 2.5s wait so the
+  ladder's refetch cannot sneak it open)** · **final Finish → the moment opens** · `Ask Lucy about
+  this` intact on a wrong answer · zero uncaught page errors.
+
+  **One REAL defect found by the browser pass — and only by it:** the `Previous` control hides its
+  label below `sm`, which left an **icon-only button with no accessible name at exactly the width
+  this item exists for**. `tsc`, ESLint and `next build` were all green on it. Fixed with
+  `aria-label` (the Challenge toolbar's Submit already had the same treatment). *This is the case
+  for driving a browser: the build type-checks, it does not render.*
+
+  **Deferred, NOT verified — [[D33]]:** `learner-demo.spec.ts` encodes the OLD contract (answer →
+  moment) and assumes every question is on one page, so it was updated for the ruling. That update
+  is **unrun**: the spec fails upstream at step 3 on the lesson viewer, before reaching any D22 code
+  path. Not attributable here — the diff touches no lesson-viewer, checkpoint or focus-layer file.
+
+  ⚙️ **Operational trap hit during verification — worth more than the fix.** `localhost:3000`
+  served **stale code** while the rebuilt container served the new code, and the first browser run
+  "proved" D22 had not shipped. Cause: a leftover **native `node` listening on `::` (IPv6) :3000**,
+  with Docker's forwarder on `127.0.0.1:3000`. Windows resolves `localhost` → `::1` first, so the
+  browser reached the native server and the container was shadowed. **Verify on
+  `http://127.0.0.1:3000`, or stop the native process** — a healthy container plus a passing bundle
+  grep still is not proof of what a browser is talking to. (CLAUDE.md's native-vs-Docker warning,
+  met in the wild.)
 
 - [ ] **D23 — A wrong answer is only marked wrong; the quiz does not teach.**
   *Wanted:* incorrect → explain why → Lucy teaches → retry → correct.

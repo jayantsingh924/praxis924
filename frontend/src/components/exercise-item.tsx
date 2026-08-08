@@ -68,6 +68,7 @@ export function ExerciseItem({
   prior = null,
   teachingSuppressed = false,
   askLucyReturn,
+  stagger = true,
 }: {
   ex: Exercise
   index: number
@@ -116,6 +117,13 @@ export function ExerciseItem({
    * only the teaching is withheld, and it returns the moment the layer closes.
    */
   teachingSuppressed?: boolean
+  /**
+   * D22 — the rise animation is staggered by `index` so a LIST of cards cascades
+   * in. A stepper shows one card at a time, where that same delay reads as the
+   * question being slow to arrive (question 8 would wait 420ms). Presentation
+   * only: pass `false` when this card is the only one on screen.
+   */
+  stagger?: boolean
 }) {
   const restorable = prior && !prior.stale && prior.answer !== null
   const [picked, setPicked] = useState<string | null>(
@@ -223,7 +231,7 @@ export function ExerciseItem({
   }
 
   return (
-    <div style={{ animationDelay: `${(index - 1) * 60}ms` }} className="animate-rise lift bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 hover:border-primary/25">
+    <div style={stagger ? { animationDelay: `${(index - 1) * 60}ms` } : undefined} className="animate-rise lift bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 hover:border-primary/25">
       <div className="flex items-center justify-between mb-2">
         <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-primary/15 text-primary font-bold">
           {EX_LABELS[ex.exercise_type] || ex.exercise_type}
