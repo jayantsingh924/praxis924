@@ -23,12 +23,13 @@ import { Citation, ContentSummary, extractError } from "../../../services/admin-
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
 import { useLessonContext } from "../../../components/lucy-lesson-frame"
-import { verdictWhy, verdictNext, QUIZ_REVIEW, QUIZ_NAV, LESSON_STATE_LABELS, FINISH, JOURNEY_ACTS } from "../../../lib/lucy-voice"
+import { verdictWhy, verdictNext, QUIZ_REVIEW, QUIZ_NAV, LESSON_STATE_LABELS, FINISH, JOURNEY_ACTS, LUCY_QUIZ } from "../../../lib/lucy-voice"
 import { FinishLayer } from "../../../components/finish-layer"
 import { CodeEditor } from "../../../components/code-editor"
 import { ExerciseItem } from "../../../components/exercise-item"
 import { useLucyStore } from "../../../store/use-lucy-store"
 import { LucyCelebration, type CelebrationFacts } from "../../../components/lucy-celebration"
+import Link from "next/link"
 import { LucyFace } from "../../../components/lucy-face"
 import { LUCY_EDITOR } from "../../../lib/lucy-voice"
 
@@ -726,7 +727,11 @@ export default function PracticePage() {
         {/* QUIZ — primary, full-width, comfortable */}
         {tab === "quiz" && (
           <div className="h-full overflow-y-auto">
-            <div className="max-w-3xl mx-auto px-6 py-8">
+            {/* Wider than the other tabs' `max-w-3xl`: the split layout has to fit a 20rem
+                feedback panel beside the options, and at 3xl the left column collapsed to
+                ~376px. The question text is still capped by its own column, so the reading
+                measure is unchanged. */}
+            <div className="max-w-5xl mx-auto px-6 py-8">
               {exerciseCount > 0 ? (
                 <>
                   <div className="mb-6 flex items-end justify-between gap-4 flex-wrap">
@@ -772,9 +777,28 @@ export default function PracticePage() {
                       chrome. What is reused is FinishLayer's cursor/advance shape. */}
                   {!atEnd && current && (
                     <>
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-primary/80 mb-2 tabular-nums">
-                        {QUIZ_NAV.position(cursor + 1, practiceExercises.length)}
-                      </p>
+                      {/* D24 — Lucy stays reachable DURING the quiz, not only after a miss.
+                          Her only entry point here used to appear after a wrong RECORDED
+                          attempt; a learner stuck BEFORE answering had nowhere to go, which
+                          is exactly when they guess — poisoning the evidence the quiz exists
+                          to collect.
+
+                          Deliberately a quiet LINK beside the position label, not a button:
+                          the primary action on this screen is answering. `&from=practice`
+                          reuses D10's return path, so "Return to practice" brings them back
+                          here, and their attempt is already saved server-side either way. */}
+                      <div className="flex items-center justify-between gap-3 mb-2">
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-primary/80 tabular-nums">
+                          {QUIZ_NAV.position(cursor + 1, practiceExercises.length)}
+                        </p>
+                        <Link
+                          href={`/chat?lesson_id=${lessonId}&from=practice`}
+                          title={LUCY_QUIZ.stuckHint}
+                          className="shrink-0 inline-flex items-center gap-1.5 text-xs text-on-surface-variant hover:text-primary transition-colors"
+                        >
+                          <LucyFace size="xs" /> {LUCY_QUIZ.stuck}
+                        </Link>
+                      </div>
                       {/* The key carries `priorsReady`: ExerciseItem hydrates in its
                           useState initialisers (mount-only), so it must remount once
                           the learner's prior attempts land. `ex.id` also makes the
@@ -794,6 +818,9 @@ export default function PracticePage() {
                         askLucyReturn="&from=practice"
                         // One card on screen — the list cascade would just read as lag.
                         stagger={false}
+                        // Feedback goes to a reserved right panel (bottom sheet below `lg`)
+                        // so answering never pushes the question or the Next control down.
+                        layout="split"
                       />
 
                       {/* Movement. Both controls are min-h-11 and stay on one row at
