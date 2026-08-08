@@ -12,72 +12,51 @@
  *   Today's steps render as narrative lines — no per-item CTAs, no skip chrome
  *   (ADR 0031 Am.1 rule 3: the Dashboard owns the decision surface).
  * - ONE motion: the breathing dot. Everything else is still.
- * - Scroll memory: the page opens at the chapter (deep-links win over it).
  * - Never "Week N", never backend nouns, never a completion state — the page
  *   closes with "The journey continues…".
+ *
+ * ADR 0031 Amendment 2 (v2) — this page is EDITORIAL, not exhaustive. v1 rendered
+ * the whole track above the hero and became a curriculum browser: the exact thing
+ * ADR 0031 already forbade, in those words. The philosophy was never missing, it was
+ * unenforceable — so the caps below are code, and `journey-laws.spec.ts` fails the
+ * build if they drift. A projection endpoint says what EXISTS; this surface decides
+ * what deserves the learner's eye. Rendering a payload one-to-one is not a design.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { LearnerState } from "../services/learner-service"
 import { Mission } from "../services/mentor-service"
 import { STORY } from "../lib/lucy-voice"
+import { splitJourney, type JourneyStop } from "../lib/journey-editorial"
 
-type Stop = LearnerState["journey"][number]
+type Stop = JourneyStop
 
-function splitJourney(stops: Stop[], currentPathName: string | null) {
-  // The chapter is the named current path; else the first unfinished one; else the
-  // last. The list is the WHOLE track, so there is always a road behind and ahead —
-  // a single-path leaf used to render a "journey" with neither.
-  let idx = currentPathName ? stops.findIndex((s) => s.name === currentPathName) : -1
-  if (idx < 0) idx = stops.findIndex((s) => !s.completed)
-  if (idx < 0) idx = stops.length - 1
-  return { past: stops.slice(0, Math.max(0, idx)), current: stops[idx] ?? null, future: stops.slice(idx + 1) }
-}
-
-/** The gently-curved rail (J2): measured after layout, drawn through the real dot
- *  positions with a soft alternating lean — never a mechanical rule. */
-function useRail(container: React.RefObject<HTMLDivElement | null>, deps: unknown[]) {
-  const [d, setD] = useState<{ lit: string; thin: string; h: number }>({ lit: "", thin: "", h: 0 })
+/** CL-5 — a STRAIGHT spine. The curve was never a taste problem: stretched across a
+ *  whole track it read as "SVG path", not "journey". A straight line needs no bezier,
+ *  no per-dot measurement and no ResizeObserver — only the chapter dot's offset, so
+ *  the travelled part can stop exactly there. Every dot is centred on one x
+ *  (`--rail`), because a spine whose dots are not collinear cannot be straight. */
+function useSpineTop(chapterDot: React.RefObject<HTMLElement | null>, deps: unknown[]) {
+  const [y, setY] = useState(0)
   useLayoutEffect(() => {
-    const el = container.current
-    if (!el) return
-    const draw = () => {
-      const dots = Array.from(el.querySelectorAll<HTMLElement>("[data-dot]"))
-      if (dots.length < 2) return
-      const base = el.getBoundingClientRect()
-      const pts = dots.map((n) => {
-        const r = n.getBoundingClientRect()
-        return { x: r.left - base.left + r.width / 2, y: r.top - base.top + r.height / 2, here: n.dataset.dot === "here" }
-      })
-      const seg = (a: { x: number; y: number }, b: { x: number; y: number }, lean: number) =>
-        ` C ${a.x + lean} ${a.y + (b.y - a.y) / 3}, ${b.x - lean} ${b.y - (b.y - a.y) / 3}, ${b.x} ${b.y}`
-      // Travelled (lit) runs only UP TO the here-dot; everything after is a
-      // hairline. With no past at all, nothing is lit — the journey is ahead.
-      let reachedHere = pts[0].here
-      let lit = reachedHere ? "" : `M ${pts[0].x} ${pts[0].y}`
-      let thin = reachedHere ? `M ${pts[0].x} ${pts[0].y}` : ""
-      for (let i = 1; i < pts.length; i++) {
-        const lean = i % 2 ? 7 : -7
-        if (!reachedHere) {
-          lit += seg(pts[i - 1], pts[i], lean)
-          if (pts[i].here) { reachedHere = true; thin = `M ${pts[i].x} ${pts[i].y}` }
-        } else thin += seg(pts[i - 1], pts[i], lean)
-      }
-      if (!reachedHere) thin = ""
-      setD({ lit, thin, h: el.scrollHeight })
-    }
-    draw()
-    const ro = new ResizeObserver(draw)
-    ro.observe(el)
+    const el = chapterDot.current
+    const host = el?.offsetParent as HTMLElement | null
+    if (!el || !host) return
+    const measure = () =>
+      setY(el.getBoundingClientRect().top - host.getBoundingClientRect().top + el.offsetHeight / 2)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(host)
     return () => ro.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
-  return d
+  return y
 }
 
 export function JourneyStory({ lstate, mission }: { lstate: LearnerState; mission: Mission | null }) {
   const wrap = useRef<HTMLDivElement>(null)
   const chapterRef = useRef<HTMLElement>(null)
+  const chapterDotRef = useRef<HTMLSpanElement>(null)
 
   const currentPathName = lstate.resume.current_lesson?.path?.name ?? null
   // Fall back to `unlocks` when `journey` is absent: during a rolling deploy the
@@ -102,58 +81,54 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
   const rest = items.filter((i) => i !== first).slice(0, 2)
   const continueHref = first?.lesson_id ? `/learn/lessons/${first.lesson_id}` : "/learn"
 
-  const rail = useRail(wrap, [past.length, future.length, current?.path, items.length])
+  const spineTop = useSpineTop(chapterDotRef, [past.length, future.length, current?.path, items.length])
 
-  // Scroll memory (J2): open at the chapter; a real deep-link wins.
-  useEffect(() => {
-    if (window.location.hash) return
-    const t = setTimeout(() => chapterRef.current?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior }), 60)
-    return () => clearTimeout(t)
-  }, [])
+  // CL-2 — the chapter is visible WITHOUT scrolling, so the page no longer scrolls
+  // to it. v1's scroll memory existed only because the chapter sat below a whole
+  // curriculum; with the past capped at two it is near the top, and auto-scrolling
+  // would now hide the very history that gives the chapter its meaning.
 
+  // CL-6 — a Journey without a current chapter is an invalid state, not an empty
+  // one. Unreachable by construction (the index falls back to the last stop), so
+  // this is a guard that must stay loud: silently rendering nothing is how a broken
+  // learner model reaches production looking like an empty page.
+  if (stops.length > 0 && !current) {
+    throw new Error("JourneyStory: stops present but no current chapter — invalid journey state (ADR 0031 Am.2 CL-6)")
+  }
   if (!current) return null
 
   return (
-    <div ref={wrap} className="relative pl-9 sm:pl-14 max-w-[820px] mx-auto pb-4">
-      {/* the rail — travelled glows, ahead is a hairline */}
-      <svg className="absolute left-0 top-0 w-6 pointer-events-none" width="24" height={rail.h || 4}
-           viewBox={`0 0 24 ${rail.h || 4}`} preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="jlit" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#0a6b4d" /><stop offset="1" stopColor="#10e0a0" />
-          </linearGradient>
-        </defs>
-        {rail.lit && <path d={rail.lit} fill="none" stroke="url(#jlit)" strokeWidth="2.5" strokeLinecap="round"
-                           style={{ filter: "drop-shadow(0 0 6px rgba(16,224,160,.15))" }} />}
-        {rail.thin && <path d={rail.thin} fill="none" stroke="#26312b" strokeWidth="1.4" strokeLinecap="round" />}
-      </svg>
+    <div ref={wrap}
+         className="relative [--rail:14px] sm:[--rail:22px] pl-9 sm:pl-14 max-w-[820px] mx-auto pb-4">
+      {/* CL-5 — the spine: one straight line, travelled part lit up to the chapter. */}
+      <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 w-px -translate-x-1/2 bg-[#26312b]" style={{ left: "var(--rail)" }} />
+      {spineTop > 0 && (
+        <span aria-hidden className="pointer-events-none absolute top-0 w-px -translate-x-1/2 bg-gradient-to-b from-[#0a6b4d] to-[#10e0a0]"
+              style={{ left: "var(--rail)", height: spineTop }} />
+      )}
 
-      {/* ── the settled past ─────────────────────────────────────────── */}
+      {/* ── the settled past — CL-1: every stop here is FINISHED ────── */}
       {past.map((p) => (
-        <div key={p.path} className="relative pb-11">
-          {/* The tick is EARNED, never positional. A stop that sits before the chapter
-              but was never finished shows an open dot and its real count — the page
-              may not congratulate the learner for work they did not do. */}
-          <span data-dot className={`absolute -left-[30px] sm:-left-[46px] top-[5px] rounded-full flex items-center justify-center
-                                     text-[8px] text-[#0e1210] ${p.completed
-                                       ? "w-[14px] h-[14px] bg-[#0a6b4d]"
-                                       : "w-[11px] h-[11px] mt-[2px] border border-on-surface-variant/40 bg-transparent"}`}>
-            {p.completed ? "✓" : ""}
-          </span>
+        <div key={p.path} data-journey-stop="past" className="relative pb-11">
+          <span className="absolute top-[5px] w-[14px] h-[14px] -translate-x-1/2 rounded-full bg-[#0a6b4d]
+                           flex items-center justify-center text-[8px] text-[#0e1210]"
+                style={{ left: "var(--rail)" }}>✓</span>
           <p className="font-serif text-[17px] font-normal text-on-surface-variant m-0">{p.name}</p>
+          {/* CL-3: identity, never a count. "0 of 6" is Library language and is
+              emotionally dead here — the identity line exists to replace it. */}
           {p.identity && <p className="font-serif text-[14px] text-on-surface-variant/60 mt-1">{p.identity}</p>}
-          {p.total > 0 && (
-            <p className="text-[11px] text-on-surface-variant/40 mt-1 tabular-nums">{p.done} of {p.total}</p>
-          )}
         </div>
       ))}
 
       {/* ── THE CHAPTER — hero and current node are one thing ───────── */}
-      <section ref={chapterRef} className="relative pt-1 pb-16 scroll-mt-24">
-        <span data-dot="here" className="absolute -left-[34px] sm:-left-[50px] top-[10px] sm:top-[16px] w-[18px] h-[18px] sm:w-[22px] sm:h-[22px] rounded-full bg-primary j-breathe" />
-        {/* The chapter is not beside the rail, it grows out of it. */}
-        <span aria-hidden className="absolute -left-[18px] sm:-left-[28px] top-[18px] sm:top-[26px] w-[12px] sm:w-[22px] h-[2px] rounded-full
-                                     bg-gradient-to-r from-primary to-transparent" />
+      <section ref={chapterRef} data-journey-chapter className="relative pt-1 pb-16">
+        <span ref={chapterDotRef}
+              className="absolute top-[10px] sm:top-[16px] w-[18px] h-[18px] sm:w-[22px] sm:h-[22px] -translate-x-1/2 rounded-full bg-primary j-breathe"
+              style={{ left: "var(--rail)" }} />
+        {/* The chapter is not beside the spine, it grows out of it. */}
+        <span aria-hidden className="absolute top-[18px] sm:top-[26px] w-[14px] sm:w-[24px] h-[2px] rounded-full
+                                     bg-gradient-to-r from-primary to-transparent"
+              style={{ left: "calc(var(--rail) + 8px)" }} />
         <h1 className="font-serif text-[clamp(28px,5.6vw,38px)] font-normal leading-[1.16] tracking-[-0.015em] text-on-surface m-0 text-balance">
           {current.name}.
         </h1>
@@ -179,11 +154,10 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
 
         {items.length > 0 && (
           <div className="mt-10 pl-5 border-l border-[#3a4a40]/25">
-            <p className="text-[10px] tracking-[0.22em] uppercase text-on-surface-variant/70 mb-3 flex items-baseline gap-3">
+            {/* CL-3 — the count that used to sit here ("3 / 9") was the last piece
+                of Library language on the page. Progress numbers have one home. */}
+            <p className="text-[10px] tracking-[0.22em] uppercase text-on-surface-variant/70 mb-3">
               {STORY.todayLabel}
-              <span className="tracking-[0.08em] text-on-surface-variant/50 tabular-nums normal-case">
-                {current.done} / {current.total}
-              </span>
             </p>
             {first && (
               <p className="flex gap-3.5 items-baseline py-1.5 text-[15.5px] text-on-surface">
@@ -202,9 +176,11 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
       </section>
 
       {/* ── the future, in future tense — visible hope ──────────────── */}
-      {future.slice(0, 3).map((f, i) => (
-        <div key={f.path} className={`relative pb-10 ${i === 0 ? "" : i === 1 ? "opacity-80" : "opacity-65"}`}>
-          <span data-dot className="absolute -left-[28px] sm:-left-[44px] top-[7px] w-[11px] h-[11px] rounded-full border border-on-surface-variant/60 bg-transparent" />
+      {future.map((f, i) => (
+        <div key={f.path} data-journey-stop="future"
+             className={`relative pb-10 ${i === 0 ? "" : i === 1 ? "opacity-80" : "opacity-65"}`}>
+          <span className="absolute top-[7px] w-[11px] h-[11px] -translate-x-1/2 rounded-full border border-on-surface-variant/60 bg-transparent"
+                style={{ left: "var(--rail)" }} />
           <p className="font-serif text-[19px] font-normal text-on-surface/85 m-0 tracking-[-0.005em]">{f.name}</p>
           {f.identity_future && <p className="font-serif text-[14.5px] text-on-surface-variant/75 mt-1.5">{f.identity_future}</p>}
         </div>
@@ -212,7 +188,8 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
 
       {/* the road does not end — the last stop is unnamed, and that is the point */}
       <div className="relative mt-10">
-        <span data-dot className="absolute -left-[26px] sm:-left-[42px] top-[8px] w-[7px] h-[7px] rounded-full bg-on-surface-variant/25" />
+        <span className="absolute top-[8px] w-[7px] h-[7px] -translate-x-1/2 rounded-full bg-on-surface-variant/25"
+              style={{ left: "var(--rail)" }} />
         <p className="font-serif text-sm text-on-surface-variant/45 tracking-wide pb-16 sm:pb-0">{STORY.ending}</p>
       </div>
 
