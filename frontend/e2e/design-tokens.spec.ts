@@ -19,6 +19,7 @@ const SURFACES = [
   "src/components/journey-story.tsx",
   "src/components/journey-explorer.tsx",
   "src/components/journey-states.tsx",
+  "src/components/learning-calendar.tsx",
   "src/app/(dashboard)/journey/page.tsx",
 ]
 

@@ -84,7 +84,7 @@ export function LearningCalendar({ onDaySelected }: { onDaySelected?: (day: Cale
   const today = todayISO()
 
   return (
-    <section className="rounded-xl border border-[#3a4a40]/15">
+    <section className="rounded-xl border border-outline-variant/15">
       <button
         className="w-full flex items-center justify-between px-3 py-2 text-left"
         onClick={() => setOpen((o) => !o)}
@@ -101,11 +101,11 @@ export function LearningCalendar({ onDaySelected }: { onDaySelected?: (day: Cale
             <p className="text-sm text-on-surface font-medium">{monthLabel(month)}</p>
             <div className="flex items-center gap-1">
               <button onClick={() => setMonth((mo) => shiftMonth(mo, -1))} aria-label="Previous month"
-                className="p-1.5 rounded-lg text-on-surface-variant hover:bg-[#233029] transition-colors">
+                className="p-1.5 rounded-lg text-on-surface-variant hover:bg-track transition-colors">
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button onClick={() => setMonth((mo) => shiftMonth(mo, 1))} aria-label="Next month"
-                className="p-1.5 rounded-lg text-on-surface-variant hover:bg-[#233029] transition-colors">
+                className="p-1.5 rounded-lg text-on-surface-variant hover:bg-track transition-colors">
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -143,7 +143,7 @@ export function LearningCalendar({ onDaySelected }: { onDaySelected?: (day: Cale
                       disabled={!day}
                       className={`min-h-[40px] rounded-lg flex flex-col items-center justify-center gap-0.5 text-xs transition-colors ${
                         isSelected ? "bg-primary/15 border border-primary/40"
-                          : day ? "hover:bg-[#233029] cursor-pointer"
+                          : day ? "hover:bg-track cursor-pointer"
                           : "cursor-default"
                       } ${isToday ? "outline outline-1 outline-primary/50" : ""}`}
                     >
@@ -151,8 +151,8 @@ export function LearningCalendar({ onDaySelected }: { onDaySelected?: (day: Cale
                       {day && (
                         <span className="flex items-center gap-0.5 leading-none">
                           {day.completed > 0 && <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block" />}
-                          {day.reviews_due > 0 && <span className="text-[8px] text-amber-400">▲</span>}
-                          {day.milestones > 0 && <span className="text-[8px] text-yellow-300">★</span>}
+                          {day.reviews_due > 0 && <span className="text-[8px] text-tertiary">▲</span>}
+                          {day.milestones > 0 && <span className="text-[8px] text-tertiary">★</span>}
                         </span>
                       )}
                     </button>
@@ -163,14 +163,14 @@ export function LearningCalendar({ onDaySelected }: { onDaySelected?: (day: Cale
               {/* Legend — the three canonical markers, nothing else (Q2) */}
               <p className="text-[10px] text-on-surface-variant/70 mt-3 flex items-center gap-3 flex-wrap">
                 <span className="inline-flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-primary inline-block" /> Completed</span>
-                <span className="text-amber-400">▲ Review due</span>
-                <span className="text-yellow-300">★ Milestone</span>
+                <span className="text-tertiary">▲ Review due</span>
+                <span className="text-tertiary">★ Milestone</span>
               </p>
 
               {/* Fact panel — an inline strip, not a floating overlay (the containing-
                   block trap): recorded facts only, NO links out (evidence-viewer rule). */}
               {selected && (
-                <div className="mt-3 p-3 rounded-xl border border-[#3a4a40]/20 bg-[#18221d] text-xs space-y-1 animate-fade">
+                <div className="mt-3 p-3 rounded-xl border border-outline-variant/20 bg-surface-container-low text-xs space-y-1 animate-fade">
                   <p className="text-on-surface font-medium">
                     {new Date(selected.date + "T00:00:00Z").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}
                   </p>
