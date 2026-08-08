@@ -17,6 +17,7 @@ import { JourneyStory } from "../../../components/journey-story"
 import { mentorService, Mission } from "../../../services/mentor-service"
 import { LearningCalendar } from "../../../components/learning-calendar"
 import { JourneyExplorer } from "../../../components/journey-explorer"
+import { ExplorerSkeleton, ExplorerEmpty, ExplorerError, StoryUnavailable } from "../../../components/journey-states"
 import { buildExplorer, explorerTotals, remainingWeeks, PathNode } from "../../../lib/journey-explorer-model"
 import { CalendarDay } from "../../../services/progress-service"
 
@@ -28,10 +29,6 @@ const GOALS = [
 ]
 const TIMELINES = [2, 4, 6, 8]
 
-// Rough per-task time estimate for the weekly ETA.
-const MINS = (t: { lesson_id?: string; action?: string }) => (t.lesson_id ? 20 : t.action ? 30 : 15)
-const fmtMins = (m: number) => (m >= 60 ? `~${Math.round(m / 60)}h` : `~${m}m`)
-
 export default function RoadmapPage() {
   const router = useRouter()
   const token = useAuthStore((s) => s.token)
@@ -40,7 +37,12 @@ export default function RoadmapPage() {
 
   const [weeks, setWeeks] = useState<Week[]>([])
   const [loading, setLoading] = useState(true)
+  // Two failures, two owners. `error` is the road failing to load and is reported by
+  // the explorer, in the place it happened. `actionError` is a Rebuild/Customize
+  // failing and belongs at the top, next to the buttons that caused it. Sharing one
+  // banner meant a single failed fetch shouted twice on the same screen.
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   // useAuthStore reads localStorage synchronously at store-creation time, so the
   // server (no window/localStorage) renders the GuestWall branch below, while the
@@ -62,39 +64,38 @@ export default function RoadmapPage() {
   const [regenerating, setRegenerating] = useState(false)
   const [regenDone, setRegenDone] = useState(false)
 
-  useEffect(() => {
-    if (!token) return   // guest — GuestWall renders below, no redirect
-    loadRoadmap()
-  }, [token])
-
   // The week list is retired (the journey renders paths); the roadmap payload is
-  // still generated/refreshed here because Rebuild/Customize own that flow.
-  const applyWeeks = (data: Week[]) => setWeeks(data)
-
-  const loadRoadmap = async () => {
+  // still fetched here because it carries the explorer's lessons and unlock state,
+  // and because Rebuild/Customize own that flow.
+  const loadRoadmap = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      applyWeeks(await roadmapService.get())
+      setWeeks(await roadmapService.get())
     } catch {
       setError("Failed to load your learning roadmap.")
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    if (!token) return   // guest — GuestWall renders below, no redirect
+    loadRoadmap()
+  }, [token, loadRoadmap])
 
   // Rebuild the roadmap from the learner's current profile (no modal needed).
   const regenerate = async () => {
     setRegenerating(true)
     setRegenDone(false)
-    setError(null)
+    setActionError(null)
     try {
-      applyWeeks(await roadmapService.generate())
+      setWeeks(await roadmapService.generate())
       // Confirm the action even when the rebuilt plan is identical.
       setRegenDone(true)
       setTimeout(() => setRegenDone(false), 4000)
     } catch {
-      setError("Failed to regenerate your roadmap.")
+      setActionError("Failed to regenerate your roadmap.")
     } finally {
       setRegenerating(false)
     }
@@ -110,7 +111,7 @@ export default function RoadmapPage() {
 
   const confirmCustomize = async () => {
     setSaving(true)
-    setError(null)
+    setActionError(null)
     const epoch = useAuthStore.getState().authEpoch
     try {
       const updated = await authService.updateProfile({
@@ -119,10 +120,10 @@ export default function RoadmapPage() {
         target_timeline_weeks: mWeeks,
       })
       setUser(updated, epoch)
-      applyWeeks(await roadmapService.generate())
+      setWeeks(await roadmapService.generate())
       setShowModal(false)
     } catch {
-      setError("Failed to generate new path.")
+      setActionError("Failed to generate new path.")
     } finally {
       setSaving(false)
     }
@@ -141,12 +142,19 @@ export default function RoadmapPage() {
   // observed pace behind "how long remains". Failure is silence, never a guess.
   const [schedule, setSchedule] = useState<LearnerPlan | null>(null)
   const [focusSlug, setFocusSlug] = useState<string | null>(null)
-  useEffect(() => {
-    learnerService.getState().then(setLstate).catch(() => setLstate(null))
+  // Distinguish "still loading" from "loaded and failed". A single null meant the page
+  // spun forever on a failed read, which reads to the learner as a hang rather than an
+  // error they can retry.
+  const [stateFailed, setStateFailed] = useState(false)
+
+  const loadStory = useCallback(() => {
+    setStateFailed(false)
+    learnerService.getState().then(setLstate).catch(() => { setLstate(null); setStateFailed(true) })
     // The chapter's Today steps — narrative lines from the mission (ADR 0031 Am.1).
     mentorService.mission().then(setMission).catch(() => setMission(null))
     learnerService.getPlan().then(setSchedule).catch(() => setSchedule(null))
   }, [])
+  useEffect(() => { loadStory() }, [loadStory])
 
   // Fold 2's model. Built from /roadmap (lessons + the backend's own unlock state) and
   // the Learner State Model (order + owner-authored identity lines) — neither is
@@ -156,6 +164,11 @@ export default function RoadmapPage() {
     [weeks, lstate],
   )
   const totals = useMemo(() => explorerTotals(explorer), [explorer])
+  // "Has a road" means LESSONS, not rows. With /roadmap unavailable the model still
+  // yields one node per journey stop (order and identity survive without it), so a
+  // row count would report four paths and "0 of 0 lessons" — a claim about the learner
+  // built entirely out of a failed request.
+  const hasRoad = useMemo(() => explorer.some((n) => n.total > 0), [explorer])
   const weeksLeft = remainingWeeks(
     totals.remaining,
     schedule?.pace?.lessons_per_active_week ?? 0,
@@ -172,9 +185,16 @@ export default function RoadmapPage() {
     const titles = [...(day.completed_titles ?? []), ...(day.review_titles ?? [])]
     for (const title of titles) {
       const hit = explorer.find((p) => p.lessons.some((l) => l.title === title))
-      if (hit) { setFocusSlug(hit.slug); return }
+      if (hit) { setFocusSlug(hit.slug); setAnnounce(`Showing ${hit.name} on your road.`); return }
     }
+    // A day whose work is not in this track finds nothing. Say so rather than
+    // scrolling somewhere arbitrary, which would look like a bug.
+    setAnnounce("That day's work isn't part of this track.")
   }, [explorer])
+
+  // Screen-reader announcement for the calendar's navigation. The scroll and the
+  // reveal are visual-only; without this, selecting a day is silent to a screen reader.
+  const [announce, setAnnounce] = useState("")
 
 
 
@@ -202,8 +222,13 @@ export default function RoadmapPage() {
 
   return (
     <div className="relative pb-24 pt-2">
-      {error && (
-        <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-400 text-center mb-6">{error}</div>
+      {/* Calendar navigation is visual — scroll and reveal. This is the only way a
+          screen-reader user learns that selecting a day did anything. */}
+      <p aria-live="polite" className="sr-only">{announce}</p>
+      {actionError && (
+        <div role="alert" className="rounded-lg bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-400 text-center mb-6">
+          {actionError}
+        </div>
       )}
       {regenDone && (
         <div role="status" className="rounded-lg bg-primary/10 border border-primary/30 p-3 text-sm text-primary text-center flex items-center justify-center gap-2 animate-fade mb-6">
@@ -213,8 +238,12 @@ export default function RoadmapPage() {
 
       <p className="text-[11px] tracking-[0.24em] uppercase text-on-surface-variant/70 mb-12">Your journey</p>
 
-      {(loading && weeks.length === 0) || !lstate ? (
-        <div className="flex justify-center py-24"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
+      {stateFailed ? (
+        <StoryUnavailable onRetry={loadStory} />
+      ) : !lstate ? (
+        <div className="flex justify-center py-24" role="status" aria-label="Loading your journey">
+          <Loader2 className="w-6 h-6 animate-spin text-primary" aria-hidden />
+        </div>
       ) : (
         <>
           {/* ── FOLD 1 — the story. CL-1..CL-7 govern here, and only here. ───── */}
@@ -225,22 +254,32 @@ export default function RoadmapPage() {
             <div className="min-w-0">
               <div className="flex items-baseline justify-between gap-4 flex-wrap mb-1">
                 <h2 className="font-serif text-[22px] text-on-surface m-0">The whole journey</h2>
-                <p className="text-[12px] text-on-surface-variant/60 tabular-nums">
-                  {totals.done} of {totals.total} lessons
-                  {weeksLeft !== null && <> · about {weeksLeft} {weeksLeft === 1 ? "week" : "weeks"} left</>}
-                </p>
+                {hasRoad && (
+                  <p className="text-[12px] text-on-surface-variant/60 tabular-nums">
+                    {totals.done} of {totals.total} lessons
+                    {weeksLeft !== null && <> · about {weeksLeft} {weeksLeft === 1 ? "week" : "weeks"} left</>}
+                  </p>
+                )}
               </div>
               {/* Silence, not a guess: with too little history there is no observable
                   pace, and a confident "5 weeks left" built on three days would be
                   invented (Article V / JS-9). */}
-              {weeksLeft === null && totals.remaining > 0 && (
+              {hasRoad && weeksLeft === null && totals.remaining > 0 && (
                 <p className="text-[12px] text-on-surface-variant/45 mb-5">
                   {totals.remaining} lessons remain. Your pace is still settling, so there is no honest estimate yet.
                 </p>
               )}
               {weeksLeft !== null && <div className="mb-5" />}
 
-              <JourneyExplorer nodes={explorer} focusSlug={focusSlug} onFocusHandled={() => setFocusSlug(null)} />
+              {loading && !hasRoad ? (
+                <ExplorerSkeleton />
+              ) : error && !hasRoad ? (
+                <ExplorerError onRetry={loadRoadmap} busy={loading} />
+              ) : !hasRoad ? (
+                <ExplorerEmpty onBuild={regenerate} busy={regenerating} />
+              ) : (
+                <JourneyExplorer nodes={explorer} focusSlug={focusSlug} onFocusHandled={() => setFocusSlug(null)} />
+              )}
             </div>
 
             {/* Right rail: time. The calendar navigates the explorer (Am.3 R2); it

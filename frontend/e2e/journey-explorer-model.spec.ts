@@ -92,6 +92,18 @@ test.describe("Journey Explorer model", () => {
     expect(nodes.map((n) => n.slug)).toContain("orphan")
   })
 
+  test("with no roadmap the model yields rows but NO lessons — callers must key on lessons", () => {
+    // The trap this documents: without /roadmap the journey stops still produce nodes,
+    // so a caller checking `nodes.length` sees four paths and renders "0 of 0 lessons"
+    // — a claim about the learner assembled entirely from a failed request. Order and
+    // identity survive without the roadmap; lesson counts do not.
+    const nodes = buildExplorer([], journey, null)
+    expect(nodes.length, "order and identity survive a missing roadmap").toBe(3)
+    expect(nodes.every((n) => n.total === 0), "but no path claims any lessons").toBe(true)
+    expect(explorerTotals(nodes)).toEqual({ total: 0, done: 0, remaining: 0, pct: 0 })
+    expect(nodes.some((n) => n.total > 0), "the honest 'do we have a road' test").toBe(false)
+  })
+
   test("totals are counted once, so no consumer re-counts them", () => {
     const weeks = [week("basics", "w1", "completed", 4, 4), week("llm", "w2", "active", 6, 2)]
     expect(explorerTotals(buildExplorer(weeks, journey.slice(0, 2), null)))

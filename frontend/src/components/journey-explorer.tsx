@@ -72,10 +72,17 @@ function PathRow({ node, expanded, onToggle }: { node: PathNode; expanded: boole
 
   return (
     <div id={`path-${node.slug}`} data-explorer-path={node.slug} data-state={node.state} className="scroll-mt-24">
+      {/* A disclosure, spelled out: the button owns the panel, and the path name is a
+          real heading so the explorer is navigable by heading rather than by tabbing
+          through every lesson link. */}
+      <h3 className="m-0 font-normal">
       <button
         onClick={onToggle}
         aria-expanded={expanded}
-        className={`w-full text-left flex items-start gap-3 py-3.5 group transition-colors
+        aria-controls={`panel-${node.slug}`}
+        className={`w-full text-left flex items-start gap-3 py-3.5 group transition-colors rounded-sm
+                    focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2
+                    focus-visible:outline-primary/60
                     ${isLocked ? "opacity-70 hover:opacity-100" : ""}`}
       >
         <span
@@ -84,7 +91,8 @@ function PathRow({ node, expanded, onToggle }: { node: PathNode; expanded: boole
                         : isCurrent ? "bg-primary text-[#0e1210] j-pulse"
                         : "border border-on-surface-variant/35 text-on-surface-variant/50"}`}
         >
-          {isDone ? <Check size={11} strokeWidth={3} /> : isLocked ? <Lock size={9} /> : null}
+          {isDone ? <Check size={11} strokeWidth={3} aria-hidden /> : isLocked ? <Lock size={9} aria-hidden /> : null}
+          <span className="sr-only">{isDone ? "Completed. " : isCurrent ? "Current. " : "Not reached yet. "}</span>
         </span>
 
         <span className="flex-1 min-w-0">
@@ -106,15 +114,16 @@ function PathRow({ node, expanded, onToggle }: { node: PathNode; expanded: boole
                 style={{ width: `${pct}%` }}
               />
             </span>
-            <span className="text-[11px] tabular-nums text-on-surface-variant/50 shrink-0">
+            <span aria-hidden className="text-[11px] tabular-nums text-on-surface-variant/50 shrink-0">
               {node.done}/{node.total}
             </span>
+            <span className="sr-only">{node.done} of {node.total} lessons done.</span>
           </span>
 
           {/* The milestone this path proves — owner-authored, or silence. */}
           {node.milestone && isDone && (
             <span className="flex items-baseline gap-2 mt-2 text-[12.5px] text-primary/75">
-              <span aria-hidden>★</span>
+              <span aria-hidden>★</span><span className="sr-only">Milestone: </span>
               <span className="font-serif italic">{node.milestone}</span>
             </span>
           )}
@@ -125,12 +134,23 @@ function PathRow({ node, expanded, onToggle }: { node: PathNode; expanded: boole
 
         <ChevronRight
           size={15}
+          aria-hidden
           className={`mt-1.5 shrink-0 text-on-surface-variant/45 transition-transform duration-300
                       ${expanded ? "rotate-90" : ""} group-hover:text-on-surface-variant/80`}
         />
       </button>
+      </h3>
 
       <div
+        id={`panel-${node.slug}`}
+        role="region"
+        aria-label={`Lessons in ${node.name}`}
+        // `inert`, not `hidden`. `hidden` applies display:none, which both kills the
+        // height transition (you cannot animate out of display:none) and makes
+        // scrollHeight measure 0, so the panel would expand to nothing. `inert` takes
+        // the collapsed lessons out of the tab order and the accessibility tree while
+        // leaving them measurable and animatable.
+        inert={!expanded}
         className="overflow-hidden transition-[height,opacity] duration-300 ease-out"
         style={{ height: expanded ? h : 0, opacity: expanded ? 1 : 0 }}
       >
@@ -173,6 +193,23 @@ export function JourneyExplorer({
     })
   }, [])
 
+  // Deep link: /journey#path-<slug> opens that path and scrolls to it. Every path row
+  // carries a stable id, so a link into a specific chapter is shareable — otherwise
+  // the anchor would land on a collapsed row and look broken.
+  useEffect(() => {
+    const hash = window.location.hash
+    if (!hash.startsWith("#path-")) return
+    const slug = hash.slice(6)
+    if (!nodes.some((n) => n.slug === slug)) return
+    setOpen((s) => new Set(s).add(slug))
+    const t = window.setTimeout(() => {
+      const el = document.getElementById(`path-${slug}`)
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      el?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" })
+    }, 120)
+    return () => window.clearTimeout(t)
+  }, [nodes])
+
   // Calendar → explorer navigation (Am.3 R2: the calendar is navigation, not decoration).
   useEffect(() => {
     if (!focusSlug) return
@@ -183,6 +220,10 @@ export function JourneyExplorer({
       el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" })
       el.classList.add("j-flash")
       window.setTimeout(() => el.classList.remove("j-flash"), 1400)
+      // Move focus too, not only the scroll position. A keyboard user who selects a
+      // date would otherwise be scrolled somewhere while their focus stayed behind in
+      // the calendar, and their next Tab would jump back up the page.
+      el.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true })
     }
     onFocusHandled?.()
   }, [focusSlug, onFocusHandled])

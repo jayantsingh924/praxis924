@@ -232,6 +232,11 @@ test.describe("Journey — editorial laws (ADR 0031 Am.2)", () => {
     for (const vp of [{ width: 1440, height: 900 }, { width: 375, height: 667 }]) {
       await page.setViewportSize(vp)
       await openJourney(page)
+      // WebKit keeps settling after the chapter appears; evaluating into a page that is
+      // still navigating throws "Execution context was destroyed", which looks like a
+      // geometry failure and is not one. Let it come to rest first.
+      await page.waitForLoadState("networkidle")
+      await page.locator("[data-explorer-path]").first().waitFor({ timeout: 25000 })
 
       const geo = await page.evaluate(() => {
         const centre = (e: Element) => { const r = e.getBoundingClientRect(); return (r.left + r.right) / 2 }
