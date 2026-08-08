@@ -87,6 +87,25 @@ with more stops changes how the same width reads.
 
 ---
 
+## After v2 (owner review, 2026-08-08) — CLOSED, do not re-open
+
+v2 approved and merged. Four observations remain, **all explicitly non-blocking**, and the
+owner's instruction is the important half:
+
+> *"Ab is page ko dobara mat kholo jab tak real learner feedback na aaye, ya koi production
+> bug na aaye."* And if someone says "hero 8px left kar dete hain" three days from now:
+> **"Backlog. Not this sprint."**
+
+| # | Observation | Note |
+|---|---|---|
+| J-B5 | **Hero still not anchored to the node.** Wanted `●────── LLM & Prompt Foundations`, one object; today it still reads as node-then-hero. The largest remaining item. |
+| J-B6 | **Past sits too close to the chapter.** Compress the past further, give the chapter more importance — hierarchy between them is weak. |
+| J-B7 | **Spine is thin, dot alignment wants polish.** Straight is right; weight and alignment are not. *Not a blocker.* |
+| J-B8 | **Hero width** — 820px, look at 900px. *Not a production blocker.* Same item as J-B4, now measured against the shorter page. |
+
+Approved in v2 and not to be touched: current chapter immediately visible, past showing
+only finished work, two future nodes, counts replaced by identity lines.
+
 ## Where the Journey actually sits
 
 ```
@@ -98,6 +117,20 @@ Lucy Presence      the thing the learner remembers
       ▼
 Journey            a display surface
 ```
+
+And inside the surface itself, v2 added the layer whose absence caused the regression:
+
+```
+before            after
+Backend           Backend
+   ↓                 ↓
+  UI              Editorial      ← src/lib/journey-editorial.ts
+                     ↓
+                    UI
+```
+
+*"Isi wajah se roadmap ban gayi thi"* — with no editorial layer, the backend growing IS
+the UI growing, and nobody chooses it.
 
 The Journey is **not** intelligence. Reading it as intelligence is what turned a display
 surface into a multi-week epic.
