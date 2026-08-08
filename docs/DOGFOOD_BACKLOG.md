@@ -95,6 +95,18 @@ solution. The solution is decided when the item is picked up.
   *Explicitly deferred by the owner:* "**Lekin abhi nahi.**" Depends on [[D2]] landing
   first — the rail has to be a companion rail before actions can live in it.
 
+- [ ] **D32 — Content issue reports are invisible unless you already know which lesson to open.**
+  *Found by:* admin-console review, 2026-08-08 (code-verified, not observed in use).
+  *Observation:* learner-filed issue reports persist correctly and have a working admin panel,
+  but the only read route is lesson-scoped — `GET /admin/content/{content_id}/issue-reports`.
+  There is no global list, so a report is reachable only by navigating to the lesson that
+  already has it. An admin has no way to answer "what did learners flag today?"
+  *This is the same defect class as [[D20]]:* real, persisted, learner-visible data with no
+  admin surface that shows it. D20 needed one view, not a feature — this is the same size.
+  *Constraint:* a plain list with individual evidence — **`Issue Reports — 7 open`**. No
+  aggregation, no confidence scoring, no "Content Intelligence" layer (see [[C1]]'s exclusions).
+  *NOT scheduled.* Recorded only; the ruled order runs first.
+
 - [ ] **D33 — `learner-demo.spec.ts` never reaches the lesson; it dies on the Lessons library.**
   *Found by:* the [[D22]] verification run, 2026-08-08 (by tooling, not by dogfooding).
   *Observation:* the spec times out at step 3 waiting for **Finish reading**, with the page still
@@ -226,6 +238,86 @@ context preservation · [[D10]] return navigation ✅ **shipped** (`b54f8b7` + `
 
 *Note: D20/D21 moved from Sprint 4 into WS1 by this ordering. Both are already fully built —
 see their evidence notes; D21 is likely zero work.*
+
+---
+
+## 📋 CANDIDATE WORKSTREAMS — recorded, NOT scheduled
+
+A candidate is an idea that survived review but has **not** entered the ruled order. Recording
+it here is the opposite of starting it. Nothing in this section is licensed for code.
+
+*(Restored 2026-08-08 at the owner's instruction after an external edit removed it —
+`project-plan.md` §5.16 and §6 point here, so its absence left the docs internally
+inconsistent. Content is unchanged; nothing has been rescheduled.)*
+
+> **Why this section exists (owner, 2026-08-08):** *"The fact that we now see a compelling
+> Admin Mentor OS surface doesn't mean it is the next thing to build. It means we've discovered
+> a good candidate for the next planning boundary."* An admin-console review proposed opening a
+> fourth workstream ahead of the ruled WS2/WS3. The owner declined it as silent scope expansion
+> and ruled: **record the shape, continue WS2 → WS3.**
+
+### C1 — Mentor OS Admin Observability *(candidate · post-WS3 · needs R10 first)*
+
+**Goal:** an auditable admin view of Mentor OS **decisions**, without exposing learner-private
+conversation content.
+
+**First surface is a decision/evidence inspector, NOT a KPI dashboard.** The shape that makes
+[ADR 0026](decisions/0026-engine-decides-evidence-proves-lucy-speaks.md) visible and testable:
+
+```
+Evidence  →  Engine decision  →  Lucy output
+```
+
+not `AI → mysterious recommendation`. Concretely: the signal, the diagnosis, the evidence list
+that produced it, the named engine decision, the assertion it licenses (or refuses), and what
+Lucy actually said as a result.
+
+**Explicitly EXCLUDED from the first surface** — each of these was proposed and declined:
+| Excluded | Why |
+|---|---|
+| aggregation / "8 learners reported this" | correct at 800 learners, invented confidence at current volume |
+| confidence scoring on signals | same — a badge computed from n=1 is a fabricated number |
+| admin nav restructure ("Learning Operations Console") | A2 IA change; surfaces earn a nav slot, they don't get one first |
+| generic KPI/overview dashboard | decoration relative to the evidence trail |
+| arbitrary access to learner conversation | see R10 |
+
+**Prerequisite: R10 must be ruled before ANY code.** Not a missing-backend blocker — a
+data-governance blocker.
+
+### R10 — PENDING OWNER RULING · what learner-derived data may Admin Mentor OS consume?
+
+**Status: UNRULED. C1 cannot start until this is answered.** Recorded now so the question
+outlives the conversation that raised it.
+
+`recent_mistakes`, diagnoses, mastery state and learner events are **not** equivalent to public
+content. The ruling must answer, explicitly:
+
+1. Which Mentor OS data is admin-visible?
+2. What stays learner-private?
+3. May an admin see **raw learner text** (answers, chat, notes)?
+4. May an admin see **derived signals** (mastery, diagnosis, readiness)?
+5. May an admin see the **evidence** behind a decision?
+6. What is retained, and for how long?
+7. Does the surface respect Lucy's export/delete boundary?
+
+**Why (7) is load-bearing:** Lucy deliberately has **no LangGraph checkpointer** so learner
+conversation content cannot live outside `export_lucy_data` / `delete_lucy_data`. An admin
+screen reading `recent_mistakes` becomes a **new consumer of learner data** and would re-open
+exactly the GDPR hole that decision closed. See `services/lucy_graph.py` and CLAUDE.md.
+
+### Verified state behind C1 (2026-08-08) — do not re-derive this
+
+The same review filed Discussions and feedback-persistence as missing. Both claims were false.
+Reading the code first is what kept this from becoming a rebuild:
+
+| Claimed missing | Actual |
+|---|---|
+| Discussions "UI hai, functionality nahi" | ✅ complete — `DiscussionComment` + `DiscussionReport`, learner UI, and **both** admin tabs (queue + inbox). Inbox shipped as [[D20]] in `b0cf59c`, verified on prod. **0 work.** |
+| lesson feedback not persisted | ✅ persisted — `ContentIssueReport` with reason / note / section anchor / `open→resolved→dismissed`, admin endpoints + `IssueReportsPanel`. Gap is surfacing only → [[D32]] |
+| Suggest Edit incomplete | ✅ complete — [[D21]], verified end-to-end |
+| Mentor OS has no admin visibility | ✅ **true.** `api/v1/mentor.py` has zero admin routes; every endpoint is learner-scoped. This is the one real gap, and it is C1. |
+| 👍/👎 lesson quality rating | ❌ genuinely absent. Likes/bookmarks are **saves, not quality signals.** A separate product decision — do not assume it exists, do not add it as a side effect of C1. |
+| cross-channel inbox (issue reports + contributions + comments) | ❌ absent — three channels, three inboxes. Candidate only; not part of C1's first surface. |
 
 ## OWNER RULINGS — round 2 (2026-08-07, after the dashboard pass)
 
