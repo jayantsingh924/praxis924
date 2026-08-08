@@ -550,7 +550,20 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   lesson · from=practice → "Return to practice" · no origin → "Open this lesson" and ZERO false
   "Return to" links · 375px → link fully visible, no overflow · 0 page errors.
 
-- [ ] **D11 — Lucy does not continue from the lesson the learner is in.**
+- [ ] **D11 — Lucy does not continue from the lesson the learner is in.** — ⚠️ **UNVERIFIED**
+  **Implemented `2c1e9b7` · HELD, NOT SHIPPED · neither proven nor disproven (owner, 2026-08-08).**
+  Three test attempts, three INVALID environments — every conclusion drawn from them was
+  withdrawn:
+  | # | Environment | Why the result was worthless |
+  |---|---|---|
+  | 1–2 | `localhost:3000` | another worktree's `next dev` owned the port; stale build |
+  | 3 | `127.0.0.1:3100` (isolated container) | **CORS** — backend allows only `:3000`, so every XHR failed and the UI correctly rendered its fallback |
+  Two false root causes came out of this ("wrong execution path", then "lesson-entry flow never
+  creates a session"). Both were artefacts of the harness. **Do not re-open or patch D11 on the
+  strength of either.**
+  *Valid test requires:* the normal Docker stack on **:3000** (currently held by another
+  session) → runtime sanity check (serving process + CORS from that origin) → then the four
+  scenarios. See the RUNTIME SANITY CHECK entry in CLAUDE.md.
   *Observation:* she already knows the lesson; opening chat should continue it, not ask
   generic questions.
   **EVIDENCE (2026-08-07) — the grounding WORKS; the STARTERS are generic.**

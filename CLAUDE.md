@@ -463,6 +463,25 @@ they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot
   `TypeError` (this caused a `/activity/heartbeat` 500). The broader schema-standardization
   (enums→strings, JSON→JSONB, naming) is tracked in `openspec/changes/standardize-db-schema` +
   `docs/backlog.md`.
+- **🚦 RUNTIME SANITY CHECK — mandatory BEFORE diagnosing any UI behaviour** (owner rule,
+  2026-08-08, after a day where TWO root-cause reports turned out to be artefacts of the test
+  environment rather than defects). Until these two pass, **UI behaviour is not evidence**:
+  1. **Serving process** — is the browser hitting the build you think it is? Several worktrees
+     run their own `next dev` on this machine, and a native server bound to `0.0.0.0:3000`
+     BEATS Docker's `127.0.0.1:3000` publish. Check the port's owner (`netstat -ano | grep
+     :3000` → `Get-CimInstance Win32_Process` to see WHICH worktree it came from) and fetch a
+     served chunk to confirm it contains your change. A container that holds the right file
+     proves nothing if something else answers the port.
+  2. **API reachability FROM THAT ORIGIN** — `BACKEND_CORS_ORIGINS` allows only
+     `localhost:3000` / `127.0.0.1:3000`. A frontend on any other port gets every XHR blocked
+     by CORS, which looks exactly like "the feature does nothing": requests fail, `.then`
+     never runs, state stays null, and the UI renders its honest fallback. Verify with
+     `curl -H "Origin: http://127.0.0.1:<port>" -I http://127.0.0.1:8000/api/v1/...` before
+     concluding anything.
+  **Never terminate a process without checking which worktree owns it** — killing another
+  session's dev server and running `git checkout --` on a file that turned out to be theirs
+  both happened on 2026-08-08. In a shared checkout, run `git status` over the WHOLE tree and
+  confirm a modified file is yours before any destructive git command.
 - **⚠️ `docker compose up -d --build <svc>` can report success and still run the OLD code.**
   Seen twice on 2026-08-07, on both services. The command printed `Container ... Started` and
   the container was `healthy`, but the image had not been rebuilt — the API kept returning
