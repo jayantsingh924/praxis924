@@ -276,6 +276,19 @@ class MentorDelivery:
         if milestones:
             notes.append(ContinuityNote("milestone", "You just reached a mastery milestone — nice work."))
 
+        # SALIENCE ORDER, decided here and once.
+        #
+        # Consumers take notes[0] — the launcher, the host, the compact card all do — so
+        # "which thread matters most right now" is an authority decision, not something
+        # each surface re-derives with its own sort. That is the rival-deriver defect in
+        # its quietest form: three surfaces agreeing today and drifting apart later.
+        #
+        # Coming back outranks everything: it is the truest thing about this moment, and
+        # greeting a returning learner with "yesterday's plan had 3 items" is both stale
+        # and faintly absurd after three weeks away. A fresh milestone comes next — it is
+        # earned and time-sensitive. Yesterday's plan is the quiet default.
+        rank = {"return_after_gap": 0, "milestone": 1, "plan_followup": 2}
+        notes.sort(key=lambda n: rank.get(n.kind, 99))
         return notes
 
     def _return_after_gap(self, db: Session, user_id: UUID, now: datetime) -> "ContinuityNote | None":

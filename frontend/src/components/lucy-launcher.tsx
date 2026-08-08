@@ -143,7 +143,16 @@ export function LucyLauncher() {
           // beside the corner body — without it the bubble rendered flush against x=0 at
           // 375px, with no margin at all. Now the column is at the true corner, so the space
           // available really is `100vw - 2.5rem` again.
-          className="pointer-events-auto max-w-[min(17rem,calc(100vw-2.5rem))] rounded-2xl rounded-br-md border border-primary/25 bg-[#18221d] px-3.5 py-2.5 text-sm text-on-surface shadow-lg"
+          // POINTER-TRANSPARENT, deliberately. This is a `role="status"` announcement
+          // with nothing clickable inside it, and it is `fixed` in the corner — so for the
+          // six seconds it is up it was swallowing clicks meant for whatever the page has
+          // under that corner. On the Journey that is the calendar rail; on any surface it
+          // is whatever happens to sit bottom-right. An ambient greeting must never be able
+          // to take an interaction the learner aimed at the product.
+          //
+          // Only the launcher button below keeps pointer events: it is the one thing here
+          // a learner can actually mean to press.
+          className="pointer-events-none max-w-[min(17rem,calc(100vw-2.5rem))] rounded-2xl rounded-br-md border border-primary/25 bg-[#18221d] px-3.5 py-2.5 text-sm text-on-surface shadow-lg"
         >
           {/* The clamp lives on an INNER element, and that element must NOT be given a
               `display` of its own — two traps here, both found by probing computed style
