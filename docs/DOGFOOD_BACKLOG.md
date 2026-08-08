@@ -122,6 +122,39 @@ become their home. In one line each:
 **Check A2's table before building any new feature.** Lesson-flow rules R8/R9 live in the same
 document.
 
+## 🔒 WS1 (Lesson Experience) — ACCEPTED · DEPLOYED · VERIFIED · FROZEN
+
+**Deployed `b0cf59c`, 2026-08-08.** CI green (backend · frontend · images), Deploy success.
+
+**Freeze rule:** further changes require a **verified bug, an accessibility issue, a
+regression, or an explicit product-direction change.** No more polish loops.
+
+### What shipped
+| Item | |
+|---|---|
+| R8 | already implemented; presentation fixed ("I've Finished Reading" + handoff line) |
+| R9 / D18 | `take_checkpoint` act; checkpoint mandatory to ATTEMPT, never to pass |
+| D4 | lesson header void closed; chapter rail realigned |
+| D15 | Lucy card density reduced, semantic role preserved ([[A4]]) |
+| D31 | answered Quick Checks no longer repeated in Practice |
+| D20 | admin discussion INBOX beside the moderation queue |
+| D19 · D21 | closed by verification — already built |
+| D16 | reclassified → Curriculum Generator arc |
+
+### Production verification (2026-08-08)
+✅ site 200 · robots `Allow: /` · API 200
+✅ R8 handoff copy present in the served bundle
+✅ D20 `/admin/discussions/recent` live and guarded (401 unauthenticated)
+✅ D4 header renders as one descent (toolbar → badges → title), confirmed visually
+✅ D1 rail **1px** off the title, 272px wide — identical to local
+✅ no raw ```` ```visual: ```` fence leaked · 0 page errors · no mobile overflow at 390px
+
+**Verified on LOCAL only, not production — auth-gated, and no account was created on prod:**
+R9 checkpoint routing, D15 card, D31 practice filter, the dashboard pass. All were measured
+against the identical build locally; the production check confirms that build is what shipped.
+
+---
+
 ## 🔒 DASHBOARD — ACCEPTED · DEPLOYED · FROZEN (owner sign-off, 2026-08-07)
 
 **Status: ACCEPTED · Production: DEPLOYED (`4fe41ce`) · Verification: SUFFICIENT · Freeze: APPROVED.**
