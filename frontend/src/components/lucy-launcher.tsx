@@ -135,6 +135,7 @@ export function LucyLauncher() {
       {greeting && (
         <div
           role="status"
+          data-lucy-nudge
           // Capped by the presence map's row, not by a number chosen here — `maxLines` is a
           // HARD CAP on what Lucy may say in a state, and greeting_seed is model-adjacent
           // copy that can run long.
@@ -185,7 +186,7 @@ export function LucyLauncher() {
             tall portrait above it, and per make-lucy-face.mjs the eleven expressions do not
             share a framing, so per-expression face crops need eleven measured boxes. The
             mentor state therefore reaches the learner through the GREETING, not the art. */}
-        <LucyFace size="lg" />
+        <LucyFace size="lg" decorative />
         {/* Ambient "Lucy has something for you today" — a quiet ring dot, not a badge.
             12px, down from 14px: on a 48px disc the larger dot read as a notification
             badge, which is the one thing this signal must never look like. */}
