@@ -1,0 +1,207 @@
+// Praxis924 — The Journey Explorer (fold 2, ADR 0031 Am.3/Am.4). © 2026 Jayant Singh. All Rights Reserved.
+"use client"
+
+/**
+ * Fold 2: the whole road, start to end.
+ *
+ * Fold 1 answers "where am I becoming better?" in six stops. This answers everything a
+ * learner actually means when they open a page called Your Journey — what I finished,
+ * what is next, how much is left, can I jump anywhere, what does a milestone prove.
+ * ADR 0031 Am.3: a responsibility split is not automatically a workflow split.
+ *
+ * Rules it is bound by:
+ * - EXHAUSTIVE by design. The story's caps (CL-4) govern fold 1 ONLY (Am.3 R4).
+ * - Progress bars are NAVIGATION METADATA here, never motivation (Am.3 R3), so
+ *   single-home IA survives: no percentage ever appears in the hero.
+ * - A milestone is the owner-authored identity line — the capability the path proves.
+ *   No line ⇒ no milestone. Never an invented label like "Foundation Complete".
+ * - Motion is subtle and purposeful: it shows structure changing, it never decorates.
+ *   All of it is off under `prefers-reduced-motion`.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import Link from "next/link"
+import { ChevronRight, Check, Lock } from "lucide-react"
+import { PathNode, LessonNode } from "../lib/journey-explorer-model"
+
+function LessonRow({ lesson, dim }: { lesson: LessonNode; dim: boolean }) {
+  const body = (
+    <>
+      <span className={`w-4 shrink-0 text-[11px] ${lesson.completed ? "text-primary" : "text-on-surface-variant/40"}`}>
+        {lesson.completed ? "✓" : "○"}
+      </span>
+      <span className={`flex-1 ${lesson.completed ? "text-on-surface-variant/70" : "text-on-surface/90"}`}>
+        {lesson.title}
+      </span>
+      {lesson.tag && (
+        <span className="hidden sm:inline text-[10px] uppercase tracking-wider text-on-surface-variant/40 shrink-0">
+          {lesson.tag}
+        </span>
+      )}
+    </>
+  )
+  const cls = "flex items-baseline gap-3 py-[7px] text-[14px] leading-snug transition-colors"
+  // A locked path's lessons stay readable but are not links — seeing what is ahead is
+  // the point of an explorer; pretending it is openable would be a lie.
+  if (!lesson.lessonId || dim) return <div className={`${cls} opacity-60`}>{body}</div>
+  return (
+    <Link href={`/learn/lessons/${lesson.lessonId}`} className={`${cls} hover:text-primary group/lesson`}>
+      {body}
+    </Link>
+  )
+}
+
+function PathRow({ node, expanded, onToggle }: { node: PathNode; expanded: boolean; onToggle: () => void }) {
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [h, setH] = useState(0)
+  // Height is measured so the expand transition animates to the real content height —
+  // `auto` cannot be transitioned, and a fixed max-height either clips a long path or
+  // makes a short one feel slow.
+  useEffect(() => {
+    if (bodyRef.current) setH(bodyRef.current.scrollHeight)
+  }, [expanded, node.lessons.length])
+
+  const pct = node.total ? Math.round((node.done / node.total) * 100) : 0
+  const isCurrent = node.state === "current"
+  const isDone = node.state === "completed"
+  const isLocked = node.state === "locked"
+
+  return (
+    <div id={`path-${node.slug}`} data-explorer-path={node.slug} data-state={node.state} className="scroll-mt-24">
+      <button
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className={`w-full text-left flex items-start gap-3 py-3.5 group transition-colors
+                    ${isLocked ? "opacity-70 hover:opacity-100" : ""}`}
+      >
+        <span
+          className={`mt-[3px] w-[18px] h-[18px] shrink-0 rounded-full flex items-center justify-center transition-all
+                      ${isDone ? "bg-[#0a6b4d] text-[#0e1210]"
+                        : isCurrent ? "bg-primary text-[#0e1210] j-pulse"
+                        : "border border-on-surface-variant/35 text-on-surface-variant/50"}`}
+        >
+          {isDone ? <Check size={11} strokeWidth={3} /> : isLocked ? <Lock size={9} /> : null}
+        </span>
+
+        <span className="flex-1 min-w-0">
+          <span className="flex items-baseline gap-2 flex-wrap">
+            <span className={`font-serif text-[17px] leading-tight ${isCurrent ? "text-on-surface" : "text-on-surface/85"}`}>
+              {node.name}
+            </span>
+            {isCurrent && (
+              <span className="text-[10px] uppercase tracking-[0.16em] text-primary/90">you are here</span>
+            )}
+          </span>
+
+          {/* Navigation metadata: where this path stands, so the learner can choose. */}
+          <span className="flex items-center gap-2.5 mt-2">
+            <span className="h-[3px] flex-1 max-w-[190px] rounded-full bg-[#232c27] overflow-hidden">
+              <span
+                className={`block h-full rounded-full transition-[width] duration-700 ease-out
+                            ${isDone ? "bg-[#0a6b4d]" : "bg-primary/80"}`}
+                style={{ width: `${pct}%` }}
+              />
+            </span>
+            <span className="text-[11px] tabular-nums text-on-surface-variant/50 shrink-0">
+              {node.done}/{node.total}
+            </span>
+          </span>
+
+          {/* The milestone this path proves — owner-authored, or silence. */}
+          {node.milestone && isDone && (
+            <span className="flex items-baseline gap-2 mt-2 text-[12.5px] text-primary/75">
+              <span aria-hidden>★</span>
+              <span className="font-serif italic">{node.milestone}</span>
+            </span>
+          )}
+          {!isDone && node.identityFuture && (
+            <span className="block mt-1.5 font-serif text-[13px] text-on-surface-variant/55">{node.identityFuture}</span>
+          )}
+        </span>
+
+        <ChevronRight
+          size={15}
+          className={`mt-1.5 shrink-0 text-on-surface-variant/45 transition-transform duration-300
+                      ${expanded ? "rotate-90" : ""} group-hover:text-on-surface-variant/80`}
+        />
+      </button>
+
+      <div
+        className="overflow-hidden transition-[height,opacity] duration-300 ease-out"
+        style={{ height: expanded ? h : 0, opacity: expanded ? 1 : 0 }}
+      >
+        <div ref={bodyRef} className="pl-[30px] pb-3 border-l border-[#232c27] ml-[8px]">
+          {node.lessons.length === 0 ? (
+            <p className="text-[13px] text-on-surface-variant/45 py-2">No lessons published here yet.</p>
+          ) : (
+            node.lessons.map((l) => <LessonRow key={l.id} lesson={l} dim={isLocked} />)
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function JourneyExplorer({
+  nodes,
+  focusSlug,
+  onFocusHandled,
+}: {
+  nodes: PathNode[]
+  /** A slug the calendar asked us to reveal — expand it and scroll it into view. */
+  focusSlug?: string | null
+  onFocusHandled?: () => void
+}) {
+  // The current path opens by default. Everything else stays shut: an explorer that
+  // dumps every lesson on arrival is the syllabus wall this page already escaped once.
+  const currentSlug = useMemo(() => nodes.find((n) => n.state === "current")?.slug, [nodes])
+  const [open, setOpen] = useState<Set<string>>(() => new Set(currentSlug ? [currentSlug] : []))
+  useEffect(() => {
+    if (currentSlug) setOpen((s) => (s.size ? s : new Set([currentSlug])))
+  }, [currentSlug])
+
+  const toggle = useCallback((slug: string) => {
+    setOpen((s) => {
+      const next = new Set(s)
+      if (next.has(slug)) next.delete(slug)
+      else next.add(slug)
+      return next
+    })
+  }, [])
+
+  // Calendar → explorer navigation (Am.3 R2: the calendar is navigation, not decoration).
+  useEffect(() => {
+    if (!focusSlug) return
+    setOpen((s) => new Set(s).add(focusSlug))
+    const el = document.getElementById(`path-${focusSlug}`)
+    if (el) {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" })
+      el.classList.add("j-flash")
+      window.setTimeout(() => el.classList.remove("j-flash"), 1400)
+    }
+    onFocusHandled?.()
+  }, [focusSlug, onFocusHandled])
+
+  return (
+    <section aria-label="The whole journey" className="divide-y divide-[#1c231f]">
+      {nodes.map((n) => (
+        <PathRow key={n.slug} node={n} expanded={open.has(n.slug)} onToggle={() => toggle(n.slug)} />
+      ))}
+      <style>{`
+        .j-pulse { animation: j-pulse 3.6s ease-in-out infinite; }
+        @keyframes j-pulse {
+          0%,100% { box-shadow: 0 0 0 0 rgba(16,224,160,.30); }
+          50%     { box-shadow: 0 0 0 6px rgba(16,224,160,0); }
+        }
+        .j-flash { animation: j-flash 1.4s ease-out; }
+        @keyframes j-flash {
+          0%   { background: rgba(16,224,160,.10); }
+          100% { background: transparent; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .j-pulse, .j-flash { animation: none; }
+        }
+      `}</style>
+    </section>
+  )
+}

@@ -54,6 +54,13 @@ def get_journey_schedule(
         "horizon_days": s.horizon_days,
         "confidence": s.confidence,
         "study_weekdays": s.study_weekdays,
+        # Observed pace for "how long remains". Only meaningful when confident — the
+        # Journey stays SILENT about time otherwise rather than inventing an estimate
+        # (Article V; JS-9 explanation strength matches evidence strength).
+        "pace": {
+            "lessons_per_active_week": s.lessons_per_active_week,
+            "typical_lesson_minutes": s.typical_lesson_minutes,
+        },
         "days": [
             {
                 "date": d.date,

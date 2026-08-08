@@ -6,9 +6,13 @@
  * Journey page, below the roadmap, collapsed by default). One question per section:
  * "mera rhythm kya hai?" — what happened, when, and what falls due.
  *
- * Rules this component is bound by (owner rulings 2026-08-06):
- * - EVIDENCE VIEWER, never an action surface: selecting a day shows facts; there are
- *   no links, no CTAs, nothing that duplicates what Today's Mission owns.
+ * ⚠️ RULING REVERSED 2026-08-08 (ADR 0031 Am.3 R2). This was an EVIDENCE VIEWER — a day
+ * showed facts and nothing more. It is now **navigation**: *"calendar time navigation
+ * hai, progress performance hai."* Selecting a day still shows only facts, but it also
+ * asks the Journey Explorer to reveal the path that day belongs to. It still owns no
+ * CTA of its own, so the page keeps its single call to action.
+ *
+ * Rules this component is bound by (owner rulings 2026-08-06, R2 excepted):
  * - Three canonical markers ONLY: ● completed · ▲ review due · ★ milestone.
  *   No XP, streaks, badges, decorations — and NO pressure copy: the calendar states
  *   facts, it never scolds a gap (Lucy laws).
@@ -43,7 +47,7 @@ function todayISO(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-export function LearningCalendar() {
+export function LearningCalendar({ onDaySelected }: { onDaySelected?: (day: CalendarDay) => void } = {}) {
   const [open, setOpen] = useState(false)
   const [month, setMonth] = useState(currentMonth)
   const [data, setData] = useState<CalendarData | null>(null)
@@ -125,7 +129,13 @@ export function LearningCalendar() {
                   return (
                     <button
                       key={iso}
-                      onClick={() => setSelected(day && !isSelected ? day : null)}
+                      onClick={() => {
+                        const next = day && !isSelected ? day : null
+                        setSelected(next)
+                        // Navigation (R2): the page maps this day's work to a path and
+                        // reveals it. The calendar itself still links to nothing.
+                        if (next) onDaySelected?.(next)
+                      }}
                       disabled={!day}
                       className={`min-h-[40px] rounded-lg flex flex-col items-center justify-center gap-0.5 text-xs transition-colors ${
                         isSelected ? "bg-primary/15 border border-primary/40"

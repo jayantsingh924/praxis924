@@ -168,10 +168,10 @@ export function dashboardPrimaryHref(act: JourneyAct, lessonId: string | null | 
     case "onboarding":
       return "/onboarding"
     case "roadmap":
-      return "/roadmap"
+      return "/journey"
     case "practice":
-      return lessonId ? `/practice/${lessonId}` : "/roadmap"
+      return lessonId ? `/practice/${lessonId}` : "/journey"
     case "lesson":
-      return lessonId ? `/learn/lessons/${lessonId}` : "/roadmap"
+      return lessonId ? `/learn/lessons/${lessonId}` : "/journey"
   }
 }

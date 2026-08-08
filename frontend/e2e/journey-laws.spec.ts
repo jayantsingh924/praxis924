@@ -140,8 +140,11 @@ async function openJourney(page: Page): Promise<void> {
   const meRes = await api("/users/me")
   if (!meRes.ok) throw new Error(`GET /users/me failed: ${meRes.status}`)
   const profile = await meRes.json()
-  await page.goto("/login", { waitUntil: "domcontentloaded" })
-  await page.evaluate(
+  // Seed auth BEFORE any document runs, not by visiting /login and evaluating after.
+  // The login page redirects once it sees a session, and that navigation raced the
+  // evaluate ("Execution context was destroyed") — a harness flake that looks exactly
+  // like a product failure in CI.
+  await page.addInitScript(
     ({ token, refresh, user }) => {
       localStorage.setItem("token", token)
       localStorage.setItem("refreshToken", refresh)
@@ -150,7 +153,7 @@ async function openJourney(page: Page): Promise<void> {
     { token: accessToken, refresh: refreshToken, user: profile },
   )
   await expect(async () => {
-    await page.goto("/roadmap", { waitUntil: "domcontentloaded", timeout: 45_000 })
+    await page.goto("/journey", { waitUntil: "domcontentloaded", timeout: 45_000 })
   }).toPass({ timeout: 60_000 })
   await expect(page.locator("[data-journey-chapter]")).toBeVisible({ timeout: 20_000 })
 }
@@ -207,13 +210,21 @@ test.describe("Journey — editorial laws (ADR 0031 Am.2)", () => {
 
   test("CL-3: no Library counts leak into the narrative", async ({ page }) => {
     await openJourney(page)
-    const body = (await page.locator("main, body").first().innerText()).trim()
+    // SCOPE: FOLD 1 ONLY (ADR 0031 Am.3 R4). The explorer below legitimately shows
+    // per-path counts and bars — there they are NAVIGATION METADATA, which is how a
+    // learner chooses where to go next. In the story they were LMS language, and the
+    // identity lines exist to replace them. Asserting this across the whole page would
+    // forbid the explorer's own reason to exist; scoping it to the story keeps the law
+    // exactly as strict as written, against the surface it was written for.
+    const story = [
+      await page.locator("[data-journey-chapter]").innerText(),
+      ...(await page.locator('[data-journey-stop="past"]').allInnerTexts()),
+      ...(await page.locator('[data-journey-stop="future"]').allInnerTexts()),
+    ].join("\n")
 
-    // "0 of 6" / "3 / 9" are progress statistics. They have a single home
-    // (Dashboard + Progress, single-home IA rule A2) and it is not this page.
-    expect(body, 'the Journey must not render "N of M" counts — identity replaced them')
+    expect(story, 'the story must not render "N of M" counts — identity replaced them')
       .not.toMatch(/\b\d+\s+of\s+\d+\b/)
-    expect(body, 'the Journey must not render "N / M" counts either')
+    expect(story, 'the story must not render "N / M" counts either')
       .not.toMatch(/\b\d+\s*\/\s*\d+\b/)
   })
 

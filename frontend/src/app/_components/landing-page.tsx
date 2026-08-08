@@ -66,7 +66,7 @@ const PLATFORM_FEATURES = [
     title: "A personal roadmap",
     body: "Stop guessing what to learn next. Follow an ordered path built for the level you're targeting — and let it adapt as you go.",
     cta: "See roadmaps",
-    href: "/roadmap",
+    href: "/journey",
   },
   {
     icon: <Smartphone className="w-6 h-6 text-secondary" />,
