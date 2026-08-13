@@ -18,7 +18,9 @@ export function BlogPreview() {
   const latest = BLOG_POSTS.slice(0, 6)
 
   return (
-    <section id="blog" className="py-16 sm:py-24 bg-surface-container-low/20 fade-in-up">
+    // No section background — see the note on the curriculum section in
+    // landing-page.tsx. One continuous page surface, no alternating bands.
+    <section id="blog" className="py-16 sm:py-24 fade-in-up">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
         <div className="text-center mb-12 sm:mb-16">
           <p className="inline-flex items-center gap-3 font-['JetBrains_Mono'] text-[10px] uppercase tracking-[0.3em] text-primary mb-4">

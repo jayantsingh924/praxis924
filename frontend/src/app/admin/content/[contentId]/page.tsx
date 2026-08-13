@@ -14,6 +14,8 @@ import { SectionCard } from "./_components/SectionCard"
 import { ExercisesSection } from "./_components/ExercisesSection"
 import { ChallengesSection } from "./_components/ChallengesSection"
 import { CitationsPanel } from "./_components/CitationsPanel"
+import { GroundingPanel } from "./_components/GroundingPanel"
+import { ResearchAction } from "./_components/ResearchAction"
 import { IssueReportsPanel } from "./_components/IssueReportsPanel"
 import { RunHistory } from "./_components/RunHistory"
 import { LessonHealth } from "./_components/LessonHealth"
@@ -31,7 +33,7 @@ export default function AdminLessonDetailPage() {
   const contentId = params.contentId as string
 
   const lessonState = useLesson(contentId)
-  const { lesson, runs, reviewRuns, loading, error, busy } = lessonState
+  const { lesson, runs, reviewRuns, provenance, research, researchError, loading, error, busy } = lessonState
   const [showSource, setShowSource] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [additionalOpen, setAdditionalOpen] = useState(false)
@@ -74,8 +76,9 @@ export default function AdminLessonDetailPage() {
     <div>
       <LessonHeader
         lesson={lesson}
+        groundingMode={provenance?.mode}
         busy={busy}
-        onGenerate={lessonState.generate}
+        onGenerate={() => lessonState.generate(false)}
         onFillGaps={handleFillGaps}
         onPublish={lessonState.publish}
         onDelete={handleDelete}
@@ -84,6 +87,20 @@ export default function AdminLessonDetailPage() {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_200px] lg:gap-8 mt-6">
         <div className="space-y-6 min-w-0">
+          {/* Grounding provenance — first thing in the column, because "was a research pack
+              used?" was previously unanswerable from this page without reading the prose. */}
+          <GroundingPanel prov={provenance} />
+          {/* The research ACTION, distinct from the grounding panel above it: the panel says how
+              this lesson was made, this says what can be done next. Never a dead end — when no
+              pack exists it links to that Learning Path's research setup. */}
+          <ResearchAction
+            research={research}
+            researchError={researchError}
+            alreadyGrounded={provenance?.mode === "research"}
+            frameworkId={lesson.framework_id}
+            busy={busy}
+            onResearchGenerate={() => lessonState.generate(true)}
+          />
           {generating && (
             <div className="rounded-lg bg-sky-500/10 border border-sky-500/20 p-3 text-sm text-sky-200 flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -100,7 +117,7 @@ export default function AdminLessonDetailPage() {
                   <p className="text-red-300/60 text-xs mt-1.5">Retrying starts a fresh durable run and replaces any partial output.</p>
                 </div>
                 <button
-                  onClick={lessonState.generate}
+                  onClick={() => lessonState.generate(false)}
                   disabled={busy !== null}
                   className="shrink-0 inline-flex items-center gap-1.5 px-3 h-8 rounded-lg bg-red-500/20 text-red-200 text-xs font-bold hover:bg-red-500/30 transition-all disabled:opacity-60"
                 >

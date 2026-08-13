@@ -9,8 +9,11 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
+import { AuroraBackdrop } from "../../components/site-chrome"
+import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
 
 function VerifyEmailInner() {
+  useGlassSpotlight()
   const router = useRouter()
   const params = useSearchParams()
   const token = params.get("token")
@@ -45,8 +48,13 @@ function VerifyEmailInner() {
   }, [token, authToken])
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#0f1714] text-[#eaf2ed] items-center justify-center p-6">
-      <div className="max-w-md w-full glass-card rounded-2xl p-stack-lg shadow-2xl text-center py-stack-lg">
+    <div className="relative overflow-hidden flex flex-col min-h-screen bg-[#0f1714] text-[#eaf2ed] items-center justify-center p-6">
+      {/* Shared ambient backdrop. `relative overflow-hidden` on the parent is
+          required — the glows are 130px-blurred circles positioned outside the box
+          and would otherwise widen the document. */}
+      <AuroraBackdrop variant="page" particles={10} />
+
+      <div className="relative z-10 max-w-md w-full glass-card rounded-2xl p-stack-lg shadow-2xl text-center py-stack-lg">
         {status === "pending" && (
           <>
             <Loader2 className="w-12 h-12 text-primary animate-spin mx-auto mb-6" />

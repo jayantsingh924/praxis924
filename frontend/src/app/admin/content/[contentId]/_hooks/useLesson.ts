@@ -12,15 +12,31 @@ import {
   LessonDetail,
   GenerationRun,
   LessonReviewRun,
+  LessonProvenance,
+  FrameworkResearch,
   ReviewRunStatus,
 } from "../../../../../services/admin-service"
 
-export type LessonBusy = null | "generate" | "fill" | "publish" | "delete" | "revise" | "review"
+export type LessonBusy =
+  | null | "generate" | "research" | "fill" | "publish" | "delete" | "revise" | "review"
 
 export function useLesson(contentId: string) {
   const [lesson, setLesson] = useState<LessonDetail | null>(null)
   const [runs, setRuns] = useState<GenerationRun[]>([])
   const [reviewRuns, setReviewRuns] = useState<LessonReviewRun[]>([])
+  // Grounding provenance. Loaded alongside the lesson and re-loaded by the generation poll,
+  // so a regeneration that switches a lesson from seed- to research-grounded updates the
+  // badge without a manual refresh.
+  const [provenance, setProvenance] = useState<LessonProvenance | null>(null)
+  // The FRAMEWORK's research state, so the lesson can offer (or explain the absence of) a
+  // research-grounded action. Fetched here rather than derived from provenance: provenance
+  // says how this lesson WAS made, which is a different question from what is available now.
+  const [research, setResearch] = useState<FrameworkResearch | null>(null)
+  // Distinguished from `research === null` deliberately. A swallowed failure here rendered
+  // NOTHING — the research action silently disappeared, which is the same dead end this whole
+  // surface exists to remove, and it hid a real 500 during verification. "Could not load" is
+  // information; an absent panel is not.
+  const [researchError, setResearchError] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<LessonBusy>(null)
@@ -28,14 +44,29 @@ export function useLesson(contentId: string) {
 
   const load = useCallback(async () => {
     try {
-      const [data, runHistory, reviewHistory] = await Promise.all([
+      const [data, runHistory, reviewHistory, prov] = await Promise.all([
         adminService.getContentFull(contentId),
         adminService.listRuns(contentId).catch(() => [] as GenerationRun[]),
         adminService.listReviewRuns(contentId).catch(() => [] as LessonReviewRun[]),
+        // Non-fatal: provenance is observability. If it fails the panel and badge hide
+        // themselves rather than taking the whole lesson page down with them.
+        adminService.getLessonProvenance(contentId).catch(() => null),
       ])
       setLesson(data)
       setRuns(runHistory)
       setReviewRuns(reviewHistory)
+      setProvenance(prov)
+      // Chained, not parallel: the framework id comes from the lesson. Non-fatal — without it
+      // the research action hides itself rather than taking the page down.
+      if (data?.framework_id) {
+        try {
+          setResearch(await adminService.getFrameworkResearch(data.framework_id))
+          setResearchError(false)
+        } catch {
+          setResearch(null)
+          setResearchError(true)   // still non-fatal for the page, but no longer invisible
+        }
+      }
       setError(null)
       return data
     } catch (err) {
@@ -69,11 +100,20 @@ export function useLesson(contentId: string) {
     }
   }, [lesson?.generation_status, load])
 
-  const generate = useCallback(async () => {
-    setBusy("generate")
+  /**
+   * `useResearch` is passed through as a TRI-STATE and must stay one: `undefined` keeps the
+   * lesson's stored preference, `true` asks for research, `false` asks for standard. Collapsing
+   * it to a boolean here would silently turn research off for every caller that never asked.
+   *
+   * A refused research request (no usable pack) surfaces its reason rather than falling back —
+   * a standard draft that looks like a research draft is worse than an error, because only
+   * provenance would reveal it and nobody would look.
+   */
+  const generate = useCallback(async (useResearch?: boolean) => {
+    setBusy(useResearch ? "research" : "generate")
     setError(null)
     try {
-      await adminService.generateContent(contentId)
+      await adminService.generateContent(contentId, useResearch)
       await load()
     } catch (err) {
       setError(extractError(err, "Could not start generation"))
@@ -290,6 +330,9 @@ export function useLesson(contentId: string) {
     lesson,
     runs,
     reviewRuns,
+    provenance,
+    research,
+    researchError,
     loading,
     error,
     busy,

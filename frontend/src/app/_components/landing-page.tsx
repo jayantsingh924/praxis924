@@ -5,26 +5,35 @@
 // stay a server component: `export const metadata` and the JSON-LD it emits are
 // server-only, and a "use client" page can declare neither.
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useAuthStore } from "../../store/use-auth-store"
-import { BrandLogo } from "../../components/brand-logo"
 import { BlogPreview } from "../../components/blog-preview"
 import { FAQS } from "./landing-faqs"
+// Shared with /about and the Organization JSON-LD — see the note in lib/team.ts.
+import { BUILDERS } from "../../lib/team"
+// Shared public chrome — the header, footer and ambient backdrop this page uses
+// are the SAME components /about, /blog, /contact and the legal pages use. This
+// page used to own bespoke copies of all three; that is what let them drift.
+import { SiteHeader, SiteFooter, AuroraBackdrop } from "../../components/site-chrome"
+// Shared motion layer — dependency-free; see globals.css for the CSS half.
+import { Reveal } from "../../components/motion/reveal"
+import { CutReveal } from "../../components/motion/cut-reveal"
+import { usePointerRatio, useReducedMotion } from "../../components/motion/use-motion"
+import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
+// Landing-specific motion content (not reused elsewhere, so it stays local).
+import { Typewriter } from "./landing/typewriter"
+import { HeroTour } from "./landing/hero-tour"
+import { ProductShowcase } from "./landing/product-showcase"
+import { ToolMarquee } from "./landing/tool-marquee"
 import {
   ArrowRight,
+  Terminal,
   BookOpen,
   PhoneCall,
   Code2,
-  CheckCircle2,
-  Workflow,
-  Mail,
-  Menu,
-  X,
-  MessageSquare,
   ChevronRight,
   Sparkles,
-  UserPlus,
   Route,
   Smartphone,
   BellRing,
@@ -91,38 +100,32 @@ const PLATFORM_FEATURES = [
   },
 ]
 
-const GROW_CARDS = [
-  {
-    icon: <BookOpen className="w-6 h-6 text-primary" />,
-    title: "Contribute a lesson",
-    body: "Know a topic cold? Write it up and submit it for review. Approved lessons join the curriculum, credited to you — help build the thing you wish existed when you were learning.",
-    cta: "Start contributing",
-    href: "/register",
-  },
-  {
-    icon: <UserPlus className="w-6 h-6 text-secondary" />,
-    title: "Bring a friend",
-    body: "This gets better with more people using it, asking questions, and flagging what's missing. If it's helped you, the fastest way to help back is to tell someone who'd use it too.",
-    cta: "Invite someone",
-    href: "/register",
-  },
-  {
-    icon: <MessageSquare className="w-6 h-6 text-tertiary" />,
-    title: "Tell us what's broken",
-    body: "Early means rough edges. If a lesson's wrong, a feature's confusing, or something you needed doesn't exist yet — say so. Every report gets read by an actual person.",
-    cta: "Get in touch",
-    href: "/contact",
-  },
-]
+// Rotating tail of the hero `<h1>`. The FIRST entry is what crawlers and no-JS
+// visitors read as the whole headline, so it has to be the strongest claim and a
+// complete sentence on its own — see the SEO note in landing/typewriter.tsx.
+// Every line must be something the product genuinely does; a headline that rotates
+// through aspirations is a promise broken on first login.
+//
+// "that" is NOT in these phrases. It is passed to <Typewriter> as its `prefix`, so
+// it sits at the START OF THE SECOND LINE in white while only the rotating words are
+// green — highlighting a word that never changes tells the eye the wrong thing about
+// what is being animated. The full h1 still reads as one sentence:
+// "Learn with an AI mentor / that knows what you know."
+//
+// Kept deliberately SHORT and close in length (17–22 chars). The rotating line sits
+// at display size, so a long phrase wraps to three lines on a phone; the grid in
+// typewriter.tsx then reserves that worst case for every phrase and leaves a band of
+// dead space above the CTAs. Short, even-length phrases keep the reserved box tight.
+const HERO_PHRASES = [
+  "knows what you know.",
+  "reviews your code.",
+  "runs mock interviews.",
+  "builds your path.",
+] as const
 
-const NAV_LINKS: [string, string][] = [
-  ["Platform", "#platform"],
-  ["Curriculum", "#curriculum"],
-  ["Pricing", "#pricing"],
-  ["Blog", "/blog"],
-  ["About", "/about"],
-  ["Contact", "/contact"],
-]
+// NB the nav model lives in components/site-chrome.tsx, not here — it is shared
+// with every other public page, and its in-page anchor (#platform) is rewritten to
+// `/#platform` automatically when that header renders anywhere other than this page.
 
 // ── Small presentational helpers ────────────────────────────────
 /** Decorated section eyebrow — flanking hairlines that fade into the accent. */
@@ -138,17 +141,48 @@ function Eyebrow({ children }: { children: ReactNode }) {
 
 // ── Component ────────────────────────────────────────────────────
 export default function LandingPage() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [openFaq, setOpenFaq] = useState<number | null>(null)
 
-  // Auth-aware header CTA. Read from localStorage-backed store, but gate behind
-  // `mounted` so the server render and the client's first paint match (#418).
+  // Auth-aware in-page CTAs (the hero button and the mobile sticky bar; the
+  // header's own CTA is handled inside SiteHeader). Read from the
+  // localStorage-backed store, but gate behind `mounted` so the server render
+  // and the client's first paint match (#418).
   const token = useAuthStore((s) => s.token)
   const role = useAuthStore((s) => s.user?.role)
   const [authMounted, setAuthMounted] = useState(false)
   useEffect(() => { setAuthMounted(true) }, [])
   const loggedIn = authMounted && !!token
   const appHref = role === "admin" ? "/admin" : "/dashboard"
+
+  // Hero pointer parallax. The aurora glows drift slightly with the cursor, which
+  // is what makes the hero feel like it has depth rather than being a flat gradient.
+  // Written as CSS custom properties so the handler never re-renders the hero —
+  // pointermove fires far too often for state.
+  //
+  // TWO refs, and the split matters: the pointer is TRACKED over the hero section
+  // (`heroRef` — that is the region whose geometry the -0.5…0.5 ratio is relative
+  // to), but the properties are WRITTEN to the backdrop wrapper (`backdropRef`),
+  // which now lives at the page root rather than inside the hero. `.pointer-drift`
+  // reads them via inheritance, so they have to be set on an ancestor of the glow
+  // layers; setting them on the hero would no longer reach the backdrop at all.
+  const heroRef = useRef<HTMLElement>(null)
+  const backdropRef = useRef<HTMLDivElement>(null)
+  const reducedMotion = useReducedMotion()
+  const pointer = usePointerRatio(heroRef, !reducedMotion)
+  useEffect(() => {
+    if (reducedMotion) return
+    const el = backdropRef.current
+    if (!el) return
+    let frame = 0
+    const loop = () => {
+      const { x, y } = pointer.current
+      el.style.setProperty("--pointer-dx", `${(x * 46).toFixed(1)}px`)
+      el.style.setProperty("--pointer-dy", `${(y * 28).toFixed(1)}px`)
+      frame = requestAnimationFrame(loop)
+    }
+    frame = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(frame)
+  }, [pointer, reducedMotion])
 
   // Mobile sticky CTA — reveal once the visitor has scrolled past the hero, so
   // it reinforces (rather than duplicates) the hero's call to action.
@@ -160,180 +194,161 @@ export default function LandingPage() {
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
+  // Cursor spotlight on every `.glass-card`. Shared with /login and /register, which
+  // had each grown their own divergent copy — see the hook's own comment.
+  useGlassSpotlight()
+
+  // Drives the older `.fade-in-up` sections (the ones that predate <Reveal>). Kept
+  // rather than converted en masse: both end in the same visible state, and
+  // rewriting nine working sections buys no visual change.
   useEffect(() => {
-    const cards = document.querySelectorAll('.glass-card') as NodeListOf<HTMLElement>
-    const cleanups: Array<() => void> = []
-    cards.forEach(card => {
-      const onMove = (e: MouseEvent) => {
-        const r = card.getBoundingClientRect()
-        card.style.setProperty('--mouse-x', `${e.clientX - r.left}px`)
-        card.style.setProperty('--mouse-y', `${e.clientY - r.top}px`)
-      }
-      card.addEventListener('mousemove', onMove)
-      cleanups.push(() => card.removeEventListener('mousemove', onMove))
-    })
     const obs = new IntersectionObserver(
       entries => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible') }),
       { threshold: 0.08 }
     )
-    document.querySelectorAll('.fade-in-up').forEach(el => obs.observe(el))
-    return () => { cleanups.forEach(fn => fn()); document.querySelectorAll('.fade-in-up').forEach(el => obs.unobserve(el)) }
+    const nodes = document.querySelectorAll('.fade-in-up')
+    nodes.forEach(el => obs.observe(el))
+    return () => obs.disconnect()
   }, [])
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0f1714] text-[#eaf2ed]">
+    <div className="relative min-h-screen flex flex-col bg-[#0f1714] text-[#eaf2ed]">
 
-      {/* ── Header ──────────────────────────────────────────────── */}
-      <header className="w-full sticky top-0 z-50 bg-[#0f1714]/80 backdrop-blur-md border-b border-primary/10">
-        <div className="flex justify-between items-center px-4 sm:px-6 max-w-[1280px] mx-auto h-16 sm:h-20">
-          <div onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
-            <BrandLogo />
-          </div>
+      {/* ── Ambient backdrop ──────────────────────────────────────
+          Masked grid + drifting aurora glows + motes, at hero strength.
 
-          <nav className="hidden md:flex gap-4 lg:gap-7">
-            {NAV_LINKS.map(([label, href]) => (
-              <a key={label} href={href} className="text-on-surface-variant text-sm font-medium hover:text-primary transition-colors whitespace-nowrap">{label}</a>
-            ))}
-          </nav>
+          Mounted at the PAGE ROOT and anchored to `top-0` — deliberately not inside
+          the hero section. The header is `sticky`, so it occupies flow space *above*
+          the hero; a backdrop that starts at the hero therefore begins below the
+          header and leaves the nav sitting on bare page colour, with a hard seam
+          where the hero starts. Anchored here it runs underneath the header and off
+          the top of the viewport, so the header is genuinely transparent and the
+          grid/aurora read continuously through it.
 
-          <div className="hidden md:flex items-center gap-4">
-            {loggedIn ? (
-              <Link href={appHref} className="bg-primary text-on-primary px-5 py-2 rounded-lg text-sm font-bold hover:brightness-110 transition-all active:scale-95 shadow-lg shadow-primary/20">Go to Dashboard</Link>
-            ) : (
-              <>
-                <Link href="/login" className="text-sm font-medium text-on-surface-variant hover:text-primary transition-colors">Sign In</Link>
-                <Link href="/register" className="bg-primary text-on-primary px-5 py-2 rounded-lg text-sm font-bold hover:brightness-110 transition-all active:scale-95 shadow-lg shadow-primary/20">Get Started Free</Link>
-              </>
-            )}
-          </div>
+          The glows carry `pointer-drift`, reading the `--pointer-dx/dy` written to
+          this wrapper by the rAF loop above (see the two-ref note there). */}
+      <div
+        ref={backdropRef}
+        className="absolute inset-x-0 top-0 h-[900px] sm:h-[1080px] overflow-hidden pointer-events-none"
+        aria-hidden
+      >
+        <AuroraBackdrop variant="hero" pointerDrift particles={26} />
+      </div>
 
-          <button className="md:hidden p-2 -mr-2 rounded-lg text-on-surface-variant hover:text-primary transition-colors" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label="Toggle menu" aria-expanded={mobileMenuOpen}>
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
+      {/* ── Header ────────────────────────────────────────────────
+          Shared with every other public page (components/site-chrome.tsx).
+          It owns its own auth-aware CTA, mobile sheet and scroll-progress bar. */}
+      <SiteHeader />
 
-        {mobileMenuOpen && (
-          <div className="md:hidden border-t border-primary/10 bg-[#0a100d] px-6 py-6 flex flex-col gap-5 animate-slide-in-up">
-            {NAV_LINKS.map(([label, href]) => (
-              <a key={label} href={href} className="text-on-surface-variant text-sm font-medium hover:text-primary transition-colors" onClick={() => setMobileMenuOpen(false)}>{label}</a>
-            ))}
-            <div className="flex flex-col gap-3 pt-4 border-t border-outline-variant/10">
-              {loggedIn ? (
-                <Link href={appHref} className="bg-primary text-on-primary px-5 py-3 rounded-lg text-sm font-bold text-center hover:brightness-110 transition-all">Go to Dashboard</Link>
-              ) : (
-                <>
-                  <Link href="/login" className="text-sm font-medium text-center text-on-surface-variant py-2">Sign In</Link>
-                  <Link href="/register" className="bg-primary text-on-primary px-5 py-3 rounded-lg text-sm font-bold text-center hover:brightness-110 transition-all">Get Started Free</Link>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-      </header>
-
-      <main className="flex-grow">
+      {/* z-10: the backdrop is a sibling in this stacking context, so the content
+          has to be lifted out from behind it. */}
+      <main className="relative z-10 flex-grow">
 
         {/* ── Hero ────────────────────────────────────────────────── */}
-        <section className="relative pt-12 pb-20 sm:pt-16 sm:pb-24 lg:pt-24 lg:pb-32 overflow-hidden">
-          {/* Masked animated grid + drifting aurora glows */}
-          <div className="absolute inset-0 hero-grid pointer-events-none" aria-hidden />
-          <div className="absolute top-[-12%] right-[-8%] w-[70vw] max-w-[620px] aspect-square rounded-full bg-primary/10 blur-[130px] pointer-events-none animate-aurora" aria-hidden />
-          <div className="absolute bottom-[-18%] left-[-12%] w-[55vw] max-w-[460px] aspect-square rounded-full bg-secondary/8 blur-[120px] pointer-events-none animate-aurora-slow" aria-hidden />
-          <div className="absolute top-[28%] left-[38%] w-[42vw] max-w-[380px] aspect-square rounded-full bg-tertiary/5 blur-[130px] pointer-events-none animate-aurora" aria-hidden />
+        {/* Tight vertical rhythm on purpose: the terminal is the page's first piece of
+            proof, and it has to be VISIBLE on landing rather than a scroll away. Every
+            gap above it — hero padding, badge margin, subhead margin — was trimmed to
+            buy that, which is worth more than breathing room nobody sees. */}
+        <section ref={heroRef} className="relative pt-8 pb-14 sm:pt-10 sm:pb-16 lg:pt-14 lg:pb-20">
+          {/* Centered, single-column hero. One column rather than the previous
+              text-left / preview-right split: the page sells ONE idea, and a split
+              hero forces the eye to choose between the headline and a screenshot.
+              The preview cards moved to their own section below, where they get full
+              width instead of being squeezed into six columns. */}
+          <div className="relative max-w-[880px] mx-auto px-4 sm:px-6 text-center flex flex-col items-center">
+            {/* Badge. Replaces the old "For developers" eyebrow AND the microcopy that
+                used to sit under the CTAs — both said a version of this, and saying it
+                once, up front, is stronger than twice. */}
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/8 px-4 py-1.5 mb-5 sm:mb-6">
+              <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span className="text-[11px] sm:text-xs font-medium text-primary/90">
+                Free while early — no card required
+              </span>
+            </div>
 
-          <div className="relative max-w-[1280px] mx-auto px-4 sm:px-6 bento-grid">
-            {/* Left */}
-            <div className="col-span-12 lg:col-span-6 flex flex-col justify-center" style={{ opacity: 1 }}>
-              <p className="font-['JetBrains_Mono'] text-[10px] sm:text-[11px] uppercase tracking-[0.25em] text-primary/80 mb-4">For developers</p>
-              <h1 className="font-['Geist'] font-bold tracking-tighter text-on-background mb-6" style={{ fontSize: 'clamp(36px, 7vw, 62px)', lineHeight: 1.07 }}>
-                Learn with an AI mentor<br />
-                <span className="text-gradient bg-[length:200%_auto] animate-gradient-x">that knows what you know.</span>
-              </h1>
-              <p className="font-['Geist'] text-base sm:text-lg text-on-surface-variant/80 mb-8 sm:mb-10 max-w-lg leading-relaxed">
-                Praxis follows what you learn and where you struggle — then tells you exactly what to practice next.
-              </p>
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6">
-                {loggedIn ? (
-                  <Link href={appHref} className="w-full sm:w-auto bg-primary text-on-primary px-8 py-4 rounded-xl font-bold flex items-center justify-center gap-3 hover:shadow-[0_0_30px_rgba(16,224,160,0.35)] transition-all active:scale-95 group">
-                    Go to your dashboard
-                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                ) : (
-                  <Link href="/register" className="w-full sm:w-auto bg-primary text-on-primary px-8 py-4 rounded-xl font-bold flex items-center justify-center gap-3 hover:shadow-[0_0_30px_rgba(16,224,160,0.35)] transition-all active:scale-95 group">
-                    Start free
-                    <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                )}
-                <Link href="/learn" className="text-sm font-bold text-on-surface-variant hover:text-primary transition-colors inline-flex items-center gap-1.5">
-                  Browse the curriculum first <ChevronRight className="w-4 h-4" />
+            {/* min-h on the rotating line, not the h1: the phrases differ in length,
+                and without reserved space every rotation reflows the CTA row below it
+                — a continuous layout shift that also tanks CLS. The value steps down
+                at sm because the longest phrase wraps to two lines on a phone. */}
+            <h1
+              className="font-['Geist'] font-bold tracking-tighter text-on-background mb-6"
+              style={{ fontSize: "clamp(34px, 7.4vw, 66px)", lineHeight: 1.06 }}
+            >
+              {/* Word-by-word cut reveal (ported from 21st.dev). It keeps an sr-only
+                  copy of the full string, so the <h1> stays intact for crawlers and
+                  screen readers, and renders unparked during SSR so a JS failure
+                  cannot blank the headline. */}
+              <CutReveal text="Learn with an AI mentor" className="justify-center" stagger={80} />
+              {/* Second line: white "that" then the rotating green. "that" is the
+                  Typewriter's `prefix`, not a sibling, so the measuring ghosts size the
+                  cell to include it and it never slides when they mount. */}
+              <span className="block">
+                <Typewriter
+                  phrases={HERO_PHRASES}
+                  prefix="that "
+                  prefixClassName="text-on-background"
+                  className="text-primary"
+                />
+              </span>
+            </h1>
+
+            <p className="font-['Geist'] text-base sm:text-lg text-on-surface-variant/85 mb-7 sm:mb-8 max-w-[600px] leading-relaxed">
+              Praxis follows what you learn and where you struggle — then tells you exactly what to practice next.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 w-full sm:w-auto">
+              {loggedIn ? (
+                <Link href={appHref} className="cta-sheen bg-primary text-on-primary px-8 py-4 rounded-full font-bold flex items-center justify-center gap-2.5 hover:shadow-[0_0_38px_rgba(16,224,160,0.4)] transition-all active:scale-95 group">
+                  Go to your dashboard
+                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </Link>
-              </div>
-              <p className="mt-6 text-[11px] sm:text-xs font-['JetBrains_Mono'] text-on-surface-variant/40 uppercase tracking-widest">
-                No card · Free while we&apos;re early
-              </p>
+              ) : (
+                <Link href="/register" className="cta-sheen bg-primary text-on-primary px-8 py-4 rounded-full font-bold flex items-center justify-center gap-2.5 hover:shadow-[0_0_38px_rgba(16,224,160,0.4)] transition-all active:scale-95 group">
+                  Start practising
+                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                </Link>
+              )}
+              {/* Secondary points at /learn, not at Lucy. Lucy needs an account, so a
+                  "see Lucy" button would send every logged-out visitor — the entire
+                  audience for this page — straight to a login wall. Browsing the
+                  curriculum is the thing that actually works unauthenticated. */}
+              <Link href="/learn" className="px-8 py-4 rounded-full font-bold border border-primary/20 text-on-surface hover:border-primary/45 hover:bg-primary/5 transition-all active:scale-95 flex items-center justify-center gap-2.5">
+                <Terminal className="w-4 h-4 text-primary shrink-0" />
+                Browse the curriculum
+              </Link>
             </div>
+          </div>
 
-            {/* Right — live preview */}
-            <div className="col-span-12 lg:col-span-6 grid grid-cols-6 grid-rows-6 gap-3 sm:gap-4 h-[380px] sm:h-[460px] lg:h-[520px] mt-10 lg:mt-0" style={{ opacity: 1 }}>
-              {/* Code editor card */}
-              <div className="col-span-6 row-span-4 glass-card rounded-2xl overflow-hidden flex flex-col">
-                <div className="bg-surface-container-high/50 px-4 py-2.5 border-b border-outline-variant/10 flex items-center justify-between flex-shrink-0">
-                  <div className="flex gap-1.5">
-                    <div className="w-2.5 h-2.5 rounded-full bg-red-500/50" />
-                    <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/50" />
-                    <div className="w-2.5 h-2.5 rounded-full bg-green-500/50" />
-                  </div>
-                  <span className="text-[10px] font-['JetBrains_Mono'] text-on-surface-variant/40 hidden sm:inline">system_design_interview.py</span>
-                  <span className="text-[9px] sm:text-[10px] font-['JetBrains_Mono'] text-primary/70 bg-primary/10 px-2 py-0.5 rounded inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />AI Feedback
-                  </span>
-                </div>
-                <div className="p-4 sm:p-5 font-['JetBrains_Mono'] text-[11px] sm:text-[12px] leading-relaxed select-none flex-grow overflow-hidden">
-                  <div className="flex gap-3 mb-1"><span className="text-on-surface-variant/25 w-5 text-right flex-shrink-0">01</span><span><span className="text-secondary">class</span> <span className="text-primary">LoadBalancer</span>:</span></div>
-                  <div className="flex gap-3 mb-1"><span className="text-on-surface-variant/25 w-5 text-right flex-shrink-0">02</span><span className="ml-4"><span className="text-secondary">def</span> <span className="text-primary">__init__</span>(self, strategy=<span className="text-tertiary">&quot;round_robin&quot;</span>):</span></div>
-                  <div className="flex gap-3 mb-1"><span className="text-on-surface-variant/25 w-5 text-right flex-shrink-0">03</span><span className="ml-8 text-on-surface-variant">self.strategy = strategy</span></div>
-                  <div className="flex gap-3 mb-1"><span className="text-on-surface-variant/25 w-5 text-right flex-shrink-0">04</span><span className="ml-8 text-on-surface-variant">self.servers = []</span></div>
-                  <div className="flex gap-3 mb-3"><span className="text-on-surface-variant/25 w-5 text-right flex-shrink-0">05</span><span className="ml-8 text-on-surface-variant">self.current_idx = <span className="text-tertiary">0</span></span></div>
-                  <div className="flex gap-3 bg-primary/8 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2 rounded-sm border-l-2 border-primary">
-                    <span className="text-on-surface-variant/25 w-5 text-right flex-shrink-0">06</span>
-                    <div className="min-w-0">
-                      <span className="text-primary font-semibold text-[11px]">AI: </span>
-                      <span className="text-on-surface-variant/80 text-[11px]">Round-robin causes hot spots in time-series workloads. Consider <span className="text-secondary font-semibold">Consistent Hashing + VNodes</span> — distributes load by key hash, not arrival order.</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Score card */}
-              <div className="col-span-3 row-span-2 glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
-                <div className="text-[9px] sm:text-[10px] font-['JetBrains_Mono'] uppercase tracking-widest text-on-surface-variant/50 mb-2">Mock Session Score</div>
-                <div className="text-primary text-[30px] sm:text-[36px] font-bold leading-none">87<span className="text-on-surface-variant/40 text-base sm:text-lg font-normal">/100</span></div>
-                <div className="w-full bg-surface-container mt-3 h-1.5 rounded-full overflow-hidden">
-                  <div className="h-full bg-gradient-to-r from-primary to-secondary rounded-full" style={{ width: '87%' }} />
-                </div>
-                <div className="text-[9px] sm:text-[10px] font-['JetBrains_Mono'] text-green-400 mt-1">↑ 12 pts from last session</div>
-              </div>
-
-              {/* Signal card */}
-              <div className="col-span-3 row-span-2 glass-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
-                <div className="text-[9px] sm:text-[10px] font-['JetBrains_Mono'] uppercase tracking-widest text-on-surface-variant/50 mb-2">Interview Signals</div>
-                {[["Architecture", 92], ["Depth", 84], ["Clarity", 79]].map(([label, val]) => (
-                  <div key={label}>
-                    <div className="flex justify-between text-[9px] sm:text-[10px] font-['JetBrains_Mono'] text-on-surface-variant/60 mb-1">
-                      <span>{label}</span><span className="text-primary">{val}%</span>
-                    </div>
-                    <div className="w-full bg-surface-container h-1 rounded-full overflow-hidden">
-                      <div className="h-full bg-primary/60 rounded-full" style={{ width: `${val}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {/* Replayed Lucy session, centred directly under the CTAs — the first proof
+              the visitor meets, before any feature copy. */}
+          {/* The tour, not a single screenshot: Lucy walks the whole loop — onboarding,
+              roadmap, mentor notes, a lesson, a quiz, a code review, and asking a
+              human. It is the page's main job, so it gets the width. */}
+          <div className="relative max-w-[1060px] mx-auto px-4 sm:px-6 mt-10 sm:mt-12">
+            <Reveal>
+              <HeroTour />
+            </Reveal>
           </div>
         </section>
 
-        {/* ── How It Works ────────────────────────────────────────── */}
-        <section id="platform" className="py-16 sm:py-24 fade-in-up scroll-mt-20">
+        <ToolMarquee />
+
+        {/* ── What you actually get ─────────────────────────────────
+            Six real surfaces — lesson, graded practice, code review, mock
+            interview, progress, community — each led by the problem it solves.
+
+            This REPLACED a "graded workspace" block (a code editor + a score card +
+            an interview-signals card). Two reasons it went: the showcase now covers
+            both of those as its Code review and Mock interview tabs, and the old
+            cards carried invented numbers — "↑ 12 pts from last session" is a metric
+            no logged-out visitor has, on a page that promises no vanity metrics. */}
+        <ProductShowcase />
+
+        {/* ── How It Works ──────────────────────────────────────────
+            Top padding trimmed: the workspace cards immediately above are this
+            section's illustration, so a full section gap between them would read
+            as two unrelated blocks. */}
+        <section id="platform" className="pt-10 pb-16 sm:pt-14 sm:pb-24 fade-in-up scroll-mt-20">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
             <div className="text-center mb-12 sm:mb-16">
               <Eyebrow>How It Works</Eyebrow>
@@ -368,79 +383,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Feature Grid ────────────────────────────────────────── */}
-        <section id="curriculum" className="py-16 sm:py-24 bg-surface-container-low/20 fade-in-up scroll-mt-20">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-            <div className="text-center mb-12 sm:mb-16">
-              <Eyebrow>The Mentor</Eyebrow>
-              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">Not a course library. A mentor.</h2>
-              <p className="text-on-surface-variant max-w-2xl mx-auto text-sm sm:text-base">Courses hand you content and wish you luck. Praxis pays attention — to what you&apos;ve read, what you got wrong, and what that says about what you need next.</p>
-            </div>
-
-            {/* Large showcase */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-              <div id="challenges" className="md:col-span-7 glass-card rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row gap-6 sm:gap-8 scroll-mt-20">
-                <div className="flex-grow flex flex-col justify-between min-w-0">
-                  <div>
-                    <div className="w-12 h-12 rounded-xl bg-primary-container/20 flex items-center justify-center mb-6 flex-shrink-0">
-                      <BookOpen className="w-6 h-6 text-primary" />
-                    </div>
-                    <h3 className="font-['Geist'] text-xl sm:text-2xl font-bold mb-4">Meet Lucy — an AI teacher anchored to your lesson</h3>
-                    <p className="text-on-surface-variant leading-relaxed mb-6 text-sm">Ask Lucy anything about the current lesson. She only draws from the lesson&apos;s own sections — no off-topic tangents, no hallucinated explanations. Every answer cites the section it came from.</p>
-                    <p className="text-on-surface-variant/60 text-sm leading-relaxed mb-6">This matters because generic AI tutors confidently explain the wrong thing. Because Lucy is lesson-scoped, you can trust the answer without verifying it elsewhere.</p>
-                  </div>
-                  <ul className="space-y-2">
-                    {["Scoped to lesson content via RAG", "Streams responses in real-time", "Cites lesson section in every answer"].map(item => (
-                      <li key={item} className="flex items-center gap-2 text-xs font-['JetBrains_Mono'] text-on-surface-variant/70">
-                        <span className="w-1 h-1 bg-primary rounded-full flex-shrink-0" />{item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="w-full md:w-52 flex-shrink-0 bg-[#0a100d] rounded-2xl p-4 border border-outline-variant/10 flex flex-col overflow-hidden">
-                  <div className="text-secondary/60 mb-3 text-[10px] font-['JetBrains_Mono'] uppercase tracking-wider flex-shrink-0">// Ask Lucy</div>
-                  <div className="space-y-3 flex-grow min-h-0 overflow-hidden">
-                    <div className="bg-surface-container/60 rounded-lg p-2.5 text-on-surface-variant/70 text-[10px] font-['JetBrains_Mono'] break-words">
-                      Why use consistent hashing over round-robin?
-                    </div>
-                    <div className="bg-primary/10 border-l-2 border-primary rounded-r-lg p-2.5 text-[10px] font-['JetBrains_Mono'] break-words">
-                      <span className="text-primary font-bold">Lucy: </span>
-                      <span className="text-on-surface-variant/80">From <span className="text-secondary">§ Key Principles</span> — consistent hashing maps only ~1/N keys when a server is added, not all of them.</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="md:col-span-5 glass-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-secondary-container/20 flex items-center justify-center mb-6">
-                    <PhoneCall className="w-6 h-6 text-secondary" />
-                  </div>
-                  <h3 className="font-['Geist'] text-xl sm:text-2xl font-bold mb-4">Mock Interviews that score like real debriefs</h3>
-                  <p className="text-on-surface-variant leading-relaxed mb-6 text-sm">
-                    The AI tracks all your answers, escalates follow-ups when you&apos;re comfortable, and delivers a structured /100 score at the end — broken down by correctness, depth, communication, and time management. Exactly how real debrief notes read.
-                  </p>
-                </div>
-                <div className="bg-[#0a100d] p-4 rounded-xl border border-outline-variant/10">
-                  <div className="flex justify-between items-center mb-4">
-                    <span className="text-[10px] font-['JetBrains_Mono'] text-on-surface-variant uppercase">Session Breakdown</span>
-                    <span className="text-[10px] font-['JetBrains_Mono'] text-primary font-bold">87 / 100</span>
-                  </div>
-                  {[["Correctness", 91], ["Depth", 85], ["Communication", 82], ["Time Mgmt", 78]].map(([label, pct]) => (
-                    <div key={label} className="mb-2">
-                      <div className="flex justify-between text-[9px] font-['JetBrains_Mono'] text-on-surface-variant/50 mb-0.5">
-                        <span>{label}</span><span>{pct}%</span>
-                      </div>
-                      <div className="h-1 bg-surface-container rounded-full overflow-hidden">
-                        <div className="h-full bg-primary/70 rounded-full" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
 
         {/* ── The full platform ───────────────────────────────────── */}
         <section id="platform-extras" className="py-16 sm:py-24 fade-in-up scroll-mt-20">
@@ -470,72 +412,57 @@ export default function LandingPage() {
         {/* ── Build journal preview ───────────────────────────────── */}
         <BlogPreview />
 
-        {/* ── Help us grow ─────────────────────────────────────────── */}
-        <section className="py-16 sm:py-24 fade-in-up">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-            <div className="text-center mb-12 sm:mb-16">
-              <Eyebrow>Early Stage, By Design</Eyebrow>
-              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface tracking-tight">We&apos;re building this in the open — help us grow it.</h2>
-              <p className="text-on-surface-variant max-w-xl mx-auto mt-4 text-sm sm:text-base">Praxis924 is small and early. No fake numbers, no polish over substance — just a real practice loop, growing one contribution and one honest bug report at a time.</p>
+        {/* ── Who builds it ─────────────────────────────────────────
+            Sits directly after the build journal on purpose: the journal is the
+            page's claim to being built in the open, and the obvious next
+            question is "by whom". Names only — no per-person email, and no
+            invented split of responsibilities (see lib/team.ts).
+
+            Narrow container (880px, same as the FAQ) rather than the 1280px the
+            feature grids use: two cards stretched across full width read as a
+            gap with people in it. */}
+        <section id="builders" className="py-16 sm:py-24 fade-in-up scroll-mt-20">
+          <div className="max-w-[880px] mx-auto px-4 sm:px-6">
+            <div className="text-center mb-10 sm:mb-14">
+              <Eyebrow>The Builders</Eyebrow>
+              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">Two people build this.</h2>
+              <p className="text-on-surface-variant max-w-xl mx-auto text-sm sm:text-base">
+                No company behind it, no growth department — just the two of us, in the open. When you
+                report something broken, one of us reads it.
+              </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {GROW_CARDS.map((g, i) => (
-                <div key={i} className="glass-card rounded-3xl p-6 sm:p-8 flex flex-col gap-5">
-                  <div className="w-12 h-12 rounded-xl bg-surface-container-high/60 flex items-center justify-center border border-primary/15">
-                    {g.icon}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+              {BUILDERS.map((b) => (
+                <div key={b.name} className="glass-card rounded-2xl p-5 sm:p-6 flex items-center gap-4">
+                  {/* Monogram, not a photo — there are none to use, and a stock
+                      avatar for a real person is worse than initials. aria-hidden
+                      because the name is right beside it in text. */}
+                  <span
+                    aria-hidden
+                    className="w-14 h-14 shrink-0 rounded-full flex items-center justify-center border border-primary/20 bg-gradient-to-br from-primary/25 to-secondary/15 font-['Geist'] font-bold text-on-surface"
+                  >
+                    {b.initials}
+                  </span>
+                  {/* min-w-0 so the truncate below can actually engage — a flex
+                      child defaults to min-width:auto and refuses to shrink. */}
+                  <div className="min-w-0">
+                    <h3 className="font-['Geist'] text-base font-bold text-on-surface truncate">{b.name}</h3>
+                    <p className="mt-1 font-['JetBrains_Mono'] text-[10px] uppercase tracking-[0.2em] text-primary/80">
+                      {b.role}
+                    </p>
                   </div>
-                  <h3 className="font-['Geist'] text-lg sm:text-xl font-bold text-on-surface">{g.title}</h3>
-                  <p className="text-on-surface-variant text-sm leading-relaxed flex-grow">{g.body}</p>
-                  <Link href={g.href} className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:gap-2.5 transition-all w-fit">
-                    {g.cta} <ArrowRight className="w-4 h-4" />
-                  </Link>
                 </div>
               ))}
             </div>
-          </div>
-        </section>
 
-        {/* ── Pricing ─────────────────────────────────────────────── */}
-        <section id="pricing" className="py-16 sm:py-24 bg-surface-container-low/20 fade-in-up scroll-mt-20">
-          <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-            <div className="text-center mb-12 sm:mb-16">
-              <Eyebrow>Pricing</Eyebrow>
-              <h2 className="font-['Geist'] text-3xl sm:text-4xl font-bold text-on-surface mb-4 tracking-tight">Free. No catch, because there&apos;s no billing to catch you with.</h2>
-              <p className="text-on-surface-variant max-w-xl mx-auto text-sm sm:text-base">We&apos;re not charging while we&apos;re this early — the honest version of pricing right now is: it costs nothing, and we&apos;ll tell you clearly if that ever changes.</p>
-            </div>
-
-            <div className="max-w-lg mx-auto">
-              <div className="glass-card rounded-3xl p-6 sm:p-8 md:p-10 flex flex-col border-primary/30 relative shadow-2xl shadow-primary/8">
-                <div className="mb-8">
-                  <div className="font-['JetBrains_Mono'] text-[10px] uppercase tracking-widest text-primary mb-3">Everything, right now</div>
-                  <div className="flex items-baseline gap-1 mb-2">
-                    <span className="text-4xl font-bold text-on-surface">$0</span>
-                    <span className="text-on-surface-variant">/ forever, for now</span>
-                  </div>
-                  <p className="text-on-surface-variant/60 text-sm">One account. No feature gating. No trial clock.</p>
-                </div>
-                <ul className="space-y-3 mb-8">
-                  {[
-                    "Full AI-generated curriculum, every lesson",
-                    "AI-graded coding challenges + mock interviews",
-                    "Lesson-scoped AI tutor",
-                    "Personal notes, likes, saved lessons",
-                    "Discussion threads on every lesson",
-                    "Progress tracking that reflects real readiness",
-                  ].map(item => (
-                    <li key={item} className="flex items-start gap-3 text-sm text-on-surface-variant">
-                      <CheckCircle2 className="text-primary w-4 h-4 fill-primary/10 flex-shrink-0 mt-0.5" />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                <Link href="/register" className="w-full bg-primary text-on-primary py-3.5 rounded-xl font-bold hover:shadow-[0_0_25px_rgba(16,224,160,0.3)] transition-all active:scale-95 text-center flex items-center justify-center gap-2 group">
-                  Create your free account
-                  <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-                </Link>
-                <p className="text-center mt-4 text-[10px] font-['JetBrains_Mono'] text-on-surface-variant/40 uppercase tracking-widest">No card · No trial clock · Free to walk away</p>
-              </div>
-            </div>
+            <p className="text-center text-sm text-on-surface-variant/70 mt-8">
+              Curious how it gets built?{" "}
+              <Link href="/blog" className="text-primary hover:underline underline-offset-2">
+                The build journal
+              </Link>{" "}
+              is where the decisions get written up.
+            </p>
           </div>
         </section>
 
@@ -607,48 +534,9 @@ export default function LandingPage() {
 
       </main>
 
-      {/* ── Footer ──────────────────────────────────────────────── */}
-      <footer className="w-full pt-16 sm:pt-20 pb-12 bg-surface-container-lowest/50 border-t border-outline-variant/10 fade-in-up">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-10 sm:gap-12 mb-12 sm:mb-16">
-            <div className="col-span-1 md:col-span-2">
-              <div className="mb-6">
-                <BrandLogo size="sm" />
-              </div>
-              <p className="text-on-surface-variant leading-relaxed max-w-sm mb-8 text-sm">
-                Early-stage and built in the open with the people using it. AI-grounded curriculum, real mock interviews, and progress that tells you the truth about your readiness.
-              </p>
-              <div className="flex gap-4">
-                <Link className="w-10 h-10 rounded-lg glass-card flex items-center justify-center hover:text-primary transition-colors" href="/contact" aria-label="Contact us"><Mail className="w-5 h-5" /></Link>
-                <Link className="w-10 h-10 rounded-lg glass-card flex items-center justify-center hover:text-primary transition-colors" href="/register" aria-label="Contribute a lesson"><Workflow className="w-5 h-5" /></Link>
-              </div>
-            </div>
-            <div>
-              <h4 className="font-['JetBrains_Mono'] text-[10px] tracking-[0.2em] uppercase text-on-surface-variant mb-6">Product</h4>
-              <nav className="flex flex-col gap-4">
-                <a className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="#platform">Platform</a>
-                <a className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="#pricing">Pricing</a>
-                <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/learn">Curriculum</Link>
-                <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/blog">Build journal</Link>
-                <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/about">About</Link>
-                <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/contact">Get in touch</Link>
-              </nav>
-            </div>
-            <div>
-              <h4 className="font-['JetBrains_Mono'] text-[10px] tracking-[0.2em] uppercase text-on-surface-variant mb-6">Legal</h4>
-              <nav className="flex flex-col gap-4">
-                <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/terms">Terms</Link>
-                <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/privacy">Privacy</Link>
-                <Link className="text-sm text-on-surface-variant hover:text-primary transition-colors" href="/security">Security</Link>
-              </nav>
-            </div>
-          </div>
-          <div className="pt-8 border-t border-outline-variant/10 flex flex-col md:flex-row justify-between items-center gap-4">
-            <p className="text-[11px] font-['JetBrains_Mono'] text-on-surface-variant/40 uppercase tracking-widest text-center">© 2026 Praxis924 · Jayant Singh · All rights reserved.</p>
-            <span className="text-[11px] font-['JetBrains_Mono'] text-on-surface-variant/40">Built in the open</span>
-          </div>
-        </div>
-      </footer>
+      {/* ── Footer ────────────────────────────────────────────────
+          Shared with every other public page (components/site-chrome.tsx). */}
+      <SiteFooter />
 
       {/* ── Mobile sticky CTA ───────────────────────────────────────
           Landing sits outside the (dashboard) layout, so there is no fixed

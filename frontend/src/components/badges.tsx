@@ -40,3 +40,30 @@ export function GenBadge({ status }: { status: GenerationStatus | string }) {
 export function StatusBadge({ status }: { status: ContentStatus | string }) {
   return <span className={`${BASE} ${STATUS_STYLES[status] || ""}`}>{status}</span>
 }
+
+/**
+ * How the lesson was GROUNDED — deliberately a different question from the other three
+ * badges, which is why it gets its own colour family (violet) rather than reusing the
+ * generation/status greens. `generated` says the pipeline ran; `published` says learners can
+ * see it; this says what the pipeline was given to work from.
+ *
+ * Renders nothing until provenance has loaded: guessing "standard" while the request is in
+ * flight would show every research lesson as ungrounded for a moment, which is worse than
+ * showing no badge at all.
+ */
+export function GroundingBadge({ mode }: { mode?: "research" | "standard" | string | null }) {
+  if (!mode) return null
+  const research = mode === "research"
+  return (
+    <span
+      className={`${BASE} ${research ? "text-violet-300 bg-violet-500/15" : "text-on-surface-variant bg-[#0f1714]"}`}
+      title={
+        research
+          ? "Generated from a research pack — see the Grounding panel for the pack, version and evidence count"
+          : "Generated from the lesson seed (no research pack grounded this content)"
+      }
+    >
+      {research ? "🧠 research grounded" : "standard generation"}
+    </span>
+  )
+}

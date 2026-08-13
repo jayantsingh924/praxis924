@@ -4,18 +4,20 @@
  */
 "use client"
 
-import { useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
+import Link from "next/link"
 import { useParams } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { useFrameworkLessons } from "./_hooks/useFrameworkLessons"
 import { useDataSources } from "./_hooks/useDataSources"
+import { useResearch } from "./_hooks/useResearch"
+import { unavailableReason } from "./_lib/research-state"
 import { FrameworkHeader, computeStats } from "./_components/FrameworkHeader"
 import { useDomainTrail } from "../../_hooks/useDomainTrail"
 import { LessonToolbar, matchesFilters, LevelFilter, StatusFilter } from "./_components/LessonToolbar"
 import { LessonOutline } from "./_components/LessonOutline"
 import { ArrangePreviewModal } from "./_components/ArrangePreviewModal"
 import { FeedbackRestructureModal } from "./_components/FeedbackRestructureModal"
-import { SetupPanel } from "./_components/SetupPanel"
 import { LessonPlannerModal } from "./_components/LessonPlannerModal"
 import { ArrangeResult } from "../../../../services/admin-service"
 import { regenerateBulkWarning } from "../../_lib/regenerate-confirm"
@@ -26,10 +28,12 @@ export default function AdminContentListPage() {
 
   const lessons = useFrameworkLessons(fwId)
   const ds = useDataSources(fwId)
+  // Owned here rather than inside SetupPanel so the lesson-create flow can read the same
+  // verdict — the grounding choice it offers must agree with what the setup panel reports.
+  const research = useResearch(fwId)
   // Breadcrumb source: one request per technology, regardless of tree depth.
   const domains = useDomainTrail(lessons.framework?.technology_id)
 
-  const [setupOpen, setSetupOpen] = useState(false)
   const [search, setSearch] = useState("")
   const [levelFilter, setLevelFilter] = useState<LevelFilter>("all")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
@@ -39,6 +43,10 @@ export default function AdminContentListPage() {
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [plannerOpen, setPlannerOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // Set when a completed setup action offers a way back into the panel, so the success banner
+  // can carry a [View] action instead of making the admin re-find the drawer.
+  const [noticeReopen, setNoticeReopen] = useState(false)
+
 
   const filtered = useMemo(
     () => lessons.items.filter((i) => matchesFilters(i, search, levelFilter, statusFilter)),
@@ -72,6 +80,28 @@ export default function AdminContentListPage() {
     })
 
   const clearSelection = () => setSelected(new Set())
+
+  /** Research-grounded generation for ONE row. Reuses the batch endpoint with a single id
+   *  rather than adding a second code path — the endpoint already refuses with a coded reason
+   *  when research is unavailable, and reports a skip instead of failing silently. */
+  const runRowResearch = async (id: string) => {
+    const item = lessons.items.find((i) => i.id === id)
+    const warning = item ? regenerateBulkWarning([item]) : null
+    if (warning && !confirm(warning)) return
+    await lessons.researchGenerateSelected([id])
+  }
+
+  /** Research-grounded generation for the selection. Guarded with the SAME confirmation as
+   *  bulk generate: it replaces authoring work on published lessons exactly as that does, and
+   *  a different grounding source is no reason to drop the warning. */
+  const runBulkResearch = async () => {
+    const ids = Array.from(selected)
+    if (ids.length === 0) return
+    const warning = regenerateBulkWarning(lessons.items.filter((i) => selected.has(i.id)))
+    if (warning && !confirm(warning)) return
+    clearSelection()
+    await lessons.researchGenerateSelected(ids)
+  }
 
   const runBulk = async (action: "generate" | "publish" | "delete") => {
     const ids = Array.from(selected)
@@ -112,16 +142,38 @@ export default function AdminContentListPage() {
         domains={domains}
         stats={stats}
         dataSourceCount={ds.dataSources.length}
-        onOpenSetup={() => setSetupOpen(true)}
+        groundingHref={`/admin/frameworks/${fwId}/grounding`}
       />
 
       {error && (
         <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>
       )}
       {notice && (
-        <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-sm text-emerald-200 flex items-center justify-between gap-3">
+        <div
+          data-testid="setup-notice"
+          className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-sm text-emerald-200 flex items-center justify-between gap-3"
+        >
           <span>{notice}</span>
-          <button onClick={() => setNotice(null)} className="shrink-0 text-emerald-300/70 hover:text-emerald-200">✕</button>
+          <div className="flex items-center gap-2 shrink-0">
+            {noticeReopen && (
+              <Link
+                data-testid="setup-notice-view"
+                href={`/admin/frameworks/${fwId}/grounding`}
+                className="h-8 px-3 inline-flex items-center rounded-lg border border-emerald-500/30 text-emerald-200 text-xs font-bold hover:bg-emerald-500/15 transition-all"
+              >
+                View
+              </Link>
+            )}
+            <button
+              onClick={() => {
+                setNotice(null)
+                setNoticeReopen(false)
+              }}
+              className="text-emerald-300/70 hover:text-emerald-200"
+            >
+              ✕
+            </button>
+          </div>
         </div>
       )}
 
@@ -143,12 +195,13 @@ export default function AdminContentListPage() {
             >
               Plan lessons with AI
             </button>
-            <button
-              onClick={() => setSetupOpen(true)}
+            <Link
+              href={`/admin/frameworks/${fwId}/grounding`}
+              data-testid="open-grounding-empty"
               className="h-10 px-5 inline-flex items-center gap-2 rounded-lg border border-primary/40 text-on-surface font-bold hover:bg-primary/10 transition-all"
             >
-              Setup &amp; sources
-            </button>
+              AI sources
+            </Link>
           </div>
         </div>
       ) : (
@@ -163,6 +216,9 @@ export default function AdminContentListPage() {
             filteredCount={filtered.length}
             totalCount={lessons.items.length}
             selectedIds={Array.from(selected)}
+            onBulkResearchGenerate={runBulkResearch}
+            researchAvailable={research.verdict.state === "usable"}
+            researchReason={unavailableReason(research.verdict)}
             bulkActive={lessons.bulkActive}
             onClearSelection={clearSelection}
             onBulkGenerate={() => runBulk("generate")}
@@ -215,10 +271,14 @@ export default function AdminContentListPage() {
               reorderable={reorderable}
               onToggleSelect={toggleSelect}
               onGenerate={lessons.generateOne}
+              onResearchGenerate={runRowResearch}
               onPublish={lessons.publishOne}
               onDelete={deleteOne}
               onReorder={lessons.reorder}
               onInsert={lessons.insertAt}
+              researchAvailable={research.verdict.state === "usable"}
+              researchVersion={research.verdict.pack?.pinned_version}
+              researchReason={unavailableReason(research.verdict)}
             />
           )}
         </>
@@ -255,18 +315,6 @@ export default function AdminContentListPage() {
         />
       )}
 
-      <SetupPanel
-        open={setupOpen}
-        onClose={() => setSetupOpen(false)}
-        fwId={fwId}
-        framework={lessons.framework}
-        dataSources={ds.dataSources}
-        dsUploading={ds.uploading}
-        onGenerateSyllabus={lessons.generateSyllabus}
-        onUploadDataSource={ds.upload}
-        onDeleteDataSource={ds.remove}
-        onError={lessons.setError}
-      />
     </div>
   )
 }

@@ -236,6 +236,43 @@ export type SectionType =
   | "summary"
 export type ExerciseType = "mcq" | "fill_blank" | "calculation"
 
+/**
+ * A lesson in the flat, cross-framework admin list (`GET /admin/content`).
+ *
+ * Separate from `ContentSummary` because that one is per-framework, where the path
+ * is already known from context. This carries the path with it, and all three path
+ * fields are nullable: the endpoint LEFT JOINs framework → domain → technology so a
+ * lesson mid-migration still appears in the inventory instead of vanishing from it.
+ */
+export interface ContentListItem {
+  id: string
+  title: string
+  slug: string
+  level: LessonLevel
+  status: ContentStatus
+  generation_status: GenerationStatus
+  framework_id: string | null
+  framework_name: string | null
+  technology_name: string | null
+  technology_slug: string | null
+  updated_at: string
+}
+
+export interface ContentListResponse {
+  items: ContentListItem[]
+  total: number
+  /** Drives the filter-tab counts; keyed by GenerationStatus. */
+  counts_by_generation_status: Record<string, number>
+}
+
+export interface ContentListParams {
+  q?: string
+  generation_status?: GenerationStatus
+  status?: ContentStatus
+  limit?: number
+  offset?: number
+}
+
 export interface ContentSummary {
   id: string
   framework_id: string
@@ -290,10 +327,170 @@ export interface Citation {
   order_index: number
 }
 
+/** A data source this lesson's citations actually point at. */
+export interface LessonGroundingPack {
+  id?: string | null
+  name?: string | null
+  kind?: string | null              // "upload" | "research"
+  pinned_version?: string | null
+  license?: string | null
+  trust_tier?: number | null
+  status?: string | null
+  source_url?: string | null
+  chunk_count?: number | null
+  // A lesson can carry research citations while the pack is NOW disabled or stale — that
+  // means the next run will ground differently from this one, which is worth showing.
+  is_disabled?: boolean | null
+  is_stale?: boolean | null
+  citation_count: number
+}
+
+/**
+ * How a lesson's current content was grounded. `mode` is decided by the lesson's OWN
+ * citations, not by whether its framework owns a pack — a ready pack can exist and still
+ * not have grounded this lesson (generated before the pack, or research was off then).
+ */
+export interface LessonProvenance {
+  lesson_id: string
+  mode: "research" | "standard" | string
+  /** The RESOLVED platform state — context only, never an input to `mode`. A lesson stays
+   *  `mode: "research"` after an admin turns research off: provenance describes how content was
+   *  made, not current configuration. */
+  research_enabled: boolean
+  research_reason?: string | null
+  research_kill_switch?: boolean
+  citation_total: number
+  citations_by_method: Record<string, number>
+  research_citation_count: number
+  evidence_chunk_count: number
+  packs: LessonGroundingPack[]
+  pinned_versions: string[]
+  latest_generation_run_id?: string | null
+  latest_generation_run_kind?: string | null
+  latest_generation_run_status?: string | null
+  latest_research_run_id?: string | null
+  latest_research_run_status?: string | null
+}
+
 export interface LessonDetail extends ContentItem {
   sections: LessonSection[]
   exercises: Exercise[]
   citations: Citation[]
+}
+
+// ─────────────────────────── Research packs ───────────────────────────
+// Mirrors backend app/schemas/research.py. Nothing here carries a provider credential,
+// and nothing should ever be added that does — those schemas are the one place research
+// secrets could plausibly leak, and their absence is asserted backend-side.
+
+export type ResearchRunStatus = "queued" | "running" | "completed" | "failed"
+
+/** A DataSource of kind "research" — a licensed, version-pinned corpus for one path. */
+export interface ResearchPack {
+  id: string
+  framework_id: string
+  name: string
+  // Same lifecycle as an uploaded DataSource — a pack IS a DataSource, kind "research".
+  // Only "ready" is usable: the workflow writes chunks incrementally and flips the status
+  // last, so anything earlier would advertise a partial corpus.
+  status: DataSourceStatus
+  chunk_count: number
+  embedded: boolean
+  license?: string | null
+  license_url?: string | null
+  source_url?: string | null
+  allowed_usage?: string | null
+  pinned_version?: string | null
+  trust_tier?: number | null
+  retrieved_at?: string | null
+  // `is_disabled` is the data-only kill switch — it removes the pack from retrieval
+  // without deleting a chunk, which is why the path-level toggle maps onto it.
+  // `is_stale` means the pinned version moved on: still usable and down-ranked, because
+  // outdated evidence beats an unresearched seed.
+  is_disabled: boolean
+  is_stale: boolean
+  error?: string | null
+  created_at: string
+}
+
+/**
+ * One pack-build attempt. The counters are the reason this type is worth rendering in
+ * full: an over-filtering licence rule and a genuinely thin corpus look IDENTICAL from
+ * the outside, and without `pre_gate_rejected` / `fetch_failed` / `license_rejected` vs
+ * `sources_admitted` the feature gets written off as "research doesn't help" when one
+ * rejection rule is actually at fault.
+ */
+export interface ResearchRun {
+  id: string
+  framework_id: string
+  data_source_id?: string | null
+  workflow_id?: string | null
+  status: ResearchRunStatus
+  pinned_version?: string | null
+  sources_discovered: number
+  pre_gate_rejected: number
+  fetched: number
+  fetch_failed: number
+  license_rejected: number
+  sources_admitted: number
+  chunks_stored: number
+  stored_bytes: number
+  error?: string | null
+  result_summary?: string | null
+  started_at?: string | null
+  finished_at?: string | null
+  created_at: string
+}
+
+/** One Learning Path's whole research state in a single round-trip. */
+export interface FrameworkResearch {
+  framework_id: string
+  // False ⇒ RESEARCH_ENABLED is off platform-wide and generation ignores every pack below.
+  research_enabled: boolean
+  // The pack generation would actually pick: ready, not disabled, freshest first.
+  // Null ⇒ generation falls back to the dataset-or-seed path.
+  active_pack_id?: string | null
+  packs: ResearchPack[]
+  latest_run?: ResearchRun | null
+}
+
+/**
+ * Why research is or is not active. Callers BRANCH on this — it is a contract, not a label.
+ * `kill_switch` is the operator's env-level shutdown and an admin cannot fix it, so the UI
+ * must not offer to enable research; `platform_disabled` is a product decision it may offer
+ * to reverse; `no_pack` / `pack_disabled` / `pack_not_ready` point at the Learning Path.
+ */
+export type ResearchReason =
+  | "active"
+  | "kill_switch"
+  | "platform_disabled"
+  | "no_pack"
+  | "pack_disabled"
+  | "pack_not_ready"
+
+/** The resolved research decision. Mirrors the backend resolver — never recomputed here, so
+ *  the console cannot disagree with the generation workflow about what is active. */
+export interface ResearchControlState {
+  active: boolean
+  reason: ResearchReason | string
+  /** The admin's stored switch, reported separately from `active` so the UI can show an admin
+   *  their own setting even while the operator kill switch overrides it. */
+  platform_setting: boolean
+  kill_switch_engaged: boolean
+  /** False only for the kill switch. Presenting an "enable" action there would be a button
+   *  that cannot work, which is what makes a control feel broken. */
+  offerable_to_admin: boolean
+  updated_at?: string | null
+  updated_by?: string | null
+}
+
+export interface BatchGenerateResult {
+  queued: string[]
+  /** Reported, never silent: an admin who selected twelve lessons must know which of them
+   *  were not enqueued, or they wait for a run that never started. */
+  skipped: { lesson_id: string; reason: string }[]
+  research_active: boolean
+  research_reason?: string | null
 }
 
 export type GenerationRunStatus = "queued" | "generating" | "generated" | "failed"
@@ -386,6 +583,9 @@ export interface DataSource {
   embedded: boolean
   error?: string | null
   created_at: string
+  /** "upload" | "research". The datasources endpoint returns BOTH, so any "your material"
+   *  surface must filter — a research pack is not something the admin uploaded. */
+  kind?: string | null
 }
 
 export interface ArrangeResult {
@@ -450,8 +650,16 @@ export const SECTION_LABELS: Record<SectionType, string> = {
 
 // ---- CCSS — Canonical Content Synchronization (ADR 0016). The backend decides every field
 // (state, selectable, recommended_action); the frontend renders them verbatim, never re-derives. ----
-export type SyncState = "in_sync" | "pool_ahead" | "db_ahead" | "diverged"
-export interface SyncCounts { in_sync: number; pool_ahead: number; db_ahead: number; diverged: number }
+// `unmanaged` = the pool has no manifest for the scope at all (audit finding F1). Distinct from
+// `db_ahead`, which means the pool KNOWS the scope and this one lesson is newer.
+export type SyncState = "in_sync" | "pool_ahead" | "db_ahead" | "unmanaged" | "diverged"
+export interface SyncCounts {
+  in_sync: number
+  pool_ahead: number
+  db_ahead: number
+  unmanaged: number
+  diverged: number
+}
 export interface SyncArtifact {
   kind: string
   path: string
@@ -462,6 +670,8 @@ export interface SyncArtifact {
 }
 export interface SyncDiff {
   scope: string
+  /** Does the pool claim this scope (manifest.json present)? Backend-decided. */
+  managed: boolean
   summary: SyncCounts
   pool_revision: string
   db_revision: string
@@ -471,7 +681,9 @@ export interface SyncStatus {
   synced: boolean
   counts: SyncCounts
   last_sync_at: string | null
-  scopes: { scope: string; summary: SyncCounts }[]
+  // `managed` is carried per scope rather than inferred from `summary.unmanaged > 0`: a pool-managed
+  // scope that is empty on the DB side also has a zero count.
+  scopes: { scope: string; managed: boolean; summary: SyncCounts }[]
 }
 export interface SyncCapabilities {
   can_pull: boolean
@@ -681,6 +893,9 @@ export const adminService = {
     apiClient.post(`/admin/frameworks/${fwId}/apply-lesson-plan`, { lessons }).then((r) => r.data),
 
   // ---------------- Content ----------------
+  /** Every lesson across all frameworks, filterable. Backs /admin/content. */
+  listAllContent: (params: ContentListParams = {}): Promise<ContentListResponse> =>
+    apiClient.get("/admin/content", { params }).then((r) => r.data),
   listContent: (fwId: string): Promise<ContentSummary[]> =>
     apiClient.get(`/admin/frameworks/${fwId}/content`).then((r) => r.data),
   generateSyllabus: (fwId: string, payload: { subject?: string; notes?: string }): Promise<ContentSummary[]> =>
@@ -716,12 +931,83 @@ export const adminService = {
     apiClient.get(`/admin/content/${id}`).then((r) => r.data),
   getContentFull: (id: string): Promise<LessonDetail> =>
     apiClient.get(`/admin/content/${id}/full`).then((r) => r.data),
-  generateContent: (id: string): Promise<ContentItem> =>
-    apiClient.post(`/admin/content/${id}/generate`).then((r) => r.data),
+  // How this lesson's CURRENT content was grounded. Separate from getContentFull on purpose:
+  // it joins citations -> packs -> runs, which the hot lesson-detail read should not carry.
+  getLessonProvenance: (id: string): Promise<LessonProvenance> =>
+    apiClient.get(`/admin/content/${id}/provenance`).then((r) => r.data),
+  // `useResearch` is TRI-STATE and `undefined` is NOT the same as `false`: undefined omits
+  // the param entirely so the lesson keeps whatever choice it already stored (and a lesson
+  // that never stored one keeps resolving a pack, i.e. the behaviour that predates the
+  // flag). Serialising `false` by default here would turn research off for every caller
+  // that never asked to — see ContentItem.use_research backend-side.
+  generateContent: (id: string, useResearch?: boolean): Promise<ContentItem> =>
+    apiClient
+      .post(`/admin/content/${id}/generate`, undefined, {
+        params: useResearch === undefined ? undefined : { use_research: useResearch },
+      })
+      .then((r) => r.data),
   // Runs as a durable DBOS workflow — returns immediately (generation_status "generating");
   // poll listRuns/getContentFull for the outcome (result_summary on the latest run).
-  fillGaps: (id: string): Promise<ContentItem> =>
-    apiClient.post(`/admin/content/${id}/fill-gaps`).then((r) => r.data),
+  // NB fill-gaps grounds only through the dataset-or-seed path and never reads a research
+  // pack, so `useResearch` here only records the choice for later full generations.
+  fillGaps: (id: string, useResearch?: boolean): Promise<ContentItem> =>
+    apiClient
+      .post(`/admin/content/${id}/fill-gaps`, undefined, {
+        params: useResearch === undefined ? undefined : { use_research: useResearch },
+      })
+      .then((r) => r.data),
+
+  // ---------------- Research packs ----------------
+  // Read the whole research state for a path in one round-trip. Answers the only question
+  // that matters here — "is a lesson generated right now going to use research, and from
+  // where?" — which a pack list alone cannot.
+  // The resolved platform research state (env kill switch AND the admin setting) + why.
+  getResearchControl: (): Promise<ResearchControlState> =>
+    apiClient.get("/admin/research/state").then((r) => r.data),
+  // Turning this on builds NO pack and makes no external call — it only allows lessons whose
+  // framework already has a pack to be grounded in it.
+  setResearchControl: (enabled: boolean): Promise<ResearchControlState> =>
+    apiClient.put("/admin/research/state", { enabled }).then((r) => r.data),
+  /** Generate several selected lessons. One durable run per lesson, so each retrieves its own
+   *  evidence and persists its own citations. `useResearch` is TRI-STATE for the same reason
+   *  as on the single-lesson route: undefined preserves each lesson's stored preference. */
+  generateBatch: (
+    lessonIds: string[],
+    useResearch?: boolean,
+    sectionsOnly = false,
+  ): Promise<BatchGenerateResult> =>
+    apiClient
+      .post("/admin/content/generate-batch", {
+        lesson_ids: lessonIds,
+        use_research: useResearch,
+        sections_only: sectionsOnly,
+      })
+      .then((r) => r.data),
+  getFrameworkResearch: (fwId: string): Promise<FrameworkResearch> =>
+    apiClient.get(`/admin/frameworks/${fwId}/research`).then((r) => r.data),
+  // Starts an ASYNCHRONOUS pack build: the response is an accepted run, not a finished
+  // pack. Poll getFrameworkResearch until latest_run reaches a terminal status, and never
+  // treat a non-`ready` pack as usable — the workflow writes chunks incrementally and
+  // flips the pack to ready only at the end.
+  buildResearchPack: (
+    fwId: string,
+    payload?: { pinned_version?: string | null; exclusions?: string[] }
+  ): Promise<ResearchRun> =>
+    apiClient
+      .post(`/admin/frameworks/${fwId}/research`, {
+        pinned_version: payload?.pinned_version || null,
+        exclusions: payload?.exclusions || [],
+      })
+      .then((r) => r.data),
+  listResearchRuns: (fwId: string): Promise<ResearchRun[]> =>
+    apiClient.get(`/admin/frameworks/${fwId}/research/runs`).then((r) => r.data),
+  // The path-level "use external trusted sources" toggle maps onto these two. Disabling
+  // removes the pack from retrieval without deleting evidence, so re-enabling restores
+  // grounding with no rebuild.
+  enableResearchPack: (packId: string): Promise<ResearchPack> =>
+    apiClient.post(`/admin/research/packs/${packId}/enable`).then((r) => r.data),
+  disableResearchPack: (packId: string): Promise<ResearchPack> =>
+    apiClient.post(`/admin/research/packs/${packId}/disable`).then((r) => r.data),
   listRuns: (id: string): Promise<GenerationRun[]> =>
     apiClient.get(`/admin/content/${id}/runs`).then((r) => r.data),
 
@@ -744,6 +1030,9 @@ export const adminService = {
       summary?: string
       order_index?: number
       source: unknown
+      // Omit unless the admin explicitly chose. Undefined is serialised away by axios,
+      // leaving the lesson's choice unspecified — which is what keeps a pack resolving.
+      use_research?: boolean
     }
   ): Promise<ContentItem> =>
     apiClient.post(`/admin/frameworks/${fwId}/content`, payload).then((r) => r.data),

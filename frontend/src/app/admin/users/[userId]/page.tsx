@@ -10,24 +10,20 @@ import Link from "next/link"
 import {
   ArrowLeft, ShieldCheck, User as UserIcon, BookOpenCheck, Target, Flame,
   CalendarDays, Trophy, Loader2, CircleCheck, LogIn, LogOut, Clock, Circle,
-  Hourglass, History, Download, Mail,
+  Hourglass, History, Download, Mail, ChevronRight,
 } from "lucide-react"
 import {
-  adminUsersService, ManagedUser, UserProgress, UserActivity,
+  adminUsersService, AttemptRecord, ManagedUser, UserProgress, UserActivity,
 } from "../../../../services/admin-users-service"
 import { extractError } from "../../../../services/admin-service"
 import { downloadUserActivityReport } from "../../../../utils/user-activity-report"
-import { parseUtc } from "../../../../utils/date"
+// formatDuration moved to utils/date.ts — it was copy-pasted here and in the PDF
+// report builder, and both now share one definition.
+import { formatDuration, parseUtc } from "../../../../utils/date"
+import { AttemptCard } from "../../_components/attempt-card"
 
-/** "3661" -> "1h 1m" ; "45" -> "45s" ; "125" -> "2m 5s" */
-function formatDuration(totalSeconds: number): string {
-  if (totalSeconds < 60) return `${totalSeconds}s`
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-  if (hours > 0) return `${hours}h ${minutes}m`
-  return `${minutes}m ${seconds}s`
-}
+/** How many recent attempts the learner page previews before you drill into a lesson. */
+const ATTEMPT_PREVIEW = 15
 
 const TIMELINE_ICON: Record<UserActivity["timeline"][number]["type"], React.ReactNode> = {
   login: <LogIn className="w-4 h-4 text-emerald-400" />,
@@ -44,6 +40,7 @@ export default function AdminUserDetailPage() {
   const [user, setUser] = useState<ManagedUser | null>(null)
   const [progress, setProgress] = useState<UserProgress | null>(null)
   const [activity, setActivity] = useState<UserActivity | null>(null)
+  const [attempts, setAttempts] = useState<AttemptRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [sendingEmail, setSendingEmail] = useState(false)
@@ -55,15 +52,17 @@ export default function AdminUserDetailPage() {
     const load = async () => {
       setLoading(true)
       try {
-        const [u, p, a] = await Promise.all([
+        const [u, p, a, at] = await Promise.all([
           adminUsersService.get(userId),
           adminUsersService.progress(userId),
           adminUsersService.activity(userId),
+          adminUsersService.attempts(userId, { limit: ATTEMPT_PREVIEW }),
         ])
         if (!active) return
         setUser(u)
         setProgress(p)
         setActivity(a)
+        setAttempts(at.attempts)
         setError(null)
       } catch (err) {
         if (active) setError(extractError(err, "Failed to load user"))
@@ -220,13 +219,60 @@ export default function AdminUserDetailPage() {
         )}
       </div>
 
+      {/* Engagement totals.
+          These come straight from `activity.totals`, which the API has always
+          returned and this page never rendered — while the PDF export DID show them.
+          So the download was strictly more informative than the screen. Labels match
+          the PDF's ("TIME ON PLATFORM", "AVG SESSION") so the two cannot disagree. */}
+      {activity && (
+        <div>
+          <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3">Engagement</h2>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <ProgressTile
+              icon={<LogIn className="w-4 h-4" />}
+              label="Sessions"
+              value={String(activity.totals.session_count)}
+              sub={
+                activity.totals.last_login_at
+                  ? `last ${parseUtc(activity.totals.last_login_at).toLocaleDateString()}`
+                  : "never logged in"
+              }
+            />
+            <ProgressTile
+              icon={<Clock className="w-4 h-4" />}
+              label="Time on platform"
+              value={formatDuration(activity.totals.total_login_seconds)}
+              sub="active time, idle excluded"
+            />
+            <ProgressTile
+              icon={<Hourglass className="w-4 h-4" />}
+              label="Avg session"
+              value={formatDuration(activity.totals.avg_session_seconds)}
+              sub={`across ${activity.totals.session_count} session${activity.totals.session_count === 1 ? "" : "s"}`}
+            />
+            <ProgressTile
+              icon={<BookOpenCheck className="w-4 h-4" />}
+              label="Time on lessons"
+              value={formatDuration(activity.totals.total_lesson_seconds)}
+              sub="reading + practice"
+            />
+          </div>
+        </div>
+      )}
+
       {/* Recent completions */}
       <div>
         <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3">Recent lesson completions</h2>
         {progress && progress.recent_completions.length > 0 ? (
-          <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10">
+          <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10 overflow-hidden">
             {progress.recent_completions.map((c) => (
-              <div key={c.lesson_id} className="flex items-center gap-3 px-4 py-3 bg-[#18221d]/60">
+              // Clickable: the point of the drill-down. Rows carried `lesson_id` all
+              // along and simply never linked anywhere.
+              <Link
+                key={c.lesson_id}
+                href={`/admin/users/${userId}/lessons/${c.lesson_id}`}
+                className="flex items-center gap-3 px-4 py-3 bg-[#18221d]/60 hover:bg-[#20302a]/60 transition-colors"
+              >
                 <CircleCheck className="w-4 h-4 text-emerald-400 shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="text-sm text-on-surface truncate">{c.title}</div>
@@ -239,7 +285,8 @@ export default function AdminUserDetailPage() {
                     <Trophy className="w-3 h-3" /> Challenge passed
                   </span>
                 )}
-              </div>
+                <ChevronRight className="w-4 h-4 text-on-surface-variant/40 shrink-0" />
+              </Link>
             ))}
           </div>
         ) : (
@@ -293,9 +340,13 @@ export default function AdminUserDetailPage() {
       <div>
         <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3">Time spent per lesson</h2>
         {activity && activity.lesson_time.length > 0 ? (
-          <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10">
+          <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10 overflow-hidden">
             {activity.lesson_time.map((lt) => (
-              <div key={lt.lesson_id} className="flex items-center gap-3 px-4 py-3 bg-[#18221d]/60">
+              <Link
+                key={lt.lesson_id}
+                href={`/admin/users/${userId}/lessons/${lt.lesson_id}`}
+                className="flex items-center gap-3 px-4 py-3 bg-[#18221d]/60 hover:bg-[#20302a]/60 transition-colors"
+              >
                 <Hourglass className="w-4 h-4 text-primary shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="text-sm text-on-surface truncate">{lt.title}</div>
@@ -304,12 +355,35 @@ export default function AdminUserDetailPage() {
                   </div>
                 </div>
                 <div className="text-sm text-on-surface font-medium shrink-0">{formatDuration(lt.total_seconds)}</div>
-              </div>
+                <ChevronRight className="w-4 h-4 text-on-surface-variant/40 shrink-0" />
+              </Link>
             ))}
           </div>
         ) : (
           <div className="text-center py-10 text-on-surface-variant text-sm border border-dashed border-[#3a4a40]/30 rounded-xl">
             No lesson time tracked yet.
+          </div>
+        )}
+      </div>
+
+      {/* Exercise attempts.
+          The timeline below can only ever say "answered an exercise correctly" — the
+          events it merges carry no exercise reference. This section is the actual
+          answer history: expand a row for the question the learner saw, what they
+          picked, and what was right. */}
+      <div>
+        <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3 flex items-center gap-2">
+          <Target className="w-4 h-4" /> Recent exercise attempts
+        </h2>
+        {attempts.length > 0 ? (
+          <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10 overflow-hidden">
+            {attempts.map((a) => (
+              <AttemptCard key={a.attempt_id} attempt={a} showLesson />
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-10 text-on-surface-variant text-sm border border-dashed border-[#3a4a40]/30 rounded-xl">
+            No exercise attempts recorded yet.
           </div>
         )}
       </div>

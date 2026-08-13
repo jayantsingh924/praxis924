@@ -5,7 +5,7 @@
 "use client"
 
 import { useState } from "react"
-import { GripVertical, Plus, X, Check } from "lucide-react"
+import { GripVertical, Plus, X, Check, BrainCircuit } from "lucide-react"
 import { ContentSummary, LessonLevel } from "../../../../../services/admin-service"
 import { LessonRow } from "./LessonRow"
 
@@ -16,10 +16,14 @@ export function LessonOutline({
   reorderable,
   onToggleSelect,
   onGenerate,
+  onResearchGenerate,
   onPublish,
   onDelete,
   onReorder,
   onInsert,
+  researchAvailable = false,
+  researchVersion,
+  researchReason,
 }: {
   items: ContentSummary[]
   selected: Set<string>
@@ -27,10 +31,20 @@ export function LessonOutline({
   reorderable: boolean
   onToggleSelect: (id: string) => void
   onGenerate: (id: string) => void
+  /** Research-grounded generation for ONE lesson from the list. */
+  onResearchGenerate?: (id: string) => void
   onPublish: (id: string) => void
   onDelete: (id: string) => void
   onReorder: (orderedIds: string[]) => void
-  onInsert: (index: number, data: { title: string; topic?: string; level: LessonLevel }) => void
+  onInsert: (
+    index: number,
+    data: { title: string; topic?: string; level: LessonLevel; useResearch?: boolean },
+  ) => void
+  // Grounding context for the insert form. Passed down rather than read here so the
+  // outline and the setup panel cannot disagree about whether this path is grounded.
+  researchAvailable?: boolean
+  researchVersion?: string | null
+  researchReason?: string | null
 }) {
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [overIndex, setOverIndex] = useState<number | null>(null)
@@ -56,7 +70,18 @@ export function LessonOutline({
 
   return (
     <div>
-      {reorderable && <InsertSlot index={0} active={insertIndex === 0} onOpen={setInsertIndex} onClose={() => setInsertIndex(null)} onInsert={onInsert} />}
+      {reorderable && (
+        <InsertSlot
+          index={0}
+          active={insertIndex === 0}
+          onOpen={setInsertIndex}
+          onClose={() => setInsertIndex(null)}
+          onInsert={onInsert}
+          researchAvailable={researchAvailable}
+          researchVersion={researchVersion}
+          researchReason={researchReason}
+        />
+      )}
 
       {items.map((item, idx) => (
         <div key={item.id}>
@@ -100,6 +125,11 @@ export function LessonOutline({
               }
               onToggleSelect={() => onToggleSelect(item.id)}
               onGenerate={() => onGenerate(item.id)}
+              onResearchGenerate={
+                onResearchGenerate ? () => onResearchGenerate(item.id) : undefined
+              }
+              researchAvailable={researchAvailable}
+              researchReason={researchReason}
               onPublish={() => onPublish(item.id)}
               onDelete={() => onDelete(item.id)}
             />
@@ -112,6 +142,9 @@ export function LessonOutline({
               onOpen={setInsertIndex}
               onClose={() => setInsertIndex(null)}
               onInsert={onInsert}
+              researchAvailable={researchAvailable}
+              researchVersion={researchVersion}
+              researchReason={researchReason}
             />
           )}
         </div>
@@ -126,24 +159,47 @@ function InsertSlot({
   onOpen,
   onClose,
   onInsert,
+  researchAvailable,
+  researchVersion,
+  researchReason,
 }: {
   index: number
   active: boolean
   onOpen: (i: number) => void
   onClose: () => void
-  onInsert: (index: number, data: { title: string; topic?: string; level: LessonLevel }) => void
+  onInsert: (
+    index: number,
+    data: { title: string; topic?: string; level: LessonLevel; useResearch?: boolean },
+  ) => void
+  /** Whether this path has a pack generation would actually use. */
+  researchAvailable: boolean
+  researchVersion?: string | null
+  /** Why research won't apply, when it won't — shown instead of a dead checkbox. */
+  researchReason?: string | null
 }) {
   const [title, setTitle] = useState("")
   const [topic, setTopic] = useState("")
   const [level, setLevel] = useState<LessonLevel>("basic")
+  // Preselected, because a path with a ready pack should ground in it by default — the
+  // admin built it for exactly this. Inert when no pack is usable.
+  const [useResearch, setUseResearch] = useState(true)
 
   if (active) {
     const submit = () => {
       if (!title.trim()) return
-      onInsert(index, { title: title.trim(), topic: topic.trim() || undefined, level })
+      onInsert(index, {
+        title: title.trim(),
+        topic: topic.trim() || undefined,
+        level,
+        // Only send a choice when research is actually available AND the admin turned it
+        // down. With no usable pack there is nothing to opt out of, so sending `false`
+        // would record a decision the admin never made.
+        useResearch: researchAvailable && !useResearch ? false : undefined,
+      })
       setTitle("")
       setTopic("")
       setLevel("basic")
+      setUseResearch(true)
       onClose()
     }
     return (
@@ -187,6 +243,31 @@ function InsertSlot({
         >
           <X className="w-4 h-4" />
         </button>
+
+        {/* Grounding. Full-width so it wraps below the fields on a phone rather than
+            squeezing the title input. Research unavailable is explained, never blocking —
+            the lesson is created either way. */}
+        <div className="w-full flex items-center gap-2 flex-wrap pt-1">
+          {researchAvailable ? (
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={useResearch}
+                onChange={(e) => setUseResearch(e.target.checked)}
+                className="h-3.5 w-3.5 rounded accent-violet-400"
+              />
+              <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant">
+                <BrainCircuit className="w-3.5 h-3.5 text-violet-300" />
+                Research-backed
+                {researchVersion ? ` · v${researchVersion}` : ""}
+              </span>
+            </label>
+          ) : (
+            <span className="text-xs text-on-surface-variant/70">
+              {researchReason || "Standard grounding."}
+            </span>
+          )}
+        </div>
       </div>
     )
   }

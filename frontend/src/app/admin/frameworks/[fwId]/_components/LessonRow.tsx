@@ -6,7 +6,7 @@
 
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { ChevronRight, Sparkles, RefreshCw, Send, Trash2, Loader2 } from "lucide-react"
+import { ChevronRight, Sparkles, RefreshCw, Send, Trash2, Loader2, BrainCircuit } from "lucide-react"
 import { ContentSummary } from "../../../../../services/admin-service"
 import { GenBadge, StatusBadge } from "../../../../../components/badges"
 import { regenerateLessonWarning } from "../../../_lib/regenerate-confirm"
@@ -20,6 +20,9 @@ export function LessonRow({
   dragging,
   onToggleSelect,
   onGenerate,
+  onResearchGenerate,
+  researchAvailable = false,
+  researchReason,
   onPublish,
   onDelete,
 }: {
@@ -31,6 +34,13 @@ export function LessonRow({
   dragging?: boolean
   onToggleSelect: () => void
   onGenerate: () => void
+  /** Research-grounded generation for this one lesson. Omitted => the action is not rendered. */
+  onResearchGenerate?: () => void
+  researchAvailable?: boolean
+  /** Why research is unavailable. Shown as the disabled button's tooltip, so the row explains
+   *  itself instead of offering a greyed control with no reason — the same dead end the lesson
+   *  detail page had. */
+  researchReason?: string | null
   onPublish: () => void
   onDelete: () => void
 }) {
@@ -49,6 +59,15 @@ export function LessonRow({
     const warning = regenerateLessonWarning(item)
     if (warning && !confirm(warning)) return
     onGenerate()
+  }
+
+  // Same guard as standard generation: research grounding changes nothing about the fact that
+  // a regeneration replaces authoring work on a published lesson.
+  const handleResearchGenerate = () => {
+    if (!onResearchGenerate) return
+    const warning = regenerateLessonWarning(item)
+    if (warning && !confirm(warning)) return
+    onResearchGenerate()
   }
 
   return (
@@ -92,6 +111,21 @@ export function LessonRow({
           >
             <GenIcon className={`w-4 h-4 ${generating ? "animate-spin" : ""}`} />
           </button>
+          {onResearchGenerate && (
+            <button
+              onClick={handleResearchGenerate}
+              disabled={busy || generating || !researchAvailable}
+              data-testid="row-research-generate"
+              title={
+                researchAvailable
+                  ? "Research & Generate — ground this lesson in this path's research pack"
+                  : researchReason || "Research grounding is not available for this path"
+              }
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg text-violet-300 hover:bg-violet-500/15 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <BrainCircuit className="w-4 h-4" />
+            </button>
+          )}
           <button
             onClick={onPublish}
             disabled={busy || !generated || published}

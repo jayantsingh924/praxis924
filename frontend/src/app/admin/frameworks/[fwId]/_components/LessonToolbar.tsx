@@ -4,7 +4,7 @@
  */
 "use client"
 
-import { Search, Sparkles, Send, Trash2, X, Loader2, Wand2, ClipboardCheck, ListPlus } from "lucide-react"
+import { Search, Sparkles, Send, Trash2, X, Loader2, Wand2, ClipboardCheck, ListPlus, BrainCircuit } from "lucide-react"
 import { ContentSummary } from "../../../../../services/admin-service"
 
 export type LevelFilter = "all" | "basic" | "intermediate" | "advanced"
@@ -44,6 +44,9 @@ export function LessonToolbar({
   bulkActive,
   onClearSelection,
   onBulkGenerate,
+  onBulkResearchGenerate,
+  researchAvailable = false,
+  researchReason,
   onBulkPublish,
   onBulkDelete,
   onGenerateAll,
@@ -66,6 +69,12 @@ export function LessonToolbar({
   bulkActive: boolean
   onClearSelection: () => void
   onBulkGenerate: () => void
+  /** Research-grounded generation for the selection. Omitted => the action is not rendered. */
+  onBulkResearchGenerate?: () => void
+  researchAvailable?: boolean
+  /** Why research is unavailable, so the disabled state explains itself instead of just
+   *  being greyed out — a greyed button with no reason is the dead end this change removes. */
+  researchReason?: string | null
   onBulkPublish: () => void
   onBulkDelete: () => void
   onGenerateAll: () => void
@@ -165,6 +174,23 @@ export function LessonToolbar({
             >
               <Sparkles className="w-3.5 h-3.5" /> Generate
             </button>
+            {onBulkResearchGenerate && (
+              <button
+                onClick={onBulkResearchGenerate}
+                data-testid="bulk-research-generate"
+                disabled={!researchAvailable}
+                title={
+                  researchAvailable
+                    ? "Generate the selected lessons from this path's research pack. Each lesson retrieves its own evidence; no external fetches."
+                    : researchReason || "Research grounding is not available for this path"
+                }
+                className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-violet-500/20 text-violet-100 border border-violet-500/30 text-xs font-bold hover:bg-violet-500/30 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <BrainCircuit className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Research &amp; Generate</span>
+                <span className="sm:hidden">Research</span>
+              </button>
+            )}
             <button
               onClick={onBulkPublish}
               className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600/80 text-white text-xs font-bold hover:bg-emerald-600 transition-all"

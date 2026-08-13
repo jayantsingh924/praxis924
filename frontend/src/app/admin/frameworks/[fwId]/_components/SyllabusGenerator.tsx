@@ -59,6 +59,9 @@ export function SyllabusGenerator({
       <button
         type="submit"
         disabled={busy}
+        data-testid="submit-syllabus"
+        /* The action CARD that reveals this form is also labelled "Generate syllabus", so a
+           name-based selector matches two elements. A testid is the stable handle. */
         className="h-11 px-5 inline-flex items-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60"
       >
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}

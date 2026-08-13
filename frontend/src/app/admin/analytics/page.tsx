@@ -11,14 +11,19 @@ import {
   Loader2, ShieldCheck, TrendingUp,
 } from "lucide-react"
 import {
-  adminAnalyticsService, AnalyticsOverview, DayCount,
+  adminAnalyticsService, AnalyticsOverview,
 } from "../../../services/admin-analytics-service"
 import { extractError } from "../../../services/admin-service"
+import { AreaChart } from "../_components/area-chart"
 
-// Chart mark color — validated against the dark surface (#18221d):
-// lightness band, chroma and 3:1 contrast all pass. Hover uses the brand primary.
+// Chart mark colour — one hue, and single-series charts only.
+//
+// Measured, not chosen: the palette validator run against this card surface (#18221d)
+// rejects every pair of this product's brand hues for two-series use —
+// mint↔teal is ΔE 8.2 to normal vision (hard fail, floor is 15) and mint↔sand is
+// ΔE 5.7 under protanopia. So identity is never carried by colour here; each chart
+// plots one measure and names it in its title, which is also why none needs a legend.
 const BAR = "#0ea87a"
-const BAR_HOVER = "#10e0a0"
 
 export default function AdminAnalyticsPage() {
   const [data, setData] = useState<AnalyticsOverview | null>(null)
@@ -78,15 +83,36 @@ export default function AdminAnalyticsPage() {
         <StatTile icon={<BookOpenCheck className="w-4 h-4" />} label="Completions" value={engagement.completions} sub={`${engagement.completions_7d} in last 7 days`} />
       </div>
 
-      {/* Trends */}
-      <div className="grid lg:grid-cols-2 gap-4">
-        <TrendCard title="Signups — last 14 days" series={data.signups_by_day} />
-        <TrendCard title="Exercise attempts — last 14 days" series={data.activity_by_day} />
+      {/* Trends.
+          Three single-series charts rather than two, and logins is the one that was
+          missing: sessions are the densest signal the platform records, while the old
+          pair charted attempts — which can sit at zero for weeks and made half this
+          row look broken. Each chart plots ONE measure on ONE axis; signups (tens) and
+          logins (hundreds) are different scales and must never share a y-axis. */}
+      <div className="grid lg:grid-cols-3 gap-4">
+        <AreaChart
+          title="Logins per day"
+          series={data.logins_by_day}
+          unit="logins"
+          emptyLabel="No logins in the last 30 days"
+        />
+        <AreaChart
+          title="Signups per day"
+          series={data.signups_by_day}
+          unit="signups"
+          emptyLabel="No signups in the last 30 days"
+        />
+        <AreaChart
+          title="Exercise attempts per day"
+          series={data.activity_by_day}
+          unit="attempts"
+          emptyLabel="No exercise attempts in the last 30 days"
+        />
       </div>
 
       {/* Top lessons + recent signups */}
       <div className="grid lg:grid-cols-2 gap-4">
-        <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5">
+        <div className="min-w-0 bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5">
           <h3 className="flex items-center gap-2 text-sm font-bold text-on-surface mb-4">
             <TrendingUp className="w-4 h-4 text-primary" /> Most-completed lessons
           </h3>
@@ -99,7 +125,7 @@ export default function AdminAnalyticsPage() {
           )}
         </div>
 
-        <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5">
+        <div className="min-w-0 bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5">
           <h3 className="flex items-center gap-2 text-sm font-bold text-on-surface mb-4">
             <UserPlus className="w-4 h-4 text-primary" /> Latest signups
           </h3>
@@ -149,58 +175,6 @@ function StatTile({
   )
 }
 
-/** 14-day single-series bar chart. One hue, per-bar hover tooltip, 2px gaps,
- *  4px rounded top ends anchored to the baseline. */
-function TrendCard({ title, series }: { title: string; series: DayCount[] }) {
-  const max = Math.max(1, ...series.map((d) => d.count))
-  const total = series.reduce((acc, d) => acc + d.count, 0)
-  const fmt = (iso: string) =>
-    new Date(iso + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })
-
-  return (
-    <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5">
-      <div className="flex items-baseline justify-between mb-4">
-        <h3 className="text-sm font-bold text-on-surface">{title}</h3>
-        <span className="text-xs text-on-surface-variant">{total} total</span>
-      </div>
-      <div className="flex items-end gap-[2px] h-28" role="img" aria-label={title}>
-        {series.map((d) => (
-          <div key={d.date} className="group relative flex-1 h-full flex flex-col justify-end">
-            {/* hover target spans the full column height */}
-            <div
-              className="w-full rounded-t-[4px] transition-colors"
-              style={{
-                height: d.count > 0 ? `${Math.max(6, (d.count / max) * 100)}%` : "2px",
-                backgroundColor: d.count > 0 ? BAR : "#26332c",
-              }}
-            />
-            <div
-              className="pointer-events-none absolute -top-8 left-1/2 -translate-x-1/2 hidden group-hover:block whitespace-nowrap bg-[#0a100d] border border-[#3a4a40]/40 rounded-md px-2 py-1 text-[11px] text-on-surface z-10"
-            >
-              {fmt(d.date)} · <span className="font-bold">{d.count}</span>
-            </div>
-            <div
-              className="absolute inset-0"
-              onMouseEnter={(e) => {
-                const bar = (e.currentTarget.parentElement?.firstElementChild as HTMLElement)
-                if (bar && d.count > 0) bar.style.backgroundColor = BAR_HOVER
-              }}
-              onMouseLeave={(e) => {
-                const bar = (e.currentTarget.parentElement?.firstElementChild as HTMLElement)
-                if (bar && d.count > 0) bar.style.backgroundColor = BAR
-              }}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="flex justify-between mt-2 text-[10px] text-on-surface-variant">
-        <span>{fmt(series[0]?.date || "")}</span>
-        <span>{fmt(series[series.length - 1]?.date || "")}</span>
-      </div>
-    </div>
-  )
-}
-
 /** Horizontal bar list with direct value labels (magnitude by category). */
 function HBarList({ items }: { items: { id: string; label: string; value: number }[] }) {
   const max = Math.max(1, ...items.map((i) => i.value))
@@ -209,7 +183,12 @@ function HBarList({ items }: { items: { id: string; label: string; value: number
       {items.map((item) => (
         <div key={item.id} className="group">
           <div className="flex items-baseline justify-between gap-3 mb-1">
-            <span className="text-xs text-on-surface truncate">{item.label}</span>
+            {/* min-w-0 is what makes `truncate` actually truncate. Without it this flex
+                item's min-content width is the full un-wrapped title (truncate sets
+                `white-space: nowrap`), so a long lesson name pushed the card past the
+                viewport — measured at 75px of horizontal document overflow on a 390px
+                screen, and this page was the only admin page that overflowed. */}
+            <span className="text-xs text-on-surface truncate min-w-0">{item.label}</span>
             <span className="text-xs font-bold text-on-surface shrink-0">{item.value}</span>
           </div>
           <div className="h-2 rounded-r-[4px] bg-[#0f1714] overflow-hidden">

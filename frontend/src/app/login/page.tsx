@@ -9,6 +9,8 @@ import { useAuthStore } from "../../store/use-auth-store"
 import { apiClient } from "../../services/api-client"
 import { BrandLogo } from "../../components/brand-logo"
 import { BetaBanner } from "../../components/beta-banner"
+import { AuroraBackdrop } from "../../components/site-chrome"
+import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -38,53 +40,13 @@ export default function LoginPage() {
     }
   }, [mounted, token, role, router])
 
-  useEffect(() => {
-    // Spotlight and focus scaling logic
-    const card = document.querySelector(".glass-card") as HTMLElement;
-    const inputs = document.querySelectorAll("input");
-
-    const onFocus = () => {
-      if (card) {
-        card.style.borderColor = "rgba(16, 224, 160, 0.4)";
-        card.style.transform = "translateY(-2px)";
-      }
-    };
-
-    const onBlur = () => {
-      if (card) {
-        card.style.borderColor = "rgba(70, 69, 84, 0.2)";
-        card.style.transform = "translateY(0)";
-      }
-    };
-
-    inputs.forEach(input => {
-      input.addEventListener("focus", onFocus);
-      input.addEventListener("blur", onBlur);
-    });
-
-    const onMouseMove = (e: MouseEvent) => {
-      if (!card) return;
-      const rect = card.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      
-      if (x > 0 && x < rect.width && y > 0 && y < rect.height) {
-        card.style.background = `radial-gradient(circle at ${x}px ${y}px, rgba(16, 224, 160, 0.08) 0%, rgba(15, 23, 42, 0.4) 70%)`;
-      } else {
-        card.style.background = `rgba(15, 23, 42, 0.4)`;
-      }
-    };
-
-    document.addEventListener("mousemove", onMouseMove);
-
-    return () => {
-      inputs.forEach(input => {
-        input.removeEventListener("focus", onFocus);
-        input.removeEventListener("blur", onBlur);
-      });
-      document.removeEventListener("mousemove", onMouseMove);
-    };
-  }, []);
+  // Cursor-tracked spotlight on the card. This replaces a hand-rolled effect that
+  // also wrote `background`, `borderColor` and `transform` inline — including a slate
+  // `rgba(15, 23, 42, 0.4)` that made this card a different colour family than every
+  // other glass surface in the product. Those three now live in `.glass-card` /
+  // `.glass-card:focus-within` in globals.css, where the focus state also works for
+  // keyboard users and honours reduced motion.
+  useGlassSpotlight()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -141,9 +103,12 @@ export default function LoginPage() {
   return (
     <div className="bg-surface text-on-surface min-h-screen flex flex-col relative overflow-hidden">
       <BetaBanner />
-      {/* Atmospheric Background Elements */}
-      <div className="absolute top-[-10%] right-[-5%] w-[400px] h-[400px] bg-primary/10 rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="absolute bottom-[-10%] left-[-5%] w-[400px] h-[400px] bg-secondary-container/20 rounded-full blur-[120px] pointer-events-none"></div>
+      {/* Shared ambient backdrop — the same component the landing page and every
+          other public surface use. It replaces two hand-placed static blobs, which
+          were the reason this page felt inert next to the drifting aurora on `/`
+          (and which register.tsx had implemented differently again, with a
+          `animate-pulse` glow). */}
+      <AuroraBackdrop variant="page" particles={12} />
 
       {/* Back to home — in normal document flow, so it can never overlap the
           logo/card below it even when the page is taller than the viewport. */}

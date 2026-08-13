@@ -32,9 +32,20 @@ export interface UseFrameworkLessons {
   publishOne: (id: string) => Promise<void>
   deleteOne: (id: string) => Promise<void>
   runBulk: (ids: string[], action: "generate" | "publish" | "delete") => Promise<void>
+  /** Research-grounded generation for a selection, via the batch endpoint. Resolves to a
+   *  human-readable summary, or null when it could not be started. */
+  researchGenerateSelected: (ids: string[]) => Promise<string | null>
   reorder: (orderedIds: string[]) => Promise<void>
   arrange: () => Promise<ArrangeResult | null>
-  insertAt: (index: number, data: { title: string; topic?: string; level: ContentSummary["level"] }) => Promise<void>
+  insertAt: (
+    index: number,
+    data: {
+      title: string
+      topic?: string
+      level: ContentSummary["level"]
+      useResearch?: boolean
+    },
+  ) => Promise<void>
 }
 
 export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
@@ -187,11 +198,55 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
     [],
   )
 
+  /**
+   * Research-grounded generation for a SELECTION, via the batch endpoint rather than N
+   * single-lesson calls. The endpoint enqueues one durable run per lesson, so each lesson
+   * still retrieves its own evidence and persists its own citations — a single run covering
+   * many lessons would have to pick one evidence set for all of them.
+   *
+   * No external provider fetch happens: retrieval reads the pack's stored chunks, so a
+   * 20-lesson batch costs the same Tavily/Jina quota as a 1-lesson batch, namely none.
+   */
+  const researchGenerateSelected = useCallback(
+    async (ids: string[]): Promise<string | null> => {
+      if (ids.length === 0) return null
+      setError(null)
+      setBusyIds((prev) => {
+        const next = new Set(prev)
+        ids.forEach((id) => next.add(id))
+        return next
+      })
+      try {
+        const result = await adminService.generateBatch(ids, true)
+        await reload()
+        // Report skips rather than swallowing them: an admin who selected twelve lessons and
+        // silently got nine runs would wait for three that never started.
+        if (result.skipped.length > 0) {
+          const why = result.skipped.map((s) => `${s.lesson_id.slice(0, 8)} (${s.reason})`)
+          setError(
+            `Queued ${result.queued.length} with research. Skipped ${result.skipped.length}: ${why.join(", ")}`,
+          )
+        }
+        return `Queued ${result.queued.length} lesson(s) for research-grounded generation.`
+      } catch (err) {
+        setError(extractError(err, "Research-grounded generation could not be started"))
+        return null
+      } finally {
+        setBusyIds((prev) => {
+          const next = new Set(prev)
+          ids.forEach((id) => next.delete(id))
+          return next
+        })
+      }
+    },
+    [reload],
+  )
+
   const runBulk = useCallback(
     async (ids: string[], action: "generate" | "publish" | "delete") => {
       setError(null)
       const fns: Record<typeof action, (id: string) => Promise<unknown>> = {
-        generate: (id) => adminService.generateContent(id),
+        generate: (id) => adminService.generateContent(id, false),
         publish: (id) => adminService.publishContent(id),
         delete: (id) => adminService.deleteContent(id),
       }
@@ -241,28 +296,57 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
   )
 
   const insertAt = useCallback(
-    async (index: number, data: { title: string; topic?: string; level: ContentSummary["level"] }) => {
+    async (
+      index: number,
+      data: {
+        title: string
+        topic?: string
+        level: ContentSummary["level"]
+        useResearch?: boolean
+      },
+    ) => {
       setError(null)
       mutatingRef.current = true
+      // Two round-trips (create, then reorder). If the reorder half fails the lesson
+      // still exists — just appended rather than inserted — so the failure is reported
+      // explicitly instead of leaving the outline showing an order the server rejected.
+      let created: ContentSummary | { id: string } | null = null
       try {
-        const created = await adminService.createContent(fwId, {
+        created = await adminService.createContent(fwId, {
           title: data.title,
           topic: data.topic,
           level: data.level,
           source: { topic: data.topic || data.title, points: [] }, // minimal draft; fill via Generate
+          // Recorded at creation because Generate is a separate click — a choice held only
+          // in component state would be gone by the time it mattered.
+          use_research: data.useResearch,
         })
+      } catch (err) {
+        setError(extractError(err, "Could not insert lesson"))
+        mutatingRef.current = false
+        return
+      }
+      try {
         const ids = items.map((i) => i.id)
         const clamped = Math.max(0, Math.min(index, ids.length))
         ids.splice(clamped, 0, created.id)
         const fresh = await adminService.reorderContent(fwId, ids)
         setItems(sortLessons(fresh))
       } catch (err) {
-        setError(extractError(err, "Could not insert lesson"))
+        setError(
+          extractError(
+            err,
+            "Lesson created, but it could not be moved into position — it is at the end of the list.",
+          ),
+        )
+        // Re-read so the outline shows the server's real order rather than the intended one.
+        mutatingRef.current = false
+        await loadContent().catch(() => {})
       } finally {
         mutatingRef.current = false
       }
     },
-    [fwId, items],
+    [fwId, items, loadContent],
   )
 
   const arrange = useCallback(async (): Promise<ArrangeResult | null> => {
@@ -290,6 +374,7 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
     publishOne,
     deleteOne,
     runBulk,
+    researchGenerateSelected,
     reorder,
     arrange,
     insertAt,

@@ -4,8 +4,9 @@
  */
 "use client"
 
-import { useRef } from "react"
-import { Upload, Loader2, Database, Trash2, CheckCircle2, AlertCircle } from "lucide-react"
+import { useRef, useState } from "react"
+import { Upload, Loader2, Database, Trash2, CheckCircle2, AlertCircle, Info } from "lucide-react"
+import { Modal } from "../../../../../components/ui/modal"
 import { DataSource } from "../../../../../services/admin-service"
 
 export function DataSourcesPanel({
@@ -20,22 +21,69 @@ export function DataSourcesPanel({
   onDelete: (dsId: string) => void
 }) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const [listOpen, setListOpen] = useState(false)
+
+  // Facts for the meta line. `ready` drives the pill: an upload still indexing is not yet
+  // usable for generation, and saying "ready" then would be a lie.
+  const ready = dataSources.filter((d) => d.status === "ready").length
+  const indexing = dataSources.filter((d) => d.status !== "ready").length
+  const chunks = dataSources.reduce((n, d) => n + (d.chunk_count || 0), 0)
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Database className="w-5 h-5 text-primary" />
-          <h3 className="font-bold text-on-surface">Grounding data sources</h3>
+    <div className="flex h-full flex-col">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <Database className="w-4 h-4 text-primary shrink-0" />
+          <h3 className="text-sm font-bold text-on-surface truncate">Your materials</h3>
         </div>
+        <span
+          data-testid="materials-status"
+          className={`text-[10px] uppercase tracking-wider px-2 py-1 rounded shrink-0 ${
+            ready > 0
+              ? "bg-emerald-500/15 text-emerald-300"
+              : indexing > 0
+                ? "bg-sky-500/15 text-sky-300"
+                : "bg-[#0f1714] text-on-surface-variant"
+          }`}
+        >
+          {ready > 0 ? "ready" : indexing > 0 ? "indexing" : "not added"}
+        </span>
+      </div>
+
+      <p className="mt-2 text-xs text-on-surface-variant">
+        Your own documents or datasets (JSON/JSONL).
+      </p>
+
+      {dataSources.length > 0 ? (
+        <p data-testid="materials-meta" className="mt-2 text-xs font-mono text-primary/90">
+          {dataSources.length} file{dataSources.length === 1 ? "" : "s"}
+          {chunks > 0 ? ` · ${chunks} chunk${chunks === 1 ? "" : "s"}` : ""}
+        </p>
+      ) : (
+        <p className="mt-2 text-xs text-on-surface-variant/80">
+          Optional — documentation research alone is enough.
+        </p>
+      )}
+
+      <div className="mt-auto pt-4 flex items-center gap-2 flex-wrap">
         <button
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
-          className="h-9 px-4 inline-flex items-center gap-2 bg-primary-container text-on-primary-container text-sm font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60"
+          data-testid="upload-material"
+          className="h-9 px-3 inline-flex items-center gap-1.5 bg-primary-container text-on-primary-container text-sm font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60"
         >
           {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-          {uploading ? "Uploading…" : "Upload dataset"}
+          {uploading ? "Uploading…" : "Upload"}
         </button>
+        {dataSources.length > 0 && (
+          <button
+            onClick={() => setListOpen((o) => !o)}
+            data-testid="materials-details-toggle"
+            className="h-9 px-2.5 inline-flex items-center gap-1.5 text-xs text-on-surface-variant rounded-lg border border-[#3a4a40]/30 hover:text-primary hover:border-primary/40 transition-colors"
+          >
+            <Info className="w-3.5 h-3.5" /> Files
+          </button>
+        )}
         <input
           ref={fileRef}
           type="file"
@@ -48,15 +96,15 @@ export function DataSourcesPanel({
           }}
         />
       </div>
-      <p className="text-xs text-on-surface-variant">
-        Upload a JSON/JSONL dataset to ground this framework&apos;s lessons. It is chunked and embedded into a
-        vector index, then retrieved as source material during generation.
-      </p>
 
-      {dataSources.length === 0 ? (
-        <p className="text-sm text-on-surface-variant">No data sources yet — generation runs without grounding.</p>
-      ) : (
-        <div className="space-y-2">
+      {listOpen && (
+        <Modal
+          onClose={() => setListOpen(false)}
+          title="Your materials"
+          icon={<Database className="w-5 h-5 text-primary" />}
+        >
+          <div data-testid="materials-details" className="space-y-2">
+
           {dataSources.map((ds) => (
             <div
               key={ds.id}
@@ -94,7 +142,8 @@ export function DataSourcesPanel({
               </div>
             </div>
           ))}
-        </div>
+          </div>
+        </Modal>
       )}
     </div>
   )

@@ -24,11 +24,30 @@ import {
 const STATE_META: Record<string, { label: string; cls: string }> = {
   pool_ahead: { label: "POOL → DB", cls: "text-amber-300 border-amber-400/30 bg-amber-400/10" },
   db_ahead: { label: "DB → POOL", cls: "text-sky-300 border-sky-400/30 bg-sky-400/10" },
+  // NOT the red conflict styling: unmanaged is not a conflict, it is content the pool has never
+  // been given. And never phrase it as an error or hint at deletion — the only offered remedy is
+  // canonicalising it (backend sends `sync_to_pool`).
+  unmanaged: { label: "OUTSIDE POOL", cls: "text-violet-300 border-violet-400/30 bg-violet-400/10" },
   diverged: { label: "DIVERGED", cls: "text-red-300 border-red-400/40 bg-red-500/10" },
 }
 
-const changedCount = (s: { pool_ahead: number; db_ahead: number; diverged: number }) =>
-  s.pool_ahead + s.db_ahead + s.diverged
+/** Renders an unrecognised state as a plain label instead of crashing on `undefined.label`.
+ *  This is presentation only — it decides nothing about sync (Contract §2); it exists so a state
+ *  added by a newer backend degrades to a readable chip rather than a blank admin page. */
+const stateMeta = (state: string) =>
+  STATE_META[state] ?? {
+    label: state.replace(/_/g, " ").toUpperCase(),
+    cls: "text-on-surface-variant border-outline-variant/30 bg-on-surface-variant/10",
+  }
+
+/** Everything not `in_sync`. Must match the backend's `synced` verdict, which also counts
+ *  `unmanaged` — otherwise the badge and this panel disagree about the same payload. */
+const changedCount = (s: {
+  pool_ahead: number
+  db_ahead: number
+  unmanaged: number
+  diverged: number
+}) => s.pool_ahead + s.db_ahead + s.unmanaged + s.diverged
 
 /** One headline number. Pending leads (it is the only actionable one); conflicts only
  * shout when they exist — a permanent red "0" trains people to ignore red. */
@@ -71,7 +90,7 @@ export default function SyncPanel({ onPending }: { onPending?: (n: number) => vo
       setStatus(s)
       setCheckedAt(new Date())
       setSelected(new Set())
-      onPending?.(s.counts.pool_ahead + s.counts.db_ahead + s.counts.diverged)
+      onPending?.(changedCount(s.counts))
       setCaps(await adminService.syncCapabilities().catch(() => null))
       setHistory(await adminService.syncHistory().catch(() => []))
     } catch {
@@ -93,7 +112,7 @@ export default function SyncPanel({ onPending }: { onPending?: (n: number) => vo
     )
 
   const c = status.counts
-  const pending = c.pool_ahead + c.db_ahead + c.diverged
+  const pending = changedCount(c)
   const outOfSync = !status.synced
   const busy = loading || applying
   const keyOf = (scope: string, a: SyncArtifact) => `${scope}::${a.path}/${a.slug}`
@@ -206,9 +225,13 @@ export default function SyncPanel({ onPending }: { onPending?: (n: number) => vo
         >
           <div className="flex flex-wrap items-end justify-between gap-4">
             {outOfSync ? (
-              <div className="flex gap-6">
+              /* `flex-wrap` + gap-x/gap-y: four tiles overflow a phone in one row. */
+              <div className="flex flex-wrap gap-x-6 gap-y-3">
                 <Stat value={pending} label="Pending" tone="warn" />
                 <Stat value={c.in_sync} label="Synced" tone="ok" />
+                {/* Only when it exists — a permanent "0 outside pool" is noise, and this tile is
+                    here to be noticed on the environments that actually have some. */}
+                {c.unmanaged > 0 && <Stat value={c.unmanaged} label="Outside pool" tone="warn" />}
                 <Stat value={c.diverged} label="Conflicts" tone="bad" />
               </div>
             ) : (
@@ -321,7 +344,7 @@ export default function SyncPanel({ onPending }: { onPending?: (n: number) => vo
                           <ul className="space-y-0.5 pl-6">
                             {d.artifacts.map((a) => {
                               const k = keyOf(sc.scope, a)
-                              const m = STATE_META[a.state]
+                              const m = stateMeta(a.state)
                               return (
                                 <li
                                   key={k}
@@ -333,7 +356,16 @@ export default function SyncPanel({ onPending }: { onPending?: (n: number) => vo
                                     checked={selected.has(k)}
                                     onChange={() => toggle(k)}
                                     className="disabled:opacity-30 shrink-0"
-                                    title={a.selectable ? a.recommended_action : "manual review required"}
+                                    title={
+                                      a.selectable
+                                        ? a.recommended_action
+                                        : a.state === "unmanaged"
+                                          // Not "review required": nothing is wrong with it. The pool
+                                          // simply has no copy, and first canonicalisation of a whole
+                                          // domain is deliberate, so it stays out of bulk select.
+                                          ? "outside the canonical pool — canonicalise this scope deliberately"
+                                          : "manual review required"
+                                    }
                                   />
                                   <BookOpen className="w-3.5 h-3.5 text-primary/60 shrink-0" />
                                   <span className="text-on-surface text-xs truncate min-w-0 flex-1">

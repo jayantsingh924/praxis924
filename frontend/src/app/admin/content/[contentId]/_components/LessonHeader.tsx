@@ -8,7 +8,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, Sparkles, Send, Trash2, Loader2, RefreshCw, Wand2, Pencil, Check, X } from "lucide-react"
 import { LessonDetail, LessonLevel } from "../../../../../services/admin-service"
-import { LevelBadge, GenBadge, StatusBadge } from "../../../../../components/badges"
+import { LevelBadge, GenBadge, StatusBadge, GroundingBadge } from "../../../../../components/badges"
 import type { LessonBusy } from "../_hooks/useLesson"
 import { regenerateLessonWarning } from "../../../_lib/regenerate-confirm"
 
@@ -17,6 +17,7 @@ const inputCls =
 
 export function LessonHeader({
   lesson,
+  groundingMode,
   busy,
   onGenerate,
   onFillGaps,
@@ -25,6 +26,9 @@ export function LessonHeader({
   onSaveMeta,
 }: {
   lesson: LessonDetail
+  /** From /provenance — undefined while it loads, so the badge stays hidden rather than
+   *  briefly claiming "standard generation" for a research-grounded lesson. */
+  groundingMode?: string | null
   busy: LessonBusy
   onGenerate: () => void
   onFillGaps: () => void
@@ -109,6 +113,9 @@ export function LessonHeader({
             <LevelBadge level={lesson.level} />
             <GenBadge status={lesson.generation_status} />
             <StatusBadge status={lesson.status} />
+            {/* A DIFFERENT axis from the three above: generated = the pipeline ran,
+                published = learners see it, this = what the pipeline was given. */}
+            <GroundingBadge mode={groundingMode} />
             <span className="text-xs text-on-surface-variant">v{lesson.version}</span>
           </div>
         </div>

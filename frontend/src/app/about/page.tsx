@@ -1,5 +1,5 @@
 /*
- * Praxis924 — About page (public). The story, philosophy and person behind the
+ * Praxis924 — About page (public). The story, philosophy and people behind the
  * platform. Server component so `metadata` is emitted for SEO.
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
@@ -8,6 +8,8 @@ import Link from "next/link"
 import { ArrowRight, Target, BookOpen, HeartHandshake, GitBranch, Mail } from "lucide-react"
 import { PublicShell } from "../../components/public-shell"
 import { SITE_NAME, CONTACT_EMAIL } from "../../lib/site"
+// Shared with the landing page's Builders section and the Organization JSON-LD.
+import { BUILDERS } from "../../lib/team"
 
 export const metadata: Metadata = {
   title: "About — Praxis924",
@@ -98,8 +100,14 @@ export default function AboutPage() {
         <section className="mb-14 glass-card rounded-3xl p-6 sm:p-8">
           <h2 className="font-['Geist'] text-2xl font-bold text-on-surface tracking-tight mb-4">Who&apos;s behind it</h2>
           <p className="text-on-surface-variant leading-relaxed mb-4">
-            {SITE_NAME} is built by <span className="text-on-surface font-semibold">Jayant Singh</span> —
-            early-stage, small, and growing with the people using it. It&apos;s honest about being
+            {SITE_NAME} is built by{" "}
+            {BUILDERS.map((b, i) => (
+              <span key={b.name}>
+                {i > 0 && (i === BUILDERS.length - 1 ? " and " : ", ")}
+                <span className="text-on-surface font-semibold">{b.name}</span>
+              </span>
+            ))}{" "}
+            — early-stage, small, and growing with the people using it. It&apos;s honest about being
             early: rough edges exist, and the fastest way it improves is people trying it, asking
             questions, and flagging what&apos;s wrong or missing.
           </p>

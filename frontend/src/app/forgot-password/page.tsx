@@ -5,8 +5,11 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { authService } from "../../services/auth-service"
 import { BrandLogo } from "../../components/brand-logo"
+import { AuroraBackdrop } from "../../components/site-chrome"
+import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
 
 export default function ForgotPasswordPage() {
+  useGlassSpotlight()
   const [email, setEmail] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -29,8 +32,9 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="bg-surface text-on-surface min-h-screen flex flex-col items-center justify-center relative overflow-hidden">
-      <div className="absolute top-[-10%] right-[-5%] w-[400px] h-[400px] bg-primary/10 rounded-full blur-[120px] pointer-events-none"></div>
-      <div className="absolute bottom-[-10%] left-[-5%] w-[400px] h-[400px] bg-secondary-container/20 rounded-full blur-[120px] pointer-events-none"></div>
+      {/* Shared ambient backdrop — same component as /login, /register and the
+          public pages, replacing two hand-placed static blobs. */}
+      <AuroraBackdrop variant="page" particles={10} />
 
       <Link
         href="/login"

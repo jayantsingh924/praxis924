@@ -10,8 +10,11 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, CheckCircle2, XCircle } from "lucide-react"
 import { authService } from "../../services/auth-service"
 import { BrandLogo } from "../../components/brand-logo"
+import { AuroraBackdrop } from "../../components/site-chrome"
+import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
 
 function ResetPasswordInner() {
+  useGlassSpotlight()
   const router = useRouter()
   const params = useSearchParams()
   const token = params.get("token")
@@ -70,6 +73,10 @@ function ResetPasswordInner() {
 
   return (
     <div className="bg-surface text-on-surface min-h-screen flex flex-col items-center justify-center relative overflow-hidden">
+      {/* Shared ambient backdrop. This page previously had none at all, so arriving
+          here from the emailed link dropped you onto a flat surface. */}
+      <AuroraBackdrop variant="page" particles={10} />
+
       <Link
         href="/login"
         className="absolute top-6 left-6 z-20 flex items-center gap-1.5 text-sm text-on-surface-variant hover:text-primary transition-colors"

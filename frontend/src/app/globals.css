@@ -69,6 +69,18 @@
   transform: translateY(-4px);
 }
 
+/* A card containing the focused field lights up — the auth forms' "this card is
+   active" state. Previously done in JS by writing inline `borderColor`/`transform`
+   on whichever `.glass-card` happened to be first in the document, which both
+   outranked this stylesheet and broke on any page with two cards. As CSS it also
+   works for keyboard users, who never generate the focus events that version
+   listened for. */
+.glass-card:focus-within {
+  border-color: rgba(16, 224, 160, 0.4);
+  box-shadow: 0 12px 40px rgba(7, 13, 31, 0.5), 0 0 30px rgba(16, 224, 160, 0.08);
+  transform: translateY(-2px);
+}
+
 .hover-glow:hover {
   filter: drop-shadow(0 0 8px rgba(16, 224, 160, 0.5));
 }
@@ -99,16 +111,26 @@
   gap: 1.5rem;
 }
 
-/* Smooth Entrance Scroll Animations */
+/* Smooth Entrance Scroll Animations.
+   Now carries the same blur-to-focus as `.reveal` — the pure 30px slide was so
+   restrained that a visitor scrolling at normal speed never registered it, which is
+   a large part of why the landing page read as having no motion at all. Same
+   easing and duration; only the blur is new, and it is what makes the arrival
+   legible. */
 .fade-in-up {
   opacity: 0;
   transform: translateY(30px);
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  filter: blur(5px);
+  transition:
+    opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .fade-in-up.visible {
   opacity: 1;
   transform: translateY(0);
+  filter: blur(0);
 }
 
 /* ── Micro-interactions ───────────────────────────────────────────── */
@@ -202,8 +224,8 @@
 /* Masked animated grid backdrop for the hero */
 .hero-grid {
   background-image:
-    linear-gradient(to right,  rgba(16, 224, 160, 0.055) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(16, 224, 160, 0.055) 1px, transparent 1px);
+    linear-gradient(to right,  rgba(16, 224, 160, 0.10) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 224, 160, 0.10) 1px, transparent 1px);
   background-size: 44px 44px;
   -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 75%);
           mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 20%, transparent 75%);
@@ -290,6 +312,13 @@
      Orientation, gaze direction, head tilt and position keep carrying every claim the
      body register makes; only the breathing loop stops. */
   .lucy-breathe, .lucy-think { animation: none !important; }
+
+  /* Pre-existing gap: `.glass-card` is the most-used interactive surface in the
+     product and its hover/focus lift was never listed here, so "reduce motion"
+     still moved every card on the page. The colour and shadow changes stay —
+     they carry the state and involve no movement. */
+  .glass-card:hover,
+  .glass-card:focus-within { transform: none !important; }
 }
 
 /* Custom Scrollbar */
@@ -350,4 +379,451 @@
 .viz-pop { animation: viz-pop 0.45s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .viz-in, .viz-grow, .viz-pop { animation: none !important; opacity: 1 !important; }
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Public-site motion layer (2026-08-10)
+
+   Shared by EVERY public surface — landing, about, blog, contact and the
+   legal pages — through components/site-chrome.tsx and components/motion/*.
+   It started as a landing-only layer; it was widened deliberately, because
+   the landing page having a motion language the rest of the site did not was
+   the single biggest reason /about read as a different product.
+
+   Zero-dependency on purpose. These are the surfaces where LCP and
+   crawlability matter most, so a ~35KB animation runtime buys nothing a
+   keyframe cannot do. Everything below is CSS; the React side only toggles
+   classes and writes CSS custom properties.
+
+   EVERY animation added here is registered in the prefers-reduced-motion
+   block at the bottom of this section. An animation that isn't listed there
+   is a bug — a vestibular-triggering parallax has no "degraded" mode.
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ── Scroll reveal ──────────────────────────────────────────────────────
+   Blur is what separates this from the existing `.fade-in-up`: content
+   resolves INTO focus rather than merely sliding, which reads as depth. */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  filter: blur(6px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform, filter;
+}
+.reveal.reveal-in {
+  opacity: 1;
+  transform: none;
+  filter: blur(0);
+}
+/* Released after the transition so `will-change` isn't pinned on dozens of
+   nodes for the life of the page — that costs GPU memory for nothing. */
+.reveal.reveal-done { will-change: auto; }
+
+/* ── Floating particles ─────────────────────────────────────────────────
+   --drift gives each particle its own horizontal travel, so 26 identical
+   nodes never read as a synchronised grid. */
+@keyframes particle-rise {
+  0%   { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); }
+  12%  { opacity: var(--particle-peak, 0.55); }
+  70%  { opacity: var(--particle-peak, 0.55); }
+  100% { opacity: 0; transform: translate3d(var(--drift, 0px), -190px, 0) scale(1); }
+}
+.animate-particle {
+  animation: particle-rise var(--particle-dur, 14s) linear var(--particle-delay, 0s) infinite;
+}
+
+/* ── 3D tilt ────────────────────────────────────────────────────────────
+   The React layer writes --tilt-x/--tilt-y (degrees) and --glare-x/--glare-y
+   (percentages). Keeping the transform in CSS means the pointer handler never
+   touches layout — it only sets two custom properties. */
+.tilt-panel {
+  transform: perspective(1100px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tilt-panel.tilt-active { transition: transform 90ms linear; }
+.tilt-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+  background: radial-gradient(
+    340px circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgba(167, 243, 208, 0.13),
+    transparent 62%
+  );
+}
+.tilt-panel.tilt-active .tilt-glare { opacity: 1; }
+
+/* ── Typewriter caret ───────────────────────────────────────────────── */
+@keyframes caret-blink {
+  0%, 45%  { opacity: 1; }
+  55%, 100% { opacity: 0; }
+}
+.type-caret {
+  display: inline-block;
+  width: 0.07em;
+  min-width: 3px;
+  align-self: stretch;
+  background: currentColor;
+  animation: caret-blink 1.05s steps(1, end) infinite;
+  vertical-align: -0.08em;
+  height: 0.92em;
+}
+
+/* ── Terminal transcript ────────────────────────────────────────────── */
+@keyframes term-line-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.term-line { animation: term-line-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* ── Marquee edge mask ──────────────────────────────────────────────────
+   Hides the wrap-around seam. Both the unprefixed and -webkit properties are
+   needed: Safari still only understands the prefixed form. */
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
+}
+
+/* ── Pointer-tracked hero glow ──────────────────────────────────────────
+   --pointer-dx/dy are written once per rAF frame by the hero. Transform, not
+   top/left, so the drift never triggers layout. */
+.pointer-drift {
+  transform: translate3d(var(--pointer-dx, 0px), var(--pointer-dy, 0px), 0);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── Hover lift (bento) ─────────────────────────────────────────────── */
+.hover-lift {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 320ms ease, box-shadow 320ms ease;
+}
+.hover-lift:hover { transform: translateY(-6px); }
+
+/* NB the travelling "beam border" that used to live here was removed with the
+   outlines: it was a 1px ring around the hero tour and the showcase, and a ring is
+   a drawn edge no matter how it is painted. `.glass-slab` carries the separation
+   now. Recover it from git history if a bordered surface ever wants it back. */
+
+/* ── CTA sheen ──────────────────────────────────────────────────────────
+   A highlight that sweeps across a filled button every few seconds. Long gap
+   between passes (the travel is ~18% of the cycle) so it reads as an occasional
+   catch of light rather than a looping shimmer, which gets annoying fast on a
+   page you are trying to read. */
+@keyframes cta-sheen {
+  0%        { transform: translateX(-130%) skewX(-18deg); }
+  18%, 100% { transform: translateX(320%)  skewX(-18deg); }
+}
+
+.cta-sheen { position: relative; overflow: hidden; }
+
+.cta-sheen::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: cta-sheen 4.6s ease-in-out infinite;
+}
+
+/* ── Scene machinery (hero tour + product showcase) ─────────────────────
+   Both surfaces swap a whole mock panel for another. A scene resolves IN — lifts,
+   unblurs, settles from 98.5% — and the outgoing one resolves OUT underneath it.
+
+   The outgoing half is new. It was deliberately omitted at first (React unmounts
+   the old scene, so a cut was free) on the grounds that nobody notices a 500ms
+   transition. That was wrong on the hero tour: it advances by itself every 5.2s,
+   so the cut is the thing your eye lands on, and one panel vanishing a frame
+   before the next appears is exactly what reads as cheap. Crossfading costs a
+   second absolutely-positioned copy for ~420ms per switch, which is worth it here.
+
+   The outgoing scene leaves DOWNWARD and the incoming arrives from below, so the
+   two never look like they are swapping places — the old one recedes, the new one
+   rises. Both blur, which is what hides the fact that they overlap mid-transition. */
+@keyframes scene-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); filter: blur(7px); }
+  to   { opacity: 1; transform: none;                          filter: blur(0); }
+}
+.scene-in { animation: scene-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes scene-out {
+  from { opacity: 1; transform: none;                            filter: blur(0); }
+  to   { opacity: 0; transform: translateY(-10px) scale(0.985);  filter: blur(7px); }
+}
+.scene-out {
+  animation: scene-out 420ms cubic-bezier(0.4, 0, 1, 1) both;
+  /* Never intercepts a click during its fade-out — the incoming scene is already
+     stacked on top and is the one the visitor is aiming at. */
+  pointer-events: none;
+}
+
+/* Staggered children, so a scene assembles rather than appearing whole.
+   Delays are nth-child rather than an inline `--i` custom property on purpose:
+   the mocks are static JSX, and threading an index into every element just to
+   feed CSS would clutter the markup for something the selector already knows. */
+@keyframes stagger-in {
+  from { opacity: 0; transform: translateY(9px); }
+  to   { opacity: 1; transform: none; }
+}
+.stagger > * { animation: stagger-in 430ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.stagger > *:nth-child(1) { animation-delay: 60ms; }
+.stagger > *:nth-child(2) { animation-delay: 120ms; }
+.stagger > *:nth-child(3) { animation-delay: 180ms; }
+.stagger > *:nth-child(4) { animation-delay: 240ms; }
+.stagger > *:nth-child(5) { animation-delay: 300ms; }
+.stagger > *:nth-child(6) { animation-delay: 360ms; }
+.stagger > *:nth-child(7) { animation-delay: 420ms; }
+.stagger > *:nth-child(8) { animation-delay: 480ms; }
+
+/* Meter fills sweep out from their left edge. scaleX, not width: width is a
+   layout property and animating it on six bars at once thrashes reflow, while a
+   transform is composited. */
+@keyframes bar-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.bar-grow {
+  transform-origin: 0 50%;
+  animation: bar-grow 820ms cubic-bezier(0.22, 1, 0.36, 1) 200ms both;
+}
+
+/* The auto-advance indicator: a track that drains over the scene's dwell time.
+   Duration comes from --tour-dur so the JS timer and the bar cannot disagree —
+   one constant feeds both. */
+@keyframes tour-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.tour-fill {
+  transform-origin: 0 50%;
+  animation: tour-fill var(--tour-dur, 5200ms) linear both;
+}
+
+/* Skeleton prose in the lesson mock — a slow light sweep so the placeholder
+   bars read as "content", not as a broken image. */
+@keyframes shimmer-sweep {
+  0%   { background-position: -160% 0; }
+  100% { background-position: 260% 0; }
+}
+.shimmer {
+  background-image: linear-gradient(90deg, transparent, rgba(16, 224, 160, 0.16), transparent);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: shimmer-sweep 3s ease-in-out infinite;
+}
+
+/* Soft glow that sits under the active tab. */
+.tab-glow { box-shadow: 0 0 0 1px rgba(16, 224, 160, 0.22), 0 10px 34px -14px rgba(16, 224, 160, 0.42); }
+
+/* ── Large glass surface ────────────────────────────────────────────────
+   For the page's big panels (the hero tour, the showcase). `.glass-card` is
+   tuned for small hover cards and paints a flat
+   `border: 1px solid rgba(16,224,160,0.1)`, which at panel scale reads as a
+   drawn outline rather than an edge catching light.
+
+   NO OUTLINE AT ALL — not a border, and no gradient ring either. Both read as a
+   drawn edge, which is exactly what was asked to go. The panel is separated from
+   the page purely by light and depth:
+     • a top-down inner sheen, so the surface is lighter where light would hit;
+     • a 1px inset highlight on the top edge only — the lit lip of a pane, which
+       stops before it becomes an outline;
+     • a deep, wide outer shadow, carrying most of the separation now that no
+       edge line does.
+   `saturate()` in the backdrop filter keeps the aurora behind it from going grey
+   once blurred. */
+.glass-slab {
+  position: relative;
+  background:
+    radial-gradient(125% 100% at 50% 0%, rgba(255, 255, 255, 0.055), transparent 62%),
+    rgba(19, 29, 24, 0.66);
+  backdrop-filter: blur(24px) saturate(125%);
+  -webkit-backdrop-filter: blur(24px) saturate(125%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.075),
+    0 34px 90px -34px rgba(0, 0, 0, 0.95),
+    0 8px 26px -18px rgba(0, 0, 0, 0.7);
+}
+
+/* NB there is deliberately no inner-panel class. An earlier `.glass-inset` gave the
+   mock surfaces their own bordered box, which inside `.glass-panel` rendered as a
+   box within a box — two rounded edges around one piece of content. Mocks now
+   contribute a caption and a hairline; the panel is the only container. */
+
+/* ── Vertical cut reveal ────────────────────────────────────────────────
+   Ported from 21st.dev's "Vertical Cut Reveal" (cnippet.dev), which drives it
+   with motion/react springs. The mechanism is what we kept: each word sits in an
+   `overflow: hidden` wrapper and its inner span rises from below, staggered.
+
+   Note the listing calls this a "clip-path wipe" — the implementation is not.
+   It is overflow clipping plus `translateY`, which is the better technique: a
+   transform composites, whereas animating `clip-path` repaints every frame. We
+   kept the mechanism and dropped the spring for a cubic-bezier, since a spring
+   needs a JS runtime and this page ships none.
+
+   The 110% start (not 100%) hides descenders — a `g` or `y` peeked below the
+   clip edge at exactly 100%. */
+@keyframes cut-rise {
+  from { transform: translateY(110%); }
+  to   { transform: translateY(0); }
+}
+.cut-reveal-el {
+  display: inline-block;
+  animation: cut-rise 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: var(--cut-delay, 0ms);
+}
+
+/* ── Tab indicator + directional panels ────────────────────────────────
+   Ported from 21st.dev's "Tabs" (ddoemonn). The React half measures the active
+   tab's `offsetLeft`/`offsetWidth` and writes them here; this transitions them.
+
+   `left`/`width` are layout properties, so this is the one place on the page
+   that knowingly animates layout — it is a single absolutely-positioned element
+   with no in-flow siblings, so the reflow is confined to it and never touches
+   the tab row. The alternative (translateX + scaleX on a fixed-width pill)
+   distorts, because the tab labels differ in width. */
+   All four box properties are transitioned, not just left/width: this rail is a
+   horizontal strip on phones and a vertical column at `lg`, so the indicator has
+   to travel on whichever axis the layout is currently using. Measuring and
+   animating both makes it orientation-agnostic with no breakpoint branch in JS. */
+.tab-indicator {
+  transition:
+    left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease;
+}
+
+/* Panels enter from the side you came from, so the switch has a direction. */
+@keyframes panel-in-fwd {
+  from { opacity: 0; transform: translateX(16px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes panel-in-back {
+  from { opacity: 0; transform: translateX(-16px); }
+  to   { opacity: 1; transform: none; }
+}
+.panel-fwd  { animation: panel-in-fwd  440ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.panel-back { animation: panel-in-back 440ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* ── Scroll progress bar ────────────────────────────────────────────── */
+.scroll-progress {
+  transform: scaleX(var(--scroll-progress, 0));
+  transform-origin: 0 50%;
+  transition: transform 90ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Reveals must still END VISIBLE. Killing the animation without forcing the
+     final state would leave the whole page blank at opacity 0 — the failure
+     mode that makes "reduced motion" mean "no content". */
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+  /* Same contract as `.reveal`: must end VISIBLE. `.visible` is added by JS, so
+     without forcing the final state here a reduced-motion visitor would sit
+     looking at blurred, half-transparent sections. */
+  .fade-in-up {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+  .animate-particle { animation: none !important; opacity: 0 !important; }
+  /* Pre-existing gap: `.ticker-content` predates this block and kept scrolling
+     under reduced motion. Now that the landing page uses it for the tooling band,
+     it stops too — an endlessly sliding strip is the clearest possible violation. */
+  .ticker-content { animation: none !important; }
+  .type-caret { animation: none !important; opacity: 1 !important; }
+  .term-line { animation: none !important; }
+  .tilt-panel { transform: none !important; transition: none !important; }
+  .tilt-panel.tilt-active .tilt-glare { opacity: 0 !important; }
+  .pointer-drift { transform: none !important; transition: none !important; }
+  .hover-lift:hover { transform: none !important; }
+  .scroll-progress { transition: none !important; }
+
+  /* The beam keeps its ring (it is a border treatment and carries the panel's
+     edge) but stops orbiting. The CTA sheen is pure decoration, so it goes
+     entirely rather than parking a bright band across the button. */
+  .cta-sheen::after { animation: none !important; opacity: 0 !important; }
+
+  /* Scene machinery. All of these must END in their final state — a scene that
+     is animation-disabled at `from` would leave the panel blank, and a meter
+     stuck at scaleX(0) would silently read as 0%, which is worse than wrong. */
+  /* `.scene-out` gets `display: none` rather than a forced final state: it is a
+     duplicate of content that is already on screen, so leaving it visible would
+     stack two identical scenes on top of each other. */
+  .scene-out { animation: none !important; display: none !important; }
+  .scene-in,
+  .stagger > * {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .bar-grow { animation: none !important; transform: scaleX(1) !important; }
+  /* The dwell indicator is meaningless without motion, and the tour does not
+     auto-advance under reduced motion, so it has nothing to count down. */
+  .tour-fill { animation: none !important; transform: scaleX(0) !important; }
+  .shimmer { animation: none !important; background-image: none !important; }
+
+  /* Ported 21st.dev pieces. The cut reveal must end at translateY(0) or the
+     headline sits permanently below its own clip and the hero looks empty. */
+  .cut-reveal-el { animation: none !important; transform: none !important; }
+  .tab-indicator { transition: none !important; }
+  .panel-fwd,
+  .panel-back { animation: none !important; opacity: 1 !important; transform: none !important; }
+}
+
+/* Display-size mint that fades toward white. `.text-gradient` (emerald→teal→emerald)
+   is right for small accents but reads flat and over-saturated at hero scale, where
+   the eye wants the stroke to lighten across the word. Used on the rotating headline. */
+.text-gradient-bright {
+  background-image: linear-gradient(104deg, #10e0a0 0%, #7df3d2 38%, #eafff8 62%, #5eead4 100%);
+  -webkit-background-clip: text;
+          background-clip: text;
+  color: transparent;
+}
+
+/* A broad green wash sitting under the hero content. This is what stops the section
+   reading as pure black: the aurora blobs are point sources, and between them the
+   background fell all the way back to #0f1714. */
+.hero-wash {
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 0%,  rgba(16, 224, 160, 0.16), transparent 70%),
+    radial-gradient(ellipse 70% 50% at 50% 42%, rgba(94, 234, 212, 0.07), transparent 72%);
+}
+
+/* ── Interior-page backdrop (AuroraBackdrop variant="page") ─────────────
+   The same texture as the hero at roughly a third of the strength, so /about
+   and /terms are recognisably the same site without the wash competing with
+   body copy. The numbers are a CONTRAST decision, not a taste one: at hero
+   opacity the emerald lift measurably reduced contrast against
+   `--on-surface-variant` 15px text, which is already the smallest type on
+   those pages. Don't raise these to "match the landing page" — the landing
+   page has display type over it and these pages do not.
+
+   The grid also fades out much sooner (45% vs the hero's 75%) so it never
+   reaches the prose: a visible 44px lattice behind a paragraph reads as a
+   rendering artefact rather than as texture. */
+.page-wash {
+  background:
+    radial-gradient(ellipse 100% 40% at 50% 0%, rgba(16, 224, 160, 0.07), transparent 72%),
+    radial-gradient(ellipse 80% 35% at 80% 8%,  rgba(94, 234, 212, 0.04), transparent 75%);
+}
+
+.page-grid {
+  background-image:
+    linear-gradient(to right,  rgba(16, 224, 160, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 224, 160, 0.05) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse 90% 42% at 50% 0%, #000 8%, transparent 45%);
+          mask-image: radial-gradient(ellipse 90% 42% at 50% 0%, #000 8%, transparent 45%);
 }

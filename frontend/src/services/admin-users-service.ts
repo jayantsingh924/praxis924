@@ -123,6 +123,48 @@ export interface UserActivity {
   totals: ActivityTotals
 }
 
+/**
+ * One graded exercise attempt, with the question the learner ACTUALLY saw.
+ *
+ * Three fields are nullable for structural reasons, not as edge cases — the UI has
+ * to render all three states:
+ *  • `exercise_id` / `lesson_id` / `lesson_title` — an attempt outlives the content
+ *    it was answered against (ADR 0010), so a fully orphaned attempt is normal.
+ *  • `snapshot_available: false` — no immutable snapshot exists (permanent for
+ *    attempts recorded before snapshots shipped). `question` is then a placeholder
+ *    and `correct_answer` / `solution` are null. Never show today's exercise text
+ *    in its place: that is a different question the learner never read.
+ */
+export interface AttemptRecord {
+  attempt_id: string
+  lesson_id: string | null
+  lesson_title: string | null
+  exercise_id: string | null
+  is_correct: boolean
+  /** What the learner answered. */
+  answer: string | null
+  duration_ms: number | null
+  hint_count: number | null
+  created_at: string
+  snapshot_available: boolean
+  question: string
+  options: string | null
+  correct_answer: string | null
+  solution: string | null
+  objective: string | null
+}
+
+export interface AttemptListResponse {
+  attempts: AttemptRecord[]
+  total: number
+}
+
+export interface AttemptParams {
+  lesson_id?: string
+  limit?: number
+  offset?: number
+}
+
 export const adminUsersService = {
   list: (params: UserListParams = {}): Promise<UserListResponse> =>
     apiClient.get("/admin/users", { params }).then((r) => r.data),
@@ -134,6 +176,8 @@ export const adminUsersService = {
     apiClient.get(`/admin/users/${id}/progress`).then((r) => r.data),
   activity: (id: string): Promise<UserActivity> =>
     apiClient.get(`/admin/users/${id}/activity`).then((r) => r.data),
+  attempts: (id: string, params: AttemptParams = {}): Promise<AttemptListResponse> =>
+    apiClient.get(`/admin/users/${id}/attempts`, { params }).then((r) => r.data),
   create: (payload: CreateUserPayload): Promise<ManagedUser> =>
     apiClient.post("/admin/users", payload).then((r) => r.data),
   update: (id: string, payload: UpdateUserPayload): Promise<ManagedUser> =>

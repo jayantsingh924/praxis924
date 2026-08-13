@@ -73,7 +73,7 @@ export function LessonIngestForm({ fwId, onError }: { fwId: string; onError: (e:
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <FilePlus2 className="w-5 h-5 text-primary" />
-        <h3 className="font-bold text-on-surface">Add a lesson manually</h3>
+        <h3 className="font-bold text-on-surface">Add a lesson</h3>
       </div>
 
       <div className="flex gap-2">

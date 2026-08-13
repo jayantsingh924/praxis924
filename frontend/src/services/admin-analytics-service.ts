@@ -46,7 +46,10 @@ export interface AnalyticsOverview {
     active_learners_7d: number
   }
   signups_by_day: DayCount[]
+  /** Exercise attempts per day. */
   activity_by_day: DayCount[]
+  /** Logins per day — the densest engagement signal the platform records. */
+  logins_by_day: DayCount[]
   top_lessons: TopLesson[]
   recent_users: RecentSignup[]
 }

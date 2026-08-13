@@ -9,7 +9,8 @@ import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
 import {
   ShieldCheck, Layers, Users, BarChart3, LogOut, ArrowLeft, Loader2,
-  MessageCircle, Trash2, MoreHorizontal, X, User, CreditCard,
+  MessageCircle, Trash2, MoreHorizontal, X, User, CreditCard, Settings,
+  LayoutDashboard,
 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
@@ -24,11 +25,13 @@ import { ChatDock } from "../../components/chat-dock"
 import { BetaBanner } from "../../components/beta-banner"
 
 const NAV_ITEMS = [
+  { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin", label: "Content Library", icon: Layers },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/discussions", label: "Discussions", icon: MessageCircle },
   { href: "/admin/subscriptions", label: "Subscriptions", icon: CreditCard },
+  { href: "/admin/settings", label: "Settings", icon: Settings },
   { href: "/admin/trash", label: "Trash", icon: Trash2 },
 ]
 
@@ -46,6 +49,7 @@ function pageTitle(pathname: string | null): string {
     (s) => !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s) && !/^\d+$/.test(s)
   )
   if (clean.length === 0) return "Content Library"
+  if (clean[0] === "dashboard") return "Dashboard"
   return clean
     .map((s) => s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()))
     .join(" › ")

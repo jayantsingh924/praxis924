@@ -4,6 +4,8 @@
  */
 "use client"
 
+import Link from "next/link"
+
 import { SlidersHorizontal, Database } from "lucide-react"
 import { ContentSummary, Domain, Framework } from "../../../../../services/admin-service"
 import { DomainBreadcrumb } from "../../../_components/DomainBreadcrumb"
@@ -31,14 +33,15 @@ export function FrameworkHeader({
   domains,
   stats,
   dataSourceCount,
-  onOpenSetup,
+  groundingHref,
 }: {
   framework: Framework | null
   /** All domains of this framework's technology, for the breadcrumb trail. */
   domains: Domain[]
   stats: LessonStats
   dataSourceCount: number
-  onOpenSetup: () => void
+  /** Link to the dedicated Grounding & authoring page (was a drawer trigger). */
+  groundingHref: string
 }) {
   return (
     <div className="space-y-5">
@@ -66,12 +69,13 @@ export function FrameworkHeader({
             sources, or create a lesson manually.
           </p>
         </div>
-        <button
-          onClick={onOpenSetup}
+        <Link
+          href={groundingHref}
+          data-testid="open-grounding"
           className="h-10 px-4 inline-flex items-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all shrink-0"
         >
-          <SlidersHorizontal className="w-4 h-4" /> Setup &amp; sources
-        </button>
+          <SlidersHorizontal className="w-4 h-4" /> AI sources
+        </Link>
       </div>
 
       {/* Stat strip */}

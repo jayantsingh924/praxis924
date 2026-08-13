@@ -8,6 +8,8 @@ import { authService } from "../../services/auth-service"
 import { useAuthStore } from "../../store/use-auth-store"
 import { BrandLogo } from "../../components/brand-logo"
 import { BetaBanner } from "../../components/beta-banner"
+import { AuroraBackdrop } from "../../components/site-chrome"
+import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -29,6 +31,9 @@ export default function RegisterPage() {
       router.replace(role === "admin" ? "/admin" : "/dashboard")
     }
   }, [mounted, token, role, router])
+
+  // Cursor-tracked spotlight, shared with /login and the landing page's cards.
+  useGlassSpotlight()
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -84,11 +89,13 @@ export default function RegisterPage() {
 
   return (
     <div className="bg-background text-on-background min-h-screen font-body-base overflow-x-hidden selection:bg-primary/30 flex flex-col">
-      {/* Atmospheric Background Gradients */}
+      {/* Shared ambient backdrop, identical to /login and every public page. It
+          replaces three hand-placed blobs, one of which used Tailwind's
+          `animate-pulse` — a 2s opacity throb that is both a different rhythm from
+          the site's 16–22s aurora drift and not covered by the reduced-motion block
+          in globals.css. */}
       <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-[20%] -left-[10%] w-[60%] h-[60%] rounded-full bg-primary/10 blur-[120px] animate-pulse" />
-        <div className="absolute top-[40%] -right-[10%] w-[50%] h-[50%] rounded-full bg-secondary-container/10 blur-[100px]" />
-        <div className="absolute -bottom-[10%] left-[20%] w-[40%] h-[40%] rounded-full bg-tertiary-container/5 blur-[120px]" />
+        <AuroraBackdrop variant="page" particles={12} />
       </div>
 
       <div className="relative z-10 flex flex-col min-h-screen">
@@ -102,7 +109,10 @@ export default function RegisterPage() {
 
         <main className="flex-grow flex items-center justify-center px-margin-mobile py-stack-lg">
           <div className="w-full max-w-md">
-            <div className="glass-effect bg-surface-container-low/40 border border-outline-variant/20 rounded-xl overflow-hidden shadow-2xl">
+            {/* `glass-card`, not the old `glass-effect` — that class was defined
+                nowhere in the codebase, so this card silently had no backdrop blur
+                and no spotlight while /login's did. */}
+            <div className="glass-card rounded-xl shadow-2xl">
               <div className="p-stack-lg border-b border-outline-variant/10">
                 <h1 className="font-headline-lg text-headline-lg text-on-surface mb-2">Create your account</h1>
                 <p className="font-body-base text-on-surface-variant">

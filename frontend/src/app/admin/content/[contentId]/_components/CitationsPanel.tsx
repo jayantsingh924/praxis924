@@ -12,6 +12,9 @@ const METHOD_STYLES: Record<string, string> = {
   vector: "text-emerald-300 bg-emerald-500/15",
   keyword: "text-amber-300 bg-amber-500/15",
   fallback: "text-slate-300 bg-slate-500/15",
+  // A trust-ranked research hit must not render in the neutral fallback style — that reads
+  // as "we found nothing better" when it is the opposite.
+  research: "text-violet-300 bg-violet-500/15",
 }
 
 export function CitationsPanel({ anchorId, citations }: { anchorId: string; citations: Citation[] }) {
