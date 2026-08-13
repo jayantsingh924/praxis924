@@ -165,6 +165,25 @@ services:
       - HF_TOKEN=${HF_TOKEN}
       - HF_MODEL=${HF_MODEL:-Qwen/Qwen2.5-72B-Instruct}
       - EMBED_MODEL=${EMBED_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      # Research-Augmented Generation. These MUST be enumerated here — compose forwards
+      # only the variables it names, so a key sitting in .env reaches the container only
+      # if it is listed. Without these lines `RESEARCH_ENABLED` reads as unset and
+      # the providers see no key, which looks exactly like "research does nothing".
+      #
+      # Defaults to TRUE to match the app default: this is an operator KILL SWITCH, not the
+      # feature's on-switch, and the product on/off is the DB-backed admin setting (which
+      # ships false). A `:-false` here would silently override the app default and make the
+      # admin toggle permanently inert inside the container.
+      - RESEARCH_ENABLED=${RESEARCH_ENABLED:-true}
+      - SEARCH_PROVIDER=${SEARCH_PROVIDER:-tavily}
+      - FETCH_PROVIDER=${FETCH_PROVIDER:-jina}
+      - LICENSE_PROVIDER=${LICENSE_PROVIDER:-github}
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - JINA_API_KEY=${JINA_API_KEY:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - RESEARCH_HTTP_TIMEOUT_SECONDS=${RESEARCH_HTTP_TIMEOUT_SECONDS:-20}
+      - RESEARCH_MAX_CHUNKS_PER_PACK=${RESEARCH_MAX_CHUNKS_PER_PACK:-400}
+      - RESEARCH_ALLOWED_LICENSES=${RESEARCH_ALLOWED_LICENSES:-}
       - ADMIN_EMAIL=${ADMIN_EMAIL}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
       - ADMIN_FULL_NAME=${ADMIN_FULL_NAME}
