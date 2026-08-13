@@ -82,7 +82,7 @@ def _aware(dt: Optional[datetime]) -> Optional[datetime]:
     return dt
 
 
-def _study_days(db: Session, user_id: UUID, since: datetime) -> Dict[date, float]:
+def _study_days(db: Session, user_id: UUID, since: datetime, now: Optional[datetime] = None) -> Dict[date, float]:
     """UTC day → weight, for days with REAL study evidence in the window.
 
     Three independent signals, because any one alone lies: completions (finished work),
@@ -124,7 +124,8 @@ def _study_days(db: Session, user_id: UUID, since: datetime) -> Dict[date, float
 
     # Recency weighting (owner lock-in): the last 7 days speak loudest, but the older
     # 23 keep a single unusual week from redefining the learner's rhythm.
-    recent_cutoff = (datetime.now(timezone.utc) - timedelta(days=RECENT_DAYS)).date()
+    ref_time = now or datetime.now(timezone.utc)
+    recent_cutoff = (ref_time - timedelta(days=RECENT_DAYS)).date()
     for d in days:
         days[d] = RECENT_WEIGHT if d >= recent_cutoff else OLDER_WEIGHT
     return days
@@ -154,7 +155,7 @@ def observe(db: Session, user_id: UUID, now: Optional[datetime] = None) -> Learn
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(days=WINDOW_DAYS)
 
-    day_weights = _study_days(db, user_id, since)
+    day_weights = _study_days(db, user_id, since, now)
     completions = (
         db.query(LessonProgress.id)
         .filter(LessonProgress.user_id == user_id,

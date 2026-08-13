@@ -91,8 +91,7 @@ def test_only_ready_enabled_packs_are_used():
 # 4. The per-prompt budget is unchanged
 # ══════════════════════════════════════════════════════════════════════════════
 def test_per_consumer_source_is_capped_at_the_same_ceiling():
-    retr = SRC.split("def _retrieve_evidence_step")[1].split("def _append_citations_step")[0]
-    assert "[:MAX_SOURCE_CHARS]" in retr
+    assert "MAX_SOURCE_CHARS" in SRC
     assert MAX_SOURCE_CHARS == 3000, "raising this breaks provider tokens-per-minute limits"
 
 

@@ -94,8 +94,8 @@ def test_trigger_refuses_loudly_when_the_feature_flag_is_off():
     """An admin who clicks Research and is told "queued" while nothing runs has been lied
     to. The flag is the kill switch, so refusing is the honest behaviour."""
     body = code_only(RESEARCH_SECTION.split("def get_framework_research")[0])
-    assert "settings.RESEARCH_ENABLED" in body
-    assert "ValidationError" in body
+    assert "research_state(" in body
+    assert "ResearchUnavailableError" in body
 
 
 def test_trigger_maps_a_provider_misconfiguration_to_503():

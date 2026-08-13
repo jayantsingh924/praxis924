@@ -85,7 +85,7 @@ def test_guard_matches_false_identically_not_truthily():
 def test_pack_resolution_is_gated_on_both_conditions():
     """RESEARCH_ENABLED *and* not opted out. Dropping either half changes who gets
     research."""
-    assert "if settings.RESEARCH_ENABLED and not opted_out:" in GROUND_STEP_CODE
+    assert "if platform.active and not opted_out:" in GROUND_STEP_CODE
     assert GROUND_STEP_CODE.count("_usable_research_pack(") == 1, (
         "pack resolution must stay a single guarded call site"
     )
