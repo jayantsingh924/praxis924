@@ -174,6 +174,57 @@ class Settings(BaseSettings):
     EMBED_DIM: int = 384
     MAX_INDEX_CHUNKS: int = 500   # cap chunks indexed per dataset (MVP)
 
+    # ── Research-Augmented Generation ───────────────────────────────────────
+    # ⚠️ THIS IS AN OPERATOR BREAK-GLASS SWITCH, NOT THE FEATURE'S ON-SWITCH.
+    #
+    # It can only ever force research OFF. `false` ⇒ research is unconditionally inactive and
+    # nothing — no admin action, no database setting, no per-framework pack — can re-enable it.
+    # `true` ⇒ the decision passes to the DB-backed admin setting
+    # (`platform_settings.research_enabled`, toggled at Admin → Settings), which ships **false**.
+    # So this defaulting to true does NOT turn research on: it makes the admin toggle capable of
+    # taking effect. Same "config may narrow, never widen" rule as RESEARCH_ALLOWED_LICENSES.
+    #
+    # It used to default to false because it WAS the on-switch and the feature was unproven.
+    # Leaving it false now would make the admin toggle inert with no error to read — which is
+    # exactly how a switched-off feature came to be read as a broken one.
+    #
+    # Read ONLY by `services/research_control.py`. An AST guard test
+    # (`test_research_control_single_reader.py`) fails the build if anything else reads it,
+    # because it previously had five independent readers and the kill switch shipped broken.
+    RESEARCH_ENABLED: bool = True
+    # Provider selection. Three interfaces, not one: search quality on documentation
+    # sites is the thing most likely to need retuning, extraction is comparatively
+    # stable, and licence DETECTION varies per source type while licence POLICY (below)
+    # does not. Bundling them would mean changing one forces revalidating the others.
+    SEARCH_PROVIDER: str = "tavily"    # tavily | exa | brave
+    FETCH_PROVIDER: str = "jina"       # jina | readability
+    LICENSE_PROVIDER: str = "github"   # github (SPDX via the licenses API)
+    TAVILY_API_KEY: str = ""
+    JINA_API_KEY: str = ""
+    # Used for authoritative SPDX detection via /repos/{owner}/{repo}/license. Inferring
+    # a licence from extracted page text is precisely the "cannot positively identify"
+    # case the gate treats as forbidden, so without this nearly every repo is rejected.
+    GITHUB_TOKEN: str = ""
+    # Every provider call is bounded. Without a timeout a hung fetch stalls a DBOS step
+    # indefinitely, and the step is checkpointed — so the whole run parks, not just one
+    # request.
+    RESEARCH_HTTP_TIMEOUT_SECONDS: float = 20.0
+    # Ceiling per pack, in the spirit of MAX_INDEX_CHUNKS. Production Postgres shares a
+    # single 50 GiB root volume with no scheduled backups, so unbounded ingestion lands
+    # on the same disk as the database.
+    RESEARCH_MAX_CHUNKS_PER_PACK: int = 400
+    # Optional NARROWING of licence policy. Blank (the default) means "use the registry
+    # policy" — `services/source_registry.py` is the single home for which SPDX ids are
+    # permitted, and this knob can only restrict that set further, never widen it.
+    #
+    # It defaults to blank rather than to a licence list on purpose. Listing the four
+    # code licences here looked harmless and silently rejected every documentation
+    # source: the effective set is config ∩ registry, so naming only MIT/Apache/BSD
+    # dropped PSF-2.0 (docs.python.org), RFC (rfc-editor.org) and CC-BY-4.0
+    # (learn.microsoft.com). The corpus would have come back nearly empty and looked
+    # like "research doesn't help" rather than a misconfiguration.
+    RESEARCH_ALLOWED_LICENSES: str = ""
+
     # Trash: soft-deleted Technology/Framework/ContentItem rows are recoverable
     # for this many days (checked at backend startup) before permanent purge.
     TRASH_RETENTION_DAYS: int = 30

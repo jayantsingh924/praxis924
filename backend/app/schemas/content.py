@@ -379,6 +379,12 @@ class DataSourceOut(BaseModel):
     status: DataSourceStatus
     chunk_count: int
     embedded: bool
+    # "upload" (admin-provided material) | "research" (a built pack). Exposed because
+    # /frameworks/{id}/datasources returns BOTH kinds, so a "your uploaded material" surface was
+    # listing research packs as though the admin had uploaded them — and could offer to delete
+    # one. The endpoint's filter is left unchanged on purpose; only the client needed to be able
+    # to tell them apart.
+    kind: Optional[str] = None
     error: Optional[str] = None
     created_at: datetime
 
@@ -396,6 +402,14 @@ class ContentCreate(BaseModel):
     summary: Optional[str] = None
     order_index: int = 0
     source: Any = Field(..., description="JSON object/array to convert to YAML")
+    # Tri-state, and the default MUST stay None. Creation and generation are separate
+    # clicks, so a choice made in the create form has to be recorded here or it is lost
+    # before the admin ever presses Generate. None = never specified (resolve a pack, the
+    # behaviour that predates this field); False = standard. See ContentItem.use_research.
+    use_research: Optional[bool] = Field(
+        default=None,
+        description="Per-lesson research grounding choice. Omit to leave unspecified.",
+    )
 
 
 class ContentUpdate(BaseModel):
@@ -582,7 +596,15 @@ class CitationOut(BaseModel):
     id: UUID
     source_name: Optional[str] = None
     snippet: str
+    # `score` is RAW cosine similarity, 0..1 (null for keyword/fallback hits). The
+    # trust-weighted blend is `composite_rank`, deliberately a separate field: the two are
+    # not comparable across runs, and overloading `score` would destroy the meaning of
+    # every citation already stored.
     score: Optional[float] = None
+    composite_rank: Optional[float] = None
+    # vector | keyword | fallback | research. "research" is what lets a surface show the
+    # right provenance instead of labelling a trust-ranked research hit as a plain vector
+    # hit; licence and pinned version live on the pack (see /admin/frameworks/{id}/research).
     method: str
     order_index: int
 
@@ -779,6 +801,17 @@ class ReviewRunStatusUpdate(BaseModel):
     status: str = Field(..., pattern="^(open|acknowledged|dismissed)$")
 
 
+# ------------------------- Admin dashboard summary -----------------------
+class AdminDashboardSummary(BaseModel):
+    """One round-trip payload for the admin dashboard: generation queue health,
+    content quality snapshot, and quick counts."""
+    generation_queue: dict  # {"pending": int, "generating": int, "failed": int, "total": int}
+    content_quality: dict   # {"reviewed": int, "pending_review": int, "failed_review": int, "skipped_review": int, "orphaned_attempts": int}
+    content_counts: dict    # {"technologies": int, "frameworks": int, "lessons": int, "published": int, "draft": int, "generating": int}
+    recent_generation_runs: list[GenerationRunOut]  # last 10 across all lessons
+    recent_review_runs: list[LessonReviewRunOut]    # last 10 across all lessons
+
+
 # ------------------------- Taxonomy classification -----------------------
 class TaxonomyClassifyRequest(BaseModel):
     """Dry-run classification the create-Technology form calls before submitting."""
@@ -797,3 +830,99 @@ class TaxonomyClassifyResponse(BaseModel):
     reason: Optional[str] = None
     source: str = "none"                       # "table" | "llm" | "none"
     suggest_framework: bool = False
+
+
+# ---------------- Lesson grounding provenance (research visibility) -----------
+# Why this exists: "Regenerate produced a new draft" is indistinguishable between a
+# research-grounded run and a seed-grounded one, so an admin had no way to confirm a pack
+# was actually used and was left inferring it from the lesson text. Every field below is
+# READ from stored citation/pack/run rows — nothing is inferred from generated prose.
+
+class LessonGroundingPackOut(BaseModel):
+    """A data source this lesson's citations actually point at."""
+    id: Optional[UUID] = None
+    name: Optional[str] = None
+    kind: Optional[str] = None                  # "upload" | "research"
+    pinned_version: Optional[str] = None
+    license: Optional[str] = None
+    trust_tier: Optional[int] = None
+    status: Optional[str] = None
+    source_url: Optional[str] = None
+    chunk_count: Optional[int] = None
+    # Surfaced because they explain a confusing state: citations can say "research" while the
+    # pack is now disabled or stale, i.e. the NEXT run will ground differently from this one.
+    is_disabled: Optional[bool] = None
+    is_stale: Optional[bool] = None
+    citation_count: int = 0
+
+    class Config:
+        from_attributes = True
+
+
+class LessonProvenanceOut(BaseModel):
+    """How THIS lesson's current content was grounded."""
+    lesson_id: UUID
+    # "research" only when this lesson has citations with method="research". A pack merely
+    # existing on the framework is not evidence the lesson used it.
+    mode: str                                   # "research" | "standard"
+    # The RESOLVED platform state (env kill switch AND the admin setting), plus why — so the
+    # Grounding panel can say "platform research is disabled" vs "this framework has no pack"
+    # instead of leaving an admin to guess. Context only: never an input to `mode`.
+    research_enabled: bool
+    research_reason: Optional[str] = None
+    research_kill_switch: bool = False
+    citation_total: int = 0
+    citations_by_method: dict[str, int] = {}
+    research_citation_count: int = 0
+    evidence_chunk_count: int = 0               # distinct chunks behind the research citations
+    packs: List[LessonGroundingPackOut] = []
+    pinned_versions: List[str] = []             # versions the citing packs are pinned to
+    latest_generation_run_id: Optional[UUID] = None
+    latest_generation_run_kind: Optional[str] = None
+    latest_generation_run_status: Optional[str] = None
+    latest_research_run_id: Optional[UUID] = None
+    latest_research_run_status: Optional[str] = None
+
+
+# ---------------- Research control (admin product switch) ---------------------
+
+class ResearchStateOut(BaseModel):
+    """The resolved research decision plus why — the shape every admin surface branches on."""
+    active: bool
+    # "active" | "kill_switch" | "platform_disabled" | "no_pack" | "pack_disabled" |
+    # "pack_not_ready". Callers branch on this; it is a contract, not a display string.
+    reason: str
+    # The admin's stored switch, reported separately from `active` so the UI can show an admin
+    # their own setting even while the operator kill switch overrides it.
+    platform_setting: bool
+    kill_switch_engaged: bool
+    # False only for the kill switch: offering "enable research" there is a button that cannot
+    # work, and presenting one is what makes a control feel broken.
+    offerable_to_admin: bool
+    updated_at: Optional[datetime] = None
+    updated_by: Optional[UUID] = None
+
+
+class ResearchSettingUpdate(BaseModel):
+    enabled: bool
+
+
+class BatchGenerateRequest(BaseModel):
+    """Generate several lessons in one action.
+
+    `use_research` is TRI-STATE for the same reason it is on the single-lesson route: omitting
+    it must preserve each lesson's stored preference rather than silently turning research off
+    for lessons that had asked for it.
+    """
+    lesson_ids: List[UUID] = Field(min_length=1, max_length=100)
+    use_research: Optional[bool] = None
+    sections_only: bool = False
+
+
+class BatchGenerateResult(BaseModel):
+    queued: List[UUID] = []
+    # Skipped lessons carry a reason each. A batch that silently drops a lesson is worse than
+    # one that reports it: the admin would wait for a run that was never enqueued.
+    skipped: List[dict] = []
+    research_active: bool = False
+    research_reason: Optional[str] = None

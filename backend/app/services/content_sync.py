@@ -25,7 +25,12 @@ def _load(base: str, name: str):
 
 
 def list_pool_scopes(pool_dir: str | None = None) -> list:
-    """Every (tech_slug, domain_slug) present in the pool (has a manifest.json)."""
+    """Every (tech_slug, domain_slug) present in the pool (has a manifest.json).
+
+    ⚠️ Means EXACTLY "the scopes the pool ships" — do not widen it to include DB-only scopes.
+    `ci_content_gate` depends on that meaning: it builds a scratch DB *from* the pool and asserts a
+    100% round-trip, which is a statement about the artifact a PR ships. Reporting wants the union
+    instead; that is `list_all_scopes` below."""
     pool_dir = pool_dir or default_pool_dir()
     scopes = []
     if not os.path.isdir(pool_dir):
@@ -38,6 +43,40 @@ def list_pool_scopes(pool_dir: str | None = None) -> list:
             if os.path.isfile(os.path.join(tdir, dom, "manifest.json")):
                 scopes.append((tech, dom))
     return scopes
+
+
+def list_db_scopes(db) -> list:
+    """Every (tech_slug, domain_slug) that actually holds lessons in the DB.
+
+    Filters mirror `_db_hashes` exactly (live technology + domain + framework + lesson). If the two
+    ever disagree about what "exists", a scope would be enumerated and then diff to nothing — or
+    worse, be skipped while holding content."""
+    rows = (
+        db.query(Technology.slug, Domain.slug)
+        .join(Domain, Domain.technology_id == Technology.id)
+        .join(Framework, Framework.domain_id == Domain.id)
+        .join(ContentItem, ContentItem.framework_id == Framework.id)
+        .filter(
+            Technology.deleted_at.is_(None),
+            Domain.deleted_at.is_(None),
+            Framework.deleted_at.is_(None),
+            ContentItem.deleted_at.is_(None),
+        )
+        .distinct()
+        .all()
+    )
+    return [(t, d) for t, d in rows]
+
+
+def list_all_scopes(db, pool_dir: str | None = None) -> list:
+    """Pool ∪ DB — the comparison set for REPORTING (audit finding F1).
+
+    Reporting used to enumerate the pool alone, so a technology/domain that existed only in the DB
+    was never diffed: not `db_ahead`, just absent. Measured on 2026-08-13, that hid 200 of 352 live
+    lessons while the badge reported "147 in_sync · 5 diverged" — a partial count with nothing
+    saying so."""
+    pool_dir = pool_dir or default_pool_dir()
+    return sorted(set(list_pool_scopes(pool_dir)) | set(list_db_scopes(db)))
 
 
 def _pool_hashes(pool_dir: str, tech: str, dom: str) -> dict:
@@ -88,9 +127,19 @@ def _db_hashes(db, tech: str, dom: str) -> dict:
 # Backend decides the action + selectability for every state so no client re-derives them
 # (Developer Contract invariant 2). pool_ahead -> pull to DB; db_ahead -> push to pool;
 # diverged -> both sides changed, needs a human direction, so not bulk-selectable in v1.
+#
+# `unmanaged` = the pool has no manifest for this scope at all, i.e. it has never heard of this
+# domain. Deliberately NOT folded into db_ahead: that means "the pool knows this scope and this one
+# lesson is newer", and collapsing the two hides the very signal this state exists to surface.
+# Pushing it IS supported (`_merge_into_pool` makedirs the scope and writes a full manifest), so the
+# action is honest — but `selectable: False` keeps it out of the everyday "select all changed → push"
+# sweep, because first-time canonicalisation of a whole domain is a deliberate human act, not a
+# byproduct of a bulk click. The apply API still accepts an explicit push of these lessons;
+# selectability governs bulk UI selection only.
 _STATE_POLICY = {
     "pool_ahead": {"recommended_action": "sync_to_db", "selectable": True},
     "db_ahead": {"recommended_action": "sync_to_pool", "selectable": True},
+    "unmanaged": {"recommended_action": "sync_to_pool", "selectable": False},
     "diverged": {"recommended_action": "manual_review", "selectable": False},
 }
 
@@ -101,14 +150,29 @@ def _revision(hashes: dict) -> str:
     return hashlib.sha256(blob.encode()).hexdigest()[:12] if hashes else "empty"
 
 
+def _scope_is_managed(pool_dir: str, tech: str, dom: str) -> bool:
+    """Does the POOL claim this scope? Keyed on manifest.json — the pool's own declaration, and the
+    same signal `list_pool_scopes` and `_pool_hashes` already use.
+
+    Deliberately NOT "is the pool hash dict empty": that is also true for a scope whose manifest
+    exists but whose lessons.json is empty or unreadable — a BROKEN pool scope, which must keep
+    reading as `db_ahead` ("the pool knows this domain, its content is missing"), never as "never
+    canonicalised"."""
+    return os.path.isfile(os.path.join(pool_dir, tech, dom, "manifest.json"))
+
+
 def diff_scope(db, tech: str, dom: str, pool_dir: str | None = None) -> dict:
     """Directional diff for one `tech/domain`. States per lesson:
-    in_sync (both, equal) · pool_ahead (pool only) · db_ahead (DB only) · diverged (both, differ —
-    v1 has no baseline, so the human picks the direction; v2 resolves via a synced_hash)."""
+    in_sync (both, equal) · pool_ahead (pool only) · db_ahead (DB only, pool manages the scope) ·
+    unmanaged (DB only, pool has no manifest for the scope at all) · diverged (both, differ — v1 has
+    no baseline, so the human picks the direction; v2 resolves via a synced_hash)."""
     pool_dir = pool_dir or default_pool_dir()
     pool = _pool_hashes(pool_dir, tech, dom)
     dbh = _db_hashes(db, tech, dom)
-    counts = {"in_sync": 0, "pool_ahead": 0, "db_ahead": 0, "diverged": 0}
+    # Computed ONCE per scope: unmanaged-ness is a property of the scope, not of each lesson, and
+    # deriving it per lesson invites the two from drifting.
+    managed = _scope_is_managed(pool_dir, tech, dom)
+    counts = {"in_sync": 0, "pool_ahead": 0, "db_ahead": 0, "unmanaged": 0, "diverged": 0}
     artifacts = []
     for key in sorted(set(pool) | set(dbh)):
         p, d = pool.get(key), dbh.get(key)
@@ -117,13 +181,14 @@ def diff_scope(db, tech: str, dom: str, pool_dir: str | None = None) -> dict:
         elif p:
             state = "pool_ahead"
         else:
-            state = "db_ahead"
+            state = "db_ahead" if managed else "unmanaged"
         counts[state] += 1
         if state != "in_sync":
             artifacts.append({"kind": "lesson", "path": key[0], "slug": key[1], "state": state,
                               **_STATE_POLICY[state]})
     return {
         "scope": f"{tech}/{dom}",
+        "managed": managed,
         "summary": counts,
         "pool_revision": _revision(pool),
         "db_revision": _revision(dbh),
@@ -132,16 +197,23 @@ def diff_scope(db, tech: str, dom: str, pool_dir: str | None = None) -> dict:
 
 
 def status(db, pool_dir: str | None = None) -> dict:
-    """Overall directional sync status across every scope in the pool — the badge source."""
+    """Overall sync status across every scope in the pool OR the DB — the badge source.
+
+    Enumerates the UNION (F1): a DB-only scope used to be omitted entirely rather than reported."""
     pool_dir = pool_dir or default_pool_dir()
-    total = {"in_sync": 0, "pool_ahead": 0, "db_ahead": 0, "diverged": 0}
+    total = {"in_sync": 0, "pool_ahead": 0, "db_ahead": 0, "unmanaged": 0, "diverged": 0}
     scopes = []
-    for tech, dom in list_pool_scopes(pool_dir):
+    for tech, dom in list_all_scopes(db, pool_dir):
         d = diff_scope(db, tech, dom, pool_dir)
         for k in total:
             total[k] += d["summary"][k]
-        scopes.append({"scope": d["scope"], "summary": d["summary"]})
-    synced = total["pool_ahead"] == 0 and total["db_ahead"] == 0 and total["diverged"] == 0
+        # `managed` is carried explicitly rather than left inferable from `summary.unmanaged > 0`:
+        # a pool-managed scope that is currently empty on the DB side has a zero count too, and the
+        # UI must not read that as "unmanaged".
+        scopes.append({"scope": d["scope"], "managed": d["managed"], "summary": d["summary"]})
+    # `unmanaged` counts toward "not synced": a badge reading "synced" while lessons sit outside the
+    # canonical pool is false, whatever the pool-known scopes say.
+    synced = all(total[k] == 0 for k in ("pool_ahead", "db_ahead", "unmanaged", "diverged"))
     return {
         "synced": synced,
         "counts": total,

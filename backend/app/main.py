@@ -39,7 +39,8 @@ from app.models.content import (
     LessonRevision,
     DataSource, ContentChunk,
     GenerationRun, LessonReviewRun, TaxonomyEntry,
-    CurriculumPlanRun, SyncRun,  # noqa: F401 - create_all needs these
+    CurriculumPlanRun, SyncRun,
+    ResearchRun,  # noqa: F401 - create_all needs these
 )
 from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule  # noqa: F401 - create_all needs these
 from app.models.contributions import LessonContribution  # noqa: F401 - create_all needs this
@@ -48,6 +49,7 @@ from app.models.activity import UserSession, LessonTimeSpent  # noqa: F401 - cre
 from app.models.follow import UserFollow  # noqa: F401 - create_all needs this
 from app.models.messaging import Conversation, ConversationParticipant, Message  # noqa: F401 - create_all needs these
 from app.models.achievement import UserAchievement  # noqa: F401 - create_all needs this
+from app.models.platform_setting import PlatformSetting  # noqa: F401 - create_all needs this
 from app.models.notification import Notification  # noqa: F401 - create_all needs this
 from app.models.push_subscription import PushSubscription  # noqa: F401 - create_all needs this
 from app.models.chat_audit_log import ChatAuditLog  # noqa: F401 - create_all needs this

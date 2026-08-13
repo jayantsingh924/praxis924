@@ -939,8 +939,75 @@ class LLMService:
             + ".\n\n"
         )
 
+    @staticmethod
+    def _version_block(pinned_version: str | None) -> str:
+        """Version context for a research-grounded prompt. Empty when there is no pinned
+        version, which keeps every seed-grounded prompt byte-identical to its pre-Phase-2
+        form (the prompts are shared, and every Learning Path is currently dataset-less).
+
+        ⚠️ The wording is "be consistent with", NOT "mention the version". A lesson that
+        states a version its evidence never mentioned is worse than one that states none —
+        it manufactures a specific, checkable claim out of nothing. The failure this fixes
+        was never that the model ignored the pin: `generate_section` had no version argument
+        at all, so the model was never told.
+        """
+        v = (pinned_version or "").strip()
+        if not v:
+            return ""
+        return (
+            f"VERSION — the source material below documents version {v}. Anything you state "
+            "about behaviour, syntax, defaults or available options MUST be consistent with "
+            f"{v} as the source shows it. Do not describe behaviour from a different version "
+            "as if it were current, and do not assert a version number the source does not "
+            "state.\n\n"
+        )
+
+    @staticmethod
+    def _evidence_block(evidence_grounded: bool) -> str:
+        """Fidelity instructions for a prompt whose source is RETRIEVED EVIDENCE rather than
+        the lesson's own seed. Empty otherwise.
+
+        ⚠️ Conditional, and that is the point. `generate_section` is shared by
+        research-grounded and seed-grounded generation, and every Learning Path in the
+        database is currently dataset-less — so an unconditional "follow the cited evidence"
+        would reach 24 paths that have no evidence, where it is at best noise and at worst an
+        invitation to invent citations. The caller passes the flag because only the caller
+        knows whether evidence was actually used.
+
+        The source arrives as `[CODE]` / `[WARNING]` / `[API]` … labelled blocks, so this can
+        refer to those labels concretely instead of gesturing at "the source material".
+
+        On the verbatim clause: the observed failure was the evidence saying
+        `uv add "fastapi[standard]"` and the generated section writing `pip install fastapi
+        uvicorn` three times. Both work; only one is what the cited source says, and a learner
+        following the lesson otherwise diverges from the documentation it claims to rest on.
+        This is prompt-side and therefore NOT guaranteed — it is measured by that probe, not
+        enforced by a check, because evidence legitimately contains commands a given section
+        should not use.
+        """
+        if not evidence_grounded:
+            return ""
+        return (
+            "EVIDENCE — the source below is retrieved documentation, split into labelled "
+            "blocks ([CODE], [EXAMPLE], [API], [WARNING], [BEST PRACTICE], [FACT]). Use it "
+            "as the authority for this section:\n"
+            "- Take concrete details from the evidence rather than from memory: reproduce "
+            "commands, install syntax, decorators, function signatures and parameter names "
+            "EXACTLY as the evidence writes them. Do not substitute a different tool or a "
+            "generic equivalent that you consider interchangeable.\n"
+            "- Prefer the evidence's own example over inventing one. When a [CODE] or "
+            "[EXAMPLE] block shows the pattern this section teaches, build on that code.\n"
+            "- Respect a [WARNING] block: if the evidence flags a pitfall relevant to this "
+            "section, say so rather than dropping it.\n"
+            "- Never cite, quote or name a source, URL or document. Attribution is handled "
+            "outside the text you write.\n"
+            "- If the evidence does not cover something this section needs, write it plainly "
+            "from your own knowledge — do not present it as if the evidence said it.\n\n"
+        )
+
     def generate_section(self, *, section_label: str, instructions: str, title: str, topic: str, source: str,
-                          level: str = "basic", previously_written: str = "", exclusions=None):
+                          level: str = "basic", previously_written: str = "", exclusions=None,
+                          pinned_version: str | None = None, evidence_grounded: bool = False):
         """Returns the section Markdown. In dev mode (no HF_TOKEN) returns a placeholder.
         When a provider IS configured but the call fails, returns None so the caller can
         mark the lesson failed instead of persisting placeholder content."""
@@ -983,6 +1050,8 @@ class LLMService:
             f"{_rich_formatting_guide(section_label)}\n"
             f"{anti_repeat_block}"
             f"{self._exclusions_block(exclusions)}"
+            f"{self._evidence_block(evidence_grounded)}"
+            f"{self._version_block(pinned_version)}"
             f"Base it strictly on this source material:\n{source or '(no source provided)'}\n\n"
             "Return ONLY the section content in Markdown — no preamble or headings beyond the content."
         )
@@ -1016,7 +1085,9 @@ class LLMService:
         return max(0, min(10, int(m.group())))
 
     def improve_section(self, *, section_label: str, content: str, source: str, score: int,
-                         title: str = "", level: str = "basic", exclusions=None) -> str:
+                         title: str = "", level: str = "basic", exclusions=None,
+                         pinned_version: str | None = None,
+                         evidence_grounded: bool = False) -> str:
         if not self.available:
             return content
         system = (
@@ -1029,6 +1100,8 @@ class LLMService:
             f"Current score: {score}/10 (target >= 7)\n\n"
             f"Current content:\n{content}\n\nSource material:\n{source or '(none)'}\n\n"
             f"{self._exclusions_block(exclusions)}"
+            f"{self._evidence_block(evidence_grounded)}"
+            f"{self._version_block(pinned_version)}"
             "Rewrite it to be significantly better, and make sure it stays scoped to exactly what this "
             "lesson's title promises — no borrowing content from later, more advanced lessons. Make it "
             "scannable: short paragraphs (2-4 sentences), `###` sub-headings between distinct ideas, "
@@ -1159,7 +1232,10 @@ class LLMService:
         return parsed
 
     def generate_exercises(self, *, kind: str, kind_label: str, title: str, topic: str, source: str, count: int,
-                            lesson_content: str = "", objective: str = "", avoid: list | None = None) -> list | None:
+                            lesson_content: str = "", objective: str = "", avoid: list | None = None,
+                            pinned_version: str | None = None,
+                            evidence_grounded: bool = False,
+                            anchor_hints: list | None = None) -> list | None:
         if not self.available:
             return self._fallback_exercises(kind, title, count)
         system = (
@@ -1180,6 +1256,25 @@ class LLMService:
                 "aspects, values, or operators; do not paraphrase or re-ask any of these:\n"
                 f"{joined}\n"
             )
+        # Deterministic anchor list. The existing "prefer 'Which decorator/command does Y?'"
+        # instruction was measured as insufficient on its own: the model obligingly wrote
+        # "Which command is used to receive a body from a PUT request?" — the preferred SHAPE
+        # around a generic subject. It cannot anchor on a concrete detail it was never shown a
+        # list of, so the caller extracts the anchors from the evidence and names them here.
+        # This is not a stronger plea; the candidate set is computed, and the same set is what
+        # the deterministic gate checks the result against.
+        anchor_prompt = ""
+        hints = [str(h) for h in (anchor_hints or []) if str(h).strip()][:14]
+        if evidence_grounded and hints:
+            anchor_prompt = (
+                "\nANCHOR — every question MUST turn on at least one of these exact items "
+                "taken from the source material, and the item must appear in the question or "
+                "its correct answer:\n"
+                + "\n".join(f"- {h}" for h in hints)
+                + "\nA question that names only the lesson's own subject (its language, "
+                  "library, or headline class) is answerable from the lesson title alone and "
+                  "will be rejected, however it is phrased.\n"
+            )
         user = (
             f"Lesson: {title}\nTopic: {topic or '-'}\n\n"
             f"Generate exactly {count} {kind_label} exercises that test what THIS lesson actually taught — "
@@ -1187,9 +1282,12 @@ class LLMService:
             "definitions a learner could answer without ever reading the lesson (avoid questions like "
             f"'What is X?'; prefer 'Which decorator/command/line does Y?').\n"
             f"{objective_prompt}\n"
+            f"{anchor_prompt}"
             f"{avoid_prompt}\n"
             f"Lesson content the learner just read:\n{(lesson_content or '(none)')[:3000]}\n\n"
             f"Background source material:\n{source or '(none)'}\n\n"
+            f"{self._evidence_block(evidence_grounded)}"
+            f"{self._version_block(pinned_version)}"
             'Return a JSON array. Each item must have keys: "question" (string), '
             '"options" (array of strings; non-empty ONLY for multiple-choice, else []), '
             '"answer" (string), "solution" (string explanation or calculation steps).'

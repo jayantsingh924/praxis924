@@ -10,13 +10,17 @@ from app.core.database import get_db
 from app.api.deps import require_admin
 from app.models.user import User, UserRole
 from app.models.progress import LessonProgress, ExerciseAttempt
+from app.models.activity import UserSession
 from app.models.content import (
     Technology, Framework, ContentItem, ContentStatus, GenerationStatus,
 )
 
 router = APIRouter()
 
-TREND_DAYS = 14  # daily series length for the dashboard mini-charts
+TREND_DAYS = 30  # daily series length for the dashboard trend charts
+# Widened from 14: the platform has ~30 days of signup and session history, and at 14
+# days the charts cut off most of it. 30 daily points still read cleanly as an area
+# chart (they did not as 14 fat bars).
 
 
 def _daily_counts(rows: list[tuple[date, int]], days: int = TREND_DAYS) -> list[dict]:
@@ -94,7 +98,7 @@ def analytics_overview(db: Session = Depends(get_db), _: User = Depends(require_
         .scalar() or 0
     )
 
-    # ---- 14-day trends (dense series; missing days filled with 0) ----
+    # ---- Daily trends (dense series; missing days filled with 0) ----
     signup_rows = (
         db.query(func.date(User.created_at), func.count(User.id))
         .filter(User.created_at >= trend_start)
@@ -105,6 +109,16 @@ def analytics_overview(db: Session = Depends(get_db), _: User = Depends(require_
         db.query(func.date(ExerciseAttempt.created_at), func.count(ExerciseAttempt.id))
         .filter(ExerciseAttempt.created_at >= trend_start)
         .group_by(func.date(ExerciseAttempt.created_at))
+        .all()
+    )
+    # Logins per day. Added because sessions are by far the densest engagement signal
+    # this platform records — hundreds of them where attempts are still in the tens —
+    # and the analytics page charted attempts only. The busiest thing learners
+    # actually do was invisible, while a flat zero-line took up half the trends row.
+    login_rows = (
+        db.query(func.date(UserSession.login_at), func.count(UserSession.id))
+        .filter(UserSession.login_at >= trend_start)
+        .group_by(func.date(UserSession.login_at))
         .all()
     )
 
@@ -152,6 +166,7 @@ def analytics_overview(db: Session = Depends(get_db), _: User = Depends(require_
         },
         "signups_by_day": _daily_counts(signup_rows),
         "activity_by_day": _daily_counts(activity_rows),
+        "logins_by_day": _daily_counts(login_rows),
         "top_lessons": [
             {"lesson_id": str(i), "title": t, "completions": n} for i, t, n in top_rows
         ],

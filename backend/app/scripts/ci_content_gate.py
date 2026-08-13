@@ -43,6 +43,10 @@ def main(pool_dir: str) -> int:
     db = SessionLocal()
     try:
         # 1. import every scope in the pool
+        # MUST stay `list_pool_scopes`, never `list_all_scopes`: this gate's whole claim is about the
+        # artifact THIS PR ships. The DB here is built from that pool, so the union would be identical
+        # anyway — but unifying it would quietly change what a green gate means, and on any DB with
+        # extra content it would start reporting `unmanaged` that cannot exist in a fresh gate run.
         scopes = list_pool_scopes(pool_dir)
         if not scopes:
             print(f"NO SCOPES found under {pool_dir}")

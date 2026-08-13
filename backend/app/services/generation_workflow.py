@@ -17,9 +17,12 @@ from dbos import DBOS, Queue, SetWorkflowID
 
 from app.core.dbos_instance import dbos  # noqa: F401 - ensures the DBOS singleton is constructed
 from app.core.database import SessionLocal
+from sqlalchemy import func
+
 from app.models.content import (
     ContentItem, LessonSection, Exercise, GenerationRun, LessonCitation,
     SectionType, ExerciseType, GenerationStatus, GenerationRunStatus,
+    DataSource, DataSourceStatus,
 )
 from app.services.llm_service import llm_service
 from app.services.datasource_service import retrieve_chunks, framework_has_data
@@ -29,12 +32,16 @@ from app.services.content_generation import (
     _parse_exclusions,
 )
 from app.services.exercise_planner import exercise_planner
-from app.services.exercise_validators import is_clean_exercise_item, validate_exercise_item
+from app.services.exercise_validators import (
+    is_clean_exercise_item, validate_exercise_item,
+    is_anchored_exercise_item, validate_question_anchoring, evidence_anchor_candidates,
+)
 from app.services.exercise_revisions import get_or_create_revision
 from app.services.lesson_revisions import (
     snapshot_lesson, save_draft, lesson_is_published,
     REASON_REGENERATE, REASON_FILL_GAPS, REASON_REVISE,
 )
+from app.services.research_control import research_state
 from app.services.presentation_order import allocate_presentation_order
 from app.services.lesson_review import compute_review
 from app.repositories.review_repository import review_repository
@@ -61,6 +68,197 @@ def _start_run_step(content_id: str, run_id: str) -> None:
             {ContentItem.generation_status: GenerationStatus.generating, ContentItem.generation_error: None}
         )
         db.commit()
+    finally:
+        db.close()
+
+
+def _usable_research_pack(db, framework_id):
+    """The framework's research pack, if one can actually ground a lesson.
+
+    "Usable" excludes disabled packs (the data-only kill switch) and anything not yet
+    `ready` — a half-built pack must never ground a lesson. Stale packs ARE returned:
+    outdated evidence still beats a 200-character seed, and the run records the staleness
+    so a lesson generated from it is diagnosable. Fresh is preferred when both exist.
+    """
+    return (
+        db.query(DataSource)
+        .filter(
+            DataSource.framework_id == framework_id,
+            DataSource.kind == "research",
+            DataSource.status == DataSourceStatus.ready,
+            DataSource.is_disabled.is_(False),
+        )
+        .order_by(DataSource.is_stale.asc(), DataSource.retrieved_at.desc().nullslast())
+        .first()
+    )
+
+
+# Evidence bias per section (design D2 / task 5.3). Practical Example needs runnable
+# code; asking for it explicitly is what makes per-consumer retrieval worth doing at all,
+# because a soft preference would still let prose win on cosine similarity alone.
+_SECTION_EVIDENCE_BIAS = {
+    "Practical Example": ("code", "example"),
+    "Key Points / Rules / Principles": ("best_practice", "warning", "fact"),
+}
+
+
+# Human-readable labels for the evidence types Phase 1's normaliser assigns. The label is
+# what turns an implicit instruction ("use the code from the source") into an explicit
+# structure the model can act on.
+_EVIDENCE_LABELS = {
+    "code": "CODE",
+    "example": "EXAMPLE",
+    "api": "API",
+    "warning": "WARNING",
+    "best_practice": "BEST PRACTICE",
+    "fact": "FACT",
+    "reference": "REFERENCE",
+}
+
+
+def _assemble_evidence(units: list) -> str:
+    """Render evidence units as labelled, bounded blocks, capped at MAX_SOURCE_CHARS.
+
+    The cap counts the LABELS too (task 2.3). Labelling must not become a back door to a
+    bigger prompt: the source is re-sent in every section and exercise prompt — roughly
+    40-50 LLM calls per lesson — so 3000 chars is a contract, not a knob.
+
+    A unit with no type (an admin-uploaded dataset chunk has none) renders as plain text
+    with no label, so the upload path is unaffected.
+
+    Units are dropped whole rather than truncated mid-block: half a code sample is worse
+    than no code sample, because the model will complete it from memory.
+    """
+    SEPARATOR = "\n\n"
+    parts, total = [], 0
+    for unit in units:
+        text = (unit.get("text") or "").strip()
+        if not text:
+            continue
+        label = _EVIDENCE_LABELS.get(unit.get("type") or "")
+        block = ("[%s]\n%s" % (label, text)) if label else text
+        addition = len(block) + (len(SEPARATOR) if parts else 0)
+        if total + addition > MAX_SOURCE_CHARS:
+            break
+        parts.append(block)
+        total += addition
+    return SEPARATOR.join(parts)
+
+
+@DBOS.step(retries_allowed=True, max_attempts=2)
+def _retrieve_evidence_step(content_id: str, framework_id: str, query: str,
+                            objective: str, evidence_types: list,
+                            pinned_version: str | None) -> dict:
+    """Retrieve evidence for ONE consumer — a section or an exercise slot.
+
+    Returns the capped source string plus lightweight citation metadata. Both are small,
+    so this is safe to checkpoint; the chunk ROWS never cross the boundary, only their
+    ids and snippets.
+
+    Fails soft: any error returns an empty source, and the caller then uses the lesson's
+    base source. Research is an enhancement, so a retrieval bug must degrade grounding,
+    never fail a lesson.
+    """
+    db = SessionLocal()
+    try:
+        hits = retrieve_chunks(
+            db, UUID(framework_id), query, k=6,
+            evidence_types=tuple(evidence_types) if evidence_types else None,
+            requested_version=pinned_version,
+            objective=objective or None,
+        )
+        # An evidence-type filter can legitimately match nothing (a page with no code
+        # blocks). Retry once without the filter rather than handing the consumer an
+        # empty source — biased retrieval is a preference, not a requirement.
+        if not hits and evidence_types:
+            hits = retrieve_chunks(
+                db, UUID(framework_id), query, k=6,
+                requested_version=pinned_version, objective=objective or None,
+            )
+        if not hits:
+            return {"source": "", "citations": []}
+
+        # Typed units, not a joined blob (Phase 2 D2). The type is already computed and
+        # stored — Phase 1's normaliser classifies every unit — and the old
+        # `"\n\n---\n\n".join(...)` threw it away at the last step before the model saw it.
+        # The model was being asked to "use the code from the source" while receiving a
+        # string in which nothing was marked as code.
+        units = [
+            {"type": (h["chunk"].evidence_type or ""), "text": (h["chunk"].text or "")}
+            for h in hits
+        ]
+        source = _assemble_evidence(units)
+        citations = [
+            {
+                "chunk_id": str(h["chunk"].id),
+                "data_source_id": (str(h["chunk"].data_source_id)
+                                   if h["chunk"].data_source_id else None),
+                "source_name": (h["chunk"].data_source.name
+                                if h["chunk"].data_source else None),
+                "snippet": h["chunk"].text,
+                "score": h.get("score"),
+                "composite_rank": h.get("composite_rank"),
+                "method": h.get("method", "fallback"),
+            }
+            for h in hits
+        ]
+        return {"source": source, "citations": citations}
+    except Exception as exc:  # noqa: BLE001 - degrade, never fail the lesson
+        logger.warning(
+            "Per-consumer retrieval failed for lesson %s (falling back to the lesson "
+            "source): %s", content_id, exc,
+        )
+        return {"source": "", "citations": []}
+    finally:
+        db.close()
+
+
+@DBOS.step()
+def _append_citations_step(content_id: str, run_id: str, citations: list) -> int:
+    """Append the union of per-consumer citations, de-duplicated by chunk.
+
+    `_ground_source_step` replaces citations wholesale; this only ADDS, so the final set
+    is the union of everything that actually grounded the run rather than just the
+    lesson-level retrieval. De-duplication is by chunk_id because several sections
+    legitimately retrieve the same chunk, and one citation per chunk is what a learner
+    should see.
+    """
+    if not citations:
+        return 0
+    db = SessionLocal()
+    try:
+        lid = UUID(content_id)
+        existing = {
+            str(c[0]) for c in
+            db.query(LessonCitation.chunk_id).filter(LessonCitation.lesson_id == lid).all()
+            if c[0] is not None
+        }
+        next_order = (
+            db.query(func.coalesce(func.max(LessonCitation.order_index), -1))
+            .filter(LessonCitation.lesson_id == lid)
+            .scalar()
+        ) + 1
+        added = 0
+        for cit in citations:
+            if cit["chunk_id"] in existing:
+                continue
+            existing.add(cit["chunk_id"])
+            db.add(LessonCitation(
+                lesson_id=lid,
+                run_id=UUID(run_id),
+                chunk_id=UUID(cit["chunk_id"]),
+                data_source_id=(UUID(cit["data_source_id"])
+                                if cit.get("data_source_id") else None),
+                source_name=cit.get("source_name"),
+                snippet=cit["snippet"],
+                score=cit.get("score"),
+                composite_rank=cit.get("composite_rank"),
+                method=cit.get("method", "fallback"),
+                order_index=next_order + added,
+            ))
+            added += 1
+        db.commit()
+        return added
     finally:
         db.close()
 
@@ -117,6 +315,7 @@ def _ground_source_step(content_id: str, run_id: str) -> dict:
                 source_name=source_name,
                 snippet=chunk.text,
                 score=item.get("score"),
+                composite_rank=item.get("composite_rank"),
                 method=item.get("method", "fallback"),
                 order_index=order,
             ))
@@ -124,18 +323,74 @@ def _ground_source_step(content_id: str, run_id: str) -> dict:
             {GenerationRun.chunks_used: len(retrieved)}
         )
         db.commit()
+
+        # ── Research context (additive; everything above is unchanged) ──────
+        # The gate is deliberately narrow: RESEARCH_ENABLED **and** a usable pack for
+        # this framework. Nothing else. When either is false this dict says `enabled:
+        # False` and every consumer below falls back to `source` — the exact string the
+        # step has always returned — so the existing grounding path is preserved
+        # byte-for-byte rather than "preserved by a code path that looks equivalent".
+        #
+        # Lesson type/level gating deliberately does NOT live here. That question is
+        # "is this lesson worth SPENDING research budget on", which belongs to pack
+        # construction (Group 4/6). Once a pack exists, USING it is free, so gating
+        # reads here would only mean paying for evidence and then ignoring it.
+        #
+        # The per-lesson opt-out joins that gate as a third condition and NOTHING else
+        # changes: an opted-out lesson takes the same `enabled: False` branch a lesson on
+        # an unresearched path already takes, so it reuses a fallback that is tested in
+        # both directions rather than introducing a second ungrounded code path.
+        # `is False` is exact on purpose — NULL means "never specified", which must keep
+        # resolving a pack (see ContentItem.use_research).
+        opted_out = lesson.use_research is False
+        research = {"enabled": False, "framework_id": str(lesson.framework_id),
+                    "pinned_version": None, "stale": False}
+        if opted_out:
+            logger.info(
+                "Lesson %s opted out of research grounding; using standard grounding",
+                content_id,
+            )
+        # The platform decision comes from the resolver, NOT from `settings.RESEARCH_ENABLED`
+        # directly — the env flag is now only an operator kill switch and the admin's DB switch
+        # is the product control. Resolved ONCE here, per run: this must never move inside the
+        # per-section or per-slot loops (~40-50 calls per lesson) for a value that cannot
+        # meaningfully change mid-lesson.
+        platform = research_state(db)
+        if platform.active and not opted_out:
+            pack = _usable_research_pack(db, lesson.framework_id)
+            if pack is not None:
+                research = {
+                    "enabled": True,
+                    "framework_id": str(lesson.framework_id),
+                    "pinned_version": pack.pinned_version,
+                    "stale": bool(pack.is_stale),
+                }
+                logger.info(
+                    "Lesson %s will use research pack %s (version=%s stale=%s)",
+                    content_id, pack.id, pack.pinned_version or "-", pack.is_stale,
+                )
+        elif not opted_out:
+            # Log WHY, not just that it did not happen. "research not used" with no reason is
+            # the state that got read as a broken feature for a whole debugging session.
+            logger.info("Lesson %s using standard grounding: research inactive (%s)",
+                        content_id, platform.reason)
+
         return {"title": title, "topic": topic, "source": source, "level": level,
-                "exclusions": exclusions}
+                "exclusions": exclusions, "research": research}
     finally:
         db.close()
 
 
 @DBOS.step(retries_allowed=False)
 def _gen_section_step(label: str, instructions: str, title: str, topic: str, source: str, level: str = "basic",
-                       previously_written: str = "", exclusions: list | None = None) -> str:
+                       previously_written: str = "", exclusions: list | None = None,
+                       pinned_version: str | None = None, evidence_grounded: bool = False) -> str:
+    # `pinned_version` defaults to None, so a seed-grounded call renders no version block
+    # and the prompt stays byte-identical to its pre-Phase-2 form.
     content = llm_service.generate_section(
         section_label=label, instructions=instructions, title=title, topic=topic, source=source, level=level,
-        previously_written=previously_written, exclusions=exclusions,
+        previously_written=previously_written, exclusions=exclusions, pinned_version=pinned_version,
+        evidence_grounded=evidence_grounded,
     )
     if content is None:
         raise LLMUnavailableError(f"LLM unavailable generating section '{label}'")
@@ -149,10 +404,14 @@ def _score_section_step(label: str, content: str, title: str = "", level: str = 
 
 @DBOS.step(retries_allowed=False)
 def _improve_section_step(label: str, content: str, source: str, score: int, title: str = "", level: str = "basic",
-                          exclusions: list | None = None) -> str:
+                          exclusions: list | None = None, pinned_version: str | None = None,
+                          evidence_grounded: bool = False) -> str:
+    # The improve pass gets the SAME version as the draft. Without it a rewrite could
+    # reintroduce another version's behaviour after the draft had it right.
     return llm_service.improve_section(
         section_label=label, content=content, source=source, score=score, title=title, level=level,
-        exclusions=exclusions,
+        exclusions=exclusions, pinned_version=pinned_version,
+        evidence_grounded=evidence_grounded,
     )
 
 
@@ -162,11 +421,14 @@ _MAX_EXERCISE_ATTEMPTS = 3  # per slot: retry an invalid item a couple of times 
 @DBOS.step(retries_allowed=False)
 def _gen_exercises_step(
     kind: str, kind_label: str, title: str, topic: str, source: str, count: int, lesson_content: str = "",
-    objective: str = "", avoid: list | None = None
+    objective: str = "", avoid: list | None = None, pinned_version: str | None = None,
+    evidence_grounded: bool = False, anchor_hints: list | None = None
 ) -> list:
     items = llm_service.generate_exercises(
         kind=kind, kind_label=kind_label, title=title, topic=topic, source=source, count=count,
-        lesson_content=lesson_content, objective=objective, avoid=avoid
+        lesson_content=lesson_content, objective=objective, avoid=avoid,
+        pinned_version=pinned_version, evidence_grounded=evidence_grounded,
+        anchor_hints=anchor_hints,
     )
     if items is None:
         # Provider configured but call failed / output unparseable — fail the run
@@ -176,7 +438,11 @@ def _gen_exercises_step(
 
 
 def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, lesson_content: str,
-                        asked: list, accepted: list | None = None) -> dict | None:
+                        asked: list, accepted: list | None = None,
+                        pinned_version: str | None = None,
+                        evidence_grounded: bool = False,
+                        evidence: str = "",
+                        anchor_rejects: list | None = None) -> dict | None:
     """Generate ONE valid item for a slot, retrying invalid output.
 
     A slot occasionally yields an item whose answer is not among its options (an
@@ -194,10 +460,24 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
     question across slots that share an objective, which reads as a distinct string."""
     kind = slot["kind"]
     accepted = accepted if accepted is not None else []
+    anchor_rejects = anchor_rejects if anchor_rejects is not None else []
+    # The anchoring gate (Phase 2 D4) is a PREFERENCE ACROSS RETRIES, never a veto that can
+    # cost an exercise. Measured on a real run: the model produced three successive recall
+    # questions, the gate correctly rejected all three, and the slot yielded nothing — which
+    # would ship a lesson with fewer than its ten exercises. An empty slot is strictly worse
+    # for a learner than a mediocre-but-valid question, so the best base-valid candidate is
+    # held here and returned if no attempt manages to anchor.
+    fallback = None
+    free_vocab = "%s %s" % (title, topic)
+    # The gate's own extraction, handed to the prompt so the model is asked to anchor on a
+    # named candidate rather than guess what would satisfy the check.
+    hints = evidence_anchor_candidates(evidence, topic=free_vocab) if evidence else []
     for attempt in range(_MAX_EXERCISE_ATTEMPTS):
         items = _gen_exercises_step(
             slot["kind"], slot["kind_label"], title, topic, source, 1,
             lesson_content, objective=slot.get("objective", ""), avoid=asked,
+            pinned_version=pinned_version, evidence_grounded=evidence_grounded,
+            anchor_hints=hints,
         )
         cand = items[0] if items else None
         q = str((cand or {}).get("question", "")).strip()
@@ -206,18 +486,39 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
             # same-answer-same-objective signal, which catches rewordings that
             # text similarity alone misses.
             cand.setdefault("objective", slot.get("objective", ""))
-        if cand and is_valid_exercise_item(kind, cand) and is_clean_exercise_item(
-            kind, cand, against=accepted
-        ):
+        # Phase 2 D4: a THIRD gate, and only when the slot was grounded by research
+        # evidence. `evidence` is "" for a seed-grounded slot, and the anchoring check
+        # returns no findings for empty evidence — so this cannot reject an item on a path
+        # that has nothing to anchor to.
+        # Title+topic are discounted by the gate: a question that only names the lesson's own
+        # marquee classes is answerable from the title, not the evidence.
+        anchored = (is_anchored_exercise_item(cand, evidence, topic=free_vocab)
+                    if cand else False)
+        base_ok = bool(cand) and is_valid_exercise_item(kind, cand) and is_clean_exercise_item(
+            kind, cand, against=accepted)
+        if base_ok and anchored:
             return cand
+        if base_ok and fallback is None:
+            fallback = cand      # valid, just not anchored — kept so the slot cannot starve
         if cand:
+            notes = [f["note"][:120] for f in validate_exercise_item(kind, cand)]
+            notes += [f["note"][:120] for f in
+                      validate_question_anchoring(cand, evidence, topic=free_vocab)]
+            if not anchored:
+                anchor_rejects.append(slot.get("slot_key"))
             logger.info(
                 "Slot %s attempt %s rejected: %s", slot.get("slot_key"), attempt + 1,
-                "; ".join(f["note"][:120] for f in validate_exercise_item(kind, cand)) or "duplicate question",
+                "; ".join(notes) or "duplicate question",
             )
         if q:
             asked.append(q)  # cache-bust + anti-repeat so the next attempt differs
-    return None
+    if fallback is not None:
+        logger.info(
+            "Slot %s: no attempt anchored to the evidence after %s tries — keeping the best "
+            "base-valid item rather than leaving the slot empty", slot.get("slot_key"),
+            _MAX_EXERCISE_ATTEMPTS,
+        )
+    return fallback
 
 
 @DBOS.step(retries_allowed=False)
@@ -629,17 +930,45 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
         ctx = _ground_source_step(content_id, run_id)
         title, topic, source, level = ctx["title"], ctx["topic"], ctx["source"], ctx["level"]
         exclusions = ctx.get("exclusions") or []
+        # `.get` with a default, not `ctx["research"]`: a run CHECKPOINTED BEFORE this
+        # change resumes with the old dict shape, and a KeyError there would strand a
+        # lesson mid-generation on deploy.
+        research = ctx.get("research") or {"enabled": False}
+        used_citations: list = []
 
         sections = []
         section_texts = []
         for order, (section_type, label, instructions) in enumerate(SECTION_PLAN):
             previously_written = "\n\n".join(section_texts)[-1500:]
-            content = _gen_section_step(label, instructions, title, topic, source, level, previously_written, exclusions)
+            # Per-consumer retrieval (task 5.3). `section_source` is the lesson's base
+            # `source` unless research is enabled AND returns something — so with no pack
+            # this loop passes the identical string it always has.
+            section_source = source
+            section_evidence = False
+            if research.get("enabled"):
+                got = _retrieve_evidence_step(
+                    content_id, research["framework_id"],
+                    f"{title} {topic} {label} {instructions}".strip(),
+                    "", list(_SECTION_EVIDENCE_BIAS.get(label, ())),
+                    research.get("pinned_version"),
+                )
+                if got["source"]:
+                    section_source = got["source"]
+                    section_evidence = True
+                    used_citations.extend(got["citations"])
+            content = _gen_section_step(label, instructions, title, topic, section_source, level,
+                                       previously_written, exclusions,
+                                       research.get("pinned_version"), section_evidence)
             score = _score_section_step(label, content, title, level)
             rounds = 0
             while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
                 rounds += 1
-                content = _improve_section_step(label, content, source, score, title, level, exclusions)
+                # The improve pass sees the SAME evidence the draft was written from.
+                # Handing it the lesson-level source instead would ask the model to fix a
+                # section against material it never read.
+                content = _improve_section_step(label, content, section_source, score, title, level,
+                                                exclusions, research.get("pinned_version"),
+                                                section_evidence)
                 score = _score_section_step(label, content, title, level)
             sections.append({
                 "section_type": section_type.value,
@@ -655,6 +984,9 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
             # Stop at sections. Glossary and exercises are deliberately deferred to the
             # exercises milestone (fill-gaps sees 0 exercises as a gap). Mark the run
             # finished with 0 exercises so the lesson still lands in `generated`.
+            # Citations = the UNION of every chunk that actually grounded this run,
+            # not just the lesson-level retrieval. No-op when research is off.
+            _append_citations_step(content_id, run_id, used_citations)
             _finish_run_step(content_id, run_id, len(sections), 0)
         else:
             # Ground exercises in what the lesson actually taught, not just the raw source.
@@ -667,12 +999,37 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
             exercise_slots = _plan_exercises_step(title, lesson_content)
 
             slot_results = []
+            # Task 4.6: an over-strict anchoring gate that rejects everything must look
+            # DIFFERENT from a lesson that simply had little to ask about. Counted per run
+            # and logged below.
+            anchor_rejects: list = []
             asked: list[str] = []   # questions already generated (anti-repeat, prompt-side)
             accepted: list[dict] = []  # items actually kept (dedup gate, deterministic-side)
             for slot in exercise_slots:
+                # Per-slot retrieval (task 5.4). Slots are planned round-robin over the
+                # lesson's objectives, so each one asks for evidence about ITS objective
+                # rather than sharing one lesson-wide source — which is what lets two
+                # slots on different objectives be grounded in different material.
+                slot_source = source
+                slot_evidence = False
+                if research.get("enabled"):
+                    objective = slot.get("objective", "")
+                    got = _retrieve_evidence_step(
+                        content_id, research["framework_id"],
+                        f"{title} {topic} {objective}".strip(),
+                        objective, [], research.get("pinned_version"),
+                    )
+                    if got["source"]:
+                        slot_source = got["source"]
+                        slot_evidence = True
+                        used_citations.extend(got["citations"])
                 item = _gen_one_valid_slot(
-                    slot, title=title, topic=topic, source=source,
+                    slot, title=title, topic=topic, source=slot_source,
                     lesson_content=lesson_content, asked=asked, accepted=accepted,
+                    pinned_version=research.get("pinned_version"),
+                    evidence_grounded=slot_evidence,
+                    evidence=(slot_source if slot_evidence else ""),
+                    anchor_rejects=anchor_rejects,
                 )
                 slot_results.append((slot, [item] if item else []))
                 if item:
@@ -680,6 +1037,13 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
                     q = str(item.get("question", "")).strip()
                     if q:
                         asked.append(q)
+
+            if anchor_rejects:
+                logger.info(
+                    "Evidence-anchoring gate rejected %s attempt(s) across %s slot(s) for "
+                    "lesson %s: %s", len(anchor_rejects), len(set(anchor_rejects)),
+                    content_id, sorted(set(anchor_rejects)),
+                )
 
             # 6. Exercise answer review (backlog B7). Sections have had a scored
             # review loop since day one; exercises shipped ungated, so a wrong
@@ -690,6 +1054,9 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
             )
             exercise_count = _persist_exercises_step(content_id, title, slot_results)
 
+            # Citations = the UNION of every chunk that actually grounded this run,
+            # not just the lesson-level retrieval. No-op when research is off.
+            _append_citations_step(content_id, run_id, used_citations)
             _finish_run_step(content_id, run_id, len(sections), exercise_count)
 
         # Independent quality review — after generation is fully finished, so a

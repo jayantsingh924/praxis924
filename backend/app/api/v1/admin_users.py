@@ -17,6 +17,7 @@ from app.models.content import ContentItem
 from app.models.activity import UserSession, LessonTimeSpent, ONLINE_WINDOW_SECONDS
 from app.repositories.user_repository import user_repository
 from app.repositories.progress_repository import progress_repository
+from app.services.exercise_revisions import UNAVAILABLE_QUESTION, resolve_attempt_content
 from app.schemas.user import (
     AdminUserCreate, AdminUserUpdate, AdminUserOut, UserListResponse, UserStats,
 )
@@ -283,6 +284,80 @@ def user_activity(
             "total_lesson_seconds": int(total_lesson_seconds),
         },
     }
+
+
+@router.get("/{user_id}/attempts")
+def user_attempts(
+    user_id: UUID,
+    lesson_id: Optional[UUID] = Query(None, description="Restrict to one lesson"),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """One learner's graded exercise attempts, each with the question they ACTUALLY saw.
+
+    This is the drill-down behind the activity timeline, which could only say
+    "Answered an exercise correctly" — true, but useless for working out what a
+    learner is struggling with.
+
+    Two rules are load-bearing here, and both are about not rewriting history:
+
+    * **LEFT OUTER JOIN to the lesson.** `ExerciseAttempt.lesson_id` and
+      `.exercise_id` are both nullable by design (ADR 0010) — regeneration
+      deliberately orphans attempts rather than deleting them. An inner join
+      would silently drop those rows, under-reporting what the learner did.
+
+    * **The snapshot is the only source for the question.** `resolve_attempt_content`
+      reads the attempt's `exercise_revision_id` and never falls back to the
+      exercise's current content: for a slot regenerated since the attempt, live
+      content is a *different question*, and nothing in the data marks which those
+      are. `snapshot_available: False` (a permanent state for pre-Stage-3 attempts)
+      means the client shows UNAVAILABLE_QUESTION instead of a plausible lie.
+
+    NB `resolve_attempt_content` costs one query per attempt, so a full page is
+    ~50 extra reads. Left as-is deliberately: batching it would mean
+    re-implementing its revision semantics in a second place, and this is an
+    admin-only view with a hard `limit` cap of 100.
+    """
+    user = user_repository.get(db, user_id)
+    if not user:
+        raise ResourceNotFoundError("User not found")
+
+    q = (
+        db.query(ExerciseAttempt, ContentItem.title)
+        .outerjoin(ContentItem, ExerciseAttempt.lesson_id == ContentItem.id)
+        .filter(ExerciseAttempt.user_id == user_id)
+    )
+    if lesson_id is not None:
+        q = q.filter(ExerciseAttempt.lesson_id == lesson_id)
+
+    total = q.count()
+    rows = q.order_by(ExerciseAttempt.created_at.desc()).limit(limit).offset(offset).all()
+
+    attempts = []
+    for attempt, lesson_title in rows:
+        snapshot = resolve_attempt_content(db, attempt)
+        attempts.append({
+            "attempt_id": str(attempt.id),
+            "lesson_id": str(attempt.lesson_id) if attempt.lesson_id else None,
+            # None when the lesson row is gone; the attempt is still real history.
+            "lesson_title": lesson_title,
+            "exercise_id": str(attempt.exercise_id) if attempt.exercise_id else None,
+            "is_correct": attempt.is_correct,
+            "answer": attempt.answer,
+            "duration_ms": attempt.duration_ms,
+            "hint_count": attempt.hint_count,
+            "created_at": attempt.created_at,
+            "snapshot_available": snapshot is not None,
+            "question": snapshot["question"] if snapshot else UNAVAILABLE_QUESTION,
+            "options": snapshot["options"] if snapshot else None,
+            "correct_answer": snapshot["answer"] if snapshot else None,
+            "solution": snapshot["solution"] if snapshot else None,
+            "objective": snapshot["objective"] if snapshot else None,
+        })
+
+    return {"attempts": attempts, "total": total}
 
 
 @router.post("/{user_id}/send-reengagement-email")

@@ -365,3 +365,141 @@ def is_clean_exercise_item(kind: str, item: dict, *, against: list | None = None
         if questions_are_duplicates(item, kept):
             return False
     return True
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Evidence anchoring (Phase 2 D4) — additive, deterministic, zero-token
+# ══════════════════════════════════════════════════════════════════════════════
+# Two checks, not one, and the reason matters.
+#
+# The design assumed token-overlap with the evidence would be enough. It is NOT: the
+# observed baseline failure was "Which class is used to define typed request bodies?" ->
+# `BaseModel`, and `BaseModel` appears in the evidence, so an overlap-only gate ADMITS the
+# exact question it was written to reject. Measured before implementing, not after.
+#
+# So anchoring is a necessary condition, and a separate template check is what actually
+# catches a recall question. Both are deterministic and reviewable; neither costs a token.
+# The prompt has asked for this since before Phase 2 ("avoid questions like 'What is X?'")
+# and been ignored, which is why this is a gate rather than more wording.
+
+# Tokens that are SPECIFIC enough to count as an anchor: backticked code spans, decorators,
+# dotted/underscored identifiers, and CamelCase names. Ordinary English words never qualify,
+# so "which class is used" cannot anchor itself.
+_ANCHOR_PATTERNS = (
+    re.compile(r"`+([^`]+)`+"),                                    # `code spans`
+    re.compile(r"@[A-Za-z_][\w.]*"),                               # @decorators
+    re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*[._][A-Za-z0-9_]+\b"),    # a.b / a_b
+    re.compile(r"\b[a-z]+[A-Z][A-Za-z0-9]*\b"),                    # camelCase
+    re.compile(r"\b[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*\b"),            # CamelCase
+)
+
+# Multi-word CLI invocations, which none of the shape patterns above would catch.
+_ANCHOR_COMMANDS = re.compile(
+    r"\b(?:uv\s+(?:add|pip|run|sync)|pip\s+install|python\s+-m|uvicorn\s+\S+|"
+    r"npm\s+(?:install|run)|docker\s+compose|alembic\s+\w+|git\s+\w+)", re.I,
+)
+
+# Question shapes that are pure identification: the answer is a name, and the question is
+# answerable from the lesson TITLE without reading the lesson. This is the check that
+# actually rejects the observed baseline question.
+_RECALL_TEMPLATES = (
+    re.compile(r"^\s*wh(?:at|ich)\s+(?:is|are)\s+(?:the\s+)?(?:purpose|role|meaning|"
+               r"definition|use)\b", re.I),
+    re.compile(r"^\s*wh(?:at|ich)\s+(?:is|are)\s+(?:a|an|the)?\s*[\w\s]{0,30}\?\s*$", re.I),
+    re.compile(r"^\s*wh(?:at|ich)\s+(?:class|method|function|decorator|module|library|"
+               r"keyword|type|object|component)\s+(?:is|are|do(?:es)?)\s+(?:used|use)\b", re.I),
+    re.compile(r"^\s*wh(?:at|ich)\s+of\s+the\s+following\s+(?:is|are)\s+used\b", re.I),
+    re.compile(r"^\s*what\s+does\s+\S+\s+stand\s+for\b", re.I),
+)
+
+
+def _anchor_tokens(text) -> set:
+    """Specific tokens in `text` — the vocabulary that can anchor a question to evidence."""
+    raw = str(text or "")
+    found = set()
+    for pattern in _ANCHOR_PATTERNS:
+        for match in pattern.findall(raw):
+            token = (match if isinstance(match, str) else match[0]).strip()
+            if len(token) > 2:
+                found.add(token)
+    for match in _ANCHOR_COMMANDS.findall(raw):
+        found.add(" ".join(match.split()).lower())
+    return found
+
+
+def validate_question_anchoring(item: dict, evidence: str, *, label: str = "",
+                                topic: str = "") -> list:
+    """Findings for ONE exercise against the evidence that grounded it.
+
+    Returns `[]` when `evidence` is empty — a seed-grounded slot has nothing to anchor to,
+    so the check simply does not apply and existing behaviour is untouched.
+
+    `topic` should carry the lesson title + topic. Tokens already in it are **excluded** from
+    counting as anchors, and that exclusion is what makes this gate work. A question can name
+    the marquee classes of its own subject ("...in FastAPI with Pydantic?" -> `BaseModel`) and
+    still be pure recall: those tokens are in the lesson title, so the learner needs no
+    evidence to produce them. Requiring an anchor the title does NOT already give is what
+    separates "which class is used to define a request body" from "which decorator does the
+    example use". Measured: template-matching alone was evaded on the first real run, because
+    the model simply rephrased "is used to" as "must be inherited to" — a shape blacklist is a
+    treadmill, whereas the information-content rule holds regardless of phrasing.
+    """
+    if not isinstance(item, dict) or not str(evidence or "").strip():
+        return []
+
+    findings = []
+    where = f" ({label})" if label else ""
+    question = str(item.get("question", "") or "")
+    answer = str(item.get("answer", "") or "")
+
+    for template in _RECALL_TEMPLATES:
+        if template.search(question):
+            findings.append(_finding(
+                "exercise_recall_shape", "error", "exercises",
+                f"Generic identification question{where}: {question[:90]!r}. The answer is a "
+                "name and the question is answerable from the lesson title alone. Ask what the "
+                "evidence actually shows — a command, decorator, parameter, or behaviour.",
+            ))
+            break
+
+    free = _anchor_tokens(topic)
+    evidence_text = str(evidence)
+    evidence_tokens = _anchor_tokens(evidence) - free
+    item_tokens = _anchor_tokens(question + " " + answer) - free
+    # Anchoring is tested by OCCURRENCE in the evidence, not by intersecting two extracted
+    # token sets. The sets are extracted asymmetrically: a question writes `Item` in backticks
+    # while the evidence shows it bare inside a code block, so set-intersection false-rejected
+    # a perfectly well-anchored question. "Does this token appear in the evidence?" is both the
+    # simpler test and the one that matches what anchoring actually means.
+    low = evidence_text.lower()
+    anchored = any(tok in evidence_text or tok.lower() in low for tok in item_tokens)
+    # If the evidence itself offers no token beyond the lesson's own vocabulary, there is
+    # nothing to anchor to and the gate must not fire — same fail-open spirit as empty evidence.
+    if evidence_tokens and not anchored:
+        findings.append(_finding(
+            "exercise_evidence_anchor", "error", "exercises",
+            f"Question{where} is not anchored to the retrieved evidence: {question[:90]!r} "
+            "shares no specific token (identifier, decorator, command, code span) with it "
+            "beyond the vocabulary the lesson title already supplies.",
+        ))
+    return findings
+
+
+def evidence_anchor_candidates(evidence: str, *, topic: str = "", limit: int = 14) -> list:
+    """The concrete items in `evidence` a question could legitimately turn on.
+
+    This is the SAME extraction the gate checks against, exposed so the generation prompt can
+    name the candidates instead of asking the model to invent them. Ordered longest-first, on
+    the assumption that a longer token (`uv add "fastapi[standard]"`, `@app.put`) is a more
+    specific thing to ask about than a short one.
+    """
+    free = _anchor_tokens(topic)
+    tokens = _anchor_tokens(evidence) - free
+    return sorted(tokens, key=lambda t: (-len(t), t))[:limit]
+
+
+def is_anchored_exercise_item(item: dict, evidence: str, *, label: str = "",
+                              topic: str = "") -> bool:
+    """Generation-time accept gate for the anchoring layer. True when `evidence` is empty,
+    so a seed-grounded slot is never rejected by a check that cannot apply to it."""
+    return not validate_question_anchoring(item, evidence, label=label, topic=topic)

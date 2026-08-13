@@ -24,6 +24,21 @@ class ValidationError(AppException):
     def __init__(self, message: str = "Invalid request payload"):
         super().__init__("VALIDATION_ERROR", message, status_code=422)
 
+class ResearchUnavailableError(AppException):
+    """Research was explicitly requested but cannot be used.
+
+    Carries the resolver's reason in the code so the client can BRANCH rather than just print
+    a sentence: `kill_switch` is not something an admin can fix (the UI must not offer to
+    enable research), whereas `platform_disabled` is a product decision it may offer to
+    reverse, and `no_pack` points at building one. A single flat `VALIDATION_ERROR` for all of
+    them is exactly what made a switched-off feature read as a broken feature.
+
+    409 rather than 422: the request was well-formed, the platform state conflicts with it.
+    """
+    def __init__(self, reason: str, message: str):
+        self.reason = reason
+        super().__init__("RESEARCH_%s" % reason.upper(), message, status_code=409)
+
 class RateLimitedError(AppException):
     """Too many attempts. Carries its own code so the client can say "wait" rather
     than "wrong password" — telling a throttled user their credentials were wrong

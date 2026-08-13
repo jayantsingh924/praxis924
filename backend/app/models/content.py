@@ -90,6 +90,23 @@ class ExerciseType(str, enum.Enum):
 # newly-created domain. The rest describe leaf domains that group like paths.
 DOMAIN_KINDS = ("core", "specialization", "framework", "library", "tool")
 
+# Valid DataSource.kind values — a validated string, NOT a native PG enum, for the
+# same reason as DOMAIN_KINDS above (design D11 + the enums->strings direction).
+#   "upload"   — an admin-uploaded JSON dataset. The original and only kind, so it is
+#                the default and what every pre-existing row backfills to.
+#   "research" — a Research Pack built by the research workflow from licensed,
+#                version-pinned sources (ADR: research-augmented-generation, D1).
+# A pack IS a DataSource rather than a table of its own: `ContentChunk.data_source_id`
+# is NOT NULL + ON DELETE CASCADE, so research chunks need this parent regardless, and
+# DataSource already carries the exact lifecycle a pack needs (pending -> indexing ->
+# ready | failed, chunk_count, embedded, framework scoping, cascade delete).
+DATA_SOURCE_KINDS = ("upload", "research")
+
+# NB the VALUE DOMAINS for the research columns below — trust tiers and evidence
+# types — deliberately live in `services/source_registry.py`, not here. They are
+# licensing/ranking POLICY, and policy in two files drifts; this module stays purely
+# structural. Import them from the registry, never redeclare them.
+
 
 class Technology(Base):
     """Top-level technology, e.g. Python, JavaScript, Go."""
@@ -291,6 +308,18 @@ class ContentItem(Base):
     status = Column(Enum(ContentStatus), nullable=False, default=ContentStatus.draft)
     generation_status = Column(Enum(GenerationStatus), nullable=False, default=GenerationStatus.pending)
     generation_error = Column(Text, nullable=True)
+    # Per-lesson research opt-out. TRI-STATE, and the third state is load-bearing:
+    #   NULL  = never specified -> resolve a usable research pack (behaviour before this
+    #           column existed, which is what 24 of 25 Learning Paths still rely on)
+    #   True  = admin chose research-backed
+    #   False = admin chose standard -> skip pack resolution for this lesson
+    # NULL and False must never be collapsed: a `default=False` here (or a bool default on
+    # the endpoint) would silently turn research OFF for every existing lesson on the
+    # platform, invisibly on the paths with no pack and as a regression on the one with.
+    # Nullable + NO default + NO server_default, so create_all and the migration produce
+    # identical schemas and existing rows stay NULL rather than being backfilled into a
+    # choice no admin made (same reasoning as Framework.identity above).
+    use_research = Column(Boolean, nullable=True)
     version = Column(Integer, nullable=False, default=1)
     # Soft-delete: NULL = live. See Technology.deleted_at for the full contract.
     deleted_at = Column(DateTime(timezone=True), nullable=True, index=True)
@@ -606,6 +635,42 @@ class DataSource(Base):
     chunk_count = Column(Integer, nullable=False, default=0)
     embedded = Column(Boolean, nullable=False, default=False)   # True if vector search is available
     error = Column(Text, nullable=True)
+
+    # ── Research Pack fields (kind == "research") ─────────────────────────────
+    # NB every column here declares BOTH `default=` (Python-side, used by ORM inserts)
+    # and `server_default=` (DDL-side). Only declaring `default=` makes `create_all`
+    # build a column with no DB default while the Alembic migration builds one WITH a
+    # default — two paths, two different schemas from one model. That divergence was
+    # found once by diffing production against a migration-built table and is now a
+    # standing rule (CLAUDE.md, "declare DB-level defaults on the model").
+    #
+    # One of DATA_SOURCE_KINDS. Defaults to "upload" so every existing row and every
+    # existing upload code path keeps its current meaning without being touched.
+    kind = Column(
+        String(20), nullable=False, default="upload", server_default="upload", index=True,
+    )
+    # Licensing provenance. Recorded per pack, so withdrawing a source (licence change,
+    # accuracy problem, vendor request) is one row flip rather than a content migration.
+    license = Column(String(64), nullable=True)          # SPDX id, e.g. "MIT", "Apache-2.0"
+    license_url = Column(String(500), nullable=True)
+    source_url = Column(String(500), nullable=True)      # canonical root the pack was built from
+    allowed_usage = Column(String(40), nullable=True)    # what the licence permits, for audit
+    # The framework version this pack is pinned to. A pack NEVER mixes versions: two
+    # versions' docs in one corpus produce a lesson that contradicts itself, and neither
+    # the review loop nor a validator can detect that (design D8).
+    pinned_version = Column(String(40), nullable=True)
+    trust_tier = Column(Integer, nullable=True)          # see TRUST_TIER_* above
+    retrieved_at = Column(DateTime(timezone=True), nullable=True)
+    # Kill switches. `is_disabled` removes a pack from retrieval without deleting a
+    # single chunk — the data-only rollback for this whole feature. `is_stale` marks a
+    # pack whose pinned version has moved on; it still grounds generation if nothing
+    # better exists, but the run records that the evidence was stale.
+    is_disabled = Column(
+        Boolean, nullable=False, default=False, server_default="false", index=True,
+    )
+    is_stale = Column(
+        Boolean, nullable=False, default=False, server_default="false", index=True,
+    )
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 
@@ -629,6 +694,22 @@ class ContentChunk(Base):
     embedding = Column(Vector(settings.EMBED_DIM), nullable=True)
     order_index = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+
+    # ── Research provenance + classification ──────────────────────────────────
+    # ALL nullable, and that is the contract: chunks produced by an admin dataset
+    # upload have no source URL, licence or version, and they must stay valid rows.
+    # Retrieval treats a chunk with no `trust_tier` as untiered and ranks it by cosine
+    # alone, which is exactly the pre-existing behaviour (spec: rag-grounding).
+    evidence_type = Column(String(20), nullable=True, index=True)  # one of EVIDENCE_TYPES
+    source_url = Column(String(500), nullable=True)
+    pinned_version = Column(String(40), nullable=True)
+    trust_tier = Column(Integer, nullable=True, index=True)
+    # Classification. Populated for research chunks; the seam that lets the deferred
+    # knowledge graph be DERIVED from stored chunks later instead of re-researching
+    # everything. Cheap to fill now, expensive to backfill after the fact.
+    topic = Column(String(160), nullable=True, index=True)
+    skill = Column(String(160), nullable=True)
+    concept = Column(String(160), nullable=True)
 
     data_source = relationship("DataSource", back_populates="chunks")
 
@@ -661,12 +742,96 @@ class LessonCitation(Base):
     )
     source_name = Column(String(255), nullable=True)   # denormalized DataSource.name
     snippet = Column(Text, nullable=False)             # denormalized chunk text (<= MAX_CHUNK_CHARS)
+    # `score` KEEPS meaning raw cosine similarity, 0..1, null for keyword/fallback.
+    # Trust-weighted ranking deliberately did NOT overload it: a blended value here
+    # would silently destroy the interpretability of every row already written, and the
+    # two numbers are not comparable across runs. Six months later nobody could tell
+    # whether 0.72 was a similarity or a rank.
     score = Column(Float, nullable=True)               # similarity 0..1 (vector search); null otherwise
-    method = Column(String(20), nullable=False, default="fallback")  # vector | keyword | fallback
+    # The deterministic composite used to ORDER research hits: semantic score + trust
+    # weight + version match + objective match (design D3/D4). Null for upload-sourced
+    # citations, which are ranked by cosine alone.
+    composite_rank = Column(Float, nullable=True)
+    # vector | keyword | fallback | research. "research" is its own value so the
+    # citation surface cannot mislabel a trust-ranked research hit as a plain vector
+    # hit — without it the existing UI would show the wrong provenance.
+    method = Column(String(20), nullable=False, default="fallback")
     order_index = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
 
     lesson = relationship("ContentItem", back_populates="citations")
+
+
+class ResearchRunStatus(str, enum.Enum):
+    queued = "queued"        # enqueued, waiting for a worker slot
+    running = "running"      # DBOS research workflow executing
+    completed = "completed"  # pack built and marked ready
+    failed = "failed"        # errored; the pack is re-runnable, nothing marked ready
+
+
+class ResearchRun(Base):
+    """One attempt at building a Research Pack — the mirror of `GenerationRun`, for the
+    stage that runs BEFORE generation (research-augmented-generation, D6/D15).
+
+    Correlated to its DBOS workflow id, because every research stage (discover ->
+    licence gate -> version pin -> normalize -> chunk -> embed -> store) is a
+    checkpointed step: search and fetch calls cost money, so a crash must resume from
+    the last completed stage rather than re-paying for the ones already done.
+
+    **The counters are not telemetry decoration — they are the two signals rollout is
+    gated on** (design D15):
+
+      * Gate effectiveness — `sources_discovered` / `pre_gate_rejected` /
+        `fetched` / `fetch_failed` / `license_rejected` / `sources_admitted`.
+        Without these, an over-filtering licence gate and a genuinely thin corpus look
+        IDENTICAL from the outside, and the feature gets written off as "research
+        doesn't help" when the real fault is one rejection rule.
+      * Storage footprint — `chunks_stored` / `stored_bytes`. Production Postgres
+        shares a single 50 GiB root volume with no scheduled backups, so the real
+        per-pack cost has to be measured on the first path, not estimated after
+        twenty are enabled.
+    """
+    __tablename__ = "research_runs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    framework_id = Column(
+        UUID(as_uuid=True), ForeignKey("frameworks.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    # The pack this run produced. SET NULL, not CASCADE: the run is the audit record of
+    # an attempt and outlives the pack it built — deleting a pack must not erase the
+    # evidence of how it was built, or why an earlier attempt failed.
+    data_source_id = Column(
+        UUID(as_uuid=True), ForeignKey("data_sources.id", ondelete="SET NULL"),
+        nullable=True, index=True,
+    )
+    workflow_id = Column(String(255), nullable=True, index=True)   # DBOS workflow UUID
+    status = Column(
+        Enum(ResearchRunStatus), nullable=False,
+        default=ResearchRunStatus.queued, index=True,
+    )
+    pinned_version = Column(String(40), nullable=True)
+
+    # ── Gate-effectiveness counters ──────────────────────────────────────────
+    sources_discovered = Column(Integer, nullable=False, default=0, server_default="0")
+    pre_gate_rejected = Column(Integer, nullable=False, default=0, server_default="0")
+    fetched = Column(Integer, nullable=False, default=0, server_default="0")
+    fetch_failed = Column(Integer, nullable=False, default=0, server_default="0")
+    license_rejected = Column(Integer, nullable=False, default=0, server_default="0")
+    sources_admitted = Column(Integer, nullable=False, default=0, server_default="0")
+
+    # ── Storage-footprint counters ───────────────────────────────────────────
+    chunks_stored = Column(Integer, nullable=False, default=0, server_default="0")
+    stored_bytes = Column(Integer, nullable=False, default=0, server_default="0")
+
+    error = Column(Text, nullable=True)
+    result_summary = Column(Text, nullable=True)  # human-readable outcome
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    finished_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc),
+        server_default=func.now(), index=True,
+    )
 
 
 # The planner's decision record. NOT the catalog — the catalog is what got created;

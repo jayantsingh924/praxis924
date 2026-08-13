@@ -1,9 +1,14 @@
 # Praxis924 — CCSS Diff Engine regression suite (ADR 0016, Slice 1 gate).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 #
-# Proves the four directional states and FREEZES the API response shape. The pool is written by
+# Proves the five directional states and FREEZES the API response shape. The pool is written by
 # serializing the seeded DB (via the shared canonical serializer), so `in_sync` holds by
 # construction — then each test introduces exactly one divergence and asserts the classification.
+#
+# `unmanaged` (F1) is the fifth: DB content whose scope has no pool manifest at all. The tests below
+# pin BOTH sides of that line — a pool-managed scope missing a lesson stays `db_ahead`, and a scope
+# whose manifest exists but whose lessons.json is empty ALSO stays `db_ahead`. Only a missing
+# manifest makes it `unmanaged`.
 
 import json
 import os
@@ -86,8 +91,10 @@ def test_in_sync(db_session, tmp_path):
     fw = _seed(db_session)
     _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])
     d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
-    assert d["summary"] == {"in_sync": 2, "pool_ahead": 0, "db_ahead": 0, "diverged": 0}
+    assert d["summary"] == {"in_sync": 2, "pool_ahead": 0, "db_ahead": 0,
+                            "unmanaged": 0, "diverged": 0}
     assert d["artifacts"] == []
+    assert d["managed"] is True
 
 
 def test_pool_ahead(db_session, tmp_path):
@@ -135,8 +142,8 @@ def test_response_schema_is_frozen(db_session, tmp_path):
     db_session.commit()
 
     diff = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
-    assert set(diff) == {"scope", "summary", "pool_revision", "db_revision", "artifacts"}
-    assert set(diff["summary"]) == {"in_sync", "pool_ahead", "db_ahead", "diverged"}
+    assert set(diff) == {"scope", "managed", "summary", "pool_revision", "db_revision", "artifacts"}
+    assert set(diff["summary"]) == {"in_sync", "pool_ahead", "db_ahead", "unmanaged", "diverged"}
     assert diff["scope"] == f"{TECH}/{DOM}"
     assert diff["artifacts"], "expected an artifact for the db_ahead lesson"
     art = diff["artifacts"][0]
@@ -146,9 +153,9 @@ def test_response_schema_is_frozen(db_session, tmp_path):
 
     status = content_sync.status(db_session, pool_dir=str(tmp_path))
     assert set(status) == {"synced", "counts", "last_sync_at", "scopes"}
-    assert set(status["counts"]) == {"in_sync", "pool_ahead", "db_ahead", "diverged"}
+    assert set(status["counts"]) == {"in_sync", "pool_ahead", "db_ahead", "unmanaged", "diverged"}
     assert isinstance(status["synced"], bool)
-    assert status["scopes"] and set(status["scopes"][0]) == {"scope", "summary"}
+    assert status["scopes"] and set(status["scopes"][0]) == {"scope", "managed", "summary"}
 
 
 def test_diverged_is_not_bulk_selectable(db_session, tmp_path):
@@ -163,6 +170,106 @@ def test_diverged_is_not_bulk_selectable(db_session, tmp_path):
     d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
     art = next(a for a in d["artifacts"] if a["state"] == "diverged")
     assert art["selectable"] is False and art["recommended_action"] == "manual_review"
+
+
+# ---- F1: reporting covers DB-only content (pool ∪ DB) ----
+
+def test_db_only_scope_is_enumerated_and_unmanaged(db_session, tmp_path):
+    """The F1 regression: a scope the pool has never heard of must be REPORTED, not omitted.
+    Before this, `status()` looped the pool alone, so these lessons were in no state at all."""
+    _seed(db_session)                                  # DB has t-sync/d-sync; the pool is empty
+    st = content_sync.status(db_session, pool_dir=str(tmp_path))
+    assert [s["scope"] for s in st["scopes"]] == [f"{TECH}/{DOM}"]
+    assert st["counts"]["unmanaged"] == 2
+    assert st["counts"]["db_ahead"] == 0, "a scope with no manifest is unmanaged, never db_ahead"
+    assert st["scopes"][0]["managed"] is False
+
+
+def test_db_ahead_survives_alongside_unmanaged(db_session, tmp_path):
+    """The two states must not collapse: a pool-MANAGED scope missing one lesson stays `db_ahead`."""
+    fw = _seed(db_session)
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])
+    _add_lesson(db_session, fw, "l4", 3)
+    db_session.commit()
+    d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
+    assert d["managed"] is True
+    assert d["summary"]["db_ahead"] == 1 and d["summary"]["unmanaged"] == 0
+
+
+def test_manifest_present_but_no_lessons_is_db_ahead_not_unmanaged(db_session, tmp_path):
+    """Pins the D2 rule. An empty/broken pool scope means 'the pool knows this domain and its
+    content is missing' — `db_ahead`. Keying on 'the pool hash dict is empty' instead of on
+    manifest presence would mislabel it as never-canonicalised."""
+    fw = _seed(db_session)
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])
+    base = os.path.join(str(tmp_path), TECH, DOM)
+    with open(os.path.join(base, "lessons.json"), "w", encoding="utf-8") as f:
+        json.dump({}, f)                               # manifest stays; the lesson list is emptied
+    d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
+    assert d["managed"] is True
+    assert d["summary"]["db_ahead"] == 2 and d["summary"]["unmanaged"] == 0
+
+
+def test_unmanaged_is_not_bulk_selectable(db_session, tmp_path):
+    """Reported with an honest action, but never swept into a bulk push: first canonicalisation of a
+    whole domain is a deliberate act. (The apply API still accepts an explicit push.)"""
+    _seed(db_session)
+    d = content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))
+    arts = [a for a in d["artifacts"] if a["state"] == "unmanaged"]
+    assert len(arts) == 2
+    assert all(a["selectable"] is False for a in arts)
+    assert all(a["recommended_action"] == "sync_to_pool" for a in arts)
+
+
+def test_unmanaged_content_forces_synced_false(db_session, tmp_path):
+    """A badge reading 'synced' while lessons sit outside the pool would be false."""
+    fw = _seed(db_session)
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])
+    st = content_sync.status(db_session, pool_dir=str(tmp_path))
+    assert st["synced"] is True and st["counts"]["unmanaged"] == 0
+
+    # A second technology/domain that the pool has never heard of.
+    other = Technology(name="Other", slug="t-other")
+    db_session.add(other)
+    db_session.flush()
+    odom = Domain(technology_id=other.id, name="OD", slug="d-other", kind="core")
+    db_session.add(odom)
+    db_session.flush()
+    ofw = Framework(domain_id=odom.id, name="OP", slug="p-other", order_index=0)
+    db_session.add(ofw)
+    db_session.flush()
+    _add_lesson(db_session, ofw, "o1", 0)
+    db_session.commit()
+
+    st2 = content_sync.status(db_session, pool_dir=str(tmp_path))
+    assert st2["counts"]["unmanaged"] == 1
+    assert st2["synced"] is False, "unmanaged content must block a synced verdict"
+    assert {s["scope"] for s in st2["scopes"]} == {f"{TECH}/{DOM}", "t-other/d-other"}
+
+
+def test_list_pool_scopes_stays_pool_only(db_session, tmp_path):
+    """Protects the CI content gate's contract: it asserts a fresh pool-built DB is 100% in_sync, so
+    its enumeration must keep meaning 'the scopes the pool ships' even when the DB holds more."""
+    fw = _seed(db_session)
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])
+    extra = Technology(name="Extra", slug="t-extra")
+    db_session.add(extra)
+    db_session.flush()
+    edom = Domain(technology_id=extra.id, name="ED", slug="d-extra", kind="core")
+    db_session.add(edom)
+    db_session.flush()
+    efw = Framework(domain_id=edom.id, name="EP", slug="p-extra", order_index=0)
+    db_session.add(efw)
+    db_session.flush()
+    _add_lesson(db_session, efw, "e1", 0)
+    db_session.commit()
+
+    assert content_sync.list_pool_scopes(str(tmp_path)) == [(TECH, DOM)]
+    assert ("t-extra", "d-extra") in content_sync.list_db_scopes(db_session)
+    # Sorted, so `t-extra` precedes `t-sync` — the union is order-stable, which is what makes the
+    # scope list in the API response deterministic.
+    assert content_sync.list_all_scopes(db_session, str(tmp_path)) == [
+        ("t-extra", "d-extra"), (TECH, DOM)]
 
 
 # ---- Slice 3A: Apply (selected only) + mandatory Verify + authoring guard ----

@@ -1,19 +1,24 @@
 # Praxis924 — admin content-management API.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+from typing import Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, UploadFile, File, Form, BackgroundTasks, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.exceptions import ResourceNotFoundError, ValidationError
+from app.core.exceptions import (
+    ResourceNotFoundError, ValidationError, ResearchUnavailableError,
+)
 from app.api.deps import require_admin
 from app.models.user import User
 from app.models.content import (
     ContentStatus, GenerationStatus, DataSource, DataSourceStatus,
-    ContentItem, GenerationRun, LessonReviewRun,
-    CurriculumPlanRun,)
+    ContentItem, GenerationRun, LessonReviewRun, LessonCitation,
+    CurriculumPlanRun,
+    # Joined by the flat /content list to label each lesson with its path.
+    Framework, Domain, Technology,)
 from app.repositories.content_repository import content_repository
 from app.repositories.challenge_repository import challenge_repository
 from app.repositories.review_repository import review_repository
@@ -32,6 +37,19 @@ from app.services.generation_workflow import (
     enqueue_lesson_generation, enqueue_fill_gaps, enqueue_lesson_revise,
 )
 from app.services.datasource_service import index_data_source
+# Research packs (Group 6). Imported here rather than inside the handlers so a
+# misconfigured provider surfaces at import time, not on an admin's first click.
+from app.services.research_workflow import enqueue_research_pack
+from app.services.research_providers import ProviderError
+from app.repositories.research_repository import research_repository
+from app.services.research_control import (
+    research_state, research_state_for_framework, set_platform_setting,
+    REASON_KILL_SWITCH, REASON_ACTIVE,
+)
+from app.models.platform_setting import PlatformSetting, RESEARCH_ENABLED_KEY
+from app.schemas.research import (
+    FrameworkResearchOut, ResearchPackOut, ResearchRunOut, ResearchTriggerRequest,
+)
 from app.services.pool_service import (
     build_pool_zip, import_pool, scan_pool_dir, default_pool_dir, POOL_DIRNAME,
 )
@@ -50,6 +68,8 @@ from app.schemas.content import (
     CurriculumGapsRequest, CurriculumGapsResponse,
     LessonReviewRunOut, ReviewRunStatusUpdate,
     TaxonomyClassifyRequest, TaxonomyClassifyResponse,
+    LessonProvenanceOut, LessonGroundingPackOut,
+    ResearchStateOut, ResearchSettingUpdate, BatchGenerateRequest, BatchGenerateResult,
     CurriculumPlanResponse,
     ApplyCurriculumPlanRequest,
     ApplyCurriculumPlanResponse,
@@ -57,7 +77,8 @@ from app.schemas.content import (
     LessonPlanRequest,
     LessonPlanResponse,
     ApplyLessonPlanRequest,
-    ApplyLessonPlanResponse,)
+    ApplyLessonPlanResponse,
+    AdminDashboardSummary,)
 from app.repositories.engagement_repository import engagement_repository
 from app.repositories.discussion_repository import discussion_repository
 from app.schemas.engagement import IssueReportOut, IssueReportStatusUpdate
@@ -140,8 +161,11 @@ def scan_pool(db: Session = Depends(get_db), _: User = Depends(require_admin)):
 # ===== CCSS — Canonical Content Synchronization (ADR 0016), read-only Slice 1 =====
 @router.get("/sync/status")
 def sync_status(db: Session = Depends(get_db), _: User = Depends(require_admin)):
-    """Directional sync status between the canonical content_pool (Git) and the DB, across
-    every scope in the pool — the drift-badge source. Hashes are computed on demand."""
+    """Directional sync status between the canonical content_pool (Git) and the DB, across every
+    scope in the pool OR the DB — the drift-badge source. Hashes are computed on demand.
+
+    The scope set is the UNION (audit finding F1): a technology/domain that exists only in the DB
+    used to be omitted from this report entirely rather than reported as outstanding."""
     from app.services.content_sync import status as compute_status
     return compute_status(db)
 
@@ -149,7 +173,7 @@ def sync_status(db: Session = Depends(get_db), _: User = Depends(require_admin))
 @router.get("/sync/diff")
 def sync_diff(scope: str, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     """Full per-lesson directional diff for one scope 'tech-slug/domain-slug'
-    (in_sync / pool_ahead / db_ahead / diverged)."""
+    (in_sync / pool_ahead / db_ahead / unmanaged / diverged)."""
     from app.services.content_sync import diff_scope
     if "/" not in scope:
         raise ValidationError("scope must be 'tech-slug/domain-slug'")
@@ -220,6 +244,103 @@ def sync_push(payload: dict, db: Session = Depends(get_db), admin: User = Depend
     if not result["ok"]:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=result)
     return result
+
+
+# ============================== Admin Dashboard ===========================
+@router.get("/dashboard/summary", response_model=AdminDashboardSummary)
+def admin_dashboard_summary(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    """One round-trip payload for the admin dashboard: generation queue health,
+    content quality snapshot, recent runs, and quick counts."""
+    from sqlalchemy import func
+    from app.models.content import (
+        ContentItem, GenerationRun, GenerationRunStatus, GenerationStatus,
+        ContentStatus, LessonReviewRun, Framework, Technology, Domain,
+    )
+    from app.models.progress import ExerciseAttempt
+
+    # ---- Generation queue health ----
+    gen_status_counts = dict(
+        db.query(GenerationRun.status, func.count(GenerationRun.id))
+        .group_by(GenerationRun.status)
+        .all()
+    )
+    generation_queue = {
+        "pending": gen_status_counts.get(GenerationRunStatus.queued, 0),
+        "generating": gen_status_counts.get(GenerationRunStatus.generating, 0),
+        "failed": gen_status_counts.get(GenerationRunStatus.failed, 0),
+        "completed": gen_status_counts.get(GenerationRunStatus.generated, 0),
+        "total": sum(gen_status_counts.values()),
+    }
+
+    # ---- Content quality snapshot ----
+    review_status_counts = dict(
+        db.query(LessonReviewRun.status, func.count(LessonReviewRun.id))
+        .group_by(LessonReviewRun.status)
+        .all()
+    )
+    # Also include lessons that have no review runs (skipped/never reviewed)
+    reviewed_lesson_ids = {r[0] for r in db.query(LessonReviewRun.lesson_id).distinct().all()}
+    total_lessons = db.query(func.count(ContentItem.id)).scalar() or 0
+    skipped_review = total_lessons - len(reviewed_lesson_ids)
+
+    content_quality = {
+        "reviewed": review_status_counts.get("acknowledged", 0) + review_status_counts.get("dismissed", 0),
+        "pending_review": review_status_counts.get("open", 0),
+        "failed_review": review_status_counts.get("failed", 0),
+        "skipped_review": max(0, skipped_review),
+        "orphaned_attempts": (
+            db.query(func.count(ExerciseAttempt.id))
+            .filter(ExerciseAttempt.exercise_id.is_(None))
+            .scalar() or 0
+        ),
+    }
+
+    # ---- Content counts ----
+    content_counts = {
+        "technologies": db.query(func.count(Technology.id)).scalar() or 0,
+        "frameworks": db.query(func.count(Framework.id)).scalar() or 0,
+        "domains": db.query(func.count(Domain.id)).scalar() or 0,
+        "lessons": total_lessons,
+        "published": (
+            db.query(func.count(ContentItem.id))
+            .filter(ContentItem.status == ContentStatus.published)
+            .scalar() or 0
+        ),
+        "draft": (
+            db.query(func.count(ContentItem.id))
+            .filter(ContentItem.status == ContentStatus.draft)
+            .scalar() or 0
+        ),
+        "generating": (
+            db.query(func.count(ContentItem.id))
+            .filter(ContentItem.generation_status == GenerationStatus.generating)
+            .scalar() or 0
+        ),
+    }
+
+    # ---- Recent generation runs (last 10 across all lessons) ----
+    recent_generation_runs = (
+        db.query(GenerationRun)
+        .order_by(GenerationRun.queued_at.desc())
+        .limit(10)
+        .all()
+    )
+
+    # ---- Recent review runs (last 10 across all lessons) ----
+    recent_review_runs = (
+        db.query(LessonReviewRun)
+        .order_by(LessonReviewRun.created_at.desc())
+        .limit(10)
+        .all()
+    )
+
+    return {
+        "generation_queue": generation_queue,
+        "content_quality": content_quality,
+        "content_counts": content_counts,
+        "recent_generation_runs": recent_generation_runs,
+        "recent_review_runs": recent_review_runs,
+    }
 
 
 @router.post("/pool/import-dir", status_code=status.HTTP_201_CREATED)
@@ -1245,7 +1366,8 @@ def arrange_content(
 
 
 # ============================== Content Items =============================
-def _create_content(db, *, framework_id, admin, title, slug, topic, level, summary, order_index, source):
+def _create_content(db, *, framework_id, admin, title, slug, topic, level, summary, order_index,
+                    source, use_research=None):
     content_format, raw_yaml = ingest_source(source)
     data = {
         "title": title,
@@ -1260,6 +1382,12 @@ def _create_content(db, *, framework_id, admin, title, slug, topic, level, summa
     }
     if level:
         data["level"] = level
+    # Only set when explicitly chosen. Writing None would be harmless today but makes the
+    # column look like it always carries a value, which invites a later `if
+    # lesson.use_research` truthiness check — the exact form that treats "unspecified" as
+    # "standard" and turns research off platform-wide.
+    if use_research is not None:
+        data["use_research"] = use_research
     return content_repository.create_content(db, framework_id=framework_id, data=data)
 
 
@@ -1282,6 +1410,7 @@ def create_content(
         db, framework_id=fw_id, admin=admin,
         title=payload.title, slug=payload.slug, topic=payload.topic, level=payload.level,
         summary=payload.summary, order_index=payload.order_index, source=payload.source,
+        use_research=payload.use_research,
     )
 
 
@@ -1324,6 +1453,92 @@ def list_content(fw_id: UUID, db: Session = Depends(get_db), _: User = Depends(r
     if not fw:
         raise ResourceNotFoundError("Framework not found")
     return content_repository.list_content(db, fw_id)
+
+
+@router.get("/content")
+def list_all_content(
+    q: Optional[str] = Query(None, description="Search lesson titles"),
+    generation_status: Optional[GenerationStatus] = Query(None),
+    status: Optional[ContentStatus] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Flat, filterable list of EVERY lesson, across all frameworks.
+
+    Added because there was no such view: lessons were reachable only by drilling
+    Technology → Domain → Framework, so "show me everything that failed to
+    generate" was un-answerable, and the admin dashboard's Generation Queue linked
+    to /admin/content — a page that did not exist.
+
+    The technology is joined via `Framework.domain.technology`, NOT a direct
+    `Framework.technology_id`: that column was dropped by the V2 contract migration
+    and a domain is what owns a framework (ADR 0011). Every join is a LEFT OUTER
+    JOIN so a lesson whose framework/domain row is mid-migration still lists rather
+    than silently disappearing from an admin inventory.
+
+    Returns plain dicts rather than a response_model — the shape is a list view
+    joining three tables, and the same pattern is already used by the admin user
+    progress/activity endpoints.
+    """
+    # Local import to match this module's existing convention for `func`.
+    from sqlalchemy import func
+
+    base = (
+        db.query(ContentItem, Framework.name, Technology.name, Technology.slug)
+        .outerjoin(Framework, ContentItem.framework_id == Framework.id)
+        .outerjoin(Domain, Framework.domain_id == Domain.id)
+        .outerjoin(Technology, Domain.technology_id == Technology.id)
+    )
+    if q:
+        base = base.filter(ContentItem.title.ilike(f"%{q.strip()}%"))
+    if generation_status is not None:
+        base = base.filter(ContentItem.generation_status == generation_status)
+    if status is not None:
+        base = base.filter(ContentItem.status == status)
+
+    total = base.count()
+    rows = (
+        base.order_by(ContentItem.updated_at.desc())
+        .limit(limit)
+        .offset(offset)
+        .all()
+    )
+
+    # Counts for the filter tabs. Computed over the SEARCH results but ignoring the
+    # status filters, so switching tabs never changes the numbers on the tabs.
+    count_q = db.query(ContentItem.generation_status, func.count(ContentItem.id))
+    if q:
+        count_q = count_q.filter(ContentItem.title.ilike(f"%{q.strip()}%"))
+    by_status = {gs.value: 0 for gs in GenerationStatus}
+    for gs, n in count_q.group_by(ContentItem.generation_status).all():
+        by_status[gs.value if hasattr(gs, "value") else str(gs)] = n
+
+    return {
+        "items": [
+            {
+                "id": str(c.id),
+                "title": c.title,
+                "slug": c.slug,
+                "level": c.level.value if hasattr(c.level, "value") else c.level,
+                "status": c.status.value if hasattr(c.status, "value") else c.status,
+                "generation_status": (
+                    c.generation_status.value
+                    if hasattr(c.generation_status, "value") else c.generation_status
+                ),
+                "framework_id": str(c.framework_id) if c.framework_id else None,
+                # None when the parent row is missing — rendered as "unfiled", never hidden.
+                "framework_name": fw_name,
+                "technology_name": tech_name,
+                "technology_slug": tech_slug,
+                "updated_at": c.updated_at,
+            }
+            for c, fw_name, tech_name, tech_slug in rows
+        ],
+        "total": total,
+        "counts_by_generation_status": by_status,
+    }
 
 
 @router.get("/content/{content_id}", response_model=ContentOut)
@@ -1389,10 +1604,29 @@ def optimize_content(content_id: UUID, db: Session = Depends(get_db), _: User = 
     )
 
 
+def _persist_research_choice(db: Session, item: ContentItem, use_research: bool | None) -> None:
+    """Record an EXPLICIT per-lesson research choice; ignore an absent one.
+
+    The `is None` check is the whole contract. `use_research` is tri-state (see
+    `ContentItem.use_research`), and an absent param must leave the stored value alone so
+    a later regenerate with no flag still honours what the admin originally picked.
+    Writing `None` through would erase that choice on every unflagged run — which is the
+    same bug as defaulting the param to False, just deferred by one request.
+    """
+    if use_research is None:
+        return
+    if item.use_research is use_research:
+        return
+    item.use_research = use_research
+    db.commit()
+    db.refresh(item)
+
+
 @router.post("/content/{content_id}/generate", response_model=ContentOut, status_code=status.HTTP_202_ACCEPTED)
 def generate_content(
     content_id: UUID,
     sections_only: bool = False,
+    use_research: bool | None = None,
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ):
@@ -1404,7 +1638,14 @@ def generate_content(
     A GenerationRun row tracks the attempt; poll GET /content/{id} for status.
 
     `sections_only=true` stops after the four sections (Sections milestone) — same
-    flag as generate-all, so a single-lesson trial matches the bulk run exactly."""
+    flag as generate-all, so a single-lesson trial matches the bulk run exactly.
+
+    `use_research` is TRI-STATE and omitting it is not the same as sending false:
+    omitted keeps whatever the lesson already stored (and NULL there means "resolve a
+    usable research pack", i.e. the behaviour that predates the flag), true records a
+    research-backed choice, false records standard and skips pack resolution. A plain
+    `bool = False` default here would turn research off for every caller that never
+    passed the flag."""
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
@@ -1425,6 +1666,10 @@ def generate_content(
     if not claimed:
         raise ValidationError("Generation is already in progress for this lesson")
     db.refresh(item)
+
+    # Persist the grounding choice BEFORE enqueuing: the workflow reads it off the lesson
+    # row, so writing it after would race the first step of the run.
+    _persist_research_choice(db, item, use_research)
 
     # Create the GenerationRun and durably enqueue the workflow. The helper marks
     # the lesson "generating" so the existing UI/polling reflects it immediately.
@@ -1451,6 +1696,19 @@ def list_generation_runs(
     )
 
 
+@router.get("/runs/{run_id}", response_model=GenerationRunOut)
+def get_generation_run(
+    run_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Get a single generation run by ID with full details."""
+    run = db.query(GenerationRun).filter(GenerationRun.id == run_id).first()
+    if not run:
+        raise ResourceNotFoundError("Generation run not found")
+    return run
+
+
 # --------------------------- Lesson review runs --------------------------
 @router.get("/content/{content_id}/review-runs", response_model=list[LessonReviewRunOut])
 def list_review_runs(
@@ -1464,6 +1722,19 @@ def list_review_runs(
     if not item:
         raise ResourceNotFoundError("Content item not found")
     return review_repository.list_for_lesson(db, content_id)
+
+
+@router.get("/review-runs/{run_id}", response_model=LessonReviewRunOut)
+def get_review_run(
+    run_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Get a single review run by ID with full details."""
+    run = review_repository.get(db, run_id)
+    if not run:
+        raise ResourceNotFoundError("Review run not found")
+    return run
 
 
 @router.patch(
@@ -1623,11 +1894,20 @@ def restore_lesson_revision(
 
 
 @router.post("/content/{content_id}/fill-gaps", response_model=ContentOut, status_code=status.HTTP_202_ACCEPTED)
-def fill_gaps(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+def fill_gaps(
+    content_id: UUID,
+    use_research: bool | None = None,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
     """Token-frugal regenerate, run as a durable DBOS workflow: generate ONLY the
     missing/empty sections and exercise kinds (0 LLM calls if already complete).
     Poll GET /content/{id} (generation_status) or GET /content/{id}/runs for the
-    outcome — the run's result_summary reports what was filled vs kept."""
+    outcome — the run's result_summary reports what was filled vs kept.
+
+    `use_research` behaves exactly as on /generate and is normally omitted here: filling
+    gaps tops up an existing lesson rather than re-deciding how it was grounded, so the
+    stored choice carries over untouched."""
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
@@ -1646,6 +1926,8 @@ def fill_gaps(content_id: UUID, db: Session = Depends(get_db), _: User = Depends
     if not claimed:
         raise ValidationError("Generation is in progress for this lesson — wait for it to finish")
     db.refresh(item)
+
+    _persist_research_choice(db, item, use_research)
 
     enqueue_fill_gaps(db, item)
     db.refresh(item)
@@ -2030,3 +2312,394 @@ def restore_trash_item(kind: str, item_id: UUID, db: Session = Depends(get_db), 
 def purge_trash_item(kind: str, item_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     item = _get_trashed_item(db, kind, item_id)
     _TRASH_PURGERS[kind](db, item)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Research packs (research-augmented-generation, Group 6)
+# ══════════════════════════════════════════════════════════════════════════════
+# Appended as its own section deliberately: this file carries in-flight admin-dashboard
+# work from another workstream, so nothing above is touched.
+#
+# ⚠️ No response below returns a provider credential. TAVILY_API_KEY / JINA_API_KEY /
+# GITHUB_TOKEN are read from configuration inside the providers; these endpoints are the
+# one plausible leak path for research secrets, and `test_research_admin.py` asserts the
+# absence rather than trusting it.
+
+
+@router.post(
+    "/frameworks/{fw_id}/research",
+    response_model=ResearchRunOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def trigger_research_pack(
+    fw_id: UUID,
+    payload: ResearchTriggerRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Build a Research Pack for one Learning Path (durable DBOS workflow).
+
+    Persist-once: an advisory lock plus a post-lock re-read means two concurrent triggers
+    for the same (path, version) build ONE pack, and the second caller gets the existing
+    run back rather than paying for a duplicate. Search and fetch calls cost money, so this
+    is a correctness requirement, not an optimisation.
+
+    Returns 202 with the run — poll it for progress.
+    """
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Learning path not found")
+    # Refuse loudly, not silently: an admin who clicks Research and sees "queued" while
+    # nothing runs has been lied to. But the refusal must be DISTINGUISHABLE — a kill-switch
+    # refusal is not something an admin can fix, while a platform-disabled refusal is a
+    # product decision the UI may offer to reverse. One flat refusal for both is what made a
+    # product action read as a broken feature.
+    platform = research_state(db)
+    if not platform.active:
+        if platform.reason == REASON_KILL_SWITCH:
+            raise ResearchUnavailableError(
+                platform.reason,
+                "Research is disabled platform-wide by the operator kill switch "
+                "(RESEARCH_ENABLED=false). This cannot be changed from the admin console."
+            )
+        raise ResearchUnavailableError(
+            platform.reason,
+            "Research is turned off in platform settings. Enable it in Admin → Settings → "
+            "Research, then build a pack."
+        )
+    try:
+        return enqueue_research_pack(
+            db, fw,
+            pinned_version=(payload.pinned_version or None),
+            exclusions=payload.exclusions,
+        )
+    except ProviderError as exc:
+        # A misconfigured or unimplemented provider is an operator problem, reported as
+        # such rather than as a 500.
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@router.get("/frameworks/{fw_id}/research", response_model=FrameworkResearchOut)
+def get_framework_research(
+    fw_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """One round-trip view of a Learning Path's research state: every pack with its
+    licence/version provenance, which pack generation would actually use, and the most
+    recent build's counters.
+
+    `active_pack_id` answers the question that actually matters — "is a lesson generated
+    right now going to use research, and from where?" A pack list alone cannot answer it,
+    because ready-ness, the disabled flag and staleness all feed into the choice.
+    """
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Learning path not found")
+    active = research_repository.active_pack(db, fw_id)
+    # The RESOLVED platform state, so the panel's "disabled-globally" verdict reflects the
+    # admin's setting too — not just the operator kill switch it used to read.
+    resolved = research_state(db)
+    return FrameworkResearchOut(
+        framework_id=fw_id,
+        research_enabled=resolved.active,
+        active_pack_id=(active.id if active else None),
+        packs=research_repository.list_packs(db, fw_id),
+        latest_run=research_repository.latest_run(db, fw_id),
+    )
+
+
+@router.get("/frameworks/{fw_id}/research/runs", response_model=list[ResearchRunOut])
+def list_research_runs(
+    fw_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Recent build attempts for a path. The point is the TREND in the gate counters: one
+    run tells you a corpus is thin, a series tells you whether a rejection rule is the
+    reason."""
+    return research_repository.list_runs(db, fw_id)
+
+
+@router.get("/research/runs/{run_id}", response_model=ResearchRunOut)
+def get_research_run(
+    run_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    run = research_repository.get_run(db, run_id)
+    if not run:
+        raise ResourceNotFoundError("Research run not found")
+    return run
+
+
+@router.post("/research/packs/{pack_id}/disable", response_model=ResearchPackOut)
+def disable_research_pack(
+    pack_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Remove a pack from retrieval WITHOUT deleting anything.
+
+    This is the feature's zero-deploy rollback: flipping it makes grounding fall straight
+    back to the dataset-or-raw_content path. It has to stay reversible, so it never touches
+    a chunk — which also means a withdrawn source (licence change, accuracy problem, vendor
+    request) can be pulled instantly and reinstated if that turns out to be wrong.
+    """
+    pack = research_repository.get_pack(db, pack_id)
+    if not pack:
+        raise ResourceNotFoundError("Research pack not found")
+    return research_repository.set_disabled(db, pack, True)
+
+
+@router.post("/research/packs/{pack_id}/enable", response_model=ResearchPackOut)
+def enable_research_pack(
+    pack_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Undo a disable. Present so the kill switch is genuinely reversible rather than a
+    one-way door an admin is afraid to use."""
+    pack = research_repository.get_pack(db, pack_id)
+    if not pack:
+        raise ResourceNotFoundError("Research pack not found")
+    return research_repository.set_disabled(db, pack, False)
+
+
+@router.get("/content/{content_id}/provenance", response_model=LessonProvenanceOut)
+def get_lesson_provenance(
+    content_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """How this lesson's CURRENT content was grounded — research pack or plain seed.
+
+    Exists because "Regenerate produced a new draft" looks identical whether a research pack
+    grounded the run or not, so an admin had to infer grounding from the lesson prose. Every
+    field here is read from stored rows (`lesson_citations` -> `data_sources` -> runs); nothing
+    is derived from generated text.
+
+    `mode` is decided by this lesson's own citations, NOT by whether the framework happens to
+    own a pack: a pack can exist, be ready, and still not have grounded this particular lesson
+    (it was generated before the pack, or research was disabled at the time). Read-only — it
+    changes no generation behaviour.
+    """
+    lesson = content_repository.get_content(db, content_id)
+    if not lesson:
+        raise ResourceNotFoundError("Content item not found")
+
+    citations = (
+        db.query(LessonCitation)
+        .filter(LessonCitation.lesson_id == content_id)
+        .all()
+    )
+    by_method: dict[str, int] = {}
+    for c in citations:
+        key = c.method or "unknown"
+        by_method[key] = by_method.get(key, 0) + 1
+    research_cites = [c for c in citations if (c.method or "") == "research"]
+
+    # Distinct chunks, not citation rows: two citations can point at one chunk, and "12
+    # sources" would then overstate how much distinct evidence the lesson actually saw.
+    evidence_chunks = {c.chunk_id for c in research_cites if c.chunk_id}
+
+    # Packs are resolved through the citations' data_source_id. `data_source_id` is
+    # ON DELETE SET NULL, so a citation can outlive its pack — those rows simply contribute
+    # no pack entry rather than 500ing or inventing one.
+    cites_per_source: dict[UUID, int] = {}
+    for c in citations:
+        if c.data_source_id:
+            cites_per_source[c.data_source_id] = cites_per_source.get(c.data_source_id, 0) + 1
+    packs: list[LessonGroundingPackOut] = []
+    if cites_per_source:
+        rows = (
+            db.query(DataSource)
+            .filter(DataSource.id.in_(list(cites_per_source.keys())))
+            .all()
+        )
+        for ds in rows:
+            packs.append(LessonGroundingPackOut(
+                id=ds.id,
+                name=ds.name,
+                kind=getattr(ds.kind, "value", ds.kind),
+                pinned_version=ds.pinned_version,
+                license=ds.license,
+                trust_tier=ds.trust_tier,
+                status=getattr(ds.status, "value", ds.status),
+                source_url=ds.source_url,
+                chunk_count=ds.chunk_count,
+                is_disabled=ds.is_disabled,
+                is_stale=ds.is_stale,
+                citation_count=cites_per_source.get(ds.id, 0),
+            ))
+        packs.sort(key=lambda p: (-p.citation_count, p.name or ""))
+
+    latest_run = (
+        db.query(GenerationRun)
+        .filter(GenerationRun.lesson_id == content_id)
+        .order_by(GenerationRun.created_at.desc())
+        .first()
+    )
+    research_run = None
+    if lesson.framework_id:
+        research_run = research_repository.latest_run(db, lesson.framework_id)
+
+    # Reported as CONTEXT only. `mode` above is still derived purely from this lesson's own
+    # citations — a lesson generated from a pack stays `mode=research` even after an admin
+    # turns research off, because provenance describes how content WAS made, not current config.
+    resolved = research_state(db)
+
+    return LessonProvenanceOut(
+        lesson_id=content_id,
+        mode="research" if research_cites else "standard",
+        research_enabled=resolved.active,
+        research_reason=resolved.reason,
+        research_kill_switch=resolved.kill_switch_engaged,
+        citation_total=len(citations),
+        citations_by_method=by_method,
+        research_citation_count=len(research_cites),
+        evidence_chunk_count=len(evidence_chunks),
+        packs=packs,
+        pinned_versions=sorted({p.pinned_version for p in packs if p.pinned_version}),
+        latest_generation_run_id=latest_run.id if latest_run else None,
+        latest_generation_run_kind=latest_run.kind if latest_run else None,
+        latest_generation_run_status=(
+            getattr(latest_run.status, "value", latest_run.status) if latest_run else None
+        ),
+        latest_research_run_id=research_run.id if research_run else None,
+        latest_research_run_status=(
+            getattr(research_run.status, "value", research_run.status) if research_run else None
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Research control — the admin's product switch. `RESEARCH_ENABLED` in the
+# environment is an operator kill switch and can only ever force research OFF;
+# these endpoints drive the DB-backed setting that turns it on day to day.
+# ---------------------------------------------------------------------------
+
+@router.get("/research/state", response_model=ResearchStateOut)
+def get_research_state(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """The resolved research state and WHY. The reason is what lets the console distinguish
+    "an operator has shut this down" from "nobody has turned it on", which previously looked
+    identical and got read as a broken feature."""
+    state = research_state(db)
+    row = (
+        db.query(PlatformSetting)
+        .filter(PlatformSetting.key == RESEARCH_ENABLED_KEY)
+        .first()
+    )
+    return ResearchStateOut(
+        active=state.active,
+        reason=state.reason,
+        platform_setting=state.platform_setting,
+        kill_switch_engaged=state.kill_switch_engaged,
+        offerable_to_admin=state.offerable_to_admin,
+        updated_at=row.updated_at if row else None,
+        updated_by=row.updated_by if row else None,
+    )
+
+
+@router.put("/research/state", response_model=ResearchStateOut)
+def update_research_state(
+    payload: ResearchSettingUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Turn research on/off platform-wide, as a product decision.
+
+    Enabling this does NOT build any pack and makes no external call — it only allows lessons
+    whose framework already has a pack to be grounded in it. Building remains an explicit
+    per-framework action, because that is the step that spends provider quota.
+
+    Writing is allowed even while the operator kill switch is engaged: the admin's intent is
+    recorded and takes effect when the kill switch is lifted. Silently rejecting the write
+    would leave an admin unable to express the setting at all during an incident.
+    """
+    set_platform_setting(db, payload.enabled, updated_by=admin.id)
+    return get_research_state(db=db, _=admin)
+
+
+@router.post("/content/generate-batch", response_model=BatchGenerateResult,
+             status_code=status.HTTP_202_ACCEPTED)
+def generate_content_batch(
+    payload: BatchGenerateRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Generate several selected lessons, optionally research-grounded.
+
+    One durable run per lesson — NOT one run covering many lessons. That matters: each lesson
+    then does its own per-section and per-slot retrieval against the shared pack, so two
+    lessons on different topics get different evidence and their own citations. A single run
+    would have to pick one evidence set for everything.
+
+    **No external provider calls happen here.** Retrieval reads the pack's stored chunks from
+    Postgres; Tavily/Jina are used only when a pack is BUILT. So a 20-lesson batch costs the
+    same external quota as a 1-lesson batch: zero.
+
+    A lesson that cannot be enqueued (already generating, or no source content) is reported in
+    `skipped` and does NOT abort the batch — an admin who selected twelve lessons should not
+    lose eleven runs to one bad row.
+    """
+    if payload.use_research:
+        # Refuse the whole batch rather than quietly producing standard drafts that look like
+        # research. Checked once for the batch, since a selection is within one framework in
+        # the UI; per-lesson framework resolution still happens inside each run.
+        first = content_repository.get_content(db, payload.lesson_ids[0])
+        if first is None:
+            raise ResourceNotFoundError("Content item not found")
+        state = research_state_for_framework(db, first.framework_id)
+        if not state.active:
+            raise ResearchUnavailableError(
+                state.reason,
+                "Research-grounded generation was requested but is unavailable (%s). Build or "
+                "enable a research pack for this Learning Path first." % state.reason,
+            )
+
+    queued: list = []
+    skipped: list = []
+    for lesson_id in payload.lesson_ids:
+        item = content_repository.get_content(db, lesson_id)
+        if item is None:
+            skipped.append({"lesson_id": str(lesson_id), "reason": "not_found"})
+            continue
+        if not item.raw_content:
+            skipped.append({"lesson_id": str(lesson_id), "reason": "no_source_content"})
+            continue
+        # Same atomic claim as the single-lesson route: a plain read-check races with a
+        # concurrent request and both would enqueue.
+        claimed = (
+            db.query(ContentItem)
+            .filter(
+                ContentItem.id == lesson_id,
+                ContentItem.generation_status != GenerationStatus.generating,
+            )
+            .update({ContentItem.generation_status: GenerationStatus.generating},
+                    synchronize_session=False)
+        )
+        db.commit()
+        if not claimed:
+            skipped.append({"lesson_id": str(lesson_id), "reason": "already_generating"})
+            continue
+        db.refresh(item)
+        _persist_research_choice(db, item, payload.use_research)
+        enqueue_lesson_generation(db, item, sections_only=payload.sections_only)
+        queued.append(lesson_id)
+
+    resolved = research_state(db)
+    # This module has no module-level logger (other handlers import logging locally), so follow
+    # the local pattern rather than introducing a second convention.
+    import logging as _log
+    _log.getLogger("Praxis924.BatchGenerate").info(
+        "Batch generation queued %s lesson(s), skipped %s (research=%s, use_research=%s)",
+        len(queued), len(skipped), resolved.reason, payload.use_research,
+    )
+    return BatchGenerateResult(
+        queued=queued, skipped=skipped,
+        research_active=resolved.active, research_reason=resolved.reason,
+    )
