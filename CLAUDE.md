@@ -226,7 +226,12 @@ A lesson has:
   [ADR 0010](docs/decisions/0010-exercise-identity-slot-key-vs-uuid.md).
 - **generation_status**: `pending → generating → generated | failed`; **status**: `draft → published`.
 - **DataSource** + **ContentChunk** (per framework): uploaded dataset, chunked + embedded
-  (pgvector) for RAG grounding. **GenerationRun** tracks each DBOS generation attempt.
+  (pgvector) for RAG grounding. A `DataSource` is one of TWO kinds — `upload` (admin-uploaded
+  JSON, the original and the default) or `research` (a licensed, version-pinned Research Pack built
+  by `research_workflow.py`) — and both feed the same `content_chunks` table and the same
+  retrieval path. **GenerationRun** tracks each DBOS generation attempt; **ResearchRun** tracks
+  each pack build, and its counters are the two signals research rollout is gated on (gate
+  effectiveness and storage footprint).
 - **Progress** (per learner): **LessonProgress** (completion + challenge-passed) and
   **ExerciseAttempt** (per submission) drive the Dashboard/Progress stats and timeline checkmarks.
 
@@ -261,6 +266,150 @@ they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot
   provider is down/quota'd.
 - **RAG grounding** (`datasource_service.py`): chunk dataset (alpaca-aware) → embed via HF →
   store in pgvector. Retrieval = vector (cosine) search, with keyword (`ILIKE`) then first-N fallback.
+- **Research-Augmented Generation** (`research_workflow.py`, `research_service.py`,
+  `research_providers.py`, `source_registry.py`) — Phase 1, **`RESEARCH_ENABLED` defaults to
+  false**. Builds a licensed, version-pinned **Research Pack** from official docs /
+  permissively-licensed official GitHub / RFCs so a path with no uploaded dataset stops being
+  grounded in a ~200-character `raw_content` seed. Spec:
+  `openspec/changes/research-augmented-generation/`. The rules below are load-bearing — read them
+  before touching grounding:
+  - **TWO source kinds, one table.** A pack is a `DataSource` with `kind = "research"`; an
+    admin upload is `kind = "upload"` (the default, and what every pre-existing row backfilled to).
+    Both write into `content_chunks` and are read by the SAME `retrieve_chunks()` — there is
+    deliberately **no second retrieval path**. A pack is not its own table because
+    `ContentChunk.data_source_id` is `NOT NULL` + `CASCADE`, so it needs that parent anyway, and
+    `DataSource` already carries the status lifecycle, `chunk_count`, `embedded` and cascade delete.
+  - **🚫 NEVER inject a pack into a prompt as a blob.** The same source is re-sent in every
+    section prompt *and* every exercise prompt (~40–50 LLM calls per lesson at ~12k TPM on the free
+    tier), which is why `MAX_SOURCE_CHARS = 3000` is a contract and not a tuning knob. Instead each
+    consumer retrieves its OWN evidence: a section queries on its label + instructions (Practical
+    Example biased to `code`/`example`), each exercise slot queries on its own objective, and each
+    result is capped independently. Raising the cap or concatenating the pack re-creates the exact
+    problem this design exists to avoid.
+  - **`LessonCitation.score` means RAW COSINE SIMILARITY, 0..1 — never overload it.** The
+    trust-weighted blend lives in `composite_rank`, a separate column. The two are not comparable
+    across runs, and writing a blended value into `score` would silently destroy the
+    interpretability of every citation row already stored. `method` gains `research` alongside
+    `vector`/`keyword`/`fallback` so the citation UI cannot mislabel a trust-ranked hit.
+  - **Ranking is deterministic; the LLM never arbitrates a source conflict.** Weights live in
+    `source_registry.py` (semantic + trust + version match + objective match). Conflicts resolve by
+    trust tier alone. A chunk with **no** `trust_tier` (an admin upload) is treated as
+    official-docs-tier, not as untrusted — the operator chose that content deliberately.
+  - **Fail open, always.** Missing / disabled / stale / not-yet-`ready` pack, or a retrieval error
+    ⇒ fall back to the existing dataset-or-`raw_content` path. Research is an enhancement, never a
+    dependency: a research failure must not set `generation_status = failed`.
+  - **Only `ready` research packs are readable.** `_excluded_source_ids` filters out disabled
+    sources *and* non-`ready` research packs, because the workflow writes chunks incrementally and
+    flips the pack to `ready` only at the end — without that filter a lesson generated mid-build is
+    grounded in a partial corpus. Scoped to `kind = "research"` on purpose; extending it to uploads
+    would change their behaviour and could silently drop grounding for a framework whose old
+    indexing job died after writing chunks.
+  - **No LLM anywhere in research.** Normalisation is deterministic (fenced code, headings,
+    admonitions, API signatures are all recoverable by pattern). That is what makes the fetch step
+    safe to **retry** and keeps research at zero generation quota. If typing ever needs a model it
+    must become its own step with `retries_allowed=False`.
+  - **DBOS steps return ids/URLs/counts — never fetched payloads.** DBOS checkpoints return values
+    into Postgres, so returning a page would park megabytes per run next to learner data on the
+    50 GiB root volume. Fetch → normalise → chunk → embed → store therefore all happen inside ONE
+    step, and that step is idempotent (deletes its own source's chunks first) because a crash
+    before the checkpoint re-runs it.
+  - **⚠️ `@DBOS.step()` defaults to `retries_allowed=False`.** The research network steps opt in
+    explicitly. Bare `@DBOS.step()` on a fetch gives it no retries at all, and the default is
+    invisible unless you know it.
+  - **Licence policy is unconditional, and `unknown` = forbidden.** GPL/AGPL (copyleft) and
+    CC BY-SA (share-alike) are rejected even if listed in `RESEARCH_ALLOWED_LICENSES` — that env var
+    can only *narrow* the registry's permitted set, never widen it. Leave it **blank** unless you
+    mean to restrict: naming only the code licences silently rejects every documentation source
+    (PSF-2.0, RFC, CC-BY-4.0 fall outside the intersection), which reads as "research found
+    nothing" rather than as a config error. **YouTube and Stack Overflow are excluded permanently**
+    at the registry level — ToS, and share-alike respectively — and no config can re-admit them.
+  - **🎛️ THREE tiers decide whether research runs, and ONLY `research_control.py` may read
+    either switch.** `settings.RESEARCH_ENABLED` is an **operator kill switch that can only ever
+    force OFF** — it is NOT the on-switch. The product on/off is a **DB-backed admin setting**
+    (`platform_settings.research_enabled`, toggled at **Admin → Settings**); per-Learning-Path
+    control stays the pack's `is_disabled`. Precedence: env false ⇒ `kill_switch`, nothing can
+    re-enable; env true ⇒ the DB setting decides; then a `ready`, non-disabled pack must exist.
+    Same "config may narrow, never widen" rule as `RESEARCH_ALLOWED_LICENSES`.
+    - Call `research_state(db)` / `research_state_for_framework(db, fw_id)`. **An AST guard test
+      (`test_research_control_single_reader.py`) fails the build if any other module reads
+      `settings.RESEARCH_ENABLED`** — it was read at FIVE sites, and the one that mattered was
+      `datasource_service._excluded_source_ids` (retrieval, not anything named "research"),
+      which is why the kill switch shipped broken in Phase 1.
+    - The resolver returns a **reason** (`kill_switch` / `platform_disabled` / `no_pack` /
+      `pack_disabled` / `pack_not_ready`), not a bare boolean, and **never raises** — a
+      control-plane failure resolves to inactive rather than failing generation for the 24 of 25
+      paths that use no research. It is resolved **once per run**, never inside the ~40–50-call
+      section/slot loops.
+    - **`RESEARCH_ENABLED` defaults to `true`** (2026-08-12) in `core/config.py`,
+      `docker-compose.yml` and `.env.example` — because it is the KILL SWITCH, not the on-switch.
+      Set it to `false` only to shut the subsystem down during an incident. ⚠️ compose must use
+      `${RESEARCH_ENABLED:-true}`: a `:-false` there silently overrides the app default and makes
+      the admin toggle permanently inert inside the container. The flip is **inert by design** —
+      the DB setting ships `false`, so a fresh deploy resolves `platform_disabled`.
+  - **A lesson has TWO generate actions and the choice is explicit.** `ContentItem.use_research`
+    is **tri-state**: `undefined`/omitted keeps the stored preference, `true` = research,
+    `false` = standard. Both UI buttons send an explicit value — a plain "Generate" must send
+    `false`, or a lesson previously generated with research silently uses research again. And
+    never pass a React handler directly (`onClick={generate}`): the MouseEvent lands in the
+    `useResearch` parameter and is truthy. Research requested with no usable pack is **refused
+    with a coded 409** (`ResearchUnavailableError`), never silently downgraded to a standard
+    draft that looks research-grounded.
+  - **Bulk research generation** (`POST /admin/content/generate-batch`) enqueues **one durable
+    run per lesson**, so each lesson retrieves its own evidence and persists its own citations —
+    measured 13 vs 18 chunks on two lessons of one batch. It makes **zero external provider
+    calls**: Tavily/Jina run only at pack BUILD time, so a 20-lesson batch costs the same
+    external quota as a 1-lesson batch. A lesson that can't be enqueued is reported in
+    `skipped`, never silently dropped.
+  - **A path with no pack is UN-CONFIGURED, not broken — and the fix is one click.** Building a
+    pack is an explicit per-path action (**Grounding & authoring → 1 · Official documentation
+    research → Build research**); nothing builds one automatically, because that is the only step
+    that spends Tavily/Jina quota. Diagnosed 2026-08-13 after "0 sources" + "Research grounding is
+    not available yet" was read as a broken feature: the flow worked, nobody had run it.
+    - **A thin pack is normal and the run counters explain it.** Python Basics admitted **2 of 24**
+      discovered sources (15 pre-gate rejected, 7 on licence) → 6 chunks, against FastAPI's 51.
+      A genuinely thin corpus and an over-strict rejection rule look identical from outside, so
+      never read a small pack as "research doesn't help" without reading
+      `sources_discovered` / `pre_gate_rejected` / `license_rejected` / `sources_admitted`.
+    - The slide-over is grouped by **purpose**: *Grounding* (documentation research · your course
+      materials) vs *Authoring* (plan with AI · add by hand). Don't reintroduce the word
+      "sources" as a section title — it made research and uploads look like two flavours of one
+      thing, which is what hid the Build action.
+  - **To check whether a lesson was ACTUALLY research-grounded, read
+    `GET /admin/content/{id}/provenance`** (surfaced in the admin lesson page as a
+    `🧠 RESEARCH GROUNDED` badge + Grounding panel). Do NOT infer it from the lesson prose or from
+    "Regenerate produced a new draft" — that looks identical either way, which is why the endpoint
+    exists. `mode` is decided by the lesson's **own** citations (`method="research"`), never by the
+    global flag or by the framework merely owning a pack: a ready pack can exist and still not have
+    grounded a given lesson. NB `lesson_citations` are **replaced wholesale per generation run**, so
+    regenerating with research off will legitimately flip a lesson back to `standard`.
+  - **Phase 2 — how evidence reaches the prompts** (`research-grounded-generation-quality`). Four
+    rules, all of them load-bearing:
+    - **Research instructions are CONDITIONAL on evidence being present.** `generate_section` /
+      `improve_section` / `generate_exercises` are shared with seed-grounded generation, and **24
+      of 25 Learning Paths have no pack**. `_evidence_block` / `_version_block` render `""` when
+      their flag is off, so the no-evidence prompt stays **byte-identical**. Assert BOTH
+      directions when you touch them — a conditional tested only in the harmless direction is how
+      it silently stops applying to everyone.
+    - **Evidence reaches the prompt as TYPED, labelled units** (`_assemble_evidence`), not a
+      joined blob: `[CODE]`, `[WARNING]`, `[API]`, … The 3000-char cap counts the labels and drops
+      **whole units** — never truncate mid-block, or the model gets half a code sample. Untyped
+      chunks (admin uploads have no `evidence_type`) render unlabelled.
+    - **`pinned_version` is passed but must never be *claimed*.** The block says "be consistent
+      with this version", never "mention the version". Measured: `0.115` appears in **0 of that
+      pack's 51 chunks** — the version is pack metadata, not evidence text — so correct behaviour
+      is to state no version at all. A lesson asserting a version its evidence never mentioned
+      manufactures a checkable claim out of nothing.
+    - **MCQ anchoring is a DETERMINISTIC validator, not a prompt request** — and the mechanism
+      matters. Blacklisting recall *shapes* was evaded on the first real run (the model rewrote
+      "is used to" as "must be inherited to"). What works is an **information-content** rule: an
+      anchor must be a token the lesson title/topic does **not** already supply, so a question
+      built only from `FastAPI`/`Pydantic`/`BaseModel` in a lesson called *Request Bodies with
+      Pydantic* is answerable from the title and gets rejected however it is phrased. Two
+      corollaries: the gate is a **preference across retries, never a veto** (it starved a slot
+      3/3 in testing — an empty slot is worse for a learner than a mediocre valid question, so a
+      base-valid item is kept as fallback and logged), and `evidence_anchor_candidates()` names
+      the available anchors **in the prompt** using the same extraction the gate checks against —
+      the model cannot anchor on a detail it was never shown a list of.
 - **Publish → learner:** `/learn` browses published lessons; the lesson viewer (`/learn/lessons/[id]`)
   is a single-column **focused reading view** (collapsible chapter rail) rendering the 4 markdown
   sections with Sources inline, plus a per-framework timeline roadmap. Interactive **Practice / Code**

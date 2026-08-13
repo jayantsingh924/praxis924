@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-08-05
+**Last reconciled:** 2026-08-13
 
 ---
 
@@ -104,6 +104,39 @@ experience surfaces waits until the learner can reliably move through the core c
 ---
 
 ### Current Known Issues / High Priority Backlog
+
+#### ✅ CLOSED 2026-08-13 — F1: CCSS sync reporting omitted DB-only content
+- **Change:** `openspec/changes/sync-cover-db-only-content` (reporting only — no apply, publish,
+  serializer or auto-export change).
+- **Reason:** `/admin/sync/status` enumerated scopes from the **pool directory** (`manifest.json`
+  presence), not the DB, so a technology/domain that existed only in the DB was never diffed — not
+  reported as `db_ahead`, simply absent. Measured: the badge read "147 `in_sync` · 5 `diverged`" =
+  **152 lessons**, while **352** were live. The report was a partial count with nothing saying so.
+- **Solution:** reporting enumerates **pool ∪ DB** (`list_all_scopes`; `list_pool_scopes` keeps its
+  pool-only meaning because `ci_content_gate` asserts a claim about the shipped artifact). DB content
+  in a scope with no pool manifest reports a fifth state **`unmanaged`** — distinct from `db_ahead`
+  on purpose — with `recommended_action: sync_to_pool` but `selectable: false`, so first-time
+  canonicalisation of a whole domain can't happen via bulk select. `unmanaged` also blocks the
+  `synced` verdict. Never implies deletion (contract §7).
+- **Runtime evidence:** `test_content_sync.py` 14 → **20 passed** (5 new F1 tests + the deliberately
+  updated freeze test, kept at exact key-set equality); CI content gate re-run against the real pool
+  → **PASSED, 0 findings**, 6 scopes / 152 lessons (unchanged meaning); `tsc --noEmit` clean.
+- **Live evidence (rebuilt backend, code presence grepped in the container):** reported lessons
+  152 → **352**; the previously-reported 152 unchanged in their own states (147 · 5);
+  `javascript/core` now **200 `unmanaged`**, `managed: false`, all non-selectable; latency
+  773/805/822 ms → 850/931/944 ms (+~15% for 2.3× the lessons); **nothing written** —
+  `git status content_pool/` clean and the newest DB write predates the deploy.
+- **Follow-ups (sequence agreed with the owner):** **F3** legacy `/pool/*` Markdown routes vs the
+  canonical JSON pool (they report a silent `0`) → **F2** decide whether research provenance is
+  content or runtime metadata (it does not survive the pool today; touching the serializer re-keys
+  every lesson hash) → **F4** production authoring governance. Separately, **research-grounded
+  fill-gaps** is a *generation-path* gap, not governance
+  (`openspec/changes/research-grounding-in-fill-gaps` has a proposal only). Full evidence:
+  [`architecture/content-lifecycle-audit.md`](architecture/content-lifecycle-audit.md).
+- **Unrelated hygiene surfaced by the reveal:** 200 `draft`/`pending` duplicate lessons in
+  `javascript/core` were created in 20-lesson bursts on 2026-08-13 06:51→08:35 UTC (duplicate slugs
+  `-4`, `-10`) — repeated syllabus generation on one path. Needs its own cleanup; F1 only made it
+  visible.
 
 #### ✅ CLOSED 2026-08-04 — P0 Learner Initialization: Track-specific roadmap cache validation
 - **Implementation commit:** `28862e5` (`fix(roadmap): validate cached roadmaps by track`), hardened
@@ -277,6 +310,11 @@ mis-file a framework as a top-level technology. This is the single most importan
   one, exercises had none. Repair tool: `app.scripts.regenerate_flagged_slots` (update-only, never
   deletes, preserves `slot_key` identity). Tracked in
   [`curriculum/generator-improvements-backlog.md`](curriculum/generator-improvements-backlog.md) (B6, B7).
+- **Grounding quality is tracked separately in [§6.6](#66-research-augmented-generation-phase-1--arc-open--last-reconciled-2026-08-11).**
+  This gate is about *reviewing* what was generated; §6.6 is about what the generator was given to
+  work from — a dataset-less path grounds four sections and ten MCQs in a ~200-character seed.
+  Related, but NOT beta-blocking (`RESEARCH_ENABLED` defaults to false), so it is deliberately not
+  a checkbox here.
 - **Exercise-quality note:** measurement validity (memorized vs understood) is a hard, deferred
   problem — see [`backlog.md` item 0](backlog.md). Seven generator-quality observations (section
   overlap, `pip` vs `uv`, recall-heavy MCQs, …) are batched, not yet acted on, in the same backlog.
@@ -634,6 +672,29 @@ no cron on the box, `BACKUP_S3_BUCKET` unset, no bucket. DB is on the single roo
 ✅ 50 backend test modules incl. contract tests (exercise identity, LLM-runnable AST ban), migration
 drift check in CI, `tsc` gate on the frontend build. Playwright e2e exists (`frontend/e2e`, admin
 specs) but runs locally only.
+- [ ] **🔴 4 backend tests fail on `HEAD` — the suite is red before any new work
+  (classified 2026-08-13, deliberately NOT fixed in the F1 pass).** `uv run python -m pytest` =
+  1088 passed / 5 failed. Verified by comparing what each test inspects at `HEAD` vs the working
+  tree, so the attribution is evidence, not assumption:
+  - `test_research_admin::test_trigger_refuses_loudly_when_the_feature_flag_is_off` and
+    `test_research_opt_out_contract::test_pack_resolution_is_gated_on_both_conditions` — **stale
+    source-text assertions**: both look for `settings.RESEARCH_ENABLED` (or the phrase
+    `if settings.RESEARCH_ENABLED and not opted_out:`) in code the research-control refactor
+    deliberately moved to `research_control.py`. **0 occurrences at `HEAD` and 0 in the working
+    tree** → failing before this session. These are item **R3** in
+    `openspec/changes/research-grounding-admin-ui/tasks.md`, already open.
+  - `test_generation_research_grounding::test_per_consumer_source_is_capped_at_the_same_ceiling` —
+    same class, and its failure MODE moved: at `HEAD` its split marker `def _append_citations_step`
+    does not exist (so it errors); in the working tree that function now exists, so it asserts and
+    fails on `[:MAX_SOURCE_CHARS]`. Broken in both states.
+  - `test_velocity_service::test_weekend_rhythm_is_detected_and_a_stray_day_does_not_join_it` —
+    `velocity_service.py` **and** its test are byte-identical to `HEAD` → fails at `HEAD`.
+  - *(The 5th, `test_no_framework_technology_id_references`, is NOT stale: the offending string is
+    absent at `HEAD` and present in the working tree — a docstring at `admin.py:1476` that exists to
+    say "don't use `Framework.technology_id`". The regex guard matches prose. It arrived with
+    concurrent uncommitted work, so it is that work's to resolve.)*
+  Consequence: **CI is red on `main` for reasons unrelated to any in-flight change**, so it cannot
+  gate anything until these are repaired. Owner ruling 2026-08-13: record now, fix in their own pass.
 - [ ] Frontend has no unit/component tests; e2e doesn't run in CI (see 5.1)
 - [🧊] **E2E automation system — design frozen, not a blocker.** Full blueprint:
   [`plans/e2e-automation-testing-system.md`](plans/e2e-automation-testing-system.md) (Playwright,
@@ -1242,6 +1303,230 @@ destination undesirable, so this is settled rather than deferred:
 it, and per `scripts/make-lucy-face.mjs` the eleven expressions do not share a framing, so this
 needs eleven measured crop boxes. The mentor state reaches the learner through the greeting
 instead.
+
+---
+
+### 6.6 Research-Augmented Generation (Phase 1) — arc OPEN · Last reconciled 2026-08-11
+
+**NOT beta-blocking.** `RESEARCH_ENABLED` defaults to **false**, and with it off (or with no
+research pack) grounding takes the byte-for-byte path it always has — verified, not assumed.
+Deliberately filed here rather than inside Gate 1's checklist so it cannot be read as blocking
+the beta.
+
+**The problem it fixes.** Generation is grounded only in an optionally admin-uploaded JSON
+dataset. Most Learning Paths have none, so `_ground_source_step` falls back to the lesson's
+`raw_content` seed — roughly **200 characters** (`path / lesson / topic / objective /
+exclusions`). All four sections, ten MCQs, the glossary, the coding challenge and the review are
+generated from that. In practice: the model's own memory with a lesson title attached.
+
+**Spec:** [`openspec/changes/research-augmented-generation/`](../openspec/changes/research-augmented-generation/)
+(proposal + design D1–D16 + 3 delta specs + 57 tasks). Phase 1 sources: official documentation,
+permissively-licensed official GitHub, RFCs. YouTube and Stack Overflow are excluded
+**permanently**, not deferred (ToS; CC BY-SA share-alike is incompatible with a proprietary
+product).
+
+- [x] **Group 1 — schema** (additive, deploys alone). `DataSource.kind` (`upload` | `research`)
+  + licence/version/trust/disabled/stale provenance; `ContentChunk` classification +
+  `evidence_type`; `LessonCitation.composite_rank`; `ResearchRun` model. Migration
+  `c7a3e15b9d24`. **`create_all` ↔ Alembic parity verified** by diffing a schema built each way —
+  all four tables identical.
+- [x] **Group 2 — source registry + licence gate.** `services/source_registry.py`: trust tiers,
+  URL pre-gate (no network — a rejected candidate costs zero fetches), licence policy where
+  **unknown = forbidden** and config can only *narrow* the permitted set, never widen it.
+- [x] **Group 3 — trust-aware retrieval.** Deterministic composite rank (semantic + trust +
+  version + objective). **Untiered corpora are returned untouched** — same list object, no keys
+  added — so an admin upload cannot be reordered by this change.
+- [x] **Group 4 — research workflow.** DBOS pipeline (discover → licence gate → version pin →
+  normalize → chunk → embed → store), three swappable providers behind a registry (Tavily / Jina
+  Reader / GitHub licenses API), persist-once behind an advisory lock. **Normalisation is
+  deterministic — no LLM anywhere in research**, so it costs zero generation quota.
+- [x] **Group 5 — generation integration.** Per-consumer retrieval: each section and each
+  exercise slot retrieves its own evidence, each independently capped at the **unchanged**
+  `MAX_SOURCE_CHARS = 3000`. Draft-first, `slot_key`, `target_count = 10`, the 4-section plan and
+  the review loop are all untouched.
+- [ ] **Group 6 — admin API + surfaces.** ⏸️ **BLOCKED on file ownership**, not on design: it
+  needs `api/v1/admin.py`, which currently carries another workstream's uncommitted admin-dashboard
+  changes. Do not start until that file is free.
+- [~] **Group 7 — rollout.** 7.6/7.7 (this entry + CLAUDE.md) done. **7.3/7.4 deliberately
+  deferred** until Group 6 lands: they need provider keys, one chosen dataset-less path, real
+  search/fetch calls, and a disk-footprint measurement — running them mid-implementation would
+  leave a half-state between build and validation.
+
+**Verification posture.** Behavioural assertions were executed against the real modules and live
+Postgres (Group 2: 61 · Group 3: 24 · Group 4: 39 · Group 5: 30 — all passing, and re-run as
+regression after each later group). The **pytest files are written but have NOT been run**:
+`.dockerignore` excludes `app/tests/` from the image (correct — a production image should not
+carry tests), which is also why `pytest` is absent from it. Treat them as **CI-pending**; do not
+record them as passing until CI runs them, `test_exercise_identity_contract.py` included.
+
+**Four defects were found by verification rather than review**, which is the main argument for
+this posture: DBOS `retries_allowed` defaults to **False** (so the network steps had no retries at
+all); the workflow constructed its providers inline, making the fakes unreachable and turning an
+"offline" test into a live network call; `_ingest_source_step` could double-insert chunks on a
+retry *or a crash before checkpoint*; and base retrieval read chunks from a **half-built** pack
+that the research gate had correctly refused.
+
+**Not committed.** All of it is uncommitted in the working tree — commits are blocked on this
+machine by an environment-level guard. Backup: `scratchpad/research-work-backup/`.
+
+### 6.6b Research-Grounded Generation Quality (Phase 2) — arc OPEN · Last reconciled 2026-08-11
+
+**Why a second phase.** Phase 1's real-provider rollout proved the *input* improved a great deal
+and the *output* barely moved. Two root causes, both found by reading the code rather than by
+re-prompting: **the pinned version was never passed to any prompt** (so version fidelity had not
+failed — the model was never told), and **`evidence_type` was discarded when the prompt was
+built** (`"\n\n---\n\n".join(...)` flattened typed chunks into an untyped blob).
+
+**Spec:** [`openspec/changes/research-grounded-generation-quality/`](../openspec/changes/research-grounded-generation-quality/)
+(proposal + design D1–D7 + 2 delta specs + 41 tasks, all groups complete).
+
+- [x] **D1 version visibility** — `pinned_version` threaded into `generate_section`,
+  `improve_section`, `generate_exercises`; worded "be consistent with this version", never
+  "mention the version".
+- [x] **D2 typed evidence units** — `_assemble_evidence` emits labelled blocks
+  (`[CODE]`/`[WARNING]`/`[API]`/…), dropping **whole units** at the 3000-char cap rather than
+  truncating mid-block. Untyped upload chunks render unlabelled, so the dataset path is unchanged.
+- [x] **D3 conditional research block** — every research-specific instruction is gated on evidence
+  actually being present, because the prompts are shared and **24 of 25 Learning Paths have no
+  pack**. The no-evidence prompt is **byte-identical** to a pre-change artefact captured by
+  intercepting `_run_llm`.
+- [x] **D4 evidence-anchored MCQ gate** — deterministic, in `exercise_validators.py`, applied only
+  to research-grounded slots.
+- [x] **D5 fidelity instruction** — prompt-side only; deliberately **no** "output must contain
+  every command from the evidence" check.
+
+**Outcome, measured on the same lesson: one probe improved, five unchanged, none regressed.**
+The MCQ went from pure recall (*"Which class is used to define typed request bodies…"* →
+`BaseModel`) to evidence-anchored (*"Which command installs FastAPI along with its standard
+dependencies…"* → `uv add 'fastapi[standard]'`, with distractors drawn from real evidence
+tokens). Draft-first held: live sections byte-identical, exercise identity and the 10-slot
+contract intact, Phase 1 regression 209/210.
+
+**Three findings worth not re-deriving** (the honest part):
+1. **Version fidelity is unchanged and that is CORRECT.** `0.115` appears in **0 of the pack's 51
+   chunks** — it is pack metadata, absent from the evidence text. D1 forbids asserting a version
+   the source does not state, so it rightly stayed silent. The probe could only pass if the model
+   invented a number. **The probe was mis-specified, not the feature.**
+2. **The `uv`/`pip` probe is noise-dominated.** Six runs of the one section whose evidence
+   contains `uv add` (3 with the fidelity block, 3 without, same evidence) gave `uv add` = 0 in
+   **all six**. The baseline's "1 vs 3" was a single-run artefact. Prompt-side prose fidelity had
+   **no** measurable effect; the *deterministic* gate is what actually captured `uv add`.
+3. **D4's first design was wrong and a real run caught it.** Template-matching recall shapes was
+   evaded on the first attempt (the model rewrote "is used to" as "must be inherited to"), and the
+   gate **starved the slot** — 3/3 rejected, no exercise. Fixed by an information-content rule
+   (an anchor must be a token the lesson title/topic does *not* already supply), by making the
+   gate a **preference across retries rather than a veto** (a base-valid item is kept so a slot
+   can never come back empty), and by **naming the available anchors in the prompt**, computed
+   with the same extraction the gate checks against.
+
+**End-to-end verified through the UI's own path (2026-08-12).** Previously every research run had
+been driven by a script that set `settings.RESEARCH_ENABLED = True` in-process, so the *product*
+path had never been exercised. With research enabled on the running backend, `POST
+/admin/content/{id}/generate` (exactly what the admin Regenerate button calls) → `202` →
+`enqueue_lesson_generation` → `generate_lesson_workflow` produced, on **Creating Resources
+(POST)**, run `dcc14106`: pack `4b8ee3be @ 0.115` resolved, **16 citations all `method=research`,
+16 distinct evidence chunks**, provenance `mode=research`, UI badge `RESEARCH GROUNDED`. Draft-first
+held — lesson stayed `published`, **live sections byte-identical**, open drafts 0 → 1. There is only
+ONE generation path; no non-research path exists to wire wrongly.
+
+**Grounding provenance is now visible** (`GET /admin/content/{id}/provenance` + a
+`🧠 RESEARCH GROUNDED` badge and Grounding panel on the admin lesson page). It exists because
+"Regenerate produced a new draft" is identical whether a pack grounded the run or not, so an admin
+was inferring grounding from the prose. `mode` is read from the lesson's OWN citations, never from
+the global flag — demonstrated by a lesson returning `mode=research` while `RESEARCH_ENABLED` was
+`False`. 17 assertions against real rows.
+
+### 6.6c Admin Research Control (Phase 3) — arc OPEN · Last reconciled 2026-08-12
+
+**Closes the product gap §6.6b identified.** Spec:
+[`openspec/changes/admin-research-control/`](../openspec/changes/admin-research-control/)
+(proposal + design D1–D7 + 1 delta spec + 62 tasks, **58 done**).
+
+- [x] **Three-tier control.** `RESEARCH_ENABLED` becomes an operator kill switch that can only
+  force OFF; a DB-backed `platform_settings.research_enabled` is the admin product switch
+  (**Admin → Settings**); per-pack `is_disabled` stays the Learning Path control.
+- [x] **One resolver** (`services/research_control.py`) with reason codes, consulted once per
+  run and unable to raise. **An AST guard test bans `settings.RESEARCH_ENABLED` everywhere
+  else** — it had five readers, and the one behind the original broken kill switch lived in
+  `datasource_service`, not in anything named "research".
+- [x] **Per-lesson research action.** Two explicit generate actions; research requested without a
+  usable pack is refused with a coded 409, never downgraded to a standard draft that looks
+  grounded. No dead end when a path has no pack — the lesson links to that path's research setup.
+- [x] **Bulk research generation** (`POST /admin/content/generate-batch`): one durable run per
+  lesson, own evidence and citations each (measured 13 vs 18 chunks), **zero external provider
+  calls**, skipped lessons reported.
+- [x] **`RESEARCH_ENABLED` production default flipped to `true`** (owner instruction, 2026-08-12)
+  in `core/config.py`, `docker-compose.yml` and `.env.example`, all three documented as
+  break-glass. **Proved inert:** a container with no override reports `True` while a
+  freshly-seeded setting resolves `active=False reason=platform_disabled`. Compose needed
+  `${RESEARCH_ENABLED:-true}` — a `:-false` there would have overridden the app default and made
+  the admin toggle permanently inert inside the container.
+- [x] **`create_all` ↔ Alembic parity 28/28**, by diffing two real Postgres schemas (the model
+  staged into a throwaway schema with a `users` stub so the FK's `ON DELETE` compares too).
+  Types, nullability, PK, uniques, indexes, FKs and **DB-level defaults** all match — including
+  `bool_value`'s `server_default`, the field a previous audit caught mismatched.
+- [x] **Fresh prompt artefact for this change** (`/app/uploads/p3_baseline/`), byte-identical in
+  **all four** control states: platform active, platform disabled, kill switch engaged, and the
+  settings read failing (10/10). Capturing it exposed a real gap — `research_state` propagated
+  anything escaping `platform_setting_value`, so "the resolver never raises" held by luck rather
+  than construction; it now catches at the resolver boundary too.
+
+**Verified — 152 behavioural assertions, zero failures:** resolver 20/20 · API flows over HTTP
+29/29 · schema parity 28/28 · prompt artefact 10/10 · Phase 2 regression 65/65 · Phase 2
+contracts 32/32. Phase 1 suites: g2 61 · g3 24 · g4 39 · g6 54/56. **Playwright admin UI 8/8** —
+six in one run plus the two generation specs in dedicated runs, because a backgrounded full-suite
+run spanned a machine suspension and both long specs failed on pure Playwright timeouts (11.5c's
+on `page.goto`, i.e. it never started); both pass in normal conditions with fresh run ids.
+pytest stays **CI-pending** (`.dockerignore` excludes `app/tests/`), so
+`test_research_control_single_reader.py` has never run under pytest — its AST check was executed
+directly and found zero offenders.
+
+**Setup discoverability + IA fixed (2026-08-13).** A screenshot of *Python Basics* showing
+`0 sources` / "Research grounding is not available yet" / a disabled bulk action was reported as a
+broken feature. **It was not:** triggering the Build endpoint ran to `completed` — 24 discovered,
+15 pre-gate rejected, 7 licence-rejected, **2 admitted → 6 chunks**, a `ready` PSF-2.0 pack — and
+the path resolved `active`. Nobody had clicked Build. The real defect was that an un-configured
+path was indistinguishable from a broken one, so:
+- the slide-over is regrouped by **purpose** — *Grounding* (`1 · Official documentation research`,
+  `2 · Your course materials`) vs *Authoring* (`3 · Plan the lessons with AI`, `4 · Add a lesson
+  yourself`) — instead of four tools at one level under "Setup & sources";
+- the overloaded names are gone: "Grounding data sources" → **Your course materials**, "Research &
+  grounding" → **Official documentation research**, "Setup & sources" → **Grounding & authoring**;
+- the lesson **list** now has a per-row **Research & Generate** (disabled state carries the reason
+  as its tooltip), reusing the batch endpoint with one id so there is no second code path.
+Verified in a real browser (`admin-research-setup-ia.spec.ts` **4/4**, earlier suite **6/6**):
+clicking the row action gave `Getting Started with Python: standard → research, citations 0 → 6`.
+**Note the pack is thin** — 6 chunks vs FastAPI's 51 — and that is what the run counters are for:
+a thin corpus and an over-strict rejection rule are indistinguishable without them.
+
+**Three Phase 1 assertions are now known-stale, by design:** `g6check`'s
+`"settings.RESEARCH_ENABLED" in trig` and `"ValidationError" in trig` — the trigger now consults
+the resolver (which the AST guard *requires*) and refuses with a coded `ResearchUnavailableError`
+— plus `g5check` #4 from Phase 2. All three assert *how* something is done rather than *what* it
+does; the behaviour is asserted more strongly elsewhere (409 + `RESEARCH_PLATFORM_DISABLED`,
+distinguishable from `RESEARCH_KILL_SWITCH`).
+
+**The UI suite earned its keep on the first run.** `GET /admin/frameworks/{id}/research` 500'd
+(`NameError`) after a scripted edit landed on the wrong return statement; the frontend swallowed
+it with `.catch(() => null)` and the research panel **silently disappeared**, indistinguishable
+from "this path has no research". API-level checks missed it because they never called that
+endpoint. Both the 500 and the swallow are fixed — a load failure now renders an explicit state,
+because an absent panel is the same dead end this work exists to remove.
+
+**⚠️ Known product gap, found by this exercise — `RESEARCH_ENABLED` conflates two concerns.**
+*(Resolved by §6.6c above, apart from the production default flip.)*
+It is simultaneously the platform emergency kill switch AND the only way to turn the feature on,
+so enabling research today means editing `.env` and restarting — not an acceptable admin UX — and
+with it false the admin UI also refuses to *build* a pack, which is a product action being blocked
+by developer configuration. The intended layering (owner, 2026-08-12) is: **env = emergency kill
+switch (can only ever force OFF)** → **DB-backed admin setting = the product on/off** → **per-pack
+`is_disabled` = framework control (already built)** → generation decides automatically. Not yet
+implemented; needs its own change (schema + admin surface + a single precedence resolver, since
+`settings.RESEARCH_ENABLED` is read in several places today).
+
+**Verification posture.** pytest files are **CI-pending** — `.dockerignore` excludes `app/tests/`
+so pytest is absent from the runtime image; every assertion above was executed against the real
+modules in a throwaway container. Not committed, same environment guard as Phase 1.
 
 ---
 

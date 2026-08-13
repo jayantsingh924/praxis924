@@ -35,7 +35,9 @@ Feature specs: [features/content-pool.md](features/content-pool.md) ·
 [architecture/content-v2.md](architecture/content-v2.md) ·
 [architecture/content-vocabulary.md](architecture/content-vocabulary.md) ·
 [architecture/domain-design-rules.md](architecture/domain-design-rules.md) ·
-[architecture/codebase-report.md](architecture/codebase-report.md)
+[architecture/codebase-report.md](architecture/codebase-report.md) ·
+[architecture/content-lifecycle-audit.md](architecture/content-lifecycle-audit.md) — where content
+enters, who owns it, what survives the pool (measured 2026-08-13)
 
 ### 04 · Development
 [`CLAUDE.md`](../CLAUDE.md) — the working contract · [openspec-guide.md](openspec-guide.md) — propose before coding ·

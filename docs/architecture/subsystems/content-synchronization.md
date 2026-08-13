@@ -29,8 +29,11 @@ Canonical Serializer   services/content_serialization.py   one faithful form of 
         │
 Hash                   services/content_hash.py            derived, computed on demand — never persisted
         │
-Diff Engine            services/content_sync.py            pool-hash vs db-hash → in_sync/pool_ahead/db_ahead/diverged
-        │                                                  + backend-decided selectable + recommended_action
+Scope enumeration      services/content_sync.py            list_pool_scopes = pool only (the CI gate's meaning)
+        │                                                  list_all_scopes  = pool ∪ DB (what REPORTING uses)
+Diff Engine            services/content_sync.py            pool-hash vs db-hash → in_sync/pool_ahead/db_ahead/
+        │                                                  unmanaged/diverged, + backend-decided selectable
+        │                                                  + recommended_action
 Status                 GET /admin/sync/status              directional drift summary (the badge)
         │
 Preview                GET /admin/sync/diff  +  SyncPanel   pure-renderer diff; UI decides nothing
@@ -45,6 +48,10 @@ History                sync_runs + GET /admin/sync/history  observational, appen
 ## Non-negotiables (full list in the Developer Contract)
 
 - One serializer; the frontend never computes sync state; hashes are derived not stored.
+- **Reporting enumerates pool ∪ DB** (`list_all_scopes`), so DB-only content is reported as
+  `unmanaged` rather than omitted. `list_pool_scopes` keeps meaning "the scopes the pool ships" —
+  `ci_content_gate` depends on that, do not unify them. (Audit finding F1: enumerating the pool alone
+  hid 200 of 352 live lessons while the badge reported a partial count with nothing saying so.)
 - Every apply returns a **verification result** (200 verified / 409 not-converged) — never a bare 200.
 - **Only authoring envs write the pool**, enforced in the backend (`CONTENT_AUTHORING_ENV`), never just the UI.
 - Push **never runs git** — it writes local files; a human commits.
