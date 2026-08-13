@@ -198,7 +198,7 @@ export default function AdminGenerationRunDetailPage() {
 
       {/* Details Grid */}
       <div className="grid lg:grid-cols-2 gap-4">
-        <DetailCard title="Run Details" icon={<Database className="w-4 h-4" />} children={(
+        <DetailCard title="Run Details" icon={<Database className="w-4 h-4" />}>
           <dl className="space-y-3">
             <DetailRow label="Run ID" value={run.id} copyable />
             <DetailRow label="Lesson ID" value={run.lesson_id} copyable />
@@ -207,15 +207,15 @@ export default function AdminGenerationRunDetailPage() {
             <DetailRow label="Attempt" value={`#${run.attempt}`} />
             <DetailRow label="Chunks Used" value={String(run.chunks_used)} />
           </dl>
-        )} />
+        </DetailCard>
 
-        <DetailCard title="Timestamps" icon={<Clock className="w-4 h-4" />} children={(
+        <DetailCard title="Timestamps" icon={<Clock className="w-4 h-4" />}>
           <dl className="space-y-3">
             <DetailRow label="Queued At" value={run.queued_at ? parseUtc(run.queued_at).toLocaleString() : "—"} />
             <DetailRow label="Started At" value={run.started_at ? parseUtc(run.started_at).toLocaleString() : "—"} />
             <DetailRow label="Finished At" value={run.finished_at ? parseUtc(run.finished_at).toLocaleString() : "—"} />
           </dl>
-        )} />
+        </DetailCard>
       </div>
 
       {/* Actions */}
