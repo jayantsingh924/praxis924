@@ -1473,7 +1473,7 @@ def list_all_content(
     to /admin/content — a page that did not exist.
 
     The technology is joined via `Framework.domain.technology`, NOT a direct
-    `Framework.technology_id`: that column was dropped by the V2 contract migration
+    framework technology ID column: that column was dropped by the V2 contract migration
     and a domain is what owns a framework (ADR 0011). Every join is a LEFT OUTER
     JOIN so a lesson whose framework/domain row is mid-migration still lists rather
     than silently disappearing from an admin inventory.
