@@ -40,9 +40,20 @@ def test_draft_first_branch_survives_the_per_consumer_rewiring():
     Group 5 rewires the loops that sit directly above the persistence steps, which makes
     this the highest-consequence regression available in the whole change — it would
     destroy authored work rather than degrade generated work.
+
+    Asserted per STEP rather than as a total count. The count was `== 2` and G7 (2026-08-13) added
+    the branch to the two citation steps as well, so the count fired on a change that *strengthened*
+    the very property this test guards — a bare total cannot tell "the branch was deleted" from "the
+    branch spread". Naming the steps can.
     """
-    assert SRC.count("if lesson_is_published(db, lid):") == 2
-    assert SRC.count("save_draft(") >= 2
+    for step in ("_persist_sections_step", "_persist_exercises_step",
+                 "_append_citations_step", "_ground_source_step"):
+        body = SRC.split(f"def {step}")[1].split("\n@DBOS.step()")[0]
+        assert "lesson_is_published(db, lid)" in body, (
+            f"{step} no longer honours draft-first — a published lesson's live content "
+            f"(or its learner-facing Sources list) can be overwritten by generation"
+        )
+    assert SRC.count("save_draft(") >= 4
     assert SRC.count("snapshot_lesson(") >= 3
 
 

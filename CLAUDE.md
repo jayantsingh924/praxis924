@@ -354,6 +354,19 @@ they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot
     `useResearch` parameter and is truthy. Research requested with no usable pack is **refused
     with a coded 409** (`ResearchUnavailableError`), never silently downgraded to a standard
     draft that looks research-grounded.
+    - **The refusal must exist on EVERY door, and the code carries the RESOLVER'S REASON.** It was
+      enforced on `generate-batch` but not on single-lesson `generate` until G8 (2026-08-13): that
+      endpoint returned **202**, produced a plain standard lesson, and left `use_research = true` —
+      a lesson claiming a grounding it never had. Codes are `RESEARCH_NO_PACK` /
+      `RESEARCH_PACK_DISABLED` / `RESEARCH_PACK_NOT_READY` / `RESEARCH_PLATFORM_DISABLED` /
+      `RESEARCH_KILL_SWITCH`, never a flat one — a client must branch, since `no_pack` points at
+      building one while `kill_switch` is unfixable from the console.
+    - **Refuse BEFORE the atomic `generating` claim**, or a refused request pins the lesson at
+      `generation_status = generating` with no run to clear it (a lesson was found stuck exactly
+      that way), and lands after `_persist_research_choice`, recording a choice never honoured.
+    - **Only an EXPLICIT `true` is refused.** An omitted flag means "keep the stored preference"
+      and must **fail open** — a pack since disabled or gone stale may not break a re-run, because
+      research is an enhancement, never a dependency.
   - **Bulk research generation** (`POST /admin/content/generate-batch`) enqueues **one durable
     run per lesson**, so each lesson retrieves its own evidence and persists its own citations —
     measured 13 vs 18 chunks on two lessons of one batch. It makes **zero external provider
@@ -374,6 +387,19 @@ they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot
       materials) vs *Authoring* (plan with AI · add by hand). Don't reintroduce the word
       "sources" as a section title — it made research and uploads look like two flavours of one
       thing, which is what hid the Build action.
+  - **🚫 DRAFT-FIRST COVERS SOURCES TOO — all FOUR persistence steps check
+    `lesson_is_published()`.** "AI can never overwrite published work" (owner, 2026-08-06) was
+    enforced in `_persist_sections_step` / `_persist_exercises_step` but NOT in
+    `_ground_source_step` / `_append_citations_step`, so on a published lesson generation parked the
+    prose in a draft and wrote the citations **live**. Citations are **learner-facing**
+    (`ContentLearnerOut.citations`, via the `ContentItem.citations` relationship), so the Sources
+    list started attributing research docs to prose nobody could read yet — and `/provenance` said
+    `RESEARCH GROUNDED` for content that was not live (G7, fixed 2026-08-13). Citations now ride the
+    draft: `LessonRevision.citations` is **nullable on purpose** — `NULL` = "not recorded" (every
+    pre-G7 row) so a restore leaves live sources alone, `[]` = "explicitly none" and clears them.
+    A `NOT NULL DEFAULT '[]'` would make restoring any old snapshot silently erase a lesson's
+    sources. The guard test asserts the branch **per step**; its old total-count form fired on the
+    fix itself, because a count can't tell "deleted" from "spread".
   - **To check whether a lesson was ACTUALLY research-grounded, read
     `GET /admin/content/{id}/provenance`** (surfaced in the admin lesson page as a
     `🧠 RESEARCH GROUNDED` badge + Grounding panel). Do NOT infer it from the lesson prose or from

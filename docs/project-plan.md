@@ -105,6 +105,49 @@ experience surfaces waits until the learner can reliably move through the core c
 
 ### Current Known Issues / High Priority Backlog
 
+#### ✅ CLOSED 2026-08-13 — G8: the research refusal was enforced on one door only
+- **Found by the local research smoke test, not by code review.** `POST /admin/content/{id}/generate
+  ?use_research=true` on a framework with **no pack** returned `202`, ran to `generated` with **0
+  citations** (a plain standard lesson), and left `use_research = true` — a lesson claiming a
+  grounding it never had. `generate-batch` had the check; the single-lesson door had none.
+- **Solution:** `generate_content` resolves `research_state_for_framework()` and raises
+  `ResearchUnavailableError`, **before the atomic `generating` claim** (refusing after it pins the
+  lesson at `generating` with no run to clear it — a lesson was found stuck exactly that way — and
+  lands after `_persist_research_choice`). Only an **explicit** `true` is refused; an omitted flag
+  keeps the stored preference and fails open, since research is an enhancement, not a dependency.
+  Codes stay reason-specific (`RESEARCH_NO_PACK` / `_PACK_DISABLED` / `_PACK_NOT_READY` /
+  `_PLATFORM_DISABLED` / `_KILL_SWITCH`) so a client can branch.
+- **Evidence:** 8 new tests (`test_research_generate_refusal.py`) — one per refusal reason asserting
+  its exact code, ready-pack → 202, `use_research=false` → 202, omitted → fails open, and a
+  structural test that **both** handlers consult the resolver (the defect was a missing check on a
+  second entry point). Full suite **1109 passed, 6 skipped**. Live after rebuild: 202 → **409
+  `RESEARCH_NO_PACK`**, and `use_research=false` still 202.
+
+#### ✅ CLOSED 2026-08-13 — G7: citations bypassed the draft-first rule (learner-facing)
+- **Reason:** draft-first was enforced in `_persist_sections_step` / `_persist_exercises_step` but not
+  in `_ground_source_step` / `_append_citations_step`. On a **published** lesson a research run left
+  the prose in a draft and wrote citations **live** — and citations are learner-facing
+  (`ContentLearnerOut.citations` via the `ContentItem.citations` relationship), so the Sources list
+  attributed research documentation to prose the learner could not read, and `/provenance` reported
+  `RESEARCH GROUNDED` for content that was not live.
+- **Solution:** citations travel with the content they describe. Both citation steps honour
+  `lesson_is_published()` and propose onto the open draft (merged across steps, de-duped by chunk);
+  `LessonRevision` gains **nullable** `citations` / `citation_count` (`NULL` = "not recorded" so a
+  restore leaves live sources alone, `[]` = "explicitly none"); `snapshot_lesson` captures and
+  `restore_revision` applies them, which gives `publish_draft` the same behaviour for free;
+  `/provenance` gains `draft_pending` / `draft_citation_count` / `draft_research_citation_count` so
+  the corrected behaviour cannot be misread as "research did nothing".
+- **Evidence:** 8 new tests (`test_citations_draft_first.py`) covering both directions of the
+  conditional, publish, carry-across-steps and the NULL-vs-`[]` restore rule; full suite **1100
+  passed, 6 skipped**; migration `d2f6a41c8b73` applied on the live stack (both columns nullable,
+  re-run a clean no-op, `create_all` confirmed not to add them); the draft-first guard test now
+  asserts **per step** rather than counting occurrences — its old `== 2` count fired on this change,
+  because a total cannot distinguish "the branch was deleted" from "the branch spread".
+- **⚠️ Not retroactive:** 15 lessons are already in the buggy state (live research citations,
+  non-research live prose, open draft with the research text). Fixing them is a content decision —
+  publish those drafts, or discard them and clear the live citations. Detail:
+  [`architecture/content-lifecycle-audit.md`](architecture/content-lifecycle-audit.md) §1b.
+
 #### ✅ CLOSED 2026-08-13 — F1: CCSS sync reporting omitted DB-only content
 - **Change:** `openspec/changes/sync-cover-db-only-content` (reporting only — no apply, publish,
   serializer or auto-export change).

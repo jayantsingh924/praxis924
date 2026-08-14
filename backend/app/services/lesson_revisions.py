@@ -19,7 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.content import (
-    ContentItem, Exercise, ExerciseType, LessonRevision, LessonSection, SectionType,
+    ContentItem, Exercise, ExerciseType, LessonCitation, LessonRevision, LessonSection, SectionType,
 )
 
 logger = logging.getLogger("Praxis924.LessonRevisions")
@@ -32,6 +32,62 @@ REASON_REVISE = "revise_section"
 REASON_MANUAL = "manual_edit"
 REASON_RESTORE = "restore"
 REASON_SYNC_PULL = "sync_pull"
+
+
+def serialize_citations(lesson: ContentItem) -> list:
+    """The lesson's live citations as a JSON payload for a revision.
+
+    `chunk_id` / `data_source_id` / `run_id` are kept because a revision never leaves the database
+    it was taken in — unlike the canonical pool, where those UUIDs would point at rows that do not
+    exist in the target. Ordered by `order_index` so a restore reproduces the Sources list exactly.
+    """
+    return [
+        {
+            "chunk_id": str(c.chunk_id) if c.chunk_id else None,
+            "data_source_id": str(c.data_source_id) if c.data_source_id else None,
+            "run_id": str(c.run_id) if c.run_id else None,
+            "source_name": c.source_name,
+            "snippet": c.snippet,
+            "score": c.score,
+            "composite_rank": c.composite_rank,
+            "method": c.method,
+            "order_index": c.order_index,
+        }
+        for c in sorted(lesson.citations, key=lambda x: x.order_index or 0)
+    ]
+
+
+def apply_citations(db: Session, lesson_id: UUID, payload: Optional[list]) -> int:
+    """Replace a lesson's live citations from a revision payload. Returns the count written.
+
+    `payload is None` (a pre-G7 revision, or one that recorded none) is a NO-OP: "not recorded" must
+    never be read as "there were none", or restoring an old snapshot would erase the lesson's
+    sources. An empty list IS a decision and does clear them.
+
+    Wholesale replace matches how generation already treats citations (`_ground_source_step`
+    replaces them per run), and is safe in a way exercises are not: nothing references a
+    `LessonCitation` row — no learner history hangs off it.
+    """
+    if payload is None:
+        return 0
+    db.query(LessonCitation).filter(LessonCitation.lesson_id == lesson_id).delete()
+    written = 0
+    for c in payload:
+        db.add(LessonCitation(
+            lesson_id=lesson_id,
+            chunk_id=UUID(c["chunk_id"]) if c.get("chunk_id") else None,
+            data_source_id=UUID(c["data_source_id"]) if c.get("data_source_id") else None,
+            run_id=UUID(c["run_id"]) if c.get("run_id") else None,
+            source_name=c.get("source_name"),
+            # NOT NULL in the DB — a payload without one would abort the whole restore.
+            snippet=c.get("snippet") or "",
+            score=c.get("score"),
+            composite_rank=c.get("composite_rank"),
+            method=c.get("method") or "vector",
+            order_index=c.get("order_index") or written,
+        ))
+        written += 1
+    return written
 
 
 def _serialize(lesson: ContentItem) -> tuple[list, list, int]:
@@ -80,6 +136,9 @@ def snapshot_lesson(
         sections, exercises, chars = _serialize(lesson)
         if not sections and not exercises:
             return None  # nothing authored yet — the first generation is not an overwrite
+        # Sources are part of what is being overwritten, so they belong in the same snapshot;
+        # otherwise a restore puts old prose back under new citations.
+        citations = serialize_citations(lesson)
 
         # Next number under the lesson's own row; the unique constraint is the real guard
         # against two concurrent snapshots claiming the same number.
@@ -99,8 +158,10 @@ def snapshot_lesson(
             or (str(lesson.generation_status) if lesson.generation_status else None),
             sections=sections,
             exercises=exercises,
+            citations=citations,
             section_count=len(sections),
             exercise_count=len(exercises),
+            citation_count=len(citations),
             content_chars=chars,
         )
         db.add(rev)
@@ -185,6 +246,10 @@ def restore_revision(
         row.order_index = e.get("order_index") or 0
         restored_ex += 1
 
+    # Sources move with the prose they describe (G7). `None` = the revision recorded none, so the
+    # live citations are left exactly as they are — see `apply_citations`.
+    restored_cit = apply_citations(db, lid, rev.citations)
+
     if restore_status and rev.lesson_status:
         from app.models.content import ContentStatus
         lesson.status = ContentStatus(rev.lesson_status)
@@ -194,6 +259,7 @@ def restore_revision(
         "restored_revision": rev.revision_number,
         "sections": len(rev.sections or []),
         "exercises": restored_ex,
+        "citations": restored_cit,
         "status_restored": bool(restore_status and rev.lesson_status),
     }
 
@@ -224,6 +290,7 @@ def lesson_is_published(db: Session, lesson_id: UUID | str) -> bool:
 
 def save_draft(
     db: Session, lesson_id: UUID | str, *, sections: list, exercises: Optional[list] = None,
+    citations: Optional[list] = None,
     reason: str = REASON_AI_DRAFT, note: Optional[str] = None, actor_id: Optional[UUID] = None,
 ) -> Optional[LessonRevision]:
     """Store PROPOSED content without touching anything learners can see.
@@ -232,6 +299,11 @@ def save_draft(
     two competing proposals give an author a merge problem they never asked for. The
     replaced draft is deleted, not archived — it was never live, so nothing is lost
     that history is supposed to protect.
+
+    Sections, exercises and citations arrive from THREE separate DBOS steps, so each call
+    carries forward whatever it was not given (see `carried_*` below). Omitting a payload means
+    "I have nothing new to say about this", never "clear it" — a step that only has sections must
+    not drop the citations a previous step already proposed.
     """
     lid = UUID(str(lesson_id))
     lesson = db.query(ContentItem).filter(ContentItem.id == lid).first()
@@ -243,12 +315,15 @@ def save_draft(
         .filter(LessonRevision.lesson_id == lid, LessonRevision.is_draft.is_(True))
         .all()
     )
-    # Carry the exercises of the draft being replaced when this call only has sections
-    # (the workflow persists sections and exercises in two separate steps).
+    # Carry the payloads of the draft being replaced that this call does not supply
+    # (the workflow persists sections, exercises and citations in separate steps).
     carried = None
+    carried_citations = None
     for row in existing:
         if exercises is None and row.exercises:
             carried = row.exercises
+        if citations is None and row.citations is not None:
+            carried_citations = row.citations
         # Every draft deletion is logged. A draft vanishing without one of these lines
         # means something outside this module removed it — and an author losing a
         # proposal silently is the exact class of bug this whole module exists to end.
@@ -259,6 +334,9 @@ def save_draft(
         db.flush()
 
     payload_exercises = exercises if exercises is not None else (carried or [])
+    # Stays None when nothing proposed citations — so publishing a draft that never had any
+    # leaves the live Sources list untouched rather than clearing it (`apply_citations`).
+    payload_citations = citations if citations is not None else carried_citations
     current_max = (
         db.query(func.max(LessonRevision.revision_number))
         .filter(LessonRevision.lesson_id == lid)
@@ -276,13 +354,17 @@ def save_draft(
         or (str(lesson.generation_status) if lesson.generation_status else None),
         sections=sections,
         exercises=payload_exercises,
+        citations=payload_citations,
         section_count=len(sections),
         exercise_count=len(payload_exercises),
+        citation_count=len(payload_citations) if payload_citations is not None else None,
         content_chars=sum(len((s.get("content") or "")) for s in sections),
     )
     db.add(draft)
     db.commit()
-    logger.info("Saved AI draft v%s for lesson %s (%s sections)", draft.revision_number, lid, len(sections))
+    logger.info("Saved AI draft v%s for lesson %s (%s sections, %s citations)",
+                draft.revision_number, lid, len(sections),
+                len(payload_citations) if payload_citations is not None else "—")
     return draft
 
 

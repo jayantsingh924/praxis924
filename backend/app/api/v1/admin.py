@@ -1652,6 +1652,31 @@ def generate_content(
     if not item.raw_content:
         raise ValidationError("This lesson has no source content to generate from")
 
+    # G8 (2026-08-13): refuse an IMPOSSIBLE research request, symmetrically with
+    # `generate-batch`. That endpoint checked; this one did not — so the single-lesson
+    # "Research & Generate" button on a path with no pack returned 202, produced a plain
+    # STANDARD draft, and left `use_research = true` on the row: a lesson claiming a grounding
+    # it never had. One enforced door is not a contract.
+    #
+    # ⚠️ BEFORE the atomic claim below, and that ordering is the point. Refusing after the claim
+    # would leave the lesson pinned at `generation_status = generating` with no run to clear it
+    # (a lesson was found stuck in exactly that state), and it would also land after
+    # `_persist_research_choice`, recording a choice the run never honoured.
+    #
+    # `if use_research:` — TRI-STATE, and only an EXPLICIT `true` is refused. An omitted flag
+    # means "keep the stored preference", and a stored preference must still fail open: a pack
+    # that has since been disabled or gone stale may not break a re-run (research is an
+    # enhancement, never a dependency). An explicit request is different — the admin asked for
+    # something that cannot happen, so say so instead of quietly downgrading.
+    if use_research:
+        state = research_state_for_framework(db, item.framework_id)
+        if not state.active:
+            raise ResearchUnavailableError(
+                state.reason,
+                "Research-grounded generation was requested but is unavailable (%s). Build or "
+                "enable a research pack for this Learning Path first." % state.reason,
+            )
+
     # Atomic claim: a plain read-check races with a concurrent request (both pass,
     # both enqueue). The conditional UPDATE lets exactly one caller win.
     claimed = (
@@ -2549,9 +2574,22 @@ def get_lesson_provenance(
     # turns research off, because provenance describes how content WAS made, not current config.
     resolved = research_state(db)
 
+    # G7: on a published lesson, generation proposes into a draft and writes NO live citations, so a
+    # research run legitimately leaves `mode = "standard"` until an author publishes. Reporting the
+    # pending proposal separately is what stops that from reading as "research did nothing" — the
+    # misreading that made writing citations live look correct in the first place. Never feeds `mode`.
+    from app.services.lesson_revisions import get_open_draft
+    open_draft = get_open_draft(db, content_id)
+    draft_cites = list(open_draft.citations or []) if open_draft and open_draft.citations else []
+
     return LessonProvenanceOut(
         lesson_id=content_id,
         mode="research" if research_cites else "standard",
+        draft_pending=open_draft is not None,
+        draft_citation_count=len(draft_cites),
+        draft_research_citation_count=sum(
+            1 for c in draft_cites if (c.get("method") or "") == "research"
+        ),
         research_enabled=resolved.active,
         research_reason=resolved.reason,
         research_kill_switch=resolved.kill_switch_engaged,

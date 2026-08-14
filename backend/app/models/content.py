@@ -972,6 +972,23 @@ class LessonRevision(Base):
     sections = Column(JSONColumn, nullable=False, default=list)
     exercises = Column(JSONColumn, nullable=False, default=list)
 
+    # Citations travel with the content they describe (G7, 2026-08-13). Before this,
+    # `_persist_sections_step` / `_persist_exercises_step` honoured the draft-first rule but
+    # `_ground_source_step` / `_append_citations_step` did not: on a PUBLISHED lesson the prose
+    # stayed put while the citations were written live — so `/provenance` flipped to
+    # `RESEARCH GROUNDED` and, worse, the LEARNER's Sources list (ContentLearnerOut.citations,
+    # via the ContentItem.citations relationship) started attributing research documentation to
+    # prose nobody could read yet.
+    #
+    # ⚠️ NULLABLE ON PURPOSE, and the distinction is load-bearing:
+    #   NULL = "this revision recorded no citations" (every row written before this column
+    #          existed) → a restore must LEAVE LIVE CITATIONS ALONE.
+    #   []   = "explicitly none" → a restore clears them.
+    # A NOT NULL default of `[]` would make restoring any pre-G7 snapshot silently wipe the
+    # lesson's sources — the same unknown-vs-empty trap the provenance work is about.
+    citations = Column(JSONColumn, nullable=True, default=None)
+    citation_count = Column(Integer, nullable=True)
+
     # A DRAFT is proposed content that has never been live: AI generates into one
     # whenever the lesson is published, so learners keep reading the approved version
     # until an author publishes the draft. False = this row is history (it WAS live).

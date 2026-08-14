@@ -860,11 +860,20 @@ class LessonGroundingPackOut(BaseModel):
 
 
 class LessonProvenanceOut(BaseModel):
-    """How THIS lesson's current content was grounded."""
+    """How THIS lesson's current LIVE content was grounded."""
     lesson_id: UUID
     # "research" only when this lesson has citations with method="research". A pack merely
     # existing on the framework is not evidence the lesson used it.
     mode: str                                   # "research" | "standard"
+
+    # G7: on a PUBLISHED lesson, generation proposes into a draft and no longer writes citations
+    # live — so a research run legitimately leaves `mode = "standard"` until an author publishes.
+    # Without these two fields that reads as "research did nothing", which is how the old
+    # (incorrect) behaviour of writing citations live got mistaken for correct. They describe the
+    # PENDING PROPOSAL, never the live content, and never feed `mode`.
+    draft_pending: bool = False
+    draft_citation_count: int = 0
+    draft_research_citation_count: int = 0
     # The RESOLVED platform state (env kill switch AND the admin setting), plus why — so the
     # Grounding panel can say "platform research is disabled" vs "this framework has no pack"
     # instead of leaving an admin to guess. Context only: never an input to `mode`.

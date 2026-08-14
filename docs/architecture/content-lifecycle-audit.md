@@ -23,6 +23,8 @@ reach production?* — before any code is written to "fix" anything.
 | F5 | **`import_content_pool` defaults to `status="published"`.** Contract §5 ("sync never publishes") holds only because `apply_pull` passes `status="draft"`; the function's own default publishes. Any other caller silently go-lives content. | **Medium** | 1, 2 |
 | F6 | **5 lessons are currently `diverged`** in `javascript/javascript-fundamentals` — both sides changed, `manual_review`, not bulk-selectable. Unresolved divergence is the state that decays into "nobody knows which side is right". | **Medium** | 2 |
 | F2b | **The research output is not even in the live rows yet — it sits in 16 open AI drafts.** Found by the parallel `ccss-v3-research-provenance` proposal and verified here: `lesson_revisions` holds **16 rows, all `is_draft = true`, all `reason = 'ai_draft'`**, on 16 distinct lessons — **15 of them the research-grounded ones**. The serializer reads *live* `LessonSection` rows, so sync correctly reports those lessons `in_sync` with pool copies that contain no research at all. **None of the research work is deployable until those drafts are published**, and an admin can push a scope believing research is included when it is not. This makes F2 sharper, not milder: provenance loss is the *second* gap; the first is that the content itself has not landed. | **High** | 4 |
+| G7 | ~~**Citations bypassed the draft-first rule.** `_persist_sections_step` / `_persist_exercises_step` checked `lesson_is_published()`; `_ground_source_step` / `_append_citations_step` did not — so on a published lesson a research run left the prose in a draft but wrote citations **live**. Citations are **learner-facing** (`ContentLearnerOut.citations` via the `ContentItem.citations` relationship), so the Sources list started attributing research documentation to prose the learner could not yet read, and `/provenance` flipped to `RESEARCH GROUNDED`.~~ **FIXED 2026-08-13** — see [§1b](#1b-g7-fixed-2026-08-13). | **High** | 4 |
+| G8 | ~~**The research refusal was enforced on one door only.** `generate-batch` resolved `research_state_for_framework()` and refused; single-lesson `POST /admin/content/{id}/generate?use_research=true` did not — it returned **202** on a path with no pack, produced a plain standard lesson (0 citations), and left `use_research = true`, i.e. a lesson claiming a grounding it never had.~~ **FIXED 2026-08-13** — see [§1c](#1c-g8-fixed-2026-08-13). | **High** | 4 |
 | F7 | **One lesson has research citations but `use_research` is not `true`** (15 vs 14). The two are written by different paths, so the flag is not a reliable index of grounded lessons. | **Low** | 4 |
 | F8 | **~46 `e2e-learner-*` technologies** with one lesson each pollute the dev DB. Harmless to sync (no pool scope) but they inflate every catalogue count. | **Low** | — |
 
@@ -51,6 +53,79 @@ deletion — contract §7 forbids deletion in sync, and the UI copy says so.
 `-10`) — repeated syllabus generation on the *Javascript Fundamentals* path. This audit's first pass
 measured 120 there ~90 minutes earlier. Use the **ratio** (reported vs live), never the absolute.
 Those duplicates are their own cleanup item, unrelated to F1's mechanism.
+
+### 1b · G7 fixed (2026-08-13)
+
+**What was wrong.** Draft-first ("AI can never overwrite published work", owner 2026-08-06) was
+enforced for sections and exercises but not for citations. On a published lesson, generation put the
+prose in a draft and wrote the citations straight to `lesson_citations`. Because the learner lesson
+response serializes `citations` through the ORM relationship, the **learner's Sources list** changed
+immediately — pointing at documentation that grounded text the learner could not read — and
+`/provenance` reported `RESEARCH GROUNDED` for content that was not live. It asserted something false
+about published content, which is the same class of defect as F2.
+
+**The fix.** Citations now travel with the content they describe:
+
+- `_ground_source_step` and `_append_citations_step` honour `lesson_is_published()`. On a published
+  lesson they propose onto the open draft (`_draft_citations` merges across steps, de-duplicated by
+  chunk) and **never clear or rewrite the live Sources list**. Unpublished lessons still write
+  through — both directions are asserted.
+- `LessonRevision` gains `citations` / `citation_count`. **Nullable on purpose:** `NULL` = "this
+  revision recorded no citations" (every pre-G7 row), so a restore leaves live citations alone;
+  `[]` = "explicitly none" and does clear them. A `NOT NULL DEFAULT '[]'` would have made restoring
+  any historical snapshot silently erase that lesson's sources.
+- `snapshot_lesson` captures live citations and `restore_revision` applies them, so restoring old
+  prose no longer leaves it under new sources. `publish_draft` gets this for free — it delegates to
+  `restore_revision`.
+- `/provenance` gains `draft_pending` / `draft_citation_count` / `draft_research_citation_count`.
+  Without them the fix reads as a regression ("I ran research and it still says standard") — which is
+  precisely the misreading that made writing citations live look correct.
+
+**Verified:** 8 new tests in `test_citations_draft_first.py` (both directions of the conditional,
+publish, carry-across-steps, and the NULL-vs-`[]` restore rule) · full suite **1100 passed** ·
+migration `d2f6a41c8b73` applied on the live stack, both columns nullable, re-run a clean no-op, and
+`create_all` confirmed **not** to have added them (an ALTER is the only path) · the draft-first guard
+test now asserts **per step** instead of counting occurrences — the old `== 2` count fired on this
+change, i.e. it could not tell "the branch was deleted" from "the branch spread".
+
+⚠️ **The 15 already-affected lessons are NOT retroactively cleaned.** They are in the buggy state
+right now: live research citations, non-research live prose, and an open draft holding the research
+text. Measured on one of them after the fix: `mode: research`, `research_citation_count: 6`,
+`draft_pending: true`, `draft_citation_count: 0` (the draft predates the column, so it is `NULL`).
+Two ways out, and it is a content decision, not a code one: **publish those drafts** (the prose
+catches up with the citations that already describe it), or **discard them** (and then the live
+citations should be cleared, since nothing they describe is live). Publishing a pre-G7 draft is safe
+either way — `citations = NULL` makes the citation step a no-op.
+
+### 1c · G8 fixed (2026-08-13)
+
+**Found by the local research smoke test, not by reading code.** Asking the single-lesson endpoint
+for research on a framework with no pack returned `202`; the run completed as `generated` with **0
+citations** — a plain standard lesson — while `use_research` stayed `true` on the row. The contract
+("refuse loudly, never downgrade silently") existed and was enforced on `generate-batch`; the
+single-lesson door had no check at all. One enforced door is not a contract.
+
+**The fix**, symmetric with the batch endpoint, plus two orderings that matter:
+
+- `generate_content` resolves `research_state_for_framework()` and raises
+  `ResearchUnavailableError` — **before the atomic `generating` claim**. Refusing after it would pin
+  the lesson at `generation_status = generating` with no run to clear it (a lesson was found stuck in
+  exactly that state during this investigation) and would land after `_persist_research_choice`,
+  recording a choice the run never honoured.
+- **Only an explicit `use_research=true` is refused.** An omitted flag means "keep the stored
+  preference" and fails open, because a pack since disabled or gone stale must not break a re-run —
+  research is an enhancement, never a dependency.
+- The code carries the resolver's reason (`RESEARCH_NO_PACK` / `RESEARCH_PACK_DISABLED` /
+  `RESEARCH_PACK_NOT_READY` / `RESEARCH_PLATFORM_DISABLED` / `RESEARCH_KILL_SWITCH`), never a flat
+  one: a client must branch, since `no_pack` points at building a pack while `kill_switch` cannot be
+  fixed from the console.
+
+**Verified:** 8 new tests (`test_research_generate_refusal.py`) — one per refusal reason with its
+exact code, plus ready-pack → 202, `use_research=false` → 202, omitted-flag → fails open, and a
+structural test asserting **both** handlers consult the resolver (the bug was a missing check on a
+second entry point, so the guard is per-door). Full suite **1109 passed**. Live after rebuild: the
+same request that previously returned 202 now returns **409 `RESEARCH_NO_PACK`** with an actionable
+message, and `use_research=false` still returns 202.
 
 **The one-line conclusion:** the governance model is sound and *is* enforced where it is
 implemented — but it is enforced over the **pool's** view of the world, and the DB currently holds
