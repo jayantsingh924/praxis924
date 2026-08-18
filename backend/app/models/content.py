@@ -388,6 +388,20 @@ class GenerationRun(Base):
     chunks_used = Column(Integer, nullable=False, default=0)        # grounding chunks retrieved
     error = Column(Text, nullable=True)
     result_summary = Column(Text, nullable=True)  # human-readable outcome for fill_gaps/revise runs
+    # Cooperative cancellation (harden-generation-review-publish-ux, design D3). Deliberately
+    # TWO plain booleans, not a new value on the `status` enum above: `status` is a native
+    # Postgres enum (`Column(Enum(...))`), and this codebase's own direction is enums→strings
+    # (see `review_status` just below) — reusing `status=failed` plus a distinguishing boolean
+    # follows that precedent instead of growing the enum with an `ALTER TYPE`.
+    # `cancel_requested`: set by the admin cancel endpoint; read by the workflow's own
+    # cooperative check between step boundaries — DBOS's own `cancel_workflow()` only preempts
+    # ASYNC `preemptible=True` steps, and every step in this workflow is a plain synchronous
+    # `@DBOS.step()`, so it cannot interrupt an in-flight step either way.
+    cancel_requested = Column(Boolean, nullable=False, default=False, server_default="false")
+    # `was_cancelled`: set by the workflow once it actually honors a cancel request. `status`
+    # still becomes `failed` (same re-runnable path as any other failure) — this is purely so
+    # the UI can say "Generation cancelled" instead of "Generation failed".
+    was_cancelled = Column(Boolean, nullable=False, default=False, server_default="false")
     # Independent lesson-quality review outcome for this run:
     # "pending" | "completed" | "failed" | "skipped". NULL on rows predating the
     # review feature (reads as "no review info"). Plain string, not an enum —

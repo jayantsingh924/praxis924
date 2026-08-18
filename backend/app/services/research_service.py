@@ -47,16 +47,33 @@ MIN_UNIT_CHARS = 120
 # ══════════════════════════════════════════════════════════════════════════════
 # Discover — task 4.5
 # ══════════════════════════════════════════════════════════════════════════════
-def build_queries(*, technology: str, path_name: str, version: str | None) -> list[str]:
+def build_queries(*, technology: str, path_name: str, version: str | None,
+                  path_type: str | None = None) -> list[str]:
     """Search queries for one Learning Path. Deliberately few: each costs money, and
-    discovery breadth is bounded by the URL pre-gate anyway."""
+    discovery breadth is bounded by the URL pre-gate anyway.
+
+    The "github official repository" query is skipped for a `core_language` path
+    (loops, functions, control structures, ...): there is no third-party project
+    to find an official repository FOR — the language's own docs already cover it,
+    via the other two queries. Found 2026-08-18: for `control-structures-and-
+    functions`, this exact query ("Python Control Structures and Functions github
+    official repository") matched `github.com/python-control/python-control` — a
+    real, legitimately-licensed, but semantically unrelated control-THEORY library
+    that happens to share the word "control". The pre-gate correctly admits it (the
+    repo IS real and permissively licensed); nothing downstream checks whether the
+    CONTENT is relevant to the lesson, so it silently became the pack's only
+    non-tutorial source. `path_type` is only partially populated today (NULL on
+    most existing paths) — NULL keeps the current behavior rather than guessing at
+    a path this signal was never recorded for."""
     subject = " ".join(p for p in (technology, path_name) if p).strip()
     versioned = f"{subject} {version}".strip() if version else subject
-    return [
+    queries = [
         f"{versioned} official documentation",
         f"{subject} official documentation tutorial",
-        f"{subject} github official repository",
     ]
+    if path_type != "core_language":
+        queries.append(f"{subject} github official repository")
+    return queries
 
 
 def discover(
@@ -66,6 +83,7 @@ def discover(
     path_name: str,
     version: str | None,
     limit_per_query: int = 8,
+    path_type: str | None = None,
 ) -> dict:
     """Search, then run the URL pre-gate on every hit.
 
@@ -79,7 +97,8 @@ def discover(
     pre_gate_rejected = 0
     reject_reasons: dict[str, int] = {}
 
-    for query in build_queries(technology=technology, path_name=path_name, version=version):
+    for query in build_queries(technology=technology, path_name=path_name, version=version,
+                               path_type=path_type):
         try:
             hits: list[SearchHit] = providers.search.search(query, limit=limit_per_query)
         except ProviderError as exc:

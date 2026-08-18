@@ -4,18 +4,18 @@
 from typing import Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, UploadFile, File, Form, BackgroundTasks, HTTPException, Query, status
-from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.exceptions import (
-    ResourceNotFoundError, ValidationError, ResearchUnavailableError,
+    ResourceNotFoundError, ValidationError, ResearchUnavailableError, LegacyPoolRouteError,
+    NoActiveGenerationError,
 )
 from app.api.deps import require_admin
 from app.models.user import User
 from app.models.content import (
     ContentStatus, GenerationStatus, DataSource, DataSourceStatus,
-    ContentItem, GenerationRun, LessonReviewRun, LessonCitation,
+    ContentItem, GenerationRun, GenerationRunStatus, LessonReviewRun, LessonCitation,
     CurriculumPlanRun,
     # Joined by the flat /content list to label each lesson with its path.
     Framework, Domain, Technology,)
@@ -49,9 +49,6 @@ from app.services.research_control import (
 from app.models.platform_setting import PlatformSetting, RESEARCH_ENABLED_KEY
 from app.schemas.research import (
     FrameworkResearchOut, ResearchPackOut, ResearchRunOut, ResearchTriggerRequest,
-)
-from app.services.pool_service import (
-    build_pool_zip, import_pool, scan_pool_dir, default_pool_dir, POOL_DIRNAME,
 )
 from app.schemas.content import (
     TechnologyCreate, TechnologyUpdate, TechnologyOut,
@@ -97,23 +94,26 @@ class TrashItemOut(BaseModel):
     deleted_at: datetime
     days_remaining: int
 
-# Upload guards: reading whole files into memory (and extracting zips) without a
-# cap lets one oversized upload OOM the container.
+# Upload guard: reading a whole file into memory without a cap lets one oversized
+# upload OOM the container. (The zip-specific uncompressed-size guard that used to live here
+# was part of the now-deprecated /pool/import zip handler — see LegacyPoolRouteError.)
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024          # 50 MB per uploaded file
-MAX_UNCOMPRESSED_BYTES = 500 * 1024 * 1024   # 500 MB total after zip extraction
 
 
-# ============================== Content Pool =============================
+# ==================== Content Pool (legacy — DEPRECATED, see F3) ====================
+# These four routes speak the OLD Markdown+quiz-YAML pool format (services/pool_service.py).
+# The real content_pool/ has been canonical JSON (schema v2) since ADR 0015: import/scan against
+# it used to silently no-op (a `total_new: 0` that reads as "nothing pending", not "wrong
+# format" — audit finding F3, docs/architecture/content-lifecycle-audit.md §2). They now refuse
+# loudly instead. Use GET /admin/sync/status + POST /admin/sync/pull (CCSS, below) instead.
+#
+# pool_service.py itself is NOT touched — export_pool.py / import_pool.py / validate_pool.py
+# (CLI scripts) and SEED_POOL_DIR (app/main.py startup seeding) call its functions directly and
+# keep working exactly as before; only this HTTP surface is retired.
 @router.get("/pool/export")
 def export_pool(db: Session = Depends(get_db), _: User = Depends(require_admin)):
-    """Export all published lessons as a DevPedia-compatible content pool (zip of
-    Markdown + quiz YAML). Unzip into the repo root to get/update content_pool/."""
-    data = build_pool_zip(db)
-    return Response(
-        content=data,
-        media_type="application/zip",
-        headers={"Content-Disposition": 'attachment; filename="content_pool.zip"'},
-    )
+    """DEPRECATED (F3) — always refuses. See module note above."""
+    raise LegacyPoolRouteError()
 
 
 @router.post("/pool/import", status_code=status.HTTP_201_CREATED)
@@ -122,40 +122,14 @@ async def import_pool_zip(
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ):
-    """Import a content-pool zip (as produced by Export pool / another instance).
-    Idempotent: existing lessons (by slug) are skipped. Returns import counts."""
-    import io as _io
-    import os as _os
-    import tempfile
-    import zipfile
-
-    raw = await file.read()
-    if not raw:
-        raise ValidationError("Uploaded file is empty")
-    if len(raw) > MAX_UPLOAD_BYTES:
-        raise ValidationError(f"Upload too large (max {MAX_UPLOAD_BYTES // (1024 * 1024)} MB)")
-    with tempfile.TemporaryDirectory() as tmp:
-        try:
-            with zipfile.ZipFile(_io.BytesIO(raw)) as z:
-                # Zip-bomb guard: check the declared uncompressed size before extracting.
-                total_uncompressed = sum(i.file_size for i in z.infolist())
-                if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
-                    raise ValidationError("Zip expands beyond the allowed size")
-                z.extractall(tmp)
-        except zipfile.BadZipFile:
-            raise ValidationError("Not a valid zip file")
-        root = _os.path.join(tmp, POOL_DIRNAME)
-        if not _os.path.isdir(root):
-            root = tmp
-        return import_pool(db, root)
+    """DEPRECATED (F3) — always refuses. See module note above."""
+    raise LegacyPoolRouteError()
 
 
 @router.get("/pool/scan")
 def scan_pool(db: Session = Depends(get_db), _: User = Depends(require_admin)):
-    """Inspect the on-disk content_pool folder (mounted into the backend) and report
-    which lessons are new vs already imported. Drives the admin "pending content"
-    notification — drop files into content_pool/ and they show up here."""
-    return scan_pool_dir(db)
+    """DEPRECATED (F3) — always refuses. See module note above."""
+    raise LegacyPoolRouteError()
 
 
 # ===== CCSS — Canonical Content Synchronization (ADR 0016), read-only Slice 1 =====
@@ -270,24 +244,56 @@ def admin_dashboard_summary(db: Session = Depends(get_db), _: User = Depends(req
         "failed": gen_status_counts.get(GenerationRunStatus.failed, 0),
         "completed": gen_status_counts.get(GenerationRunStatus.generated, 0),
         "total": sum(gen_status_counts.values()),
+        # ---- The two numbers above are LIFETIME RUN counts, not a queue depth. A failed
+        # RUN is not a failed LESSON: attempts 1-3 failing then attempt 4 succeeding leaves
+        # 3 failed rows behind a perfectly good lesson, so `failed` above is history, not a
+        # problem list. These two are the actionable reads:
+        #   active          — what is genuinely in flight right now
+        #   needs_attention — LESSONS still sitting at generation_status = failed, i.e. no
+        #                     later attempt rescued them. This is what an admin must act on.
+        "active": (
+            gen_status_counts.get(GenerationRunStatus.queued, 0)
+            + gen_status_counts.get(GenerationRunStatus.generating, 0)
+        ),
+        "needs_attention": (
+            db.query(func.count(ContentItem.id))
+            .filter(ContentItem.generation_status == GenerationStatus.failed)
+            .scalar() or 0
+        ),
     }
 
     # ---- Content quality snapshot ----
-    review_status_counts = dict(
-        db.query(LessonReviewRun.status, func.count(LessonReviewRun.id))
-        .group_by(LessonReviewRun.status)
-        .all()
-    )
-    # Also include lessons that have no review runs (skipped/never reviewed)
-    reviewed_lesson_ids = {r[0] for r in db.query(LessonReviewRun.lesson_id).distinct().all()}
+    # EVERY number here counts LESSONS, never review RUNS — the same distinction that
+    # `needs_attention` draws for generation. Mixing the two is what made these numbers
+    # irreconcilable: `reviewed`/`pending`/`failed` used to be run counts while
+    # `skipped_review` was a lesson count, so on real data 1 + 0 + 403 came to 404 against
+    # 435 lessons (86 open RUNS spread over 32 lessons). Lesson-scoped, the four buckets
+    # partition the catalogue exactly and always sum to `total_lessons`.
     total_lessons = db.query(func.count(ContentItem.id)).scalar() or 0
-    skipped_review = total_lessons - len(reviewed_lesson_ids)
+
+    def _lessons_with_run_status(*statuses: str) -> set:
+        return {
+            r[0] for r in db.query(LessonReviewRun.lesson_id)
+            .filter(LessonReviewRun.status.in_(statuses))
+            .distinct()
+            .all()
+        }
+
+    lessons_with_runs = {r[0] for r in db.query(LessonReviewRun.lesson_id).distinct().all()}
+    lessons_open = _lessons_with_run_status("open")
+    lessons_failed = _lessons_with_run_status("failed") - lessons_open
+    # Precedence, so a lesson lands in exactly one bucket: an open finding outranks a
+    # failed review run, which outranks an already-resolved one.
+    lessons_resolved = lessons_with_runs - lessons_open - lessons_failed
 
     content_quality = {
-        "reviewed": review_status_counts.get("acknowledged", 0) + review_status_counts.get("dismissed", 0),
-        "pending_review": review_status_counts.get("open", 0),
-        "failed_review": review_status_counts.get("failed", 0),
-        "skipped_review": max(0, skipped_review),
+        "reviewed": len(lessons_resolved),
+        "pending_review": len(lessons_open),
+        "failed_review": len(lessons_failed),
+        "skipped_review": max(0, total_lessons - len(lessons_with_runs)),
+        # The denominator, so the UI can state the scope instead of leaving the admin to
+        # work out why four numbers do not add up to the lesson count they just read.
+        "total_lessons": total_lessons,
         "orphaned_attempts": (
             db.query(func.count(ExerciseAttempt.id))
             .filter(ExerciseAttempt.exercise_id.is_(None))
@@ -316,6 +322,18 @@ def admin_dashboard_summary(db: Session = Depends(get_db), _: User = Depends(req
             .filter(ContentItem.generation_status == GenerationStatus.generating)
             .scalar() or 0
         ),
+        # AI drafts = generated but NOT yet published. This is the admin's actual work
+        # queue (the Generate -> Review -> Publish pipeline's middle), which the raw
+        # `draft` count above does not isolate: `draft` also holds lessons that have never
+        # been generated at all, i.e. nothing to review yet.
+        "ai_drafts": (
+            db.query(func.count(ContentItem.id))
+            .filter(
+                ContentItem.status == ContentStatus.draft,
+                ContentItem.generation_status == GenerationStatus.generated,
+            )
+            .scalar() or 0
+        ),
     }
 
     # ---- Recent generation runs (last 10 across all lessons) ----
@@ -334,6 +352,25 @@ def admin_dashboard_summary(db: Session = Depends(get_db), _: User = Depends(req
         .all()
     )
 
+    # ---- Lesson titles for the activity feed ----
+    # ONE bulk lookup for both feeds (<= 20 ids), not a per-row join: the feed used to
+    # render "Lesson 3f2a1b8c..." because the run tables only carry a lesson_id, and a
+    # truncated UUID is not something an admin can act on. Set as a plain attribute on the
+    # ORM object — `GenerationRunOut`/`LessonReviewRunOut` read it via from_attributes, and
+    # every other producer of those schemas simply leaves it None.
+    feed_lesson_ids = {r.lesson_id for r in recent_generation_runs} | {
+        r.lesson_id for r in recent_review_runs
+    }
+    titles = {}
+    if feed_lesson_ids:
+        titles = dict(
+            db.query(ContentItem.id, ContentItem.title)
+            .filter(ContentItem.id.in_(feed_lesson_ids))
+            .all()
+        )
+    for run in (*recent_generation_runs, *recent_review_runs):
+        run.lesson_title = titles.get(run.lesson_id)
+
     return {
         "generation_queue": generation_queue,
         "content_quality": content_quality,
@@ -345,9 +382,9 @@ def admin_dashboard_summary(db: Session = Depends(get_db), _: User = Depends(req
 
 @router.post("/pool/import-dir", status_code=status.HTTP_201_CREATED)
 def import_pool_dir(db: Session = Depends(get_db), _: User = Depends(require_admin)):
-    """Import the on-disk content_pool folder (the same one /pool/scan reports on).
-    Idempotent: lessons whose slug already exists are skipped. Returns import counts."""
-    return import_pool(db, default_pool_dir())
+    """DEPRECATED (F3) — always refuses. See the Content Pool (legacy) module note near
+    /pool/export above."""
+    raise LegacyPoolRouteError()
 
 
 @router.post("/pool/optimize-all")
@@ -1505,6 +1542,10 @@ def list_all_content(
         .offset(offset)
         .all()
     )
+    # Bulk-annotate research/draft flags for exactly this page of results — same helper
+    # `/admin/frameworks/{fw_id}/content` uses, so a search here never costs a
+    # per-lesson query either.
+    content_repository.annotate_research_and_draft(db, [c for c, _, _, _ in rows])
 
     # Counts for the filter tabs. Computed over the SEARCH results but ignoring the
     # status filters, so switching tabs never changes the numbers on the tabs.
@@ -1533,6 +1574,8 @@ def list_all_content(
                 "technology_name": tech_name,
                 "technology_slug": tech_slug,
                 "updated_at": c.updated_at,
+                "research_grounded": c.research_grounded,
+                "has_draft": c.has_draft,
             }
             for c, fw_name, tech_name, tech_slug in rows
         ],
@@ -1701,6 +1744,50 @@ def generate_content(
     enqueue_lesson_generation(db, item, sections_only=sections_only)
     db.refresh(item)
     return item
+
+
+@router.post("/content/{content_id}/generation/cancel", response_model=GenerationRunOut)
+def cancel_generation(
+    content_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Request cancellation of the lesson's in-progress generation run (design D3,
+    harden-generation-review-publish-ux).
+
+    This does NOT stop anything itself — it only sets `cancel_requested = true` on the
+    run row. The workflow's own cooperative check (between its existing step boundaries)
+    is what actually honors it, on its next check after the currently-running step
+    finishes. Deliberately NOT `DBOS.cancel_workflow()`: every step in this workflow is a
+    plain synchronous `@DBOS.step()`, and DBOS's own preemption only works for ASYNC
+    `preemptible=True` steps — calling it here would mark the DBOS system tables
+    cancelled while the workflow kept running every remaining step underneath, which is
+    exactly the "looks cancelled, isn't" risk this design avoids.
+
+    409 if there is no `queued`/`generating` run to cancel — never a silent no-op success
+    that would look identical to an actual cancellation to the caller.
+    """
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+
+    run = (
+        db.query(GenerationRun)
+        .filter(
+            GenerationRun.lesson_id == content_id,
+            GenerationRun.status.in_([GenerationRunStatus.queued, GenerationRunStatus.generating]),
+        )
+        .order_by(GenerationRun.queued_at.desc())
+        .first()
+    )
+    if not run:
+        raise NoActiveGenerationError()
+
+    run.cancel_requested = True
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    return run
 
 
 @router.get("/content/{content_id}/runs", response_model=list[GenerationRunOut])

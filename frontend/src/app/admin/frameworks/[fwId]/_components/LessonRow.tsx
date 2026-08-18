@@ -6,7 +6,7 @@
 
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { ChevronRight, Sparkles, RefreshCw, Send, Trash2, Loader2, BrainCircuit } from "lucide-react"
+import { ChevronRight, Sparkles, RefreshCw, Send, Trash2, Loader2, BrainCircuit, PenLine } from "lucide-react"
 import { ContentSummary } from "../../../../../services/admin-service"
 import { GenBadge, StatusBadge } from "../../../../../components/badges"
 import { regenerateLessonWarning } from "../../../_lib/regenerate-confirm"
@@ -101,6 +101,25 @@ export function LessonRow({
         </span>
         <GenBadge status={item.generation_status} />
         <StatusBadge status={item.status} />
+        {/* Same violet/amber color language as the lesson detail page's GroundingPanel /
+            DraftReadyBanner — an admin who has learned those colors there recognizes them
+            instantly here, scanning 100+ lessons without opening each one (D1). */}
+        {item.research_grounded && (
+          <span
+            title="This lesson's live content carries a research citation"
+            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded text-violet-300 bg-violet-500/15"
+          >
+            <BrainCircuit className="w-3 h-3" /> <span className="hidden sm:inline">Research grounded</span>
+          </span>
+        )}
+        {item.has_draft && (
+          <span
+            title="An unpublished AI draft is waiting for review"
+            className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-1 rounded text-amber-300 bg-amber-500/15"
+          >
+            <PenLine className="w-3 h-3" /> <span className="hidden sm:inline">Draft pending</span>
+          </span>
+        )}
 
         <div className="flex items-center gap-0.5 ml-1">
           <button

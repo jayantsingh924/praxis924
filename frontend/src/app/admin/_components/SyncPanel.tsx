@@ -77,6 +77,11 @@ export default function SyncPanel({ onPending }: { onPending?: (n: number) => vo
   const [caps, setCaps] = useState<SyncCapabilities | null>(null)
   const [history, setHistory] = useState<SyncRunRow[]>([])
   const [checkedAt, setCheckedAt] = useState<Date | null>(null)
+  // Which scope's "Canonicalize" is awaiting confirmation — an in-page confirm, NOT
+  // `window.confirm()`. Native dialogs are unreliable/silently blocked inside embedded
+  // webviews (e.g. an IDE's built-in browser), where a click on a button that calls
+  // `window.confirm()` can appear to do nothing at all.
+  const [confirmingScope, setConfirmingScope] = useState<string | null>(null)
 
   const load = async () => {
     setLoading(true)
@@ -135,6 +140,34 @@ export default function SyncPanel({ onPending }: { onPending?: (n: number) => vo
   const scopeSome = (scope: string) => selectableInScope(scope).some((k) => selected.has(k))
   const allSel = allSelectable.length > 0 && allSelectable.every((k) => selected.has(k))
   const someSel = allSelectable.some((k) => selected.has(k))
+
+  // First-time canonicalisation of a scope the pool has never heard of. Deliberately NOT part of
+  // the checkbox/`apply` flow above: `unmanaged` artifacts are `selectable: false` on purpose
+  // (Developer Contract — pushing a whole never-canonicalised domain must be a deliberate act,
+  // never a byproduct of "select all changed → sync"). Before this button existed, the ONLY way
+  // to canonicalise a scope was a raw API call — the checkbox looked clickable-but-broken instead
+  // of pointing at the real action, which is confusing by itself, independent of whether anyone
+  // actually needs the feature. This button IS that real action, gated behind an IN-PAGE confirm
+  // (never `window.confirm()` — native dialogs are unreliable inside embedded webviews, where a
+  // click that calls one can silently do nothing at all).
+  const runCanonicalize = async (scope: string) => {
+    const unmanagedKeys = (diffs[scope]?.artifacts ?? [])
+      .filter((a) => a.state === "unmanaged")
+      .map((a) => `${a.path}/${a.slug}`)
+    setConfirmingScope(null)
+    if (unmanagedKeys.length === 0) return
+    setApplying(true)
+    setApplyMsg(null)
+    try {
+      await adminService.syncPush(scope, unmanagedKeys)
+      setApplyMsg(`Canonicalized "${scope}" ✓`)
+      await load()
+    } catch (e) {
+      setApplyMsg(extractError(e, "Canonicalize failed — verification did not pass or push is disabled here."))
+    } finally {
+      setApplying(false)
+    }
+  }
 
   // Dispatch each selected item to pull or push based on the BACKEND's recommended_action.
   const apply = async () => {
@@ -325,19 +358,58 @@ export default function SyncPanel({ onPending }: { onPending?: (n: number) => vo
                     if (hideInSync && changed === 0) return null
                     const d = diffs[sc.scope]
                     const scopeKeys = selectableInScope(sc.scope)
+                    const unmanagedCount = (d?.artifacts ?? []).filter((a) => a.state === "unmanaged").length
                     return (
                       <div key={sc.scope}>
-                        <label className="flex items-center gap-2 mb-1.5 cursor-pointer select-none w-fit">
-                          <input
-                            type="checkbox"
-                            ref={(el) => { if (el) el.indeterminate = scopeSome(sc.scope) && !scopeAll(sc.scope) }}
-                            checked={scopeAll(sc.scope)}
-                            disabled={scopeKeys.length === 0}
-                            onChange={(e) => setKeys(scopeKeys, e.target.checked)}
-                          />
-                          <span className="text-xs font-mono text-on-surface-variant">{sc.scope}</span>
-                          <span className="text-[10px] text-on-surface-variant/50">({changed})</span>
-                        </label>
+                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                          <label className="flex items-center gap-2 cursor-pointer select-none w-fit">
+                            <input
+                              type="checkbox"
+                              ref={(el) => { if (el) el.indeterminate = scopeSome(sc.scope) && !scopeAll(sc.scope) }}
+                              checked={scopeAll(sc.scope)}
+                              disabled={scopeKeys.length === 0}
+                              onChange={(e) => setKeys(scopeKeys, e.target.checked)}
+                            />
+                            <span className="text-xs font-mono text-on-surface-variant">{sc.scope}</span>
+                            <span className="text-[10px] text-on-surface-variant/50">({changed})</span>
+                          </label>
+                          {/* The real action for `unmanaged` content — see runCanonicalize's
+                              comment. Only shown when there's something to canonicalise, so a
+                              fully-managed scope never shows a button that would no-op. Confirms
+                              IN-PAGE (two clicks), never via window.confirm(). */}
+                          {unmanagedCount > 0 && confirmingScope !== sc.scope && (
+                            <button
+                              onClick={() => setConfirmingScope(sc.scope)}
+                              disabled={applying}
+                              title="Push this scope's outside-pool lessons into the canonical pool for the first time"
+                              className="h-6 px-2 inline-flex items-center gap-1 rounded-md border border-violet-400/30 text-violet-300 text-[10px] font-semibold hover:bg-violet-400/10 transition-colors disabled:opacity-50"
+                            >
+                              Canonicalize ({unmanagedCount})
+                            </button>
+                          )}
+                          {unmanagedCount > 0 && confirmingScope === sc.scope && (
+                            <span className="inline-flex items-center gap-1.5 rounded-md border border-violet-400/40 bg-violet-400/10 px-2 py-0.5">
+                              <span className="text-[10px] text-violet-200">
+                                Push {unmanagedCount} lesson{unmanagedCount === 1 ? "" : "s"} into the
+                                pool for the first time?
+                              </span>
+                              <button
+                                onClick={() => runCanonicalize(sc.scope)}
+                                disabled={applying}
+                                className="h-5 px-2 rounded bg-violet-400/90 text-[#0f1714] text-[10px] font-bold hover:bg-violet-300 transition-colors disabled:opacity-50"
+                              >
+                                {applying ? "Working…" : "Yes, canonicalize"}
+                              </button>
+                              <button
+                                onClick={() => setConfirmingScope(null)}
+                                disabled={applying}
+                                className="h-5 px-1.5 rounded text-[10px] text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          )}
+                        </div>
                         {!d || d.artifacts.length === 0 ? (
                           <p className="text-xs text-emerald-300/70 pl-6">in sync</p>
                         ) : (

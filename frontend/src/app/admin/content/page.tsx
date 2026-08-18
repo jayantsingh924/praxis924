@@ -25,18 +25,31 @@ import { parseUtc } from "../../../utils/date"
 
 const PAGE_SIZE = 50
 
-/** Tabs mirror the dashboard's Generation Queue wording so the two agree. */
+/** Tab wording is LESSON state, not run state: "Completed" next to the dashboard's
+ *  "Completed 88 / 119 runs" made two different denominators look like one number, so
+ *  these say "AI Generated" / "AI Failed". */
 const TABS: { key: GenerationStatus | "all"; label: string; icon?: React.ReactNode }[] = [
   { key: "all", label: "All" },
   { key: "pending", label: "Queued", icon: <Clock className="w-3.5 h-3.5" /> },
   { key: "generating", label: "Generating", icon: <RotateCw className="w-3.5 h-3.5" /> },
-  { key: "generated", label: "Completed", icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
-  { key: "failed", label: "Failed", icon: <AlertCircle className="w-3.5 h-3.5" /> },
+  { key: "generated", label: "AI Generated", icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
+  { key: "failed", label: "AI Failed", icon: <AlertCircle className="w-3.5 h-3.5" /> },
 ]
 
 export default function AdminContentListPage() {
-  const [tab, setTab] = useState<GenerationStatus | "all">("all")
-  const [published, setPublished] = useState<ContentStatus | "all">("all")
+  // Deep-linkable: the dashboard's "N lessons need attention" links here with
+  // ?generation_status=failed. Read from window rather than useSearchParams — this is a
+  // client page, and useSearchParams would demand a Suspense boundary around it.
+  const [tab, setTab] = useState<GenerationStatus | "all">(() => {
+    if (typeof window === "undefined") return "all"
+    const v = new URLSearchParams(window.location.search).get("generation_status")
+    return TABS.some((t) => t.key === v) ? (v as GenerationStatus) : "all"
+  })
+  const [published, setPublished] = useState<ContentStatus | "all">(() => {
+    if (typeof window === "undefined") return "all"
+    const v = new URLSearchParams(window.location.search).get("status")
+    return v === "published" || v === "draft" ? (v as ContentStatus) : "all"
+  })
   const [q, setQ] = useState("")
   const [items, setItems] = useState<ContentListItem[]>([])
   const [total, setTotal] = useState(0)
@@ -172,11 +185,19 @@ export default function AdminContentListPage() {
                   {c.framework_name ? ` ▸ ${c.framework_name}` : ""}
                 </div>
               </div>
+              {/* TWO independent dimensions, so each badge names its own: "Queued · Draft"
+                  read as one status and left "queued for what?" unanswerable. Generation
+                  state and publication state can differ freely (generated + draft,
+                  failed + published, …). */}
               <GenBadge value={c.generation_status} />
               {c.status === "published" ? (
-                <span className="hidden sm:inline text-[10px] text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded shrink-0">Live</span>
+                <span title="Publication status" className="hidden sm:inline text-[10px] text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded shrink-0">
+                  <span className="opacity-60">Content</span> Live
+                </span>
               ) : (
-                <span className="hidden sm:inline text-[10px] text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded shrink-0">Draft</span>
+                <span title="Publication status" className="hidden sm:inline text-[10px] text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded shrink-0">
+                  <span className="opacity-60">Content</span> Draft
+                </span>
               )}
               <span className="hidden md:inline text-[11px] text-on-surface-variant/60 shrink-0">
                 {parseUtc(c.updated_at).toLocaleDateString()}
@@ -231,9 +252,14 @@ function GenBadge({ value }: { value: GenerationStatus }) {
     generated: "Generated",
     failed: "Failed",
   }
+  // NB the tabs above say "AI Generated"/"AI Failed" — these row badges already carry an
+  // "AI" prefix from the caller, so repeating it here would read "AI AI Generated".
   return (
-    <span className={`text-[10px] px-2 py-0.5 rounded shrink-0 ${map[value] ?? "text-on-surface-variant bg-[#0f1714]"}`}>
-      {label[value] ?? value}
+    <span
+      title="AI generation status"
+      className={`text-[10px] px-2 py-0.5 rounded shrink-0 ${map[value] ?? "text-on-surface-variant bg-[#0f1714]"}`}
+    >
+      <span className="opacity-60">AI</span> {label[value] ?? value}
     </span>
   )
 }

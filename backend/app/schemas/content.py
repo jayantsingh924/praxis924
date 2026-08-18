@@ -439,6 +439,12 @@ class ContentSummaryOut(BaseModel):
     order_index: int
     created_at: datetime
     updated_at: datetime
+    # Bulk-computed (never per-row) by `content_repository.annotate_research_and_draft` —
+    # see that function's docstring. Default False so any caller that forgets to annotate
+    # (e.g. a future direct `ContentSummaryOut.from_orm(item)`) fails safe/quiet rather than
+    # crashing on a missing attribute.
+    research_grounded: bool = False
+    has_draft: bool = False
 
     class Config:
         from_attributes = True
@@ -758,9 +764,18 @@ class GenerationRunOut(BaseModel):
     chunks_used: int
     error: Optional[str] = None
     result_summary: Optional[str] = None
+    # D3: `status` stays `failed` for a cancelled run (same re-runnable path as any other
+    # failure) — this is the ONLY signal that distinguishes "cancelled" from "actually failed"
+    # for the UI ("Generation cancelled" vs "Generation failed").
+    was_cancelled: bool = False
     queued_at: Optional[datetime] = None
     started_at: Optional[datetime] = None
     finished_at: Optional[datetime] = None
+    # Denormalised for the admin dashboard's activity feed ONLY. A run row carries a
+    # lesson_id, and rendering "Lesson 3f2a1b8c..." told an admin nothing they could act on.
+    # Populated by the caller (one bulk title lookup); every other producer leaves it None,
+    # which is why it is optional rather than a required join.
+    lesson_title: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -788,6 +803,8 @@ class LessonReviewRunOut(BaseModel):
     review_provider: Optional[str] = None
     validator_results: Any = None
     ai_review: Any = None
+    # Same dashboard-feed denormalisation as GenerationRunOut.lesson_title — see there.
+    lesson_title: Optional[str] = None
     review_duration_ms: Optional[int] = None
     status: str = "open"
     created_at: Optional[datetime] = None
@@ -805,7 +822,10 @@ class ReviewRunStatusUpdate(BaseModel):
 class AdminDashboardSummary(BaseModel):
     """One round-trip payload for the admin dashboard: generation queue health,
     content quality snapshot, and quick counts."""
-    generation_queue: dict  # {"pending": int, "generating": int, "failed": int, "total": int}
+    # {"pending","generating","failed","completed","total"} are LIFETIME RUN counts;
+    # {"active","needs_attention"} are the actionable reads (in-flight runs, and lessons
+    # still stuck at generation_status=failed). A failed run != a failed lesson.
+    generation_queue: dict
     content_quality: dict   # {"reviewed": int, "pending_review": int, "failed_review": int, "skipped_review": int, "orphaned_attempts": int}
     content_counts: dict    # {"technologies": int, "frameworks": int, "lessons": int, "published": int, "draft": int, "generating": int}
     recent_generation_runs: list[GenerationRunOut]  # last 10 across all lessons

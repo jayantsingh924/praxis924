@@ -31,6 +31,16 @@ function badgeFor(score: number | null | undefined): Badge {
   return { label: "Major Issues", cls: "text-red-300 bg-red-500/15" }
 }
 
+/** Collapses the five-tier badge into a traffic light — the decision an author actually
+ * needs before publishing ("is this safe to ship as-is, or do I need to look?"), not a
+ * precise score reading. Advisory only, same as the rest of this panel: never gates publish. */
+function verdictFor(score: number | null | undefined): { emoji: string; label: string } {
+  if (score == null) return { emoji: "⚪", label: "Not reviewed yet" }
+  if (score >= 7.5) return { emoji: "🟢", label: "Looks good to publish" }
+  if (score >= 6) return { emoji: "🟡", label: "Worth a look before publishing" }
+  return { emoji: "🔴", label: "Needs work before publishing" }
+}
+
 const STATUS_LABEL: Record<ReviewRunStatus, string> = {
   open: "Open", acknowledged: "Acknowledged", dismissed: "Dismissed",
 }
@@ -106,10 +116,13 @@ export function LessonHealth({
   const latest = reviewRuns[0] ?? null
   const prior = reviewRuns.slice(1)
   const badge = badgeFor(latest?.overall_score)
+  const verdict = verdictFor(latest?.overall_score)
   const suggestionCount = latest?.ai_review?.suggestions?.length ?? 0
   const healthPct = latest?.overall_score != null ? Math.round(latest.overall_score * 10) : null
 
-  const findings = useMemo<MergedFinding[]>(() => {
+  // D6: `allFindings` is the raw list as the review run produced it — unfiltered, used only to
+  // recompute `dismissed`-scoped derivations. `findings` (below) is what the UI actually shows.
+  const allFindings = useMemo<MergedFinding[]>(() => {
     if (!latest) return []
     const v = (latest.validator_results ?? []).map((f, i) => ({
       key: `v-${i}`, severity: f.severity, area: f.area, note: f.note,
@@ -122,6 +135,11 @@ export function LessonHealth({
     return [...v, ...a]
   }, [latest, lesson.sections])
 
+  // A fixed finding is dismissed the SAME way a suggestion already was (reusing `dismissed`,
+  // not a second state shape) — it disappears from both the drawer and the banner's count the
+  // moment its fix is accepted, without waiting for a brand-new review run. Optimistic only:
+  // the stored `overall_score`/badge below are untouched until an admin explicitly re-reviews.
+  const findings = allFindings.filter((f) => !dismissed.has(f.key))
   const suggestions = (latest?.ai_review?.suggestions ?? []).filter((_, i) => !dismissed.has(`s-${i}`))
 
   const resetFix = () => {
@@ -146,6 +164,10 @@ export function LessonHealth({
     setAccepting(true); setFixError(null)
     try {
       await onAcceptFix(f.target.id, preview.proposed)
+      // D6: the whole point — this finding must not survive its own accepted fix. Same
+      // mechanism a dismissed suggestion already uses, so the drawer AND the banner's count
+      // (both filtered through `dismissed`) update in the same render, with no new state shape.
+      setDismissed((prev) => new Set(prev).add(f.key))
       resetFix()
       setJustFixed(true)
     } catch (err) {
@@ -157,59 +179,57 @@ export function LessonHealth({
 
   return (
     <section id="quality" className="scroll-mt-24">
-      {/* ---- Banner ---- */}
-      <div className="rounded-xl bg-[#18221d] border border-[#3a4a40]/25 p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h2 className="text-lg font-bold text-on-surface inline-flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-primary" /> Lesson Health
-          </h2>
-          <div className="flex items-center gap-2">
-            {latest && (
-              <button
-                onClick={() => setDrawerOpen(true)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold px-3 h-8 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary transition-all"
-              >
-                {findings.length > 0 ? `View ${findings.length} finding${findings.length === 1 ? "" : "s"}` : "View details"}
-              </button>
-            )}
+      {/* ---- ONE line when there's nothing to see, a little more when there is — never a
+           fixed-height card that sits mostly empty (design point 3 + 9). No separate glance
+           card elsewhere repeats this; this IS the one place Health lives. ---- */}
+      <div className="flex items-start gap-2 flex-wrap py-1">
+        <div className="min-w-0">
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-on-surface">
+            <span className="text-base leading-none" aria-hidden>{verdict.emoji}</span>
+            Health · {latest ? `${badge.label}${healthPct != null ? ` · ${healthPct}%` : ""}` : "Not reviewed"}
+          </p>
+          {latest && (
+            <p className="text-[12px] text-on-surface-variant">
+              {findings.length} finding{findings.length === 1 ? "" : "s"}
+              {suggestionCount > 0 ? ` · ${suggestionCount} suggestion${suggestionCount === 1 ? "" : "s"}` : ""}
+              {justFixed && " · fix applied"}
+            </p>
+          )}
+        </div>
+        {/* Only ONE prominent button — Review findings when there's something to review,
+            Run review when there isn't yet. "Review again" is always available but never
+            competes with it: a small text link, not a second equal-weight button. */}
+        <div className="ml-auto flex flex-col items-end gap-1">
+          {latest ? (
+            <button
+              onClick={() => setDrawerOpen(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-bold h-8 px-3 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary transition-all"
+            >
+              Review findings{findings.length > 0 ? ` (${findings.length})` : ""}
+            </button>
+          ) : (
             <button
               onClick={onRunReview}
               disabled={busyReview}
-              className="inline-flex items-center gap-1.5 text-xs font-bold px-3 h-8 rounded-lg border border-[#3a4a40]/40 text-on-surface-variant hover:text-primary hover:border-primary/40 transition-all disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 text-xs font-bold h-8 px-3 rounded-lg border border-[#3a4a40]/40 text-on-surface-variant hover:text-primary hover:border-primary/40 transition-all disabled:opacity-60"
               title="Run an independent AI review now"
             >
               {busyReview ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
-              {busyReview ? "Reviewing…" : latest ? "Review again" : "Run review"}
+              {busyReview ? "Reviewing…" : "Run review"}
             </button>
-          </div>
+          )}
+          {latest && (
+            <button
+              onClick={onRunReview}
+              disabled={busyReview}
+              className="inline-flex items-center gap-1 text-[11px] text-on-surface-variant hover:text-primary transition-colors disabled:opacity-60"
+              title="Run an independent AI review now"
+            >
+              {busyReview ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
+              {busyReview ? "Reviewing…" : "Review again"}
+            </button>
+          )}
         </div>
-
-        {!latest ? (
-          <p className="mt-3 text-sm text-on-surface-variant">
-            No independent review yet. Single-lesson generation reviews automatically; bulk
-            <strong> generate-all</strong> skips it. Click <strong>Run review</strong> to review this lesson now.
-          </p>
-        ) : (
-          <div className="mt-3 flex items-center gap-3 flex-wrap">
-            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-sm font-bold ${badge.cls}`}>
-              {badge.label}
-            </span>
-            {healthPct != null && (
-              <span className="text-sm text-on-surface-variant">
-                Health <strong className="text-on-surface tabular-nums">{healthPct}%</strong>
-              </span>
-            )}
-            <span className="text-sm text-on-surface-variant">
-              {findings.length} finding{findings.length === 1 ? "" : "s"}
-              {suggestionCount > 0 ? ` · ${suggestionCount} suggestion${suggestionCount === 1 ? "" : "s"}` : ""}
-            </span>
-            {justFixed && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-primary">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Fix applied — run <strong>Review again</strong> to confirm.
-              </span>
-            )}
-          </div>
-        )}
       </div>
 
       {/* ---- Findings drawer ---- */}
@@ -364,7 +384,9 @@ export function LessonHealth({
               </div>
             )}
 
-            {/* Re-review nudge after a fix */}
+            {/* D6: an offer, not a gate — the fixed finding already left the list above.
+                Re-reviewing gets a genuinely fresh, VERIFIED score; it isn't required to make
+                the drawer look done, since it already does. */}
             {justFixed && (
               <button
                 onClick={onRunReview}
@@ -372,7 +394,7 @@ export function LessonHealth({
                 className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-bold px-3 h-9 rounded-lg border border-primary/40 text-primary hover:bg-primary/10 transition-all disabled:opacity-60"
               >
                 {busyReview ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCw className="w-4 h-4" />}
-                {busyReview ? "Reviewing…" : "Re-review to confirm the fix"}
+                {busyReview ? "Reviewing…" : "Review again for a verified score"}
               </button>
             )}
 

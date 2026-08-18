@@ -33,14 +33,22 @@ export function SectionCard({
   anchorId,
   onSave,
   onRevise,
+  defaultExpanded = false,
 }: {
   section: LessonSection
   anchorId: string
   onSave: (sectionId: string, content: string) => Promise<void>
   onRevise?: (sectionId: string, instruction: string) => Promise<void>
+  /** Open this card's body on first render — used for Main Explanation, the section an
+   *  author almost always reads first. The other three stay collapsed. */
+  defaultExpanded?: boolean
 }) {
   const label = SECTION_LABELS[section.section_type] || section.section_type
-  const [collapsed, setCollapsed] = useState(false)
+  // Collapsed by default (polish pass 3, points 4+5) — the parent "Sections" disclosure
+  // was already collapsed, but each individual card defaulting to EXPANDED meant opening it
+  // still showed all 4 full markdown bodies at once. A collapsed row now shows just the
+  // label + a status dot; content, revise, and edit all wait for an explicit expand.
+  const [collapsed, setCollapsed] = useState(!defaultExpanded)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(section.content || "")
   const [saving, setSaving] = useState(false)
@@ -117,7 +125,9 @@ export function SectionCard({
               <span className={`w-2.5 h-2.5 rounded-full ${scoreDotCls}`} />
             </button>
           )}
-          {!editing && onRevise && hasContent && (
+          {/* Revise/edit only once expanded — a collapsed row is just a label + status dot,
+              not a row of icon buttons for actions on content you can't even see yet. */}
+          {!collapsed && !editing && onRevise && hasContent && (
             <button
               onClick={() => { setReviseOpen((o) => !o); setCollapsed(false) }}
               className={`transition-colors ${reviseOpen ? "text-primary" : "text-on-surface-variant hover:text-primary"}`}
@@ -126,7 +136,7 @@ export function SectionCard({
               <Wand2 className="w-4 h-4" />
             </button>
           )}
-          {!editing && (
+          {!collapsed && !editing && (
             <button onClick={startEdit} className="text-on-surface-variant hover:text-primary transition-colors" title="Edit section">
               <Pencil className="w-4 h-4" />
             </button>

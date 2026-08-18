@@ -68,76 +68,56 @@ export function ResearchAction({
 
   if (verdict.state === "usable") {
     const version = verdict.pack?.pinned_version
+    // ONE coherent row (polish pass 3, points 3+6+7): text and button grouped in a single
+    // bordered container instead of floating apart with `ml-auto`, and the button itself is
+    // now a subtle bordered control (a small violet ICON is still the "this is research"
+    // identity marker) rather than a saturated violet fill competing with the green primary
+    // actions elsewhere on the page. The two REQUIRED phrases real e2e specs assert on
+    // (`already generated with research`, `research grounded`) are kept verbatim.
     return (
       <div
         data-testid="lesson-research-available"
         data-already-grounded={alreadyGrounded ? "true" : "false"}
-        className="rounded-lg bg-violet-500/[0.07] border border-violet-500/20 p-3"
+        className="flex items-center gap-3 flex-wrap rounded-lg border border-[#3a4a40]/25 bg-[#15201a] px-3 py-2"
       >
-        <div className="flex items-start gap-2.5">
-          {alreadyGrounded ? (
-            <CheckCircle2 className="w-4 h-4 text-violet-300 mt-0.5 shrink-0" />
-          ) : (
-            <BrainCircuit className="w-4 h-4 text-violet-300 mt-0.5 shrink-0" />
-          )}
-          <div className="flex-1 min-w-0">
+        {alreadyGrounded ? (
+          <CheckCircle2 className="w-4 h-4 text-violet-300/80 shrink-0" />
+        ) : (
+          <BrainCircuit className="w-4 h-4 text-violet-300/80 shrink-0" />
+        )}
+        <div className="min-w-0">
+          <p className="text-sm text-on-surface">
             {alreadyGrounded ? (
               <>
-                <p className="text-sm text-on-surface font-medium">Research grounded ✓</p>
-                <p className="mt-1 text-xs text-on-surface-variant">
-                  This lesson&apos;s current content was already generated with research
-                  {version ? (
-                    <>
-                      {" "}
-                      from the pack pinned to{" "}
-                      <span className="font-mono text-violet-200">{version}</span>
-                    </>
-                  ) : null}
-                  . Nothing further is needed — regenerate only to pick up a rebuilt pack or to
-                  retry the writing. A published lesson still produces a draft.
-                </p>
+                Research grounded ✓ — already generated with research
+                {version ? <> (<span className="font-mono text-violet-200">{version}</span>)</> : null}
               </>
             ) : (
               <>
-                <p className="text-sm text-on-surface">
-                  This Learning Path has a research pack
-                  {version ? (
-                    <>
-                      {" "}
-                      pinned to{" "}
-                      <span className="font-mono text-violet-200">{version}</span>
-                    </>
-                  ) : null}
-                  {verdict.stale ? " (stale — still used, down-ranked)" : ""}.
-                </p>
-                <p className="mt-1 text-xs text-on-surface-variant">
-                  Research &amp; Generate grounds the four sections and the exercises in that
-                  pack&apos;s evidence. Same workflow, same draft-first rules — only the grounding
-                  differs.
-                </p>
+                Research available{version ? <> · <span className="font-mono text-violet-200">{version}</span></> : null}
+                {verdict.stale ? " (stale)" : ""}
               </>
             )}
-            <button
-              data-testid="lesson-research-generate"
-              onClick={onResearchGenerate}
-              disabled={!!busy}
-              className={`mt-3 h-9 px-4 inline-flex items-center gap-2 text-sm font-bold rounded-lg transition-all disabled:opacity-60 ${
-                alreadyGrounded
-                  ? "bg-[#0f1714] text-violet-200 border border-violet-500/30 hover:bg-violet-500/15"
-                  : "bg-violet-500/20 text-violet-100 border border-violet-500/30 hover:bg-violet-500/30"
-              }`}
-            >
-              {running ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : alreadyGrounded ? (
-                <RefreshCw className="w-4 h-4" />
-              ) : (
-                <BrainCircuit className="w-4 h-4" />
-              )}
-              {alreadyGrounded ? "Regenerate with Research" : "Research & Generate"}
-            </button>
-          </div>
+          </p>
+          <p className="text-[11px] text-on-surface-variant">
+            {alreadyGrounded ? "Regenerating uses the same research pack" : "Uses this Learning Path's research pack"}
+          </p>
         </div>
+        <button
+          data-testid="lesson-research-generate"
+          onClick={onResearchGenerate}
+          disabled={!!busy}
+          className="ml-auto h-8 px-3 inline-flex items-center gap-1.5 text-xs font-bold rounded-lg border border-[#3a4a40]/40 text-on-surface-variant hover:text-violet-200 hover:border-violet-500/40 transition-all disabled:opacity-60"
+        >
+          {running ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : alreadyGrounded ? (
+            <RefreshCw className="w-3.5 h-3.5" />
+          ) : (
+            <BrainCircuit className="w-3.5 h-3.5" />
+          )}
+          {alreadyGrounded ? "Regenerate with Research" : "Research & Generate"}
+        </button>
       </div>
     )
   }
@@ -146,45 +126,34 @@ export function ResearchAction({
   // call-to-action — offering one would be a button that cannot work.
   const killSwitch = verdict.state === "disabled-globally"
 
+  // Compact one-liner: "Research: Standard" already says everything most lessons need
+  // (design pass 2, point 5) — the reason it's unavailable is one short inline phrase, not
+  // its own paragraph, and the fix-it link (when there is one) sits right next to it.
   return (
     <div
       data-testid="lesson-research-unavailable"
       data-research-state={verdict.state}
-      className="rounded-lg bg-[#18221d] border border-[#3a4a40]/20 p-3"
+      className="flex items-center gap-2.5 flex-wrap rounded-lg border border-[#3a4a40]/25 bg-[#15201a] px-3 py-2"
     >
-      <div className="flex items-start gap-2.5">
-        {killSwitch ? (
-          <ShieldAlert className="w-4 h-4 text-amber-300 mt-0.5 shrink-0" />
-        ) : (
-          <BrainCircuit className="w-4 h-4 text-on-surface-variant mt-0.5 shrink-0" />
-        )}
-        <div className="flex-1 min-w-0">
-          <p className="text-sm text-on-surface">Research grounding is not available yet</p>
-          <p data-testid="lesson-research-reason" className="mt-1 text-xs text-on-surface-variant">
-            {unavailableReason(verdict)}
-          </p>
-          {killSwitch ? (
-            <p className="mt-2 text-xs text-amber-200">
-              An operator has turned research off platform-wide. This cannot be changed from the
-              admin console.
-            </p>
-          ) : (
-            packHref && (
-              <Link
-                data-testid="lesson-research-setup-link"
-                href={packHref}
-                className="mt-3 h-9 px-4 inline-flex items-center gap-2 bg-[#0f1714] text-on-surface border border-[#3a4a40]/40 text-sm font-bold rounded-lg hover:border-primary/40 transition-all"
-              >
-                {verdict.state === "no-pack" ? "Set up AI sources" : "Open AI sources"}
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            )
-          )}
-          <p className="mt-2 text-[11px] text-on-surface-variant/70">
-            Standard generation stays available above.
-          </p>
-        </div>
-      </div>
+      {killSwitch ? (
+        <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0" />
+      ) : (
+        <BrainCircuit className="w-4 h-4 text-on-surface-variant shrink-0" />
+      )}
+      <span className="text-sm text-on-surface-variant">
+        Research: Standard —{" "}
+        <span data-testid="lesson-research-reason">{unavailableReason(verdict)}</span>
+      </span>
+      {!killSwitch && packHref && (
+        <Link
+          data-testid="lesson-research-setup-link"
+          href={packHref}
+          className="ml-auto h-8 px-3 inline-flex items-center gap-1.5 bg-[#0f1714] text-on-surface border border-[#3a4a40]/40 text-xs font-bold rounded-lg hover:border-primary/40 transition-all"
+        >
+          {verdict.state === "no-pack" ? "Set up AI sources" : "Open AI sources"}
+          <ArrowRight className="w-3.5 h-3.5" />
+        </Link>
+      )}
     </div>
   )
 }

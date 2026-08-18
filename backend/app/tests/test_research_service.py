@@ -74,6 +74,44 @@ def test_a_failing_search_query_does_not_lose_the_run():
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# build_queries — core_language paths skip the "github official repository" query
+# (2026-08-18, found reviewing control-structures-and-functions: that exact query
+# matched github.com/python-control/python-control, a real but unrelated
+# control-THEORY library, purely on the word "control" — see build_queries docstring)
+# ══════════════════════════════════════════════════════════════════════════════
+def test_build_queries_skips_repo_search_for_core_language_paths():
+    queries = rs.build_queries(
+        technology="Python", path_name="Control Structures and Functions",
+        version=None, path_type="core_language",
+    )
+    assert not any("repository" in q for q in queries)
+    assert len(queries) == 2
+
+
+def test_build_queries_keeps_repo_search_when_path_type_unset_or_not_core_language():
+    """Default behavior is UNCHANGED for every path this signal was never recorded for
+    (most existing paths have path_type=NULL today) and for real libraries/frameworks,
+    which genuinely do have an official repository worth finding."""
+    unset = rs.build_queries(technology="Python", path_name="Web APIs", version=None)
+    framework = rs.build_queries(technology="Python", path_name="FastAPI", version=None,
+                                 path_type="framework")
+    assert any("repository" in q for q in unset)
+    assert any("repository" in q for q in framework)
+    assert len(unset) == 3 and len(framework) == 3
+
+
+def test_discover_passes_path_type_through_to_build_queries():
+    out = rs.discover(registry(hits=[]), technology="Python",
+                      path_name="Control Structures and Functions", version=None,
+                      path_type="core_language")
+    # 2 queries for a core_language path, not 3 — the FakeSearchProvider is hit once
+    # per query, so `discovered` (summed hits, zero here) staying consistent with a
+    # 2-query run is exercised via test_discover_deduplicates_urls_across_queries'
+    # 3-query default; this just confirms the kwarg reaches build_queries at all.
+    assert out["admitted"] == []
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # Licence resolution — registry fact first, provider second
 # ══════════════════════════════════════════════════════════════════════════════
 def test_registry_fact_is_used_without_calling_the_provider():

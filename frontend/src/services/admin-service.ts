@@ -287,6 +287,11 @@ export interface ContentSummary {
   order_index: number
   created_at: string
   updated_at: string
+  // Bulk-computed backend-side (never a per-lesson query) — mirrors LessonProvenance's
+  // `mode`/`draft_pending` at list scale. `research_grounded` describes the LIVE lesson's own
+  // citations only, same rule as provenance's `mode`; `has_draft` is independent of it.
+  research_grounded?: boolean
+  has_draft?: boolean
 }
 
 export interface ContentItem extends ContentSummary {
@@ -353,6 +358,15 @@ export interface LessonGroundingPack {
 export interface LessonProvenance {
   lesson_id: string
   mode: "research" | "standard" | string
+  // G7: on a PUBLISHED lesson, generation proposes into an unpublished draft instead of
+  // writing citations live, so `mode` above legitimately stays "standard" (it describes the
+  // LIVE content only) while a research-grounded draft is waiting for a human to publish it.
+  // These three fields describe that PENDING PROPOSAL — never the live content, never an
+  // input to `mode` — and exist specifically so a completed research run doesn't read as
+  // "did nothing" just because nobody has reviewed and published the draft yet.
+  draft_pending: boolean
+  draft_citation_count: number
+  draft_research_citation_count: number
   /** The RESOLVED platform state — context only, never an input to `mode`. A lesson stays
    *  `mode: "research"` after an admin turns research off: provenance describes how content was
    *  made, not current configuration. */
@@ -505,6 +519,9 @@ export interface GenerationRun {
   chunks_used: number
   error?: string | null
   result_summary?: string | null
+  // D3: `status` stays "failed" for a cancelled run (same re-runnable path as any other
+  // failure) — this is the only signal that distinguishes "cancelled" from "actually failed".
+  was_cancelled?: boolean
   queued_at?: string | null
   started_at?: string | null
   finished_at?: string | null
@@ -708,19 +725,11 @@ export interface SyncRunRow {
 
 export const adminService = {
   // ---------------- Content pool ----------------
-  exportPool: (): Promise<Blob> =>
-    apiClient.get("/admin/pool/export", { responseType: "blob" }).then((r) => r.data),
-  importPool: (file: File): Promise<Record<string, number>> => {
-    const fd = new FormData()
-    fd.append("file", file)
-    return apiClient
-      .post("/admin/pool/import", fd, { headers: { "Content-Type": "multipart/form-data" } })
-      .then((r) => r.data)
-  },
-  scanPool: (): Promise<PoolScan> =>
-    apiClient.get("/admin/pool/scan").then((r) => r.data),
-  importPoolDir: (): Promise<Record<string, number>> =>
-    apiClient.post("/admin/pool/import-dir").then((r) => r.data),
+  // Legacy exportPool/importPool/scanPool/importPoolDir (Markdown+quiz-YAML /admin/pool/* routes)
+  // removed (F3, 2026-08-14): those routes now always refuse (410 LEGACY_POOL_ROUTE_DEPRECATED)
+  // since they silently no-op against this repo's canonical JSON content_pool/. Canonical Content
+  // Sync below (syncStatus/syncDiff/applyPull/applyPush) is the single supported path. See
+  // docs/plans/f3-legacy-pool-routes-investigation.md.
   // CCSS read-only (Slice 1 backend): directional status badge + per-scope diff.
   syncStatus: (): Promise<SyncStatus> =>
     apiClient.get("/admin/sync/status").then((r) => r.data),
@@ -956,6 +965,11 @@ export const adminService = {
         params: useResearch === undefined ? undefined : { use_research: useResearch },
       })
       .then((r) => r.data),
+  // D3: cooperative, NOT instant — sets a flag the workflow checks between its own step
+  // boundaries. The in-flight step still finishes; the UI must not claim the run has already
+  // stopped just because this call succeeded.
+  cancelGeneration: (id: string): Promise<GenerationRun> =>
+    apiClient.post(`/admin/content/${id}/generation/cancel`).then((r) => r.data),
 
   // ---------------- Research packs ----------------
   // Read the whole research state for a path in one round-trip. Answers the only question
@@ -1154,24 +1168,6 @@ export interface ReportedCommentOut {
   author: { id: string; full_name?: string | null; avatar_url?: string | null }
   report_count: number
   reasons: string[]
-}
-
-export interface PoolFrameworkScan {
-  technology: string
-  technology_name: string
-  framework: string
-  framework_name: string
-  total: number
-  new: number
-  imported: number
-  new_lessons: string[]
-}
-
-export interface PoolScan {
-  root: string
-  exists: boolean
-  frameworks: PoolFrameworkScan[]
-  total_new: number
 }
 
 export interface ExerciseInput {

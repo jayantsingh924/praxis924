@@ -126,6 +126,14 @@ def _start_run_step(run_id: str, framework_id: str, pinned_version: str | None) 
             "pack_id": str(pack.id),
             "technology": tech.name if tech else "",
             "path_name": fw.name,
+            # See `research_service.build_queries` — a core-language path (loops,
+            # functions, control structures, ...) has no "official repository" to
+            # find, and querying for one is what matched an unrelated third-party
+            # GitHub project on a term collision (2026-08-18, control-structures-
+            # and-functions -> python-control, a control-THEORY library). Only
+            # trusted when explicitly set; NULL (unpopulated on most paths today)
+            # keeps today's behavior rather than guessing.
+            "path_type": getattr(fw.path_type, "value", fw.path_type) if fw.path_type else None,
         }
     finally:
         db.close()
@@ -133,7 +141,7 @@ def _start_run_step(run_id: str, framework_id: str, pinned_version: str | None) 
 
 @DBOS.step(retries_allowed=True, max_attempts=3)
 def _discover_step(run_id: str, technology: str, path_name: str,
-                   pinned_version: str | None) -> dict:
+                   pinned_version: str | None, path_type: str | None = None) -> dict:
     """Search + URL pre-gate. Returns references and counts, never page content.
 
     `retries_allowed=True` is EXPLICIT because DBOS defaults it to False. Bare
@@ -143,6 +151,7 @@ def _discover_step(run_id: str, technology: str, path_name: str,
     providers = _provider_factory()
     result = rs.discover(
         providers, technology=technology, path_name=path_name, version=pinned_version,
+        path_type=path_type,
     )
     db = SessionLocal()
     try:
@@ -393,7 +402,8 @@ def research_pack_workflow(framework_id: str, run_id: str,
         ctx = _start_run_step(run_id, framework_id, pinned_version)
         pack_id = ctx["pack_id"]
 
-        found = _discover_step(run_id, ctx["technology"], ctx["path_name"], pinned_version)
+        found = _discover_step(run_id, ctx["technology"], ctx["path_name"], pinned_version,
+                               ctx.get("path_type"))
         refs = found["admitted"]
 
         totals = {

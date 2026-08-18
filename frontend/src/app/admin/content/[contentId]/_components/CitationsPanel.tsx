@@ -17,13 +17,23 @@ const METHOD_STYLES: Record<string, string> = {
   research: "text-violet-300 bg-violet-500/15",
 }
 
-export function CitationsPanel({ anchorId, citations }: { anchorId: string; citations: Citation[] }) {
+export function CitationsPanel(
+  { anchorId, citations, compact = false }:
+  { anchorId: string; citations: Citation[]; compact?: boolean },
+) {
   const [open, setOpen] = useState(false)
   if (citations.length === 0) return null
 
   return (
     <section id={anchorId} className="scroll-mt-32">
-      <button onClick={() => setOpen((o) => !o)} className="flex items-center gap-2 text-lg font-bold text-on-surface hover:text-primary transition-colors">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className={`flex items-center gap-2 font-bold hover:text-primary transition-colors ${
+          // Compact = rendered in the 300px sidebar, where a text-lg heading would outrank
+          // the main column's own section headings and wrap.
+          compact ? "text-sm text-on-surface-variant" : "text-lg text-on-surface"
+        }`}
+      >
         <ChevronDown className={`w-4 h-4 transition-transform ${open ? "" : "-rotate-90"}`} />
         <Quote className="w-4 h-4 text-primary" />
         Source citations ({citations.length})

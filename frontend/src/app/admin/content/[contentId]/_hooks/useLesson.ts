@@ -13,12 +13,34 @@ import {
   GenerationRun,
   LessonReviewRun,
   LessonProvenance,
+  LessonRevision,
   FrameworkResearch,
   ReviewRunStatus,
 } from "../../../../../services/admin-service"
 
 export type LessonBusy =
-  | null | "generate" | "research" | "fill" | "publish" | "delete" | "revise" | "review"
+  | null | "generate" | "research" | "fill" | "publish" | "delete" | "revise" | "review" | "cancel"
+
+/** D4: a one-time "generation just finished" notice. `kind: "draft"` = a published lesson
+ * whose new content landed in an unpublished draft (G7) — counts describe the DRAFT, and
+ * live content is untouched. `kind: "direct"` = an unpublished lesson whose content was
+ * applied straight to the lesson — counts describe the lesson itself, no draft involved. */
+export type CompletionNotice = {
+  kind: "draft" | "direct"
+  researchGrounded: boolean
+  sections: number
+  exercises: number
+  citations: number
+}
+
+/** Cheap content signature for phase detection (D7) — changes on either a count change (a
+ * section/exercise added or removed) or a content change (regenerated text), without needing
+ * exact equality or expensive diffing. Good enough to tell "still the old batch" from "this
+ * run's batch landed", never meant to be a real diff. `text` is pre-extracted by the caller
+ * (sections use `.content`, exercises use `.question` — different field, same idea). */
+function contentSignature(items: { id: string; text: string }[]): string {
+  return items.map((i) => `${i.id}:${i.text.length}`).join("|")
+}
 
 export function useLesson(contentId: string) {
   const [lesson, setLesson] = useState<LessonDetail | null>(null)
@@ -37,25 +59,50 @@ export function useLesson(contentId: string) {
   // surface exists to remove, and it hid a real 500 during verification. "Could not load" is
   // information; an absent panel is not.
   const [researchError, setResearchError] = useState(false)
+  // The pending draft's own metadata (id, created_at) — fetched alongside provenance so the
+  // "Research draft ready" banner can link straight to it ("View as learner") without
+  // duplicating Workspace's own revision-fetching logic for every other row. Non-fatal: on
+  // failure the banner just can't deep-link, same fallback pattern as provenance/research.
+  const [draftRevision, setDraftRevision] = useState<LessonRevision | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<LessonBusy>(null)
+  // D3: distinct from `busy === "cancel"` (which only covers the API call itself, a fast DB
+  // write). Cancellation is COOPERATIVE — the workflow only notices between step boundaries —
+  // so "Cancelling…" must keep showing across multiple polls until `generation_status` actually
+  // stops being `generating`, not just until the cancel request was accepted.
+  const [cancelRequested, setCancelRequested] = useState(false)
+  // D7: captured the moment `generating` starts — the signature of whatever sections/exercises
+  // existed BEFORE this run (0/0 for a fresh lesson, the OLD content for a regeneration). Phase
+  // is read by comparing the CURRENT signature against this baseline, not the current lesson's
+  // raw content — a regeneration already has non-empty sections the instant "generating" begins,
+  // which a naive "sections.length === 0" check would misread as "still preparing" throughout.
+  const generationBaselineRef = useRef<{ sections: string; exercises: string } | null>(null)
+  const [generationPhase, setGenerationPhase] = useState<string | null>(null)
+  // D4: the previous generation_status, so the completion notice fires exactly once on the
+  // OBSERVED transition into "generated" — never merely because the lesson happens to be
+  // `generated` on a later page load/reload.
+  const prevGenerationStatusRef = useRef<string | null>(null)
+  const [completionNotice, setCompletionNotice] = useState<CompletionNotice | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const [data, runHistory, reviewHistory, prov] = await Promise.all([
+      const [data, runHistory, reviewHistory, prov, revisions] = await Promise.all([
         adminService.getContentFull(contentId),
         adminService.listRuns(contentId).catch(() => [] as GenerationRun[]),
         adminService.listReviewRuns(contentId).catch(() => [] as LessonReviewRun[]),
         // Non-fatal: provenance is observability. If it fails the panel and badge hide
         // themselves rather than taking the whole lesson page down with them.
         adminService.getLessonProvenance(contentId).catch(() => null),
+        // Non-fatal, same reasoning: only used to deep-link the draft-ready banner.
+        adminService.listLessonRevisions(contentId).catch(() => [] as LessonRevision[]),
       ])
       setLesson(data)
       setRuns(runHistory)
       setReviewRuns(reviewHistory)
       setProvenance(prov)
+      setDraftRevision(revisions.find((r) => r.is_draft) ?? null)
       // Chained, not parallel: the framework id comes from the lesson. Non-fatal — without it
       // the research action hides itself rather than taking the page down.
       if (data?.framework_id) {
@@ -100,6 +147,70 @@ export function useLesson(contentId: string) {
     }
   }, [lesson?.generation_status, load])
 
+  // D7 phase label + D4 completion notice. A SEPARATE effect from the polling one above,
+  // deliberately: this one must re-run on every poll tick's fresh `lesson` (sections/exercises
+  // actually changing) to advance the phase label, whereas the polling effect only needs to
+  // react to `generation_status` itself changing — folding both into one effect would mean the
+  // phase label gets computed once when "generating" starts and never again for the rest of
+  // the run, since the string "generating" doesn't change between ticks.
+  useEffect(() => {
+    const status = lesson?.generation_status ?? null
+    const prevStatus = prevGenerationStatusRef.current
+
+    if (status === "generating" && lesson) {
+      if (prevStatus !== "generating") {
+        // Just started — baseline is whatever existed BEFORE this run (0/0 for a fresh
+        // lesson, the OLD content for a regeneration).
+        generationBaselineRef.current = {
+          sections: contentSignature(lesson.sections.map((s) => ({ id: s.id, text: s.content || "" }))),
+          exercises: contentSignature(lesson.exercises.map((e) => ({ id: e.id, text: e.question || "" }))),
+        }
+      }
+      const baseline = generationBaselineRef.current
+      const curSections = contentSignature(lesson.sections.map((s) => ({ id: s.id, text: s.content || "" })))
+      const curExercises = contentSignature(lesson.exercises.map((e) => ({ id: e.id, text: e.question || "" })))
+      setGenerationPhase(
+        !baseline || curSections === baseline.sections
+          ? "Preparing…"
+          : curExercises === baseline.exercises
+            ? "Writing exercises…"
+            : "Finishing up…",
+      )
+    } else {
+      setGenerationPhase(null)
+      generationBaselineRef.current = null
+      // Cancellation took effect (or the run finished on its own) — stop showing
+      // "Cancelling…" once there is nothing left to cancel.
+      setCancelRequested(false)
+
+      // D4: fire exactly once, on the OBSERVED transition into "generated" — never merely
+      // because the lesson happens to be `generated` on a later reload.
+      if (prevStatus === "generating" && status === "generated" && lesson) {
+        const isDraft = !!provenance?.draft_pending && !!draftRevision
+        setCompletionNotice(
+          isDraft
+            ? {
+                kind: "draft",
+                researchGrounded: (provenance?.draft_research_citation_count ?? 0) > 0,
+                sections: draftRevision?.section_count ?? 0,
+                exercises: draftRevision?.exercise_count ?? 0,
+                citations: provenance?.draft_citation_count ?? 0,
+              }
+            : {
+                kind: "direct",
+                researchGrounded: provenance?.mode === "research",
+                sections: lesson.sections.length,
+                exercises: lesson.exercises.length,
+                citations: provenance?.citation_total ?? 0,
+              },
+        )
+      }
+    }
+
+    prevGenerationStatusRef.current = status
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson, provenance, draftRevision])
+
   /**
    * `useResearch` is passed through as a TRI-STATE and must stay one: `undefined` keeps the
    * lesson's stored preference, `true` asks for research, `false` asks for standard. Collapsing
@@ -117,6 +228,28 @@ export function useLesson(contentId: string) {
       await load()
     } catch (err) {
       setError(extractError(err, "Could not start generation"))
+    } finally {
+      setBusy(null)
+    }
+  }, [contentId, load])
+
+  /**
+   * D3: cooperative, not instant. This call only sets a flag the running workflow checks
+   * between its own step boundaries — the in-flight step still finishes first, so the UI
+   * must show "Cancelling…" rather than claiming the run has already stopped. The existing
+   * 3s poll (already running while `generating`) picks up the eventual `failed` +
+   * `was_cancelled` state; nothing here forces an immediate transition.
+   */
+  const cancelGeneration = useCallback(async () => {
+    setBusy("cancel")
+    setError(null)
+    setCancelRequested(true)
+    try {
+      await adminService.cancelGeneration(contentId)
+      await load()
+    } catch (err) {
+      setError(extractError(err, "Could not cancel — the run may already have finished"))
+      setCancelRequested(false)
     } finally {
       setBusy(null)
     }
@@ -331,14 +464,20 @@ export function useLesson(contentId: string) {
     runs,
     reviewRuns,
     provenance,
+    draftRevision,
     research,
     researchError,
     loading,
     error,
     busy,
+    cancelRequested,
+    generationPhase,
+    completionNotice,
+    dismissCompletionNotice: () => setCompletionNotice(null),
     setError,
     reload: load,
     generate,
+    cancelGeneration,
     fillGaps,
     publish,
     remove,
