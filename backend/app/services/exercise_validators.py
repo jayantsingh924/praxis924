@@ -228,7 +228,8 @@ def _looks_like_code(text: str) -> bool:
 # answer "is there code here at all", not "is this a complete statement".
 _CODE_HINT = re.compile(
     r"\b(?:def|for|while|if|elif|else|class|return|yield|import|print|break|"
-    r"continue|lambda|with|try|except|finally|nonlocal|global)\b|[=!<>]=|->|:="
+    r"continue|lambda|with|try|except|finally|nonlocal|global|"
+    r"console\.log|const|let|var|function|catch|throw)\b|[=!<>]=|->|:="
 )
 
 
@@ -263,10 +264,10 @@ def references_uncontained_code(item: dict) -> bool:
     question = str(item.get("question", "") or "")
     if not _CODE_REFERENCE_PHRASE.search(question):
         return False
-    if "```" in question or _contains_code(question):
+    if "`" in question or "```" in question or _contains_code(question):
         return False
     options = item.get("options")
-    if isinstance(options, list) and any(_contains_code(o) for o in options):
+    if isinstance(options, list) and any("`" in str(o) or _contains_code(o) for o in options):
         return False
     return True
 

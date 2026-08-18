@@ -2239,7 +2239,7 @@
         "slot_key": "mcq.std.03",
         "exercise_type": "mcq",
         "order_index": 3,
-        "question": "Which of the following code snippets correctly implements conditional rendering for the empty state after a successful data fetch in a React component?",
+        "question": "Which of the following options correctly implements conditional rendering for the empty state after a successful data fetch in a React component?",
         "options": [
           "return <div>No profiles found.</div>;",
           "return <div>Loading...</div>;",

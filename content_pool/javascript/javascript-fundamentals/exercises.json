@@ -993,7 +993,7 @@
         "slot_key": "mcq.std.06",
         "exercise_type": "mcq",
         "order_index": 6,
-        "question": "What will be the output of the following code?",
+        "question": "What will be the output of the following code?\n\n```javascript\nconst fruits = ['apple', 'banana', 'cherry'];\nfruits.push('date');\nconsole.log(fruits);\n```",
         "options": [
           "['apple', 'banana', 'cherry', 'date']",
           "['apple', 'banana', 'cherry']",
@@ -1007,15 +1007,15 @@
         "slot_key": "mcq.std.07",
         "exercise_type": "mcq",
         "order_index": 7,
-        "question": "What will be the output of the following code after executing it?",
+        "question": "Given the code below, what will be the value of `fruits.length` after `fruits.push('date')` is executed?\n\n```javascript\nconst fruits = ['apple', 'banana', 'cherry'];\nfruits.push('date');\n```",
         "options": [
-          "['apple', 'banana', 'cherry']",
-          "['apple', 'banana', 'cherry', 'date']",
-          "['date', 'apple', 'banana', 'cherry']",
-          "undefined"
+          "3",
+          "4",
+          "5",
+          "2"
         ],
-        "answer": "['apple', 'banana', 'cherry', 'date']",
-        "solution": "The code pushes 'date' into the 'fruits' array, adding it to the end. Therefore, when the entire array is logged, it outputs ['apple', 'banana', 'cherry', 'date']."
+        "answer": "4",
+        "solution": "The `fruits` array initially contains 3 elements. Calling `fruits.push('date')` adds a 4th element to the end of the array, so `fruits.length` becomes 4."
       },
       {
         "slot_key": "mcq.std.08",

@@ -1266,15 +1266,15 @@
         "slot_key": "mcq.std.01",
         "exercise_type": "mcq",
         "order_index": 1,
-        "question": "What will be the output of the following code if the variable 'score' is set to 85?",
+        "question": "What will be the output of the following code if the variable 'score' is set to 85?\n\n```python\nif score >= 90:\n    print('You did exceptionally well.')\nelif score >= 75:\n    print('You passed the exam.')\nelse:\n    print('You failed the exam.')\n```",
         "options": [
           "You failed the exam.",
           "You passed the exam.",
           "You did exceptionally well.",
           "You need to retake the exam."
         ],
-        "answer": "You did exceptionally well.",
-        "solution": "In the code, if score >= 90, it prints 'You did exceptionally well.' If score >= 75 (but less than 90), it prints 'You passed the exam.' Since 85 is greater than 75 but less than 90, the second condition is met, and thus it prints 'You did exceptionally well.'"
+        "answer": "You passed the exam.",
+        "solution": "In the code, if score >= 90, it prints 'You did exceptionally well.' If score >= 75 (but less than 90), it prints 'You passed the exam.' Since 85 is greater than 75 but less than 90, the second condition is met, and thus it prints 'You passed the exam.'"
       },
       {
         "slot_key": "mcq.std.02",
@@ -1347,7 +1347,7 @@
         "slot_key": "mcq.std.07",
         "exercise_type": "mcq",
         "order_index": 7,
-        "question": "In the following code snippet, what will be printed if the variable 'height' is set to 150?",
+        "question": "In the following code snippet, what will be printed if the variable 'height' is set to 150?\n\n```python\nif height < 140:\n    print('You are short.')\nelif height <= 180:\n    print('You are average height.')\nelse:\n    print('You are tall.')\n```",
         "options": [
           "You are short.",
           "You are average height.",
@@ -1446,7 +1446,7 @@
         "slot_key": "mcq.std.04",
         "exercise_type": "mcq",
         "order_index": 4,
-        "question": "What will be the output of the following code?",
+        "question": "What will be the output of the following code?\n\n```python\nfor i in range(5):\n    print(i)\n```",
         "options": [
           "1\n2\n3\n4\n5",
           "0\n1\n2\n3\n4\n5",
@@ -1702,7 +1702,7 @@
         "slot_key": "mcq.std.02",
         "exercise_type": "mcq",
         "order_index": 2,
-        "question": "What will be the output of the following code?",
+        "question": "What will be the output of the following code?\n\n```python\nfor i in range(5):\n    if i == 10:\n        break\nelse:\n    print('Loop completed without interruption.')\n```",
         "options": [
           "Loop completed without interruption.",
           "0",
@@ -1758,7 +1758,7 @@
         "slot_key": "mcq.std.06",
         "exercise_type": "mcq",
         "order_index": 6,
-        "question": "What will happen if the following code is executed?",
+        "question": "What will happen if the following code is executed?\n\n```python\nfor i in range(5):\n    if i == 2:\n        break\n    print(i)\n```",
         "options": [
           "It will print numbers 0, 1, 2, 3, 4.",
           "It will print numbers 0, 1, 2, skipping 3.",
@@ -1766,7 +1766,7 @@
           "It will print numbers 0, 1, and then stop."
         ],
         "answer": "It will print numbers 0, 1, and then stop.",
-        "solution": "The loop will break when i equals 3, so only numbers 0 and 1 will be printed."
+        "solution": "The loop will break when i equals 2, so only numbers 0 and 1 will be printed."
       },
       {
         "slot_key": "mcq.std.07",
@@ -2368,7 +2368,7 @@
         "slot_key": "mcq.std.09",
         "exercise_type": "mcq",
         "order_index": 9,
-        "question": "Given the following code snippet, what will be the output when 'outer_function' is called?",
+        "question": "Given the following code snippet, what will be the output when 'outer_function' is called?\n\n```python\ndef outer_function():\n    nonlocal_var = \"I'm nonlocal\"\n    def inner_function():\n        nonlocal nonlocal_var\n        nonlocal_var = \"I've been modified\"\n    inner_function()\n    print(nonlocal_var)\n```",
         "options": [
           "I'm global",
           "I've been modified",
@@ -3492,7 +3492,7 @@
         "slot_key": "mcq.std.08",
         "exercise_type": "mcq",
         "order_index": 8,
-        "question": "In the following code snippet, which line correctly demonstrates calling a method from the parent class within the subclass 'ChildClass'?",
+        "question": "In the following code snippet, which line correctly demonstrates calling a method from the parent class within the subclass 'ChildClass'?\n\n```python\nclass ParentClass:\n    def parent_method(self):\n        return 'Hello from Parent'\n\nclass ChildClass(ParentClass):\n    def child_method(self):\n        return super().parent_method()\n```",
         "options": [
           "self.parent_method()",
           "super().parent_method()",
@@ -3506,7 +3506,7 @@
         "slot_key": "mcq.std.09",
         "exercise_type": "mcq",
         "order_index": 9,
-        "question": "In the following code snippet, which line correctly demonstrates the relationship between the ParentClass and ChildClass?",
+        "question": "In the following code snippet, which option correctly describes the relationship between ParentClass and ChildClass?\n\n```python\nclass ParentClass:\n    pass\n\nclass ChildClass(ParentClass):\n    pass\n```",
         "options": [
           "ChildClass is a subclass of ParentClass.",
           "ParentClass is a subclass of ChildClass.",
@@ -4090,7 +4090,7 @@
         "slot_key": "mcq.std.00",
         "exercise_type": "mcq",
         "order_index": 0,
-        "question": "In the provided example, which line of code demonstrates the principle of composition?",
+        "question": "In the following code snippet, which line demonstrates the principle of composition?\n\n```python\nclass Engine:\n    def start(self):\n        return 'Engine started'\n\nclass Car:\n    def __init__(self):\n        self.engine = Engine()\n```",
         "options": [
           "class Car:",
           "self.engine = Engine()",
@@ -4104,7 +4104,7 @@
         "slot_key": "mcq.std.01",
         "exercise_type": "mcq",
         "order_index": 1,
-        "question": "In the provided example, which phrase best describes the relationship between the `Car` class and the `Engine` class?",
+        "question": "In the following code snippet, which phrase best describes the relationship between the `Car` class and the `Engine` class?\n\n```python\nclass Engine:\n    def start(self):\n        return 'Engine started'\n\nclass Car:\n    def __init__(self):\n        self.engine = Engine()\n```",
         "options": [
           "The `Car` class inherits from the `Engine` class.",
           "The `Car` class uses composition with the `Engine` class.",
@@ -4132,7 +4132,7 @@
         "slot_key": "mcq.std.03",
         "exercise_type": "mcq",
         "order_index": 3,
-        "question": "In the provided code example, which command is used to create an instance of the Engine class within the Car class?",
+        "question": "In the following code snippet, which command is used to create an instance of the Engine class within the Car class?\n\n```python\nclass Engine:\n    def start(self):\n        return 'Engine started'\n\nclass Car:\n    def __init__(self):\n        self.engine = Engine()\n```",
         "options": [
           "self.engine = Engine()",
           "self.engine = new Engine()",
@@ -5684,7 +5684,7 @@
         "slot_key": "mcq.std.02",
         "exercise_type": "mcq",
         "order_index": 2,
-        "question": "In the following code snippet, which statement accurately describes the role of the 'finally' clause?",
+        "question": "In the following code snippet, which statement accurately describes the role of the 'finally' clause?\n\n```python\ntry:\n    result = 10 / 2\nexcept ZeroDivisionError:\n    print('Cannot divide by zero')\nfinally:\n    print('Execution completed')\n```",
         "options": [
           "It executes only if an exception is raised.",
           "It is used to handle exceptions.",
@@ -5698,7 +5698,7 @@
         "slot_key": "mcq.std.03",
         "exercise_type": "mcq",
         "order_index": 3,
-        "question": "In the following code structure, which statement accurately describes the order of execution involving 'else' and 'finally' clauses when no exceptions are raised?",
+        "question": "In the following code structure, which statement accurately describes the order of execution involving 'else' and 'finally' clauses when no exceptions are raised?\n\n```python\ntry:\n    result = 10 / 2\nexcept ZeroDivisionError:\n    print('Cannot divide by zero')\nelse:\n    print('Success')\nfinally:\n    print('Cleanup')\n```",
         "options": [
           "The 'else' block executes, followed by the 'finally' block.",
           "The 'finally' block executes before the 'else' block.",
