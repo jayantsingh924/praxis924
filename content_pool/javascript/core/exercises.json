@@ -1,0 +1,447 @@
+{
+  "javascript-fundamentals": {
+    "introduction-to-javascript": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which of the following is the correct way to declare a variable that cannot be reassigned in JavaScript?",
+        "options": [
+          "var name = 'Alice';",
+          "let name = 'Alice';",
+          "const name = 'Alice';",
+          "variable name = 'Alice';"
+        ],
+        "answer": "const name = 'Alice';",
+        "solution": "In JavaScript, 'const' is used to declare a variable that cannot be reassigned after its initial assignment. Therefore, 'const name = 'Alice';' is the correct syntax for declaring a constant variable."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which of the following correctly describes a key feature of JavaScript related to user interactions?",
+        "options": [
+          "JavaScript only runs on the server-side.",
+          "JavaScript executes code based on user actions.",
+          "JavaScript cannot be used for animations.",
+          "JavaScript is only used for creating static web pages."
+        ],
+        "answer": "JavaScript executes code based on user actions.",
+        "solution": "JavaScript is designed to be event-driven, meaning it can respond to user actions like clicks and keyboard inputs, making it a powerful tool for creating interactive web applications."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which of the following correctly represents a function declaration in JavaScript?",
+        "options": [
+          "function greet(name) {}",
+          "greet(name) = function {}",
+          "declare function greet(name) {}",
+          "function = greet(name) {}"
+        ],
+        "answer": "function greet(name) {}",
+        "solution": "The correct syntax for a function declaration in JavaScript is 'function functionName(parameters) { ... }'. The other options do not follow the correct syntax for declaring a function."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "Which of the following is NOT a data type in JavaScript?",
+        "options": [
+          "String",
+          "Number",
+          "Character",
+          "Boolean"
+        ],
+        "answer": "Character",
+        "solution": "JavaScript does not have a specific 'Character' data type. Instead, it uses strings to represent text data, which can consist of one or more characters."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "Which of the following is the correct way to create a boolean variable in JavaScript?",
+        "options": [
+          "let isActive = 'true';",
+          "const isActive = true;",
+          "var isActive = 1;",
+          "let isActive = 'yes';"
+        ],
+        "answer": "const isActive = true;",
+        "solution": "In JavaScript, a boolean variable can be declared using 'let', 'const', or 'var', and it should be assigned either 'true' or 'false'. The correct option is 'const isActive = true;', which correctly declares a boolean variable."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which of the following correctly describes the execution environment of JavaScript?",
+        "options": [
+          "It runs on the server only.",
+          "It runs in the user's browser.",
+          "It requires a special compiler to execute.",
+          "It only runs in Node.js."
+        ],
+        "answer": "It runs in the user's browser.",
+        "solution": "JavaScript is primarily executed in the user's browser, which allows for client-side interactivity and reduces server load."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which of the following correctly demonstrates how to use a for loop to iterate through numbers 0 to 4 in JavaScript?",
+        "options": [
+          "for (let i = 1; i <= 5; i++) { console.log(i); }",
+          "for (let i = 0; i < 5; i++) { console.log(i); }",
+          "for (let i = 0; i <= 4; i++) { console.log(i); }",
+          "for (let i = 1; i < 5; i++) { console.log(i); }"
+        ],
+        "answer": "for (let i = 0; i < 5; i++) { console.log(i); }",
+        "solution": "The correct syntax for a for loop in JavaScript that iterates from 0 to 4 is 'for (let i = 0; i < 5; i++) { console.log(i); }'. This loop initializes i to 0 and continues until i is less than 5, incrementing i by 1 each time."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which of the following is a correct example of a number data type in JavaScript?",
+        "options": [
+          "\"Hello\"",
+          "true",
+          "42",
+          "{ key: \"value\" }"
+        ],
+        "answer": "42",
+        "solution": "In JavaScript, the number data type represents numeric values. The option '42' is a correct example of a number, while '\"Hello\"' is a string, 'true' is a boolean, and '{ key: \"value\" }' is an object."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "Which of the following is the correct syntax to use a comparison operator to check if two values are equal in JavaScript?",
+        "options": [
+          "if (x = y)",
+          "if (x == y)",
+          "if (x === y)",
+          "Both B and C"
+        ],
+        "answer": "Both B and C",
+        "solution": "In JavaScript, both '==' and '===' are used as comparison operators to check if two values are equal. '==' checks for equality with type coercion, while '===' checks for equality without type coercion."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which of the following correctly describes a key feature of JavaScript related to its execution environment?",
+        "options": [
+          "JavaScript code runs on the server side only.",
+          "JavaScript code is executed in the user's browser.",
+          "JavaScript requires a compilation step before execution.",
+          "JavaScript can only be used for front-end development."
+        ],
+        "answer": "JavaScript code is executed in the user's browser.",
+        "solution": "JavaScript is primarily designed to run in the user's browser, which allows for client-side execution. This feature enhances performance by reducing server load and enables dynamic interaction on websites."
+      }
+    ],
+    "arrays-and-objects": [],
+    "introduction-to-es6-features": [],
+    "functions-and-scope": [],
+    "variables-and-data-types": [],
+    "introduction-to-frameworks-react-or-vue": [],
+    "modules-in-javascript": [],
+    "introduction-to-the-document-object-model-dom": [],
+    "javascript-design-patterns": [],
+    "working-with-apis-and-ajax": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which type of API is specifically designed to be accessed over HTTP/HTTPS for web services?",
+        "options": [
+          "Library API",
+          "Operating System API",
+          "Web API",
+          "Database API"
+        ],
+        "answer": "Web API",
+        "solution": "Web APIs are designed to be accessed over HTTP/HTTPS, making them suitable for web services. They allow different software entities to communicate over the internet."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which method is used to send an HTTP request in AJAX?",
+        "options": [
+          "sendRequest()",
+          "XMLHttpRequest()",
+          "fetch()",
+          "getRequest()"
+        ],
+        "answer": "fetch()",
+        "solution": "The Fetch API is used to send HTTP requests in AJAX, providing a simpler and more modern syntax compared to XMLHttpRequest."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which method is used to check if the response from a Fetch API call was successful?",
+        "options": [
+          "response.isSuccessful()",
+          "response.ok",
+          "response.status()",
+          "response.success()"
+        ],
+        "answer": "response.ok",
+        "solution": "The 'response.ok' property is a boolean that indicates whether the response was successful (status in the range 200-299)."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "Which of the following is a common use case for AJAX in web development?",
+        "options": [
+          "Loading a new web page entirely",
+          "Updating parts of a web page without reloading",
+          "Displaying static content only",
+          "Sending emails directly from the client"
+        ],
+        "answer": "Updating parts of a web page without reloading",
+        "solution": "AJAX is specifically used for asynchronous communication, allowing parts of a web page to be updated dynamically without requiring a full page reload. This enhances user experience by providing faster interactions."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "Which type of API allows applications to interact with the operating system?",
+        "options": [
+          "Web APIs",
+          "Library APIs",
+          "Operating System APIs",
+          "Database APIs"
+        ],
+        "answer": "Operating System APIs",
+        "solution": "Operating System APIs are specifically designed to allow applications to interact with the underlying operating system, providing functionalities such as file manipulation, process management, and system calls."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which sequence correctly describes the steps of how AJAX works?",
+        "options": [
+          "Client Initiates Request → Send HTTP Request → Update UI → Receive Response → Server Processes Request",
+          "Send HTTP Request → Client Initiates Request → Server Processes Request → Update UI → Receive Response",
+          "Client Initiates Request → Send HTTP Request → Server Processes Request → Receive Response → Update UI",
+          "Receive Response → Update UI → Client Initiates Request → Send HTTP Request → Server Processes Request"
+        ],
+        "answer": "Client Initiates Request → Send HTTP Request → Server Processes Request → Receive Response → Update UI",
+        "solution": "The correct sequence of AJAX steps starts with the client initiating a request, followed by sending the HTTP request, the server processing that request, receiving the response, and finally updating the UI with the new data."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which method is used to parse the response data from a Fetch API call?",
+        "options": [
+          ".parse()",
+          ".json()",
+          ".text()",
+          ".response()"
+        ],
+        "answer": ".json()",
+        "solution": "The .json() method is used to parse the response data from a Fetch API call into a JavaScript object. This is a common step after checking if the response is successful."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which of the following scenarios best illustrates a common use case for AJAX in web development?",
+        "options": [
+          "A user submits a form and the entire page reloads to display the results.",
+          "A web application updates a user's chat messages in real-time without requiring a page refresh.",
+          "A website displays static content that does not change after the initial page load.",
+          "A user navigates through a multi-page form that submits all data at once after completion."
+        ],
+        "answer": "A web application updates a user's chat messages in real-time without requiring a page refresh.",
+        "solution": "This option demonstrates AJAX's capability to update parts of a web page asynchronously, allowing real-time data updates without a full page reload, which is one of the common use cases for AJAX."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "Which type of API provides a set of rules for libraries to offer specific functionalities to developers?",
+        "options": [
+          "Web API",
+          "Library API",
+          "Operating System API",
+          "Remote API"
+        ],
+        "answer": "Library API",
+        "solution": "A Library API is specifically designed to allow developers to access functionalities provided by libraries, enabling easier integration of those functionalities into applications."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which component of AJAX is primarily responsible for sending HTTP requests and receiving responses?",
+        "options": [
+          "Fetch API",
+          "JSON",
+          "XMLHttpRequest",
+          "AJAX Call"
+        ],
+        "answer": "XMLHttpRequest",
+        "solution": "The XMLHttpRequest object is the core component of AJAX that is used to send HTTP requests and receive responses asynchronously."
+      }
+    ],
+    "testing-and-debugging-javascript-applications": [],
+    "promises-and-fetch-api": [],
+    "event-handling-in-javascript": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Which method is preferred for attaching an event handler to an element in JavaScript?",
+        "options": [
+          "onclick",
+          "addEventListener",
+          "setEvent",
+          "attachEvent"
+        ],
+        "answer": "addEventListener",
+        "solution": "The 'addEventListener' method is preferred because it allows for adding multiple event handlers to the same element and provides more flexibility in event management."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "Which of the following is a type of mouse event in JavaScript?",
+        "options": [
+          "keypress",
+          "click",
+          "submit",
+          "focus"
+        ],
+        "answer": "click",
+        "solution": "A 'click' is a type of mouse event in JavaScript, which is triggered when a user clicks on an element."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which method would you use to remove an event handler from an element in JavaScript?",
+        "options": [
+          "detachEvent",
+          "removeEvent",
+          "removeEventListener",
+          "deleteEventListener"
+        ],
+        "answer": "removeEventListener",
+        "solution": "To remove an event handler, you need to use the 'removeEventListener' method, which requires the same parameters as 'addEventListener'."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "Which of the following is the correct syntax to attach a click event handler using addEventListener?",
+        "options": [
+          "element.addEventListener('click', function() { /* code */ });",
+          "element.addEventListener('click', function { /* code */ });",
+          "element.addEventListener('click' function() { /* code */ });",
+          "element.addEventListener('click', /* code */);"
+        ],
+        "answer": "element.addEventListener('click', function() { /* code */ });",
+        "solution": "The correct syntax requires the event type as a string followed by a function that executes when the event occurs, all enclosed in parentheses."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "Which of the following parameters is NOT required when using the addEventListener method?",
+        "options": [
+          "event",
+          "function",
+          "useCapture",
+          "element"
+        ],
+        "answer": "useCapture",
+        "solution": "The addEventListener method requires the event type and the function to execute when the event occurs. The useCapture parameter is optional."
+      },
+      {
+        "slot_key": "mcq.std.05",
+        "exercise_type": "mcq",
+        "order_index": 5,
+        "question": "Which of the following is a type of keyboard event in JavaScript?",
+        "options": [
+          "click",
+          "keypress",
+          "mouseover",
+          "load"
+        ],
+        "answer": "keypress",
+        "solution": "The 'keypress' event is specifically a type of keyboard event in JavaScript that is triggered when a key is pressed down."
+      },
+      {
+        "slot_key": "mcq.std.06",
+        "exercise_type": "mcq",
+        "order_index": 6,
+        "question": "Which of the following is the correct way to remove an event handler that was added using `addEventListener`?",
+        "options": [
+          "button.removeEventListener('click', alert('Button clicked!'))",
+          "button.removeEventListener('click', function() { alert('Button clicked!'); })",
+          "button.removeEventListener('click', function alert() { alert('Button clicked!'); })",
+          "button.removeEventListener('click', 'alert('Button clicked!')')"
+        ],
+        "answer": "button.removeEventListener('click', function() { alert('Button clicked!'); })",
+        "solution": "To remove an event handler, you must use the same reference to the function that was used when adding the event listener. In this case, the correct syntax involves using a named function or a function reference that matches the one used in `addEventListener`."
+      },
+      {
+        "slot_key": "mcq.std.07",
+        "exercise_type": "mcq",
+        "order_index": 7,
+        "question": "Which of the following is the correct way to specify an event type when using the addEventListener method?",
+        "options": [
+          "'click'",
+          "'onClick'",
+          "'event:click'",
+          "'eventType='click'"
+        ],
+        "answer": "'click'",
+        "solution": "The event type must be specified as a string without any prefix, so the correct way to specify it is simply 'click'."
+      },
+      {
+        "slot_key": "mcq.std.08",
+        "exercise_type": "mcq",
+        "order_index": 8,
+        "question": "Which of the following correctly describes the purpose of an event handler in JavaScript?",
+        "options": [
+          "To define the style of an element when it's clicked",
+          "To execute code in response to user interactions with web page elements",
+          "To create a new HTML element on the page",
+          "To load external scripts into the HTML document"
+        ],
+        "answer": "To execute code in response to user interactions with web page elements",
+        "solution": "An event handler is specifically designed to run a piece of code when a certain event occurs, such as a user clicking a button or pressing a key."
+      },
+      {
+        "slot_key": "mcq.std.09",
+        "exercise_type": "mcq",
+        "order_index": 9,
+        "question": "Which of the following is a type of form event in JavaScript?",
+        "options": [
+          "mouseover",
+          "keyup",
+          "submit",
+          "dblclick"
+        ],
+        "answer": "submit",
+        "solution": "A form event in JavaScript includes actions such as 'submit', which is triggered when a form is submitted."
+      }
+    ],
+    "operators-and-expressions": [],
+    "advanced-functions-closures-and-higher-order-functions": [],
+    "javascript-performance-optimization": [],
+    "control-structures-loops": [],
+    "control-structures-conditionals": [],
+    "asynchronous-javascript-callbacks": [],
+    "error-handling-and-debugging": []
+  }
+}

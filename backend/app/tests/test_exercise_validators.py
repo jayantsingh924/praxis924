@@ -11,9 +11,11 @@
 
 from app.services.exercise_validators import (
     find_duplicate_questions,
+    is_anchored_exercise_item,
     is_clean_exercise_item,
     questions_are_duplicates,
     validate_exercise_item,
+    validate_question_anchoring,
 )
 
 MCQ = "mcq"
@@ -360,3 +362,508 @@ def test_mcq_answer_must_be_an_option():
     assert any("not one of its options" in n for n in notes)
     ok = {"question": "Pick one", "options": ["a", "b", "c", "d"], "answer": " A "}
     assert not any("not one of its options" in f["note"] for f in validate_exercise_item("mcq", ok))
+
+
+# ---- P0 2.4: MCQ anchoring gate — the information-content rule, not a shape blacklist ----
+#
+# The rule was evaded on its first real run because the model rephrased "is used to" as "must
+# be inherited to" — a template blacklist is a treadmill. These tests prove the actual
+# mechanism (does the question turn on a token the evidence supplies beyond the lesson's own
+# title/topic vocabulary?) rejects a rephrased recall question that a shape-only check would
+# miss, while accepting a genuinely evidence-anchored one. Both fixtures below deliberately
+# avoid every phrase in `_RECALL_TEMPLATES` — the template check firing is not the point being
+# tested here.
+
+TOPIC = "FastAPI Request Bodies with Pydantic BaseModel"
+
+EVIDENCE = (
+    "```python\n"
+    "class Item(BaseModel):\n"
+    "    name: str\n"
+    "\n"
+    "@app.put(\"/items/{item_id}\", response_model=Item)\n"
+    "def update_item(item_id: int, item: Item):\n"
+    "    return item\n"
+    "```\n"
+    "The `response_model=Item` keyword argument on `@app.put` tells FastAPI which schema to "
+    "use for validating and serializing the response body."
+)
+
+
+def test_rephrased_recall_question_is_still_rejected_for_lacking_an_anchor():
+    """Every specific token in this question/answer pair (FastAPI, Pydantic, BaseModel) is
+    already in TOPIC's own vocabulary, so it is answerable from the lesson title alone — pure
+    recall wearing a shape the template blacklist would never catch ("must be inherited to",
+    not "is used to"). It does NOT matter that "BaseModel" also happens to appear in EVIDENCE —
+    the gate excludes anything already supplied by the topic before checking for an anchor."""
+    item = {
+        "question": "Which class must be inherited to define a request body in FastAPI with Pydantic?",
+        "answer": "BaseModel",
+    }
+    # Confirm this fixture genuinely evades the shape blacklist — otherwise the test would be
+    # proving the wrong mechanism caught it.
+    from app.services.exercise_validators import _RECALL_TEMPLATES
+    assert not any(t.search(item["question"]) for t in _RECALL_TEMPLATES), \
+        "fixture must evade the template blacklist to test the anchoring rule, not the templates"
+
+    findings = validate_question_anchoring(item, EVIDENCE, topic=TOPIC)
+    assert any(f["validator"] == "exercise_evidence_anchor" for f in findings)
+    assert not is_anchored_exercise_item(item, EVIDENCE, topic=TOPIC)
+
+
+def test_genuinely_evidence_anchored_question_is_accepted():
+    """`response_model` and `@app.put` are specific tokens the evidence supplies that are NOT
+    already in TOPIC — a learner needs the evidence, not just the lesson title, to answer this."""
+    item = {
+        "question": "What does the `response_model` keyword argument do on the `@app.put` route "
+                     "shown in the example?",
+        "answer": "Tells FastAPI which schema to use for validating and serializing the response.",
+    }
+    findings = validate_question_anchoring(item, EVIDENCE, topic=TOPIC)
+    assert findings == []
+    assert is_anchored_exercise_item(item, EVIDENCE, topic=TOPIC)
+
+
+def test_anchoring_gate_does_not_apply_to_seed_grounded_slots():
+    """Empty evidence (a seed-grounded slot, not research-grounded): the EVIDENCE-TOKEN half
+    of the gate must fail OPEN — it only applies when there is evidence to anchor to at all.
+    This fixture evades the recall-shape templates too (see the constant assertion in
+    `test_rephrased_recall_question_is_still_rejected_for_lacking_an_anchor`), so `[]` here is
+    specifically proof that the evidence-anchor check does not fire without evidence — NOT
+    proof the recall-shape check is skipped (that's covered by the tests below, Round 8)."""
+    item = {"question": "Which class must be inherited to define a request body?", "answer": "BaseModel"}
+    assert validate_question_anchoring(item, "", topic=TOPIC) == []
+
+
+# --------------------------------------------------------------------------
+# Round 8 (2026-08-16): recall-shape must fire REGARDLESS of evidence — real bug found
+# rescanning Basic Input and Output, whose seed-grounded generation had NO recall-shape
+# gate applied at all (the whole function used to return [] on empty evidence, before even
+# reaching the template check).
+# --------------------------------------------------------------------------
+
+def test_recall_shape_question_is_rejected_even_with_no_evidence():
+    """VERBATIM regression: Basic Input and Output's generation produced 'Which function is
+    used in Python to read user input as demonstrated in the lesson?' with NO research pack
+    (evidence="") — before this fix, `validate_question_anchoring` returned [] immediately on
+    empty evidence and never even reached the recall-template check."""
+    item = {
+        "question": "Which function is used in Python to read user input as demonstrated in the lesson?",
+        "answer": "input()",
+    }
+    findings = validate_question_anchoring(item, "", topic="Basic Input and Output")
+    assert any(f["validator"] == "exercise_recall_shape" for f in findings)
+    assert not is_anchored_exercise_item(item, "", topic="Basic Input and Output")
+
+
+def test_recall_shape_question_variant_is_also_rejected_with_no_evidence():
+    item = {
+        "question": "Which function is used to inspect the type of a variable at runtime in "
+                     "Python as demonstrated in the lesson?",
+        "answer": "type()",
+    }
+    findings = validate_question_anchoring(item, "", topic="Type Conversion and Inspection")
+    assert any(f["validator"] == "exercise_recall_shape" for f in findings)
+
+
+def test_a_genuinely_lesson_grounded_question_with_no_evidence_is_still_accepted():
+    """The fix must not turn into a blanket rejection of all seed-grounded questions — a
+    question that turns on a concrete value/behavior (not a bare 'which function does X') must
+    still pass with no evidence at all, exactly as before."""
+    item = {
+        "question": "What does `input()` return before any conversion is applied?",
+        "answer": "A string",
+    }
+    findings = validate_question_anchoring(item, "", topic="Basic Input and Output")
+    assert findings == []
+    assert is_anchored_exercise_item(item, "", topic="Basic Input and Output")
+
+
+def test_evidence_token_anchor_check_still_requires_evidence_alongside_recall_shape():
+    """Both checks are independent: a question that is BOTH recall-shaped AND (if evidence
+    were present) unanchored must report the recall-shape finding without evidence, and gain
+    the evidence-anchor finding too once evidence is supplied."""
+    item = {"question": "Which class is used to define a request body?", "answer": "BaseModel"}
+    no_evidence = validate_question_anchoring(item, "", topic=TOPIC)
+    assert any(f["validator"] == "exercise_recall_shape" for f in no_evidence)
+    assert not any(f["validator"] == "exercise_evidence_anchor" for f in no_evidence)
+
+
+# --------------------------------------------------------------------------
+# Phase A — code-grounded anchoring (2026-08-18): `lesson_code_evidence` is a SECOND,
+# ADDITIVE anchor pool for angles whose evidence is intrinsically the lesson's own worked
+# example (predict_output/trace_execution/spot_the_bug), found regenerating Loop Control /
+# Variable Scope — their research pack's prose about `break`/`continue` shares no identifier
+# with a question tracing the lesson's OWN example, even once the pack was topically correct.
+# --------------------------------------------------------------------------
+
+LOOP_CONTROL_CODE = (
+    "```python\n"
+    "numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\n"
+    "even_numbers = []\n"
+    "for num in numbers:\n"
+    "    if num % 2 == 0:\n"
+    "        even_numbers.append(num)\n"
+    "        continue\n"
+    "    if num == 9:\n"
+    "        break\n"
+    "else:\n"
+    "    print(\"All numbers processed.\")\n"
+    "print(\"Even numbers:\", even_numbers)\n"
+    "```\n"
+)
+
+
+def test_predict_output_question_anchors_to_lesson_code_with_no_research_evidence():
+    """The exact case that motivated this fix: no research evidence at all (evidence=""),
+    but the question traces the lesson's own worked example — `even_numbers` is a specific
+    token (underscored identifier) that genuinely appears in the code, not generic
+    vocabulary like a bare 'break' or 'continue'."""
+    item = {
+        "question": "What will `even_numbers` hold after this loop runs?",
+        "answer": "[2, 4, 6, 8]",
+    }
+    findings = validate_question_anchoring(item, "", topic="Loop Control",
+                                           lesson_code_evidence=LOOP_CONTROL_CODE)
+    assert findings == []
+    assert is_anchored_exercise_item(item, "", topic="Loop Control",
+                                     lesson_code_evidence=LOOP_CONTROL_CODE)
+
+
+def test_trace_execution_question_anchors_to_lesson_code_alongside_research_evidence():
+    """Both pools present (a research-grounded lesson): anchoring to EITHER is sufficient.
+    Here the question only matches the lesson's own code, not EVIDENCE (FastAPI fixture) —
+    proof the two pools are genuinely OR'd, not silently requiring both."""
+    item = {
+        "question": "In this loop, what does `even_numbers` contain when the loop exits?",
+        "answer": "[2, 4, 6, 8]",
+    }
+    findings = validate_question_anchoring(item, EVIDENCE, topic="Loop Control",
+                                           lesson_code_evidence=LOOP_CONTROL_CODE)
+    assert findings == []
+
+
+def test_bare_keywords_in_code_do_not_themselves_count_as_anchors():
+    """The critical non-regression: `break`/`continue` appear in LOOP_CONTROL_CODE as
+    plain Python keywords, with no surrounding punctuation — `_anchor_tokens` requires a
+    SPECIFIC shape (dotted/underscored identifier, decorator, CamelCase, command), which a
+    bare keyword never has. A purely conceptual question with no specific identifier of
+    its own must still fail to anchor even against code that DOES contain one
+    (`even_numbers`) — the presence of code is not a blanket pass; the question itself
+    must reference something specific from it."""
+    item = {"question": "What does the continue statement do in a loop?",
+            "answer": "Skips to the next iteration"}
+    findings = validate_question_anchoring(item, "", topic="Loop Control",
+                                           lesson_code_evidence=LOOP_CONTROL_CODE)
+    assert any(f["validator"] == "exercise_evidence_anchor" for f in findings)
+    assert not is_anchored_exercise_item(item, "", topic="Loop Control",
+                                         lesson_code_evidence=LOOP_CONTROL_CODE)
+
+
+def test_no_evidence_and_no_lesson_code_fails_open_same_as_before():
+    """Neither pool present at all (a seed-grounded slot on a non-code-grounded angle,
+    where the caller never passes lesson_code_evidence) — nothing to anchor to, so the
+    evidence-token half must stay silent exactly as it did before this fix
+    (see test_anchoring_gate_does_not_apply_to_seed_grounded_slots)."""
+    item = {"question": "What does the continue statement do in a loop?",
+            "answer": "Skips to the next iteration"}
+    assert validate_question_anchoring(item, "", topic="Loop Control") == []
+
+
+def test_unrelated_lesson_code_does_not_anchor_a_question_about_something_else():
+    """The code pool is not a blanket pass — a question about a DIFFERENT concept than
+    what the code shows must still fail to anchor, same as unrelated research evidence
+    would. `nonlocal`/`inner_function` never appear in LOOP_CONTROL_CODE."""
+    item = {
+        "question": "What keyword lets `inner_function` modify a variable from `outer_function`?",
+        "answer": "nonlocal",
+    }
+    findings = validate_question_anchoring(item, "", topic="Loop Control",
+                                           lesson_code_evidence=LOOP_CONTROL_CODE)
+    assert any(f["validator"] == "exercise_evidence_anchor" for f in findings)
+    assert not is_anchored_exercise_item(item, "", topic="Loop Control",
+                                         lesson_code_evidence=LOOP_CONTROL_CODE)
+
+
+def test_research_evidence_anchor_still_works_unchanged_when_no_lesson_code_supplied():
+    """Non-regression for every non-code-grounded angle: identical to
+    test_genuinely_evidence_anchored_question_is_accepted, just asserting the new optional
+    kwarg's default ("") behaves exactly like not passing it at all."""
+    item = {
+        "question": "What does the `response_model` keyword argument do on the `@app.put` route "
+                     "shown in the example?",
+        "answer": "Tells FastAPI which schema to use for validating and serializing the response.",
+    }
+    findings = validate_question_anchoring(item, EVIDENCE, topic=TOPIC, lesson_code_evidence="")
+    assert findings == []
+
+
+def test_extract_lesson_code_blocks_pulls_only_fenced_code_not_prose():
+    from app.services.exercise_validators import extract_lesson_code_blocks
+    lesson_content = (
+        "### Understanding break and continue\n\n"
+        "In Python, break and continue are essential for managing loop execution.\n\n"
+        + LOOP_CONTROL_CODE +
+        "\nMore prose about break and continue here."
+    )
+    extracted = extract_lesson_code_blocks(lesson_content)
+    assert "even_numbers" in extracted
+    assert "essential for managing loop execution" not in extracted
+    assert "More prose" not in extracted
+
+
+# --------------------------------------------------------------------------
+# Answer-shape diversity (2026-08-14 Python Basics pilot finding — Strings and
+# Text Manipulation drafted 5 near-identical `.replace()` questions)
+# --------------------------------------------------------------------------
+
+from app.services.exercise_validators import answer_shape, is_repetitive_answer_shape  # noqa: E402
+
+
+def test_replace_calls_with_different_literals_collapse_to_the_same_shape():
+    assert answer_shape("text.replace('Python', 'Java')") == answer_shape(
+        "text.replace('www.python', 'docs.python')"
+    )
+
+
+def test_third_repeat_of_the_same_answer_shape_is_rejected():
+    """VERBATIM defect: Strings and Text Manipulation's pilot draft asked `.replace()` five
+    times with only the string literals changed. The first two are legitimate reinforcement;
+    the third is padding, not additional coverage."""
+    accepted = [
+        {"answer": "text.replace('Python', 'Java')"},
+        {"answer": "text.replace('www.python', 'docs.python')"},
+    ]
+    third = _item(
+        question="Which expression replaces 'www.python' with 'docs.python' in `url`?",
+        options=["url.replace('www.python', 'docs.python')", "url.swap('www.python', 'docs.python')"],
+        answer="url.replace('www.python', 'docs.python')",
+    )
+    assert is_repetitive_answer_shape(third, accepted)
+    # is_clean_exercise_item must reject it even though it is otherwise a perfectly valid,
+    # non-duplicate-worded MCQ — the shape repeat is its own defect.
+    assert not is_clean_exercise_item(MCQ, third, against=accepted)
+
+
+def test_two_repeats_of_a_shape_are_still_allowed():
+    """Only the 3rd+ repeat is rejected — some reinforcement of one construct is fine."""
+    accepted = [{"answer": "text.replace('Python', 'Java')"}]
+    second = {"answer": "text.replace('www.python', 'docs.python')"}
+    assert not is_repetitive_answer_shape(second, accepted)
+
+
+def test_plain_prose_answers_are_never_shape_compared():
+    """'True'/'Option A'-style answers have no call shape to collapse — must never false-positive."""
+    accepted = [{"answer": "True"}, {"answer": "False"}, {"answer": "Option A"}]
+    assert not is_repetitive_answer_shape({"answer": "Option B"}, accepted)
+
+
+def test_different_methods_are_not_treated_as_the_same_shape():
+    accepted = [{"answer": "text.replace('a', 'b')"}, {"answer": "text.replace('c', 'd')"}]
+    assert not is_repetitive_answer_shape({"answer": "text.strip()"}, accepted)
+
+
+# --------------------------------------------------------------------------
+# Hallucinated reference detection (2026-08-14 Python Basics pilot finding —
+# MCQs citing `docs.python`, `www.python`, `index.html`, `lexical_analysis.html`,
+# none of which the lesson ever mentioned, as if they were real facts)
+# --------------------------------------------------------------------------
+
+from app.services.exercise_validators import find_reference_defect, is_referentially_clean  # noqa: E402
+
+LESSON_CONTENT = (
+    "Visit python.org to download the installer. Run `python --version` to verify, then "
+    "`python hello.py` to run your first script."
+)
+
+
+def test_www_domain_never_mentioned_in_the_lesson_is_rejected():
+    """VERBATIM defect: Getting Started with Python's pilot draft answered 'www.python' to a
+    documentation question — a domain this lesson never named."""
+    item = {"question": "Which file should you check to ensure PATH was set?", "answer": "www.python"}
+    assert find_reference_defect(item, LESSON_CONTENT) == "www.python"
+    assert not is_referentially_clean(item, LESSON_CONTENT)
+
+
+def test_fabricated_filename_never_mentioned_in_the_lesson_is_rejected():
+    """VERBATIM defect: Variables and Basic Syntax's pilot draft cited 'lexical_analysis.html'
+    as if it were the lesson's own source — it was never mentioned anywhere in the lesson."""
+    item = {
+        "question": "Which practice improves readability, as described in lexical_analysis.html?",
+        "answer": "Adding comments to explain complex logic",
+    }
+    assert find_reference_defect(item, LESSON_CONTENT) == "lexical_analysis.html"
+
+
+def test_a_url_the_lesson_actually_taught_is_never_rejected():
+    """python.org IS in LESSON_CONTENT (genuinely taught as the download site) — must pass."""
+    item = {"question": "Which website should you visit to download Python?", "answer": "python.org"}
+    assert find_reference_defect(item, LESSON_CONTENT) is None
+    assert is_referentially_clean(item, LESSON_CONTENT)
+
+
+def test_ordinary_dotted_code_identifiers_are_never_flagged():
+    """A bare dotted attribute/method mention (not a www./URL/known-file-extension shape)
+    must never be treated as a hallucinated reference — false positives here burn a retry."""
+    item = {"question": "Which call removes whitespace?", "answer": "self.name.strip()"}
+    assert find_reference_defect(item, LESSON_CONTENT) is None
+
+
+def test_reference_check_fails_open_with_no_lesson_content():
+    """No lesson_content means nothing to check against — must not reject anything."""
+    item = {"question": "Which file?", "answer": "index.html"}
+    assert find_reference_defect(item, "") is None
+
+
+def test_truncated_domain_is_not_grounded_by_a_longer_real_one():
+    """VERBATIM regression, round 2 of the 2026-08-14 pilot: 'www.python' still shipped as a
+    correct answer because a naive substring check treated it as 'grounded' merely for being
+    a text-prefix of the lesson's real 'www.python.org' link. The two are different domains —
+    a truncated fragment must still be rejected even when a longer real one is present."""
+    content = "Visit [python.org](https://www.python.org/) to download the installer."
+    item = {"question": "Which website should you visit?", "answer": "www.python"}
+    assert find_reference_defect(item, content) == "www.python"
+
+
+def test_the_full_real_domain_the_lesson_actually_links_is_accepted():
+    content = "Visit [python.org](https://www.python.org/) to download the installer."
+    item = {"question": "Which URL is the official Python site?", "answer": "www.python.org"}
+    assert find_reference_defect(item, content) is None
+
+
+# --------------------------------------------------------------------------
+# TOKEN-FIRST `docs.<name>` rule, v2 (2026-08-16 redesign)
+# --------------------------------------------------------------------------
+# v1 (2026-08-15) gated detection on the QUESTION'S phrasing ("visit", "official X
+# documentation", "which website..."). It missed the very next regeneration round:
+# "...specifically referencing how they relate to docs.python?" reads nothing like any of
+# those phrasings and shipped to TWO exercises (mcq.std.08/09) in a lesson otherwise
+# reported clean — a real production miss, not a hypothetical. v2 drops the phrasing gate
+# entirely: a citation-flavored token is suspicious no matter what sentence surrounds it,
+# and the false-positive risk is handled by a first-label allowlist instead of a context
+# requirement, which is the whole reason `os.path`/`sys.exit` stay safe below.
+
+def test_bare_docs_hostname_in_a_documentation_question_is_rejected():
+    """VERBATIM regression: Getting Started with Python's round-3 draft answered
+    'docs.python' to a documentation question — never taught."""
+    item = {
+        "question": "Which website should you visit to access the official Python "
+                     "documentation for installation?",
+        "answer": "docs.python",
+    }
+    assert find_reference_defect(item, LESSON_CONTENT) == "docs.python"
+
+
+def test_referencing_how_they_relate_to_docs_python_is_rejected():
+    """VERBATIM regression, round 4 (2026-08-16): the exact phrasing that slipped past v1's
+    context gate. mcq.std.08's actual question text from the Variables and Basic Syntax
+    draft — no "visit", no "official X documentation", no "which website" anywhere in it,
+    and v1 let it straight through."""
+    item = {
+        "question": "In the lesson, which of the following variable names would be considered "
+                     "valid according to the naming rules discussed, specifically referencing "
+                     "how they relate to the content on docs.python?",
+        "answer": "user_name",
+        "options": ["user-name", "user_name", "1user", "user@name"],
+    }
+    assert find_reference_defect(item, LESSON_CONTENT) == "docs.python"
+
+
+def test_how_they_relate_to_docs_python_is_rejected():
+    """VERBATIM regression, round 4: mcq.std.09's actual question text — a second, shorter
+    phrasing of the same defect in the SAME lesson, confirming this is not one unlucky
+    sentence but a recurring shape v1 could not generalize to."""
+    item = {
+        "question": "Which of the following variable names is valid according to the naming "
+                     "rules discussed in the lesson, specifically referencing how they relate "
+                     "to docs.python?",
+        "answer": "user_name",
+    }
+    assert find_reference_defect(item, LESSON_CONTENT) == "docs.python"
+
+
+def test_based_on_docs_python_is_rejected():
+    item = {"question": "Based on docs.python, which command installs a package?", "answer": "pip"}
+    assert find_reference_defect(item, LESSON_CONTENT) == "docs.python"
+
+
+def test_according_to_docs_python_is_rejected():
+    item = {"question": "According to docs.python, what is the file extension?", "answer": ".py"}
+    assert find_reference_defect(item, LESSON_CONTENT) == "docs.python"
+
+
+def test_using_docs_python_is_rejected():
+    item = {"question": "Using docs.python, name the interactive shell command.", "answer": "python"}
+    assert find_reference_defect(item, LESSON_CONTENT) == "docs.python"
+
+
+def test_a_hallucinated_reference_hiding_in_the_solution_field_is_also_caught():
+    """The redesign checks the COMPLETE exercise object — question, options, answer, AND
+    solution/explanation — not just the answer field. A clean question/answer pair with the
+    hallucination tucked into the explanation must still be rejected."""
+    item = {
+        "question": "Which command verifies your Python installation?",
+        "answer": "python --version",
+        "options": ["python --version", "python -v", "python check", "python verify"],
+        "solution": "As explained on docs.python, this command prints the installed version.",
+    }
+    assert find_reference_defect(item, LESSON_CONTENT) == "docs.python"
+
+
+def test_a_hallucinated_reference_hiding_in_an_option_is_also_caught():
+    item = {
+        "question": "Which of these is a valid way to check your Python version?",
+        "answer": "python --version",
+        "options": ["python --version", "see docs.python", "python -v", "python check"],
+    }
+    assert find_reference_defect(item, LESSON_CONTENT) == "docs.python"
+
+
+def test_ordinary_dotted_code_identifiers_are_never_caught_regardless_of_question_context():
+    """os.path/sys.exit/datetime.date/self.x must NEVER be flagged — the whole reason the
+    rule is first-label-allowlisted rather than a blanket dotted-token ban. Checked inside a
+    documentation-flavored question on purpose: the allowlist, not the sentence, is what
+    protects these."""
+    for question, answer in [
+        ("Which website's official documentation should you visit to learn about "
+         "the module used here: `os.path`?", "os.path"),
+        ("According to the documentation, which call exits the program: `sys.exit`?", "sys.exit"),
+        ("Referring to the reference docs, which class represents a date: "
+         "`datetime.date`?", "datetime.date"),
+        ("Which attribute, `self.name`, stores the instance's name?", "self.name"),
+    ]:
+        item = {"question": question, "answer": answer}
+        assert find_reference_defect(item, LESSON_CONTENT) is None, f"false positive on {answer!r}"
+
+
+def test_ordinary_dotted_code_identifiers_never_caught_as_bare_prose_mentions_either():
+    """Not just inside a call — a BARE mention with no parentheses (`os.path`, no `.join(...)`
+    after it) must also pass, since the allowlist check has nothing to do with call syntax."""
+    item = {"question": "Which module provides os.path for filesystem paths?", "answer": "os"}
+    assert find_reference_defect(item, LESSON_CONTENT) is None
+
+
+def test_non_citation_dotted_identifiers_are_never_flagged_even_off_allowlist():
+    """A dotted token whose first label is NEITHER a known code namespace NOR a
+    citation-flavored word (`text.strip`, `user.profile`, `Order.customer`) is never even
+    escalated to a groundedness check — there is nothing about the shape alone to suspect."""
+    for question, answer in [
+        ("Which method removes whitespace: `text.strip`?", "text.strip"),
+        ("Which attribute holds the linked profile: `user.profile`?", "user.profile"),
+        ("Which attribute is the customer on an order: `Order.customer`?", "Order.customer"),
+    ]:
+        item = {"question": question, "answer": answer}
+        assert find_reference_defect(item, LESSON_CONTENT) is None, f"false positive on {answer!r}"
+
+
+def test_docs_hostname_the_lesson_actually_taught_is_accepted():
+    """If a lesson's own content genuinely named 'docs.python' (e.g. a real research-
+    grounded pack, or its own Main Explanation), it must pass — grounding, not the mere
+    shape, is what matters, and this holds regardless of question phrasing now too."""
+    content = LESSON_CONTENT + " See docs.python for the full reference."
+    for question in [
+        "Which website has the full official documentation?",
+        "Referencing how it relates to docs.python, what is the file extension?",
+    ]:
+        item = {"question": question, "answer": "docs.python"}
+        assert find_reference_defect(item, content) is None

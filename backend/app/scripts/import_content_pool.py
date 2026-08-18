@@ -23,9 +23,26 @@ from app.models.content import (
 )
 
 
+class PoolFormatError(Exception):
+    """A pool file/entry is malformed — missing key, invalid JSON, or unreadable file.
+
+    A plain script exception (not an `AppException` subclass — this is a CLI/CI tool, never a
+    FastAPI route), raised instead of letting a raw `KeyError`/`json.JSONDecodeError` propagate.
+    CI still correctly fails on either (non-zero exit either way, per harden-forward-content-
+    promotion design D12); this only makes WHICH file/key failed legible instead of a bare
+    traceback. Well-formed input is byte-for-byte unaffected — this only fires on what would
+    otherwise have crashed."""
+
+
 def _load(pool_dir: str, name: str):
-    with open(os.path.join(pool_dir, name), encoding="utf-8") as fh:
-        return json.load(fh)
+    path = os.path.join(pool_dir, name)
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except FileNotFoundError:
+        raise PoolFormatError(f"missing pool file: {path}") from None
+    except json.JSONDecodeError as exc:
+        raise PoolFormatError(f"invalid JSON in {path}: {exc}") from exc
 
 
 def _raw_content(path_name: str, lesson: dict) -> str:
@@ -65,19 +82,23 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
     content_status = ContentStatus(status)
     counts = {"technologies": 0, "domains": 0, "frameworks": 0, "lessons": 0, "sections": 0, "exercises": 0}
 
-    # 1. Technology (by slug)
-    tm = manifest["technology"]
-    tech = db.query(Technology).filter(Technology.slug == tm["slug"]).first()
-    if not tech:
-        tech = Technology(slug=tm["slug"]); db.add(tech); counts["technologies"] += 1
-    tech.name = tm["name"]; tech.description = tm.get("description") or ""; tech.icon = tm.get("icon")
-    tech.deleted_at = None; tech.is_active = True
-    db.flush()
+    try:
+        # 1. Technology (by slug)
+        tm = manifest["technology"]
+        tech = db.query(Technology).filter(Technology.slug == tm["slug"]).first()
+        if not tech:
+            tech = Technology(slug=tm["slug"]); db.add(tech); counts["technologies"] += 1
+        tech.name = tm["name"]; tech.description = tm.get("description") or ""; tech.icon = tm.get("icon")
+        tech.deleted_at = None; tech.is_active = True
+        db.flush()
 
-    # 2. Domain (by slug under technology). Top-level (parent NULL) — the pool captures a single
-    #    leaf domain today; nested-domain hierarchies would extend the manifest with a parent path.
-    dm = manifest["domain"]
-    domain = db.query(Domain).filter(Domain.slug == dm["slug"], Domain.technology_id == tech.id).first()
+        # 2. Domain (by slug under technology). Top-level (parent NULL) — the pool captures a
+        #    single leaf domain today; nested-domain hierarchies would extend the manifest with a
+        #    parent path.
+        dm = manifest["domain"]
+        domain = db.query(Domain).filter(Domain.slug == dm["slug"], Domain.technology_id == tech.id).first()
+    except KeyError as exc:
+        raise PoolFormatError(f"manifest.json is missing required key {exc}") from exc
     if not domain:
         domain = Domain(slug=dm["slug"], technology_id=tech.id, parent_domain_id=None)
         db.add(domain); counts["domains"] += 1
@@ -86,80 +107,93 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
     db.flush()
 
     for p in paths:
-        # 3. Framework (by slug under domain)
-        fw = db.query(Framework).filter(Framework.slug == p["slug"], Framework.domain_id == domain.id).first()
-        if not fw:
-            fw = Framework(slug=p["slug"], domain_id=domain.id); db.add(fw); counts["frameworks"] += 1
-        fw.name = p["name"]; fw.description = p.get("description") or ""
-        fw.learning_outcome = p.get("learning_outcome") or ""
-        # Framework uses LearningLevel (Foundation/Intermediate/Professional), NOT the lesson-level
-        # vocabulary — different scales, easy to conflate.
-        fw.learning_level = LearningLevel(p["learning_level"]) if p.get("learning_level") else None
-        fw.difficulty = p.get("difficulty"); fw.path_type = p.get("path_type")
-        fw.estimated_duration = p.get("estimated_duration")
-        fw.order_index = p.get("order_index") or 0; fw.display_order = p.get("display_order") or 0
-        fw.icon = p.get("icon"); fw.domain_id = domain.id; fw.deleted_at = None; fw.is_active = True
-        db.flush()
-
-        for lesson in lessons_by_path.get(p["slug"], []):
-            if only_lessons is not None and (p["slug"], lesson["slug"]) not in only_lessons:
-                continue
-            # 4. Lesson (by slug within framework)
-            item = db.query(ContentItem).filter(
-                ContentItem.slug == lesson["slug"], ContentItem.framework_id == fw.id
-            ).first()
-            is_new = item is None
-            if not item:
-                item = ContentItem(slug=lesson["slug"], framework_id=fw.id); db.add(item); counts["lessons"] += 1
-            item.title = lesson["title"]; item.topic = lesson.get("topic") or ""
-            item.level = LessonLevel(lesson["level"]) if lesson.get("level") else LessonLevel.basic
-            item.order_index = lesson.get("order_index") or 0
-            item.content_format = "text"
-            item.raw_content = _raw_content(p["name"], lesson)
-            # CCSS Developer Contract §5: sync moves CONTENT, never publication state. A NEW lesson
-            # takes the caller's status (default draft); an EXISTING lesson KEEPS its own status, so
-            # re-syncing content can never silently unpublish a published lesson.
-            if is_new:
-                item.status = content_status
-            item.generation_status = GenerationStatus.generated
-            item.generation_error = None
-            item.framework_id = fw.id; item.deleted_at = None
+        try:
+            path_slug = p["slug"]
+        except KeyError as exc:
+            raise PoolFormatError(f"learning-paths.json has a path missing key {exc}") from exc
+        try:
+            # 3. Framework (by slug under domain)
+            fw = db.query(Framework).filter(Framework.slug == path_slug, Framework.domain_id == domain.id).first()
+            if not fw:
+                fw = Framework(slug=path_slug, domain_id=domain.id); db.add(fw); counts["frameworks"] += 1
+            fw.name = p["name"]; fw.description = p.get("description") or ""
+            fw.learning_outcome = p.get("learning_outcome") or ""
+            # Framework uses LearningLevel (Foundation/Intermediate/Professional), NOT the
+            # lesson-level vocabulary — different scales, easy to conflate.
+            fw.learning_level = LearningLevel(p["learning_level"]) if p.get("learning_level") else None
+            fw.difficulty = p.get("difficulty"); fw.path_type = p.get("path_type")
+            fw.estimated_duration = p.get("estimated_duration")
+            fw.order_index = p.get("order_index") or 0; fw.display_order = p.get("display_order") or 0
+            fw.icon = p.get("icon"); fw.domain_id = domain.id; fw.deleted_at = None; fw.is_active = True
             db.flush()
+        except KeyError as exc:
+            raise PoolFormatError(f"learning-paths.json entry {path_slug!r} is missing key {exc}") from exc
 
-            # 5. Sections (by lesson + section_type)
-            # A pull overwrites whatever the DB had — including edits made in the admin
-            # console. Snapshot first so a sync is as undoable as a regenerate is.
-            # (New lessons have nothing to lose; snapshot_lesson skips empty ones.)
-            if not is_new:
-                from app.services.lesson_revisions import REASON_SYNC_PULL, snapshot_lesson
-                snapshot_lesson(db, item.id, reason=REASON_SYNC_PULL)
-            for s in _secs_for(p["slug"], lesson["slug"]):
-                st = SectionType(s["section_type"])
-                sec = db.query(LessonSection).filter(
-                    LessonSection.lesson_id == item.id, LessonSection.section_type == st
+        for lesson in lessons_by_path.get(path_slug, []):
+            lesson_slug = lesson.get("slug", "<missing slug>")
+            try:
+                if only_lessons is not None and (path_slug, lesson["slug"]) not in only_lessons:
+                    continue
+                # 4. Lesson (by slug within framework)
+                item = db.query(ContentItem).filter(
+                    ContentItem.slug == lesson["slug"], ContentItem.framework_id == fw.id
                 ).first()
-                if not sec:
-                    sec = LessonSection(lesson_id=item.id, section_type=st); db.add(sec); counts["sections"] += 1
-                sec.content = s.get("content") or ""
-                sec.score = s.get("score")
-                sec.rounds = s.get("rounds") or 0
-                sec.order_index = s.get("order_index") or 0
-            db.flush()
+                is_new = item is None
+                if not item:
+                    item = ContentItem(slug=lesson["slug"], framework_id=fw.id); db.add(item); counts["lessons"] += 1
+                item.title = lesson["title"]; item.topic = lesson.get("topic") or ""
+                item.level = LessonLevel(lesson["level"]) if lesson.get("level") else LessonLevel.basic
+                item.order_index = lesson.get("order_index") or 0
+                item.content_format = "text"
+                item.raw_content = _raw_content(p["name"], lesson)
+                # CCSS Developer Contract §5: sync moves CONTENT, never publication state. A NEW
+                # lesson takes the caller's status (default draft); an EXISTING lesson KEEPS its
+                # own status, so re-syncing content can never silently unpublish a published lesson.
+                if is_new:
+                    item.status = content_status
+                item.generation_status = GenerationStatus.generated
+                item.generation_error = None
+                item.framework_id = fw.id; item.deleted_at = None
+                db.flush()
 
-            # 6. Exercises (by lesson + slot_key)
-            for e in _exs_for(p["slug"], lesson["slug"]):
-                ex = db.query(Exercise).filter(
-                    Exercise.lesson_id == item.id, Exercise.slot_key == e["slot_key"]
-                ).first()
-                if not ex:
-                    ex = Exercise(lesson_id=item.id, slot_key=e["slot_key"]); db.add(ex); counts["exercises"] += 1
-                ex.exercise_type = ExerciseType(e["exercise_type"])
-                ex.question = e.get("question") or ""
-                ex.options = json.dumps(e.get("options") or []) if e.get("options") else None
-                ex.answer = e.get("answer")
-                ex.solution = e.get("solution")
-                ex.order_index = e.get("order_index") or 0
-            db.flush()
+                # 5. Sections (by lesson + section_type)
+                # A pull overwrites whatever the DB had — including edits made in the admin
+                # console. Snapshot first so a sync is as undoable as a regenerate is.
+                # (New lessons have nothing to lose; snapshot_lesson skips empty ones.)
+                if not is_new:
+                    from app.services.lesson_revisions import REASON_SYNC_PULL, snapshot_lesson
+                    snapshot_lesson(db, item.id, reason=REASON_SYNC_PULL)
+                for s in _secs_for(path_slug, lesson["slug"]):
+                    st = SectionType(s["section_type"])
+                    sec = db.query(LessonSection).filter(
+                        LessonSection.lesson_id == item.id, LessonSection.section_type == st
+                    ).first()
+                    if not sec:
+                        sec = LessonSection(lesson_id=item.id, section_type=st); db.add(sec); counts["sections"] += 1
+                    sec.content = s.get("content") or ""
+                    sec.score = s.get("score")
+                    sec.rounds = s.get("rounds") or 0
+                    sec.order_index = s.get("order_index") or 0
+                db.flush()
+
+                # 6. Exercises (by lesson + slot_key)
+                for e in _exs_for(path_slug, lesson["slug"]):
+                    ex = db.query(Exercise).filter(
+                        Exercise.lesson_id == item.id, Exercise.slot_key == e["slot_key"]
+                    ).first()
+                    if not ex:
+                        ex = Exercise(lesson_id=item.id, slot_key=e["slot_key"]); db.add(ex); counts["exercises"] += 1
+                    ex.exercise_type = ExerciseType(e["exercise_type"])
+                    ex.question = e.get("question") or ""
+                    ex.options = json.dumps(e.get("options") or []) if e.get("options") else None
+                    ex.answer = e.get("answer")
+                    ex.solution = e.get("solution")
+                    ex.order_index = e.get("order_index") or 0
+                db.flush()
+            except KeyError as exc:
+                raise PoolFormatError(
+                    f"lesson {lesson_slug!r} in path {path_slug!r} is missing key {exc}"
+                ) from exc
 
     db.commit()
     return counts

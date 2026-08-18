@@ -142,16 +142,18 @@ def _notify_admins_datasource_processed(db: Session, ds: DataSource, *, success:
         logger.exception("Failed to send datasource-processed admin email for %s", ds.id)
 
 
-def _excluded_source_ids(db: Session, framework_id: UUID) -> list:
+def _excluded_source_ids(db: Session, framework_id: UUID, *, allow_research: bool = True) -> list:
     """Ids of this framework's data sources that retrieval must NOT read from.
 
-    Three cases:
+    Four cases:
       * `is_disabled` — the data-only kill switch for one pack.
       * a **research** pack that is not `ready` — i.e. half-built.
       * **every** research pack when research is not active platform-wide — which now means
         the RESOLVED state (env kill switch AND the admin's DB setting), not the env flag
         alone. Reading the flag directly here is what made this the last of five call sites
         to be fixed, because it lives in retrieval rather than in anything named "research".
+      * **every** research pack when `allow_research=False`, regardless of platform state —
+        see below.
 
     That third case makes the feature flag a REAL kill switch, and it was missing. Found by
     the 7.4 before/after run: a pack existed and was `ready`, so `framework_has_data()`
@@ -170,6 +172,21 @@ def _excluded_source_ids(db: Session, framework_id: UUID) -> list:
     happily reading its chunks. Verification surfaced exactly that split: the research
     gate said disabled, and the source string grew anyway.
 
+    The fourth case is the PER-LESSON sibling of the third: platform-wide "research is
+    active" is necessary but not sufficient for any ONE lesson to be research-grounded — that
+    also needs THIS lesson to have opted in (`use_research` + `research_state_for_framework`).
+    `allow_research=False` is how a caller that has no per-lesson research context at all (the
+    pre-research-era base grounding step, `_ground_source_step`/`_build_source` — used for
+    every generation regardless of that lesson's own choice) stays scoped to non-research
+    sources, exactly like it always has. Found 2026-08-14 during P1 test execution: with
+    platform research ON and a `ready` pack present, a STANDARD (`use_research=False`)
+    generation's base retrieval was pulling research-pack chunks into `lesson_citations` with
+    `method="research"` — the exact "a lesson claiming a grounding it never had" failure G7/G8
+    fixed at the API layer, but happening one layer deeper, at retrieval. The EXPLICIT
+    per-consumer research path (`_retrieve_evidence_step`, only invoked when this lesson's own
+    research state resolves active) passes `allow_research=True` (the default) and is
+    unaffected — it already had legitimate per-lesson context to justify including them.
+
     Deliberately scoped to `kind == "research"`. Uploads also pass through
     pending → indexing → ready, so excluding every non-ready source would change upload
     behaviour too — including for any framework whose old indexing job died after writing
@@ -181,22 +198,25 @@ def _excluded_source_ids(db: Session, framework_id: UUID) -> list:
     always been, and existing ordering cannot drift. An unconditional filter would have to
     be *trusted* not to change tie-breaking; an absent filter cannot.
     """
-    # Imported here, not at module scope: `research_control` is cheap, but this module is
-    # imported by the workflow which already constructs DBOS at import time, and a cycle
-    # (control -> workflow -> datasource -> control) is easy to create at module level.
-    from app.services.research_control import research_state
+    if not allow_research:
+        research_unusable = DataSource.kind == "research"
+    else:
+        # Imported here, not at module scope: `research_control` is cheap, but this module is
+        # imported by the workflow which already constructs DBOS at import time, and a cycle
+        # (control -> workflow -> datasource -> control) is easy to create at module level.
+        from app.services.research_control import research_state
 
-    research_active = research_state(db).active
-    research_unusable = (
-        # Research inactive ⇒ no research pack is readable at all.
-        (DataSource.kind == "research")
-        if not research_active
-        # Active ⇒ only half-built packs are excluded.
-        else and_(
-            DataSource.kind == "research",
-            DataSource.status != DataSourceStatus.ready,
+        research_active = research_state(db).active
+        research_unusable = (
+            # Research inactive ⇒ no research pack is readable at all.
+            (DataSource.kind == "research")
+            if not research_active
+            # Active ⇒ only half-built packs are excluded.
+            else and_(
+                DataSource.kind == "research",
+                DataSource.status != DataSourceStatus.ready,
+            )
         )
-    )
     rows = (
         db.query(DataSource.id)
         .filter(
@@ -269,6 +289,7 @@ def retrieve_chunks(
     evidence_types: tuple[str, ...] | None = None,
     requested_version: str | None = None,
     objective: str | None = None,
+    allow_research: bool = True,
 ) -> List[dict]:
     """Return up to k relevant chunks for a framework WITH provenance, for citations.
 
@@ -286,13 +307,19 @@ def retrieve_chunks(
       * `evidence_types`    — bias toward e.g. ("code", "example") for a practical section
       * `requested_version` — the pinned framework version to prefer
       * `objective`         — the consumer's own intent, used as a ranking tie-breaker
+
+    `allow_research=False` scopes retrieval to non-research sources regardless of platform
+    research state — see `_excluded_source_ids`'s fourth case. The BASE grounding path
+    (`_ground_source_step`/`_build_source`) has no per-lesson research context, so it must
+    pass this; the per-consumer research path (`_retrieve_evidence_step`) only runs when this
+    lesson has already opted in, so it keeps the default.
     """
     base = db.query(ContentChunk).filter(ContentChunk.framework_id == framework_id)
 
-    # Disabled packs are removed from retrieval entirely — the data-only kill switch for
-    # this feature. Applied only when something is actually disabled, so the common case
+    # Disabled/unusable-for-this-caller packs are removed from retrieval entirely. Applied
+    # only when something is actually excluded, so the common case (no research pack at all)
     # emits the identical query it always has.
-    disabled_ids = _excluded_source_ids(db, framework_id)
+    disabled_ids = _excluded_source_ids(db, framework_id, allow_research=allow_research)
     if disabled_ids:
         base = base.filter(~ContentChunk.data_source_id.in_(disabled_ids))
 
@@ -351,8 +378,18 @@ def retrieve_chunks(
 
 def retrieve(db: Session, framework_id: UUID, query: str, k: int = 6) -> List[str]:
     """Return up to k relevant chunk texts for a framework (text-only view of
-    retrieve_chunks, kept for callers that don't need provenance)."""
-    return [item["chunk"].text for item in retrieve_chunks(db, framework_id, query, k)]
+    retrieve_chunks, kept for callers that don't need provenance).
+
+    `allow_research=False`: every current caller (`_build_source`, the legacy
+    revise/generate path's base grounding) has no per-lesson research context — same
+    reasoning as `_ground_source_step`'s call to `retrieve_chunks` directly. This path
+    doesn't even record citations, so a research-pack chunk leaking in here would be fully
+    silent — worse than the DBOS workflow's version of the same bug.
+    """
+    return [
+        item["chunk"].text
+        for item in retrieve_chunks(db, framework_id, query, k, allow_research=False)
+    ]
 
 
 def framework_has_data(db: Session, framework_id: UUID) -> bool:

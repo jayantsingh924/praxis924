@@ -218,6 +218,88 @@ def _looks_like_code(text: str) -> bool:
     return bool(_STATEMENT_KEYWORD.search(value)) and bool(re.search(r"[(){}\[\]@=]", value))
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+# Code-reference / answer-solution consistency (2026-08-17, found reviewing the
+# first cognitive-angle diversity batch before publish — see project-plan.md)
+# ══════════════════════════════════════════════════════════════════════════════
+# Broader than `_looks_like_code`: a code OPTION is often a bare expression or a
+# one-liner with no `return`/`def` at all (`x = 5`, `for num in range(5): ...`),
+# and `_looks_like_code` requires one of a narrow keyword set. This only needs to
+# answer "is there code here at all", not "is this a complete statement".
+_CODE_HINT = re.compile(
+    r"\b(?:def|for|while|if|elif|else|class|return|yield|import|print|break|"
+    r"continue|lambda|with|try|except|finally|nonlocal|global)\b|[=!<>]=|->|:="
+)
+
+
+def _contains_code(text) -> bool:
+    value = str(text or "")
+    return bool(_CODE_HINT.search(value)) and bool(re.search(r"[(){}:=]", value))
+
+
+# "the following code snippet", "code below", "given code", etc. — the model is
+# ABOUT to reference code it is supposed to show.
+_CODE_REFERENCE_PHRASE = re.compile(
+    r"\b(?:the\s+)?following\s+code|code\s+snippet|code\s+below|the\s+code\s+above|"
+    r"given\s+code|provided\s+code|this\s+code",
+    re.I,
+)
+
+
+def references_uncontained_code(item: dict) -> bool:
+    """True when a question claims to show code ("In the following code snippet,
+    what is wrong…") but no code actually appears anywhere in the item — neither
+    the question text nor any option. Unanswerable as posed: the learner is asked
+    about code they were never shown.
+
+    Found reviewing real output: ~1/3 of a batch generated with the
+    `spot_the_bug` / `compare_behavior` / `trace_execution` cognitive angles
+    (`exercise_planner.COGNITIVE_ANGLES`) referenced "the following code" with no
+    code anywhere — those angles ask the model to reason ABOUT a snippet without
+    a hard requirement that the snippet be embedded, and the model sometimes
+    complied with the question FORMAT while dropping the code itself. Checked
+    against options too: "choose the correct snippet" style MCQs legitimately put
+    the code IN the options, not the question stem, and that is not a defect."""
+    question = str(item.get("question", "") or "")
+    if not _CODE_REFERENCE_PHRASE.search(question):
+        return False
+    if "```" in question or _contains_code(question):
+        return False
+    options = item.get("options")
+    if isinstance(options, list) and any(_contains_code(o) for o in options):
+        return False
+    return True
+
+
+# A decisive "nothing happens" conclusion in the solution's own reasoning. Narrow
+# on purpose (one concrete contradiction shape, not general fact-checking of
+# arbitrary code) — the same conservative philosophy as every other gate in this
+# file: a false positive here burns a retry and can starve a slot.
+_NOTHING_PRINTED_PHRASE = re.compile(
+    r"nothing (?:is|will be|would be) printed|no output(?:\s+is\s+produced)?|"
+    r"won'?t be printed|will not be printed|does(?:n'?t| not) print anything",
+    re.I,
+)
+_NONE_LIKE_ANSWER = re.compile(r"^(?:none|nothing|no output|n/a|empty|blank)\b", re.I)
+
+
+def has_answer_solution_contradiction(item: dict) -> str | None:
+    """Deterministic cross-check: the stored `answer` must not contradict what
+    the item's OWN `solution` explicitly concludes.
+
+    Found reviewing real output: a `trace_execution` item's `solution` reasoned
+    all the way to "the correct answer is that nothing is printed" (a `break`
+    fired before the loop's `else` could run) while its `answer` field named an
+    unrelated printed string — the graded correct choice disagreed with the
+    item's own explanation AND the code's real behavior. Returns a short reason
+    string when found, else None."""
+    solution = str(item.get("solution", "") or "")
+    answer = str(item.get("answer", "") or "").strip()
+    if _NOTHING_PRINTED_PHRASE.search(solution) and answer and not _NONE_LIKE_ANSWER.match(answer):
+        return "solution concludes nothing is printed but the stored answer is not a none/nothing option"
+    return None
+
+
 def validate_exercise_item(kind: str, item: dict, *, label: str = "") -> list:
     """Deterministic checks for ONE exercise. Returns finding dicts (possibly
     empty). Assumes `is_valid_exercise_item` already passed — this layer catches
@@ -228,6 +310,20 @@ def validate_exercise_item(kind: str, item: dict, *, label: str = "") -> list:
 
     where = f" ({label})" if label else ""
     question = str(item.get("question", "") or "")[:100]
+
+    if references_uncontained_code(item):
+        findings.append(_finding(
+            "exercise_code_reference", "error", "exercises",
+            f"MCQ{where} references code ('the following code snippet', etc.) that is not "
+            f"present anywhere in the question or its options: \"{question}\"",
+        ))
+
+    contradiction = has_answer_solution_contradiction(item)
+    if contradiction:
+        findings.append(_finding(
+            "exercise_answer_consistency", "error", "exercises",
+            f"MCQ{where} answer contradicts its own solution ({contradiction}): \"{question}\"",
+        ))
 
     options = item.get("options")
     # 0. An MCQ with no options is unanswerable in the UI: the learner sees the question and
@@ -361,13 +457,210 @@ def is_clean_exercise_item(kind: str, item: dict, *, against: list | None = None
     accepted items so far (dicts with question/answer/objective)."""
     if validate_exercise_item(kind, item):
         return False
-    for kept in against or []:
-        if questions_are_duplicates(item, kept):
+    kept = against or []
+    for other in kept:
+        if questions_are_duplicates(item, other):
             return False
+    if kind == ExerciseType.mcq.value and is_repetitive_answer_shape(item, kept):
+        return False
     return True
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# Answer-shape diversity (2026-08-14 pilot finding)
+# ══════════════════════════════════════════════════════════════════════════════
+# Observed in the Strings and Text Manipulation pilot: 5 of 9 MCQs tested `.replace()`
+# with a different string literal each time (`text.replace('Python', 'Java')`,
+# `text.replace('www.python', 'docs.python')`, ...). `questions_are_duplicates` correctly
+# treats these as DIFFERENT questions — the wording and literals genuinely differ — but a
+# lesson asking the same method call five times is not five distinct checks of
+# understanding, it is one check repeated with the details swapped. This is a distinct
+# signal from "same question reworded" and needs its own check.
+
+_STRING_OR_NUMBER_LITERAL = re.compile(r"'[^']*'|\"[^\"]*\"|(?<!\w)\d+(?!\w)")
+
+
+def _looks_like_code_answer(text) -> bool:
+    """True when an answer is a call/expression shape worth de-duplicating structurally
+    (has both a dotted-or-bare call and at least one literal to blank out) — plain prose
+    answers ('Option A', 'True') have no shape to collapse and must never be compared."""
+    value = str(text or "")
+    return bool(re.search(r"\w\s*\(", value)) and bool(_STRING_OR_NUMBER_LITERAL.search(value))
+
+
+def answer_shape(text) -> str:
+    """Collapses a code-shaped answer to its structural pattern by blanking string/number
+    literals AND the receiver variable name — `text.replace('www.python', 'docs.python')`,
+    `url.replace('a', 'b')`, and a bare `replace('c', 'd')` all collapse to the same
+    `replace(_,_)` shape. The receiver is dropped deliberately: the VERBATIM pilot defect
+    used a different receiver name (`text`, `url`, `website`, or none at all) for every one
+    of five `.replace()` repeats — comparing shapes WITH the receiver would have missed all
+    of them, since no two receivers matched."""
+    value = _STRING_OR_NUMBER_LITERAL.sub("_", str(text or ""))
+    value = re.sub(r"^\s*[A-Za-z_]\w*\.", "", value.strip())
+    return re.sub(r"\s+", "", value)
+
+
+def is_repetitive_answer_shape(item: dict, against: list, *, max_repeats: int = 2) -> bool:
+    """True when `item`'s answer is the SAME structural operation (same method/call with
+    only its literals changed) as `max_repeats` or more items already accepted for this
+    lesson. Caps a lesson at testing one construct via this shape at most `max_repeats + 1`
+    times — the first couple of variations are legitimate reinforcement; a 3rd, 4th, 5th
+    repeat (observed: Strings and Text Manipulation, five near-identical `.replace()`
+    questions) is padding, not additional coverage."""
+    if not isinstance(item, dict):
+        return False
+    answer = item.get("answer")
+    if not _looks_like_code_answer(answer):
+        return False
+    shape = answer_shape(answer)
+    if not shape:
+        return False
+    count = sum(
+        1 for kept in (against or [])
+        if isinstance(kept, dict) and _looks_like_code_answer(kept.get("answer"))
+        and answer_shape(kept.get("answer")) == shape
+    )
+    return count >= max_repeats
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Hallucinated reference detection (2026-08-14 pilot finding; redesigned 2026-08-16)
+# ══════════════════════════════════════════════════════════════════════════════
+# Observed across all 3 pilot lessons: MCQs whose question or "correct" answer named a
+# URL/domain/filename the lesson never actually mentioned — `docs.python`, `www.python`,
+# `index.html`, `lexical_analysis.html` — none of which are real, none of which this
+# lesson's content ever said. These are seed-grounded lessons (no research pack, no
+# `_evidence_block()`), so the model was never told "never cite/name a source" at all;
+# generate_exercises' anti-generic-question instruction was apparently read as license to
+# invent a plausible-looking reference instead.
+#
+# ⚠️ v1 (2026-08-15) gated the `docs.<name>` shape on the QUESTION'S GRAMMATICAL CONTEXT
+# ("visit", "official X documentation", "which website...") — and missed the very next
+# regeneration round: "...specifically referencing how they relate to docs.python?" never
+# matched any of those phrasings, so the exact same hallucination shipped to two exercises
+# in a lesson otherwise reported clean. Context-gating is fragile because it enumerates
+# PHRASINGS, and there are more of those than anyone will ever finish listing.
+#
+# v2 is TOKEN-FIRST instead: a citation-shaped token (`docs.python`, `www.python`,
+# `index.html`, a bare `http://` URL) is suspicious regardless of the sentence around it,
+# and is rejected whenever it is not grounded in `lesson_content` — UNLESS its first label
+# is a known real code namespace (`os.path`, `sys.exit`, `datetime.date`, `self.x`), which is
+# always allowed regardless of grounding. That allowlist is what keeps this from becoming the
+# "broad dotted-token rejection" this module has always refused to do: `text.strip`,
+# `user.profile`, `Order.customer` never match at all, because their first label is neither a
+# known code namespace NOR a citation-flavored word — there is nothing to suspect in the
+# first place. The ONLY tokens ever escalated to a groundedness check are (a) unambiguous
+# URL/`www.`/known-file-extension shapes, or (b) a bare `<citation-word>.<name>` pair whose
+# first label reads as an informational/web resource (`docs`, `wiki`, `guide`, `help`, …) —
+# a shape essentially no real Python identifier or module coincidentally takes.
+_KNOWN_FILE_EXTENSIONS = ("html", "htm", "pdf", "txt", "md", "json", "yaml", "yml", "csv", "rst")
+
+_URL_TOKEN = re.compile(r"https?://\S+", re.I)
+_WWW_TOKEN = re.compile(r"\bwww\.[\w.-]*\w\b", re.I)
+_FILE_TOKEN = re.compile(r"\b[\w-]+\.(?:%s)\b" % "|".join(_KNOWN_FILE_EXTENSIONS), re.I)
+
+# Words that describe an informational/web resource, never a real Python module or attribute
+# name a lesson would legitimately reference bare. Deliberately a short, curated list, not a
+# blanket "any word" — the whole point is that almost nothing real coincides with these.
+_CITATION_FLAVORED_LABELS = frozenset({
+    "docs", "doc", "documentation", "reference", "ref", "guide", "guides", "wiki",
+    "help", "support", "blog", "forum", "tutorial", "tutorials", "resources", "resource",
+    "manual", "handbook", "faq",
+})
+
+# Known real code namespaces — a bare `os.path`/`sys.exit`/`datetime.date`/`self.name` mention
+# must NEVER be rejected just because it happens to be a two-label dotted token; these are
+# legitimate references regardless of whether THIS lesson's content happens to repeat them.
+_CODE_SAFE_FIRST_LABELS = frozenset({
+    "os", "sys", "re", "json", "math", "random", "itertools", "functools", "collections",
+    "pathlib", "subprocess", "threading", "socket", "string", "time", "datetime", "typing",
+    "dataclasses", "enum", "abc", "io", "csv", "sqlite3", "urllib", "http", "logging", "uuid",
+    "hashlib", "base64", "argparse", "shutil", "glob", "copy", "pickle", "unittest", "asyncio",
+    "self", "cls",
+})
+
+# Any bare two-label dotted token — the shape a citation-flavored fake reference always takes
+# (`docs.python`), and also the shape a real code namespace mention takes (`os.path`). Which
+# one it is gets decided by the label sets above, never by this pattern alone. Used ONLY to
+# scan a CANDIDATE exercise's own text for a suspicious token — never to extract "real"
+# tokens from lesson_content (see `_MAXIMAL_DOTTED_CHAIN` below for why those must differ).
+_DOTTED_TOKEN = re.compile(r"\b([a-zA-Z_][\w-]*)\.([a-zA-Z_][\w-]*)\b")
+
+# The FULL run of dot-separated labels, not just the first two — used only when extracting
+# what lesson_content ACTUALLY contains. `_DOTTED_TOKEN` alone would truncate "www.python.org"
+# down to "www.python" as a side effect of matching (it only ever captures two labels), which
+# then gets added to the grounding set and wrongly "grounds" a candidate answer of exactly
+# `www.python` — the identical truncation bug fixed once already in `find_reference_defect`,
+# reappearing here because this extraction step used the 2-label pattern too. `www.python` and
+# `www.python.org` must stay two different tokens on BOTH sides of this check.
+_MAXIMAL_DOTTED_CHAIN = re.compile(r"\b[a-zA-Z_][\w-]*(?:\.[a-zA-Z_][\w-]*)+\b")
+
+
+def _reference_tokens(text: str) -> set:
+    """Every URL/`www.`-domain/known-extension-file/dotted-chain token literally present in
+    `text`, extracted with patterns that never truncate a longer real chain down to a shorter
+    one — so a lesson that genuinely names `docs.python` (e.g. its own Main Explanation, or a
+    3-label `docs.python.org`) grounds exactly that token, never a shorter prefix of it."""
+    lowered = str(text or "").lower()
+    tokens = set()
+    for pattern in (_URL_TOKEN, _WWW_TOKEN, _FILE_TOKEN, _MAXIMAL_DOTTED_CHAIN):
+        for m in pattern.finditer(lowered):
+            tokens.add(m.group(0))
+    return tokens
+
+
+def _exercise_text(item: dict) -> str:
+    """The COMPLETE exercise object as one string — question, options, answer, and solution.
+    Checking only `answer` (the original v1 scope) missed the actual 2026-08-16 defect: both
+    offending L2 items had a clean `answer` ('user_name') and the hallucinated reference sitting
+    in the QUESTION instead. Every field a learner or a reviewer actually reads must be
+    covered, not just the one the deterministic answerability gate happens to check."""
+    if not isinstance(item, dict):
+        return ""
+    options = item.get("options")
+    options_text = " ".join(str(o) for o in options) if isinstance(options, list) else str(options or "")
+    return " ".join(str(item.get(f, "") or "") for f in ("question", "answer", "solution")) + " " + options_text
+
+
+def find_reference_defect(item: dict, lesson_content: str = "") -> str | None:
+    """Returns the offending token when `item` (question, options, answer, OR solution) names
+    a URL, a `www.`/known-extension-file reference, or a bare citation-flavored dotted token
+    (`docs.python`, `wiki.django`, …) that never appears anywhere in `lesson_content` — None
+    when the item is clean or `lesson_content` is unavailable (fails open: no lesson_content
+    means nothing to check against, not a rejection).
+
+    TOKEN-FIRST, not context-gated (2026-08-16 redesign — see the module docstring above for
+    why the earlier phrasing-gated version missed a real regeneration-round defect). A known
+    code namespace (`os`, `sys`, `datetime`, `self`, …) as the first label is ALWAYS allowed,
+    regardless of grounding — that is what keeps this from being a broad dotted-token ban.
+
+    Membership is checked against the EXACT tokens extracted from `lesson_content`, not
+    substring containment — plain `token in haystack` let `www.python` through as "grounded"
+    merely because it is a text-prefix of the lesson's real `www.python.org`. `www.python` and
+    `www.python.org` are different domains; one appearing does not ground the other."""
+    if not isinstance(item, dict) or not str(lesson_content or "").strip():
+        return None
+    text = _exercise_text(item)
+    real_tokens = _reference_tokens(lesson_content)
+    for pattern in (_URL_TOKEN, _WWW_TOKEN, _FILE_TOKEN):
+        for m in pattern.finditer(text):
+            token = m.group(0)
+            if token.lower() not in real_tokens:
+                return token
+    for m in _DOTTED_TOKEN.finditer(text):
+        first = m.group(1).lower()
+        if first in _CODE_SAFE_FIRST_LABELS or first not in _CITATION_FLAVORED_LABELS:
+            continue
+        token = m.group(0)
+        if token.lower() not in real_tokens:
+            return token
+    return None
+
+
+def is_referentially_clean(item: dict, lesson_content: str = "") -> bool:
+    """Generation-time accept gate wrapping `find_reference_defect` (True = no defect)."""
+    return find_reference_defect(item, lesson_content) is None
 # Evidence anchoring (Phase 2 D4) — additive, deterministic, zero-token
 # ══════════════════════════════════════════════════════════════════════════════
 # Two checks, not one, and the reason matters.
@@ -427,15 +720,61 @@ def _anchor_tokens(text) -> set:
     return found
 
 
-def validate_question_anchoring(item: dict, evidence: str, *, label: str = "",
-                                topic: str = "") -> list:
-    """Findings for ONE exercise against the evidence that grounded it.
+# Fenced markdown code blocks — ```python ... ``` or bare ``` ... ``` — the ONLY thing
+# `extract_lesson_code_blocks` pulls out of a lesson section; everything else (the
+# surrounding prose) is discarded on purpose, see that function's docstring.
+_FENCED_CODE_BLOCK = re.compile(r"```(?:\w+)?\n?(.*?)```", re.S)
 
-    Returns `[]` when `evidence` is empty — a seed-grounded slot has nothing to anchor to,
-    so the check simply does not apply and existing behaviour is untouched.
+
+def extract_lesson_code_blocks(lesson_content: str) -> str:
+    """Fenced code blocks ONLY, extracted from the lesson's own worked examples —
+    deliberately NOT the surrounding prose. Feeds the code-grounded anchor source
+    below (2026-08-18, Phase A of the anchoring-relevance fix): a `predict_output`/
+    `trace_execution`/`spot_the_bug` question is naturally ABOUT the lesson's own
+    example code, not the research pack's prose, so it needs its OWN evidence pool
+    to anchor against. Extracting only fenced code (not prose) is what keeps a
+    plain keyword ('break', 'continue', 'for') from qualifying on its own — those
+    words never match `_anchor_tokens`' patterns as bare English, only as part of
+    a specific identifier shape (`even_numbers`, `num_list`) that genuinely
+    appears in the example. This is still the SAME strict token-anchor mechanism
+    as research evidence; only the SOURCE pool is different."""
+    return "\n".join(_FENCED_CODE_BLOCK.findall(str(lesson_content or "")))
+
+
+def validate_question_anchoring(item: dict, evidence: str, *, label: str = "",
+                                topic: str = "", lesson_code_evidence: str = "") -> list:
+    """Findings for ONE exercise, split into two INDEPENDENT checks with different
+    preconditions:
+
+    1. Recall-shape (`_RECALL_TEMPLATES`) — pure pattern-matching over the question text,
+       needs no evidence at all, and runs REGARDLESS of whether `evidence` is present.
+       ⚠️ Real bug, found 2026-08-16: this whole function used to return `[]` immediately
+       whenever `evidence` was empty, which silently skipped the recall-shape check for
+       EVERY seed-grounded lesson — 24 of 25 Learning Paths, since research packs are the
+       exception not the rule. "Which function is used to read user input, as demonstrated
+       in the lesson?" sailed straight through Basic Input and Output's generation with no
+       gate applied at all. A title-answerable recall question is exactly as much a defect
+       without retrieved evidence as with it.
+    2. Evidence-token anchoring — genuinely CANNOT run without evidence to check against, so
+       this half alone still returns early when there is NEITHER `evidence` NOR
+       `lesson_code_evidence` to check against.
+
+    `lesson_code_evidence` (2026-08-18, Phase A — anchoring-relevance fix): a SECOND,
+    ADDITIVE anchor pool, distinct from `evidence`. Found reviewing Loop Control /
+    Variable Scope after their research pack was corrected: a `predict_output` question
+    tracing the lesson's OWN worked example legitimately shares no identifier with the
+    research pack's prose about the same concept in the abstract — different concrete
+    code, same idea — so 100% of attempts failed anchoring even against topically
+    RELEVANT evidence. The caller passes this ONLY for cognitive angles whose evidence is
+    intrinsically the lesson's own code (`exercise_planner.CODE_GROUNDED_ANGLES`) — this
+    function has no opinion on angles, it just accepts a second pool when handed one.
+    Deliberately NOT "lesson content" wholesale — see `extract_lesson_code_blocks`: only
+    fenced code, so generic lesson vocabulary still cannot anchor anything on its own,
+    exactly as before. A conceptual MCQ (no `lesson_code_evidence` passed) is completely
+    unaffected — this is additive, not a loosening of the existing rule.
 
     `topic` should carry the lesson title + topic. Tokens already in it are **excluded** from
-    counting as anchors, and that exclusion is what makes this gate work. A question can name
+    counting as anchors, and that exclusion is what makes check 2 work. A question can name
     the marquee classes of its own subject ("...in FastAPI with Pydantic?" -> `BaseModel`) and
     still be pure recall: those tokens are in the lesson title, so the learner needs no
     evidence to produce them. Requiring an anchor the title does NOT already give is what
@@ -444,7 +783,7 @@ def validate_question_anchoring(item: dict, evidence: str, *, label: str = "",
     the model simply rephrased "is used to" as "must be inherited to" — a shape blacklist is a
     treadmill, whereas the information-content rule holds regardless of phrasing.
     """
-    if not isinstance(item, dict) or not str(evidence or "").strip():
+    if not isinstance(item, dict):
         return []
 
     findings = []
@@ -458,35 +797,48 @@ def validate_question_anchoring(item: dict, evidence: str, *, label: str = "",
                 "exercise_recall_shape", "error", "exercises",
                 f"Generic identification question{where}: {question[:90]!r}. The answer is a "
                 "name and the question is answerable from the lesson title alone. Ask what the "
-                "evidence actually shows — a command, decorator, parameter, or behaviour.",
+                "lesson itself shows — a specific command, value, behaviour, or output.",
             ))
             break
 
+    evidence_text = str(evidence or "")
+    code_text = str(lesson_code_evidence or "")
+    if not evidence_text.strip() and not code_text.strip():
+        return findings
+
     free = _anchor_tokens(topic)
-    evidence_text = str(evidence)
-    evidence_tokens = _anchor_tokens(evidence) - free
+    # Two pools, checked together — a question anchored to EITHER the research evidence
+    # OR the lesson's own worked example is anchored. Combined for the token-set diff so a
+    # token appearing in one pool is not double-penalised by the other's absence.
+    combined_text = "\n\n".join(s for s in (evidence_text, code_text) if s.strip())
+    combined_tokens = _anchor_tokens(combined_text) - free
     item_tokens = _anchor_tokens(question + " " + answer) - free
     # Anchoring is tested by OCCURRENCE in the evidence, not by intersecting two extracted
     # token sets. The sets are extracted asymmetrically: a question writes `Item` in backticks
     # while the evidence shows it bare inside a code block, so set-intersection false-rejected
     # a perfectly well-anchored question. "Does this token appear in the evidence?" is both the
     # simpler test and the one that matches what anchoring actually means.
-    low = evidence_text.lower()
-    anchored = any(tok in evidence_text or tok.lower() in low for tok in item_tokens)
-    # If the evidence itself offers no token beyond the lesson's own vocabulary, there is
-    # nothing to anchor to and the gate must not fire — same fail-open spirit as empty evidence.
-    if evidence_tokens and not anchored:
+    low = combined_text.lower()
+    anchored = any(tok in combined_text or tok.lower() in low for tok in item_tokens)
+    # If neither pool offers a token beyond the lesson's own vocabulary, there is nothing to
+    # anchor to and the gate must not fire — same fail-open spirit as empty evidence.
+    if combined_tokens and not anchored:
+        source = ("the retrieved evidence or the lesson's own worked example" if code_text.strip()
+                  else "the retrieved evidence")
         findings.append(_finding(
             "exercise_evidence_anchor", "error", "exercises",
-            f"Question{where} is not anchored to the retrieved evidence: {question[:90]!r} "
+            f"Question{where} is not anchored to {source}: {question[:90]!r} "
             "shares no specific token (identifier, decorator, command, code span) with it "
             "beyond the vocabulary the lesson title already supplies.",
         ))
     return findings
 
 
-def evidence_anchor_candidates(evidence: str, *, topic: str = "", limit: int = 14) -> list:
-    """The concrete items in `evidence` a question could legitimately turn on.
+def evidence_anchor_candidates(evidence: str, *, topic: str = "", limit: int = 14,
+                               lesson_code_evidence: str = "") -> list:
+    """The concrete items a question could legitimately turn on, drawn from `evidence`
+    PLUS `lesson_code_evidence` when the caller supplies it (code-grounded angles only —
+    see `validate_question_anchoring`).
 
     This is the SAME extraction the gate checks against, exposed so the generation prompt can
     name the candidates instead of asking the model to invent them. Ordered longest-first, on
@@ -494,12 +846,20 @@ def evidence_anchor_candidates(evidence: str, *, topic: str = "", limit: int = 1
     specific thing to ask about than a short one.
     """
     free = _anchor_tokens(topic)
-    tokens = _anchor_tokens(evidence) - free
+    combined = "\n\n".join(s for s in (str(evidence or ""), str(lesson_code_evidence or "")) if s.strip())
+    tokens = _anchor_tokens(combined) - free
     return sorted(tokens, key=lambda t: (-len(t), t))[:limit]
 
 
 def is_anchored_exercise_item(item: dict, evidence: str, *, label: str = "",
-                              topic: str = "") -> bool:
-    """Generation-time accept gate for the anchoring layer. True when `evidence` is empty,
-    so a seed-grounded slot is never rejected by a check that cannot apply to it."""
-    return not validate_question_anchoring(item, evidence, label=label, topic=topic)
+                              topic: str = "", lesson_code_evidence: str = "") -> bool:
+    """Generation-time accept gate for the anchoring layer. `evidence` empty no longer means
+    an automatic True (2026-08-16 fix) — the recall-shape half of `validate_question_anchoring`
+    applies regardless of evidence, so a seed-grounded slot CAN still fail this on a
+    title-answerable recall question. Only the evidence-token-anchor half is skipped without
+    evidence (or `lesson_code_evidence`), same as before. Note: same as the reference-defect
+    gate, this remains a PREFERENCE across `_gen_one_valid_slot`'s retries, never a hard veto —
+    an empty slot is still worse for a learner than a mediocre-but-valid recall question, so a
+    base-valid fallback is kept if nothing manages to avoid recall shape either."""
+    return not validate_question_anchoring(item, evidence, label=label, topic=topic,
+                                           lesson_code_evidence=lesson_code_evidence)

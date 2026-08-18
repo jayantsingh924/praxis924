@@ -28,7 +28,7 @@ import app.models.progress  # noqa: F401
 from app.models.content import (
     ContentItem, Domain, Exercise, Framework, LessonSection, Technology,
 )
-from app.scripts.import_content_pool import import_content_pool
+from app.scripts.import_content_pool import PoolFormatError, import_content_pool
 from app.services.content_serialization import parse_options
 from app.services.content_sync import list_pool_scopes, status as sync_status
 from app.services.curriculum_validation import BLUEPRINTS, load_path, validate as engine_validate
@@ -51,8 +51,15 @@ def main(pool_dir: str) -> int:
         if not scopes:
             print(f"NO SCOPES found under {pool_dir}")
             return 1
-        for tech, dom in scopes:
-            import_content_pool(db, f"{pool_dir}/{tech}/{dom}", status="draft")
+        try:
+            for tech, dom in scopes:
+                import_content_pool(db, f"{pool_dir}/{tech}/{dom}", status="draft")
+        except PoolFormatError as exc:
+            # Same non-zero-exit contract as any other gate failure — this only makes a
+            # malformed pool's failure legible instead of a bare traceback (harden-forward-
+            # content-promotion design D12).
+            print(f"MALFORMED POOL: {exc}")
+            return 1
         print(f"imported {len(scopes)} scopes: {['/'.join(s) for s in scopes]}")
 
         # 2. CCSS round-trip: fresh DB must be fully in_sync with the pool it came from
