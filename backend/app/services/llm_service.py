@@ -18,6 +18,7 @@ from app.services.curriculum_validators import validate_plan
 from app.prompts.learning_path_designer import LEARNING_PATH_DESIGNER
 from app.prompts.curriculum_gap_reviewer import CURRICULUM_GAP_REVIEWER
 from app.prompts.curriculum_granularity_reviewer import CURRICULUM_GRANULARITY_REVIEWER
+from app.services.exercise_planner import ANGLE_INSTRUCTIONS
 from app.prompts.syllabus_designer import SYLLABUS_DESIGNER
 
 logger = logging.getLogger("Praxis924.LLM")
@@ -35,11 +36,19 @@ def _rich_formatting_guide(section_label: str) -> str:
     """Shared instructions for callout boxes, an opening TL;DR, and optional
     Mermaid diagrams — appended to every section generate/improve/revise prompt
     so these conventions stay consistent across the whole pipeline. The
-    frontend markdown renderer recognizes these exact blockquote/fence forms."""
+    frontend markdown renderer recognizes these exact blockquote/fence forms.
+
+    ⚠️ TL;DR is a LESSON-level takeaway, not a per-section one. Giving every
+    section its own opening TL;DR line was measured to produce the same "install
+    → verify → run" sentence 3-4 times in one lesson (once per section) — a
+    learner reads the same one-liner repeatedly before reaching new content. Only
+    Main Explanation (the first section a learner reads) gets one; every other
+    section must open directly with its own content."""
     tldr = (
         "- Start the section with a one-line takeaway: `> **TL;DR:** <the single most important "
-        "sentence a learner should remember>`. This must be the very first line.\n"
-        if section_label.strip().lower() != "summary" else ""
+        "sentence a learner should remember>`. This must be the very first line. This is the ONLY "
+        "section in the lesson that gets a TL;DR — do not add one anywhere else.\n"
+        if section_label.strip().lower() == "main explanation" else ""
     )
     return (
         "\nCALLOUTS — use a blockquote with one of these exact bold labels for asides that deserve "
@@ -48,10 +57,11 @@ def _rich_formatting_guide(section_label: str) -> str:
         "- `> **Warning:** ...` — a common mistake, gotcha, or something that breaks if ignored.\n"
         "- `> **Tip:** ...` — a best practice or shortcut.\n"
         f"{tldr}\n"
-        "DIAGRAMS — when explaining an architecture, a request/response flow, or a sequence of steps "
-        "between multiple components, include ONE diagram as a fenced ```mermaid code block "
-        "(flowchart TD/LR or sequenceDiagram, keep it under 8 nodes). Skip diagrams entirely for "
-        "purely conceptual or definitional content with no flow to visualize — don't force one in.\n"
+        "DIAGRAMS — when explaining an architecture, a request/response flow, a sequence of steps "
+        "between multiple components, an installation/setup process, or a command-line workflow, "
+        "include ONE diagram as a fenced ```mermaid code block (flowchart TD/LR or sequenceDiagram, "
+        "keep it under 8 nodes). Skip diagrams entirely for purely conceptual or definitional content "
+        "with no flow to visualize — don't force one in.\n"
     )
 
 
@@ -1005,6 +1015,91 @@ class LLMService:
             "from your own knowledge — do not present it as if the evidence said it.\n\n"
         )
 
+    @staticmethod
+    def _density_block(section_label: str) -> str:
+        """Content-budget + anti-repetition rules, one per section role.
+
+        Added after production feedback (2026-08-14, screenshots of a real
+        Getting-Started-with-Python lesson): the 4-section architecture was
+        producing the SAME "install → verify → run" narrative retaught end to
+        end — once as explanation, again as a second worked example, again as
+        bullet points, again as a reteaching "summary" — instead of each
+        section pulling its own weight. The fix is not "write less" in the
+        abstract; each section role gets a concrete, different job and a size
+        cap, so the four together read as one lesson, not four overlapping
+        drafts of it. Target reading time for the WHOLE lesson (this section
+        plus the other three) is 3-5 minutes."""
+        label = section_label.strip().lower()
+        rules = {
+            "main explanation": (
+                "- This is where the concept gets TAUGHT. Everything else in the lesson only shows or "
+                "compresses what THIS section already explained — don't hold back core content for later "
+                "sections.\n"
+                "- Keep to ~250-400 words. If you're reaching for a second full example to explain the same "
+                "idea, stop — that belongs in Practical Example, not here.\n"
+            ),
+            "practical example": (
+                "- DEMONSTRATE the concept Main Explanation already taught — do not use this section to teach "
+                "a NEW concept, tool, or syntax feature that Main Explanation never introduced (e.g. don't "
+                "sneak in error handling, string formatting, or a second technique 'while we're at it'). If a "
+                "detail isn't needed to show the lesson's own concept working, leave it out.\n"
+                "- ONE small, focused example (roughly 8-15 lines of code, or the smallest reasonable "
+                "demonstration for non-code lessons). Not a second tutorial, not a bigger version of Main "
+                "Explanation's example — a single walkthrough of the exact mechanism the lesson title names.\n"
+            ),
+            "key points / rules / principles": (
+                "- Compress into 3-5 short bullets. Each bullet states something NEW or reinforces the single "
+                "most important rule — it must not restate a sentence already written in Main Explanation or "
+                "Practical Example nearly verbatim.\n"
+                "- No prose paragraphs, no re-explaining — bullets only.\n"
+            ),
+            "summary": (
+                "- Do NOT reteach the lesson. 2-3 sentences maximum: what the learner can now do, plus one "
+                "sentence bridging to what comes next. If you're describing HOW something works again, "
+                "you're rewriting Main Explanation — stop and compress instead.\n"
+                "- Never repeat a code example, a step-by-step list, or a definition already given earlier "
+                "in this lesson.\n"
+                "- PLAIN PROSE ONLY — no `#`/`##`/`###` heading of any kind (not even repeating 'Key Points' "
+                "or any other section's own heading), no bulleted or numbered list, in this section. A "
+                "Summary that reproduces Key Points' bullets — even under its own heading — is not a good "
+                "recap, it is the exact duplication this rule exists to stop: write 2-3 sentences, nothing "
+                "else.\n"
+            ),
+        }
+        return (
+            "\nCONTENT BUDGET (read before writing) — this is one section among several covering ONE lesson; "
+            "the same fact must not be taught, demonstrated, and re-summarized three separate times:\n"
+            + rules.get(label, "- Keep this section tight and avoid restating what other sections cover.\n")
+        )
+
+    @staticmethod
+    def _summary_structural_violation(section_label: str, content: str) -> str | None:
+        """Deterministic (non-LLM) structural check for the Summary section only.
+
+        Measured failure, 2026-08-14 pilot: Variables and Basic Syntax's regenerated Summary
+        reprinted the ENTIRE Key Points bullet list under its own `### Key Points` heading — a
+        real defect the `_density_block` prose instruction alone did not stop, and one an LLM
+        score approved anyway (8/10) because the reviewer judges "is this well-written", not
+        "is this structurally a duplicate of another section". A heading or a bullet/numbered
+        list inside Summary is itself the defect, independent of what it says, so this is
+        checked structurally rather than left to another LLM judgment call that can be fooled
+        the same way the first one was."""
+        if section_label.strip().lower() != "summary":
+            return None
+        for line in (content or "").splitlines():
+            stripped = line.strip()
+            if re.match(r"^#{1,6}\s", stripped):
+                return (
+                    "Summary contains a Markdown heading — Summary must be plain prose only, "
+                    "with no sub-headings of its own."
+                )
+            if re.match(r"^[-*]\s", stripped) or re.match(r"^\d+[.)]\s", stripped):
+                return (
+                    "Summary contains a bullet/numbered list — Summary must be 2-3 plain prose "
+                    "sentences, never a list (that is what Key Points is for)."
+                )
+        return None
+
     def generate_section(self, *, section_label: str, instructions: str, title: str, topic: str, source: str,
                           level: str = "basic", previously_written: str = "", exclusions=None,
                           pinned_version: str | None = None, evidence_grounded: bool = False):
@@ -1035,6 +1130,11 @@ class LLMService:
             f"belong to a *later* lesson. For example, a '{level}'-level lesson titled '{title}' should "
             "only exercise the exact mechanism named in the title (e.g. a single minimal route), never a "
             "complete CRUD app, database layer, or advanced validation unless the title itself says so. "
+            "This includes individual language/library features, not just whole apps: don't reach for "
+            "string formatting, user input, error handling, or any other syntax feature the title doesn't "
+            "name, just to make an example feel more complete — a plainer example that sticks to the "
+            "lesson's own mechanism is correct, even if a fancier one is possible. Those features get their "
+            "own lesson later, where a learner who hasn't seen this one yet can still follow along. "
             "If the practical example needs setup steps (install, virtual env, run command, verify in "
             "browser), include those explicitly and concretely — don't skip straight to code.\n\n"
             "FORMATTING — this is not optional, dense walls of prose are a failure mode:\n"
@@ -1048,6 +1148,7 @@ class LLMService:
             "- Put any code in fenced ```language code blocks, never inline paragraphs of code.\n"
             "- Prefer a short table over prose when comparing 3+ items across the same 2-3 attributes.\n"
             f"{_rich_formatting_guide(section_label)}\n"
+            f"{self._density_block(section_label)}"
             f"{anti_repeat_block}"
             f"{self._exclusions_block(exclusions)}"
             f"{self._evidence_block(evidence_grounded)}"
@@ -1058,9 +1159,18 @@ class LLMService:
         out = self._run_llm(system, user, temperature=0.5)
         return out if (out and out.strip()) else None  # None => hard failure (provider configured)
 
+    # Below content_generation.SCORE_THRESHOLD (7), so a structural violation always forces
+    # at least one improve round regardless of what the LLM itself would have scored.
+    _STRUCTURAL_VIOLATION_SCORE_CAP = 3
+
     def score_section(self, *, section_label: str, content: str, title: str = "", level: str = "basic") -> int:
+        # Deterministic FIRST: a duplicated heading/list in Summary is a structural defect an
+        # LLM score can be fooled into approving (measured: scored 8/10 in the 2026-08-14
+        # pilot). Checked before, and independent of, whether a provider is even configured —
+        # this is a pattern match, not a judgment call, so it applies in dev-fallback mode too.
+        violation = self._summary_structural_violation(section_label, content)
         if not self.available:
-            return 8  # fallback: assume acceptable so the loop ends
+            return self._STRUCTURAL_VIOLATION_SCORE_CAP if violation else 8  # fallback: assume acceptable so the loop ends
         system = (
             "You are a strict content-quality reviewer. Score the lesson section from 0 to 10 "
             "for accuracy, clarity, completeness, and usefulness. Also penalize scope creep: if the "
@@ -1069,7 +1179,12 @@ class LLMService:
             "code), score it below 7 regardless of how well-written it is. Also penalize poor formatting: "
             "if the section is a wall of long, undifferentiated paragraphs with no sub-headings, no bullet "
             "lists for steps/rules/options, and no bold key terms, score it below 7 even if the prose "
-            "itself is accurate — it must be scannable, not just correct. Respond with ONLY the integer."
+            "itself is accurate — it must be scannable, not just correct. Also penalize BLOAT AND SELF-"
+            "REPETITION: if the section restates the same point, example, or step sequence more than once "
+            "in its own body (e.g. explaining 'install then verify then run' and then re-explaining the "
+            "same three steps in a second worked example a few paragraphs later), or pads with a second "
+            "example that teaches nothing new, score it below 7 regardless of accuracy — say it once, "
+            "clearly, and move on. Respond with ONLY the integer."
         )
         out = self._run_llm(
             system,
@@ -1078,36 +1193,56 @@ class LLMService:
             temperature=0.0,
         )
         if not out:
-            return 7
+            return self._STRUCTURAL_VIOLATION_SCORE_CAP if violation else 7
         m = re.search(r"\d+", out)
         if not m:
-            return 7
-        return max(0, min(10, int(m.group())))
+            return self._STRUCTURAL_VIOLATION_SCORE_CAP if violation else 7
+        llm_score = max(0, min(10, int(m.group())))
+        return min(llm_score, self._STRUCTURAL_VIOLATION_SCORE_CAP) if violation else llm_score
 
     def improve_section(self, *, section_label: str, content: str, source: str, score: int,
                          title: str = "", level: str = "basic", exclusions=None,
                          pinned_version: str | None = None,
-                         evidence_grounded: bool = False) -> str:
+                         evidence_grounded: bool = False, previously_written: str = "") -> str:
         if not self.available:
             return content
         system = (
             "You are an expert technical educator improving a lesson section. Fix inaccuracies, "
             "add missing depth, rein in scope creep (cut anything that belongs in a later lesson), "
-            "and improve clarity and examples. Return ONLY the improved Markdown."
+            "cut self-repetition and bloat, and improve clarity and examples. Return ONLY the improved "
+            "Markdown."
         )
+        anti_repeat_block = (
+            f"Content already written for earlier sections of THIS SAME lesson — the rewrite must NOT "
+            f"repeat the same explanations, examples, or points already covered there:\n{previously_written}\n\n"
+        ) if previously_written else ""
+        # Deterministic, actionable — not just "your score is low, try harder". Without naming
+        # the exact defect, a retry can easily reproduce it a different way (e.g. move the
+        # duplicated list to prose instead of removing it).
+        violation = self._summary_structural_violation(section_label, content)
+        structural_block = (
+            f"STRUCTURAL DEFECT (must fix, this is why the score is low) — {violation} Rewrite the "
+            "ENTIRE section as 2-3 plain prose sentences: no heading, no bulleted or numbered list, "
+            "and no reproducing Key Points (or any other section) in any form, under any heading.\n\n"
+        ) if violation else ""
         user = (
             f"Lesson title: {title or '-'}\nLesson level: {level}\nSection type: {section_label}\n"
             f"Current score: {score}/10 (target >= 7)\n\n"
             f"Current content:\n{content}\n\nSource material:\n{source or '(none)'}\n\n"
+            f"{structural_block}"
+            f"{anti_repeat_block}"
             f"{self._exclusions_block(exclusions)}"
             f"{self._evidence_block(evidence_grounded)}"
             f"{self._version_block(pinned_version)}"
             "Rewrite it to be significantly better, and make sure it stays scoped to exactly what this "
-            "lesson's title promises — no borrowing content from later, more advanced lessons. Make it "
+            "lesson's title promises — no borrowing content from later, more advanced lessons. If the "
+            "current content restates the same point twice (a second example that teaches nothing new, a "
+            "reteaching in different words), CUT the repeat rather than polishing both copies. Make it "
             "scannable: short paragraphs (2-4 sentences), `###` sub-headings between distinct ideas, "
             "bullet/numbered lists for steps or rules instead of prose, **bold** key terms, and code in "
             "fenced code blocks.\n"
             f"{_rich_formatting_guide(section_label)}"
+            f"{self._density_block(section_label)}"
         )
         return self._run_llm(system, user, temperature=0.5) or content
 
@@ -1231,11 +1366,157 @@ class LLMService:
         parsed = self._safe_json_dict(out)
         return parsed
 
+    @staticmethod
+    def _self_contained_exercise_policy_block() -> str:
+        """UNCONDITIONAL exercise-generation policy (owner ruling, 2026-08-16 — "Round 8"),
+        after Round 7's Strings-specific fix proved the fix but not the scope: rescanning the
+        remaining 6 Python Basics lessons found the SAME external-reference hallucination
+        recurring across Lists, Dictionaries, Basic I/O, and Type Conversion — 40+ instances
+        (`https://docs.python.org/...`, `www.python`, `index.html`, `introduction.html`,
+        `lexical_analysis.html`), every one correctly rejected by the validator, but a
+        curriculum-wide tendency, not a one-lesson quirk Round 7's narrower fix could close on
+        its own. Basic Input and Output also surfaced a SECOND, independent defect class:
+        generic identification questions answerable from the lesson title alone ("Which
+        function is used in Python to read user input **as demonstrated in the lesson**?") —
+        the exact recall shape `exercise_validators._RECALL_TEMPLATES` already catches, but
+        ONLY when evidence is present (a seed-grounded lesson has none, and 24 of 25 Learning
+        Paths are seed-grounded per this repo's own research-rollout numbers). This block
+        states the general POLICY explicitly, as its own numbered contract, rather than
+        threading another one-off patch through the existing reference-specific instruction —
+        the two blocks are independent and both always present."""
+        return (
+            "EXERCISE POLICY — every question must satisfy ALL of these:\n"
+            "1. Self-contained: answerable from the lesson content above alone, with no outside "
+            "resource required.\n"
+            "2. Lesson-grounded: test what THIS lesson actually showed — its own commands, "
+            "syntax, values, or behavior — not generic facts a learner could answer without "
+            "reading it.\n"
+            "3. No external references by default: never introduce a website, URL, domain, "
+            "documentation page, or filename unless that exact resource is itself an explicit "
+            "part of this lesson's own content (see REFERENCES below for the full rule).\n"
+            "4. Not a recall-shape question: if it can be answered correctly from the lesson's "
+            "TITLE or topic alone — 'Which function/command/keyword is used to do X, as shown "
+            "in the lesson?' — without needing any specific detail the lesson taught, rewrite "
+            "it to turn on a concrete value, output, or behavior instead (e.g. 'What does "
+            "`input()` return before conversion?' rather than 'Which function reads user input, "
+            "as demonstrated in the lesson?').\n"
+            "5. Tests understanding or application, not documentation lookup: the learner should "
+            "reason about behavior or code, never 'look up' an external fact.\n\n"
+        )
+
+    @staticmethod
+    def _mcq_options_contract_block() -> str:
+        """UNCONDITIONAL — always in the prompt, every angle (2026-08-18, Phase B).
+
+        Root-cause diagnostic (read-only, no code changed until this fix): a `predict_output`
+        candidate came back as syntactically valid JSON with `"options": []` — the model wrote
+        a full question + a large embedded code block + a correct answer + a solution, and
+        simply never populated the options array. Reproduced on a fresh call with the SAME
+        prompt and slot (intermittent, not slot- or angle-specific — the OTHER attempt on the
+        exact same slot came back with 4 well-formed options). `_safe_json_list` and
+        `_coerce_exercise_items` were checked and do not touch `options` at all — nothing is
+        lost after generation; the model itself sometimes omits it.
+
+        This is UNCONDITIONAL (every MCQ, not just the code-grounded angles where it was
+        observed) because "an MCQ needs 2-4 non-empty options" is true regardless of angle —
+        it tightens nothing that was previously looser for `choose_correct_usage`/
+        `reasoning_why`/etc., it only makes an always-true requirement explicit. There is no
+        JSON-schema layer in this codebase to add a `minItems` constraint to (deliberately —
+        see `llm_runnable.py`'s ban on native provider SDKs: schema/function-calling shapes
+        differ per provider and a schema-level constraint would only ever cover the OpenAI-
+        shaped providers, not Gemini/HF). The prompt instruction is therefore the whole fix,
+        not a fallback for a missing schema constraint."""
+        return (
+            "OPTIONS CONTRACT for multiple-choice questions — this is not optional:\n"
+            "- Every question MUST have between 2 and 4 non-empty answer options. NEVER return "
+            "\"options\": [] or omit the options array.\n"
+            "- The \"answer\" field MUST be the exact text of one of the options.\n"
+            "- For a question that asks what code prints, returns, or evaluates to: work out "
+            "the code's actual behavior AND at least one or two plausible-but-wrong results "
+            "FIRST, then write the options array, and only then finalize the question text and "
+            "answer. Do not write the question and answer before you know what the options "
+            "will be.\n\n"
+        )
+
+    @staticmethod
+    def _no_invented_reference_block() -> str:
+        """UNCONDITIONAL — always in the prompt, evidence-grounded or not. Root-cause fix,
+        2026-08-15 (owner ruling, after `find_reference_defect` measured most of a lesson's
+        exercises failing on real invented citations): `_evidence_block()`'s "never cite a
+        source" instruction only reaches evidence-grounded (research) generation. Every
+        Learning Path with no research pack — the large majority — got NO such instruction at
+        all, and the model reliably filled that gap itself.
+
+        ⚠️ v1 of this block (2026-08-15) named 'docs.python'/'www.python' as EXAMPLES of what
+        not to invent — and that backfired concretely, traced 2026-08-16: a Strings lesson's
+        exercise generator needs SOME string literal for its "create a string" questions, and
+        the model lifted those exact example tokens straight out of its own prompt and used
+        them AS the example content (`my_string = "index.html"`, `website = "Visit
+        www.python"`, `string_with_docs = "...docs.python"`) — not as citations at all, just
+        as convenient-looking text sitting right there in context. Naming a concrete forbidden
+        example handed the model vocabulary to reuse instead of a pattern to avoid. v2 never
+        writes a literal candidate string the model could copy, and extends the rule to EVERY
+        string literal in the exercise (not just citations/questions) — the Strings-lesson
+        failure was never about citing a source, it was about picking a URL/filename-SHAPED
+        value as filler content."""
+        return (
+            "REFERENCES — do not invent, name, or ask about a URL, website, or documentation "
+            "page as if this lesson taught it, unless the lesson content above shows that "
+            "EXACT address, and do not frame a question as 'which website/documentation page "
+            "should you visit...' at all unless the lesson content literally names that page. "
+            "This applies to EVERY string literal you write, not only citations: when a "
+            "question needs example text for a string, use ordinary plain content (a name, a "
+            "greeting, a short sentence) — never a value shaped like a domain, URL, or "
+            "filename (anything with a dot joining two word-like parts, or a web/file "
+            "extension), even as throwaway filler, because it reads as a real address or file "
+            "whether you intended that or not. Test the lesson's own mechanics instead — "
+            "syntax, commands, behavior, output.\n\n"
+        )
+
+    @staticmethod
+    def _replacement_rejection_block(rejection_context: dict | None) -> str:
+        """Structured feedback for a REPLACEMENT attempt on a slot whose earlier attempt(s)
+        were rejected (bounded 2-round replacement, owner ruling 2026-08-16, after Round 5
+        measured the validator catching 50+ hallucinated references across every attempt with
+        no structured feedback at all — the model got only a fresh, context-free prompt each
+        retry and reproduced the same defect class with a different fake reference each time).
+        Deliberately NOT the full rejected exercise object (question/options/answer verbatim)
+        — handing the model its own rejected text invites it to lightly reword the SAME
+        defect rather than avoid the defect class; a compact, structured summary (what kind of
+        defect, which exact tokens are now forbidden) steers without giving it something to
+        copy from."""
+        if not rejection_context:
+            return ""
+        categories = rejection_context.get("defect_categories") or []
+        forbidden = rejection_context.get("forbidden_references") or []
+        lines = ["PREVIOUS ATTEMPT(S) FOR THIS SLOT WERE REJECTED — do not repeat the same mistake:\n"]
+        if categories:
+            lines.append(f"- Defect type(s) already rejected: {', '.join(categories)}.\n")
+        if forbidden:
+            lines.append(
+                "- Forbidden — do NOT use these tokens anywhere, INCLUDING as filler string "
+                "literal content (they were rejected as fake external references, not because "
+                "of a specific wording — reusing them as 'just an example string' is the same "
+                f"defect): {', '.join(forbidden)}. A different fake reference in the same shape "
+                "is still the same defect, not a fix.\n"
+            )
+        lines.append(
+            "- Write a SELF-CONTAINED question using only what this lesson's own content "
+            "shows: no URL, domain, file path, or external documentation reference of any "
+            "kind unless the lesson content above literally states it — and if the question "
+            "needs example string content, use ordinary plain text (a name, a greeting, a "
+            "short sentence), never anything shaped like a domain, URL, or filename. Test the "
+            "same learning objective from a genuinely different angle, not a reworded repeat.\n\n"
+        )
+        return "".join(lines)
+
     def generate_exercises(self, *, kind: str, kind_label: str, title: str, topic: str, source: str, count: int,
                             lesson_content: str = "", objective: str = "", avoid: list | None = None,
                             pinned_version: str | None = None,
                             evidence_grounded: bool = False,
-                            anchor_hints: list | None = None) -> list | None:
+                            anchor_hints: list | None = None,
+                            rejection_context: dict | None = None,
+                            cognitive_angle: str = "") -> list | None:
         if not self.available:
             return self._fallback_exercises(kind, title, count)
         system = (
@@ -1243,6 +1524,17 @@ class LLMService:
             "developer lesson. Respond as STRICT JSON only — no markdown, no commentary."
         )
         objective_prompt = f"Specifically, target and evaluate the learning objective: '{objective}'." if objective else ""
+        # Question-FORMAT diversity (2026-08-17 fix): distinct from `avoid_prompt` below, which
+        # stops the same CONTENT being re-asked. Without this, the model defaults to one
+        # habitual stem for a whole lesson (measured: "In the provided code example, what will
+        # happen if..." reworded across 8-10/10 slots) even when every underlying code/value is
+        # genuinely different — real variety, but it reads as one template repeated. The angle
+        # is assigned deterministically per slot by `exercise_planner` (COGNITIVE_ANGLES), not
+        # chosen by the model, so it can't collapse back to its own default under load.
+        angle_prompt = ""
+        angle_instruction = ANGLE_INSTRUCTIONS.get(cognitive_angle)
+        if angle_instruction:
+            angle_prompt = f"\nQUESTION FORMAT for this one: {angle_instruction}\n"
         # Anti-repeat: slots are planned round-robin over a lesson's objectives, so several
         # slots legitimately share one objective. Without the list of questions already
         # written for this lesson, each such slot regenerates the SAME question from the same
@@ -1251,11 +1543,23 @@ class LLMService:
         avoid_prompt = ""
         if avoid:
             joined = "\n".join(f"- {q}" for q in avoid if q)
+            # Opening-phrase list, alongside the full questions above: the "don't re-ask"
+            # instruction stops content duplication but says nothing about PHRASING, so the
+            # model reliably reused the same opening words on a genuinely new question. Naming
+            # the actual stems already used (not a generic rule) blocks that directly.
+            stems = "; ".join(
+                f'"{" ".join(q.split()[:7])}…"' for q in avoid if q and len(q.split()) > 3
+            )
             avoid_prompt = (
                 "\nQuestions ALREADY written for this lesson — you MUST ask about different "
                 "aspects, values, or operators; do not paraphrase or re-ask any of these:\n"
                 f"{joined}\n"
             )
+            if stems:
+                avoid_prompt += (
+                    f"\nOpening phrases already used — do not start your question with any of "
+                    f"these, even for a different concept: {stems}\n"
+                )
         # Deterministic anchor list. The existing "prefer 'Which decorator/command does Y?'"
         # instruction was measured as insufficient on its own: the model obligingly wrote
         # "Which command is used to receive a body from a PUT request?" — the preferred SHAPE
@@ -1282,15 +1586,22 @@ class LLMService:
             "definitions a learner could answer without ever reading the lesson (avoid questions like "
             f"'What is X?'; prefer 'Which decorator/command/line does Y?').\n"
             f"{objective_prompt}\n"
+            f"{angle_prompt}"
             f"{anchor_prompt}"
             f"{avoid_prompt}\n"
             f"Lesson content the learner just read:\n{(lesson_content or '(none)')[:3000]}\n\n"
             f"Background source material:\n{source or '(none)'}\n\n"
+            f"{self._self_contained_exercise_policy_block()}"
+            f"{self._mcq_options_contract_block() if kind == 'mcq' else ''}"
+            f"{self._no_invented_reference_block()}"
+            f"{self._replacement_rejection_block(rejection_context)}"
             f"{self._evidence_block(evidence_grounded)}"
             f"{self._version_block(pinned_version)}"
             'Return a JSON array. Each item must have keys: "question" (string), '
-            '"options" (array of strings; non-empty ONLY for multiple-choice, else []), '
-            '"answer" (string), "solution" (string explanation or calculation steps).'
+            + ('"options" (array of 2 to 4 non-empty strings — never empty), '
+               if kind == 'mcq' else
+               '"options" (array of strings; non-empty ONLY for multiple-choice, else []), ')
+            + '"answer" (string), "solution" (string explanation or calculation steps).'
         )
         # No cache: exercises want variety, and a cached empty/invalid item would defeat
         # the per-slot retry (see _chat's use_cache note).

@@ -55,6 +55,38 @@ class PaymentRequiredError(AppException):
         super().__init__("subscription_required", message, status_code=402)
 
 
+class LegacyPoolRouteError(AppException):
+    """The four `/admin/pool/*` routes (export/import/import-dir/scan) speak the OLD
+    Markdown+quiz-YAML pool format (services/pool_service.py). The real content_pool/ has been
+    canonical JSON (schema v2) since ADR 0015, so import/scan against it silently no-op — a
+    `total_new: 0` that reads as "nothing pending" instead of "wrong format" (audit finding F3,
+    docs/architecture/content-lifecycle-audit.md §2). Refusing loudly here beats that silent zero.
+
+    410, not 409: nothing about the CURRENT request could ever succeed against this route — it's
+    not a transient state conflict, the route itself is retired in favour of /admin/sync/*.
+    The underlying pool_service functions are NOT removed (still used by the CLI scripts and by
+    SEED_POOL_DIR at startup) — only the HTTP surface is refused.
+    """
+    def __init__(self, message: str = (
+        "This route reads/writes the legacy Markdown+quiz-YAML content pool and no longer "
+        "matches the canonical JSON content pool (schema v2). Use GET /admin/sync/status and "
+        "POST /admin/sync/pull instead."
+    )):
+        super().__init__("LEGACY_POOL_ROUTE_DEPRECATED", message, status_code=410)
+
+
+class NoActiveGenerationError(AppException):
+    """Cancel was requested but there is no `queued`/`generating` run to cancel — never
+    silently "succeed" against nothing, or the button would look like it worked while the
+    admin is actually looking at a stale page (e.g. the run already finished a moment ago).
+
+    409, not 404: the lesson exists, its CURRENT state just conflicts with "cancel something
+    running" — same reasoning as `ResearchUnavailableError`.
+    """
+    def __init__(self, message: str = "No generation run is currently in progress for this lesson"):
+        super().__init__("NO_ACTIVE_GENERATION", message, status_code=409)
+
+
 class ServiceUnavailableError(AppException):
     """A required upstream (LLM provider, code sandbox) is down or quota-exhausted.
     The operation is safe to retry — nothing was persisted."""

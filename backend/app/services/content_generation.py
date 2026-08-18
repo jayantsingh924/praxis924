@@ -40,15 +40,28 @@ MAX_IMPROVE_ROUNDS = 2
 MAX_SOURCE_CHARS = 3000
 
 # Section type -> (human label, author instructions)
+#
+# Each section has ONE job, and the jobs must not overlap — the 2026-08-14 production
+# feedback (screenshots of a real "Getting Started with Python" lesson) was that the same
+# "install -> verify -> run" narrative got taught, then re-demonstrated, then re-listed, then
+# re-summarized: four passes over one fact instead of four sections each pulling their own
+# weight. TEACH (Main Explanation) -> SHOW (Practical Example) -> COMPRESS (Key Points) ->
+# RECAP, never reteach (Summary). See llm_service._density_block for the per-section size/role
+# rules enforced in the actual generation prompt.
 SECTION_PLAN = [
     (SectionType.main_explanation, "Main Explanation",
-     "Explain the concept thoroughly from basics to advanced, with definitions and reasoning."),
+     "TEACH the concept: explain what it is and why it matters, scoped to exactly what this "
+     "lesson's title promises — not a survey of everything related to it."),
     (SectionType.practical_explanation, "Practical Example",
-     "Give a concrete, real-world practical example with a runnable code snippet and walkthrough."),
+     "SHOW the concept from Main Explanation in action with ONE small, focused runnable example "
+     "and a walkthrough. Do not introduce a new concept, tool, or syntax feature this lesson "
+     "hasn't already taught, even briefly — that belongs to whichever lesson owns it."),
     (SectionType.key_principles, "Key Points / Rules / Principles",
-     "List the key points, rules, and principles as concise, memorable bullet points."),
+     "COMPRESS the lesson into 3-5 short, memorable bullet points — do not reteach or "
+     "re-explain what Main Explanation and Practical Example already covered."),
     (SectionType.summary, "Summary",
-     "Summarize the lesson in a short, clear recap a learner can revise quickly."),
+     "RECAP in 2-3 sentences what the learner can now do, plus a bridge to what's next. "
+     "Never reteach the concept, re-walk the example, or repeat a list already given above."),
 ]
 
 
@@ -79,6 +92,16 @@ class LLMUnavailableError(RuntimeError):
     """Raised when a configured LLM provider fails mid-generation (e.g. HF quota/402,
     network) so the lesson is marked failed and stays re-runnable — rather than being
     silently persisted with placeholder content."""
+
+
+class ExerciseCardinalityError(RuntimeError):
+    """Raised when a lesson generation run cannot fill every planned exercise slot
+    (target 10, `exercise_planner.plan_exercises(..., target_count=10)`) within its
+    bounded retry budget. "10 interactive exercises" is a product/UI contract, not a
+    tuning knob — a run that only produces 6-8 valid exercises must fail and stay
+    re-runnable, the same as an LLM outage, rather than silently persist as
+    `generated` with fewer exercises than the contract promises (owner ruling,
+    2026-08-15, after the pilot regenerations measured exactly this shortfall)."""
 
 
 def _parse_exclusions(raw_content: str) -> list[str]:
@@ -114,7 +137,7 @@ def _generate_one_section(section_type, label, instructions, *, title, topic, so
         # excluded topic the first draft correctly avoided.
         content = llm_service.improve_section(
             section_label=label, content=content, source=source, score=score, title=title, level=level,
-            exclusions=exclusions,
+            exclusions=exclusions, previously_written=previously_written,
         )
         score = llm_service.score_section(section_label=label, content=content, title=title, level=level)
     return content, score, rounds
@@ -208,6 +231,7 @@ def generate_lesson(content_id: UUID) -> None:
                 count=1,
                 lesson_content=lesson_content,
                 objective=slot.objective,
+                cognitive_angle=slot.cognitive_angle,
             )
             if items is None:  # provider configured but failed — don't persist junk
                 raise LLMUnavailableError(f"LLM unavailable generating {slot.kind_label} exercises")

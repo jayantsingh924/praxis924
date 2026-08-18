@@ -28,13 +28,14 @@ from app.services.llm_service import llm_service
 from app.services.datasource_service import retrieve_chunks, framework_has_data
 from app.services.content_generation import (
     SECTION_PLAN, SCORE_THRESHOLD, MAX_IMPROVE_ROUNDS,
-    MAX_SOURCE_CHARS, LLMUnavailableError, _build_source, is_valid_exercise_item,
-    _parse_exclusions,
+    MAX_SOURCE_CHARS, LLMUnavailableError, ExerciseCardinalityError, _build_source,
+    is_valid_exercise_item, _parse_exclusions,
 )
-from app.services.exercise_planner import exercise_planner
+from app.services.exercise_planner import exercise_planner, CODE_GROUNDED_ANGLES
 from app.services.exercise_validators import (
     is_clean_exercise_item, validate_exercise_item,
     is_anchored_exercise_item, validate_question_anchoring, evidence_anchor_candidates,
+    find_reference_defect, extract_lesson_code_blocks,
 )
 from app.services.exercise_revisions import get_or_create_revision
 from app.services.lesson_revisions import (
@@ -300,7 +301,14 @@ def _ground_source_step(content_id: str, run_id: str) -> dict:
         retrieved = []
         if framework_has_data(db, lesson.framework_id):
             query = f"{title} {topic}".strip()
-            retrieved = retrieve_chunks(db, lesson.framework_id, query, k=6)
+            # allow_research=False: this base retrieval runs for EVERY lesson regardless of
+            # its own use_research choice, so it must never pull research-pack chunks — that
+            # is exclusively the per-consumer path's job, a few lines below (`research.get
+            # ("enabled")` + `_retrieve_evidence_step`), which resolves THIS lesson's own
+            # research state before ever touching a research chunk. Without this, platform
+            # research being ON plus a ready pack silently research-grounded every standard
+            # (use_research=False) generation in the framework — found 2026-08-14, P1 pass.
+            retrieved = retrieve_chunks(db, lesson.framework_id, query, k=6, allow_research=False)
             if retrieved:
                 source = "\n\n---\n\n".join(item["chunk"].text for item in retrieved)
                 logger.info("Lesson %s grounded with %s retrieved chunks", content_id, len(retrieved))
@@ -441,13 +449,15 @@ def _score_section_step(label: str, content: str, title: str = "", level: str = 
 @DBOS.step(retries_allowed=False)
 def _improve_section_step(label: str, content: str, source: str, score: int, title: str = "", level: str = "basic",
                           exclusions: list | None = None, pinned_version: str | None = None,
-                          evidence_grounded: bool = False) -> str:
+                          evidence_grounded: bool = False, previously_written: str = "") -> str:
     # The improve pass gets the SAME version as the draft. Without it a rewrite could
-    # reintroduce another version's behaviour after the draft had it right.
+    # reintroduce another version's behaviour after the draft had it right. It also gets the
+    # same `previously_written` context as the draft pass — otherwise the review/improve loop
+    # can reintroduce the exact cross-section repetition it was asked to fix (2026-08-14).
     return llm_service.improve_section(
         section_label=label, content=content, source=source, score=score, title=title, level=level,
         exclusions=exclusions, pinned_version=pinned_version,
-        evidence_grounded=evidence_grounded,
+        evidence_grounded=evidence_grounded, previously_written=previously_written,
     )
 
 
@@ -458,13 +468,15 @@ _MAX_EXERCISE_ATTEMPTS = 3  # per slot: retry an invalid item a couple of times 
 def _gen_exercises_step(
     kind: str, kind_label: str, title: str, topic: str, source: str, count: int, lesson_content: str = "",
     objective: str = "", avoid: list | None = None, pinned_version: str | None = None,
-    evidence_grounded: bool = False, anchor_hints: list | None = None
+    evidence_grounded: bool = False, anchor_hints: list | None = None,
+    rejection_context: dict | None = None, cognitive_angle: str = "",
 ) -> list:
     items = llm_service.generate_exercises(
         kind=kind, kind_label=kind_label, title=title, topic=topic, source=source, count=count,
         lesson_content=lesson_content, objective=objective, avoid=avoid,
         pinned_version=pinned_version, evidence_grounded=evidence_grounded,
-        anchor_hints=anchor_hints,
+        anchor_hints=anchor_hints, rejection_context=rejection_context,
+        cognitive_angle=cognitive_angle,
     )
     if items is None:
         # Provider configured but call failed / output unparseable — fail the run
@@ -478,7 +490,9 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
                         pinned_version: str | None = None,
                         evidence_grounded: bool = False,
                         evidence: str = "",
-                        anchor_rejects: list | None = None) -> dict | None:
+                        anchor_rejects: list | None = None,
+                        rejection_context: dict | None = None,
+                        rejection_log: list | None = None) -> dict | None:
     """Generate ONE valid item for a slot, retrying invalid output.
 
     A slot occasionally yields an item whose answer is not among its options (an
@@ -495,6 +509,7 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
     Exact-string dedup alone was not enough: the model reliably rephrases the same
     question across slots that share an objective, which reads as a distinct string."""
     kind = slot["kind"]
+    cognitive_angle = slot.get("cognitive_angle", "")
     accepted = accepted if accepted is not None else []
     anchor_rejects = anchor_rejects if anchor_rejects is not None else []
     # The anchoring gate (Phase 2 D4) is a PREFERENCE ACROSS RETRIES, never a veto that can
@@ -505,15 +520,26 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
     # held here and returned if no attempt manages to anchor.
     fallback = None
     free_vocab = "%s %s" % (title, topic)
+    # Phase A anchoring-relevance fix (2026-08-18): for angles whose evidence is
+    # intrinsically the lesson's OWN worked example (predict_output/trace_execution/
+    # spot_the_bug — see CODE_GROUNDED_ANGLES), the lesson's fenced code blocks are a
+    # SECOND, additive anchor pool alongside research evidence. "" for every other
+    # angle — this is what keeps a conceptual MCQ's anchoring exactly as strict as
+    # before; only code-grounded angles gain the extra pool.
+    lesson_code_evidence = (
+        extract_lesson_code_blocks(lesson_content) if cognitive_angle in CODE_GROUNDED_ANGLES else ""
+    )
     # The gate's own extraction, handed to the prompt so the model is asked to anchor on a
     # named candidate rather than guess what would satisfy the check.
-    hints = evidence_anchor_candidates(evidence, topic=free_vocab) if evidence else []
+    hints = (evidence_anchor_candidates(evidence, topic=free_vocab, lesson_code_evidence=lesson_code_evidence)
+             if (evidence or lesson_code_evidence) else [])
     for attempt in range(_MAX_EXERCISE_ATTEMPTS):
         items = _gen_exercises_step(
             slot["kind"], slot["kind_label"], title, topic, source, 1,
             lesson_content, objective=slot.get("objective", ""), avoid=asked,
             pinned_version=pinned_version, evidence_grounded=evidence_grounded,
-            anchor_hints=hints,
+            anchor_hints=hints, rejection_context=rejection_context,
+            cognitive_angle=cognitive_angle,
         )
         cand = items[0] if items else None
         q = str((cand or {}).get("question", "")).strip()
@@ -522,16 +548,29 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
             # same-answer-same-objective signal, which catches rewordings that
             # text similarity alone misses.
             cand.setdefault("objective", slot.get("objective", ""))
-        # Phase 2 D4: a THIRD gate, and only when the slot was grounded by research
-        # evidence. `evidence` is "" for a seed-grounded slot, and the anchoring check
-        # returns no findings for empty evidence — so this cannot reject an item on a path
-        # that has nothing to anchor to.
+        # Phase 2 D4: a THIRD gate, and only when there is something to anchor against —
+        # research evidence, OR (Phase A, 2026-08-18) the lesson's own code for
+        # CODE_GROUNDED_ANGLES via `lesson_code_evidence`. Both "" for a seed-grounded
+        # slot on a non-code-grounded angle, and the anchoring check returns no findings
+        # when both are empty — so this cannot reject an item on a path with nothing to
+        # anchor to either way.
         # Title+topic are discounted by the gate: a question that only names the lesson's own
         # marquee classes is answerable from the title, not the evidence.
-        anchored = (is_anchored_exercise_item(cand, evidence, topic=free_vocab)
+        anchored = (is_anchored_exercise_item(cand, evidence, topic=free_vocab,
+                                              lesson_code_evidence=lesson_code_evidence)
                     if cand else False)
-        base_ok = bool(cand) and is_valid_exercise_item(kind, cand) and is_clean_exercise_item(
-            kind, cand, against=accepted)
+        # find_reference_defect: catches a hallucinated URL/domain/filename (`docs.python`,
+        # `www.python`, `index.html`) in the question or answer that this lesson never
+        # actually mentioned — a seed-grounded slot has no `_evidence_block()` telling the
+        # model not to invent a citation, and it did anyway (2026-08-14 pilot finding).
+        # `lesson_content` is the SAME text the slot was generated from, so a real reference
+        # the lesson taught (e.g. `python.org` as the download site) is never rejected.
+        reference_defect = find_reference_defect(cand, lesson_content) if cand else None
+        base_ok = (
+            bool(cand) and is_valid_exercise_item(kind, cand)
+            and is_clean_exercise_item(kind, cand, against=accepted)
+            and reference_defect is None
+        )
         if base_ok and anchored:
             return cand
         if base_ok and fallback is None:
@@ -539,7 +578,19 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
         if cand:
             notes = [f["note"][:120] for f in validate_exercise_item(kind, cand)]
             notes += [f["note"][:120] for f in
-                      validate_question_anchoring(cand, evidence, topic=free_vocab)]
+                      validate_question_anchoring(cand, evidence, topic=free_vocab,
+                                                  lesson_code_evidence=lesson_code_evidence)]
+            if reference_defect:
+                notes.append(f"ungrounded reference {reference_defect!r} not in lesson content")
+            if rejection_log is not None and not base_ok:
+                # Structured, not the raw rejected text — the replacement prompt is meant to
+                # steer the model away from the DEFECT CLASS, not hand it its own rejected
+                # question to lightly reword (2026-08-16, after Round 5 measured the model
+                # reproducing the same hallucinated-reference habit every unguided retry).
+                rejection_log.append({
+                    "defect_category": "ungrounded_reference" if reference_defect else "invalid_or_duplicate",
+                    "reference": reference_defect,
+                })
             if not anchored:
                 anchor_rejects.append(slot.get("slot_key"))
             logger.info(
@@ -573,6 +624,87 @@ def _audit_exercises_step(title: str, topic: str, lesson_content: str, exercises
         logger.exception("Exercise audit failed for '%s' (non-fatal, keeping exercises)", title)
         return []
     return verdicts or []
+
+
+_MAX_REPLACEMENT_ROUNDS = 2
+
+
+def _fill_missing_exercise_slots_or_fail(
+    slot_results: list, *, slot_sources: list, slot_evidences: list, title: str, topic: str,
+    lesson_content: str, asked: list, accepted: list, pinned_version: str | None,
+    content_id: str = "", total_slots: int | None = None, enforce: bool = True,
+) -> list:
+    """Cardinality contract (owner ruling, 2026-08-15, budget raised 2026-08-16 after Round 5
+    measured it as the real bottleneck): "10 exercises" is the lesson's product/UI contract,
+    not a soft target — a lesson that only produced 6-8 valid exercises after the
+    deterministic gates rejected the rest must not silently ship as `generated`.
+
+    TWO bounded replacement ROUNDS, each retrying only slots still empty (not unlimited —
+    Round 5 showed the model reproducing the SAME hallucinated-reference habit on every
+    unguided retry; more rounds without structured feedback would just burn quota on repeats
+    of a defect already identified). Each replacement attempt is told, via
+    `_replacement_rejection_block`, exactly what kind of defect and which specific tokens
+    were already rejected for THAT slot — accumulated across both rounds — so it is steered
+    away from the defect class rather than handed a blank slate to reproduce it differently.
+    If the lesson still falls short of its planned slot count after both rounds, raises
+    `ExerciseCardinalityError` — the run fails outright and stays re-runnable, exactly like
+    an LLM outage, rather than quietly persisting fewer exercises than the contract promises.
+
+    `enforce=False` (pass `llm_service.available` at the call site) skips the RAISE only,
+    never the replacement rounds: dev-fallback mode (no provider configured) generates the
+    SAME deterministic placeholder text for every slot by design, so it can never fill 10
+    distinct slots and was never a real generation subject to this product contract in the
+    first place. A real provider that comes up short must still fail outright."""
+    total_slots = total_slots if total_slots is not None else len(slot_results)
+    # slot_index -> accumulated structured rejection context, fed to the NEXT round's prompt.
+    rejection_context_by_slot: dict = {}
+
+    for round_num in range(1, _MAX_REPLACEMENT_ROUNDS + 1):
+        missing = [i for i, (_slot, items) in enumerate(slot_results) if not items]
+        if not missing:
+            break
+        logger.info(
+            "Lesson %s: %s of %s exercise slot(s) empty before replacement round %s/%s",
+            content_id or "?", len(missing), total_slots, round_num, _MAX_REPLACEMENT_ROUNDS,
+        )
+        for i in missing:
+            slot = slot_results[i][0]
+            rejection_log: list = []
+            replacement = _gen_one_valid_slot(
+                slot, title=title, topic=topic, source=slot_sources[i],
+                lesson_content=lesson_content, asked=asked, accepted=accepted,
+                pinned_version=pinned_version,
+                evidence_grounded=slot_evidences[i],
+                evidence=(slot_sources[i] if slot_evidences[i] else ""),
+                rejection_context=rejection_context_by_slot.get(i),
+                rejection_log=rejection_log,
+            )
+            if rejection_log:
+                ctx = rejection_context_by_slot.setdefault(
+                    i, {"defect_categories": [], "forbidden_references": []},
+                )
+                for entry in rejection_log:
+                    cat = entry.get("defect_category")
+                    if cat and cat not in ctx["defect_categories"]:
+                        ctx["defect_categories"].append(cat)
+                    ref = entry.get("reference")
+                    if ref and ref not in ctx["forbidden_references"]:
+                        ctx["forbidden_references"].append(ref)
+            if replacement:
+                slot_results[i] = (slot, [replacement])
+                accepted.append(replacement)
+                q = str(replacement.get("question", "")).strip()
+                if q:
+                    asked.append(q)
+
+    still_missing = [s.get("slot_key") for s, items in slot_results if not items]
+    if still_missing and enforce:
+        raise ExerciseCardinalityError(
+            f"Only {total_slots - len(still_missing)}/{total_slots} valid exercises could "
+            f"be generated within the retry budget — missing slots: {', '.join(still_missing)}. "
+            "Lesson left re-runnable."
+        )
+    return slot_results
 
 
 def _review_exercises_step(slot_results: list, *, title: str, topic: str, source: str,
@@ -720,7 +852,8 @@ def _plan_exercises_step(title: str, lesson_content: str) -> list:
         title, validated_metadata.lesson_type, validated_metadata.exercise_capabilities, len(slots),
     )
     return [
-        {"slot_key": s.slot_key, "kind": s.exercise_type.value, "kind_label": s.kind_label, "objective": s.objective}
+        {"slot_key": s.slot_key, "kind": s.exercise_type.value, "kind_label": s.kind_label,
+         "objective": s.objective, "cognitive_angle": s.cognitive_angle}
         for s in slots
     ]
 
@@ -893,17 +1026,60 @@ def _finish_run_step(content_id: str, run_id: str, section_count: int, exercise_
 
 
 @DBOS.step()
-def _fail_run_step(content_id: str, run_id: str, error: str) -> None:
+def _fail_run_step(content_id: str, run_id: str, error: str, *, was_cancelled: bool = False) -> None:
     db = SessionLocal()
     try:
         now = datetime.now(timezone.utc)
         db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).update(
             {ContentItem.generation_status: GenerationStatus.failed, ContentItem.generation_error: error[:1000]}
         )
-        db.query(GenerationRun).filter(GenerationRun.id == UUID(run_id)).update(
-            {GenerationRun.status: GenerationRunStatus.failed, GenerationRun.finished_at: now, GenerationRun.error: error[:1000]}
-        )
+        values = {
+            GenerationRun.status: GenerationRunStatus.failed,
+            GenerationRun.finished_at: now,
+            GenerationRun.error: error[:1000],
+        }
+        if was_cancelled:
+            # `status` stays `failed` (same re-runnable path as any other failure) — this
+            # flag is the ONLY thing that lets the UI say "Generation cancelled" instead
+            # of "Generation failed" (design D3).
+            values[GenerationRun.was_cancelled] = True
+        db.query(GenerationRun).filter(GenerationRun.id == UUID(run_id)).update(values)
         db.commit()
+    finally:
+        db.close()
+
+
+class GenerationCancelledError(Exception):
+    """Raised by `_check_cancelled` when an admin has requested cancellation. Caught by
+    each workflow's existing top-level `except Exception` — reuses the SAME failure path
+    every other exception already takes (`_fail_run_step`, `_notify_failure_step`), just
+    passing `was_cancelled=True` through so the UI can tell the two apart.
+
+    Deliberately a plain exception, not raised from inside a `@DBOS.step()` — the check
+    itself must read live DB state on every call (including on a resumed/replayed
+    workflow), and a step's checkpointing would instead freeze whatever it saw the first
+    time, silently ignoring a cancellation requested after that."""
+
+
+def _check_cancelled(run_id: str) -> None:
+    """Cooperative cancellation check, called BETWEEN existing step boundaries (never
+    inside a step, never a step itself — see `GenerationCancelledError`'s docstring for
+    why). Raises if an admin has requested cancellation since the run started.
+
+    NOT wired to `DBOS.cancel_workflow()`: that only preempts ASYNC `preemptible=True`
+    steps (verified against the vendored `dbos==2.23.0` source — `_core.py`'s
+    `_run_preemptible_step`), and every step in this module is a plain synchronous
+    `@DBOS.step()`. This plain DB read is what actually makes cancellation possible here,
+    at the cost of only taking effect between steps rather than instantly."""
+    db = SessionLocal()
+    try:
+        row = (
+            db.query(GenerationRun.cancel_requested)
+            .filter(GenerationRun.id == UUID(run_id))
+            .first()
+        )
+        if row and row[0]:
+            raise GenerationCancelledError("Generation was cancelled by an admin")
     finally:
         db.close()
 
@@ -997,6 +1173,7 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
     try:
         _start_run_step(content_id, run_id)
         ctx = _ground_source_step(content_id, run_id)
+        _check_cancelled(run_id)
         title, topic, source, level = ctx["title"], ctx["topic"], ctx["source"], ctx["level"]
         exclusions = ctx.get("exclusions") or []
         # `.get` with a default, not `ctx["research"]`: a run CHECKPOINTED BEFORE this
@@ -1037,7 +1214,7 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
                 # section against material it never read.
                 content = _improve_section_step(label, content, section_source, score, title, level,
                                                 exclusions, research.get("pinned_version"),
-                                                section_evidence)
+                                                section_evidence, previously_written)
                 score = _score_section_step(label, content, title, level)
             sections.append({
                 "section_type": section_type.value,
@@ -1048,6 +1225,7 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
             })
             section_texts.append(f"### {label}\n{content}")
         _persist_sections_step(content_id, sections)
+        _check_cancelled(run_id)
 
         if sections_only:
             # Stop at sections. Glossary and exercises are deliberately deferred to the
@@ -1068,6 +1246,11 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
             exercise_slots = _plan_exercises_step(title, lesson_content)
 
             slot_results = []
+            # Per-slot source/evidence, kept parallel to slot_results so the bounded
+            # replacement pass below can retry a missing slot with the SAME grounding
+            # it was originally planned against, not the lesson-level fallback source.
+            slot_sources: list = []
+            slot_evidences: list = []
             # Task 4.6: an over-strict anchoring gate that rejects everything must look
             # DIFFERENT from a lesson that simply had little to ask about. Counted per run
             # and logged below.
@@ -1092,6 +1275,8 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
                         slot_source = got["source"]
                         slot_evidence = True
                         used_citations.extend(got["citations"])
+                slot_sources.append(slot_source)
+                slot_evidences.append(slot_evidence)
                 item = _gen_one_valid_slot(
                     slot, title=title, topic=topic, source=slot_source,
                     lesson_content=lesson_content, asked=asked, accepted=accepted,
@@ -1114,6 +1299,14 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
                     content_id, sorted(set(anchor_rejects)),
                 )
 
+            slot_results = _fill_missing_exercise_slots_or_fail(
+                slot_results, slot_sources=slot_sources, slot_evidences=slot_evidences,
+                title=title, topic=topic, lesson_content=lesson_content,
+                asked=asked, accepted=accepted, pinned_version=research.get("pinned_version"),
+                content_id=content_id, total_slots=len(exercise_slots),
+                enforce=llm_service.available,
+            )
+
             # 6. Exercise answer review (backlog B7). Sections have had a scored
             # review loop since day one; exercises shipped ungated, so a wrong
             # answer reached learners silently. ONE call reviews all slots.
@@ -1122,6 +1315,7 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
                 lesson_content=lesson_content, asked=asked, accepted=accepted,
             )
             exercise_count = _persist_exercises_step(content_id, title, slot_results)
+            _check_cancelled(run_id)
 
             # Citations = the UNION of every chunk that actually grounded this run,
             # not just the lesson-level retrieval. No-op when research is off.
@@ -1135,8 +1329,12 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
         else:
             _set_review_status_step(run_id, "skipped")
     except Exception as exc:  # noqa: BLE001 - record failure, then surface to DBOS
-        logger.exception("Lesson generation failed for %s: %s", content_id, exc)
-        _fail_run_step(content_id, run_id, str(exc))
+        cancelled = isinstance(exc, GenerationCancelledError)
+        if cancelled:
+            logger.info("Lesson generation cancelled for %s", content_id)
+        else:
+            logger.exception("Lesson generation failed for %s: %s", content_id, exc)
+        _fail_run_step(content_id, run_id, str(exc), was_cancelled=cancelled)
         _notify_failure_step(content_id, str(exc))
         raise
 
@@ -1178,7 +1376,8 @@ def _fill_gaps_plan_step(content_id: str) -> dict:
         filled_keys = {e.slot_key for e in lesson.exercises if e.slot_key}
         missing_slots = [
             {"slot_key": s.slot_key, "kind": s.exercise_type.value,
-             "kind_label": s.kind_label, "objective": s.objective}
+             "kind_label": s.kind_label, "objective": s.objective,
+             "cognitive_angle": s.cognitive_angle}
             for s in expected_slots
             if s.slot_key not in filled_keys
         ]
@@ -1308,6 +1507,7 @@ def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) ->
     try:
         _start_run_step(content_id, run_id)
         plan = _fill_gaps_plan_step(content_id)
+        _check_cancelled(run_id)
         title, topic, source, level = plan["title"], plan["topic"], plan["source"], plan["level"]
         exclusions = plan.get("exclusions") or []
 
@@ -1321,7 +1521,8 @@ def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) ->
             rounds = 0
             while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
                 rounds += 1
-                content = _improve_section_step(label, content, source, score, title, level, exclusions)
+                content = _improve_section_step(label, content, source, score, title, level, exclusions,
+                                                previously_written=previously_written)
                 score = _score_section_step(label, content, title, level)
             _persist_fill_section_step(content_id, m["section_type"], content, score, rounds, m["order"])
             sections_added.append(label)
@@ -1351,6 +1552,7 @@ def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) ->
                     asked.append(q)
         if slot_results:
             exercises_added = _persist_fill_exercises_step(content_id, title, slot_results)
+        _check_cancelled(run_id)
 
         _finish_fill_gaps_step(content_id, run_id, sections_added, exercises_added, plan["kept"])
 
@@ -1359,8 +1561,12 @@ def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) ->
         else:
             _set_review_status_step(run_id, "skipped")
     except Exception as exc:  # noqa: BLE001 - record failure, then surface to DBOS
-        logger.exception("Fill-gaps failed for %s: %s", content_id, exc)
-        _fail_run_step(content_id, run_id, str(exc))
+        cancelled = isinstance(exc, GenerationCancelledError)
+        if cancelled:
+            logger.info("Fill-gaps cancelled for %s", content_id)
+        else:
+            logger.exception("Fill-gaps failed for %s: %s", content_id, exc)
+        _fail_run_step(content_id, run_id, str(exc), was_cancelled=cancelled)
         _notify_failure_step(content_id, str(exc))
         raise
 
@@ -1464,6 +1670,11 @@ def revise_lesson_workflow(content_id: str, run_id: str, instruction: str) -> No
             score = _score_section_step(s["label"], new_content, title, level)
             _persist_revised_section_step(s["id"], new_content, score)
             revised.append(s["label"])
+            # Checked per-section (tighter than generate/fill-gaps' per-batch checks) —
+            # revise iterates one LLM call per section, often the longest-running of the
+            # three workflows, so a cancel should not have to wait for every remaining
+            # section to be revised first.
+            _check_cancelled(run_id)
 
         if not revised:
             raise LLMUnavailableError(
@@ -1472,8 +1683,12 @@ def revise_lesson_workflow(content_id: str, run_id: str, instruction: str) -> No
 
         _finish_revise_step(content_id, run_id, revised, failed)
     except Exception as exc:  # noqa: BLE001 - record failure, then surface to DBOS
-        logger.exception("Lesson revise failed for %s: %s", content_id, exc)
-        _fail_run_step(content_id, run_id, str(exc))
+        cancelled = isinstance(exc, GenerationCancelledError)
+        if cancelled:
+            logger.info("Lesson revise cancelled for %s", content_id)
+        else:
+            logger.exception("Lesson revise failed for %s: %s", content_id, exc)
+        _fail_run_step(content_id, run_id, str(exc), was_cancelled=cancelled)
         _notify_failure_step(content_id, str(exc))
         raise
 

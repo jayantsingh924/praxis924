@@ -1,6 +1,7 @@
 # Praxis924 — DB access for persisted coding challenges + attempts.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+import logging
 from uuid import UUID
 
 from sqlalchemy import func
@@ -8,6 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.models.challenge import LessonChallenge, ChallengeAttempt
 from app.models.content import Exercise
+
+logger = logging.getLogger("Praxis924.Challenge")
 
 
 class ChallengeRepository:
@@ -104,6 +107,19 @@ class ChallengeRepository:
         db.add(attempt)
         db.commit()
         db.refresh(attempt)
+
+        # canonical-analytics-events — only a real Submit counts as "challenge_submitted"
+        # (a Run is a dry-run, not a submission). Best-effort, matching the pattern at
+        # the other four emission call sites.
+        if is_submit:
+            try:
+                from app.services.analytics_events_service import analytics_events, CHALLENGE_SUBMITTED
+                analytics_events.emit(
+                    db, user_id=user_id, event_type=CHALLENGE_SUBMITTED,
+                    lesson_id=lesson_id, payload={"passed": passed},
+                )
+            except Exception:  # noqa: BLE001 - the submission is the source of truth
+                logger.exception("analytics challenge_submitted emit failed for user=%s", user_id)
         return attempt
 
     def stats_for_user(self, db: Session, user_id: UUID, lesson_id: UUID) -> dict[UUID, dict]:
