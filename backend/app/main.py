@@ -64,6 +64,7 @@ from app.models.learner_state import LearnerSkillState  # noqa: F401 - Mentor OS
 from app.models.learner_daily_plan import LearnerDailyPlan  # noqa: F401 - Mentor OS Phase 2 (Spec 5); create_all needs this
 from app.models.mentor_observation import MentorObservation  # noqa: F401 - Observation Engine (ADR 0024); create_all needs this
 from app.models.learner_event import LearnerEvent  # noqa: F401 - Mentor OS Phase B Observe log (ADR 0020); create_all needs this
+from app.models.analytics_event import AnalyticsEvent  # noqa: F401 - canonical analytics log (canonical-analytics-events); separate from LearnerEvent above, create_all needs this
 from app.models.learner_readiness import LearnerReadiness  # noqa: F401 - D-4 readiness cache (Lucy Everywhere S3); create_all needs this
 from app.core.seed import seed_admin
 
@@ -102,6 +103,12 @@ async def lifespan(app: FastAPI):
         db.rollback()
         logger.warning("Taxonomy seeding skipped: %s", exc)
     # Optional: auto-seed lessons from a content-pool directory (idempotent).
+    # F3 decision (docs/plans/f3-legacy-pool-routes-investigation.md §6): this calls the same
+    # legacy Markdown+quiz-YAML `pool_service.import_pool` as the now-deprecated /admin/pool/*
+    # routes — deliberately PRESERVED, not migrated or disabled, so a deployment that already
+    # sets SEED_POOL_DIR to a Markdown-shaped directory keeps working unchanged. SEED_POOL_DIR
+    # is NOT for pointing at this repo's own content_pool/ (that's canonical JSON schema v2 and
+    # is loaded via /admin/sync/pull, not startup seeding).
     if settings.SEED_POOL_DIR and os.path.isdir(settings.SEED_POOL_DIR):
         try:
             from app.services.pool_service import import_pool

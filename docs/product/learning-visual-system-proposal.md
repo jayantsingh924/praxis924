@@ -1,6 +1,15 @@
 # Learning Visual System (LVS) — a Teaching Language for the Praxis Curriculum
 
-> **Status: PROPOSAL — awaiting co-founder review (10 lenses) and scheduling. Level 1 is
+> **Status update (2026-08-17):** Level 2's renderer has since shipped (7 kinds in
+> `lesson-visuals.tsx`, 6 already used in real hand-authored GenAI content) — read
+> [`plans/lvs-learning-visual-system-charter.md`](../plans/lvs-learning-visual-system-charter.md)
+> for that ruling. This doc's **EXECUTION FREEZE below still governs generator-side wiring**
+> specifically: investigated read-only 2026-08-17 (found the generator has zero `visual:`
+> awareness), and deliberately left as an unresolved decision rather than implemented — see
+> [`backlog.md` item 8](../backlog.md). The F1 retrospective this freeze is conditioned on had
+> not happened as of that investigation (`project-plan.md` §7 still lists it "not scheduled").
+>
+> **Original status: PROPOSAL — awaiting co-founder review (10 lenses) and scheduling. Level 1 is
 > active now (content conventions, zero code). Levels 2–3 are FEATURE work: they enter only
 > through the co-founder review + the feature-freeze/beta gates, per GDDD G15's boundary
 > ("the invariant never authorizes frontend work").** Created 2026-08-05 from the owner's

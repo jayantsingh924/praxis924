@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.content import (
     Technology, Domain, DOMAIN_KINDS, Framework, ContentItem, ContentStatus, LessonSection,
     Exercise, LearningLevel, GenerationStatus, DataSource, DataSourceStatus,
+    LessonCitation, LessonRevision,
 )
 from app.core.exceptions import ResourceNotFoundError, ValidationError
 from app.core.utils import slugify
@@ -642,7 +643,51 @@ class ContentRepository:
         q = db.query(ContentItem).filter(ContentItem.framework_id == fw_id, ContentItem.deleted_at.is_(None))
         if status is not None:
             q = q.filter(ContentItem.status == status)
-        return q.order_by(ContentItem.order_index, ContentItem.title).all()
+        items = q.order_by(ContentItem.order_index, ContentItem.title).all()
+        self.annotate_research_and_draft(db, items)
+        return items
+
+    def annotate_research_and_draft(self, db: Session, items: List[ContentItem]) -> None:
+        """Sets transient `research_grounded` / `has_draft` attributes on each item, for
+        `ContentSummaryOut` to pick up via `from_attributes`.
+
+        Bulk-computed — TWO queries total regardless of how many lessons are in `items`,
+        never one query per lesson. A per-lesson call (the same shape
+        `GET /admin/content/{id}/provenance` already uses) would be an N+1 query on a
+        100+-lesson list, which is exactly the failure mode CCSS's own bulk diff endpoint
+        was built to avoid.
+
+        `research_grounded` mirrors `LessonProvenanceOut.mode == "research"` (an EXISTS over
+        this lesson's own LIVE citations, method="research") — never the framework merely
+        owning a research pack, same rule as provenance. `has_draft` mirrors
+        `LessonProvenanceOut.draft_pending` (an EXISTS over `lesson_revisions.is_draft`).
+        Neither field is persisted; both are computed fresh on every list call.
+        """
+        ids = [i.id for i in items]
+        for i in items:
+            i.research_grounded = False
+            i.has_draft = False
+        if not ids:
+            return
+        research_ids = {
+            row[0]
+            for row in db.query(LessonCitation.lesson_id)
+            .filter(LessonCitation.lesson_id.in_(ids), LessonCitation.method == "research")
+            .distinct()
+            .all()
+        }
+        draft_ids = {
+            row[0]
+            for row in db.query(LessonRevision.lesson_id)
+            .filter(LessonRevision.lesson_id.in_(ids), LessonRevision.is_draft.is_(True))
+            .distinct()
+            .all()
+        }
+        for i in items:
+            if i.id in research_ids:
+                i.research_grounded = True
+            if i.id in draft_ids:
+                i.has_draft = True
 
     def get_content(self, db: Session, content_id: UUID, *, include_deleted: bool = False) -> Optional[ContentItem]:
         q = db.query(ContentItem).filter(ContentItem.id == content_id)

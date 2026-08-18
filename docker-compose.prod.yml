@@ -1,8 +1,54 @@
+# Prod-only overrides, merged on top of docker-compose.yml by CD
+# (COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml — see .github/workflows/deploy.yml).
+# NEVER applied locally, which is why the `awslogs` logging driver below lives here and not in
+# the shared docker-compose.yml: it requires AWS reachability + IAM permissions no local dev
+# environment has, and `docker compose up` would fail to start any container using it without
+# that. Closes the "Docker/FastAPI/Postgres logs" gap in docs/ops/cloudwatch-monitoring.md §9.2 —
+# only nginx logs reached CloudWatch before this, so a backend traceback or a DBOS workflow
+# failure was invisible off-box. The box's existing `Praxis924-CloudWatch-Agent-Role` already
+# grants `logs:Create*/Put*/Describe*` (verified live, docs/ops/cloudwatch-monitoring.md §3) —
+# no IAM change needed for this piece, unlike the S3/alarms/SNS work which does.
 services:
   backend:
     build: !reset null
     image: ghcr.io/jayantsingh924/praxis924-backend:latest
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: eu-north-1
+        awslogs-group: /praxis924/backend
+        awslogs-create-group: "true"
+        tag: "{{.Name}}"
 
   frontend:
     build: !reset null
     image: ghcr.io/jayantsingh924/praxis924-frontend:latest
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: eu-north-1
+        awslogs-group: /praxis924/frontend
+        awslogs-create-group: "true"
+        tag: "{{.Name}}"
+
+  # backend/frontend were the two named in the original gap (FastAPI tracebacks, DBOS workflow
+  # failures). db/redis get the same treatment for the same reason observability exists at all —
+  # a Postgres or Redis crash was equally invisible off-box, and the incremental cost here is a
+  # few YAML lines, not a new mechanism.
+  db:
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: eu-north-1
+        awslogs-group: /praxis924/db
+        awslogs-create-group: "true"
+        tag: "{{.Name}}"
+
+  redis:
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: eu-north-1
+        awslogs-group: /praxis924/redis
+        awslogs-create-group: "true"
+        tag: "{{.Name}}"

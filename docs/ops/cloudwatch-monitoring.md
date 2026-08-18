@@ -167,7 +167,7 @@ the console: **CloudWatch → Metrics → All metrics → CWAgent**, region **Eu
 
 ---
 
-## 7. Alarms & SNS runbook
+## 7. Alarms & SNS runbook — 🔴 DEFERRED (2026-08-17: documentation only, nothing created)
 
 **Not yet done.** Run these in **CloudShell** (the `>_` icon in the console nav) — it runs with
 your admin identity and has the CLI preinstalled, so no access keys to handle. The instance role
@@ -267,53 +267,66 @@ Expect an email within a minute; the alarm reverts to `OK` on the next real data
 
 ## 9. Not done yet (backlog)
 
-### 9.1 🔴 Database durability — highest risk, unrelated to monitoring
+### 9.1 Database durability — highest risk, unrelated to monitoring
 
-Postgres lives in the `praxis924_pgdata` Docker volume on the **single 50 GiB root disk**. No
-snapshots, no off-box backups. **Losing the instance = losing every learner's progress and every
-generated lesson.** CloudWatch detects a filling disk; it does not protect the data.
+Postgres lives in the `praxis924_pgdata` Docker volume on the **single 50 GiB root disk**.
+**Update 2026-08-16:** nightly local `pg_dump` backups ARE now scheduled and succeeding (root's
+crontab — see `ec2-server-inventory.md` §10) — this section's older "no snapshots, no
+backups at all" framing is stale. What's still true: no EBS snapshots, and no off-box copy of
+the local dumps. **Losing the instance still = losing every learner's progress and every
+generated lesson**, since the local dumps live on the same disk as Postgres. CloudWatch detects
+a filling disk; it does not protect the data.
 
 > **Inventory correction:** `ec2-server-inventory.md` issue #1 stated `db-backup-s3.sh` was blocked
 > partly because "the box has no instance IAM role." That is **no longer true** as of 2026-07-18 —
 > `Praxis924-CloudWatch-Agent-Role` is attached and verified. Remaining blockers: no S3 bucket, no
 > `BACKUP_S3_BUCKET` in `.env`, and the role needs a scoped `s3:PutObject` policy.
 
-Recommended order:
+Recommended order — **status as of 2026-08-17: both still 🔴/🟡 DEFERRED, nothing below has been
+done** (see `docs/project-plan.md` §4 Critical for the full write-up):
 
 1. **AWS Backup on the EBS volume** — daily snapshot, 7-day retention, ~5 min in the console.
    Highest value per minute of work: covers total instance loss. Snapshots of a running Postgres
    are crash-consistent; Postgres recovers on boot as it would from power loss. Not perfect, but
-   a good floor.
-2. **`pg_dump` → S3 on cron** — logical backups allow restoring a single table or inspecting
+   a good floor. **Not done.**
+2. **`pg_dump` → S3 on cron** (🟡 DEFERRED — scripts + `.env.example` vars are prepared, no
+   bucket/policy/cron exists yet) — logical backups allow restoring a single table or inspecting
    yesterday's data; snapshots are all-or-nothing. Needs bucket + scoped IAM policy + `.env` var.
-3. **Restore-test it.** An untested backup is a hypothesis, not a backup.
+   **Not done.**
+3. **Restore-test it** (🔴 DEFERRED — never performed). An untested backup is a hypothesis, not a
+   backup. Must run against an isolated scratch DB, never the live stack — `db-restore.sh`
+   restores into "the running stack" by design.
 
-### 9.2 Docker / FastAPI / Postgres logs
+### 9.2 Docker / FastAPI / Postgres logs — ✅ code prepared 2026-08-16, pending deploy
 
 Currently only nginx logs reach CloudWatch — so we can see requests arriving and TLS errors, but
 **not** FastAPI tracebacks, DBOS workflow failures, or Postgres errors, which is where the real
 bugs are.
 
-Fix is the `awslogs` Docker logging driver per compose service:
-
+Fix is the `awslogs` Docker logging driver — added to **`docker-compose.prod.yml`** (NOT the
+shared `docker-compose.yml`; that file is also used for local dev, which has no AWS reachability
+and would fail to start any container using this driver). CD already merges both files
+(`COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`), so nothing else needs to change to
+pick this up on the next deploy. Covers all four services, not just backend — `db`/`redis`
+were just as invisible off-box and the incremental cost was a few YAML lines:
 ```yaml
-backend:
-  logging:
-    driver: awslogs
-    options:
-      awslogs-region: eu-north-1
-      awslogs-group: /praxis924/backend
-      awslogs-create-group: "true"
-      tag: "{{.Name}}"
+backend:   { awslogs-group: /praxis924/backend }
+frontend:  { awslogs-group: /praxis924/frontend }
+db:        { awslogs-group: /praxis924/db }
+redis:     { awslogs-group: /praxis924/redis }
+# each: { driver: awslogs, awslogs-region: eu-north-1, awslogs-create-group: "true", tag: "{{.Name}}" }
 ```
+No IAM change needed for this piece — the box's `Praxis924-CloudWatch-Agent-Role` already grants
+`logs:Create*/Put*/Describe*` (§3), unlike the S3/alarms/SNS work in §9.1/§7 which does need one.
 
-Notes before doing it:
+Notes before shipping it:
 
 - **`docker compose logs` keeps working** — Docker's dual-logging cache preserves local `docker logs`
   with a remote driver. This used to be the real cost of the change; since Docker 20.10 it isn't.
 - **Requires recreating containers** — a logging driver can't be changed on a running container.
-  So it's a real deploy (edit `docker-compose.yml`, commit, push, let CD roll it), with brief
-  downtime as containers restart.
+  So it's a real deploy (commit, push, let CD roll it), with **brief downtime as all four
+  containers restart** — batch it with other pending changes rather than shipping it alone if
+  avoidable.
 - Do **not** point the agent at `/var/lib/docker/containers/*/*-json.log` instead — container IDs
   change on every CD deploy, so log streams churn into unusable garbage.
 

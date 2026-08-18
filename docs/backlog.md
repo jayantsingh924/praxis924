@@ -367,7 +367,128 @@ a PG enum).
 
 ---
 
+### 8. 🟡 DECISION NEEDED — Generator-side Lesson Visual System (LVS) integration
+
+**Status: blocked on a product/pedagogy decision, not on engineering.** Investigated read-only
+2026-08-17 (no code changed, no generation run, no published content touched); do not implement
+any of the options below without that decision first.
+
+**Current finding.** The Lesson Visual System's renderer is real and already
+production-capable: `frontend/src/components/lesson-visuals.tsx` implements **7 visual kinds**
+(`flow`, `reveal`, `memory`, `bars`, `compare`, `tokens`, `spectrum` — the file's own header
+comment is stale and lists only 6), each with a line-based DSL that degrades to a legible plain
+fallback for any renderer that doesn't recognize it. **6 of the 7 kinds already appear in real,
+hand-authored content** (`content_pool/python/genai-fundamentals/sections.json`), confirming the
+format and rendering path both work end-to-end today — verified directly, not assumed:
+`markdown.tsx` routes ` ```visual:<kind> ` fences to it via the `code` block's language string
+(only `remarkGfm` is loaded, no `rehype-sanitize` strips unknown fence languages), and nothing in
+`content_generation.py` / `content_hash.py` / pool export-import mutates or truncates generated
+section content (`MAX_SOURCE_CHARS` caps prompt *input*, never generated *output*).
+
+**The actual gap:** `llm_service.py`'s `_rich_formatting_guide()` — the shared instructions
+appended to every section generate/improve/revise prompt — only ever mentions `mermaid`.
+`visual:` is not mentioned anywhere in any generation prompt, so the AI generator has never once
+produced one; every existing use is hand-authored.
+
+**Why this is deferred rather than just wired up.** Adding generator awareness is not a small
+technical integration — it changes *teaching/pedagogy policy* by letting generated lessons
+decide when and where a visual block belongs. Two existing owner-ruled documents govern this,
+and both predate this investigation:
+- [`plans/lvs-learning-visual-system-charter.md`](plans/lvs-learning-visual-system-charter.md)
+  (2026-08-05) explicitly authorized building the renderer's "minimum visual vocabulary" —
+  covers what already exists — but its own Layer-1 definition says the generator emits
+  *pedagogical intent*, decided by design, not autonomously.
+- [`product/learning-visual-system-proposal.md`](product/learning-visual-system-proposal.md)
+  (same date) records an **EXECUTION FREEZE**: *"no more architecture, no more pedagogy
+  changes, no more visual ideas... until the F1 retrospective,"* plus the owner's own explicit
+  caveat — *"ye AI se automatically nahi aayega"* — the teaching language must be designed
+  first; the generator follows it, rather than the AI deciding visual pedagogy itself.
+- Per [`project-plan.md`](project-plan.md) §7 ("Future — not scheduled"), the **F1
+  retrospective this freeze is conditioned on has not happened yet** — it's sequenced after
+  publish + a 2–4 week observation window, neither of which is marked done.
+
+**Proposed future decision (do NOT implement any of these now):** once the F1 retrospective
+happens, decide whether the generator should (1) remain visual-agnostic permanently, (2)
+receive explicit deterministic visual-authoring rules (a rule engine deciding kind-per-concept,
+not a free-form prompt instruction), or (3) receive a constrained visual-selection policy (the
+generator picks from a short, pre-approved list of kind↔pattern mappings, never invents new
+pairings). **If any option is approved, reuse the existing renderer/DSL as-is** — the 7 kinds
+and their formats are proven; this decision is about generator POLICY, not new visual
+architecture.
+
+**Sequencing note:** if the pending 7-lesson `control-structures-and-functions`
+research-regeneration batch (see `project-plan.md`'s content-regeneration tracking) is intended
+to establish the platform's final generation-quality baseline, resolve this decision first —
+generating those 7 now and adding visual awareness later would mean regenerating them again to
+match whatever baseline gets decided.
+
+Risk: N/A until decided (this is a decision gate, not scheduled engineering work).
+
+---
+
+### 9. Generation Run History Index — *admin observability, non-blocking*
+
+**Status: Planned. Explicitly non-blocking** (owner, 2026-08-17) — recorded while fixing the
+dashboard's generation framing, deliberately not built then.
+
+`/admin/runs/[runId]` (a single run's detail) already exists, so the concept and the route
+namespace are in place; there is **no index/list page** at `/admin/runs`. Today the only
+run-level view is the last 10 runs embedded in the dashboard summary, and the per-lesson
+`RunHistory` disclosure — neither answers "show me every failed run this week."
+
+Shape when it's worth building:
+
+```
+/admin/runs
+Filters: [All] [Queued] [Generating] [Completed] [Failed]
+Lesson | Type | Status | Attempt | Started | Duration
+```
+
+Needs a paginated list endpoint over `generation_runs` (the model already carries everything
+the columns need: `kind`, `status`, `attempt`, `queued_at`, `error`, `result_summary`).
+
+**Do not build this to diagnose "N failures" on the dashboard** — that read is already
+answered by `generation_queue.needs_attention` (item in Done below). This is for volume/workflow
+observability once generation throughput actually matters.
+
+Risk: Low (read-only admin surface, no schema change).
+
+---
+
+### 10. LessonRevision retention / pruning policy — *data-growth decision, non-blocking*
+
+**Status: Planned (needs a decision before code). Non-blocking** (owner, 2026-08-17).
+
+`lesson_revisions` rows are written by `snapshot_lesson()` before every overwrite (regenerate,
+fill_gaps, revise, manual edit, restore, sync_pull) and carry the full `sections` + `exercises`
++ `citations` JSON of the lesson as it was. **Nothing ever deletes or prunes them** — there is
+no retention code anywhere in `services/lesson_revisions.py`.
+
+Why this is the real growth vector, and why the obvious suspect is not:
+- `generation_runs` is **metadata only** — no prompts, no raw LLM responses, no generated
+  payload. A failed attempt costs a few hundred bytes. Leave it alone; it is the audit record,
+  and it is cheap.
+- `lesson_revisions` is where content volume actually accumulates: ~435 lessons × every
+  overwrite × full lesson JSON, unbounded, on the **same 50 GiB root volume as production
+  Postgres** (see CLAUDE.md — there is no separate data EBS and no scheduled backups).
+
+Decide, then implement:
+1. Retention rule — keep last N per lesson? keep everything newer than X? always keep the
+   restore-relevant ones regardless of age?
+2. Whether pruning is a scheduled job or runs opportunistically at snapshot time.
+3. What a pruned lesson's history UI says, so a gap doesn't read as data loss.
+
+⚠️ Restore is the constraint: `LessonRevision.citations` is nullable-on-purpose (`NULL` = "not
+recorded", `[]` = "explicitly none"), so any pruning must not orphan a revision an author can
+still see and click Restore on.
+
+Risk: Medium (deletes learner-adjacent content history; needs the policy agreed first).
+
+---
+
 ## Done (recent, for reference — prune when archived)
+
+- **Admin dashboard generation framing + `needs_attention`** (2026-08-17) — the dashboard's "Generation Queue" card was showing **lifetime `generation_runs` counts** as if they were queue depth, so "Failed 30/116" made a healthy platform look broken. A failed *run* is not a failed *lesson*: attempts 1–3 dying before attempt 4 succeeds leaves 3 failed rows behind a perfectly good lesson. Card renamed to **Content Generation**; `generation_queue` gained `active` (queued+generating = actually in flight) and `needs_attention` (**lessons** still at `generation_status = failed`, counted once each); the red banner now fires only on `needs_attention` and deep-links to `/admin/content?generation_status=failed`, otherwise a quiet "N failed runs in history — all retried successfully." Content Library rows label both dimensions (`AI Queued` + `Content Draft`) since generation state and publication state are independent. Covered by [`test_dashboard_needs_attention.py`](../backend/app/tests/test_dashboard_needs_attention.py) (5 tests, incl. rescued-by-retry and many-failed-runs-one-lesson). Second pass same day closed the dashboard's **information architecture**, not just the generation wording: a Published / AI Drafts / Needs Review hero row now leads (content is the product; generation runs are an implementation detail), the two side-by-side run lists merged into ONE chronological **Recent Activity** feed carrying lesson *titles* instead of truncated UUIDs, and the duplicated Pending Review / Generating cards were dropped. New `content_counts.ai_drafts` = `generated AND draft` — the raw `draft` count was wider and would have claimed a review queue that included lessons with nothing generated yet. A third pass found the SAME runs-vs-lessons bug in the review pipeline: `Needs Review` counted open review RUNS (86) while `Never Reviewed` counted LESSONS (403), so the buckets never summed to the 435 lessons shown elsewhere on the page. All four `content_quality` buckets are now lesson-scoped with explicit precedence (open > failed > resolved), partition the catalogue exactly, and the card states its denominator. Recent Activity capped at 5 with one row per lesson (newest event wins) and an exact timestamp on hover; Content Library tabs say **AI Generated / AI Failed** so lesson state cannot be read as run state. **The boundary this dashboard now holds everywhere: runs are operational history, lessons are product state** — violating it is what produced both misleading metrics. 9 tests. Deliberately **not** done: a lesson-level research status column (research truth stays with the resolver's `no_pack`/`pack_not_ready` reasons and the pack's own state — a second representation would drift).
 
 - **Exercise identity (Stages 1–2)** — attempts survive regeneration (`SET NULL`, Stage 1) and regeneration is now a `(lesson_id, slot_key)` upsert that never deletes (Stage 2). Deployed and verified in prod 2026-07-18: a regenerated lesson kept every exercise UUID, inserted only the genuinely new slots, left non-planned legacy rows untouched, and held `exercise_attempts` at 52 with zero orphans. See [ADR 0010](decisions/0010-exercise-identity-slot-key-vs-uuid.md). Stage 3 (immutable revisions) is still open in the change's `tasks.md`; follow-ups are item 6 above.
 - **SEO & marketing site** — contact form (public API + `/contact`), full metadata/OG/Twitter, robots, sitemap, `next/og` OG image, JSON-LD, legal pages, Plausible wiring, and CI guards against the de-index trap (2026-07-16). See [`features/seo-and-marketing-site.md`](features/seo-and-marketing-site.md); follow-ups are item 5 above.

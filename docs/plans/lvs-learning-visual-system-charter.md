@@ -1,6 +1,15 @@
 # LVS — Learning Visual System (charter, owner ruling 2026-08-05)
 
-> **Status: CHARTERED, not started.** Owner verdict on the visual-system proposal:
+> **Status update (2026-08-17): the minimum vocabulary below IS now built** — 7 kinds
+> (`flow`/`reveal`/`memory`/`bars`/`compare`/`tokens`/`spectrum`) in
+> `frontend/src/components/lesson-visuals.tsx`, with 6 already used in real hand-authored
+> content (`content_pool/python/genai-fundamentals`). What's still open: the AI GENERATOR has
+> never been taught these exist — `llm_service.py` only ever mentions `mermaid`. Whether to
+> change that is now a recorded, deliberately UNRESOLVED decision — see
+> [`backlog.md` item 8](../backlog.md) before touching generation prompts. Do not re-derive
+> this investigation; read the backlog item first.
+>
+> **Original status: CHARTERED, not started.** Owner verdict on the visual-system proposal:
 > direction 10/10, scalability 10/10, immediate implementation 7/10. **Do NOT build the
 > full LVS now** — start with a *minimum visual vocabulary* (6–10 primitives) after the
 > content pipeline is stable, then evolve it into the full system. This document records

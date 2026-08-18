@@ -158,28 +158,57 @@ in a password manager.
 | `practiceai` | Main application DB (SQLAlchemy models, pgvector embeddings) |
 | `practiceai_dbos_sys` | **DBOS durable-workflow state** (generation pipeline) — in-process, not a separate service |
 
-## 10. Backups — ⚠️ NOT SCHEDULED, NOT OFF-BOX
+## 10. Backups — ⚠️ SCHEDULED LOCALLY, STILL NOT OFF-BOX
 
-> **Corrected 2026-07-16.** The 2026-07-15 audit claimed "no backup dumps found on
-> disk". That was **wrong** — see below. Everything else in this section held.
+> **Corrected 2026-08-16 (SSH-verified).** `root`'s crontab now runs a nightly local backup —
+> this was NOT true at the 2026-07-16 audit below and nobody updated this section when it
+> changed. Off-box (S3) copy and a restore drill are still genuinely open; don't re-flag the
+> local-scheduling gap as if it still exists.
+>
+> **Status (2026-08-17): local backup ✅ complete · off-site S3 backup 🟡 DEFERRED · restore
+> drill 🔴 DEFERRED.** See `docs/project-plan.md` §4 Critical for the full breakdown, incl. why
+> the S3 piece can't be finished by SSHing into this box (IAM role scoping — §9.1 below). This
+> note is documentation only — no bucket, IAM policy, `.env` value, or cron line has been added.
 
-At audit: **no cron jobs exist** (user or root, beyond system certbot/e2scrub) and
-there is **no separate data volume** (§4). The backup **scripts** exist
-(`scripts/db-backup*.sh`, incl. S3 variants) but nothing runs them automatically.
+**Current state (verified 2026-08-16 via SSH):**
+```
+$ sudo crontab -l
+0 2 * * * cd /home/ubuntu/praxis924 && /bin/bash scripts/db-backup.sh >> /var/log/praxis924-backup.log 2>&1
+```
+Running successfully every night since at least 2026-08-09 (checked the log + the dumps
+themselves — sizes growing steadily, 704K → 1.1M, no error lines). Disk at 21% used (38G free),
+so the 7-day local retention in the script isn't a near-term risk. **Still open:**
+1. **No off-box copy.** `BACKUP_S3_BUCKET` is unset in the box's `.env`; `db-backup-s3.sh` (which
+   already exists and just calls `db-backup.sh` + `aws s3 cp`) has never run. A lost root
+   volume/instance still takes every local dump down with it, same disk as Postgres (§4).
+2. **No restore drill, ever.** `db-restore.sh`/`db-restore-s3.sh` exist and are unexercised.
+3. The box's own IAM role (`Praxis924-CloudWatch-Agent-Role`) is deliberately scoped to
+   metrics/logs only — confirmed via a live `aws s3 ls` / `aws sts get-caller-identity` call from
+   the box, which correctly denies `s3:ListAllMyBuckets`. **Provisioning a bucket + a scoped
+   `s3:PutObject`/`GetObject` policy needs AWS console/CloudShell access with an admin identity —
+   it cannot be done by SSHing into the box itself**, same constraint documented for CloudWatch
+   alarms in `ops/cloudwatch-monitoring.md` §7.
 
-**Dumps DO exist** — 28 of them in `~/praxis924/backups/`, dated 2026-07-08 →
+<details>
+<summary>Original 2026-07-16 audit (kept for history — no longer describes current state)</summary>
+
+At the 2026-07-15/07-16 audit: **no cron jobs existed** (user or root, beyond system
+certbot/e2scrub) and there was **no separate data volume** (§4). The backup **scripts**
+existed (`scripts/db-backup*.sh`, incl. S3 variants) but nothing ran them automatically.
+
+**Dumps DID exist** — 28 of them in `~/praxis924/backups/`, dated 2026-07-08 →
 2026-07-16, created by hand (roughly per the generate→publish→export batch habit).
-Recent ones are ~250-310 KB and grow steadily; a few early ones are 20-byte
-(failed/empty) artifacts. So the gap was never "nobody dumps the DB" — it is:
+Recent ones were ~250-310 KB and growing steadily; a few early ones were 20-byte
+(failed/empty) artifacts. So the gap was never "nobody dumps the DB" — it was:
 
-1. **Nothing is scheduled** — dumps happen only when someone remembers.
-2. **They only ever lived on the box.** A dump on the root disk dies with the root
+1. Nothing was scheduled — dumps happened only when someone remembered.
+2. They only ever lived on the box. A dump on the root disk dies with the root
    disk, which is also where Postgres lives (§4). It protects against `DROP TABLE`,
    not against losing the instance.
 
 **Off-box copy taken 2026-07-16:** all 29 dumps + `.env` pulled to the maintainer's
-laptop and integrity-checked. That was a **one-time manual action** — it does not
-recur, and this section stays 🔴 until S3 + cron exist (§13 issue #1).
+laptop and integrity-checked. That was a **one-time manual action** and did not recur.
+</details>
 
 ### ⚠️ `db-backup.sh` deletes on every run
 Line ~20 prunes `-mtime +7`, i.e. **any dump older than 7 days, unconditionally**.
@@ -221,7 +250,7 @@ each generate→publish→export batch — see auto-memory.)
 
 | # | Issue | Severity | Fix |
 |---|---|---|---|
-| 1 | **No scheduled/off-box DB backups** + no separate data volume. Manual dumps exist but only on the box (§10); a one-time off-box copy was taken 2026-07-16 | 🔴 High | `db-backup-s3.sh` still can't run: `BACKUP_S3_BUCKET` is absent from `.env` (§8), no bucket exists, and the role needs a scoped `s3:PutObject` policy. **Correction 2026-07-18:** this row previously said "the box has no instance IAM role" — that is no longer true; `Praxis924-CloudWatch-Agent-Role` is attached and verified (see [cloudwatch-monitoring.md](cloudwatch-monitoring.md) §3). So: create bucket + attach S3 policy to the *existing* role, then cron it (§10). Quickest partial mitigation is AWS Backup EBS snapshots, which need no box-side change at all |
+| 1 | **No off-box DB backups** + no separate data volume. **Correction 2026-08-16: local scheduling is now solved** — `root`'s crontab runs `db-backup.sh` nightly and has been succeeding (§10) — this row is narrower than it used to be: it's the OFF-BOX copy + restore drill that's still missing | 🔴 High | `db-backup-s3.sh` still can't run: `BACKUP_S3_BUCKET` is absent from `.env` (§8), no bucket exists, and the role needs a scoped `s3:PutObject` policy. **Correction 2026-07-18:** this row previously said "the box has no instance IAM role" — that is no longer true; `Praxis924-CloudWatch-Agent-Role` is attached and verified (see [cloudwatch-monitoring.md](cloudwatch-monitoring.md) §3). So: create bucket + attach S3 policy to the *existing* role, then cron it (§10). Quickest partial mitigation is AWS Backup EBS snapshots, which need no box-side change at all. **None of this can be done by SSHing into the box** — the role deliberately can't list/create buckets; needs AWS console/CloudShell with an admin identity |
 | 2 | ~~Root disk 79 % full (28 GB dead build cache)~~ | ✅ Fixed 2026-07-15 | Pruned to 20 % used (§4) |
 | 3 | nginx drift vs committed conf (no rate-limit, no `client_max_body_size` → big uploads 413) | 🟠 Medium | Re-apply committed conf around certbot lines (§6) |
 | 4 | ~~Docs claim a separate data EBS volume exists — it does not~~ Docs fixed 2026-07-16 (CLAUDE.md, CHANGELOG, deployment plan, ADR 0008). **The underlying risk remains**: Postgres is still on the root disk | 🟠 Medium | Attaching a data volume + migrating `pgdata` is DB surgery on the crown jewels — needs its own change, not a doc edit |

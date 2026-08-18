@@ -244,6 +244,9 @@ class Settings(BaseSettings):
 
     # Optional: a content-pool directory to auto-import on startup (idempotent).
     # Leave empty to disable. Mount a pool + set this to seed an instance from files.
+    # NB legacy format only (Markdown + quiz YAML, services/pool_service.import_pool) — NOT the
+    # canonical JSON pool (schema v2) this repo's own content_pool/ uses. Preserved as-is by the
+    # F3 pool-route deprecation; see docs/plans/f3-legacy-pool-routes-investigation.md §6.
     SEED_POOL_DIR: str = ""
 
     # CCSS (ADR 0016, Developer Contract §9): only AUTHORING environments may write the canonical

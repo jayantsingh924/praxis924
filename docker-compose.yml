@@ -218,8 +218,13 @@ services:
       - SUBSCRIPTION_TRIAL_DAYS=${SUBSCRIPTION_TRIAL_DAYS:-7}
       - SUBSCRIPTION_ENFORCED=${SUBSCRIPTION_ENFORCED:-false}
     volumes:
-      # Mount the repo's content pool read-only so SEED_POOL_DIR can import it
-      - ./content_pool:/app/content_pool:ro
+      # Read-write: SEED_POOL_DIR reads from this mount, and an authoring environment's
+      # POST /admin/sync/push (CCSS, ADR 0016) needs to WRITE local pool JSON files here.
+      # Safe in production too — CONTENT_AUTHORING_ENV gates /sync/push at the application
+      # layer (403 before any file write is attempted, backend/app/api/v1/admin.py) regardless
+      # of filesystem permissions, so this mount being writable never lets production actually
+      # write the pool; a `:ro` mount here only ever broke authoring, it never protected anything.
+      - ./content_pool:/app/content_pool
       # Profile photo uploads — persisted across rebuilds, served at /uploads/*
       - uploads:/app/uploads
     depends_on:
