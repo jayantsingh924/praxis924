@@ -6,13 +6,16 @@ from sqlalchemy.orm import Session
 from jose import jwt, JWTError
 from app.core.database import get_db
 from app.core.config import settings
-from app.core.security import create_email_verify_token
-from app.core.exceptions import ValidationError
+from app.core.security import create_email_verify_token, verify_password
+from app.core.exceptions import AuthenticationError, RateLimitedError, ValidationError
 from app.api.deps import get_current_user
 from app.models.content import Technology
 from app.models.user import User
 from app.repositories.user_repository import user_repository
-from app.schemas.user import UserOut, UserUpdate, EmailVerifyConfirm
+from app.schemas.user import (
+    UserOut, UserUpdate, EmailVerifyConfirm, ChangePasswordRequest, VerifyCurrentPasswordRequest,
+)
+from app.services import login_guard
 from app.services.email_service import send_verification_email
 
 router = APIRouter()
@@ -97,6 +100,59 @@ def update_my_profile(
         send_verification_email(current_user.email, token)
 
     return _attach_onboarding_state(db, _attach_track_validity(db, current_user))
+
+
+@router.post("/me/password/verify-current")
+def verify_current_password(
+    payload: VerifyCurrentPasswordRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Live check for the change-password form's Current-password field, so a typo
+    is flagged while the learner is still on the field instead of only after a
+    full submit. Always 200 with {"valid": bool} — a wrong guess here is an
+    expected, non-exceptional outcome (a typo), never an auth failure, so it must
+    NOT be a 401 (that would read as "your session died", not "check your typing").
+
+    Throttled per account (see login_guard) because this is otherwise an
+    unlimited bcrypt oracle for anyone holding a stolen access token — a correct
+    guess here doesn't even change anything, so nothing else gates repeated tries.
+    """
+    if login_guard.is_password_check_throttled(str(current_user.id)):
+        raise RateLimitedError(
+            "Too many attempts — please wait a few minutes and try again.",
+            retry_after=login_guard.retry_after_seconds(),
+        )
+    valid = verify_password(payload.current_password, current_user.password_hash)
+    if valid:
+        login_guard.clear_password_check(str(current_user.id))
+    else:
+        login_guard.record_password_check_failure(str(current_user.id))
+    return {"valid": valid}
+
+
+@router.post("/me/password")
+def change_my_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Self-service password change from the profile page. Requires the current
+    password (unlike /auth/reset-password, which redeems a mailed token) so a
+    hijacked, still-logged-in session can't be used to lock the real owner out
+    silently — same "prove you know the secret" bar signup and reset already hold.
+
+    update_user bumps token_version on a password write, which revokes every
+    access/refresh token minted under the old password — INCLUDING the one this
+    request just authenticated with. That's deliberate (matches /auth/reset-password):
+    the frontend must treat a 200 here as an immediate forced logout, not a silent save.
+    """
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise AuthenticationError("Current password is incorrect.")
+    if payload.current_password == payload.new_password:
+        raise ValidationError("New password must be different from your current password.")
+
+    user_repository.update_user(db, current_user, {"password": payload.new_password})
+    return {"message": "Password updated. Please sign in again with your new password."}
 
 
 @router.post("/me/avatar", response_model=UserOut)

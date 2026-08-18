@@ -49,4 +49,19 @@ export const authService = {
     const response = await apiClient.post("/auth/reset-password", { token, password })
     return response.data
   },
+
+  async changePassword(currentPassword: string, newPassword: string) {
+    const response = await apiClient.post("/users/me/password", {
+      current_password: currentPassword,
+      new_password: newPassword,
+    })
+    return response.data
+  },
+
+  async verifyCurrentPassword(currentPassword: string): Promise<{ valid: boolean }> {
+    const response = await apiClient.post("/users/me/password/verify-current", {
+      current_password: currentPassword,
+    })
+    return response.data
+  },
 }

@@ -182,6 +182,58 @@ def register_retry_after_seconds() -> int:
     return max(1, settings.REGISTER_WINDOW_MINUTES) * 60
 
 
+# ── Live "is this my current password?" check (change-password form) ──────────
+# The profile's change-password page checks the Current-password field against
+# the account WHILE the learner is still typing, so a typo is flagged before they
+# even reach the submit button. That is also a bcrypt oracle handed to anyone
+# holding a stolen access token, so it gets its own throttle bucket — same
+# account-based policy as login (LOGIN_MAX_FAILURES_PER_ACCOUNT over
+# LOGIN_FAILURE_WINDOW_MINUTES), but keyed on user id and namespaced separately
+# so a mistyped password here can't burn down the learner's own login attempt
+# budget, or vice versa.
+
+_PWCHECK_PREFIX = "pwcheck:fail:"
+
+
+def _pwcheck_key(user_id: str) -> str:
+    return f"{_PWCHECK_PREFIX}{user_id}"
+
+
+def is_password_check_throttled(user_id: str) -> bool:
+    client = _redis()
+    if client is None or settings.LOGIN_MAX_FAILURES_PER_ACCOUNT <= 0:
+        return False
+    if _count(client, _pwcheck_key(user_id)) >= settings.LOGIN_MAX_FAILURES_PER_ACCOUNT:
+        logger.warning("Password-check throttled for user=%s", user_id)
+        return True
+    return False
+
+
+def record_password_check_failure(user_id: str) -> None:
+    client = _redis()
+    if client is None:
+        return
+    window = max(1, settings.LOGIN_FAILURE_WINDOW_MINUTES) * 60
+    key = _pwcheck_key(user_id)
+    try:
+        pipe = client.pipeline()
+        pipe.incr(key)
+        pipe.expire(key, window, nx=True)
+        pipe.execute()
+    except Exception as exc:  # pragma: no cover - fail-open
+        logger.warning("Could not record password-check failure for %s: %s", user_id, exc)
+
+
+def clear_password_check(user_id: str) -> None:
+    client = _redis()
+    if client is None:
+        return
+    try:
+        client.delete(_pwcheck_key(user_id))
+    except Exception as exc:  # pragma: no cover - fail-open
+        logger.warning("Could not clear password-check counter for %s: %s", user_id, exc)
+
+
 def reset_all() -> None:
     """Drop every counter. FOR TESTS ONLY.
 
@@ -195,7 +247,7 @@ def reset_all() -> None:
     if client is None:
         return
     try:
-        for pattern in (f"{_KEY_PREFIX}*", f"{_REGISTER_PREFIX}*"):
+        for pattern in (f"{_KEY_PREFIX}*", f"{_REGISTER_PREFIX}*", f"{_PWCHECK_PREFIX}*"):
             keys = list(client.scan_iter(match=pattern, count=500))
             if keys:
                 client.delete(*keys)

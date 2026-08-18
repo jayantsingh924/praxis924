@@ -79,6 +79,24 @@ class UserUpdate(BaseModel):
 class EmailVerifyConfirm(BaseModel):
     token: str
 
+class VerifyCurrentPasswordRequest(BaseModel):
+    """Live check for the change-password form's Current-password field — lets the
+    UI flag a typo while the learner is still typing, before they even reach
+    submit. See app/services/login_guard.py for why this gets its own throttle."""
+    current_password: str
+
+class ChangePasswordRequest(BaseModel):
+    """Self-service change for an already-authenticated learner (profile page) —
+    distinct from ResetPasswordRequest, which redeems a mailed token instead of
+    proving knowledge of the current password."""
+    current_password: str
+    new_password: str = Field(..., min_length=PASSWORD_MIN_LENGTH, max_length=72)
+
+    @field_validator("new_password")
+    @classmethod
+    def _strong_password(cls, v: str) -> str:
+        return validate_password_strength(v)
+
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
@@ -152,6 +170,11 @@ class UserStats(BaseModel):
     learners: int
     active: int
     inactive: int
+    # Genuinely time-varying, unlike `active` (an account-enabled flag that equals
+    # `total` for every install that has never deactivated anyone). Same
+    # UserSession/ONLINE_WINDOW_SECONDS signal the "Online only" list filter
+    # already uses — see user_repository.list_users(is_online=...).
+    online_now: int
 
 class Token(BaseModel):
     access_token: str

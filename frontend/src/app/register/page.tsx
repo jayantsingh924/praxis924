@@ -28,7 +28,7 @@ export default function RegisterPage() {
   }, [])
   useEffect(() => {
     if (mounted && wasLoggedInOnMount.current && token) {
-      router.replace(role === "admin" ? "/admin" : "/dashboard")
+      router.replace(role === "admin" ? "/admin/dashboard" : "/dashboard")
     }
   }, [mounted, token, role, router])
 

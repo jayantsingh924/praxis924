@@ -154,6 +154,18 @@ def login_user(login_in: LoginRequest, request: Request, db: Session = Depends(g
     db.commit()
     db.refresh(session)
 
+    # Best-effort: a login must succeed regardless of whether this analytics
+    # log write does. Account activity, not learning activity — see
+    # analytics_events_service's module docstring for the distinction this
+    # feeds into (canonical-analytics-events). Wrapped here too (emit() is
+    # already internally best-effort) so a future bug inside emit() itself
+    # still can't take login down with it.
+    try:
+        from app.services.analytics_events_service import analytics_events, SESSION_STARTED
+        analytics_events.emit(db, user_id=user.id, event_type=SESSION_STARTED, occurred_at=now)
+    except Exception:  # noqa: BLE001 - login succeeding matters more than this log
+        logger.exception("session_started emit failed for user=%s", user.id)
+
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,

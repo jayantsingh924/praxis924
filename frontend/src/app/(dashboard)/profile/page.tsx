@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import {
   User as UserIcon, Camera, Loader2, CheckCircle2, ShieldCheck, ShieldAlert,
-  RotateCcw, Mail, Trophy, NotebookPen, Bookmark,
+  RotateCcw, Mail, Trophy, NotebookPen, Bookmark, KeyRound, ChevronRight,
 } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { useChatDockStore } from "../../../store/use-chat-dock-store"
@@ -452,6 +452,26 @@ export default function ProfilePage() {
             </button>
           </div>
         </section>
+
+        {/* Change password now lives on its own page (/change-password) — a
+            security-sensitive action with its own validation and forced-logout
+            flow deserves a focused screen, not a subsection here. */}
+        <Link
+          href="/change-password"
+          className="group flex items-center justify-between gap-3 p-6 rounded-2xl border border-[#3a4a40]/20 bg-[#18221d]/40 hover:border-primary/40 hover:bg-[#18221d]/80 transition-all"
+        >
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors shrink-0">
+              <KeyRound className="w-5 h-5 text-primary" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-on-surface">Change password</p>
+              <p className="text-xs text-on-surface-variant">Update your account password</p>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors shrink-0" />
+        </Link>
+
         <PushNotificationToggle />
       </div>
 

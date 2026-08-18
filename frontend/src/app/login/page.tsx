@@ -36,7 +36,7 @@ export default function LoginPage() {
   }, [])
   useEffect(() => {
     if (mounted && wasLoggedInOnMount.current && token) {
-      router.replace(role === "admin" ? "/admin" : "/dashboard")
+      router.replace(role === "admin" ? "/admin/dashboard" : "/dashboard")
     }
   }, [mounted, token, role, router])
 
@@ -59,9 +59,10 @@ export default function LoginPage() {
       const userProfile = await axiosProfileFetch(data.access_token)
       setAuth(data.access_token, data.refresh_token, userProfile)
       setSessionId(data.session_id || null)
-      // Admins → content console. New learners who haven't onboarded → onboarding wizard.
+      // Admins → admin dashboard (NOT /admin, which is the Content Library).
+      // New learners who haven't onboarded → onboarding wizard.
       if (userProfile?.role === "admin") {
-        router.push("/admin")
+        router.push("/admin/dashboard")
       } else if (!userProfile?.onboarding_completed) {
         router.push("/onboarding")
       } else {
