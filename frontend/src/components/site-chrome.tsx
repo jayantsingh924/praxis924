@@ -70,7 +70,7 @@ export function SiteHeader({ showScrollProgress = true }: { showScrollProgress?:
     setAuthMounted(true)
   }, [])
   const loggedIn = authMounted && !!token
-  const appHref = role === "admin" ? "/admin" : "/dashboard"
+  const appHref = role === "admin" ? "/admin/dashboard" : "/dashboard"
 
   // Solidify the pill once the page has scrolled: over a hero the translucent
   // pill reads as floating glass, but over dense body copy the text behind it

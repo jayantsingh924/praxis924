@@ -20,6 +20,7 @@ import {
 import { progressService, stateAtLeast } from "../../../services/progress-service"
 import type { LessonState, PriorAttempt } from "../../../services/progress-service"
 import { Citation, ContentSummary, extractError } from "../../../services/admin-service"
+import { summarizeCitations } from "../../../lib/citation-display"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { Markdown } from "../../../components/markdown"
 import { useLessonContext } from "../../../components/lucy-lesson-frame"
@@ -99,6 +100,8 @@ export default function PracticePage() {
   const [attemptsLoading, setAttemptsLoading] = useState(false)
   const [busy, setBusy] = useState<"run" | "submit" | null>(null)
   const [passed, setPassed] = useState(false)
+  // Sources tab: collapsed to "[Primary] [+N more]" by default, same as the lesson viewer.
+  const [sourcesExpanded, setSourcesExpanded] = useState(false)
 
   // Lucy's body register, read as actions only (never subscribed to her state here —
   // this page drives her, it does not render her; she lives at shell level, TR-1).
@@ -636,7 +639,10 @@ export default function PracticePage() {
   }
 
   const exerciseCount = lesson.exercises.length
-  const citationCount = lesson.citations.length
+  // Presentation-layer filter only (same helper the lesson viewer uses) — hides scraped
+  // nav/footer boilerplate ("genindex", "Report a bug", ...) from the learner view without
+  // touching `lesson.citations` itself.
+  const { visible: visibleCitations, primaryName, moreCount } = summarizeCitations(lesson.citations)
   const glossaryCount = lesson.glossary?.length ?? 0
 
   // SERVER-computed neighbours (ADR 0021); null until the context loads, so the
@@ -1259,13 +1265,37 @@ export default function PracticePage() {
                 />
               )}
 
-              {citationCount > 0 && (
+              {visibleCitations.length > 0 && (
                 <div className="mt-10">
                   <h2 className="text-sm font-bold text-on-surface mb-1">Sources</h2>
                   <p className="text-xs text-on-surface-variant mb-4">This lesson was grounded in the following dataset passages.</p>
-                  <ol className="space-y-3">
-                    {lesson.citations.map((c, i) => <SourceItem key={c.id} c={c} index={i + 1} />)}
-                  </ol>
+                  {!sourcesExpanded ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary">
+                        {primaryName}
+                      </span>
+                      {moreCount > 0 && (
+                        <button
+                          onClick={() => setSourcesExpanded(true)}
+                          className="text-xs font-semibold px-2.5 py-1 rounded-full border border-[#3a4a40]/40 text-on-surface-variant hover:text-on-surface hover:border-primary/40 transition-colors"
+                        >
+                          +{moreCount} more
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <ol className="space-y-3">
+                        {visibleCitations.map((c, i) => <SourceItem key={c.id} c={c} index={i + 1} />)}
+                      </ol>
+                      <button
+                        onClick={() => setSourcesExpanded(false)}
+                        className="mt-2 text-xs text-on-surface-variant hover:text-primary transition-colors"
+                      >
+                        Show less
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
             </div>

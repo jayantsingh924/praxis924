@@ -15,6 +15,7 @@ import {
   Search,
   CalendarClock,
   MessageCircle,
+  KeyRound,
 } from "lucide-react"
 import { useAuthStore } from "../../store/use-auth-store"
 import { useUIStore } from "../../store/use-ui-store"
@@ -65,6 +66,7 @@ const MOBILE_NAV_ITEMS = [
 const ACCOUNT_MENU_ITEMS = [
   { label: "Profile", href: "/profile", icon: User },
   { label: "Progress", href: "/progress", icon: BarChart3 },
+  { label: "Change password", href: "/change-password", icon: KeyRound },
 ]
 
 /** Clean title segments from the path, dropping UUID / numeric id segments.
@@ -221,7 +223,7 @@ export default function DashboardLayout({
           })}
           {mounted && role === "admin" && (
             <Link
-              href="/admin"
+              href="/admin/dashboard"
               title={collapsed ? "Admin Console" : undefined}
               className={`flex items-center gap-stack-md rounded-lg py-3 mx-2 mt-2 border border-primary/20 text-[#5eead4] hover:bg-[#233029] active:translate-x-0.5 transition-transform cursor-pointer ${
                 collapsed ? "px-0 justify-center" : "px-4"
@@ -375,7 +377,7 @@ export default function DashboardLayout({
                       })}
                       {role === "admin" && (
                         <Link
-                          href="/admin"
+                          href="/admin/dashboard"
                           role="menuitem"
                           className="flex items-center gap-3 px-4 py-2.5 text-sm text-[#5eead4] hover:bg-[#233029]"
                         >

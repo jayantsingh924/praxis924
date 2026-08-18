@@ -152,7 +152,7 @@ export default function LandingPage() {
   const [authMounted, setAuthMounted] = useState(false)
   useEffect(() => { setAuthMounted(true) }, [])
   const loggedIn = authMounted && !!token
-  const appHref = role === "admin" ? "/admin" : "/dashboard"
+  const appHref = role === "admin" ? "/admin/dashboard" : "/dashboard"
 
   // Hero pointer parallax. The aurora glows drift slightly with the cursor, which
   // is what makes the hero feel like it has depth rather than being a flat gradient.

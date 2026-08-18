@@ -29,6 +29,7 @@ import {
 } from "lucide-react"
 import { contentService, LearnerLesson } from "../../../../../services/content-service"
 import { SECTION_LABELS, extractError, Citation, ContentSummary, adminService } from "../../../../../services/admin-service"
+import { summarizeCitations } from "../../../../../lib/citation-display"
 import { Markdown } from "../../../../../components/markdown"
 import { LessonChapters } from "../../../../../components/lesson-chapters"
 import { InstagramShare } from "../../../../../components/instagram-share"
@@ -275,6 +276,11 @@ export default function LessonViewerPage() {
   // Instagram carousel share modal.
   const [sharing, setSharing] = useState(false)
 
+  // Sources: collapsed to "[Primary] [+N more]" by default — expands to the full existing
+  // per-citation list on click. Compact by default because most lessons carry far more
+  // citations than a learner wants to scan; nothing here changes what's stored.
+  const [sourcesExpanded, setSourcesExpanded] = useState(false)
+
   // "Suggest an edit" — null = closed, undefined = whole-lesson report, id = section report.
   const [suggestSectionId, setSuggestSectionId] = useState<string | null | undefined>(null)
 
@@ -316,6 +322,14 @@ export default function LessonViewerPage() {
             setPreviewing(false)   // not an admin, or the draft is gone: show what learners see
           }
         }
+        // D5 fix: `previewing` (and `previewLabel`) must be reset here too, not only in the
+        // catch branch above. Without this, "Exit preview" (which navigates to this same URL
+        // minus `?preview=`) correctly reloaded the LIVE lesson into `lesson`, but the stale
+        // `previewing` state from the earlier preview session never cleared — the amber
+        // preview banner stayed on screen over content that was, underneath it, already
+        // genuinely live.
+        setPreviewing(false)
+        setPreviewLabel("Previewing a saved version")
         setLesson(l)
       })
       .catch((e) => { if (active) { setLesson(null); setError(extractError(e, "Lesson not found")) } })
@@ -424,7 +438,10 @@ export default function LessonViewerPage() {
   if (!lesson) return <p className="text-red-400 text-sm">{error || "Lesson not found"}</p>
 
   const exerciseCount = lesson.exercises.length
-  const citationCount = lesson.citations.length
+  // Presentation-layer only — nav/footer boilerplate ("genindex", "Report a bug", ...) that
+  // sometimes rides along with a scraped doc page is hidden from the learner view here.
+  // `lesson.citations` itself (and the admin Citations panel) are untouched.
+  const { visible: visibleCitations, primaryName, moreCount } = summarizeCitations(lesson.citations)
 
   // lg:justify-center — the reading column and the rail are ONE layout block, centred
   // together in whatever width is left. Without it the column (lg:flex-1) ate every surplus
@@ -815,19 +832,45 @@ export default function LessonViewerPage() {
               </div>
             )}
 
-            {/* Sources — RAG citations, shown as a closing reference section */}
-            {!focusMode && citationCount > 0 && (
+            {/* Sources — RAG citations, shown as a closing reference section. Collapsed to
+                "[Primary] [+N more]" by default (noise already filtered out by
+                summarizeCitations); expands to the full list, unchanged, on click. */}
+            {!focusMode && visibleCitations.length > 0 && (
               <section className="bg-[#18221d] border border-[#3a4a40]/20 rounded-2xl p-6">
                 <h2 className="text-lg font-bold text-primary mb-1 flex items-center gap-2">
                   <span className="h-4 w-1 rounded-full bg-gradient-to-b from-[#10e0a0] to-[#10c98c]" />
                   Sources
                 </h2>
                 <p className="text-xs text-on-surface-variant mb-3">Grounded on the following material retrieved via vector search.</p>
-                <ol className="space-y-2">
-                  {lesson.citations.map((c, i) => (
-                    <CitationItem key={c.id} c={c} index={i + 1} />
-                  ))}
-                </ol>
+                {!sourcesExpanded ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary">
+                      {primaryName}
+                    </span>
+                    {moreCount > 0 && (
+                      <button
+                        onClick={() => setSourcesExpanded(true)}
+                        className="text-xs font-semibold px-2.5 py-1 rounded-full border border-[#3a4a40]/40 text-on-surface-variant hover:text-on-surface hover:border-primary/40 transition-colors"
+                      >
+                        +{moreCount} more
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <ol className="space-y-2">
+                      {visibleCitations.map((c, i) => (
+                        <CitationItem key={c.id} c={c} index={i + 1} />
+                      ))}
+                    </ol>
+                    <button
+                      onClick={() => setSourcesExpanded(false)}
+                      className="mt-2 text-xs text-on-surface-variant hover:text-primary transition-colors"
+                    >
+                      Show less
+                    </button>
+                  </>
+                )}
               </section>
             )}
 
