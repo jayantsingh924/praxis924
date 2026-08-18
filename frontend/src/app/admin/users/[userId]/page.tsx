@@ -10,10 +10,10 @@ import Link from "next/link"
 import {
   ArrowLeft, ShieldCheck, User as UserIcon, BookOpenCheck, Target, Flame,
   CalendarDays, Trophy, Loader2, CircleCheck, LogIn, LogOut, Clock, Circle,
-  Hourglass, History, Download, Mail, ChevronRight,
+  Hourglass, History, Download, Mail, ChevronRight, AlertTriangle,
 } from "lucide-react"
 import {
-  adminUsersService, AttemptRecord, ManagedUser, UserProgress, UserActivity,
+  adminUsersService, AttemptRecord, ManagedUser, UserProgress, UserActivity, LearnerReport,
 } from "../../../../services/admin-users-service"
 import { extractError } from "../../../../services/admin-service"
 import { downloadUserActivityReport } from "../../../../utils/user-activity-report"
@@ -24,6 +24,15 @@ import { AttemptCard } from "../../_components/attempt-card"
 
 /** How many recent attempts the learner page previews before you drill into a lesson. */
 const ATTEMPT_PREVIEW = 15
+
+const ENGAGEMENT_STYLE: Record<LearnerReport["engagement"]["grade"], { border: string; bg: string; text: string }> = {
+  NEW: { border: "border-primary/30", bg: "bg-primary/5", text: "text-primary" },
+  S: { border: "border-primary/30", bg: "bg-primary/5", text: "text-primary" },
+  A: { border: "border-emerald-500/30", bg: "bg-emerald-500/5", text: "text-emerald-400" },
+  B: { border: "border-primary/30", bg: "bg-primary/5", text: "text-primary" },
+  C: { border: "border-amber-500/30", bg: "bg-amber-500/5", text: "text-amber-400" },
+  D: { border: "border-rose-500/30", bg: "bg-rose-500/5", text: "text-rose-400" },
+}
 
 const TIMELINE_ICON: Record<UserActivity["timeline"][number]["type"], React.ReactNode> = {
   login: <LogIn className="w-4 h-4 text-emerald-400" />,
@@ -40,11 +49,13 @@ export default function AdminUserDetailPage() {
   const [user, setUser] = useState<ManagedUser | null>(null)
   const [progress, setProgress] = useState<UserProgress | null>(null)
   const [activity, setActivity] = useState<UserActivity | null>(null)
+  const [report, setReport] = useState<LearnerReport | null>(null)
   const [attempts, setAttempts] = useState<AttemptRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [sendingEmail, setSendingEmail] = useState(false)
   const [emailStatus, setEmailStatus] = useState<string | null>(null)
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   useEffect(() => {
     if (!userId) return
@@ -52,17 +63,19 @@ export default function AdminUserDetailPage() {
     const load = async () => {
       setLoading(true)
       try {
-        const [u, p, a, at] = await Promise.all([
+        const [u, p, a, at, r] = await Promise.all([
           adminUsersService.get(userId),
           adminUsersService.progress(userId),
           adminUsersService.activity(userId),
           adminUsersService.attempts(userId, { limit: ATTEMPT_PREVIEW }),
+          adminUsersService.report(userId),
         ])
         if (!active) return
         setUser(u)
         setProgress(p)
         setActivity(a)
         setAttempts(at.attempts)
+        setReport(r)
         setError(null)
       } catch (err) {
         if (active) setError(extractError(err, "Failed to load user"))
@@ -96,6 +109,18 @@ export default function AdminUserDetailPage() {
   }
 
   const s = progress?.summary
+
+  const handleDownloadReport = async () => {
+    if (!report) return
+    setDownloadingPdf(true)
+    try {
+      // Fetches and embeds the learner's real avatar image, so this is async
+      // now (it used to be a synchronous jsPDF call over already-loaded data).
+      await downloadUserActivityReport(report)
+    } finally {
+      setDownloadingPdf(false)
+    }
+  }
 
   const handleSendReengagementEmail = async () => {
     if (!userId) return
@@ -132,10 +157,11 @@ export default function AdminUserDetailPage() {
           </button>
           <button
             type="button"
-            onClick={() => downloadUserActivityReport(user, progress, activity)}
-            className="inline-flex items-center gap-2 bg-primary text-[#04261b] px-4 py-2 rounded-lg text-sm font-bold hover:opacity-90 active:scale-95 transition-all"
+            onClick={handleDownloadReport}
+            disabled={!report || downloadingPdf}
+            className="inline-flex items-center gap-2 bg-primary text-[#04261b] px-4 py-2 rounded-lg text-sm font-bold hover:opacity-90 active:scale-95 transition-all disabled:opacity-60"
           >
-            <Download className="w-4 h-4" />
+            {downloadingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
             <span className="hidden sm:inline">Download report (PDF)</span>
             <span className="sm:hidden">PDF</span>
           </button>
@@ -149,10 +175,15 @@ export default function AdminUserDetailPage() {
 
       {/* Profile header */}
       <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center gap-4">
-        <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-          {user.role === "admin"
-            ? <ShieldCheck className="w-7 h-7 text-primary" />
-            : <UserIcon className="w-7 h-7 text-primary" />}
+        <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
+          {user.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={user.avatar_url} alt="" className="w-full h-full object-cover" />
+          ) : user.role === "admin" ? (
+            <ShieldCheck className="w-7 h-7 text-primary" />
+          ) : (
+            <UserIcon className="w-7 h-7 text-primary" />
+          )}
         </div>
         <div className="flex-1 min-w-0">
           <h1 className="text-2xl font-bold text-on-surface">{user.full_name}</h1>
@@ -166,6 +197,14 @@ export default function AdminUserDetailPage() {
             ) : (
               <span className="text-[11px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded">Inactive</span>
             )}
+            {/* Presence — a distinct concept from the account-status pill above:
+                "Active" there means the account isn't deactivated; this means
+                the learner is on the platform RIGHT NOW. */}
+            {report?.presence.is_online && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded">
+                <Circle className="w-2 h-2 fill-emerald-400 text-emerald-400" /> Online now
+              </span>
+            )}
             {user.target_role && (
               <span className="text-[11px] text-on-surface-variant bg-[#0f1714] px-2 py-0.5 rounded">
                 🎯 {user.target_role}
@@ -175,14 +214,85 @@ export default function AdminUserDetailPage() {
         </div>
         <div className="text-xs text-on-surface-variant sm:text-right shrink-0 space-y-1">
           <div>Joined {parseUtc(user.created_at).toLocaleDateString()}</div>
+          {/* Renamed from "Last active" — that label previously implied ANY
+              activity while only counting lesson/exercise history, which is
+              exactly how a login-only learner read as "Last active: never"
+              here while the PDF separately showed a recent login. */}
           <div>
-            Last active:{" "}
+            Last learning activity:{" "}
             {progress?.last_active
               ? parseUtc(progress.last_active).toLocaleString()
-              : "never"}
+              : "none recorded"}
           </div>
         </div>
       </div>
+
+      {/* Currently Learning (admin-active-learners-drilldown) — the SAME shared
+          signal (analytics_metrics_service.current_lesson_for_users) the
+          active-learners list uses, so this page and that list can never
+          disagree about "what are they working on". Explicit absence, never a
+          blank gap. */}
+      {report && (
+        <div className="rounded-xl border border-[#3a4a40]/20 bg-[#18221d]/40 p-5">
+          <p className="text-[11px] uppercase tracking-wider text-on-surface-variant mb-1.5">Currently learning</p>
+          {report.current_lesson ? (
+            <div className="flex items-center gap-2">
+              <BookOpenCheck className="w-4 h-4 text-primary shrink-0" />
+              <p className="text-sm text-on-surface">
+                <span className="font-semibold">{report.current_lesson.technology}</span>
+                {" › "}
+                {report.current_lesson.domain}
+                {" › "}
+                {report.current_lesson.framework}
+                {" — "}
+                {report.current_lesson.title}
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-on-surface-variant">Not currently on a lesson.</p>
+          )}
+        </div>
+      )}
+
+      {/* Learning status / Engagement — ADAPTIVE, matching the PDF: a learner
+          who has never completed a lesson or attempted an exercise gets a
+          factual "Not Started" card, never the scored engagement grade (which
+          can mathematically read as "At Risk" for a brand-new, simply-hasn't-
+          begun learner). Shown on-screen for the first time — previously this
+          only existed inside the downloaded PDF, and only in its scored form. */}
+      {report && report.learning_progress.status === "not_started" ? (
+        <div className="rounded-xl border p-5 border-primary/30 bg-primary/5">
+          <p className="text-[11px] uppercase tracking-wider text-on-surface-variant mb-1">Learning status</p>
+          <p className="text-lg font-bold text-primary">Not Started</p>
+          <p className="text-sm text-on-surface-variant mt-1">
+            Joined {parseUtc(user.created_at).toLocaleDateString()}. No lessons or exercises attempted yet.
+          </p>
+        </div>
+      ) : report && (
+        <div className={`rounded-xl border p-5 ${ENGAGEMENT_STYLE[report.engagement.grade].border} ${ENGAGEMENT_STYLE[report.engagement.grade].bg}`}>
+          <p className="text-[11px] uppercase tracking-wider text-on-surface-variant mb-1">Engagement</p>
+          <p className={`text-lg font-bold ${ENGAGEMENT_STYLE[report.engagement.grade].text}`}>
+            {report.engagement.headline}
+            {report.engagement.score !== null && <span className="font-normal text-on-surface-variant"> · {report.engagement.score}/100</span>}
+          </p>
+          <p className="text-sm text-on-surface-variant mt-1">{report.engagement.verdict}</p>
+        </div>
+      )}
+
+      {/* Recommended action — its own block, shown whenever the canonical
+          report names one (either "hasn't started yet" or "has gone quiet"),
+          not folded into the status card above. */}
+      {report && report.recommendation.action !== "none" && report.recommendation.reason && (
+        <div className={`flex items-start gap-2 rounded-lg p-3 border ${report.recommendation.action === "re_engage" ? "border-rose-500/30 bg-rose-500/5" : "border-primary/30 bg-primary/5"}`}>
+          <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${report.recommendation.action === "re_engage" ? "text-rose-400" : "text-primary"}`} />
+          <div>
+            <p className={`text-xs font-bold uppercase tracking-wider ${report.recommendation.action === "re_engage" ? "text-rose-400" : "text-primary"}`}>
+              {report.recommendation.action === "re_engage" ? "Recommended action — re-engage" : "Recommended next step"}
+            </p>
+            <p className="text-sm text-on-surface-variant mt-0.5">{report.recommendation.reason}</p>
+          </div>
+        </div>
+      )}
 
       {/* Progress summary */}
       <div>
@@ -193,12 +303,18 @@ export default function AdminUserDetailPage() {
               icon={<BookOpenCheck className="w-4 h-4" />}
               label="Lessons completed"
               value={`${s.lessons_completed} / ${s.lessons_total}`}
-              sub={`${s.completion_pct}% of published`}
+              sub={
+                report
+                  ? `${s.completion_pct}% completed · ${report.learning_progress.lessons_remaining} remaining`
+                  : `${s.completion_pct}% of published`
+              }
             />
             <ProgressTile
               icon={<Target className="w-4 h-4" />}
               label="Exercise accuracy"
-              value={`${s.accuracy_pct}%`}
+              // "—" rather than "0%" with zero attempts — 0% reads as "got
+              // everything wrong", not "hasn't tried yet".
+              value={s.exercises_attempted > 0 ? `${s.accuracy_pct}%` : "—"}
               sub={`${s.exercises_correct} / ${s.exercises_attempted} correct`}
             />
             <ProgressTile
@@ -219,41 +335,44 @@ export default function AdminUserDetailPage() {
         )}
       </div>
 
-      {/* Engagement totals.
-          These come straight from `activity.totals`, which the API has always
-          returned and this page never rendered — while the PDF export DID show them.
-          So the download was strictly more informative than the screen. Labels match
-          the PDF's ("TIME ON PLATFORM", "AVG SESSION") so the two cannot disagree. */}
-      {activity && (
+      {/* Platform usage (renamed from "Engagement" — that label now belongs to
+          the risk/grade card above; this section is raw session/time data,
+          a different concept entirely, and the two must not share a heading).
+          Time fields render "Not tracked" instead of "0s" when there is no
+          login at all — a bare 0s here previously read as broken, not absent. */}
+      {report && (
         <div>
-          <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3">Engagement</h2>
+          <h2 className="text-sm uppercase tracking-wider text-on-surface-variant mb-3">Platform usage</h2>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <ProgressTile
               icon={<LogIn className="w-4 h-4" />}
               label="Sessions"
-              value={String(activity.totals.session_count)}
+              value={String(report.sessions.login_count)}
               sub={
-                activity.totals.last_login_at
-                  ? `last ${parseUtc(activity.totals.last_login_at).toLocaleDateString()}`
+                report.sessions.last_login_at
+                  ? `last ${parseUtc(report.sessions.last_login_at).toLocaleDateString()}`
                   : "never logged in"
               }
             />
             <ProgressTile
               icon={<Clock className="w-4 h-4" />}
               label="Time on platform"
-              value={formatDuration(activity.totals.total_login_seconds)}
+              // Covers both cases that used to render as a bare, broken-looking
+              // "0s": genuinely untracked (null, no login ever) and a real but
+              // negligible measured value — a human reads both the same way.
+              value={report.sessions.total_time_seconds ? formatDuration(report.sessions.total_time_seconds) : "Not enough activity"}
               sub="active time, idle excluded"
             />
             <ProgressTile
               icon={<Hourglass className="w-4 h-4" />}
               label="Avg session"
-              value={formatDuration(activity.totals.avg_session_seconds)}
-              sub={`across ${activity.totals.session_count} session${activity.totals.session_count === 1 ? "" : "s"}`}
+              value={report.sessions.avg_session_seconds ? formatDuration(report.sessions.avg_session_seconds) : "Not available"}
+              sub={`across ${report.sessions.login_count} session${report.sessions.login_count === 1 ? "" : "s"}`}
             />
             <ProgressTile
               icon={<BookOpenCheck className="w-4 h-4" />}
               label="Time on lessons"
-              value={formatDuration(activity.totals.total_lesson_seconds)}
+              value={activity ? formatDuration(activity.totals.total_lesson_seconds) : "—"}
               sub="reading + practice"
             />
           </div>

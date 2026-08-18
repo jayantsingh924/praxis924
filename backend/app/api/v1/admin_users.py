@@ -18,9 +18,12 @@ from app.models.activity import UserSession, LessonTimeSpent, ONLINE_WINDOW_SECO
 from app.repositories.user_repository import user_repository
 from app.repositories.progress_repository import progress_repository
 from app.services.exercise_revisions import UNAVAILABLE_QUESTION, resolve_attempt_content
+from app.services.learner_report_service import build_learner_report
+from app.services.analytics_metrics_service import current_lesson_for_users
 from app.schemas.user import (
     AdminUserCreate, AdminUserUpdate, AdminUserOut, UserListResponse, UserStats,
 )
+from app.schemas.learner_report import LearnerReport
 from app.services.email_service import send_reengagement_email
 
 router = APIRouter()
@@ -46,9 +49,17 @@ def list_users(
 
 @router.get("/stats", response_model=UserStats)
 def user_stats(db: Session = Depends(get_db), _: User = Depends(require_admin)):
-    """Headline counts for the user-management dashboard."""
+    """Headline counts for the user-management dashboard.
+
+    `online_now` reuses the same UserSession/ONLINE_WINDOW_SECONDS signal as this
+    page's "Online only" list filter, on purpose: `active` is an account-enabled
+    flag that equals `total` for any install that has never deactivated anyone
+    (a rare admin action), so it told an admin nothing a Total tile didn't
+    already say. Online-right-now genuinely varies moment to moment instead.
+    """
     _, total = user_repository.list_users(db, limit=1)
     _, active_total = user_repository.list_users(db, is_active=True, limit=1)
+    _, online_total = user_repository.list_users(db, is_online=True, limit=1)
     admins = user_repository.count_by_role(db, UserRole.admin)
     return {
         "total": total,
@@ -56,6 +67,7 @@ def user_stats(db: Session = Depends(get_db), _: User = Depends(require_admin)):
         "learners": total - admins,
         "active": active_total,
         "inactive": total - active_total,
+        "online_now": online_total,
     }
 
 
@@ -115,19 +127,10 @@ def update_user(
     return user_repository.update_user(db, user, data)
 
 
-@router.get("/{user_id}/progress")
-def user_progress(
-    user_id: UUID,
-    db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
-):
-    """Learning-progress snapshot for one user: the same summary the learner sees
-    (completion %, accuracy, streak) plus their recent lesson completions and
-    last-activity timestamp."""
-    user = user_repository.get(db, user_id)
-    if not user:
-        raise ResourceNotFoundError("User not found")
-
+def _build_progress_data(db: Session, user_id: UUID) -> dict:
+    """Shared by `/progress` and `/report` (`learner-report-card-v2`) so both
+    read the exact same summary/last-active computation instead of two
+    independent ones that could drift — the defect this change exists to fix."""
     summary = progress_repository.summary(db, user_id)
 
     recent = (
@@ -156,6 +159,10 @@ def user_progress(
         .scalar()
     )
     last_completion = recent[0][0].completed_at if recent else None
+    # NB: exercise attempts and lesson completions only — a login is NOT
+    # learning activity. This is `last_learning_activity` for the canonical
+    # report; never blend a login timestamp into this field (see
+    # learner_report_service.compute_engagement's docstring for why).
     last_active = max(filter(None, [last_attempt, last_completion]), default=None)
 
     return {
@@ -165,20 +172,37 @@ def user_progress(
     }
 
 
-@router.get("/{user_id}/activity")
-def user_activity(
+@router.get("/{user_id}/progress")
+def user_progress(
     user_id: UUID,
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ):
-    """Full tracking report for one learner: login history (with duration and
-    IP), time spent per lesson, and a unified chronological activity timeline
-    (logins/logouts, lesson completions, exercise attempts)."""
+    """Learning-progress snapshot for one user: the same summary the learner sees
+    (completion %, accuracy, streak) plus their recent lesson completions and
+    last-activity timestamp."""
     user = user_repository.get(db, user_id)
     if not user:
         raise ResourceNotFoundError("User not found")
+    return _build_progress_data(db, user_id)
 
+
+def _build_activity_data(db: Session, user_id: UUID) -> dict:
+    """Shared by `/activity` and `/report` (`learner-report-card-v2`) — the
+    canonical report's `sessions`, `presence.is_online`, and
+    `recent_activity` are all sliced from this SAME computation, never a
+    second independent query. `/activity`'s own response shape is unchanged."""
     now = datetime.now(timezone.utc)
+
+    def _is_online(s: UserSession) -> bool:
+        # Postgres (prod) preserves tzinfo on a DateTime(timezone=True) column;
+        # SQLite (tests) does not, and returns a naive datetime on read even
+        # though it was written as aware — comparing naive vs. aware raises
+        # TypeError. Normalize defensively rather than trust the round trip.
+        last_seen = s.last_seen_at
+        if last_seen.tzinfo is None:
+            last_seen = last_seen.replace(tzinfo=timezone.utc)
+        return s.ended_at is None and (now - last_seen).total_seconds() < ONLINE_WINDOW_SECONDS
 
     # Full session history (unbounded) so totals are correct however old the
     # account is; the display list below is capped separately.
@@ -213,7 +237,7 @@ def user_activity(
             "duration_seconds": s.active_seconds,
             "ip_address": s.ip_address,
             "user_agent": s.user_agent,
-            "is_online": s.ended_at is None and (now - s.last_seen_at).total_seconds() < ONLINE_WINDOW_SECONDS,
+            "is_online": _is_online(s),
         }
         for s in sessions
     ]
@@ -284,6 +308,48 @@ def user_activity(
             "total_lesson_seconds": int(total_lesson_seconds),
         },
     }
+
+
+@router.get("/{user_id}/activity")
+def user_activity(
+    user_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Full tracking report for one learner: login history (with duration and
+    IP), time spent per lesson, and a unified chronological activity timeline
+    (logins/logouts, lesson completions, exercise attempts)."""
+    user = user_repository.get(db, user_id)
+    if not user:
+        raise ResourceNotFoundError("User not found")
+    return _build_activity_data(db, user_id)
+
+
+@router.get("/{user_id}/report", response_model=LearnerReport)
+def user_report(
+    user_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """The canonical learner report (`learner-report-card-v2`): account status,
+    presence, engagement/risk, learning progress, and recent activity — split
+    into learning vs. account events — computed ONCE here so the admin
+    dashboard and the downloadable PDF can never again disagree about whether
+    a learner is at risk or when they were last active. Composed from the same
+    queries `/progress` and `/activity` already run — see
+    `_build_progress_data`/`_build_activity_data` above.
+
+    `current_lesson` (admin-active-learners-drilldown) reuses the SAME batched
+    helper the active-learners list uses — called here with a single-id list
+    so the list and this report can never disagree about "what are they
+    working on"."""
+    user = user_repository.get(db, user_id)
+    if not user:
+        raise ResourceNotFoundError("User not found")
+    progress_data = _build_progress_data(db, user_id)
+    activity_data = _build_activity_data(db, user_id)
+    current_lesson = current_lesson_for_users(db, [user_id]).get(user_id)
+    return build_learner_report(user, progress_data, activity_data, current_lesson)
 
 
 @router.get("/{user_id}/attempts")

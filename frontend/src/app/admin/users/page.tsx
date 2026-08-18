@@ -123,13 +123,19 @@ export default function AdminUsersPage() {
         </button>
       </div>
 
-      {/* Stat tiles */}
+      {/* Stat tiles. "Online now" replaced the old "Active" tile — `active` is an
+          account-enabled flag that equals `total` for any install that has never
+          deactivated anyone (a rare admin action), so it duplicated Total instead
+          of adding information. Online-right-now genuinely varies moment to
+          moment, using the same presence signal as the "Online only" filter
+          below. "Inactive" is relabelled "Deactivated" so it isn't misread as
+          the engagement sense of "inactive" now that Online is on the same row. */}
       {stats && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <StatTile label="Total users" value={stats.total} />
           <StatTile label="Admins" value={stats.admins} />
-          <StatTile label="Active" value={stats.active} />
-          <StatTile label="Inactive" value={stats.inactive} />
+          <StatTile label="Online now" value={stats.online_now} live />
+          <StatTile label="Deactivated" value={stats.inactive} />
         </div>
       )}
 
@@ -323,10 +329,15 @@ export default function AdminUsersPage() {
   )
 }
 
-function StatTile({ label, value }: { label: string; value: number }) {
+function StatTile({ label, value, live }: { label: string; value: number; live?: boolean }) {
   return (
     <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-4">
-      <div className="text-2xl font-bold text-on-surface">{value}</div>
+      <div className="flex items-center gap-2">
+        {/* Same emerald dot the list rows use for is_online, so "live" reads as
+            the same signal wherever it shows up on this page. */}
+        {live && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />}
+        <div className="text-2xl font-bold text-on-surface">{value}</div>
+      </div>
       <div className="text-xs text-on-surface-variant mt-0.5">{label}</div>
     </div>
   )

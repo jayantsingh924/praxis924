@@ -76,3 +76,29 @@ def test_admin_user_list_filters_by_is_online(client, db_session):
     emails = {item["email"] for item in resp.json()["items"]}
     assert "offline2@domain.com" in emails
     assert "online2@domain.com" not in emails
+
+
+def test_admin_user_stats_reports_online_now(client, db_session):
+    """online_now must track real presence, not the `active` (account-enabled)
+    flag — the whole point of adding it was that `active` equals `total` for any
+    install that has never deactivated an account, telling an admin nothing."""
+    admin = _make_user(db_session, email="admin3@domain.com", role=UserRole.admin, full_name="Admin Three")
+    online_user = _make_user(db_session, email="online3@domain.com", full_name="Online Learner Three")
+    offline_user = _make_user(db_session, email="offline3@domain.com", full_name="Offline Learner Three")
+
+    now = datetime.utcnow()
+    db_session.add(UserSession(user_id=online_user.id, login_at=now, last_seen_at=now, ended_at=None))
+    db_session.commit()
+
+    # Logging in itself opens a UserSession, so the admin is now online too —
+    # online_now = admin (just authenticated) + online_user's manual session.
+    headers = _login_headers(client, "admin3@domain.com")
+    resp = client.get("/api/v1/admin/users/stats", headers=headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+
+    assert body["total"] == 3  # admin + online_user + offline_user
+    assert body["online_now"] == 2
+    # active (account-enabled) is unrelated to presence — all three are enabled.
+    assert body["active"] == 3
+    assert body["online_now"] != body["active"]

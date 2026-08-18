@@ -13,6 +13,7 @@ import {
 } from "lucide-react"
 import { adminDashboardService, AdminDashboardSummary, GenerationQueue, ContentQuality, ContentCounts, GenerationRunOut, LessonReviewRunOut } from "../../../services/admin-dashboard-service"
 import { extractError } from "../../../services/admin-service"
+import { parseUtc } from "../../../utils/date"
 
 // `fill` is a real CSS colour for the inline `backgroundColor` on the queue progress
 // bars. It exists because the bars were painted with `cfg.text.replace("text-", "")`,
@@ -109,42 +110,100 @@ function ReviewStatusRow({ label, count, colorKey }: {
   )
 }
 
-function RecentRunRow({ run, type }: {
-  run: GenerationRunOut | LessonReviewRunOut
-  type: "generation" | "review"
-}) {
-  const isGen = type === "generation"
-  const status = isGen ? (run as GenerationRunOut).status : (run as LessonReviewRunOut).status
-  const cfg = isGen ? STATUS_COLORS[status as keyof typeof STATUS_COLORS] || STATUS_COLORS.queued : REVIEW_STATUS_COLORS[status as keyof typeof REVIEW_STATUS_COLORS] || REVIEW_STATUS_COLORS.open
+/** Short relative time — "12m ago", "3h ago". Local helper, matching the precedent set by
+ * analytics/recent-completions and analytics/active-learners. */
+function timeAgo(iso: string | null): string {
+  if (!iso) return "—"
+  const seconds = Math.floor((Date.now() - parseUtc(iso).getTime()) / 1000)
+  if (seconds < 60) return "just now"
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
+  return `${Math.floor(seconds / 86400)}d ago`
+}
+
+/** One row of the merged activity feed. LESSON TITLE leads, not the run type: an admin
+ *  scans this asking "which lesson changed?", and the old row led with "Generation" over a
+ *  truncated UUID, which answered neither. */
+function ActivityRow({ item }: { item: ActivityItem }) {
+  const cfg = item.type === "generation"
+    ? STATUS_COLORS[item.status as keyof typeof STATUS_COLORS] || STATUS_COLORS.queued
+    : REVIEW_STATUS_COLORS[item.status as keyof typeof REVIEW_STATUS_COLORS] || REVIEW_STATUS_COLORS.open
   const Icon = cfg.icon
-  const time = isGen ? (run as GenerationRunOut).queued_at : (run as LessonReviewRunOut).created_at
-  const lessonId = isGen ? (run as GenerationRunOut).lesson_id : (run as LessonReviewRunOut).lesson_id
-  const error = isGen ? (run as GenerationRunOut).error : null
+  const verb = item.type === "generation" ? "Generation" : "Quality review"
 
   return (
     <Link
-      href={isGen ? `/admin/content/${lessonId}` : `/admin/content/${lessonId}`}
+      href={`/admin/content/${item.lessonId}`}
       className="flex items-center gap-3 py-2 hover:bg-[#1d2a23] rounded-lg px-2 -mx-2 transition-colors group"
     >
       <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${cfg.bg} ${cfg.border} shrink-0`}>
         <Icon className={`w-4 h-4 ${cfg.text}`} />
       </div>
+      {/* min-w-0 is what lets the title truncate instead of widening the row. */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 text-sm">
-          <span className="text-on-surface font-medium truncate">{isGen ? "Generation" : "Quality Review"}</span>
-          <span className={`text-xs font-medium ${cfg.text}`}>{cfg.label}</span>
+        <div className="text-sm text-on-surface font-medium truncate">
+          {item.title || `Lesson ${item.lessonId.slice(0, 8)}…`}
         </div>
         <div className="text-[11px] text-on-surface-variant truncate">
-          Lesson {lessonId?.slice(0, 8)}...
-          {error && <span className="text-red-400 ml-2">• {error.slice(0, 40)}...</span>}
+          <span className={cfg.text}>{verb} {cfg.label.toLowerCase()}</span>
+          {item.error && <span className="text-red-400"> · {item.error.slice(0, 60)}</span>}
         </div>
       </div>
-      <div className="text-[11px] text-on-surface-variant shrink-0">
-        {time ? new Date(time).toLocaleString() : "—"}
+      {/* Relative reads faster on a dashboard; the exact stamp is one hover away rather
+          than crowding every row with a full date. */}
+      <div
+        className="text-[11px] text-on-surface-variant shrink-0"
+        title={item.at ? parseUtc(item.at).toLocaleString() : undefined}
+      >
+        {timeAgo(item.at)}
       </div>
       <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors shrink-0" />
     </Link>
   )
+}
+
+/** The two run tables are separate systems but ONE story for the admin ("what happened to
+ *  my content lately?"), so they merge into a single chronological feed rather than two
+ *  side-by-side lists the reader has to interleave by eye. */
+const ACTIVITY_LIMIT = 5
+
+type ActivityItem = {
+  key: string
+  type: "generation" | "review"
+  lessonId: string
+  title: string | null
+  status: string
+  error: string | null
+  at: string | null
+}
+
+function buildActivity(
+  gen: GenerationRunOut[], reviews: LessonReviewRunOut[],
+): ActivityItem[] {
+  const items: ActivityItem[] = [
+    ...gen.map((r) => ({
+      key: `g-${r.id}`, type: "generation" as const, lessonId: r.lesson_id,
+      title: r.lesson_title, status: r.status, error: r.error, at: r.queued_at,
+    })),
+    ...reviews.map((r) => ({
+      key: `r-${r.id}`, type: "review" as const, lessonId: r.lesson_id,
+      title: r.lesson_title, status: r.status, error: null, at: r.created_at,
+    })),
+  ]
+  // Undated rows sink rather than jumping to the top on a null-vs-date comparison.
+  items.sort((a, b) => (b.at ? parseUtc(b.at).getTime() : 0) - (a.at ? parseUtc(a.at).getTime() : 0))
+
+  // ONE row per lesson — the newest event wins. A lesson that generated and was then
+  // reviewed produces two rows minutes apart, and showing both spends a 5-row feed
+  // restating the same lesson while pushing other lessons off the list entirely. The
+  // older event is not lost, it is simply not the lesson's current state.
+  const seen = new Set<string>()
+  const latestPerLesson = items.filter((i) => {
+    if (seen.has(i.lessonId)) return false
+    seen.add(i.lessonId)
+    return true
+  })
+  return latestPerLesson.slice(0, ACTIVITY_LIMIT)
 }
 
 export default function AdminDashboardPage() {
@@ -193,6 +252,7 @@ export default function AdminDashboardPage() {
 
   const { generation_queue, content_quality, content_counts, recent_generation_runs, recent_review_runs } = data
   const totalQueue = generation_queue.total
+  const activity = buildActivity(recent_generation_runs, recent_review_runs)
 
   return (
     <div className="space-y-8">
@@ -200,7 +260,7 @@ export default function AdminDashboardPage() {
         <div>
           <h1 className="text-2xl font-bold text-on-surface">Admin Dashboard</h1>
           <p className="text-on-surface-variant text-sm mt-1">
-            Platform health, generation queue, and content quality at a glance.
+            What exists, what needs review, and what needs your action.
           </p>
         </div>
         <button
@@ -213,11 +273,45 @@ export default function AdminDashboardPage() {
         </button>
       </div>
 
+      {/* ===== WHAT IS MY CONTENT DOING? — the top row answers the admin's actual job
+           (Generate -> Review -> Publish), not the generator's internals. Generation runs
+           are an implementation detail; lessons are the product, so lessons lead. ===== */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Link href="/admin/content?status=published" className="block hover:opacity-90 transition-opacity">
+          <StatCard
+            icon={<BookOpen className="w-4 h-4" />}
+            label="Published"
+            value={content_counts.published}
+            sub="Live for learners"
+          />
+        </Link>
+        <Link href="/admin/content?generation_status=generated" className="block hover:opacity-90 transition-opacity">
+          <StatCard
+            icon={<FileText className="w-4 h-4" />}
+            label="AI Drafts"
+            value={content_counts.ai_drafts}
+            sub="Generated, awaiting publish"
+          />
+        </Link>
+        <Link href="/admin/content" className="block hover:opacity-90 transition-opacity">
+          <StatCard
+            icon={<ShieldCheck className="w-4 h-4" />}
+            label="Needs Review"
+            value={content_quality.pending_review}
+            sub="Open quality reviews"
+            trend={content_quality.pending_review > 0 ? "Action needed" : undefined}
+            trendUp={false}
+          />
+        </Link>
+      </div>
+
       {/* Generation Queue Health */}
       <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5">
         <div className="flex items-center justify-between mb-4">
           <h2 className="flex items-center gap-2 text-lg font-bold text-on-surface">
-            <Zap className="w-5 h-5 text-primary" /> Generation Queue
+            {/* NOT "Generation Queue": these are lifetime run counts, not queue depth.
+                The live queue is the "N running / N queued" line below. */}
+            <Zap className="w-5 h-5 text-primary" /> Content Generation
           </h2>
           {totalQueue > 0 && (
             <Link
@@ -232,47 +326,100 @@ export default function AdminDashboardPage() {
         {totalQueue === 0 ? (
           <div className="text-center py-8 text-on-surface-variant">
             <Database className="w-10 h-10 mx-auto mb-3 opacity-50" />
-            <p className="font-medium">No generation runs in queue</p>
+            <p className="font-medium">No generation runs yet</p>
             <p className="text-sm mt-1">Lessons generate on demand from the content editor.</p>
           </div>
         ) : (
-          <div className="space-y-3">
-            <QueueStatusRow label="Queued" count={generation_queue.pending} total={totalQueue} colorKey="queued" />
-            <QueueStatusRow label="Generating" count={generation_queue.generating} total={totalQueue} colorKey="generating" />
-            <QueueStatusRow label="Completed" count={generation_queue.completed} total={totalQueue} colorKey="generated" />
-            <QueueStatusRow label="Failed" count={generation_queue.failed} total={totalQueue} colorKey="failed" />
-          </div>
+          <>
+            {/* Live queue first — the only part of this card that is "right now". */}
+            <p className="text-sm text-on-surface-variant mb-3">
+              {generation_queue.active > 0 ? (
+                <span className="text-sky-300 font-semibold">
+                  {generation_queue.generating} running · {generation_queue.pending} queued
+                </span>
+              ) : (
+                "Nothing generating right now."
+              )}
+              <span className="ml-2 text-on-surface-variant/70">
+                All-time: {totalQueue} run{totalQueue > 1 ? "s" : ""}.
+              </span>
+            </p>
+            <div className="space-y-3">
+              <QueueStatusRow label="Completed" count={generation_queue.completed} total={totalQueue} colorKey="generated" />
+              <QueueStatusRow label="Failed" count={generation_queue.failed} total={totalQueue} colorKey="failed" />
+            </div>
+          </>
         )}
 
+        {/* A failed RUN is not a failed LESSON — a lesson that failed twice and then
+            succeeded contributes 2 failed rows and needs nothing. Only lessons still at
+            generation_status=failed are actionable, so only those get the red treatment. */}
         {generation_queue.failed > 0 && (
-          <div className="mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-red-400 mt-0.5 shrink-0" />
-            <div className="text-sm text-red-300">
-              <strong>{generation_queue.failed} failed run{generation_queue.failed > 1 ? "s" : ""}</strong> — open the lesson editor to retry or inspect errors.
-            </div>
+          generation_queue.needs_attention > 0 ? (
+            <Link
+              href="/admin/content?generation_status=failed"
+              className="mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 flex items-start gap-3 hover:bg-red-500/15 transition-colors"
+            >
+              <AlertTriangle className="w-5 h-5 text-red-400 mt-0.5 shrink-0" />
+              <div className="text-sm text-red-300">
+                <strong>{generation_queue.needs_attention} lesson{generation_queue.needs_attention > 1 ? "s" : ""} need attention</strong>
+                {" "}— still failed after the last attempt.
+                <span className="text-red-300/70"> ({generation_queue.failed} failed run{generation_queue.failed > 1 ? "s" : ""} all-time.)</span>
+              </div>
+            </Link>
+          ) : (
+            <p className="mt-4 text-sm text-on-surface-variant">
+              {generation_queue.failed} failed run{generation_queue.failed > 1 ? "s" : ""} in history — all retried successfully. Nothing to act on.
+            </p>
+          )
+        )}
+      </div>
+
+      {/* ===== RECENT ACTIVITY — ONE chronological feed. Two side-by-side lists made the
+           reader interleave "what happened lately" by eye, and each row led with the run
+           type over a truncated lesson UUID. ===== */}
+      <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-on-surface">
+            <RotateCcw className="w-5 h-5 text-primary" /> Recent Activity
+          </h2>
+          {/* "All lessons" named the Content Library's concept, not this feed's. There is
+              no run-history index yet (backlog item 9), so this still lands on the lesson
+              list — but the label now promises activity, which is what the reader wants
+              more of when they click here. */}
+          <Link href="/admin/content" className="text-sm text-primary hover:underline flex items-center gap-1">
+            View all activity <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+        {activity.length === 0 ? (
+          <p className="text-sm text-on-surface-variant py-6 text-center">
+            Nothing has happened yet — generate a lesson to start the feed.
+          </p>
+        ) : (
+          <div className="divide-y divide-[#3a4a40]/10">
+            {activity.map((item) => <ActivityRow key={item.key} item={item} />)}
           </div>
         )}
       </div>
 
-      {/* Content Quality */}
+      {/* Review detail — the actionable count moved to the hero row; what stays here is
+           the breakdown an admin reads only after deciding to look. */}
       <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5">
         <h2 className="flex items-center gap-2 text-lg font-bold text-on-surface mb-4">
-          <ShieldCheck className="w-5 h-5 text-primary" /> Content Quality
+          <ShieldCheck className="w-5 h-5 text-primary" /> Review Detail
+          {/* State the denominator. These four buckets partition every lesson, so an admin
+              can check them against the lesson count instead of wondering why they don't
+              add up (they didn't, while they were run counts). */}
+          <span className="text-xs font-normal text-on-surface-variant">
+            · all {content_quality.total_lessons} lessons
+          </span>
         </h2>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+        <div className="grid sm:grid-cols-3 gap-3 mb-4">
           <StatCard
             icon={<FileText className="w-4 h-4" />}
             label="Reviewed"
             value={content_quality.reviewed}
             sub="Acknowledged + dismissed"
-          />
-          <StatCard
-            icon={<Clock className="w-4 h-4" />}
-            label="Pending Review"
-            value={content_quality.pending_review}
-            sub="Open review runs"
-            trend={content_quality.pending_review > 0 ? "⚠ Needs attention" : undefined}
-            trendUp={false}
           />
           <StatCard
             icon={<AlertCircle className="w-4 h-4" />}
@@ -300,8 +447,9 @@ export default function AdminDashboardPage() {
         )}
       </div>
 
-      {/* Content Counts */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Curriculum structure — reference counts, deliberately last: nothing here is
+           ever an action, it just says how big the curriculum is. */}
+      <div className="grid grid-cols-3 gap-3">
         <StatCard
           icon={<BookOpen className="w-4 h-4" />}
           label="Technologies"
@@ -315,50 +463,11 @@ export default function AdminDashboardPage() {
           sub={`${content_counts.published} published · ${content_counts.draft} draft`}
         />
         <StatCard
-          icon={<Zap className="w-4 h-4" />}
-          label="Generating"
-          value={content_counts.generating}
-          sub="Currently in progress"
-        />
-        <StatCard
           icon={<ShieldCheck className="w-4 h-4" />}
           label="Domains"
           value={content_counts.domains}
           sub="Curriculum structure nodes"
         />
-      </div>
-
-      {/* Recent Activity */}
-      <div className="grid lg:grid-cols-2 gap-4">
-        <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-on-surface mb-4">
-            <RotateCcw className="w-4 h-4 text-primary" /> Recent Generation Runs
-          </h3>
-          {recent_generation_runs.length === 0 ? (
-            <p className="text-sm text-on-surface-variant py-6 text-center">No generation runs yet.</p>
-          ) : (
-            <div className="divide-y divide-[#3a4a40]/10">
-              {recent_generation_runs.map((run) => (
-                <RecentRunRow key={run.id} run={run} type="generation" />
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-on-surface mb-4">
-            <ShieldCheck className="w-4 h-4 text-primary" /> Recent Quality Reviews
-          </h3>
-          {recent_review_runs.length === 0 ? (
-            <p className="text-sm text-on-surface-variant py-6 text-center">No quality reviews yet.</p>
-          ) : (
-            <div className="divide-y divide-[#3a4a40]/10">
-              {recent_review_runs.map((run) => (
-                <RecentRunRow key={run.id} run={run} type="review" />
-              ))}
-            </div>
-          )}
-        </div>
       </div>
 
       {/* Quick Actions */}

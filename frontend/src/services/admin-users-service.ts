@@ -3,6 +3,7 @@
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
  */
 import { apiClient } from "./api-client"
+import { CurrentLesson } from "./admin-analytics-service"
 
 export type UserRole = "user" | "admin"
 export type ExperienceLevel = "fresher" | "1-3_years" | "3-5_years" | "senior"
@@ -19,6 +20,10 @@ export interface ManagedUser {
   created_at: string
   updated_at?: string | null
   is_online?: boolean | null
+  // Present on AdminUserOut/UserBase server-side but was never threaded
+  // through here — this is why neither the admin dashboard nor the PDF
+  // report ever rendered a learner's real photo (learner-report-card-v2).
+  avatar_url?: string | null
 }
 
 export interface UserListResponse {
@@ -32,6 +37,10 @@ export interface UserStats {
   learners: number
   active: number
   inactive: number
+  // Real-time presence (same signal as the "Online only" list filter) — unlike
+  // `active`, which is an account-enabled flag that equals `total` for any
+  // install that has never deactivated anyone.
+  online_now: number
 }
 
 export interface UserListParams {
@@ -165,6 +174,118 @@ export interface AttemptParams {
   offset?: number
 }
 
+/**
+ * The canonical learner report (`learner-report-card-v2`) — the ONE
+ * server-computed answer to "is this learner at risk, and when were they
+ * last active", read by both the admin dashboard and the PDF export. Four
+ * concepts that used to collide under overlapping "active" language get
+ * their own field here on purpose:
+ *  - `account`    — the is_active enable/disable flag (rarely changes)
+ *  - `presence`   — is the learner online RIGHT NOW
+ *  - `engagement` — the risk grade/score (completion/accuracy/recency/streak)
+ *  - `recent_activity` — split into LEARNING events vs ACCOUNT events; never
+ *    merge a login into a "last active" figure that also claims to describe
+ *    learning progress, or a login-only learner reads as self-contradictory
+ *    (this is the exact bug this type exists to make impossible again).
+ */
+export interface LearnerReportPerson {
+  id: string
+  full_name: string
+  email: string
+  role: UserRole
+  avatar_url: string | null
+  joined_at: string
+}
+
+export interface LearnerReportAccount {
+  status: "active" | "deactivated"
+}
+
+export interface LearnerReportPresence {
+  is_online: boolean
+}
+
+export interface LearnerReportEngagement {
+  grade: "NEW" | "S" | "A" | "B" | "C" | "D"
+  // null for grades NEW/S — not enough history to score yet; never a
+  // fabricated 0, which would read as a real (bad) score.
+  score: number | null
+  headline: string
+  verdict: string
+}
+
+export interface LearnerReportProgress {
+  lessons_completed: number
+  lessons_total: number
+  completion_pct: number
+  lessons_remaining: number
+  // Factual — "has this learner ever completed a lesson or attempted an
+  // exercise?" — set backend-side so the PDF/dashboard never have to invent
+  // this distinction (and never disagree about it). See
+  // learner_report_service._learning_status.
+  status: "not_started" | "in_progress"
+}
+
+export interface LearnerReportPractice {
+  exercises_attempted: number
+  exercises_correct: number
+  accuracy_pct: number
+}
+
+export interface LearnerReportConsistency {
+  streak_days: number
+  active_days: number
+}
+
+export interface LearnerReportSessions {
+  login_count: number
+  // null (not 0) when login_count === 0 — "not tracked" vs. a real zero.
+  total_time_seconds: number | null
+  avg_session_seconds: number | null
+  last_login_at: string | null
+}
+
+export interface LearnerReportEvent {
+  type: string
+  label: string
+  at: string
+}
+
+export interface LearnerReportRecentActivity {
+  learning: LearnerReportEvent[]
+  account: LearnerReportEvent[]
+}
+
+export interface LearnerReportTopLesson {
+  lesson_id: string
+  title: string
+  total_seconds: number
+  last_viewed_at: string
+}
+
+export interface LearnerReportRecommendation {
+  action: "encourage_start" | "re_engage" | "none"
+  reason: string | null
+}
+
+export interface LearnerReport {
+  learner: LearnerReportPerson
+  account: LearnerReportAccount
+  presence: LearnerReportPresence
+  engagement: LearnerReportEngagement
+  learning_progress: LearnerReportProgress
+  practice: LearnerReportPractice
+  consistency: LearnerReportConsistency
+  sessions: LearnerReportSessions
+  recent_activity: LearnerReportRecentActivity
+  top_lessons: LearnerReportTopLesson[]
+  recommendation: LearnerReportRecommendation
+  // admin-active-learners-drilldown: the SAME shared signal the active-learners
+  // list uses (analytics_metrics_service.current_lesson_for_users) — never a
+  // second, independently-computed "what are they working on" for this page.
+  current_lesson: CurrentLesson | null
+}
+
 export const adminUsersService = {
   list: (params: UserListParams = {}): Promise<UserListResponse> =>
     apiClient.get("/admin/users", { params }).then((r) => r.data),
@@ -176,6 +297,8 @@ export const adminUsersService = {
     apiClient.get(`/admin/users/${id}/progress`).then((r) => r.data),
   activity: (id: string): Promise<UserActivity> =>
     apiClient.get(`/admin/users/${id}/activity`).then((r) => r.data),
+  report: (id: string): Promise<LearnerReport> =>
+    apiClient.get(`/admin/users/${id}/report`).then((r) => r.data),
   attempts: (id: string, params: AttemptParams = {}): Promise<AttemptListResponse> =>
     apiClient.get(`/admin/users/${id}/attempts`, { params }).then((r) => r.data),
   create: (payload: CreateUserPayload): Promise<ManagedUser> =>

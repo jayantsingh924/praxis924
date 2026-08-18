@@ -17,6 +17,8 @@ export interface GenerationRunOut {
   queued_at: string | null
   started_at: string | null
   finished_at: string | null
+  /** Denormalised by the dashboard endpoint for the activity feed; null elsewhere. */
+  lesson_title: string | null
 }
 
 export interface LessonReviewRunOut {
@@ -39,21 +41,33 @@ export interface LessonReviewRunOut {
   review_duration_ms: number | null
   status: string
   created_at: string | null
+  /** Denormalised by the dashboard endpoint for the activity feed; null elsewhere. */
+  lesson_title: string | null
 }
 
 export interface GenerationQueue {
+  // Lifetime RUN counts — history, not queue depth.
   pending: number
   generating: number
   failed: number
   completed: number
   total: number
+  /** queued + generating — what is genuinely in flight right now. */
+  active: number
+  /** LESSONS still at generation_status=failed. A failed run is not a failed lesson:
+   *  attempts 1-3 failing before attempt 4 succeeds leaves 3 failed rows and 0 problems. */
+  needs_attention: number
 }
 
+/** All four buckets count LESSONS (not review runs) and partition the catalogue, so they
+ *  always sum to `total_lessons`. They were run counts once, which is why they used to be
+ *  irreconcilable against the lesson total shown elsewhere. */
 export interface ContentQuality {
   reviewed: number
   pending_review: number
   failed_review: number
   skipped_review: number
+  total_lessons: number
   orphaned_attempts: number
 }
 
@@ -65,6 +79,9 @@ export interface ContentCounts {
   published: number
   draft: number
   generating: number
+  /** Generated but not yet published — the admin's actual review queue. `draft` is
+   *  wider: it also counts lessons never generated, which have nothing to review. */
+  ai_drafts: number
 }
 
 export interface AdminDashboardSummary {

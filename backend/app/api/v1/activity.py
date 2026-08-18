@@ -1,6 +1,7 @@
 # Praxis924 — learner activity tracking (session heartbeat + per-lesson time).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+import logging
 from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
@@ -14,6 +15,7 @@ from app.core.database import get_db
 from app.models.activity import LessonTimeSpent, UserSession
 from app.models.user import User
 
+logger = logging.getLogger("Praxis924.Activity")
 router = APIRouter()
 
 # A heartbeat is expected roughly every HEARTBEAT_INTERVAL_SECONDS (see the
@@ -93,4 +95,10 @@ def end_session(
         session.last_seen_at = now
         db.add(session)
         db.commit()
+        # Best-effort — see analytics_events_service (canonical-analytics-events).
+        try:
+            from app.services.analytics_events_service import analytics_events, SESSION_ENDED
+            analytics_events.emit(db, user_id=current_user.id, event_type=SESSION_ENDED, occurred_at=now)
+        except Exception:  # noqa: BLE001 - session end succeeding matters more than this log
+            logger.exception("session_ended emit failed for user=%s", current_user.id)
     return {"ok": True}

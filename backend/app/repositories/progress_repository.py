@@ -67,6 +67,19 @@ class ProgressRepository:
             logger.exception("lesson_completed emit failed for user=%s lesson=%s", user_id, lesson_id)
             db.rollback()
 
+        # The "third path" this method's own docstring predicted
+        # (canonical-analytics-events) — a SEPARATE log from the Mentor OS event just
+        # above (see analytics_event.py's module docstring for why two logs, not one).
+        # analytics_events.emit is ALREADY best-effort internally (swallows and logs,
+        # returns None on failure); wrapped again here anyway, matching the
+        # mentor_events call just above, so a future bug inside emit() itself still
+        # can't take completion down with it.
+        try:
+            from app.services.analytics_events_service import analytics_events, LESSON_COMPLETED
+            analytics_events.emit(db, user_id=user_id, event_type=LESSON_COMPLETED, lesson_id=lesson_id)
+        except Exception:  # noqa: BLE001 - completion is the source of truth
+            logger.exception("analytics lesson_completed emit failed for user=%s lesson=%s", user_id, lesson_id)
+
     def _ensure_review_schedule(self, db: Session, user_id: UUID, lesson_id: UUID, reset: bool = False):
         """Create a ReviewSchedule entry (or leave existing untouched unless reset=True)."""
         existing = db.query(ReviewSchedule).filter(
@@ -142,6 +155,16 @@ class ProgressRepository:
         except Exception:  # noqa: BLE001 - the attempt is the source of truth; state rebuilds
             logger.exception("Mastery update failed for attempt %s (reconciles on replay)", att.id)
             db.rollback()
+
+        # canonical-analytics-events — best-effort, wrapped like the mastery update above.
+        try:
+            from app.services.analytics_events_service import analytics_events, EXERCISE_ATTEMPTED
+            analytics_events.emit(
+                db, user_id=user_id, event_type=EXERCISE_ATTEMPTED,
+                lesson_id=lesson_id, exercise_id=exercise_id, payload={"is_correct": is_correct},
+            )
+        except Exception:  # noqa: BLE001 - the attempt is the source of truth
+            logger.exception("analytics exercise_attempted emit failed for attempt user=%s", user_id)
         return att
 
     def _update_mastery(self, db: Session, att: ExerciseAttempt) -> None:

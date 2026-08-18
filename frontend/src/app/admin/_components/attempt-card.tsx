@@ -9,6 +9,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Check, ChevronDown, FileQuestion, Lightbulb, Timer, X } from "lucide-react"
 import type { AttemptRecord } from "../../../services/admin-users-service"
 import { formatDurationMs, parseUtc } from "../../../utils/date"
@@ -17,10 +18,20 @@ export function AttemptCard({
   attempt,
   /** Show which lesson this came from — off on the per-lesson page, where it's implied. */
   showLesson = false,
+  /** Show which learner this came from — only passed by the platform-wide recent-attempts
+   * page (admin-learning-kpi-drilldowns); the existing per-learner usages omit it, since the
+   * learner is already implied by the page they're on, and get no visual change. Rendered as
+   * a link to `learnerHref` when given, with its own stopPropagation so clicking the name
+   * navigates instead of toggling the card open (the card's own click target is the whole
+   * header button). */
+  learnerName,
+  learnerHref,
   defaultOpen = false,
 }: {
   attempt: AttemptRecord
   showLesson?: boolean
+  learnerName?: string
+  learnerHref?: string
   defaultOpen?: boolean
 }) {
   const [open, setOpen] = useState(defaultOpen)
@@ -48,6 +59,22 @@ export function AttemptCard({
           </div>
           <div className="text-xs text-on-surface-variant flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span>{parseUtc(a.created_at).toLocaleString()}</span>
+            {learnerName && (
+              <span>
+                ·{" "}
+                {learnerHref ? (
+                  <Link
+                    href={learnerHref}
+                    onClick={(e) => e.stopPropagation()}
+                    className="hover:text-on-surface hover:underline"
+                  >
+                    {learnerName}
+                  </Link>
+                ) : (
+                  learnerName
+                )}
+              </span>
+            )}
             {showLesson && a.lesson_title && <span>· {a.lesson_title}</span>}
             {/* Both nullable and expected to be null on older rows — render only when present
                 rather than printing "0s"/"0 hints", which would be a fabricated measurement. */}

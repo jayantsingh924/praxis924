@@ -4,13 +4,13 @@
  */
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Plus, ChevronRight, Boxes, Download, Upload, Inbox, Sparkles, Edit, Trash2, X, GitBranch } from "lucide-react"
+import { Plus, ChevronRight, Boxes, Edit, Trash2, X, GitBranch } from "lucide-react"
 import { defaultDomainId } from "./_components/DomainPicker"
 import SyncPanel from "./_components/SyncPanel"
 import { Modal } from "../../components/ui/modal"
-import { adminService, extractError, Technology, PoolScan, TaxonomyClassifyResult } from "../../services/admin-service"
+import { adminService, extractError, Technology, TaxonomyClassifyResult } from "../../services/admin-service"
 
 export default function AdminTechnologiesPage() {
   const router = useRouter()
@@ -27,11 +27,6 @@ export default function AdminTechnologiesPage() {
   // create and offer to nest it under the suggested Technology instead.
   const [suggestion, setSuggestion] = useState<TaxonomyClassifyResult | null>(null)
   const [nesting, setNesting] = useState(false)
-  const [exporting, setExporting] = useState(false)
-  const [importing, setImporting] = useState(false)
-  const [scan, setScan] = useState<PoolScan | null>(null)
-  const [importingDir, setImportingDir] = useState(false)
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Edit/Delete states
   const [showCreate, setShowCreate] = useState(false)
@@ -40,64 +35,6 @@ export default function AdminTechnologiesPage() {
   const [editDescription, setEditDescription] = useState("")
   const [updating, setUpdating] = useState(false)
   const [deletingTech, setDeletingTech] = useState<Technology | null>(null)
-
-  const refreshScan = async () => {
-    try {
-      setScan(await adminService.scanPool())
-    } catch {
-      setScan(null) // scan is best-effort; never block the page on it
-    }
-  }
-
-  const handleImportDir = async () => {
-    setImportingDir(true)
-    try {
-      const stats = await adminService.importPoolDir()
-      await load()
-      await refreshScan()
-      alert(`Imported from content pool: ${stats.lessons} lessons, ${stats.exercises} exercises (${stats.skipped} skipped).`)
-    } catch (err) {
-      setError(extractError(err, "Failed to import from content pool"))
-    } finally {
-      setImportingDir(false)
-    }
-  }
-
-  const handleImportPool = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) e.target.value = ""
-    if (!file) return
-    setImporting(true)
-    try {
-      const stats = await adminService.importPool(file)
-      await load()
-      await refreshScan()
-      alert(`Imported: ${stats.lessons} lessons, ${stats.exercises} exercises (${stats.skipped} skipped).`)
-    } catch (err) {
-      setError(extractError(err, "Failed to import content pool"))
-    } finally {
-      setImporting(false)
-    }
-  }
-
-  const handleExportPool = async () => {
-    setExporting(true)
-    try {
-      const blob = await adminService.exportPool()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url
-      a.download = "content_pool.zip"
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      setError(extractError(err, "Failed to export content pool"))
-    } finally {
-      setExporting(false)
-    }
-  }
 
   const load = async () => {
     setLoading(true)
@@ -113,7 +50,6 @@ export default function AdminTechnologiesPage() {
 
   useEffect(() => {
     load()
-    refreshScan()
   }, [])
 
   /** The actual create-Technology call (also the "dismiss the suggestion" path). */
@@ -264,23 +200,11 @@ export default function AdminTechnologiesPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input ref={fileInputRef} type="file" accept=".zip" className="hidden" onChange={handleImportPool} />
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={importing}
-            title="Import a content library zip (from Export content or another instance)"
-            className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-[#3a4a40]/30 text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all disabled:opacity-60 w-fit"
-          >
-            <Upload className="w-4 h-4" /> {importing ? "Importing…" : "Import content"}
-          </button>
-          <button
-            onClick={handleExportPool}
-            disabled={exporting}
-            title="Export all published lessons as a shareable content library (zip)"
-            className="h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg border border-[#3a4a40]/30 text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all disabled:opacity-60 w-fit"
-          >
-            <Download className="w-4 h-4" /> {exporting ? "Exporting…" : "Export content"}
-          </button>
+          {/* Legacy Export/Import content + "pending in pool" banner removed (F3): they read
+              the old Markdown+quiz-YAML pool format, which silently no-ops against this repo's
+              canonical JSON content_pool/. Canonical Content Sync (below, SyncPanel) is now the
+              single visible path for pool ↔ DB content. See
+              docs/plans/f3-legacy-pool-routes-investigation.md. */}
           <button
             onClick={() => { setShowCreate(true); setError(null) }}
             className="h-10 px-4 inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all w-fit"
@@ -289,46 +213,6 @@ export default function AdminTechnologiesPage() {
           </button>
         </div>
       </div>
-
-      {scan && scan.total_new > 0 && (
-        <div className="rounded-xl border border-primary/40 bg-primary/10 p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div className="flex gap-3">
-              <Inbox className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold text-on-surface">
-                  {scan.total_new} new lesson{scan.total_new === 1 ? "" : "s"} waiting in the content pool
-                </p>
-                <p className="text-sm text-on-surface-variant mt-0.5">
-                  Files were dropped into <span className="font-mono text-xs">content_pool/</span>. Import them to
-                  create technologies, learning paths & draft lessons — then refine, arrange and publish.
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {scan.frameworks
-                    .filter((f) => f.new > 0)
-                    .map((f) => (
-                      <span
-                        key={`${f.technology}/${f.framework}`}
-                        className="text-[11px] text-on-surface bg-[#0f1714] border border-[#3a4a40]/30 px-2 py-0.5 rounded"
-                        title={f.new_lessons.join(", ")}
-                      >
-                        {f.technology_name} › {f.framework_name}
-                        <span className="text-primary font-semibold"> +{f.new}</span>
-                      </span>
-                    ))}
-                </div>
-              </div>
-            </div>
-            <button
-              onClick={handleImportDir}
-              disabled={importingDir}
-              className="h-10 px-4 inline-flex items-center justify-center gap-2 bg-primary-container text-on-primary-container font-bold rounded-lg hover:bg-primary transition-all disabled:opacity-60 w-fit shrink-0"
-            >
-              <Sparkles className="w-4 h-4" /> {importingDir ? "Importing…" : "Bring into workspace"}
-            </button>
-          </div>
-        </div>
-      )}
 
       {showCreate && (
         <Modal
