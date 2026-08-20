@@ -22,6 +22,7 @@ from app.api.v1.payments import router as payments_router
 from app.api.v1.mentor import router as mentor_router
 from app.api.v1.learner import router as learner_router
 from app.api.v1.practice import router as practice_router
+from app.api.v1.goal_path import router as goal_path_router
 
 api_router = APIRouter()
 api_router.include_router(auth_router, prefix="/auth", tags=["Authentication"])
@@ -47,3 +48,4 @@ api_router.include_router(contact_router, prefix="/contact", tags=["Contact"])
 api_router.include_router(payments_router, prefix="/payments", tags=["Payments"])
 api_router.include_router(mentor_router, prefix="/mentor", tags=["Mentor · Lucy"])
 api_router.include_router(practice_router, prefix="/practice", tags=["Practice"])
+api_router.include_router(goal_path_router, prefix="/goal-path", tags=["Goal-to-Path"])

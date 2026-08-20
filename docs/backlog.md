@@ -66,6 +66,9 @@ envisioned components, design constraints, first slice.
   Restraint Gate has zero producers wired (it exists, tested, feature-flagged off — silence-default
   until a real push producer lands and is validated); Goal Engine, Reflection Engine,
   Confidence/self-efficacy, multi-signal weakness detection beyond the skill-state signal.
+  Goal Engine P0 implementation candidate frozen in [`plans/goal-to-path-engine.md`](plans/goal-to-path-engine.md):
+  JD/goal -> requirement skills -> learner gap -> existing content -> adaptive path, not generic
+  course generation. P0 proof criteria: relevance, personalization, adaptation.
 - **Phase C — Adaptivity & memory:** adaptive curriculum · Mentor Memory · personalized coaching
   (strategy selection) · burnout detection · Measure Engine. **Not started.**
 - **Phase D — Career mentor:** scored career readiness · interview simulation · project evaluation ·
