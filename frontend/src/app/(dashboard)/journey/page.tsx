@@ -20,6 +20,8 @@ import { JourneyExplorer } from "../../../components/journey-explorer"
 import { ExplorerSkeleton, ExplorerEmpty, ExplorerError, StoryUnavailable } from "../../../components/journey-states"
 import { buildExplorer, explorerTotals, remainingWeeks, PathNode } from "../../../lib/journey-explorer-model"
 import { CalendarDay } from "../../../services/progress-service"
+import { goalPathService, GoalPath } from "../../../services/goal-path-service"
+import { GoalPreparationRoadmap } from "../../../components/goal-preparation-roadmap"
 
 const GOALS = [
   { id: "interview_prep", title: "Interview Prep", icon: Target },
@@ -52,7 +54,13 @@ export default function RoadmapPage() {
   // same spinner; the real UI arrives a moment later as an ordinary
   // post-hydration update. Same pattern and same reason as (dashboard)/layout.tsx.
   const [mounted, setMounted] = useState(false)
+  const [goalPath, setGoalPath] = useState<GoalPath | null>(null)
+  const [goalPathLoading, setGoalPathLoading] = useState(true)
   useEffect(() => { setMounted(true) }, [])
+  useEffect(() => {
+    if (!token) { setGoalPathLoading(false); return }
+    goalPathService.current().then(setGoalPath).catch(() => setGoalPath(null)).finally(() => setGoalPathLoading(false))
+  }, [token])
 
   // Customize-path modal
   const [showModal, setShowModal] = useState(false)
@@ -218,6 +226,14 @@ export default function RoadmapPage() {
         ]}
       />
     )
+  }
+
+  if (goalPathLoading) {
+    return <div className="flex justify-center py-20" role="status" aria-label="Loading your goal"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+  }
+
+  if (goalPath?.source_type === "jd") {
+    return <GoalPreparationRoadmap goal={goalPath} />
   }
 
   return (
