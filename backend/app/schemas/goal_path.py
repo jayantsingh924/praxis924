@@ -59,6 +59,7 @@ class GoalPathSummaryOut(BaseModel):
 
 class GoalPathOut(BaseModel):
     goal_id: UUID
+    source_type: str = "jd"
     title: str
     summary: GoalPathSummaryOut
     requirements: list[GoalRequirementOut]
