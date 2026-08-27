@@ -38,6 +38,7 @@ export type GoalPathItem = {
 
 export type GoalPath = {
   goal_id: string
+  source_type: string
   title: string
   summary: {
     required_skills: number
