@@ -17,6 +17,9 @@ from sqlalchemy.orm import Session
 
 from app.models.content import ContentItem, ContentStatus
 from app.models.goal import GoalTarget
+from app.models.user import User, UserRole
+from app.repositories.notification_repository import notification_repository
+from app.services import push_service
 from app.models.skill import ContentItemSkill, SkillEdge, SkillNode
 from app.repositories.mastery_repository import mastery_repository
 
@@ -90,7 +93,42 @@ class GoalPathService:
         db.add(goal)
         db.commit()
         db.refresh(goal)
+        self._notify_admins_of_content_gaps(db, goal, requirements)
         return goal
+
+    def _notify_admins_of_content_gaps(self, db: Session, goal: GoalTarget, requirements: list[Requirement]) -> None:
+        """Notify active admins when a JD requirement has no published lesson."""
+        skill_ids = [r.mapped_skill_id for r in requirements if r.mapped_skill_id]
+        if not skill_ids:
+            return
+        covered = {row[0] for row in (
+            db.query(ContentItemSkill.skill_id)
+            .join(ContentItem, ContentItem.id == ContentItemSkill.content_item_id)
+            .filter(
+                ContentItemSkill.skill_id.in_(skill_ids),
+                ContentItem.status == ContentStatus.published,
+                ContentItem.deleted_at.is_(None),
+            )
+            .distinct().all()
+        )}
+        gaps = [
+            r.mapped_skill_name or r.label
+            for r in requirements
+            if r.mapped_skill_id and r.mapped_skill_id not in covered
+        ]
+        if not gaps:
+            return
+        admins = db.query(User).filter(User.role == UserRole.admin, User.is_active.is_(True)).all()
+        for admin in admins:
+            notification_repository.create(
+                db, user_id=admin.id, type="goal_content_gap",
+                payload={"goal_id": str(goal.id), "goal_title": goal.title, "skills": gaps},
+            )
+            push_service.send_to_user(
+                db, admin.id, title="Goal content gap",
+                body=f"{len(gaps)} required skill(s) need curriculum coverage.",
+                url="/admin/content",
+            )
 
     def latest_for_user(self, db: Session, user_id: UUID) -> GoalTarget | None:
         return (
