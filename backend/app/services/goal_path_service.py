@@ -194,6 +194,7 @@ class GoalPathService:
         }
         return {
             "goal_id": str(goal.id),
+            "source_type": goal.source_type,
             "title": goal.title,
             "summary": summary,
             "requirements": [r.as_dict() for r in requirements],
