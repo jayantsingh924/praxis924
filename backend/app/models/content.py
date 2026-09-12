@@ -552,6 +552,85 @@ class Exercise(Base):
     )
 
 
+class LessonSectionTranslation(Base):
+    """A localized variant of one LessonSection's learner-facing text.
+
+    Learner-language feature (2026-08-21). Content IDENTITY stays on
+    LessonSection/ContentItem — this table only carries presentation text for
+    a non-English language, keyed by (section_id, language). English itself
+    is NOT duplicated here: it stays the canonical `LessonSection.content`
+    row, so "no translation row for this language" always falls back to
+    English rather than to a maybe-stale copy. Additive: a third language is
+    a new set of rows, never a schema/migration change to LessonSection.
+    """
+    __tablename__ = "lesson_section_translations"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    section_id = Column(
+        UUID(as_uuid=True), ForeignKey("lesson_sections.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    language = Column(String(5), nullable=False)  # "hi" (more languages additive later)
+    content = Column(Text, nullable=False)
+    # draft = generated/pending review; published = safe to serve to learners.
+    # Mirrors the "validate before publication" rule — a translation must not
+    # go live just because it was produced.
+    status = Column(String(16), nullable=False, default="draft", server_default="draft")
+    version = Column(Integer, nullable=False, default=1, server_default="1")
+    # Snapshot of `ContentItem.version` (the EXISTING content-versioning signal —
+    # every regeneration/section-edit/exercise-edit path already bumps it, see
+    # content_generation.py / generation_workflow.py) at the moment this
+    # translation was produced. Staleness is derived, never stored as a bool:
+    # `source_version < lesson.version` means the English content moved on
+    # since this translation was made, so a stale Hindi row must never be
+    # served as if it were equivalent to current English — see
+    # content_localization.localize_learner_content's is_stale flag.
+    source_version = Column(Integer, nullable=False, default=1, server_default="1")
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
+
+    section = relationship("LessonSection")
+
+    __table_args__ = (
+        UniqueConstraint("section_id", "language", name="uq_section_translation_lang"),
+    )
+
+
+class ExerciseTranslation(Base):
+    """A localized variant of one Exercise's learner-facing text.
+
+    Same identity rule as LessonSectionTranslation: `answer` is NEVER
+    duplicated here — scoring/correctness identity stays on the canonical
+    Exercise row so a language switch can never change what counts as
+    correct. `options` mirrors the English row's structure (same JSON array
+    shape/order) but with translated option text.
+    """
+    __tablename__ = "exercise_translations"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    exercise_id = Column(
+        UUID(as_uuid=True), ForeignKey("exercises.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    language = Column(String(5), nullable=False)
+    question = Column(Text, nullable=False)
+    options = Column(Text, nullable=True)   # JSON array string, same order as Exercise.options
+    solution = Column(Text, nullable=True)
+    status = Column(String(16), nullable=False, default="draft", server_default="draft")
+    version = Column(Integer, nullable=False, default=1, server_default="1")
+    # Same staleness signal as LessonSectionTranslation.source_version — snapshot
+    # of the owning lesson's `ContentItem.version` at translation time.
+    source_version = Column(Integer, nullable=False, default=1, server_default="1")
+    created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
+
+    exercise = relationship("Exercise")
+
+    __table_args__ = (
+        UniqueConstraint("exercise_id", "language", name="uq_exercise_translation_lang"),
+    )
+
+
 class ExerciseRevision(Base):
     """An immutable snapshot of an exercise's content at one point in time.
 

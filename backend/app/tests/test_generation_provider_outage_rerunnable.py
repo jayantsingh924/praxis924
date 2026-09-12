@@ -190,7 +190,8 @@ def test_a_second_attempt_after_failure_completes_successfully(workflow_db, monk
     monkeypatch.setattr(
         gw, "_gen_section_step",
         lambda label, instructions, title, topic, source, level, previously_written,
-               exclusions, pinned_version, section_evidence: f"Generated content for {label}.",
+               exclusions, pinned_version, section_evidence,
+               existing_visuals=None: f"Generated content for {label}.",
     )
     monkeypatch.setattr(gw, "_score_section_step", lambda *a, **kw: 10)  # skip the improve loop
     monkeypatch.setattr(gw, "_plan_exercises_step", lambda *a, **kw: [])  # no exercises needed
@@ -221,7 +222,8 @@ def test_failed_generation_leaves_no_partial_sections_behind(workflow_db, monkey
 
     calls = {"n": 0}
     def _fail_on_second_section(label, instructions, title, topic, source, level,
-                                 previously_written, exclusions, pinned_version, section_evidence):
+                                 previously_written, exclusions, pinned_version, section_evidence,
+                                 existing_visuals=None):
         calls["n"] += 1
         if calls["n"] == 2:
             raise LLMUnavailableError("simulated outage mid-lesson")

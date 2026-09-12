@@ -256,6 +256,40 @@ and the capability list are a contract, not tuning knobs**: changing either re-k
 exercise and needs a migration strategy. `test_exercise_identity_contract.py` fails the build if
 they move. Full reasoning: [ADR 0010](docs/decisions/0010-exercise-identity-slot-key-vs-uuid.md).
 
+## 🧠 Mentor OS is the COMMON intelligence layer — read before building any decision feature
+**Owner direction, 2026-08-24 ([ADR 0033](docs/decisions/0033-mentor-os-is-the-common-intelligence-layer.md)).**
+Mentor OS is progressively the central brain with access to the learner's relevant context
+(goal, intent, skill graph, evidence, mastery, content availability, history, diagnosis,
+progress). Major decisions flow **through** it: `Onboarding → Goal understanding → Skill
+interpretation → Content/Journey → Diagnostic → Mastery → Mission → Intervention`.
+
+**Ask this before writing any new intelligence/decision feature:**
+> **"Does this make Mentor OS more intelligent/common, or am I accidentally creating another
+> independent mini-brain?"**
+
+Prefer the first. **If the second seems genuinely necessary, STOP and flag it before
+implementing** — that is a deliberate, out-loud decision, never something discovered later in
+a diff.
+
+- **NOT one giant LLM call.** Deterministic engines, policies, graphs and mastery calculations
+  stay separate modules — Mentor OS *coordinates* them, it does not absorb their code.
+- **Specialised components are capabilities, not rival brains.** JD extraction answers "what
+  does this document say?"; Mentor OS answers "given everything known about this learner, what
+  should happen next?" — e.g. `JD → extraction capability → canonical interpretation → Mentor
+  OS decision → Goal → Journey`.
+- **🚫 NOT a rewrite trigger.** Goal Engine, Journey Authority, Diagnostic, Content Coverage and
+  existing Mentor OS contracts stand **as shipped** unless a *concrete demonstrated conflict*
+  appears. "The direction says centralise" is not a conflict. Also still binding:
+  `docs/architecture/subsystems/mentor-os.md` — *v1 COMPLETE, evolution only, no redesign
+  without a demonstrated limitation.*
+- **Phase 2 (later, NOT NOW):** Mentor OS becomes an extractable service/API/SDK for other
+  apps. **Do not build the external service abstraction now** — the only present obligation is
+  keeping contracts/boundaries future-safe so extraction stays possible.
+- **Debugging corollary:** when a specialised capability returns a wrong result, **root-cause it
+  first**. A bad extraction is usually a bug in the extractor/prompt/grounding — not evidence
+  that it belongs inside Mentor OS. Re-homing a broken component relocates the bug and adds
+  coupling.
+
 ## Key flows
 - **Syllabus:** `POST /admin/frameworks/{id}/syllabus` → LLM designs an ordered basics→advanced
   outline → creates lesson drafts. `POST .../generate-all` bulk-generates content.
@@ -809,6 +843,20 @@ cd backend && uv run pytest app/tests/test_<affected>.py -q   # L0: the affected
 cd backend && uv run pytest -q                        # L2 ONLY — full suite, at a freeze
 docker compose up -d --build backend && docker compose logs --tail=30 backend   # L2/verify only
 ```
+
+> ⚠️ **A mass failure right after a model change is almost always a STALE `backend/test.db`,
+> not your code.** The suite runs on a **file-based** SQLite DB that persists between runs, and
+> `Base.metadata.create_all` only ever CREATES tables — it never ALTERs one. So the moment you
+> add a column to an existing model, every insert against that table fails on a database built
+> before it, and the run collapses into hundreds of unrelated-looking errors while the same
+> tests pass one file at a time. Fix: `rm -f backend/test.db` and re-run. This cost two
+> confusing "did I break everything?" investigations on 2026-08-20/21 (595 and 447 failures,
+> both green immediately after deleting the file).
+>
+> A concurrent run in the same checkout produces the SAME symptom, so check both: `test.db`'s
+> mtime moving while you are not running anything means another session is using it (see the
+> one-worktree-per-initiative rule above). Passing in isolation + failing in the full suite is
+> the signature of either cause, never of a real regression in the file you just touched.
 
 ## Useful project commands & docs
 - Slash commands in `.claude/commands/` (rebuild, logs, db-reset, verify-generation).

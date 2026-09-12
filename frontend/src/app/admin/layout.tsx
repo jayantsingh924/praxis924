@@ -8,6 +8,7 @@ import { useEffect, useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
 import {
+  AlertTriangle,
   ShieldCheck, Layers, Users, BarChart3, LogOut, ArrowLeft, Loader2,
   MessageCircle, Trash2, MoreHorizontal, X, User, CreditCard, Settings,
   LayoutDashboard,
@@ -27,6 +28,7 @@ import { BetaBanner } from "../../components/beta-banner"
 const NAV_ITEMS = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin", label: "Content Library", icon: Layers },
+  { href: "/admin/content-gaps", label: "Content Gaps", icon: AlertTriangle },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/admin/discussions", label: "Discussions", icon: MessageCircle },

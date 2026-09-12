@@ -122,7 +122,12 @@ class ProgressRepository:
         return [str(r[0]) for r in rows]
 
     def record_attempt(self, db: Session, *, user_id: UUID, exercise_id: UUID,
-                       lesson_id: Optional[UUID], is_correct: bool, answer: Optional[str]) -> ExerciseAttempt:
+                       lesson_id: Optional[UUID], is_correct: bool, answer: Optional[str],
+                       source: str = "practice") -> ExerciseAttempt:
+        """`source` marks WHICH KIND of event this is (ADR 0032): "practice" (the learner
+        studied, then answered) or "diagnostic" (Praxis asked to find out what they already
+        know). Both flow through the same mastery single writer — the marker keeps the two
+        distinguishable without a second stream. Default preserves every existing caller."""
         # Snapshot what the learner actually answered against (Stage 3). Resolved
         # from the exercise's live content, creating the revision if this is the
         # first attempt against it — which is how the exercises that predate
@@ -141,6 +146,7 @@ class ProgressRepository:
         att = ExerciseAttempt(
             user_id=user_id, exercise_id=exercise_id, lesson_id=lesson_id,
             is_correct=is_correct, answer=answer, exercise_revision_id=revision_id,
+            source=source,
         )
         db.add(att)
         db.commit()

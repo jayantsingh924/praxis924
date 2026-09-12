@@ -36,7 +36,7 @@
         "build tools or bundlers",
         "and Node APIs beyond running a single file"
       ],
-      "order_index": 1
+      "order_index": 2
     },
     {
       "slug": "expressions",
@@ -55,7 +55,7 @@
         "build tools or bundlers",
         "and Node APIs beyond running a single file"
       ],
-      "order_index": 2
+      "order_index": 3
     },
     {
       "slug": "control-flow",
@@ -74,7 +74,7 @@
         "build tools or bundlers",
         "and Node APIs beyond running a single file"
       ],
-      "order_index": 3
+      "order_index": 4
     },
     {
       "slug": "functions",
@@ -93,7 +93,7 @@
         "build tools or bundlers",
         "and Node APIs beyond running a single file"
       ],
-      "order_index": 4
+      "order_index": 5
     },
     {
       "slug": "evolving-playgroundjs",
@@ -112,7 +112,7 @@
         "build tools or bundlers",
         "and Node APIs beyond running a single file"
       ],
-      "order_index": 5
+      "order_index": 6
     }
   ],
   "working-with-data": [

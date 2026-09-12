@@ -48,6 +48,7 @@ import { progressService, stateAtLeast } from "../../../../../services/progress-
 import type { LessonState, PriorAttempt } from "../../../../../services/progress-service"
 import { useUIStore } from "../../../../../store/use-ui-store"
 import { useAuthStore } from "../../../../../store/use-auth-store"
+import { useLanguage } from "../../../../../lib/i18n"
 
 const LEVEL_STYLES: Record<string, string> = {
   basic: "text-emerald-300 bg-emerald-500/10",
@@ -284,12 +285,27 @@ export default function LessonViewerPage() {
   // "Suggest an edit" — null = closed, undefined = whole-lesson report, id = section report.
   const [suggestSectionId, setSuggestSectionId] = useState<string | null | undefined>(null)
 
+  // Learner language. The lesson body is served per-language, so this MUST be a
+  // fetch dependency — without it the header toggle changed the stored
+  // preference while this already-fetched page kept its old text until a manual
+  // refresh, which read as "the toggle does nothing".
+  const language = useLanguage()
+  // A language switch re-fetches the SAME lesson, so tearing the page down to a
+  // skeleton is wrong — it flashes a full loading state for what should feel
+  // like the words changing in place. `swapping` fades the current content
+  // instead and leaves it on screen until the new copy lands.
+  const prevLanguageRef = useRef(language)
+  const [swapping, setSwapping] = useState(false)
+
   useEffect(() => {
     // active flag: quickly switching lessons via the chapters rail races two
     // fetches — without it the slower (older) response wins and the page shows
     // the wrong lesson under the new URL. Also reset loading/error per lesson.
     let active = true
-    setLoading(true)
+    const languageOnlyChange = prevLanguageRef.current !== language
+    prevLanguageRef.current = language
+    if (languageOnlyChange) setSwapping(true)
+    else setLoading(true)
     setError(null)
     contentService
       .getLesson(lessonId)
@@ -333,9 +349,9 @@ export default function LessonViewerPage() {
         setLesson(l)
       })
       .catch((e) => { if (active) { setLesson(null); setError(extractError(e, "Lesson not found")) } })
-      .finally(() => { if (active) setLoading(false) })
+      .finally(() => { if (active) { setLoading(false); setSwapping(false) } })
     return () => { active = false }
-  }, [lessonId, previewRevisionId])
+  }, [lessonId, previewRevisionId, language])
 
   // Fetch siblings once the lesson (and its framework_id) is known — feeds both the
   // Previous/Next nav below and the <LessonChapters> rail/drawer.
@@ -637,7 +653,10 @@ export default function LessonViewerPage() {
               Tuned by measurement, not taste: `space-y-6` (24px) put 32px above the badges;
               `-mt-3` overshot to -4px (they overlapped the Back button); `mt-2` lands ~16px —
               attached to the title block, clearly separated from the chrome. */}
-          <div ref={articleRef} className="space-y-8 !mt-0 lg:!mt-2">
+          <div
+            ref={articleRef}
+            className={`space-y-8 !mt-0 lg:!mt-2 transition-opacity duration-200 motion-reduce:transition-none ${swapping ? "opacity-40" : "opacity-100"}`}
+          >
             {/* Lesson header — position, level, and read time up top; the long topic string
                 moves into a "What you'll learn" card below the title instead of overflowing
                 the meta row (it used to render inline there and wrapped into a wall of text). */}
@@ -694,7 +713,11 @@ export default function LessonViewerPage() {
                       glossaryHighlight={glossaryHighlights[s.id]}
                     />
                   ) : (
-                    <Markdown glossary={lesson.glossary} glossaryHighlight={glossaryHighlights[s.id]}>
+                    // collapsibleCode: safe here because a section's full content is
+                    // present at mount (fetched once, not streamed) — see CodeBlock's
+                    // own note on why this must stay off for anything that re-renders
+                    // mid-stream, like Lucy chat.
+                    <Markdown glossary={lesson.glossary} glossaryHighlight={glossaryHighlights[s.id]} collapsibleCode>
                       {s.content || ""}
                     </Markdown>
                   )}
@@ -980,6 +1003,13 @@ function parsePrinciples(markdown: string): { intro: string; items: { title: str
   return { intro: introLines.join("\n").trim(), items }
 }
 
+// Below this, a description reliably fits its 2-line clamp at the reading column's
+// width — above it, the clamp button matters. Character count on the RAW markdown
+// string (not rendered text) is a heuristic, same class of approximation `CitationItem`
+// below already uses for citation snippets — good enough to decide "show the toggle",
+// never load-bearing for correctness.
+const PRINCIPLE_LONG_THRESHOLD = 100
+
 function PrincipleCards({
   content, glossary, glossaryHighlight,
 }: {
@@ -988,31 +1018,61 @@ function PrincipleCards({
   glossaryHighlight?: Set<string>
 }) {
   const { intro, items } = useMemo(() => parsePrinciples(content), [content])
+  // Presentation-only: which rows are expanded past their 2-line clamp. Nothing here
+  // drops or rewrites a word of `items` — `line-clamp-2` is CSS-only overflow hiding,
+  // so the full markdown is already in the DOM (and in the SSR'd HTML) either way.
+  const [expanded, setExpanded] = useState<Set<number>>(new Set())
 
   // Fewer than 2 recognizable items -> the content isn't a clean bullet list of
   // bold terms (prose, or an unusual format) — fall back to plain Markdown
   // rather than risk a sparse or garbled card grid.
   if (items.length < 2) {
-    return <Markdown glossary={glossary} glossaryHighlight={glossaryHighlight}>{content}</Markdown>
+    return <Markdown glossary={glossary} glossaryHighlight={glossaryHighlight} collapsibleCode>{content}</Markdown>
   }
+
+  const toggle = (i: number) =>
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(i)) next.delete(i)
+      else next.add(i)
+      return next
+    })
 
   return (
     <div className="space-y-4">
-      {intro && <Markdown glossary={glossary} glossaryHighlight={glossaryHighlight}>{intro}</Markdown>}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {intro && <Markdown glossary={glossary} glossaryHighlight={glossaryHighlight} collapsibleCode>{intro}</Markdown>}
+      {/* Compact scannable rows, not a 2-column card grid: a small icon + short title
+          inline, description clamped to 2 lines by default (expand on demand) — the
+          same reading weight as a checklist, not a wall of cards. */}
+      <div className="space-y-1.5">
         {items.map((item, i) => {
           const Icon = PRINCIPLE_ICONS[i % PRINCIPLE_ICONS.length]
+          const isLong = item.description.length > PRINCIPLE_LONG_THRESHOLD
+          const isOpen = expanded.has(i)
           return (
-            <div key={i} className="flex items-start gap-3 rounded-xl border border-[#3a4a40]/25 bg-[#18221d] p-4">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 grid place-items-center shrink-0">
-                <Icon className="w-4 h-4 text-primary" />
+            <div key={i} className="flex items-start gap-2.5 rounded-lg border border-[#3a4a40]/20 bg-[#18221d]/60 px-3 py-2.5">
+              <div className="w-6 h-6 rounded-md bg-primary/10 grid place-items-center shrink-0 mt-0.5">
+                <Icon className="w-3.5 h-3.5 text-primary" />
               </div>
-              <div className="min-w-0">
-                <div className="text-sm font-bold text-on-surface">{item.title}</div>
+              <div className="min-w-0 flex-1">
+                <span className="text-sm font-bold text-on-surface">{item.title}</span>
                 {item.description && (
-                  <div className="text-sm text-on-surface-variant mt-0.5 leading-6 [&>div]:text-sm [&>div]:leading-6 [&>div]:space-y-0 [&_p]:mb-0 [&_p]:mt-0">
-                    <Markdown glossary={glossary} glossaryHighlight={glossaryHighlight}>{item.description}</Markdown>
+                  <div
+                    className={`text-sm text-on-surface-variant mt-0.5 leading-6 [&>div]:text-sm [&>div]:leading-6 [&>div]:space-y-0 [&_p]:mb-0 [&_p]:mt-0 ${
+                      isLong && !isOpen ? "line-clamp-2" : ""
+                    }`}
+                  >
+                    <Markdown glossary={glossary} glossaryHighlight={glossaryHighlight} collapsibleCode>{item.description}</Markdown>
                   </div>
+                )}
+                {isLong && (
+                  <button
+                    onClick={() => toggle(i)}
+                    className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                  >
+                    <ChevronDown className={`w-3 h-3 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                    {isOpen ? "Show less" : "Show more"}
+                  </button>
                 )}
               </div>
             </div>

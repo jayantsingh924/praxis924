@@ -15,6 +15,15 @@
 > *builds on* this closed engine). Next focus: beta shipping, real learners, and evolving
 > **Lucy Experience** from real usage — not specs.
 
+> ### 🧭 Direction (owner, 2026-08-24) — [ADR 0033](../../decisions/0033-mentor-os-is-the-common-intelligence-layer.md)
+> Mentor OS is the **common intelligence/decision layer of the whole application**, not just the
+> mastery/diagnosis engine described below. New intelligence features must make Mentor OS more
+> capable rather than spawn an independent mini-brain; specialised components (JD extraction,
+> etc.) are **capabilities it uses**, not rival decision systems. Phase 2 — extracting Mentor OS
+> as a reusable service/API/SDK — is **direction only; do not build that abstraction now**.
+> ⚠️ This sets *where evolution points*; it is **not** permission to redesign, and does not
+> weaken the "v1 COMPLETE / no redesign without a demonstrated limitation" rule above.
+
 **Status:** v1.0 COMPLETE — reference implementation live (dev DB, `Building REST APIs with FastAPI`) ·
 **ADRs:** [0018](../../decisions/0018-mentor-os-skill-graph-schema.md) (skill graph + Amendment 1: canonical
 vs framework skills) · [0019](../../decisions/0019-mentor-os-learner-skill-state.md) (learner model contract) ·

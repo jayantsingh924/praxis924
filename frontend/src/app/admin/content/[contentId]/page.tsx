@@ -25,6 +25,7 @@ import { ExercisesSection } from "./_components/ExercisesSection"
 import { ChallengesSection } from "./_components/ChallengesSection"
 import { CitationsPanel } from "./_components/CitationsPanel"
 import { GroundingPanel } from "./_components/GroundingPanel"
+import { TranslationPanel } from "./_components/TranslationPanel"
 import { ResearchAction } from "./_components/ResearchAction"
 import { IssueReportsPanel } from "./_components/IssueReportsPanel"
 import { RunHistory } from "./_components/RunHistory"
@@ -112,6 +113,7 @@ export default function AdminLessonDetailPage() {
         lesson={lesson}
         groundingMode={provenance?.mode}
         hasDraft={hasDraft}
+        draftRevisionId={draftRevision?.id}
         cancelRequested={cancelRequested}
         busy={busy}
         onGenerate={() => lessonState.generate(false)}
@@ -420,6 +422,8 @@ export default function AdminLessonDetailPage() {
             </div>
           )}
         </section>
+
+        <TranslationPanel contentId={lesson.id} />
 
         <CitationsPanel anchorId={CITATIONS_ANCHOR} citations={lesson.citations} compact />
       </div>

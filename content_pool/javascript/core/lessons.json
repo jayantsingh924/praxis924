@@ -1,0 +1,184 @@
+{
+  "javascript-fundamentals": [
+    {
+      "slug": "introduction-to-javascript",
+      "title": "Introduction to JavaScript",
+      "topic": "Basics",
+      "level": "basic",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
+      "slug": "variables-and-data-types",
+      "title": "Variables and Data Types",
+      "topic": "Basics",
+      "level": "basic",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 1
+    },
+    {
+      "slug": "operators-and-expressions",
+      "title": "Operators and Expressions",
+      "topic": "Basics",
+      "level": "basic",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 2
+    },
+    {
+      "slug": "control-structures-conditionals",
+      "title": "Control Structures: Conditionals",
+      "topic": "Basics",
+      "level": "basic",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 3
+    },
+    {
+      "slug": "control-structures-loops",
+      "title": "Control Structures: Loops",
+      "topic": "Basics",
+      "level": "basic",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 4
+    },
+    {
+      "slug": "functions-and-scope",
+      "title": "Functions and Scope",
+      "topic": "Basics",
+      "level": "basic",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 5
+    },
+    {
+      "slug": "arrays-and-objects",
+      "title": "Arrays and Objects",
+      "topic": "Basics",
+      "level": "basic",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 6
+    },
+    {
+      "slug": "introduction-to-the-document-object-model-dom",
+      "title": "Introduction to the Document Object Model (DOM)",
+      "topic": "Basics",
+      "level": "basic",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 7
+    },
+    {
+      "slug": "event-handling-in-javascript",
+      "title": "Event Handling in JavaScript",
+      "topic": "Basics",
+      "level": "basic",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 8
+    },
+    {
+      "slug": "asynchronous-javascript-callbacks",
+      "title": "Asynchronous JavaScript: Callbacks",
+      "topic": "Intermediate",
+      "level": "intermediate",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 9
+    },
+    {
+      "slug": "promises-and-fetch-api",
+      "title": "Promises and Fetch API",
+      "topic": "Intermediate",
+      "level": "intermediate",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 10
+    },
+    {
+      "slug": "introduction-to-es6-features",
+      "title": "Introduction to ES6 Features",
+      "topic": "Intermediate",
+      "level": "intermediate",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 11
+    },
+    {
+      "slug": "modules-in-javascript",
+      "title": "Modules in JavaScript",
+      "topic": "Intermediate",
+      "level": "intermediate",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 12
+    },
+    {
+      "slug": "error-handling-and-debugging",
+      "title": "Error Handling and Debugging",
+      "topic": "Intermediate",
+      "level": "intermediate",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 13
+    },
+    {
+      "slug": "advanced-functions-closures-and-higher-order-functions",
+      "title": "Advanced Functions: Closures and Higher-Order Functions",
+      "topic": "Advanced",
+      "level": "advanced",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 14
+    },
+    {
+      "slug": "javascript-design-patterns",
+      "title": "JavaScript Design Patterns",
+      "topic": "Advanced",
+      "level": "advanced",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 15
+    },
+    {
+      "slug": "working-with-apis-and-ajax",
+      "title": "Working with APIs and AJAX",
+      "topic": "Advanced",
+      "level": "advanced",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 16
+    },
+    {
+      "slug": "javascript-performance-optimization",
+      "title": "JavaScript Performance Optimization",
+      "topic": "Advanced",
+      "level": "advanced",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 17
+    },
+    {
+      "slug": "testing-and-debugging-javascript-applications",
+      "title": "Testing and Debugging JavaScript Applications",
+      "topic": "Advanced",
+      "level": "advanced",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 18
+    },
+    {
+      "slug": "introduction-to-frameworks-react-or-vue",
+      "title": "Introduction to Frameworks: React or Vue",
+      "topic": "Advanced",
+      "level": "advanced",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 19
+    }
+  ]
+}

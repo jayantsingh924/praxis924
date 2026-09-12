@@ -18,12 +18,14 @@ import { AchievementGrid } from "../../../components/achievement-badge"
 import { LucyNarrative, LucyReadinessCard, useMentorHome } from "../../../components/lucy-mentor-home"
 import { LucyCompactCard } from "../../../components/lucy-compact-card"
 import { LucyTimeline } from "../../../components/lucy-timeline"
+import { useT } from "../../../lib/i18n"
 
 
 export default function ProgressPage() {
   const router = useRouter()
   const user = useAuthStore((s) => s.user)
   const token = useAuthStore((s) => s.token)
+  const t = useT()
   const [summary, setSummary] = useState<ProgressSummary | null>(null)
   const [lstate, setLstate] = useState<LearnerState | null>(null)
   const [achievements, setAchievements] = useState<Achievement[]>([])
@@ -102,14 +104,17 @@ export default function ProgressPage() {
   const XP_PER_LEVEL = lstate ? lstate.xp.next_level_at - (lstate.xp.xp - lstate.xp.in_level) : 300
   const firstName = (user?.full_name || "").split(" ")[0] || "Learner"
 
-  // Motivational line
+  // Motivational line — the one genuinely prose/motivational string on this
+  // page, and Phase 4's first real slice: everything else here (labels,
+  // "Progress", stat names) stays English in both languages per the
+  // Hinglish-not-Hindi contract (see lib/i18n.ts).
   const motivation = noActivity
-    ? "Your journey starts with a single lesson. Let's go!"
+    ? t("progress.motivation.noActivity")
     : s.streak_days >= 3
-    ? `🔥 ${s.streak_days}-day streak — keep the fire alive!`
+    ? t("progress.motivation.streak", { days: s.streak_days })
     : s.completion_pct >= 50
-    ? "Over halfway there. Outstanding work!"
-    : "Every lesson is a step forward. Keep going!"
+    ? t("progress.motivation.overHalfway")
+    : t("progress.motivation.default")
 
   const ringPct = s.completion_pct
   const R = 54

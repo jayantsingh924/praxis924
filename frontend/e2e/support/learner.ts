@@ -139,7 +139,10 @@ export async function resetOnboarding(email: string): Promise<void> {
  * for a reason that points at the right thing.
  */
 export async function finishReading(page: Page): Promise<void> {
-  const finish = page.getByRole("button", { name: /finish reading/i })
+  // "(ed)?" — the lesson page's own copy is "I've Finished Reading"; matching both the
+  // present and past-tense phrasing keeps this helper working across a copy change instead
+  // of silently going stale again (STEP 14, 2026-09-04: found broken against the live build).
+  const finish = page.getByRole("button", { name: /finish(ed)? reading/i })
   await expect(finish).toBeVisible()
   await expect(async () => {
     await finish.click()

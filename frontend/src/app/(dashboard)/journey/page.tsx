@@ -14,10 +14,13 @@ import {
 } from "lucide-react"
 import { GuestWall } from "../../../components/guest-wall"
 import { JourneyStory } from "../../../components/journey-story"
+import { GoalJourneyPath } from "../../../components/goal-journey-path"
+import { goalPathService, GoalPath } from "../../../services/goal-path-service"
 import { mentorService, Mission } from "../../../services/mentor-service"
 import { LearningCalendar } from "../../../components/learning-calendar"
 import { JourneyExplorer } from "../../../components/journey-explorer"
 import { ExplorerSkeleton, ExplorerEmpty, ExplorerError, StoryUnavailable } from "../../../components/journey-states"
+import Link from "next/link"
 import { buildExplorer, explorerTotals, remainingWeeks, PathNode } from "../../../lib/journey-explorer-model"
 import { CalendarDay } from "../../../services/progress-service"
 
@@ -156,12 +159,31 @@ export default function RoadmapPage() {
   }, [])
   useEffect(() => { loadStory() }, [loadStory])
 
+  // GOAL JOURNEY (owner ruling, 2026-08-27): for a learner with an active goal, `/journey`
+  // must render the SAME complete requirement contract `/goal` already computes
+  // (`GET /goal-path/current`) — not a re-derived, capped slice of the generic
+  // `learner_state.journey` grouping. Fetched here, once `goalFirst` is known, rather than
+  // re-deriving anything from `lstate` — a second computation of "what does this goal need"
+  // is exactly how two surfaces drift apart (the whole reason `current_journey.resolve()`
+  // exists as a single authority in the first place).
+  const [goalPath, setGoalPath] = useState<GoalPath | null>(null)
+  const [goalPathFailed, setGoalPathFailed] = useState(false)
+  const goalFirst = lstate?.current_journey?.kind === "goal"
+  useEffect(() => {
+    if (!mounted || !token || !goalFirst) return
+    goalPathService.current().then(setGoalPath).catch(() => setGoalPathFailed(true))
+  }, [mounted, token, goalFirst])
+
   // Fold 2's model. Built from /roadmap (lessons + the backend's own unlock state) and
   // the Learner State Model (order + owner-authored identity lines) — neither is
   // re-derived here.
+  // JOURNEY AUTHORITY (2026-08-20): when the learner has an active goal, the goal path IS
+  // the journey. `/roadmap` is deliberately withheld from the explorer in that case — it is
+  // the TRACK's plan, and buildExplorer appends any path it names, which is exactly how a
+  // Backend-Engineer goal ended up rendering Code Review, OOP and File I/O.
   const explorer: PathNode[] = useMemo(
-    () => buildExplorer(weeks, lstate?.journey ?? [], lstate?.resume?.current_lesson?.path?.name ?? null),
-    [weeks, lstate],
+    () => buildExplorer(goalFirst ? [] : weeks, lstate?.journey ?? [], lstate?.resume?.current_lesson?.path?.name ?? null),
+    [weeks, lstate, goalFirst],
   )
   const totals = useMemo(() => explorerTotals(explorer), [explorer])
   // "Has a road" means LESSONS, not rows. With /roadmap unavailable the model still
@@ -244,6 +266,21 @@ export default function RoadmapPage() {
         <div className="flex justify-center py-24" role="status" aria-label="Loading your journey">
           <Loader2 className="w-6 h-6 animate-spin text-primary" aria-hidden />
         </div>
+      ) : goalFirst ? (
+        // GOAL JOURNEY (2026-08-27): the capped editorial story + the generic "whole road"
+        // explorer are BOTH the wrong source for a learner with an active goal — see
+        // goal-journey-path.tsx. This is a deliberate, separate rendering path, not a
+        // variant of the generic one below; the generic learner's Fold 1/Fold 2 stay
+        // untouched beneath this branch.
+        goalPathFailed ? (
+          <StoryUnavailable onRetry={() => { setGoalPathFailed(false); goalPathService.current().then(setGoalPath).catch(() => setGoalPathFailed(true)) }} />
+        ) : !goalPath ? (
+          <div className="flex justify-center py-24" role="status" aria-label="Loading your preparation path">
+            <Loader2 className="w-6 h-6 animate-spin text-primary" aria-hidden />
+          </div>
+        ) : (
+          <GoalJourneyPath goalPath={goalPath} />
+        )
       ) : (
         <>
           {/* ── FOLD 1 — the story. CL-1..CL-7 govern here, and only here. ───── */}
@@ -275,6 +312,26 @@ export default function RoadmapPage() {
                 <ExplorerSkeleton />
               ) : error && !hasRoad ? (
                 <ExplorerError onRetry={loadRoadmap} busy={loading} />
+              ) : !hasRoad && goalFirst && !mission?.items.length ? (
+                // A learner WITH an active goal must never be told their road is unmapped and
+                // offered "Map my road" — that is the legacy track-roadmap flow, and pressing
+                // it builds a roadmap that is not their goal's journey. If a goal journey has
+                // no lessons yet, the honest reason is coverage, and the action is their goal
+                // page, not a roadmap rebuild.
+                //
+                // But `explorer` is unconditionally forced empty for goalFirst (this legacy
+                // exhaustive-road widget was never wired to goal path data), so `!hasRoad` is
+                // true EVEN WHEN the goal has real coverage — and JourneyStory right above this
+                // is already showing it. Gate on the mission actually being empty too, or a
+                // learner with 3 covered skills and "Today: Error Handling" a few lines up sees
+                // this section flatly contradict it with "nothing to walk yet" (found in the
+                // Item 3 walkthrough, 2026-08-25).
+                <GoalJourneyEmpty />
+              ) : !hasRoad && goalFirst ? (
+                // Real coverage exists (JourneyStory above already renders it) — this legacy
+                // "whole road" widget has nothing goal-aware to add, so it stays silent rather
+                // than show a second, differently-shaped truth.
+                null
               ) : !hasRoad ? (
                 <ExplorerEmpty onBuild={regenerate} busy={regenerating} />
               ) : (
@@ -388,6 +445,27 @@ export default function RoadmapPage() {
       {/* The floating "Ask Lucy" button used to live here — it is now mounted
           app-wide in the dashboard layout (components/lucy-launcher.tsx), so
           keeping a copy here would render two overlapping buttons. */}
+    </div>
+  )
+}
+
+/** The goal-journey counterpart of ExplorerEmpty. Same situation ("nothing to show"), opposite
+ *  cause and opposite action: the learner HAS a destination, so nothing here should offer to
+ *  build a track roadmap. */
+function GoalJourneyEmpty() {
+  return (
+    <div className="rounded-2xl border border-[#3a4a40]/25 bg-[#18221d]/40 p-8 text-center space-y-3">
+      <p className="text-on-surface font-medium">Your goal is set — there is nothing to walk yet.</p>
+      <p className="text-sm text-on-surface-variant max-w-md mx-auto">
+        Praxis has your destination, but none of the skills it needs have published lessons yet.
+        That is a gap in our library, not in your plan.
+      </p>
+      <Link
+        href="/goal"
+        className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all"
+      >
+        See what your goal needs
+      </Link>
     </div>
   )
 }

@@ -47,6 +47,17 @@ export type JourneySplit = {
  */
 export function splitJourney(stops: JourneyStop[], currentPathName: string | null): JourneySplit {
   let idx = currentPathName ? stops.findIndex((s) => s.name === currentPathName) : -1
+  // A stop with `total === 0` is a CONTENT GAP — a required stop Praxis has no lesson for
+  // yet, never something the learner can act on today. Picking one as THE CHAPTER (found
+  // 2026-08-27: "Agentic AI" became the hero chapter purely because it sorted first,
+  // while "Today" still described a different, actionable skill entirely — the header and
+  // the body told two different stories on the same screen) is worse than the plain
+  // "future" list's identical-looking-stop problem, because the chapter is the one place
+  // the page claims "this is what you're doing now". Skip content gaps when choosing the
+  // chapter; they still render as future stops (with their own "not teachable yet" marker).
+  if (idx < 0) idx = stops.findIndex((s) => !s.completed && s.total > 0)
+  // Every remaining stop is a content gap (or the track only ever had gaps) — falling
+  // through to ANY unfinished stop beats crashing on `current === null` (CL-6).
   if (idx < 0) idx = stops.findIndex((s) => !s.completed)
   if (idx < 0) idx = stops.length - 1
   const current = stops[idx] ?? null

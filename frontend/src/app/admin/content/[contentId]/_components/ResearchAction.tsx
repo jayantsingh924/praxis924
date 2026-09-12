@@ -68,6 +68,7 @@ export function ResearchAction({
 
   if (verdict.state === "usable") {
     const version = verdict.pack?.pinned_version
+    const chunks = verdict.pack?.chunk_count
     // ONE coherent row (polish pass 3, points 3+6+7): text and button grouped in a single
     // bordered container instead of floating apart with `ml-auto`, and the button itself is
     // now a subtle bordered control (a small violet ICON is still the "this is research"
@@ -91,10 +92,16 @@ export function ResearchAction({
               <>
                 Research grounded ✓ — already generated with research
                 {version ? <> (<span className="font-mono text-violet-200">{version}</span>)</> : null}
+                {typeof chunks === "number" ? (
+                  <> · {chunks} evidence {chunks === 1 ? "chunk" : "chunks"}</>
+                ) : null}
               </>
             ) : (
               <>
-                Research available{version ? <> · <span className="font-mono text-violet-200">{version}</span></> : null}
+                {/* This is the "research exists, but THIS lesson hasn't used it" case — the
+                    pack is usable, `alreadyGrounded` (this lesson's own citations) is false. */}
+                ⚠ Research available{version ? <> · <span className="font-mono text-violet-200">{version}</span></> : null}
+                {typeof chunks === "number" ? <> · {chunks} evidence {chunks === 1 ? "chunk" : "chunks"}</> : null}
                 {verdict.stale ? " (stale)" : ""}
               </>
             )}

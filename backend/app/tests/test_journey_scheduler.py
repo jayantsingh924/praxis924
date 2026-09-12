@@ -192,3 +192,56 @@ def test_cold_start_uses_flexible_rhythm_and_stays_gentle(db_session):
     assert all(len(d.items) <= pp.DEFAULT_ITEMS_PER_DAY for d in s.days)
     assert all(pp.R_USING_STATED_PREFERENCE in i.reason_codes
                for d in s.days for i in d.items if i.kind != pp.REVIEW)
+
+
+def test_goal_first_projection_excludes_out_of_goal_reviews_and_legacy_roadmap(db_session):
+    """The 2026-08-27 incident: a learner who redid onboarding from Skill Enhancement/Python
+    into a new goal still saw "Next up: Request Bodies with Pydantic" (an old FastAPI review)
+    on their NEW goal's `/journey` page — this module had no concept of an active goal at
+    all, unlike `mission_composer` (fixed the same day for the identical leak class). Once a
+    goal owns the journey: (1) reviews are scoped to the goal's own lesson set, never the
+    learner's whole history, and (2) the legacy `roadmap_data` sequence contributes nothing
+    (same precedent as `/journey`'s Fold 2 suppressing `weeks` for a goal-first learner)."""
+    from app.models.skill import ContentItemSkill, SkillNode
+    from app.services.goal_path_service import goal_path_service
+
+    lessons = _lessons(db_session)                      # the OLD, out-of-goal track
+    user = _learner(db_session, _roadmap(lessons))
+    # A review due on the OLD track's lesson — the exact "Request Bodies with Pydantic" shape.
+    db_session.add(ReviewSchedule(user_id=user.id, lesson_id=lessons[0].id,
+                                  interval_index=1, next_review_date=TODAY))
+    db_session.commit()
+
+    before = pp.build(db_session, user, NOW)
+    assert any(i.kind == pp.REVIEW for d in before.days for i in d.items), \
+        "premise: the old review is real and due before any goal exists"
+    assert any(i.kind == pp.LESSON for d in before.days for i in d.items), \
+        "premise: the legacy roadmap sequence is live before any goal exists"
+
+    # A NEW goal, with its own skill + published lesson — disjoint from the old track.
+    goal_fw_domain_tech = Technology(name=f"GoalTech-{_sfx()}", slug=f"goaltech-{_sfx()}")
+    db_session.add(goal_fw_domain_tech); db_session.commit()
+    domain = Domain(technology_id=goal_fw_domain_tech.id, name="Core", slug=f"core-{_sfx()}", kind="core")
+    db_session.add(domain); db_session.commit()
+    fw = Framework(domain_id=domain.id, name="Goal FW", slug=f"goal-fw-{_sfx()}")
+    db_session.add(fw); db_session.commit()
+    goal_lesson = ContentItem(framework_id=fw.id, title="Designing Endpoints", slug=f"design-{_sfx()}",
+                              topic="t", level=LessonLevel.basic, order_index=0,
+                              content_format="text", raw_content="x",
+                              status=ContentStatus.published, generation_status=GenerationStatus.generated)
+    db_session.add(goal_lesson); db_session.commit()
+    skill = SkillNode(slug=f"http-api-{_sfx()}", name="HTTP API Design", description="x")
+    db_session.add(skill); db_session.commit()
+    db_session.add(ContentItemSkill(content_item_id=goal_lesson.id, skill_id=skill.id))
+    db_session.commit()
+    goal_path_service.create_from_jd(
+        db_session, user_id=user.id,
+        jd_text="Backend Engineer\n\nYou will own HTTP API design end to end.",
+        title="Backend")
+
+    after = pp.build(db_session, user, NOW)
+
+    after_lesson_ids = {i.lesson_id for d in after.days for i in d.items if i.lesson_id}
+    assert str(lessons[0].id) not in after_lesson_ids, "old track's review/lesson leaked into the new goal's projection"
+    assert not any(i.kind == pp.REVIEW for d in after.days for i in d.items), \
+        "the old review has no goal-path lesson to attach to and must not surface at all"

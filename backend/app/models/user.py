@@ -80,6 +80,14 @@ class User(Base):
         default=lambda: datetime.now(timezone.utc),
         server_default=func.now(),
     )
+    # Learner language preference (presentation-only — see docs/decisions/
+    # 00XX-learner-language-preference.md). "en" | "hi". Deliberately a plain
+    # validated string, not a native Postgres enum (same reasoning as
+    # weekly_commitment above): adding a third language later is a data change,
+    # not a migration. NEVER read by Mentor OS / learner_state / planner /
+    # goal_path_service — those stay language-independent by construction; this
+    # column is consumed only by content-serving and Lucy's prompt assembly.
+    preferred_language = Column(String(5), nullable=False, default="en", server_default="en")
     role = Column(Enum(UserRole), nullable=False, default=UserRole.user, server_default=UserRole.user.value)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())

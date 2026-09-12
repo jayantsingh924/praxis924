@@ -27,7 +27,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   BookOpen,
@@ -38,19 +38,21 @@ import {
   Swords,
   AlertTriangle,
   RotateCw,
+  Clock,
 } from "lucide-react"
 import { useAuthStore } from "../../../store/use-auth-store"
 import { progressService } from "../../../services/progress-service"
 import { learnerService, LearnerState } from "../../../services/learner-service"
-import { mentorService } from "../../../services/mentor-service"
+import { mentorService, Mission } from "../../../services/mentor-service"
 import { continueBecause, JOURNEY_ACTS, LESSON_STATE_LABELS, RESUME, resumeWhere } from "../../../lib/lucy-voice"
 import { progressMeaning } from "../../../lib/progress-meaning"
-import { isInLesson, mark, DASHBOARD_PRIMARY, dashboardPrimaryHref } from "../../../services/journey-service"
+import { isInLesson, mark, DASHBOARD_PRIMARY, dashboardPrimaryHref, JourneyAct } from "../../../services/journey-service"
 import { extractError } from "../../../services/admin-service"
 import { InstallPromptBanner } from "../../../components/install-prompt-banner"
 import { LucyHost } from "../../../components/lucy-host"
 import { LucyMentorHome } from "../../../components/lucy-mentor-home"
 import { MissionLine } from "../../../components/mission-today"
+import { DiagnosticPanel } from "../../../components/diagnostic-panel"
 import { LucyTimeline } from "../../../components/lucy-timeline"
 import { DASHBOARD_ZERO } from "../../../lib/lucy-voice"
 
@@ -114,6 +116,13 @@ export default function DashboardPage() {
   // mounted flag so both first renders match, then fill it in after mount.
   const [mounted, setMounted] = useState(false)
   useEffect(() => { setMounted(true) }, [])
+  // Assessment gating. `assessmentPending` is REPORTED by the diagnostic panel, never
+  // re-derived here — the dashboard surfaces the next action, it does not diagnose.
+  const [assessmentPending, setAssessmentPending] = useState(false)
+  // Reuses the page's existing reload counter, so evidence arriving from the assessment
+  // recomputes learner state (and with it Today's Mission) instead of leaving a plan that was
+  // built before the learner told us anything.
+  const loadCore = useCallback(() => setCoreReload((n) => n + 1), [])
 
   useEffect(() => {
     if (!userId) return
@@ -175,7 +184,72 @@ export default function DashboardPage() {
   }, [lstate])
 
   const act = lstate?.resume.next_action.act
-  const card = act ? DASHBOARD_PRIMARY[act].card : null
+  // `next_action` is the LEGACY, track-based Journey Authority (`journey_authority.for_journey`
+  // via `learner_state.resume()`) — it has no concept of an active goal, and unlike
+  // `MissionLine` (which goes through `mission_composer`'s goal-aware override) it is used
+  // HERE verbatim. Same rule `/journey` already applies (`goalFirst`, current_journey.resolve())
+  // — an active goal owns the journey, so the legacy card stays silent rather than compete.
+  //
+  // CORRECTION (2026-08-26): this used to suppress ONLY `act === "start_track"`, on the theory
+  // that was the one legacy act a goal-first learner could hit. Reproduced in the browser: a
+  // learner who had earlier read a FastAPI lesson under a since-abandoned Skill Enhancement
+  // track, then redid onboarding into an Interview Prep goal with NO FastAPI requirement, still
+  // got `next_action.act = "finish_reading"` pointing at that old lesson (`off_journey: true`
+  // in the raw resume payload) — a value the old check never covered, so branch 3 below
+  // ("Continue Learning") rendered it as if it were live guidance. Historical activity is real
+  // and stays in the learner's evidence; it just may not pose as TODAY'S mission once a goal
+  // owns the journey. `MissionLine` already resolves the correct next act for a goal-first
+  // learner (including the "off-journey lesson -> goal's own first act" override) — so this
+  // legacy card is now blanket-silent whenever a goal owns the journey, for EVERY act, not
+  // just one. It never duplicated Mission Line's job for a goal-first learner in the first
+  // place; it always read a different, ungated authority.
+  const goalFirst = lstate?.current_journey?.kind === "goal"
+  const card = act && !goalFirst ? DASHBOARD_PRIMARY[act].card : null
+
+  // GOAL-AWARE PRIMARY (STEP 11, 2026-09-02): `mission_composer`'s item 1 has ALWAYS been
+  // goal-aware (the Authority's act, overridden onto the goal's own next action when
+  // off-journey) — what was missing was RENDERING it as a marked, actionable primary.
+  // `MissionLine` fetches the same `/mentor/mission` but only ever renders a quiet,
+  // unmarked text summary linking to `/journey`; the big Continue card above is
+  // unconditionally suppressed for `goalFirst`. Net result, confirmed live: a goal-first
+  // learner PAST assessment with a real teachable lesson waiting got ZERO marked primary
+  // CTA — worse than the assessment-gate case (already fixed). Fetched here (not lifted
+  // out of `MissionLine`, which has no other caller) so this card and the quiet summary
+  // line stay two independent renderers of the one Authority fact, same pattern as the
+  // legacy Continue card and `MissionLine` before it.
+  const [mission, setMission] = useState<Mission | null>(null)
+  useEffect(() => {
+    if (!lstate || !goalFirst) { setMission(null); return }
+    let cancelled = false
+    mentorService.mission().then((m) => { if (!cancelled) setMission(m) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [lstate, goalFirst, coreReload])
+  const goalItem1 = goalFirst && !assessmentPending ? mission?.items[0] ?? null : null
+  // `progress[0]` is PATH-scoped — whichever legacy track path the learner most recently
+  // touched, same authority as the "Continue Learning" card above and the same defect class:
+  // reproduced in the browser (2026-08-27) as "BUILDING REST APIS WITH FASTAPI · 1/7" in both
+  // the position tile AND Mentor Notes, for a learner on an active Interview Prep goal with
+  // NO FastAPI requirement. Historical evidence (the completed lesson, the XP) is real and
+  // stays — it just may not brand itself with an abandoned track's identity once a goal owns
+  // the journey. For a goal-first learner the position tile falls back to the PLATFORM-wide
+  // scope (an honest, track-agnostic "N/M lessons" — never invented, already computed
+  // server-side) instead of the legacy path identity; XP and streak are learner-level facts
+  // and are untouched either way.
+  const platformProgress = lstate?.progress.find((p) => p.scope === "platform")
+  const positionProgress = goalFirst ? platformProgress : lstate?.progress[0]
+  const mentorCurrentLesson = goalFirst ? null : lstate?.resume.current_lesson?.lesson.name ?? null
+  // GOAL-SCOPED PROGRESS (STEP 11): `positionProgress` above answers "how much of the whole
+  // curriculum have you touched" ("N/154 lessons") — never "2/8 requirements proven for
+  // THIS goal", the number a learner with an active goal actually asked for. Kept as its
+  // OWN value (not folded into `positionProgress`, whose `scope` is a closed union the Goal
+  // Journey has no business joining) and sourced from `lstate.journey`
+  // (`current_journey.resolve()`'s own per-skill `done`/`total`/`completed` — the SAME
+  // field `/journey`'s chapter already renders, not a second calculation). `total` counts
+  // every required skill; `done` counts completed ones (an already-proven skill carries
+  // `completed: true` with `total: 0`, same as a fully-learned one).
+  const goalProgress = goalFirst && lstate?.journey?.length
+    ? { completed: lstate.journey.filter((p) => p.completed).length, total: lstate.journey.length }
+    : null
 
   return (
     <div className="space-y-8">
@@ -194,16 +268,17 @@ export default function DashboardPage() {
           card can never claim "no evidence" beside tiles that show some (owner ruling
           2026-08-05 — the platform never contradicts its own data on one screen). */}
       <LucyMentorHome
-        hasActivity={!!lstate && ((lstate.progress[0]?.completed ?? 0) > 0 || lstate.xp.xp > 0 || lstate.streak.days > 0)}
+        hasActivity={!!lstate && ((goalProgress?.completed ?? positionProgress?.completed ?? 0) > 0 || lstate.xp.xp > 0 || lstate.streak.days > 0)}
         /* RULING 1: verified journey facts for the no-skill-evidence case. Every value
            here is already rendered elsewhere on this screen, so the card can restate but
-           never out-claim it. */
+           never out-claim it. `goalProgress` wins when present — Mentor Notes must not say
+           "0 of 154" beside a Today's Progress tile that (below) says "2 of 8 requirements". */
         facts={lstate ? {
-          scopeName: lstate.progress[0]?.scope === "platform" ? null : lstate.progress[0]?.name,
-          completed: lstate.progress[0]?.completed,
-          total: lstate.progress[0]?.total,
+          scopeName: goalProgress ? "requirements" : positionProgress?.scope === "platform" ? null : positionProgress?.name,
+          completed: goalProgress?.completed ?? positionProgress?.completed,
+          total: goalProgress?.total ?? positionProgress?.total,
           streakDays: lstate.streak.days,
-          currentLessonName: lstate.resume.current_lesson?.lesson.name ?? null,
+          currentLessonName: mentorCurrentLesson,
           xp: lstate.xp.xp,
           level: lstate.xp.level,
         } : undefined}
@@ -213,7 +288,16 @@ export default function DashboardPage() {
           Phase A). The card above and the mission's item 1 are the same act by
           construction; this line only adds "and here's today's full set" and opens
           the Learning Journey. Silent-absent on error/warming-up. */}
-      {!coreLoading && lstate && <MissionLine />}
+      {/* ASSESSMENT FIRST. With an active goal whose skills have no evidence, a lesson
+          recommendation is a guess dressed as a plan — Praxis has not yet earned the right to
+          say what this learner should study. The SAME panel `/goal` uses is mounted here (no
+          second assessment surface, no duplicate state machine); it returns null on its own
+          when there is nothing to assess, so this disappears without the dashboard deciding
+          anything. Today's Mission resumes the moment evidence exists. */}
+      {!coreLoading && lstate && (
+        <DiagnosticPanel onAssessed={loadCore} onPending={setAssessmentPending} />
+      )}
+      {!coreLoading && lstate && !assessmentPending && <MissionLine />}
       {/* 3. Continue Learning — still the SOLE primary CTA, now answering "where was I?"
           after Lucy has answered "why today?" (owner D-UX-02). */}
       {coreLoading ? (
@@ -266,7 +350,7 @@ export default function DashboardPage() {
           </div>
           <p className="mt-2 text-sm text-on-surface-variant">{DASHBOARD_ZERO.startTrackWhy}</p>
         </section>
-      ) : lstate?.resume.current_lesson ? (
+      ) : lstate?.resume.current_lesson && !goalFirst ? (
         <section
           className="rounded-xl border border-primary/30 bg-primary/5 p-4 animate-rise"
           data-testid="todays-journey"
@@ -299,6 +383,59 @@ export default function DashboardPage() {
             </Link>
           </div>
         </section>
+      ) : goalFirst && goalItem1 ? (
+        // GOAL-AWARE PRIMARY (STEP 11) — item 1 IS the Authority's act (mission_composer),
+        // just never rendered as a marked, actionable card before this. Three real shapes,
+        // never a fourth invented one: a real lesson (`lesson_id` present — read/finish/
+        // quiz/practice, whatever the in-lesson act actually is), a validate act (thin
+        // evidence, no lesson to open yet), or a content gap (nothing to open, ever, until
+        // published — honest "still being built", never a dead link).
+        <section
+          className="rounded-xl border border-primary/30 bg-primary/5 p-4 animate-rise"
+          data-testid="todays-journey"
+        >
+          {goalItem1.lesson_id ? (
+            <>
+              <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5">Your next step</p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-bold text-on-surface text-title-md truncate">{goalItem1.title}</h3>
+                <Link
+                  href={`/learn/lessons/${goalItem1.lesson_id}`}
+                  {...mark(true, goalItem1.act as JourneyAct)}
+                  className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors shrink-0"
+                >
+                  Continue
+                </Link>
+              </div>
+            </>
+          ) : goalItem1.act === "content_gap" ? (
+            <div data-journey-primary="" data-journey-act="content_gap">
+              <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" /> Content coming soon
+              </p>
+              <h3 className="font-bold text-on-surface text-title-md">{goalItem1.title}</h3>
+              <p className="mt-1 text-sm text-on-surface-variant">
+                Praxis doesn&apos;t have a lesson for this yet — it&apos;s in the admin content
+                queue. This updates automatically once it&apos;s published; no need to redo
+                anything.
+              </p>
+            </div>
+          ) : (
+            <>
+              <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5">Validate your evidence</p>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-bold text-on-surface text-title-md truncate">{goalItem1.title}</h3>
+                <Link
+                  href="/journey"
+                  {...mark(true, goalItem1.act as JourneyAct)}
+                  className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors shrink-0"
+                >
+                  Validate
+                </Link>
+              </div>
+            </>
+          )}
+        </section>
       ) : null}
 
 
@@ -309,14 +446,14 @@ export default function DashboardPage() {
           the path X/Y tile — one fact, one tile (three remain: position · XP · habit,
           each answering "how am I progressing?" differently). */}
       {!coreLoading && lstate && (
-        (lstate.progress[0]?.completed ?? 0) === 0 && lstate.xp.xp === 0 && lstate.streak.days === 0 ? (
+        (goalProgress?.completed ?? positionProgress?.completed ?? 0) === 0 && lstate.xp.xp === 0 && lstate.streak.days === 0 ? (
           <p className="text-sm text-on-surface-variant px-1">{DASHBOARD_ZERO.line}</p>
         ) : (
           <section className="grid grid-cols-1 sm:grid-cols-3 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
             <Stat
               icon={<CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
-              label={lstate.progress[0]?.scope === "platform" ? "Lessons" : lstate.progress[0].name}
-              value={`${lstate.progress[0]?.completed ?? 0}/${lstate.progress[0]?.total ?? 0}`}
+              label={goalProgress ? "Requirements" : !positionProgress || positionProgress.scope === "platform" ? "Lessons" : positionProgress.name}
+              value={goalProgress ? `${goalProgress.completed}/${goalProgress.total}` : `${positionProgress?.completed ?? 0}/${positionProgress?.total ?? 0}`}
               colorClass="text-emerald-400"
             />
             {/* Muted on purpose (owner 3-second-test verdict, 2026-08-05): XP stays —
@@ -341,10 +478,13 @@ export default function DashboardPage() {
 
       {/* D9 (owner D-UX-07): the same numbers, said in words. "3/9" is data; "One-third of
           Python Basics complete — 6 lessons remaining" is meaning. It restates only what the
-          tiles already show, so it can never contradict them. */}
-      {!coreLoading && lstate && progressMeaning(lstate.progress[0]) && (
+          tiles already show, so it can never contradict them. Silent for `goalProgress`
+          (STEP 11): `progressMeaning` only knows the legacy `ProgressScope` shape (path/
+          framework/technology/platform) — feeding it a goal-requirements count it was never
+          designed for is exactly how a screen ends up contradicting its own tile above. */}
+      {!coreLoading && lstate && !goalProgress && positionProgress && progressMeaning(positionProgress) && (
         <p className="text-sm text-on-surface-variant px-1 -mt-1">
-          {progressMeaning(lstate.progress[0])}
+          {progressMeaning(positionProgress)}
         </p>
       )}
       {/* 5. Recent Activity */}

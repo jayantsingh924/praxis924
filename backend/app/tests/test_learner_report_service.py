@@ -163,8 +163,39 @@ def test_recommendation_re_engage_for_a_lapsed_learner():
     has since gone quiet (grade D) still gets the re-engagement framing —
     only a genuinely never-started learner is reclassified."""
     engagement = EngagementResult(grade="D", score=30, headline="At Risk", verdict="whatever")
-    rec = _recommendation("in_progress", engagement)
+    rec = _recommendation("in_progress", engagement, 40)
     assert rec.action == "re_engage"
+
+
+def test_recommendation_recent_learning_vetoes_re_engage_at_the_boundary():
+    """Grade "D" alone is not evidence of going quiet: completion carries 40% of
+    the score against the WHOLE published curriculum, so an early learner is
+    dominated by that term however well they do. Real prod account (2026-08-28):
+    9/152 lessons = 6% completion contributed 2.4 of 40 points and pinned the
+    score at 44 = "D", while the recency term scored a full 20/20 because they
+    had studied the night before.
+
+    Both sides of the boundary are asserted — a threshold tested only on the
+    side that fires is how it silently stops applying."""
+    engagement = EngagementResult(grade="D", score=44, headline="At Risk", verdict="whatever")
+
+    for days in (0, 1, 2, 3):
+        rec = _recommendation("in_progress", engagement, days)
+        assert rec.action == "none", f"studied {days} day(s) ago is not 'gone quiet'"
+        assert rec.reason is None
+
+    rec = _recommendation("in_progress", engagement, 4)
+    assert rec.action == "re_engage", "past the window the nudge must come back"
+
+
+def test_recommendation_never_started_still_wins_over_the_recent_learning_veto():
+    """Order matters: `not_started` is the factual case and is decided first, so
+    it keeps its own copy rather than being flattened into a silent "none" by the
+    veto. (Unreachable in practice — no learning activity means no recency — but
+    pinned so a future reordering can't quietly drop the nudge.)"""
+    engagement = EngagementResult(grade="D", score=25, headline="At Risk", verdict="whatever")
+    rec = _recommendation("not_started", engagement, 0)
+    assert rec.action == "encourage_start"
 
 
 def test_recommendation_none_when_not_at_risk():

@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import {
   ArrowLeft, Sparkles, Send, Trash2, Loader2, RefreshCw, Wand2, Pencil, Check, X, Square,
-  MoreHorizontal,
+  MoreHorizontal, Eye,
 } from "lucide-react"
 import { LessonDetail, LessonLevel } from "../../../../../services/admin-service"
 import { StatusBadge, GroundingBadge } from "../../../../../components/badges"
@@ -29,6 +29,7 @@ export function LessonHeader({
   lesson,
   groundingMode,
   hasDraft,
+  draftRevisionId,
   cancelRequested,
   busy,
   onGenerate,
@@ -46,6 +47,10 @@ export function LessonHeader({
    *  never compete with "Review Draft" (the Draft card's own primary), so it steps back to a
    *  plain "Regenerate" here rather than repeating Publish. */
   hasDraft?: boolean
+  /** The open draft's revision id, when there is one — reused as-is by "Preview as learner"
+   *  so there is exactly ONE preview mechanism (the same route the Draft card's "Review
+   *  Draft" link uses), never a second implementation. */
+  draftRevisionId?: string | null
   cancelRequested?: boolean
   busy: LessonBusy
   onGenerate: () => void
@@ -125,6 +130,15 @@ export function LessonHeader({
           ? "none"
           : "generate"
 
+  // Draft waiting -> preview THAT (the ?preview= revision is what "Publish" would make live).
+  // No draft but already published -> preview the live lesson learners see right now.
+  // Neither -> nothing has been generated yet, so there is nothing to preview.
+  const previewHref = draftRevisionId
+    ? `/learn/lessons/${lesson.id}?preview=${draftRevisionId}`
+    : published
+      ? `/learn/lessons/${lesson.id}`
+      : null
+
   return (
     <div className="sticky top-14 z-30 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-[#0f1714]/85 backdrop-blur-xl border-b border-[#3a4a40]/15">
       <Link
@@ -166,6 +180,21 @@ export function LessonHeader({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {/* Prominent and always first when there's anything to show — an admin should never
+              have to go hunting in the Draft card or Workspace to see what a learner sees.
+              Reuses the exact same ?preview= route "Review Draft" uses; hidden (not disabled)
+              when nothing generated exists yet, since there is nothing to preview. */}
+          {previewHref && (
+            <a
+              href={previewHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="preview-as-learner"
+              className="inline-flex items-center gap-2 px-4 h-10 rounded-lg border border-primary/40 text-primary font-bold hover:bg-primary/10 transition-all"
+            >
+              <Eye className="w-4 h-4" /> Preview as learner
+            </a>
+          )}
           {primary === "cancel" && (
             <button
               onClick={onCancelGeneration}

@@ -121,13 +121,14 @@ def build_tools(db: Session, user) -> list:
             except (ValueError, AttributeError, TypeError):
                 return {}
         if target is None:
-            prog = (
-                db.query(LessonProgress)
-                .filter(LessonProgress.user_id == user_id)
-                .order_by(LessonProgress.updated_at.desc())
-                .first()
-            )
-            target = prog.lesson_id if prog else None
+            # GOAL SCOPE (STEP 13, 2026-09-04): this used to be a raw "most recently
+            # touched lesson, globally" query — the same "empty learning_track ⇒
+            # unscoped across the learner's whole history" bug already fixed 4x
+            # elsewhere in this arc (Dashboard, mission_composer, journey_scheduler).
+            # Delegate to the one function that already applies the fix rather than
+            # re-deriving a second goal-path calculation here.
+            from app.services.lucy_service import resolve_current_lesson_id
+            target = resolve_current_lesson_id(db, user)
         if target is None:
             return {}
         ex = db.query(Exercise).filter(Exercise.lesson_id == target).first()
@@ -143,25 +144,48 @@ def build_tools(db: Session, user) -> list:
 
     # ---------------------------- 4. progress lookup ----------------------------
     def current_progress() -> dict:
-        """Where the learner actually is: current lesson + completion counts."""
-        prog = (
-            db.query(LessonProgress)
-            .filter(LessonProgress.user_id == user_id)
-            .order_by(LessonProgress.updated_at.desc())
-            .first()
-        )
-        completed = (
-            db.query(LessonProgress)
-            .filter(LessonProgress.user_id == user_id, LessonProgress.completed.is_(True))
-            .count()
-        )
+        """Where the learner actually is: current lesson + completion counts.
+
+        GOAL SCOPE (STEP 13, 2026-09-04): for a goal-first learner this must agree
+        with the SAME goal-scoped lesson set current_journey.resolve() already
+        computes for Dashboard/Journey/Mission (Pass 11) — a platform-wide
+        "lessons_completed" count (the "0/154 instead of 2/8 requirements" class)
+        or an off-goal `current_lesson` would contradict every other surface the
+        learner is looking at. No new goal-path calculation: reuses
+        current_journey.resolve() and lucy_service.resolve_current_lesson_id.
+        """
+        from app.services import current_journey as _cj
+        from app.services.lucy_service import resolve_current_lesson_id
+
+        journey = _cj.resolve(db, user)
+        current_lesson_id = resolve_current_lesson_id(db, user)
         current = None
-        if prog:
-            lesson = db.query(ContentItem).filter(ContentItem.id == prog.lesson_id).first()
+        if current_lesson_id:
+            lesson = db.query(ContentItem).filter(ContentItem.id == current_lesson_id).first()
             if lesson:
                 current = _lesson_brief(lesson)
+
+        if journey["kind"] == _cj.KIND_GOAL:
+            goal_lesson_ids = {UUID(x) for x in (journey.get("lesson_ids") or []) if x}
+            completed_q = db.query(LessonProgress).filter(
+                LessonProgress.user_id == user_id,
+                LessonProgress.completed.is_(True),
+            )
+            completed = (
+                completed_q.filter(LessonProgress.lesson_id.in_(goal_lesson_ids)).count()
+                if goal_lesson_ids else 0
+            )
+            track_label = journey.get("title")
+        else:
+            completed = (
+                db.query(LessonProgress)
+                .filter(LessonProgress.user_id == user_id, LessonProgress.completed.is_(True))
+                .count()
+            )
+            track_label = getattr(user, "learning_track", None)
+
         return {
-            "learning_track": getattr(user, "learning_track", None),
+            "learning_track": track_label,
             "lessons_completed": completed,
             "current_lesson": current,
         }

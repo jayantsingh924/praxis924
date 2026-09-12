@@ -139,6 +139,11 @@ export function ExerciseItem({
   const [picked, setPicked] = useState<string | null>(
     restorable && ex.exercise_type === "mcq" ? prior!.answer : null,
   )
+  // The picked option's ORIGINAL index — unknown for a restored attempt (only
+  // its text survives from the server), which is fine: `restoredOutcome` below
+  // already carries the server's verdict for that case and never falls through
+  // to index-based grading.
+  const [pickedIndex, setPickedIndex] = useState<number | null>(null)
   const [revealed, setRevealed] = useState(!!restorable)
   const [typed, setTyped] = useState(restorable && ex.exercise_type !== "mcq" ? prior!.answer! : "")
   // Restored attempts start `recorded` so a revisit never double-records the
@@ -155,9 +160,24 @@ export function ExerciseItem({
   // Unanswered questions shuffle (so the correct answer isn't memorised by slot);
   // a RESTORED one keeps the stored order, because re-ordering a question the
   // learner already answered makes it read as a different question.
-  const [shuffledOptions] = useState(() =>
-    ex.options ? (restorable ? [...ex.options] : shuffle(ex.options)) : [],
-  )
+  //
+  // Each entry carries its ORIGINAL index alongside the (possibly localized)
+  // text, so a shuffle never separates a translated option from the position
+  // `correct_option_index` refers to (learner-language feature, Phase 2 finding).
+  const [shuffledOptions] = useState<{ text: string; origIndex: number }[]>(() => {
+    if (!ex.options) return []
+    const indexed = ex.options.map((text, origIndex) => ({ text, origIndex }))
+    return restorable ? indexed : shuffle(indexed)
+  })
+
+  /** True MCQ grading by POSITION (server-computed, from canonical English text)
+   *  when available — string comparison against `ex.answer` breaks the instant
+   *  the displayed option text is a translation and `ex.answer` isn't. Falls
+   *  back to `isCorrect(text)` for legacy/malformed rows with no computed index. */
+  const isCorrectOption = (text: string, origIndex: number) =>
+    ex.exercise_type === "mcq" && ex.correct_option_index != null
+      ? origIndex === ex.correct_option_index
+      : isCorrect(text)
 
   // The SERVER's verdict for a restored attempt. The card must not re-grade an
   // answer the backend already recorded — if the two ever disagreed (whitespace,
@@ -187,6 +207,7 @@ export function ExerciseItem({
    *  an ordinary new attempt in the existing evidence stream — no cap, no special-casing. */
   const answerAgain = () => {
     setPicked(null)
+    setPickedIndex(null)
     setRevealed(false)
     setTyped("")
     setRecorded(false)
@@ -266,7 +287,9 @@ export function ExerciseItem({
    * in flow for "stacked" (unchanged), in the reserved panel for "split". Extracting it is
    * what stops the explanation from pushing the options (and the Next control) down the page.
    */
-  const mcqOutcome = picked ? (restoredOutcome ?? isCorrect(picked)) : null
+  const mcqOutcome = picked
+    ? (restoredOutcome ?? (pickedIndex != null ? isCorrectOption(picked, pickedIndex) : isCorrect(picked)))
+    : null
 
   const feedbackNode = (
     <>
@@ -402,9 +425,9 @@ export function ExerciseItem({
       {/* MCQ */}
       {ex.exercise_type === "mcq" && ex.options && ex.options.length > 0 && (
         <ul className="mt-4 space-y-2">
-          {shuffledOptions.map((o, idx) => {
+          {shuffledOptions.map(({ text: o, origIndex }, idx) => {
             const chosen = picked === o
-            const correct = isCorrect(o)
+            const correct = isCorrectOption(o, origIndex)
             const letter = String.fromCharCode(65 + idx)
             let cls = "border-[#3a4a40]/30 hover:border-primary/40 hover:bg-[#1d2a23]"
             let badge = "bg-[#233029] text-on-surface-variant group-hover:bg-primary/20 group-hover:text-primary"
@@ -416,7 +439,7 @@ export function ExerciseItem({
             return (
               <li key={idx}>
                 <button
-                  onClick={() => { if (!picked) { setPicked(o); recordOnce(correct, o); if (!correct) setRevealed(true) } }}
+                  onClick={() => { if (!picked) { setPicked(o); setPickedIndex(origIndex); recordOnce(correct, o); if (!correct) setRevealed(true) } }}
                   disabled={!!picked}
                   className={`group w-full text-left text-sm px-3 py-2.5 rounded-xl border transition-all duration-150 flex items-center gap-3 ${picked ? "cursor-default" : "active:scale-[0.99]"} ${cls}`}
                 >

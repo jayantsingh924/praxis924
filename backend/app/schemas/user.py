@@ -36,6 +36,10 @@ class UserBase(BaseModel):
     # True/False if learning_track is set (whether that Technology still exists,
     # is active, and isn't soft-deleted); None if no track has been chosen yet.
     learning_track_valid: Optional[bool] = None
+    # Presentation-only learner language preference — see User.preferred_language.
+    # Never influences Mentor OS/mastery/planner decisions, only which lesson/quiz
+    # text variant and which Lucy response language get served.
+    preferred_language: str = "en"
 
 class UserCreate(BaseModel):
     # Minimal sign-up; the rest of the profile is collected during onboarding.
@@ -75,6 +79,7 @@ class UserUpdate(BaseModel):
     weekly_commitment: Optional[Literal["2_3_hrs", "4_6_hrs", "7_10_hrs", "10_plus_hrs"]] = None
     onboarding_completed: Optional[bool] = None
     phone: Optional[str] = Field(default=None, max_length=20, pattern=r"^[0-9+\-\s()]{6,20}$")
+    preferred_language: Optional[Literal["en", "hi"]] = None
 
 class EmailVerifyConfirm(BaseModel):
     token: str

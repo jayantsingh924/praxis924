@@ -199,6 +199,56 @@ def test_report_lapsed_learner_gets_re_engage_not_encourage_start(db_session, cl
     assert body["recommendation"]["action"] == "re_engage"
 
 
+def test_report_early_learner_who_studied_yesterday_gets_no_re_engage(db_session, client):
+    """The prod repro (2026-08-28): an ACTIVE learner reading as "send a
+    come-back email".
+
+    Completion carries 40% of the engagement score against the whole published
+    curriculum, so an early learner is dominated by that one term: the real
+    account had 9/152 lessons = 6% completion contributing 2.4 of 40 points,
+    which pinned the score at 44 = grade "D" — even though the recency term
+    scored a full 20/20 because they had studied the night before. Grade "D" is
+    therefore NOT evidence of going quiet here, and recent learning must veto
+    the `re_engage` recommendation outright.
+
+    The score card is deliberately left alone (grade "D" still stands — the
+    weights are a verbatim relocation of the frontend's old `computeRating()`);
+    what must not survive is the actionable claim that contradicts the activity
+    timestamp shown beside it."""
+    admin = _make_user(db_session, role=UserRole.admin)
+    learner = _make_user(db_session, created_at=NOW - timedelta(days=90))
+
+    # 16 published lessons, 1 completed -> 6% completion, matching the real
+    # account's ratio. Without a large denominator the completion term is not
+    # small enough to reproduce grade "D" at all.
+    lessons = [_lesson(db_session) for _ in range(16)]
+    db_session.add(LessonProgress(
+        user_id=learner.id, lesson_id=lessons[0].id, completed=True,
+        completed_at=NOW - timedelta(hours=20),
+    ))
+    # 2/3 correct ~ the real account's 66% accuracy.
+    for correct in (True, True, False):
+        db_session.add(ExerciseAttempt(
+            user_id=learner.id, lesson_id=lessons[0].id, exercise_id=None,
+            is_correct=correct, answer="a", created_at=NOW - timedelta(hours=20),
+        ))
+    db_session.commit()
+
+    headers = _login_headers(client, admin.email)
+    resp = client.get(f"/api/v1/admin/users/{learner.id}/report", headers=headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+
+    assert body["learning_progress"]["status"] == "in_progress"
+    assert body["learning_progress"]["completion_pct"] == 6
+    # The score is untouched by this fix — asserted so a future re-tuning of the
+    # weights can't quietly make this test pass for the wrong reason (i.e. by
+    # lifting the learner out of "D" instead of by the veto).
+    assert body["engagement"]["grade"] == "D"
+    assert body["recommendation"]["action"] == "none"
+    assert body["recommendation"]["reason"] is None
+
+
 def test_report_requires_admin(db_session, client):
     learner = _make_user(db_session)
     headers = _login_headers(client, learner.email)

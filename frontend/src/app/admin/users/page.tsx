@@ -74,8 +74,17 @@ export default function AdminUsersPage() {
     }
   }, [q, roleFilter, statusFilter, onlineOnly, page])
 
-  // Debounce search / filter changes.
+  // Fetch immediately on mount; debounce only on subsequent filter changes —
+  // otherwise this page's first open always eats an extra 250ms it doesn't
+  // need, which is what made it feel slower to open than every other admin
+  // list page (none of which debounce their initial fetch).
+  const isFirstLoad = useRef(true)
   useEffect(() => {
+    if (isFirstLoad.current) {
+      isFirstLoad.current = false
+      load()
+      return
+    }
     const t = setTimeout(load, 250)
     return () => clearTimeout(t)
   }, [load])

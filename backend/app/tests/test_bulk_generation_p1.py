@@ -102,12 +102,14 @@ def test_one_lessons_provider_failure_does_not_affect_a_sibling_in_the_same_batc
     calls = {"n": 0}
     real_section_step = gw._gen_section_step
     def _fail_only_for_bad_lesson(label, instructions, title, topic, source, level,
-                                   previously_written, exclusions, pinned_version, section_evidence):
+                                   previously_written, exclusions, pinned_version, section_evidence,
+                                   existing_visuals=None):
         # Distinguish which lesson is generating by its title, set on the ContentItem above.
         if title == bad_lesson.title:
             raise LLMUnavailableError("simulated outage for the bad lesson only")
         return real_section_step(label, instructions, title, topic, source, level,
-                                  previously_written, exclusions, pinned_version, section_evidence)
+                                  previously_written, exclusions, pinned_version, section_evidence,
+                                  existing_visuals)
     monkeypatch.setattr(gw, "_gen_section_step", _fail_only_for_bad_lesson)
 
     # Bad lesson's workflow fails.

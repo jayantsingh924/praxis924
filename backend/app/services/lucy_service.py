@@ -4,7 +4,7 @@
 import logging
 import re
 from uuid import UUID
-from sqlalchemy import func
+from sqlalchemy import func, false as sa_false
 from sqlalchemy.orm import Session
 from app.models.chat import ChatMessage
 from app.models.content import Technology, Domain, Framework, ContentItem, ContentStatus, Exercise
@@ -224,19 +224,29 @@ def resolve_current_lesson_id(db: Session, user):
     LessonProgress row. Used only when a turn carries NO explicit scope, so an
     explicit `lesson_id` from the client always wins.
 
-    Scoped to the learner's current track (Journey Authority 2.0.2, owner ruling
-    2026-08-04): after a track switch, the most recent row overall can belong to the
-    OLD track, and Lucy opening "in your current lesson…" about a track the learner
-    just left is the same stale-position defect the dashboard had. Same scoping rule
-    as learner_state: an unresolvable track means no scoping, never a blank answer.
+    GOAL SCOPE beats track scope (STEP 13, 2026-09-04) — same rule
+    `mission_composer`/`journey_scheduler`/the Dashboard Continue card already apply, found
+    missing here by the same audit: `_track_lesson_ids(db, user.learning_track)` returns
+    `None` ("do not scope") whenever `learning_track` is empty, which is true for EVERY
+    role/JD goal by design (Pass 1) — so this fell through to "most recently touched lesson
+    across the learner's WHOLE history" for exactly the learners who most need scoping.
+    Reproduced: previous Python/FastAPI evidence + a new Backend-Engineer goal that needs
+    neither → Lucy inferred she was grounded in the old FastAPI lesson. When a goal owns the
+    journey, scope to ITS lesson set instead; the legacy track-scoping stays exactly as it
+    was for a learner with no goal (Journey Authority 2.0.2, owner ruling 2026-08-04).
 
     Never raises: failing to infer a scope must fall back to an ungrounded reply,
     not break the turn."""
+    from app.services import current_journey as _cj
     from app.services.learner_state import _track_lesson_ids
 
     try:
         q = db.query(LessonProgress).filter(LessonProgress.user_id == user.id)
-        lesson_ids = _track_lesson_ids(db, getattr(user, "learning_track", None))
+        journey = _cj.resolve(db, user)
+        if journey["kind"] == _cj.KIND_GOAL:
+            lesson_ids = {UUID(x) for x in (journey.get("lesson_ids") or []) if x}
+        else:
+            lesson_ids = _track_lesson_ids(db, getattr(user, "learning_track", None))
         if lesson_ids is not None:
             q = q.filter(LessonProgress.lesson_id.in_(lesson_ids))
         row = q.order_by(LessonProgress.updated_at.desc()).first()
@@ -413,21 +423,34 @@ def build_mentor_observation_context(db: Session, user) -> str:
     refresh here: chat latency must not pay the rules pass (the dashboard read paths
     refresh often enough), and a slightly stale observation is still a true one.
     Dismissed rows are excluded (D5 — refusal drops them from every chain, this one
-    included). Defensive: grounding is never worth a 500."""
+    included). Defensive: grounding is never worth a 500.
+
+    GOAL SCOPE (STEP 13, 2026-09-04): this read the table DIRECTLY, bypassing
+    `observation_engine.recommendations()`'s own goal-scoping wrapper
+    (`mission_composer._in_universe`, Pass 6) entirely — an off-goal observation ("you keep
+    missing Code Review") could enter Lucy's system prompt verbatim for a learner whose
+    active goal needs no such skill, independent of whatever Dashboard/Journey correctly
+    show. Same rule applied here, not re-derived: for a goal-first learner, only a row whose
+    `skill_id` is in the goal's own skill set is real grounding; an unattributed row
+    (`skill_id IS NULL`) cannot be verified as goal-relevant and is excluded rather than
+    defaulted to allowed (the exact leak class found in mission_composer's recommendations)."""
     try:
         from app.models.mentor_observation import MentorObservation
+        from app.services import current_journey as _cj
 
-        rows = (
-            db.query(MentorObservation)
-            .filter(
-                MentorObservation.user_id == user.id,
-                MentorObservation.dismissed_at.is_(None),
-                MentorObservation.resolved_at.is_(None),
-            )
-            .order_by(MentorObservation.generated_at.desc())
-            .limit(5)
-            .all()
+        q = db.query(MentorObservation).filter(
+            MentorObservation.user_id == user.id,
+            MentorObservation.dismissed_at.is_(None),
+            MentorObservation.resolved_at.is_(None),
         )
+        journey = _cj.resolve(db, user)
+        if journey["kind"] == _cj.KIND_GOAL:
+            goal_skill_ids = {UUID(x) for x in (journey.get("skill_ids") or []) if x}
+            # `in_(set())` is valid but reads oddly; be explicit that an empty goal
+            # skill set means nothing qualifies, not "no filter".
+            q = q.filter(MentorObservation.skill_id.in_(goal_skill_ids)) if goal_skill_ids \
+                else q.filter(sa_false())
+        rows = q.order_by(MentorObservation.generated_at.desc()).limit(5).all()
     except Exception:  # pragma: no cover - defensive; same stance as lesson inference
         logger.warning("mentor-observation grounding failed; answering without it")
         return ""
@@ -437,7 +460,41 @@ def build_mentor_observation_context(db: Session, user) -> str:
     return "\n".join(lines)[:_LUCY_MAX_CONTEXT_CHARS]
 
 
-def _build_system_prompt(session, style: str, grounding_instruction: str, mentor_instruction: str = None) -> str:
+# Presentation-only delivery instruction (CLAUDE.md language feature): Mentor OS
+# still decides WHAT Lucy should communicate (mentor_instruction, grounding,
+# style) — this only tells the model WHICH LANGUAGE to say it in. English is the
+# baseline and gets no extra instruction (byte-identical prompt, same reasoning
+# as the research evidence blocks being conditional on evidence being present).
+#
+# 🔒 LOCKED (owner correction, 2026-08-21): "Hindi mode" is Hinglish, NOT formal/
+# pure Hindi localization. The default register is natural Hinglish — English
+# sentence skeleton and vocabulary with Hindi mixed in for the explanation, not
+# Devanagari prose with English words dropped in. Devanagari is fine when it's
+# genuinely how a Hindi-speaking engineer would say it, never the DEFAULT mode.
+# This is the same rule content_localization.py's translation prompts follow —
+# keep the two in sync if either changes.
+_LUCY_HINDI_INSTRUCTION = (
+    "Respond in natural, conversational Hinglish — Hindi and English mixed the "
+    "way a Hindi-speaking developer actually talks, not formal or literary "
+    "Hindi and not a wall of Devanagari. Example register: 'Dependency "
+    "Injection ka simple matlab hai ki class apni dependencies khud create "
+    "nahi karti, balki unhe bahar se receive karti hai.' Keep ALL technical "
+    "terminology, framework/API names, and common product/UI words in "
+    "English exactly as an engineer would say them (e.g. FastAPI, Dependency "
+    "Injection, JWT, API, class, function, async/await, endpoint, HTTP, "
+    "GET/POST, Submit, Next, Continue, Review) — never translate these into "
+    "Hindi. Do not use overly formal, literary, or heavily Devanagari-only "
+    "Hindi."
+)
+
+
+def _language_instruction(user) -> str:
+    if getattr(user, "preferred_language", "en") == "hi":
+        return _LUCY_HINDI_INSTRUCTION
+    return ""
+
+
+def _build_system_prompt(session, style: str, grounding_instruction: str, mentor_instruction: str = None, language_instruction: str = "") -> str:
     parts = [
         get_role_system_prompt(session.role), get_style_prompt_fragment(style),
         LUCY_SAFETY_INSTRUCTION, LUCY_SCOPE_INSTRUCTION,
@@ -446,6 +503,8 @@ def _build_system_prompt(session, style: str, grounding_instruction: str, mentor
         parts.append(grounding_instruction)
     if mentor_instruction:
         parts.append(mentor_instruction)
+    if language_instruction:
+        parts.append(language_instruction)
     return "\n\n".join(parts)
 
 
@@ -559,7 +618,7 @@ def send_message(
     )
     mentor_context = build_mentor_observation_context(db, user)
     mentor_instruction = build_mentor_observation_instruction(mentor_context) if mentor_context else None
-    system_prompt = _build_system_prompt(session, style, grounding_instruction, mentor_instruction)
+    system_prompt = _build_system_prompt(session, style, grounding_instruction, mentor_instruction, _language_instruction(user))
 
     try:
         # Through the graph: one LLM call for the common no-tool answer, plus a
@@ -617,7 +676,7 @@ def build_stream_messages(
     )
     mentor_context = build_mentor_observation_context(db, user)
     mentor_instruction = build_mentor_observation_instruction(mentor_context) if mentor_context else None
-    system_prompt = _build_system_prompt(session, style, grounding_instruction, mentor_instruction)
+    system_prompt = _build_system_prompt(session, style, grounding_instruction, mentor_instruction, _language_instruction(user))
 
     tools = build_tools(db, user)
     messages = append_tool_instruction(

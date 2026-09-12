@@ -2,8 +2,9 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 import json
+from typing import Optional
 from uuid import UUID
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
@@ -20,6 +21,7 @@ from app.repositories.challenge_repository import challenge_repository
 from app.services.llm_service import llm_service
 from app.services.datasource_service import search_lessons as _search_lessons
 from app.services import challenge_service
+from app.services import content_localization
 from app.services.code_runner import code_runner
 from app.schemas.content import (
     TechnologyOut, FrameworkOut, ContentSummaryOut, ContentLearnerOut,
@@ -159,13 +161,24 @@ def get_framework(fw_id: UUID, db: Session = Depends(get_db), _=Depends(get_opti
 
 
 @router.get("/items/{content_id}", response_model=ContentLearnerOut)
-def get_item(content_id: UUID, db: Session = Depends(get_db), _=Depends(require_entitlement_optional)):
+def get_item(
+    content_id: UUID,
+    lang: Optional[str] = Query(default=None, description="en | hi — overrides the learner's stored preference"),
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(require_entitlement_optional),
+):
     # Lesson body — subscriber-only when SUBSCRIPTION_ENFORCED is on; the gate is a
     # no-op (guest-viewable, as today) when it's off.
     item = content_repository.get_content(db, content_id)
     if not item or item.status != ContentStatus.published:
         raise ResourceNotFoundError("Content not found")
-    return item
+    # Language is presentation-only (see CLAUDE.md language feature note) — it
+    # never affects which lesson/exercise rows are fetched, only which text
+    # variant is overlaid onto the response.
+    language = content_localization.resolve_language(
+        lang, user.preferred_language if user else None
+    )
+    return content_localization.localize_learner_content(db, item, language)
 
 
 def _published_item(db: Session, content_id: UUID):

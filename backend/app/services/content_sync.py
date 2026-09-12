@@ -264,6 +264,53 @@ def apply_pull(db, scope: str, selected, *, status: str = "draft", pool_dir: str
             "verification": verification, "ok": verification["verified"]}
 
 
+def scope_and_key_for_lesson(db, lesson_id) -> tuple[str, str] | None:
+    """Resolve (`tech-slug/domain-slug`, `path-slug/lesson-slug`) for ONE lesson — the publish-
+    time auto-sync hook (admin.py's `publish_content`/`publish_lesson_draft`) uses this so a
+    publish route never has to know the tech/domain/framework chain itself, and can scope its
+    push to exactly the lesson that was just published.
+
+    Returns None (never raises) for anything unresolvable — a missing/soft-deleted lesson,
+    framework, domain, or technology — so the caller treats "can't resolve" as "skip the sync"
+    rather than an error. A publish that already committed must never be undone by a sync-side
+    problem, and an unresolvable scope is exactly that class of problem.
+    """
+    from uuid import UUID as _UUID
+    try:
+        lid = _UUID(str(lesson_id))
+    except (ValueError, TypeError):
+        return None
+    lesson = (
+        db.query(ContentItem)
+        .filter(ContentItem.id == lid, ContentItem.deleted_at.is_(None))
+        .first()
+    )
+    if lesson is None or lesson.framework_id is None:
+        return None
+    fw = (
+        db.query(Framework)
+        .filter(Framework.id == lesson.framework_id, Framework.deleted_at.is_(None))
+        .first()
+    )
+    if fw is None:
+        return None
+    dom = (
+        db.query(Domain)
+        .filter(Domain.id == fw.domain_id, Domain.deleted_at.is_(None))
+        .first()
+    )
+    if dom is None:
+        return None
+    tech = (
+        db.query(Technology)
+        .filter(Technology.id == dom.technology_id, Technology.deleted_at.is_(None))
+        .first()
+    )
+    if tech is None:
+        return None
+    return f"{tech.slug}/{dom.slug}", f"{fw.slug}/{lesson.slug}"
+
+
 def apply_push(db, scope: str, selected, *, pool_dir: str | None = None) -> dict:
     """Sync DB → Pool (local canonical files) for the SELECTED lessons only, then verify. AUTHORING
     ONLY — the endpoint gates on CONTENT_AUTHORING_ENV (Contract §9). Writes files; never runs git."""

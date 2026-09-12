@@ -91,12 +91,19 @@ class PlanProjection:
     days: List[ScheduleDay] = field(default_factory=list)
 
 
-def _roadmap_sequence(user: User) -> List[dict]:
+def _roadmap_sequence(user: User, goal_first: bool) -> List[dict]:
     """The learner's roadmap tasks in curriculum order, unfinished ones only.
 
     This is the SEQUENCE — the projection never reorders it (JS-6). Weeks are ordinal and
-    already ordered; tasks within a week keep their authored order."""
-    if not user.roadmap_data:
+    already ordered; tasks within a week keep their authored order.
+
+    GOAL SCOPE (2026-08-27): `roadmap_data` is the LEGACY track roadmap and knows nothing
+    about an active goal — same defect class as the Dashboard/Mission leaks found the same
+    day. Suppressed entirely when a goal owns the journey, matching the precedent `/journey`'s
+    Fold 2 already set (`buildExplorer(goalFirst ? [] : weeks, ...)`): the goal's own path
+    already has an order via `goal_path_service`, and the legacy roadmap has nothing
+    goal-aware to add."""
+    if goal_first or not user.roadmap_data:
         return []
     try:
         raw = json.loads(user.roadmap_data)
@@ -129,6 +136,17 @@ def build(db: Session, user: User, now: Optional[datetime] = None) -> PlanProjec
     today = now.astimezone(timezone.utc).date()
     horizon_end = today + timedelta(days=HORIZON_DAYS - 1)
 
+    # GOAL SCOPE beats track scope (2026-08-27) — same rule `mission_composer` and
+    # `current_journey.is_on_journey` already apply, extended to this fourth surface. Found
+    # in the browser: a learner who redid onboarding from Skill Enhancement/Python into a new
+    # goal still saw "Next up: Request Bodies with Pydantic" (an old FastAPI review) on their
+    # goal's own `/journey` page — this module had never been swept for the leak class the
+    # Dashboard and Mission Composer were fixed for the same day.
+    from app.services import current_journey as _cj
+    journey = _cj.resolve(db, user, now)
+    goal_first = journey["kind"] == _cj.KIND_GOAL
+    goal_lesson_ids = {UUID(x) for x in (journey.get("lesson_ids") or []) if x} if goal_first else None
+
     capacity = lcs.observe(db, user.id, now)
 
     # Rhythm: observed behaviour once confident (JS-2), else the stated preference.
@@ -152,14 +170,17 @@ def build(db: Session, user: User, now: Optional[datetime] = None) -> PlanProjec
 
     # ── Priority 1: due reviews — real, genuinely dated facts ────────────────────────
     reviews_by_date: Dict[date, List[ScheduleItem]] = {}
-    rows = (
+    review_q = (
         db.query(ReviewSchedule.next_review_date, ContentItem.id, ContentItem.title)
         .join(ContentItem, ContentItem.id == ReviewSchedule.lesson_id)
         .filter(ReviewSchedule.user_id == user.id,
                 ReviewSchedule.next_review_date <= horizon_end)
-        .order_by(ReviewSchedule.next_review_date)
-        .all()
     )
+    if goal_first:
+        # Empty goal_lesson_ids (goal has no lessons yet) must still exclude everything,
+        # never fall through to "no scope" — `.in_(())` does that correctly.
+        review_q = review_q.filter(ContentItem.id.in_(goal_lesson_ids))
+    rows = review_q.order_by(ReviewSchedule.next_review_date).all()
     for due, lesson_id, title in rows:
         # Overdue reviews surface TODAY, never on their original past date (JS-1): the
         # learner is not late, the review is simply what today is for.
@@ -170,7 +191,7 @@ def build(db: Session, user: User, now: Optional[datetime] = None) -> PlanProjec
         ))
 
     # ── Priority 2-5: the curriculum sequence, position-anchored ─────────────────────
-    sequence = _roadmap_sequence(user)
+    sequence = _roadmap_sequence(user, goal_first)
     completed_ids = {
         str(lid) for (lid,) in db.query(LessonProgress.lesson_id)
         .filter(LessonProgress.user_id == user.id, LessonProgress.completed.is_(True))

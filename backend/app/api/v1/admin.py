@@ -2,6 +2,8 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
 from typing import Optional
+import json
+import re
 from uuid import UUID
 from fastapi import APIRouter, Depends, UploadFile, File, Form, BackgroundTasks, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -20,6 +22,7 @@ from app.models.content import (
     # Joined by the flat /content list to label each lesson with its path.
     Framework, Domain, Technology,)
 from app.repositories.content_repository import content_repository
+from app.services.term_matching import any_term_matches
 from app.repositories.challenge_repository import challenge_repository
 from app.repositories.review_repository import review_repository
 from app.services.lesson_review import compute_review, ReviewUnavailableError
@@ -75,7 +78,12 @@ from app.schemas.content import (
     LessonPlanResponse,
     ApplyLessonPlanRequest,
     ApplyLessonPlanResponse,
-    AdminDashboardSummary,)
+    AdminDashboardSummary,
+    TranslationReviewOut, TranslationGenerateResult, TranslationPublishResult,
+    TranslationSectionUpdate, TranslationExerciseUpdate,
+)
+from app.services import translation_service
+from app.services.content_localization import SUPPORTED_LANGUAGES
 from app.repositories.engagement_repository import engagement_repository
 from app.repositories.discussion_repository import discussion_repository
 from app.schemas.engagement import IssueReportOut, IssueReportStatusUpdate
@@ -181,6 +189,56 @@ def _record_sync_history(db, admin, result, selected, started):
         db.rollback()  # the sync itself already succeeded; keep the session usable
 
 
+def _auto_sync_published_lesson(db, lesson_id, admin) -> None:
+    """Best-effort scoped DB -> Pool push for EXACTLY the lesson that was just published.
+
+    Called from `publish_content` and `publish_lesson_draft` ONLY, after their own commit —
+    so by construction a publish is already durably saved before this even runs. Never raises:
+    a publish must not be undone by a pool-sync problem. If anything here fails or does not
+    converge, the lesson simply falls through to show up as `db_ahead`/`diverged` on the
+    existing Sync Status page next time anyone loads it — the same on-demand diff every other
+    pending-sync lesson already relies on, so a failure needs no new "pending" state to track
+    and stays retryable via the existing manual Review & Sync.
+
+    Production-safe by construction: skips entirely when this is not an authoring environment,
+    exactly like the manual `/sync/push` route's own gate — this hook must never attempt a
+    local file write an environment isn't meant to make.
+    """
+    from app.core.config import settings
+    if not settings.CONTENT_AUTHORING_ENV:
+        return
+    import logging
+    from app.services.content_sync import apply_push, scope_and_key_for_lesson, utcnow
+    try:
+        resolved = scope_and_key_for_lesson(db, lesson_id)
+        if resolved is None:
+            logging.getLogger(__name__).warning(
+                "auto-sync after publish: could not resolve scope for lesson %s (skipped, "
+                "left pending for manual Review & Sync)", lesson_id,
+            )
+            return
+        scope, key = resolved
+        started = utcnow()
+        result = apply_push(db, scope, [key])
+    except Exception:  # noqa: BLE001 - a publish must never be undone by a sync problem
+        logging.getLogger(__name__).exception(
+            "auto-sync after publish failed for lesson %s (lesson stays published; left "
+            "pending for manual Review & Sync)", lesson_id,
+        )
+        # Deliberately NO db.rollback() here: `scope_and_key_for_lesson` and `apply_push`
+        # (its `_merge_into_pool`/`verify_scope` internals) never call db.add()/db.commit() —
+        # they only READ the database and write POOL FILES. There is never a pending write
+        # of THIS helper's own to undo, so rolling back would only risk expiring/discarding
+        # objects the CALLING route still needs for its own response, for no actual benefit.
+        return
+    _record_sync_history(db, admin, result, [key], started)
+    if not result["ok"]:
+        logging.getLogger(__name__).warning(
+            "auto-sync after publish did not verify for lesson %s (lesson stays published; "
+            "left pending for manual Review & Sync): %s", lesson_id, result,
+        )
+
+
 @router.post("/sync/pull")
 def sync_pull(payload: dict, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     """Sync Pool → DB for the SELECTED lessons, with mandatory inline Verify (Contract §8).
@@ -218,6 +276,197 @@ def sync_push(payload: dict, db: Session = Depends(get_db), admin: User = Depend
     if not result["ok"]:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=result)
     return result
+
+
+# ============================== Content Gaps ==============================
+@router.get("/content-gaps")
+def admin_content_gaps(
+    limit: int = 100, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """Skills learners' ACTIVE goals require that Praxis cannot teach yet, highest demand
+    first.
+
+    This is the supply/demand bridge, not a notification list: the content roadmap becomes a
+    measurement of what learners actually need. Demand counts DISTINCT LEARNER GOALS — never
+    events, never page loads — and an archived or replaced goal drops out on its own because
+    the count is derived, not stored. A skill leaves this queue by getting published, tagged
+    content; nothing here has to be marked resolved.
+    """
+    from app.services import content_demand_service
+
+    items = content_demand_service.demand_queue(db, limit=limit)
+    # TWO queues, two different admin actions. `items` = the skill exists, write content for
+    # it. `unmapped` = Praxis has no canonical skill for what learners are asking for, so the
+    # first action is to DEFINE the skill — until then no content gap can even be recorded.
+    unmapped = content_demand_service.unmapped_queue(db, limit=limit)
+    return {"items": items, "total": len(items), "unmapped": unmapped}
+
+
+@router.post("/skills", status_code=status.HTTP_201_CREATED)
+def admin_create_canonical_skill(
+    payload: dict, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """Define a CANONICAL skill (framework-independent; `framework_id IS NULL`).
+
+    Canonical skills were previously creatable only by hand-authored seed scripts, which meant
+    a requirement learners kept asking for could not enter the content pipeline at all without
+    a code change. Idempotent on slug — re-running with the same slug updates the name rather
+    than creating a rival node, because two nodes for one competency silently split mastery.
+    """
+    from app.repositories.skill_repository import skill_repository
+
+    slug = str(payload.get("slug") or "").strip().lower()
+    name = str(payload.get("name") or "").strip()
+    if not slug or not name:
+        raise ValidationError("slug and name are required")
+    node = skill_repository.upsert_canonical_skill(
+        db, slug=slug, name=name, description=str(payload.get("description") or name))
+    db.commit()
+    return {"id": str(node.id), "slug": node.slug, "name": node.name}
+
+
+@router.post("/content/{lesson_id}/skills/{skill_id}", status_code=status.HTTP_201_CREATED)
+def admin_tag_lesson_skill(
+    lesson_id: UUID, skill_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """Tag a published lesson as evidence for a skill — the act that turns supply into
+    coverage. The moment this exists, every learner journey requiring that skill picks the
+    lesson up on its next recomputation; nothing is generated per learner."""
+    from app.repositories.skill_repository import skill_repository
+
+    lesson = db.query(ContentItem).filter(ContentItem.id == lesson_id).first()
+    if lesson is None:
+        raise ResourceNotFoundError("Lesson not found")
+    skill_repository.tag_lesson_skill(db, content_item_id=lesson_id, skill_id=skill_id)
+    db.commit()
+    return {"lesson_id": str(lesson_id), "skill_id": str(skill_id)}
+
+
+@router.get("/skills/{skill_id}/content")
+def admin_skill_content(
+    skill_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """REUSE FIRST. What Praxis already has for this competency, before anything is generated.
+
+    Three buckets, because they need three different admin decisions:
+      * `published`  — already serving journeys. If this is non-empty the gap is closed and
+                       generating more is duplication, not supply.
+      * `drafts`     — tagged to the skill but not live yet. The work exists; it needs review
+                       and publishing, not a second attempt at the same lesson.
+      * `candidates` — UNTAGGED published lessons whose title or topic matches the skill's
+                       words. These are the cheapest supply there is: tagging one costs
+                       nothing and instantly closes the gap for every learner waiting on it.
+
+    Generating new content is the LAST option, and this endpoint exists so an admin sees the
+    first three before reaching for it — "reuse first, generate only when a genuine content
+    gap exists" is only real if reuse is the thing you are shown first.
+    """
+    from app.models.skill import ContentItemSkill, SkillNode
+
+    skill = db.query(SkillNode).filter(SkillNode.id == skill_id).first()
+    if skill is None:
+        raise ResourceNotFoundError("Skill not found")
+
+    tagged = (
+        db.query(ContentItem)
+        .join(ContentItemSkill, ContentItemSkill.content_item_id == ContentItem.id)
+        .filter(ContentItemSkill.skill_id == skill_id, ContentItem.deleted_at.is_(None))
+        .all()
+    )
+    tagged_ids = {l.id for l in tagged}
+
+    def _row(lesson):
+        return {"id": str(lesson.id), "title": lesson.title,
+                "status": getattr(lesson.status, "value", str(lesson.status)),
+                "framework_id": str(lesson.framework_id)}
+
+    # Word overlap, deliberately simple and deterministic: this is a shortlist for a human to
+    # judge, not a ranking anyone acts on automatically. An LLM here would spend quota to
+    # produce a guess an admin still has to check.
+    words = {w for w in re.split(r"[^a-z0-9]+", f"{skill.name} {skill.slug}".lower()) if len(w) > 2}
+    candidates = []
+    if words:
+        for lesson in (
+            db.query(ContentItem)
+            .filter(ContentItem.status == ContentStatus.published, ContentItem.deleted_at.is_(None))
+            .all()
+        ):
+            if lesson.id in tagged_ids:
+                continue
+            # WHOLE WORDS, not substrings. A naive `w in text` offered "SQLAlchemy Models" and
+            # "Storage and persistence" as candidates for RAG Evaluation, because "rag" sits
+            # inside "sto-rag-e" — and an admin trusting the shortlist tagged one, which then
+            # became the lesson EVERY learner needing that skill was sent to. A bad suggestion
+            # here is not cosmetic: tagging is what puts content on real journeys.
+            # Same shared matcher the JD extractor uses — this is where the substring bug
+            # was first found ("rag" inside "storage"), and sharing it is what stops a third
+            # subsystem inventing its own unsafe version.
+            if any_term_matches(words, f"{lesson.title} {lesson.topic or ''}"):
+                candidates.append(_row(lesson))
+
+    return {
+        "skill": {"id": str(skill.id), "slug": skill.slug, "name": skill.name},
+        "published": [_row(l) for l in tagged if l.status == ContentStatus.published],
+        "drafts": [_row(l) for l in tagged if l.status != ContentStatus.published],
+        "candidates": candidates[:20],
+        # The admin-facing verdict, so the UI does not re-derive the same judgement:
+        # "generate" is only recommended when nothing reusable exists.
+        "recommended_action": (
+            "already_covered" if any(l.status == ContentStatus.published for l in tagged)
+            else "publish_draft" if tagged
+            else "tag_existing" if candidates
+            else "generate"
+        ),
+    }
+
+
+@router.post("/skills/{skill_id}/draft-lesson", status_code=status.HTTP_201_CREATED)
+def admin_draft_lesson_for_skill(
+    skill_id: UUID, payload: dict, db: Session = Depends(get_db), admin: User = Depends(require_admin),
+):
+    """Create a DRAFT lesson for a canonical skill and tag it — the entry point to the normal
+    content pipeline, not a parallel one.
+
+    What this deliberately does NOT do: generate. The lesson lands as a draft in the existing
+    library, and the existing `POST /admin/content/{id}/generate` fills it, the existing review
+    gates judge it, and publishing is still an explicit act. Reusing that pipeline is what
+    keeps draft-first, research grounding, review scores and the content pool all applying to
+    skill-driven content exactly as they do to hand-authored content.
+
+    The lesson is CANONICAL, never learner-specific: it is created for the competency, so
+    every learner whose goal requires that skill picks it up once it is published. No caller
+    passes a learner here, and none should.
+    """
+    from app.models.skill import SkillNode
+
+    skill = db.query(SkillNode).filter(SkillNode.id == skill_id).first()
+    if skill is None:
+        raise ResourceNotFoundError("Skill not found")
+    fw_id = payload.get("framework_id")
+    if not fw_id:
+        raise ValidationError("framework_id is required — canonical content still lives in a learning path")
+    fw = content_repository.get_framework(db, UUID(str(fw_id)))
+    if not fw:
+        raise ResourceNotFoundError("Framework not found")
+
+    from app.repositories.skill_repository import skill_repository
+
+    title = str(payload.get("title") or skill.name).strip()
+    lesson = _create_content(
+        db, framework_id=fw.id, admin=admin,
+        title=title, slug=None, topic=skill.name, level=None,
+        summary=payload.get("summary") or f"Canonical Praxis content for the {skill.name} competency.",
+        order_index=payload.get("order_index") or 0,
+        # A skill-driven lesson starts EMPTY on purpose: generation is a separate, explicit
+        # step through the normal pipeline, so there is no seed content to pass here. The
+        # skill name is the topic, which is what grounds the later generate call.
+        source=payload.get("source") or {"title": title, "topic": skill.name},
+        use_research=payload.get("use_research"),
+    )
+    skill_repository.tag_lesson_skill(db, content_item_id=lesson.id, skill_id=skill.id)
+    db.commit()
+    return {"lesson_id": str(lesson.id), "title": lesson.title, "skill_id": str(skill.id),
+            "status": getattr(lesson.status, "value", str(lesson.status))}
 
 
 # ============================== Admin Dashboard ===========================
@@ -1895,14 +2144,20 @@ def trigger_review_run(
 
 
 @router.post("/content/{content_id}/publish", response_model=ContentOut)
-def publish_content(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
-    """Publish a generated lesson so learners can access it."""
+def publish_content(content_id: UUID, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """Publish a generated lesson so learners can access it.
+
+    After the publish commits, best-effort scoped DB -> Pool sync for exactly this lesson
+    (`_auto_sync_published_lesson`) — see its docstring for why a sync failure never affects
+    this response."""
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
     if item.generation_status != GenerationStatus.generated and not item.optimized_content:
         raise ValidationError("Generate the lesson before publishing")
-    return content_repository.update_content(db, item, {"status": ContentStatus.published})
+    published = content_repository.update_content(db, item, {"status": ContentStatus.published})
+    _auto_sync_published_lesson(db, content_id, admin)
+    return published
 
 
 # ---------------------------- Lesson revisions ----------------------------
@@ -1963,7 +2218,11 @@ def publish_lesson_draft(
     content_id: UUID, revision_id: UUID, db: Session = Depends(get_db), admin: User = Depends(require_admin),
 ):
     """Put an AI draft live — the author's deliberate act, the only way generated
-    content reaches learners on a published lesson. Snapshots what is live first."""
+    content reaches learners on a published lesson. Snapshots what is live first.
+
+    After the draft is published, best-effort scoped DB -> Pool sync for exactly this lesson
+    (`_auto_sync_published_lesson`) — see its docstring for why a sync failure never affects
+    this response."""
     from app.services.lesson_revisions import publish_draft
     item = content_repository.get_content(db, content_id)
     if not item:
@@ -1972,6 +2231,7 @@ def publish_lesson_draft(
         publish_draft(db, content_id, revision_id, actor_id=admin.id)
     except ValueError as e:
         raise ResourceNotFoundError(str(e))
+    _auto_sync_published_lesson(db, content_id, admin)
     return content_repository.get_content(db, content_id)
 
 
@@ -2273,6 +2533,133 @@ def reorder_exercises(
     if not item:
         raise ResourceNotFoundError("Content item not found")
     return content_repository.reorder_exercises(db, content_id, payload.order)
+
+
+# ── Learner-language (Hindi) translation workflow (Phase 3) ──────────────────
+# Generate -> Draft -> admin review/edit -> Publish. AI-generated text is NEVER
+# auto-published (owner ruling) — generate() always leaves rows in status=
+# "draft"; only the explicit /publish call below makes them live, and only for
+# rows whose source_version matches the lesson's CURRENT version. See
+# app/services/translation_service.py for the full contract.
+
+def _require_translatable_language(language: str) -> str:
+    if language not in SUPPORTED_LANGUAGES or language == "en":
+        raise ValidationError(f"Unsupported translation language: {language!r}")
+    return language
+
+
+@router.post(
+    "/content/{content_id}/translations/{language}/generate",
+    response_model=TranslationGenerateResult,
+)
+def generate_translation(
+    content_id: UUID,
+    language: str,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """AI-generate a DRAFT translation for every section + exercise of this lesson.
+    Never publishes — review/edit via GET .../translations/{language}, then publish
+    explicitly. Regenerating a language that's already published takes it OFFLINE
+    (falls back to English for learners) until re-published. 503 if no provider is
+    configured/available and nothing could be translated."""
+    _require_translatable_language(language)
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    try:
+        result = translation_service.generate_translation_draft(db, item, language)
+    except LLMUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return TranslationGenerateResult(**result)
+
+
+@router.get(
+    "/content/{content_id}/translations/{language}",
+    response_model=TranslationReviewOut,
+)
+def get_translation_review(
+    content_id: UUID,
+    language: str,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Every section/exercise of this lesson alongside its current translation
+    (draft/published/none) for this language, each flagged `stale` if translated
+    against an older lesson version than the current one."""
+    _require_translatable_language(language)
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    result = translation_service.get_translation_review(db, item, language)
+    return TranslationReviewOut(**result)
+
+
+@router.patch(
+    "/content/translations/sections/{section_id}",
+    response_model=None,
+)
+def update_translation_section(
+    section_id: UUID,
+    payload: TranslationSectionUpdate,
+    language: str = Query(...),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Admin edits a draft translation's text before publishing. Always reverts
+    the row to status="draft" — editing a currently-published translation must be
+    re-published explicitly, never silently re-live from the edit itself."""
+    _require_translatable_language(language)
+    row = translation_service.update_section_translation(db, section_id, language, payload.content)
+    return {"section_id": str(section_id), "language": language, "content": row.content, "status": row.status}
+
+
+@router.patch(
+    "/content/translations/exercises/{exercise_id}",
+    response_model=None,
+)
+def update_translation_exercise(
+    exercise_id: UUID,
+    payload: TranslationExerciseUpdate,
+    language: str = Query(...),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Admin edits a draft exercise translation before publishing. `options`, if
+    given, must keep the exact count of the English row (grading is by position —
+    see correct_option_index — so the count/order IS the exercise's identity)."""
+    _require_translatable_language(language)
+    row = translation_service.update_exercise_translation(
+        db, exercise_id, language,
+        question=payload.question, options=payload.options, solution=payload.solution,
+    )
+    return {
+        "exercise_id": str(exercise_id), "language": language, "question": row.question,
+        "options": json.loads(row.options) if row.options else None, "solution": row.solution,
+        "status": row.status,
+    }
+
+
+@router.post(
+    "/content/{content_id}/translations/{language}/publish",
+    response_model=TranslationPublishResult,
+)
+def publish_translation(
+    content_id: UUID,
+    language: str,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Publish every DRAFT translation row for this lesson/language that matches
+    the lesson's CURRENT version. A draft translated against an older version is
+    reported in `blocked_sections`/`blocked_exercises` and left as-is — regenerate
+    it first. This is the ONLY call that makes AI-generated text learner-visible."""
+    _require_translatable_language(language)
+    item = content_repository.get_content(db, content_id)
+    if not item:
+        raise ResourceNotFoundError("Content item not found")
+    result = translation_service.publish_translation(db, item, language)
+    return TranslationPublishResult(**result)
 
 
 # ── Content issue reports (learner-flagged content problems) ─────────────────

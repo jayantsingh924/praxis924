@@ -41,6 +41,10 @@ from app.schemas.learner_report import (
 _RECENT_LIMIT = 5
 _TOP_LESSONS_LIMIT = 5
 
+# A learner who studied within this many days is NOT "gone quiet", whatever the
+# engagement score says — see `_recommendation`.
+_RECENT_LEARNING_DAYS = 3
+
 _LEARNING_EVENT_TYPES = {"lesson_completed", "exercise_attempt"}
 _ACCOUNT_EVENT_TYPES = {"login", "logout"}
 
@@ -159,7 +163,11 @@ def _learning_status(lessons_completed: int, exercises_attempted: int) -> str:
     return "not_started" if lessons_completed == 0 and exercises_attempted == 0 else "in_progress"
 
 
-def _recommendation(learning_status: str, engagement: EngagementResult) -> Recommendation:
+def _recommendation(
+    learning_status: str,
+    engagement: EngagementResult,
+    days_since_learning: Optional[int] = None,
+) -> Recommendation:
     """`not_started` takes priority over the engagement grade, deliberately.
     A learner who joined more than 3 days ago, logged in once, and never
     opened a lesson CAN score low enough on the engagement formula to land on
@@ -167,12 +175,35 @@ def _recommendation(learning_status: str, engagement: EngagementResult) -> Recom
     completion is 0) — that would read as "At Risk", implying they were
     engaging and then dropped off, which is a different, worse-sounding claim
     than the true one: they simply never started. `not_started` is the
-    factual, unambiguous case and always wins."""
+    factual, unambiguous case and always wins.
+
+    `days_since_learning` guards the SAME class of false claim at the other
+    end. Grade "D" is not evidence of going quiet: completion carries 40% of
+    the score against the whole published curriculum, so an early learner is
+    dominated by that term no matter what else they do. Measured on a real
+    prod account (2026-08-28): 9/152 lessons = 6% completion contributed 2.4
+    of 40 points and pinned the score at 44, i.e. grade "D" — while the
+    recency term scored a FULL 20/20 because they had studied the previous
+    night. "Send a come-back email" to someone who studied yesterday is
+    simply false, so recent learning vetoes `re_engage` outright rather than
+    being weighed against the score. Ceiling for reference: at 6% completion
+    even a perfect learner (100% accuracy, active today, 12-day streak) tops
+    out at 62 — grade "C" — so "D" and "C" are the normal early-learner
+    grades here, not a signal that anyone lapsed.
+
+    NB the veto is deliberately scoped to the RECOMMENDATION (the actionable
+    claim), not to `engagement.grade`/`verdict` — those still relocate the
+    frontend's old `computeRating()` verbatim, and re-tuning the weights is a
+    separate, conscious decision. So an early learner can still read as
+    "At Risk" on the score card; they just no longer get an email nudge that
+    contradicts the activity timestamp shown next to it."""
     if learning_status == "not_started":
         return Recommendation(
             action="encourage_start",
             reason="No learning activity has been recorded yet. Encourage the learner to start their first lesson.",
         )
+    if days_since_learning is not None and days_since_learning <= _RECENT_LEARNING_DAYS:
+        return Recommendation(action="none", reason=None)
     if engagement.grade == "D":
         return Recommendation(
             action="re_engage",
@@ -235,6 +266,13 @@ def build_learner_report(
     is_online = any(s["is_online"] for s in activity_data["sessions"])
     login_count = totals["session_count"]
     learning_status = _learning_status(summary["lessons_completed"], summary["exercises_attempted"])
+    # Learning activity ONLY — never blended with login activity. A login is not
+    # studying, and this figure gates the "has gone quiet" claim (see the module
+    # header for the contradiction that blending the two once produced).
+    _last_learning = _as_aware_utc(last_learning_activity)
+    days_since_learning = (
+        (datetime.now(timezone.utc) - _last_learning).days if _last_learning else None
+    )
 
     return LearnerReport(
         learner=LearnerInfo(
@@ -267,6 +305,6 @@ def build_learner_report(
         ),
         recent_activity=RecentActivity(learning=learning_events, account=account_events),
         top_lessons=top_lessons,
-        recommendation=_recommendation(learning_status, engagement),
+        recommendation=_recommendation(learning_status, engagement, days_since_learning),
         current_lesson=current_lesson,
     )

@@ -159,11 +159,11 @@ def test_max_source_chars_caps_a_large_raw_content_seed(workflow_db, monkeypatch
     seen_sources = []
     real_gen_section_step = gw._gen_section_step
     def _spy(label, instructions, title, topic, source, level, previously_written,
-             exclusions, pinned_version, section_evidence):
+             exclusions, pinned_version, section_evidence, existing_visuals=None):
         seen_sources.append(source)
         return real_gen_section_step(label, instructions, title, topic, source, level,
                                      previously_written, exclusions, pinned_version,
-                                     section_evidence)
+                                     section_evidence, existing_visuals)
     monkeypatch.setattr(gw, "_gen_section_step", _spy)
 
     _call_workflow(lesson, run, run_review=False)

@@ -40,7 +40,8 @@ from app.models.content import (
     DataSource, ContentChunk,
     GenerationRun, LessonReviewRun, TaxonomyEntry,
     CurriculumPlanRun, SyncRun,
-    ResearchRun,  # noqa: F401 - create_all needs these
+    ResearchRun,
+    LessonSectionTranslation, ExerciseTranslation,  # noqa: F401 - create_all needs these
 )
 from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule  # noqa: F401 - create_all needs these
 from app.models.contributions import LessonContribution  # noqa: F401 - create_all needs this
@@ -67,6 +68,7 @@ from app.models.learner_event import LearnerEvent  # noqa: F401 - Mentor OS Phas
 from app.models.analytics_event import AnalyticsEvent  # noqa: F401 - canonical analytics log (canonical-analytics-events); separate from LearnerEvent above, create_all needs this
 from app.models.learner_readiness import LearnerReadiness  # noqa: F401 - D-4 readiness cache (Lucy Everywhere S3); create_all needs this
 from app.models.goal import GoalTarget  # noqa: F401 - Goal-to-Path P0; create_all needs this
+from app.models.content_demand import ContentDemandEvent  # noqa: F401 - content supply/demand bridge
 from app.core.seed import seed_admin
 
 # Construct the DBOS singleton and register the durable generation workflow + its

@@ -95,6 +95,10 @@ export interface LearnerLesson extends ContentSummary {
   exercises: Exercise[]
   citations: Citation[]
   glossary: GlossaryEntry[]
+  /** Learner-language feature. `true` = a translation was served but was made
+   *  against an older version of the English source (stale); `false` = served
+   *  and current; `null`/`undefined` = served in English (no translation involved). */
+  translation_stale?: boolean | null
 }
 
 export interface TutorMessage {

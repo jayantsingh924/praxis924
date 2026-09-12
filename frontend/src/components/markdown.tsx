@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { Check, Copy, Sparkles, ChevronUp, Info, TriangleAlert, Lightbulb, Zap } from "lucide-react"
+import { Check, Copy, Sparkles, ChevronUp, ChevronDown, Info, TriangleAlert, Lightbulb, Zap, Code2 } from "lucide-react"
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter"
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism"
 import { streamPost } from "../services/stream"
@@ -92,10 +92,27 @@ const LANG_ALIASES: Record<string, string> = {
   sh: "bash", shell: "bash", zsh: "bash", yml: "yaml", "": "text", code: "text",
 }
 
+// A short inline example (a one-liner, a 3-4 line snippet) reads fine inline — collapsing
+// it would cost a click to see something that was never intimidating. A big worked
+// example is the thing that reads as a wall of code before the learner has even decided
+// to engage with it. This is the line where a block crosses from "illustration" to
+// "the thing you'd want to size up before diving in".
+const LARGE_CODE_LINE_THRESHOLD = 8
+
 /** Fenced code block with a language header, copy button, syntax highlighting + line numbers.
  * `explainable` gates the AI "Explain code" footer (needs an authed backend) — off on
- * public pages like the blog, where an anonymous visitor can't call the endpoint. */
-function CodeBlock({ className, children, explainable = true }: { className?: string; children: React.ReactNode; explainable?: boolean }) {
+ * public pages like the blog, where an anonymous visitor can't call the endpoint.
+ *
+ * `collapsible` (default false — every EXISTING caller keeps today's always-open
+ * behavior unchanged) opts a surface into collapsing blocks longer than
+ * `LARGE_CODE_LINE_THRESHOLD` behind a compact "Example Code · Show code" row.
+ * Deliberately NOT the default: Lucy chat re-fetches the persisted message after
+ * every turn (`chat/page.tsx`'s `loadSession`, which swaps the temp id for the real
+ * one), which remounts this component — a block that streamed in open would flip
+ * to freshly-collapsed the instant the turn finished, reading as a glitch rather
+ * than a deliberate state. Enable this ONLY on static, fully-loaded content (the
+ * lesson viewer's own sections), never on anything that re-renders mid-stream. */
+function CodeBlock({ className, children, explainable = true, collapsible = false }: { className?: string; children: React.ReactNode; explainable?: boolean; collapsible?: boolean }) {
   const [copied, setCopied] = useState(false)
   const [explaining, setExplaining] = useState(false)
   const [explanation, setExplanation] = useState("")
@@ -106,6 +123,8 @@ function CodeBlock({ className, children, explainable = true }: { className?: st
   const label = raw && raw !== "code" ? raw : "code"
   const text = String(children).replace(/\n$/, "")
   const lineCount = text.split("\n").length
+  const isLarge = collapsible && lineCount > LARGE_CODE_LINE_THRESHOLD
+  const [codeOpen, setCodeOpen] = useState(!isLarge)
 
   const copy = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -133,6 +152,26 @@ function CodeBlock({ className, children, explainable = true }: { className?: st
     } finally {
       setExplaining(false)
     }
+  }
+
+  if (!codeOpen) {
+    return (
+      <button
+        onClick={() => setCodeOpen(true)}
+        className="group my-4 flex w-full items-center gap-3 rounded-xl border border-[#3a4a40]/40 bg-[#0d1512] px-4 py-3 text-left transition-colors hover:border-primary/30"
+      >
+        <span className="grid w-8 h-8 shrink-0 place-items-center rounded-lg bg-primary/10">
+          <Code2 className="w-4 h-4 text-primary" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-on-surface">Example Code</span>
+          <span className="block text-xs text-on-surface-variant">{lineCount} lines · {label}</span>
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+          <ChevronDown className="w-3.5 h-3.5" /> Show code
+        </span>
+      </button>
+    )
   }
 
   return (
@@ -218,7 +257,7 @@ export interface GlossaryEntry {
 }
 
 export function Markdown({
-  children, glossary, glossaryHighlight, explainable = true,
+  children, glossary, glossaryHighlight, explainable = true, collapsibleCode = false,
 }: {
   children: string
   /** The lesson's full glossary (term -> definition). */
@@ -230,6 +269,12 @@ export function Markdown({
   /** Show the AI "Explain code" affordance on code blocks. Off for public pages
    * (e.g. the blog) where an anonymous reader can't reach the backend. */
   explainable?: boolean
+  /** Let large code blocks start collapsed (see `CodeBlock`'s own note on why this
+   * is opt-in, not the default): only for STATIC content that's fully present at
+   * mount — the lesson viewer's own sections. Never for anything that streams or
+   * gets replaced mid-render (Lucy chat, live explain-code output), where a block
+   * remounting would flip from open to collapsed the instant new content lands. */
+  collapsibleCode?: boolean
 }) {
   const glossaryMap =
     glossary && glossary.length > 0
@@ -311,7 +356,7 @@ export function Markdown({
               if (lang.startsWith("visual:")) {
                 return <LessonVisual kind={lang.slice("visual:".length)} spec={String(children).replace(/\n$/, "")} />
               }
-              return <CodeBlock className={className} explainable={explainable}>{children}</CodeBlock>
+              return <CodeBlock className={className} explainable={explainable} collapsible={collapsibleCode}>{children}</CodeBlock>
             }
             return (
               <code className="bg-[#0f1714] px-1.5 py-0.5 rounded text-xs font-mono text-primary break-words" {...rest}>

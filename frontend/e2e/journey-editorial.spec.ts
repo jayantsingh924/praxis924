@@ -17,6 +17,12 @@ const stop = (name: string, completed: boolean): JourneyStop => ({
   path: name.toLowerCase().replace(/\s+/g, "-"), name, done: completed ? 6 : 0, total: 6, completed,
 })
 
+/** A CONTENT GAP: a required stop Praxis has no lesson for yet — `total === 0`, always
+ *  `completed: false` (there is nothing to finish). Never a valid chapter (2026-08-27). */
+const gap = (name: string): JourneyStop => ({
+  path: name.toLowerCase().replace(/\s+/g, "-"), name, done: 0, total: 0, completed: false,
+})
+
 /** A long track: eight finished stops, a chapter, then eight untouched ones. */
 function longTrack() {
   return [
@@ -79,5 +85,22 @@ test.describe("Journey editorial model (ADR 0031 Am.2)", () => {
 
   test("an empty track yields no chapter — the only legitimate null", () => {
     expect(splitJourney([], null).current).toBeNull()
+  })
+
+  test("2026-08-27: a content gap is never chosen as the chapter, even when it sorts first", () => {
+    // The actual incident: "Agentic AI" (a required skill Praxis has no lesson for) sorted
+    // before "Error Handling" (a real, actionable lesson) and became the hero chapter, while
+    // "Today" one line below still described Error Handling — two different stories on one
+    // screen. A content gap has nothing to continue into and must never be the chapter.
+    const track = [gap("Agentic AI"), stop("Error Handling", false), gap("REST Resource Design")]
+    const { current, future } = splitJourney(track, null)
+    expect(current?.name, "the first ACTIONABLE stop is the chapter, not the first stop").toBe("Error Handling")
+    expect(future.map((s) => s.name)).toContain("Agentic AI")
+  })
+
+  test("2026-08-27: a track of ONLY content gaps still chooses a chapter, never crashes", () => {
+    const track = [gap("Agentic AI"), gap("Vector Databases")]
+    const { current } = splitJourney(track, null)
+    expect(current?.name, "no actionable stop exists — fall back rather than return null").toBe("Agentic AI")
   })
 })

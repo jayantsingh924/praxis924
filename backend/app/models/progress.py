@@ -4,7 +4,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, Boolean, DateTime, Date, ForeignKey, Integer, Text, UniqueConstraint, func
+from sqlalchemy import Column, Boolean, DateTime, Date, ForeignKey, Integer, Text, UniqueConstraint, func, String
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.core.database import Base
@@ -74,6 +74,13 @@ class ExerciseAttempt(Base):
     lesson_id = Column(UUID(as_uuid=True), ForeignKey("content_items.id", ondelete="CASCADE"), nullable=True, index=True)
     is_correct = Column(Boolean, nullable=False, default=False)
     answer = Column(Text, nullable=True)
+    # WHICH KIND of event this is (ADR 0032). "practice" = the learner studied and then
+    # answered; "diagnostic" = Praxis asked in order to find out what they already know.
+    # Both feed the same single writer and the same learner model — the marker exists so the
+    # two remain distinguishable in the stream, because "I never studied this" and "I studied
+    # this and got it wrong" are different facts about a learner.
+    # Defaults to practice, so every pre-existing row keeps exactly its current meaning.
+    source = Column(String(16), nullable=False, default="practice", server_default="practice")
     # Mentor OS Phase 1 (ADR 0019 §9): instrumentation for the memorize-vs-understood
     # detector. Nullable + unused until the Phase-3 client wiring — present now so that
     # sharper detector needs no later schema change. Never inferred; NULL is expected.

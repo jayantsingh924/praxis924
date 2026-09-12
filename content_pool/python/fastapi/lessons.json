@@ -19,6 +19,15 @@
       "order_index": 0
     },
     {
+      "slug": "agentic-ai",
+      "title": "Agentic AI",
+      "topic": "Agentic AI",
+      "level": "basic",
+      "objective": "",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
       "slug": "routing-and-auto-generated-docs",
       "title": "Routing & the Auto-Generated Docs",
       "topic": "Path operation decorators, the different HTTP methods, the interactive Swagger UI at /docs and ReDoc, and how the OpenAPI schema is generated automatically.",

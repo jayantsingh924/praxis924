@@ -71,6 +71,10 @@ export interface LearnerState {
    *  Am.1). Distinct from `unlocks`, which answers a single leaf's gating question. */
   journey: { path: string; name: string; done: number; total: number; completed: boolean;
              identity: string; identity_future: string }[]
+  /** WHICH journey `journey` is. "goal" = the active goal's path (the authority);
+   *  "legacy" = a pre-goal learner's track journey; "none" = no current journey.
+   *  An empty `journey` alone cannot say this — a brand-new track is empty too. */
+  current_journey?: { kind: "goal" | "legacy" | "none"; goal_id: string | null; title: string | null }
   recommendations: Record<string, unknown>[]
   generated_at: string
 }

@@ -572,6 +572,16 @@ class ExerciseOut(BaseModel):
     answer: Optional[str] = None
     solution: Optional[str] = None
     order_index: int
+    # Learner-language feature (Phase 2 finding): the index into `options` that
+    # is correct, computed server-side from the CANONICAL English options/answer
+    # before any translation overlay. Grading an MCQ by comparing the picked
+    # option's DISPLAYED text against `answer` breaks the instant `options` are
+    # localized (the learner picks Hindi text, `answer` stays English) — this
+    # field lets the client grade by position instead, which stays correct
+    # regardless of which language's text is on screen. None when `answer`
+    # can't be matched into `options` (e.g. no options, or a malformed
+    # admin-authored row) — callers fall back to text comparison in that case.
+    correct_option_index: Optional[int] = None
 
     class Config:
         from_attributes = True
@@ -632,6 +642,14 @@ class ContentLearnerOut(ContentSummaryOut):
     exercises: List[ExerciseOut] = []
     citations: List[CitationOut] = []
     glossary: List[GlossaryEntryOut] = []
+    # Learner-language feature. None when served in English (no overlay applied)
+    # or when no translation exists for the requested language yet. True means
+    # a translation WAS overlaid but was snapshotted against an older
+    # `ContentItem.version` than the lesson's current one — i.e. the English
+    # source has moved on since this Hindi variant was produced. The UI is
+    # expected to show a "translation may be outdated" notice rather than
+    # present it as equivalent to current English.
+    translation_stale: Optional[bool] = None
 
     @field_validator("glossary", mode="before")
     @classmethod
@@ -645,6 +663,63 @@ class ContentLearnerOut(ContentSummaryOut):
             except Exception:
                 return []
         return v
+
+
+# --------------------- Admin translation review (Phase 3) ---------------------
+class TranslationSectionReviewOut(BaseModel):
+    section_id: UUID
+    section_type: SectionType
+    english_content: Optional[str] = None
+    translation_id: Optional[UUID] = None
+    content: Optional[str] = None            # None = no draft/published row yet
+    status: Optional[str] = None             # draft | published | None
+    source_version: Optional[int] = None
+    stale: bool = False
+
+
+class TranslationExerciseReviewOut(BaseModel):
+    exercise_id: UUID
+    english_question: str
+    english_options: List[str] = []
+    translation_id: Optional[UUID] = None
+    question: Optional[str] = None
+    options: Optional[List[str]] = None
+    solution: Optional[str] = None
+    status: Optional[str] = None
+    source_version: Optional[int] = None
+    stale: bool = False
+
+
+class TranslationReviewOut(BaseModel):
+    """Everything an admin needs to review/edit/publish one language's translation
+    of one lesson."""
+    language: str
+    lesson_version: int
+    sections: List[TranslationSectionReviewOut] = []
+    exercises: List[TranslationExerciseReviewOut] = []
+
+
+class TranslationGenerateResult(BaseModel):
+    translated_sections: int
+    translated_exercises: int
+    failed: List[str] = []
+
+
+class TranslationPublishResult(BaseModel):
+    published_sections: int
+    published_exercises: int
+    blocked_sections: List[str] = []
+    blocked_exercises: List[str] = []
+
+
+class TranslationSectionUpdate(BaseModel):
+    content: str = Field(..., min_length=1)
+
+
+class TranslationExerciseUpdate(BaseModel):
+    question: Optional[str] = Field(default=None, min_length=1)
+    options: Optional[List[str]] = None
+    solution: Optional[str] = None
 
 
 # --------------------------- Coding challenge -------------------------

@@ -179,15 +179,29 @@ export function JourneyStory({ lstate, mission }: { lstate: LearnerState; missio
       </section>
 
       {/* ── the future, in future tense — visible hope ──────────────── */}
-      {future.map((f, i) => (
-        <div key={f.path} data-journey-stop="future"
-             className={`relative pb-10 ${i === 0 ? "" : i === 1 ? "opacity-80" : "opacity-65"}`}>
-          <span className="absolute top-[7px] w-[9px] h-[9px] -translate-x-1/2 rounded-full border border-on-surface-variant/50 bg-surface"
-                style={{ left: "var(--dotx)" }} />
-          <p className="font-narrative text-[19px] font-normal text-on-surface/85 m-0 tracking-[-0.005em]">{f.name}</p>
-          {f.identity_future && <p className="font-narrative text-[14.5px] text-on-surface-variant/75 mt-1.5">{f.identity_future}</p>}
-        </div>
-      ))}
+      {future.map((f, i) => {
+        // A CONTENT GAP (a required stop with no lesson tagged to it yet, `total === 0`)
+        // rendered identically to a teachable stop reads as a promise Praxis cannot yet
+        // keep — the learner can't tell "coming up next" from "we don't have this yet".
+        // Found 2026-08-27: an enterprise JD's uncovered competencies (e.g. AWS Bedrock)
+        // sat in this exact list, visually indistinguishable from stops with real lessons.
+        const isContentGap = f.total === 0
+        return (
+          <div key={f.path} data-journey-stop="future"
+               className={`relative pb-10 ${i === 0 ? "" : i === 1 ? "opacity-80" : "opacity-65"}`}>
+            <span className={`absolute top-[7px] w-[9px] h-[9px] -translate-x-1/2 rounded-full border bg-surface ${isContentGap ? "border-on-surface-variant/25 border-dashed" : "border-on-surface-variant/50"}`}
+                  style={{ left: "var(--dotx)" }} />
+            <p className="font-narrative text-[19px] font-normal text-on-surface/85 m-0 tracking-[-0.005em]">{f.name}</p>
+            {isContentGap ? (
+              <p className="font-narrative text-[13.5px] text-on-surface-variant/55 mt-1.5 italic">
+                Praxis is still building this — not teachable yet.
+              </p>
+            ) : (
+              f.identity_future && <p className="font-narrative text-[14.5px] text-on-surface-variant/75 mt-1.5">{f.identity_future}</p>
+            )}
+          </div>
+        )
+      })}
 
       {/* the road does not end — the last stop is unnamed, and that is the point */}
       <div className="relative mt-10">

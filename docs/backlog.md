@@ -66,9 +66,67 @@ envisioned components, design constraints, first slice.
   Restraint Gate has zero producers wired (it exists, tested, feature-flagged off — silence-default
   until a real push producer lands and is validated); Goal Engine, Reflection Engine,
   Confidence/self-efficacy, multi-signal weakness detection beyond the skill-state signal.
-  Goal Engine P0 implementation candidate frozen in [`plans/goal-to-path-engine.md`](plans/goal-to-path-engine.md):
-  JD/goal -> requirement skills -> learner gap -> existing content -> adaptive path, not generic
-  course generation. P0 proof criteria: relevance, personalization, adaptation.
+  Goal Engine **P0 is PROVEN** (2026-08-20) — see [`plans/goal-to-path-engine.md`](plans/goal-to-path-engine.md)
+  §"P0 Status". JD -> requirement skills -> learner gap -> existing content -> adaptive path,
+  demonstrated live (4 actions -> 1 action after 8 real exercise attempts) and pinned by 7 tests.
+  Learner surface is `/goal` ("My Goal" in nav), NOT `/roadmap` — that is a permanent redirect to
+  the track-first `/journey` (ADR 0031 Am.3 R1); which surface finally owns the goal path is an
+  open question in the plan. **Next step is LLM requirement extraction, not PDF/DOCX upload:**
+  extraction is still a deterministic vocabulary match, which is why a JD naming e.g. Bedrock
+  Knowledge Bases maps to nothing. The boundary holds either way — the LLM reads the JD, the
+  Goal Engine decides the path.
+  **Journey Authority — SHIPPED 2026-08-20.** `services/current_journey.py` is the single
+  resolver: active GoalTarget -> the Goal Path IS the journey; no goal but never had one ->
+  legacy track journey; no goal after having had one -> nothing. `/journey`, the dashboard's
+  Continue, Today's Mission and the planner's candidate universe all read it. Verified in a
+  browser: a Backend-Engineer goal that used to render 110 unrelated Python lessons now renders
+  its own 4, archiving the goal leaves 0, and the mission moved from "Effective Code Review
+  Practices" to "Validation, Response Models & Error Handling". 12 tests
+  (`test_journey_authority_goal_first.py`). Design: [`plans/journey-authority-goal-first.md`](plans/journey-authority-goal-first.md).
+
+### 11. Retire legacy roadmap authority/storage — *deferred on purpose*
+
+**Status: Planned, NOT scheduled** (owner, 2026-08-20). `roadmap_data` is no longer the current
+journey — no goal-aware surface consumes it — but it is still generated at onboarding and on a
+track switch, so a goal-lifecycle learner carries a roadmap nothing reads (observed: 31 weeks
+sitting behind a 4-action goal journey).
+
+**Do not fold this into goal/journey work.** Removing it now buys nothing and costs migration
+complexity, risk to legacy learners, and the onboarding/track-switch contracts that still call
+`POST /roadmap/generate`. The rule that matters is already enforced: *legacy roadmap storage may
+exist, but it must not control the current journey.*
+
+Risk: Medium (touches onboarding + legacy learners; needs its own migration story).
+
+### 12. Journey Authority — the old five-way split (historical)
+
+  **Journey Authority was split five ways** — `/journey`, `/roadmap`, dashboard Continue and
+  Today's Mission each answer "what next?" from a different input (`learning_track`,
+  `roadmap_data`, lesson progress, touched skills), and none of them reads the GoalTarget. Design
+  for making the goal path the single current journey: [`plans/journey-authority-goal-first.md`](plans/journey-authority-goal-first.md).
+  Design only, nothing scheduled. Its Task 1 (the `GET /roadmap` auto-regeneration leak that made
+  onboarding reset un-stick) is already shipped.
+  **Content supply/demand + admin pipeline — SHIPPED 2026-08-20/21.** A goal's required skill
+  with no published, tagged lesson records demand once per (learner, goal, skill) and surfaces
+  at **Admin -> Content Gaps**, highest demand first; a second queue ("Not modelled yet")
+  surfaces requirements Praxis has no canonical SKILL for, which previously reached nobody.
+  Admin can define the canonical skill, inspect what already exists (published / drafts /
+  untagged candidates), tag an existing lesson, or create a draft that enters the NORMAL
+  generate -> review -> publish pipeline. Browser-verified: one tagged lesson appeared in three
+  separate learners' journeys. Migration `d4e6f8b1c3a7`.
+  **Diagnostic evidence acquisition — SHIPPED 2026-08-21** ([ADR 0032](decisions/0032-diagnostic-evidence-contract.md)):
+  diagnosis runs ONLY on skills the Assertion Policy calls UNKNOWN, answers are marked
+  `source="diagnostic"` and flow through ADR 0019's single writer, and the resulting evidence
+  feeds Mentor OS so Today's Mission appears. Migration `e5f7a9c2b4d8`. The BLOCKING DESIGN
+  DECISION below is now RESOLVED by D1 (diagnose only unknown skills); reopen it before ever
+  diagnosing an evidenced skill.
+  **Diagnostic Engine (evidence acquisition) — original blocking note, kept for the reasoning** — see the plan's
+  "Diagnostic Engine" section. A diagnostic wrong answer means "we now know this is a gap", not
+  "this learner got worse", yet today every attempt flows unconditionally into the single mastery
+  writer. Decide the event semantics before writing any of it; do not add a parallel writer.
+  ⚠️ The engine only works once its inputs exist: a fresh DB needs the idempotent
+  `seed_rest_api_skills` / `seed_react_skills` seeds, or every path comes back empty (0
+  `skill_nodes` = every requirement unmapped). That, not the engine, was the original blocker.
 - **Phase C — Adaptivity & memory:** adaptive curriculum · Mentor Memory · personalized coaching
   (strategy selection) · burnout detection · Measure Engine. **Not started.**
 - **Phase D — Career mentor:** scored career readiness · interview simulation · project evaluation ·
@@ -149,6 +207,209 @@ naturally reach that state."*
 **Bar to act:** production evidence of a real (non-QA) learner stuck in this state. Until
 then this entry is documentation, not a ticket. If that evidence appears, it enters through
 freeze condition 1 with an RCA + pinned repro, per the register.
+
+### 0e. 🟡 Failing test in an untracked, uncommitted diagnostic/mastery feature
+
+**Recorded 2026-08-22** during the Phase 5A Python-curriculum-in-Hinglish rollout's final
+regression-suite audit: `test_diagnostic_evidence_contract.py::test_answer_is_refused_once_the_skill_is_no_longer_unknown`
+fails (`assert 200 == 422` — an answer to a no-longer-unknown skill isn't being refused).
+`git status` confirms both `backend/app/services/diagnostic_service.py` and the test file
+itself are **untracked (`??`)** — uncommitted work-in-progress from elsewhere in this shared
+checkout, not from the language-feature session that found it. Confirmed unrelated: the
+language-feature session never touched `diagnostic_service.py`, `mastery_repository.py`, or
+any skill-state code; the failure reproduces in isolation, not just under the full suite (rules
+out simple [[shared-checkout-test-contamination]] file-lock noise — it may still be
+work-in-progress logic that isn't finished yet).
+
+**Bar to act:** whoever owns the diagnostic/mastery evidence work should either finish the
+logic so this passes, or the file should be committed with the test appropriately
+skipped/marked WIP. Do not fix this from inside the language-feature work, and do not let it
+block or get bundled into any curriculum-translation rollout — it is unrelated by construction.
+
+### 0f. 🟠 THREE published ENGLISH lessons render as one code blob (stray ```markdown wrapper)
+
+**Found 2026-08-24** during the React Hinglish rollout's code-integrity audit — a **pre-existing
+English content defect, unrelated to translation**. Three published `practical_explanation`
+sections have their ENTIRE body wrapped in a stray outer ` ```markdown ` fence, so the whole
+section renders to learners as a single unreadable code block instead of prose + a code sample:
+
+- `a49de23a-725b-49d6-a334-dcfd76735313` — **dotnet** / *Attribute Routing*
+- `916a23fb-9ada-4d69-a20f-e0b1cbfc0772` — **javascript** / *Control Flow*
+- `bcfcb0c9-9183-4b3a-bed9-818290732e48` — **javascript** / *What Effects Are For*
+
+**How it surfaced:** the translation code-integrity check flagged an apparent fence-count
+mismatch (2 EN vs 1 HI) on *Control Flow*. Investigation showed the **Hindi version is correct
+and the English one is broken** — the generator emitted the wrapper into the English source,
+the translator faithfully reproduced it, and the stray-fence cleanup applied during the
+rollout removed it from the Hindi copy only. (The "mismatch" itself was a measurement
+artifact: comparing against the *wrapped* English inflates its fence count by one pair.
+Re-checked against unwrapped English, all three lessons' Hindi code blocks are **byte-identical**
+to their English originals — no code was harmed. The defect is purely that English still
+carries the wrapper.) Same root cause as the wrapper defect already hardened against in
+`llm_service.translate_section`, but on the **content generation** path, which was never given
+the equivalent guard.
+
+**Scope note:** deliberately NOT fixed from inside the language feature (that work must not
+mutate canonical English content). Two things to decide:
+1. Strip the wrapper on these 3 sections (a content edit — admin section-update path).
+2. Whether the *generation* prompts need the same "never wrap the section in a fence" guard
+   that the translation prompts got, so new lessons can't reintroduce it. 3 of 724 published
+   sections (~0.4%) suggests it is rare but live.
+
+⚠️ If (1) is done, the Hindi translations of those sections will become **stale**
+(`source_version` bump) and must be regenerated/republished through the normal workflow.
+
+> 🔒 **OWNER RULING 2026-08-24 — do NOT fix this during a language rollout.** Modifying
+> canonical English source mid-rollout creates unnecessary churn (every touched section's Hindi
+> goes stale and needs regeneration + re-review). This is a **separate content-quality task**
+> with its own ordered sequence:
+> **fix canonical English lesson → regenerate affected Hindi translation → review → republish.**
+> Until that task is explicitly scheduled, leave all three lessons alone. A curriculum
+> translation batch must never opportunistically "also fix" one of them.
+
+### 0h. ✅ Lesson `visual:` blocks destroyed by regeneration — CLOSED 2026-08-26
+
+**The regression (found 2026-08-25):** hand-authored ```` ```visual:<kind> ```` teaching blocks
+live *inside* `LessonSection.content` markdown — there is no schema field for them (see item 8,
+LVS integration). The AI generator's prompt only knows `mermaid`, so any path that overwrites a
+section's content wholesale silently deleted them. Two distinct failures, fixed in order:
+
+1. **Visual disappears entirely** — `preserve_visuals()` splices each block back byte-for-byte.
+2. **Visual survives but lands in the wrong place** — a naive append-at-end detached every
+   visual from the concept it illustrates. Now anchored by heading, deterministically.
+
+Both fixes are deterministic on purpose — the LLM is never asked to reproduce a visual or to
+decide placement. `services/visual_preservation.py` + `test_visual_preservation_regression.py`.
+
+**Second pass (2026-08-26) — the fix was only half-wired.** The original change guarded the
+GENERATE path (`_persist_sections_step`) only. Three *revise* paths still overwrote section
+content from an LLM rewrite containing no `visual:` fences, each a live way to delete visuals:
+
+| Path | Was |
+|---|---|
+| `content_generation.revise_section_content` | `section.content = revised` |
+| `content_generation.preview_section_revision` | returned raw `revised` — so the diff the admin **accepted** silently differed from what got written |
+| `generation_workflow._persist_revised_section_step` | `section.content = content` |
+
+All three now route through `preserve_visuals()`. Pinned by an **AST wiring guard**
+(`test_every_section_content_overwrite_routes_through_preserve_visuals`) in the same style as
+`test_llm_runnable.py` — it fails the build if *any* future code assigns into section content
+without preserving, so a newly-added overwrite path cannot silently reopen this. Guard was
+verified to actually fail by re-introducing the bug (it named the exact file:line).
+Regression: 11 + 28 + 37 tests green.
+
+**Owner-verified (screenshots, 2026-08-26):** flow reads Concept → explanation → relevant visual
+→ next concept; visuals no longer pile up at the end. **Regression closed.**
+
+**⚠️ Still open, tracked separately — do NOT fold back into this item:**
+- ✅ **Teaching connection — DONE 2026-08-26.** Root cause was specific, not vague quality:
+  `grep` confirmed the generator prompt had **zero knowledge** of `visual:` blocks (it only
+  knows `mermaid`), so a regenerated section was written blind to the diagram
+  `preserve_visuals()` then spliced in. Evidence: hand-authored *Why Prompts Fail* reads
+  "Watch two attempts:" → visual → "No translation. It just... chatted"; regenerated
+  *How ChatGPT Actually Thinks* reads "One picture to keep:" → visual → straight to a new
+  topic, never interpreting it.
+  **Fix:** `describe_visuals()` exposes minimal metadata (kind + anchor heading + ≤120-char
+  gist) and `llm_service._visual_block()` renders a CONDITIONAL prompt fragment instructing a
+  lead-in before and an interpretation after — wired into `generate_section`,
+  `improve_section` and `revise_section`, plus a `_existing_visuals_step` DBOS step feeding
+  the workflow loop. Boundary preserved exactly: the LLM writes prose only; it is explicitly
+  forbidden to author, move, or invent a `visual:` fence, and `preserve_visuals()` remains the
+  deterministic owner of placement. Metadata is context, never a second source of truth — the
+  block itself stays authoritative and is spliced back byte-for-byte.
+  **Renders "" with no visuals**, so a section without any produces a byte-identical prompt to
+  before (pinned in both directions by `test_prompt_block_is_empty_without_visuals`).
+  🔴 **Found while testing:** the placement heuristic inserted after the FIRST paragraph, which
+  is now the model's lead-in — so the visual landed *before* the sentence introducing it.
+  Fixed with lead-in-aware placement (`_lead_in_split`: a paragraph ending in `:` is an
+  introduction, so the block goes after it). Caught by the round-trip test, not by review.
+  15 visual tests; **full suite 1518 passed**.
+- ⏸️ **AI-generated visuals: deliberately NOT started** (owner ruling 2026-08-26 — wrong
+  priority at the time; the existing visual system had to be made genuinely strong first,
+  which it now is). When it IS picked up it is a **separate feature**, with this shape:
+
+      identify a concept with NO visual -> admin explicitly triggers Generate
+        -> draft -> review -> approve -> publish
+
+  🛑 **Non-negotiable constraint (owner, 2026-08-26): it must NOT be able to replace or
+  overwrite an existing hand-authored visual.** Generation applies only where a visual is
+  genuinely absent. A hand-authored block is the authoritative artifact — the same rule
+  `preserve_visuals()` enforces against the generator today, and the whole reason the
+  0h regression was damaging in the first place. Anything that can silently substitute an
+  authored visual reintroduces that class of loss with an approval step bolted on top.
+  Admin-triggered and review-gated, never automatic, never as a side effect of regeneration.
+
+### 0i. 🟠 Published lessons' exercises are missing `Exercise.skill_id`, so their skills can NEVER be diagnosed
+
+**Recorded 2026-09-10 (STEP 14 / Pass 13 "Finding B"; found by the full single-learner
+lifecycle run, not by any slice test).** `diagnostic_service.select_items` picks diagnostic
+items on the **exercise-level** column `Exercise.skill_id` — NOT on the lesson-level
+`ContentItemSkill` tag that `goal_path_service` uses to decide teachability. Measured live
+against the dev database:
+
+| skill | exercises tagged with `skill_id` |
+|---|---|
+| HTTP API Design | 30 |
+| Error Handling | 4 |
+| RAG Evaluation | 0 |
+| Agentic AI | 0 |
+| .NET | 0 |
+| C# | 0 |
+
+A skill in the zero column returns `reason="no_items"` and stays `needs_assessment`
+**permanently** — no learner can ever clear it, because Praxis has nothing to ask. That is
+honest, documented behaviour on the diagnostic side (`"no_items is not a failure — it is the
+honest answer that Praxis cannot ask about this skill yet"`), and `/diagnostic/plan` correctly
+reports `complete: true` once nothing askable remains. **This is a content/data-quality gap,
+not an assessment-engine bug**, so it must NOT be "fixed" by making the engine infer evidence
+from untagged exercises, nor by tagging exercises inside a test fixture.
+
+**Why it mattered enough to record:** combined with `/goal`'s (now removed) all-or-nothing
+assessment gate, it made a *permanently* unreachable state — a learner whose goal contained
+any zero-column skill could never see the "Start here" lesson list at all, even for skills
+Praxis genuinely could teach. That gate is fixed (Pass 13, Finding A); this data gap is not.
+
+**Likely cause:** lessons generated `sections_only=true` (Pass 10's admin-generation
+acceptance path) carry no exercises at all, and some older/imported lessons have exercises
+whose `skill_id` was never populated even though the LESSON is tagged to the skill.
+
+**Bar to act:** an authoring/backfill decision, not a code fix — either backfill
+`Exercise.skill_id` from each exercise's lesson's `ContentItemSkill` where unambiguous, or
+accept that such skills are teachable-but-not-diagnosable and make that explicit in the
+diagnostic copy. Needs an owner ruling on which, since a blind backfill would attribute
+evidence for a skill an exercise may not actually test.
+
+### 0g. 🟠 Path B — canonical translation promotion (translations must travel with content_pool)
+
+**Recorded 2026-08-25**, deliberately deferred so it does not block the Path A production
+rollout (owner ruling).
+
+**The gap:** `export_content_pool`, `import_content_pool`, `pool_service` and `content_sync`
+contain **zero references** to `lesson_section_translations` / `exercise_translations`. The
+canonical content promotion path (Git pool = source of truth, DB = projection — ADR 0015/0016)
+therefore does **not carry translations at all**. Two consequences:
+
+1. A future pool-driven rebuild of production would silently drop every published `hi`
+   translation — the content would come back, the translations would not.
+2. Path A's frozen artifact (`translations_hi.json`) is, strictly, a **second copy of content
+   outside the pool** — the exact drift hazard ADR 0015 exists to forbid. Acceptable as a
+   one-time tactical promotion; not acceptable as the steady state.
+
+**Goal:** extend the canonical export/import + `ci_content_gate` so published translations
+travel with canonical content and survive pool rebuilds, keyed by the same business key the
+pool already uses (`tech.slug → domain.slug → framework.slug → lesson.slug →
+section_type | slot_key`).
+
+**Design notes carried over from the Path A work (reuse, don't re-derive):**
+- Business key, never UUID — `import_content_pool` mints fresh UUIDs per environment.
+- Equality across environments is a **content hash**, never `ContentItem.version` (that is an
+  environment-local counter; local v8 and prod v3 can hold byte-identical English).
+- `answer` / `slot_key` / option order are never carried as translatable — they are the
+  scoring identity (ADR 0010, and `correct_option_index`).
+- `ci_content_gate`'s 100% round-trip assertion must be extended to cover translations, or the
+  gate will keep passing while translations silently fail to round-trip.
+
+**Do not start this during a curriculum rollout or a production promotion.**
 
 ### 1. Database schema standardization — *remaining phases*
 **OpenSpec:** [`openspec/changes/standardize-db-schema/`](../openspec/changes/standardize-db-schema/) (proposal · design · tasks) — active
@@ -424,6 +685,29 @@ research-regeneration batch (see `project-plan.md`'s content-regeneration tracki
 to establish the platform's final generation-quality baseline, resolve this decision first —
 generating those 7 now and adding visual awareness later would mean regenerating them again to
 match whatever baseline gets decided.
+
+**Related fix, already shipped (2026-08-25) — do not re-open:** regeneration used to silently
+delete pre-existing hand-authored `visual:` blocks (found on `How ChatGPT Actually Thinks`,
+whose flow + context-window visuals vanished after Research & Generate). Fixed deterministically
+in `services/visual_preservation.py` — `_persist_sections_step` now extracts any `visual:`
+fences from the section being replaced and re-splices them onto the freshly generated content of
+the same `section_type`, never asking the LLM to reproduce them.
+
+A second regression surfaced the same day on manual preview of that fix: preservation alone
+dumped every recovered block after the whole regenerated section, detached from the concept it
+illustrated (present on the page, not teaching at the right moment). Also fixed in the same
+module: each block is re-anchored to the new section's matching **heading** (deterministic word-
+overlap match against the heading text, not the LLM), then spliced in right after that heading's
+first paragraph — "explanation, then its visual" — instead of at the end. A heading that no
+longer exists anywhere in the regenerated content (concept genuinely dropped, not just reworded)
+falls back to append-at-the-end rather than being dropped. Both regressions covered by
+`test_visual_preservation_regression.py` (10 tests: preservation, anchored placement, and the
+no-match fallback, across both the live-overwrite and draft-first paths).
+
+**Not yet wired into `content_generation.generate_all_pending`** — that path only ever touches
+lessons that have never been generated (`pending`/`failed`), so there is nothing to preserve or
+anchor there today. If a future "regenerate all existing lessons" bulk feature is built, it must
+call `preserve_visuals()` the same way, or both regressions reopen at bulk scale.
 
 Risk: N/A until decided (this is a decision gate, not scheduled engineering work).
 

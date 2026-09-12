@@ -101,6 +101,30 @@ def test_permanently_blocked_platforms_are_rejected(url):
     assert v.reason == reg.REASON_BLOCKED_PLATFORM
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://docs.python.org/3/c-api/exceptions.html",
+        "https://docs.python.org/3/c-api/structures.html",
+    ],
+)
+def test_c_api_reference_is_rejected_as_wrong_audience(url):
+    """docs.python.org is an allowlisted, PSF-2.0 host — but its /c-api/ tree is the
+    CPython C-extension reference, never appropriate for a Python-learner lesson pack.
+    It must be rejected by URL path alone, before the licence gate would otherwise
+    admit it (found 2026-08-20: it became 14 of 17 chunks in an Error Handling and
+    Debugging research pack)."""
+    v = reg.classify_url(url)
+    assert not v.admitted
+    assert v.reason == reg.REASON_WRONG_AUDIENCE
+
+
+def test_c_api_block_is_path_scoped_not_host_wide():
+    """The rest of docs.python.org must be unaffected by the /c-api/ exclusion."""
+    v = reg.classify_url("https://docs.python.org/3/tutorial/errors.html")
+    assert v.admitted and v.source_class == reg.SOURCE_OFFICIAL_DOCS
+
+
 def test_blocked_platforms_cannot_be_re_admitted_by_config(monkeypatch):
     """The block is checked before every other rule, so widening the licence config
     does not create a path back in."""

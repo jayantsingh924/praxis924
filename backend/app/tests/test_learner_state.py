@@ -191,12 +191,16 @@ def test_state_contract_is_frozen(db_session):
     _, _, _, lessons, user = _seed(db_session)
     _complete(db_session, user, lessons[0])
     s = learner_state.state(db_session, user)
+    # Deliberate pin update (Journey Authority, 2026-08-20): "current_journey" is ADDITIVE —
+    # it names WHICH journey `journey` is ("goal" | "legacy" | "none") and the goal it serves.
+    # A surface must not infer "set a goal" from an empty `journey` list, because an empty
+    # list is also what a brand-new track looks like.
     # Deliberate pin update (ADR 0031 Am.1): "journey" is an ADDITIVE key — the whole
     # track's paths for the Journey page. Equality is the point: every addition must be
     # a conscious act, never silent contract drift.
     assert set(s) == {"version", "track", "resume", "progress", "xp", "streak",
-                      "accuracy_pct", "unlocks", "journey", "recommendations",
-                      "generated_at"}
+                      "accuracy_pct", "unlocks", "journey", "current_journey",
+                      "recommendations", "generated_at"}
     # `next_action` added 2026-08-02 (Journey Authority, D7) — an ADDITIVE change, which
     # is what this contract permits. `resume_reason` stays for compatibility but is
     # LEGACY (A1): `next_action.reason_code` is the single reason vocabulary, and no new

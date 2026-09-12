@@ -311,6 +311,51 @@ export interface LessonSection {
   order_index: number
 }
 
+// ---------------- Learner-language translation workflow (Phase 3) ----------------
+export interface TranslationSectionReview {
+  section_id: string
+  section_type: SectionType
+  english_content?: string | null
+  translation_id?: string | null
+  content?: string | null           // null = no draft/published row yet
+  status?: "draft" | "published" | null
+  source_version?: number | null
+  stale: boolean
+}
+
+export interface TranslationExerciseReview {
+  exercise_id: string
+  english_question: string
+  english_options: string[]
+  translation_id?: string | null
+  question?: string | null
+  options?: string[] | null
+  solution?: string | null
+  status?: "draft" | "published" | null
+  source_version?: number | null
+  stale: boolean
+}
+
+export interface TranslationReview {
+  language: string
+  lesson_version: number
+  sections: TranslationSectionReview[]
+  exercises: TranslationExerciseReview[]
+}
+
+export interface TranslationGenerateResult {
+  translated_sections: number
+  translated_exercises: number
+  failed: string[]
+}
+
+export interface TranslationPublishResult {
+  published_sections: number
+  published_exercises: number
+  blocked_sections: string[]
+  blocked_exercises: string[]
+}
+
 export interface Exercise {
   id: string
   exercise_type: ExerciseType
@@ -319,6 +364,13 @@ export interface Exercise {
   answer?: string | null
   solution?: string | null
   order_index: number
+  /** Learner-language feature (Phase 2 finding): the index into `options` that is
+   *  correct, computed server-side from the CANONICAL English text before any
+   *  translation overlay. Grade MCQs by this, not by comparing the picked option's
+   *  (possibly localized) text against `answer` — that comparison breaks the moment
+   *  `options` is displayed in a different language than `answer`. Falls back to
+   *  text comparison when null (no options, or a malformed admin-authored row). */
+  correct_option_index?: number | null
 }
 
 export type CitationMethod = "vector" | "keyword" | "fallback"
@@ -1106,6 +1158,31 @@ export const adminService = {
     apiClient.delete(`/admin/content/exercises/${exerciseId}`).then(() => undefined),
   reorderExercises: (contentId: string, order: string[]): Promise<Exercise[]> =>
     apiClient.patch(`/admin/content/${contentId}/exercises/reorder`, { order }).then((r) => r.data),
+
+  // ---------------- Learner-language translation workflow (Phase 3) ----------------
+  // Generate -> Draft -> admin review/edit -> Publish. AI text is NEVER auto-published
+  // (owner ruling) — generateTranslation() only ever produces/updates DRAFT rows;
+  // publishTranslation() is the sole call that makes them learner-visible, and it
+  // is blocked per-row if a draft was translated against an older lesson version.
+  generateTranslation: (contentId: string, language: string): Promise<TranslationGenerateResult> =>
+    apiClient
+      .post(`/admin/content/${contentId}/translations/${language}/generate`, {}, { timeout: 180000 })
+      .then((r) => r.data),
+  getTranslationReview: (contentId: string, language: string): Promise<TranslationReview> =>
+    apiClient.get(`/admin/content/${contentId}/translations/${language}`).then((r) => r.data),
+  updateTranslationSection: (sectionId: string, language: string, content: string) =>
+    apiClient
+      .patch(`/admin/content/translations/sections/${sectionId}`, { content }, { params: { language } })
+      .then((r) => r.data),
+  updateTranslationExercise: (
+    exerciseId: string, language: string,
+    payload: { question?: string; options?: string[]; solution?: string },
+  ) =>
+    apiClient
+      .patch(`/admin/content/translations/exercises/${exerciseId}`, payload, { params: { language } })
+      .then((r) => r.data),
+  publishTranslation: (contentId: string, language: string): Promise<TranslationPublishResult> =>
+    apiClient.post(`/admin/content/${contentId}/translations/${language}/publish`, {}).then((r) => r.data),
 
   // Content issue reports (learner-flagged content problems)
   listIssueReports: (contentId: string, includeAll = false): Promise<IssueReportOut[]> =>

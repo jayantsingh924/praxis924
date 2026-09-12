@@ -105,6 +105,470 @@ experience surfaces waits until the learner can reliably move through the core c
 
 ### Current Known Issues / High Priority Backlog
 
+> ⚠️ **Unresolved git merge conflict markers found in this file** (lines below, `<<<<<<< HEAD` /
+> `=======` / `>>>>>>> 5d5c13e`) — pre-existing, not introduced by the language-feature work below.
+> Left untouched here since it's unclear which side is authoritative; needs a human/owner pass to
+> resolve before this doc can be trusted again.
+
+- [ ] **P0/P1 hygiene — resolve the `docs/project-plan.md` merge conflict above before final
+  merge/release.** Tracked separately on purpose (owner ruling, 2026-08-21): unrelated to the
+  learner-language feature, must not be mixed into that work, but must not ship to production
+  with unresolved conflict markers either.
+
+#### [~] Learner language (English + Hindi) — vertical slice IN PROGRESS, started 2026-08-21
+> **Owner review (2026-08-21): Slice 1 architecture APPROVED, do not redesign.** Explicitly
+> praised: `preferred_language` on the learner (not a separate learner state), additive
+> translation tables (no lesson duplication), English canonical, `answer` never duplicated
+> (scoring can't diverge), the fallback chain, the isolated overlay service, Lucy kept at the
+> delivery layer, Mentor OS/mastery/planner untouched, and the EN→HI→EN-never-touches-progress
+> test. **Next ordered steps (do not skip ahead to bulk translation):** Phase 2 — one real
+> production lesson + its quizzes, translated properly and verified in the actual learner UI
+> (markdown/code-block/table rendering, MCQ option length, mobile layout — synthetic fixtures
+> can't catch these). Phase 3 — admin workflow (English published → generate Hindi draft →
+> review → publish) with translation-vs-source staleness tracked (**done below**, ahead of
+> bulk translation as requested). Phase 4 — static UI string localization. Phase 5 —
+> list/syllabus/search surfaces made language-consistent.
+- **Goal:** learners choose English or Hindi (onboarding + header `EN | हिंदी` toggle); lessons,
+  quizzes, and Lucy respond in the chosen language; technical terminology stays English; language
+  is presentation-only and never touches Mentor OS/mastery/progress. Full spec: see the "Praxis924
+  English + Hindi Learning Language Feature" note carried into this session.
+- **Shipped so far (backend, additive/no-migration-risk):**
+  - `users.preferred_language` (`en`/`hi`, default `en`) — Alembic
+    `a1b2c3d4e5f6_learner_language_preference.py` (+ `create_all` guard, same pattern as every
+    other hybrid-schema column here). `UserUpdate`/`UserOut` updated; `PATCH /users/me` already
+    persists it via the existing generic `setattr` loop — no new endpoint needed.
+  - Two additive translation tables — `lesson_section_translations`,
+    `exercise_translations` (`app/models/content.py`) — keyed by `(section_id|exercise_id,
+    language)`, `status: draft|published`. English stays the canonical row; a translation is
+    consulted only when `status=published`, else the lesson silently falls back to English.
+    `answer` is NEVER duplicated/overlaid — scoring identity stays English-only by construction.
+  - `app/services/content_localization.py`: `resolve_language()` (explicit query param > stored
+    user preference > `en`, unsupported values collapse to `en`) + `localize_learner_content()`
+    (overlay onto `ContentLearnerOut`, never touching ids/answers). Wired into
+    `GET /content/items/{id}?lang=` (`app/api/v1/content.py`).
+  - Lucy: `_language_instruction(user)` appends a Hindi-delivery instruction (keep terminology in
+    English, natural Hindi/Hinglish, no formal/literary Hindi) to `_build_system_prompt` at both
+    call sites in `lucy_service.py` — English path is byte-identical (no instruction appended),
+    same "conditional never applies silently to everyone" rule as the research evidence blocks.
+  - **Staleness (investigated before touching bulk translation, per owner ask):** "how do we know
+    a Hindi translation is stale when the English canonical changes?" — checked what already
+    exists first rather than inventing a parallel scheme. `ContentItem.version` is ALREADY the
+    answer: every content-changing path (admin section/exercise edit, `content_generation.py`,
+    `generation_workflow.py`) bumps it. So each translation row snapshots `source_version` (the
+    lesson's `version` at translation time); `localize_learner_content` compares it against the
+    lesson's CURRENT `version` and sets `ContentLearnerOut.translation_stale`: `None` = served in
+    English (nothing to compare), `False` = translation matches current English, `True` = English
+    moved on since this translation was made — served (never silently dropped to a 404) but
+    flagged so the UI can show "may be outdated" rather than present it as equivalent. No new
+    versioning system, no schema beyond one `source_version` int column per translation table.
+  - Tests: `app/tests/test_learner_language.py` (9 tests — default/persist/switch preference,
+    fallback-to-English, published-overlay-with-answer-untouched, draft-never-served,
+    resolve_language precedence, `GET /content/items/{id}` end-to-end, EN→HI→EN never touches
+    progress/mastery columns, stale-translation-still-served-but-flagged). All passing; ran
+    alongside `test_lucy_agui_stream.py` / `test_exercises_p1.py` / `test_content_projection.py` /
+    `test_exercise_revision_model.py` as a regression slice (26 passed) — clean.
+- **Shipped so far (frontend):**
+  - `UserProfile.preferred_language` on the auth store; onboarding gets a one-time language-choice
+    screen right after Lucy's welcome beat (NOT one of the four required onboarding facts —
+    presentation-only, no progress dot, never blocks resume); dashboard header gets an `EN | हिंदी`
+    toggle (`LanguageToggle` in `app/(dashboard)/layout.tsx`) that PATCHes the profile inline.
+  - `LearnerLesson.translation_stale` typed on the frontend (`content-service.ts`) so the field
+    isn't dead end-to-end — no UI banner built on top of it yet (deferred to Phase 2, once a real
+    lesson exists to show it on).
+  - No i18n library exists yet for STATIC UI strings (`dashboard.title` etc.) — confirmed via repo
+    scan, not guessed. Static-UI localization is NOT done yet; only content (lessons/exercises)
+    and Lucy are localized so far.
+#### [x] Phase 2 — real production lesson, translated + verified end-to-end (2026-08-21)
+> **STOP condition reached, per the owner's Phase 2 brief.** One real lesson works correctly
+> end-to-end. Bulk translation and the admin translation workflow are explicitly NOT started —
+> see the open items below.
+
+- **Lesson selected:** *"Request Bodies with Pydantic"* (`python / building-rest-apis-with-fastapi`,
+  id `aae287a3-2321-4d39-8f18-6e4c669668b4`) — the same lesson CLAUDE.md's MCQ-anchoring note
+  already uses as its canonical example. Picked for coverage-per-risk: 4 sections (concept/demo/
+  key-principles/summary), multiple Python/JSON/bash code fences, a markdown table, 10 MCQs mixing
+  translatable prose options with untranslatable code/identifier options, and `version=2` (already
+  regenerated once — useful for the staleness check). Full human-quality Hindi/Hinglish translation
+  written for all 4 sections + all 10 exercises (question/options/solution), published against the
+  real running dev stack (Docker `db`/`backend`/`frontend`, rebuilt to ship this session's code) —
+  not synthetic fixtures.
+- **🔴 Architectural finding — MCQ grading breaks under localized options, fixed:** the frontend
+  (`exercise-item.tsx`) graded an MCQ by comparing the picked option's DISPLAYED text against
+  `Exercise.answer`. That's fine in English (options and answer are the same language) but breaks
+  the instant `options` is localized and `answer` correctly stays English (answer identity must
+  never diverge by language) — a Hindi learner picking the right answer would be graded wrong.
+  Concretely: **4 of this lesson's 10 questions have a translated-prose correct option, and would
+  have graded a correct Hindi pick as incorrect; the other 6 happened to keep an untranslated
+  code/identifier as the correct option (e.g. `completed`, `app = FastAPI()`) and coincidentally
+  still matched — which is exactly the kind of latent bug synthetic fixtures don't surface.** Fixed
+  by computing `ExerciseOut.correct_option_index` server-side from the CANONICAL English
+  options/answer (`content_localization._compute_correct_option_index`, always populated,
+  language-independent) and grading by POSITION on the client (`isCorrectOption` in
+  `exercise-item.tsx`) instead of by text. The option shuffle (`shuffledOptions`) now carries each
+  option's original index through the shuffle so the position mapping survives it.
+  `answer`/`slot_key`/difficulty/skill mapping are untouched — this is a grading-correctness fix,
+  not a scoring-identity change, and it benefits English too (it was a latent bug there whenever
+  an option's casing/whitespace drifted from `answer`, just never triggered).
+- **Verified end-to-end** (no `chromium-cli`/browser automation available in this environment —
+  verified at the exact contract the UI consumes instead: real HTTP calls against the rebuilt
+  Docker stack, using the frontend's own grading algorithm): register → login → `GET` lesson in
+  English (default) → `PATCH preferred_language=hi` (same call the header toggle makes) → re-`GET`
+  the lesson with NO `lang` override (proves stored-preference resolution, not just the explicit
+  query param) → all 4 sections + all 10 exercises resolve in Hindi, same ids, same `answer` values
+  as English → markdown table + code fences intact in the Hindi text (fence-count parity checked
+  programmatically) → simulated the exact client grading algorithm against the server's
+  `correct_option_index` for all 10 exercises → recorded a real attempt answering the first MCQ
+  correctly *in Hindi* → switched back to English → confirmed English content and the attempt/
+  progress record were byte-identical before and after the round trip → re-fetched the profile
+  ("refresh") and confirmed `preferred_language` persisted as `en`. All assertions passed.
+  `translation_stale` read `false` for the fresh translation (matches `ContentItem.version`).
+- **UI-quality inspection (markdown/table/code-fence structure, since no visual browser check was
+  possible):** all 4 Hindi sections have balanced code-fence counts (verified programmatically —
+  no section is left with an unterminated ` ``` `); the key-principles table's header row was kept
+  in English (`Field Name` / `Type` / `Description`) rather than translated, sidestepping a real
+  risk noted for future tables — `<th>` uses `whitespace-nowrap` (`markdown.tsx`), so a long
+  translated header could widen a table, but tables already render inside their own
+  `overflow-x-auto` wrapper (existing CLAUDE.md convention), so this is a non-issue as authored and
+  only a watch-item for future translations with translated headers. No stale-translation banner
+  was built — not needed for this slice (fresh translation, not stale) and the spec said to add one
+  only if the UI needs it to avoid misleading a learner.
+- **Tests:** `test_learner_language.py` (10 tests now — added
+  `test_correct_option_index_grades_by_position_not_localized_text`, which reproduces BOTH the
+  prose-option and code-option cases from the real lesson's actual MCQs). Full regression across
+  `test_exercises_p1.py` / `test_exercise_planner.py` / `test_exercise_coercion.py` /
+  `test_exercise_revision_model.py` / `test_content_projection.py` / `test_lucy_agui_stream.py` /
+  `test_progress_integration.py` / `test_lesson_attempts_read_path.py`: **56 passed, 1 skipped**
+  (integration marker, expected).
+- **Hygiene fix found + applied while doing this:** the `source_version` column (added to the two
+  translation tables AFTER their migration first ran in dev) is exactly the hybrid create_all/
+  Alembic race CLAUDE.md warns about — the migration's table-level `has_table()` guard skipped
+  re-adding a column to a table that already existed without it. Added a column-level guard (same
+  pattern as `users.preferred_language`) so this can't recur; patched the running dev DB directly.
+- **Architecture verdict for Phase 3: current Slice 1 design is SUFFICIENT, no redesign needed.**
+  The one real gap Phase 2 was meant to find (MCQ grading identity) is now closed at the delivery
+  layer (frontend grading + a computed, language-independent server field) — it did not require
+  touching `answer`, `slot_key`, translation-table shape, or the staleness mechanism. Phase 3 (admin
+  generate → review → publish workflow) can build directly on `LessonSectionTranslation` /
+  `ExerciseTranslation` / `source_version` as they stand.
+- **Explicitly NOT done yet (next steps for whoever picks this up):**
+  - Only ONE lesson has real Hindi content (this one) — deliberately, per the Phase 2 stop
+    condition. No bulk translation.
+  - No admin UI to author/review/publish a translation row yet — this session seeded the one
+    lesson directly via a script against the dev DB, not through any admin surface.
+  - No offline/validated translation-GENERATION pipeline yet (Phase 3) — this session's Hindi text
+    was hand-written for quality, not produced by an automated draft→review→publish flow.
+  - Static UI string localization (`en`/`hi` string tables) not started.
+  - `GET /content/frameworks/{id}/items` (list) and the syllabus/exercise-attempt-review paths are
+    not yet localized — only the single-lesson `GET /content/items/{id}` is.
+  - No stale-translation banner in the UI yet (not needed for this slice; build it in Phase 3/4 if
+    a genuinely stale translation ever needs to be shown to a learner).
+
+> 🔒 **LOCKED RULE (owner correction, 2026-08-21) — read before ANY further language work,
+> especially Phase 4:** "Hindi mode" on Praxis924 is **Hinglish, not formal/pure Hindi
+> localization**. Default register: an English sentence skeleton and vocabulary with Hindi
+> mixed in for the explanation — e.g. *"Dependency Injection ka simple matlab hai ki class apni
+> dependencies khud create nahi karti, balki unhe bahar se receive karti hai."* — NOT a wall of
+> Devanagari prose with a few English nouns dropped in. This governs lesson/exercise translation
+> (`llm_service.translate_section`/`translate_exercise`) AND Lucy's Hindi delivery
+> (`lucy_service._LUCY_HINDI_INSTRUCTION`) — both prompts updated same day to state this
+> explicitly, because an unqualified "translate into Hindi" reliably drifted toward formal
+> Devanagari (observed on this platform's own first live generation run, then confirmed fixed by
+> regenerating with the corrected prompt and diffing the output — see Phase 3 below).
+> **Extends to Phase 4 (static UI strings): common product/UI labels — Submit, Try Again,
+> Correct, Review, Next, Continue, Practice, Start Learning, View Progress, etc. — stay in
+> English in Hindi mode too. Do NOT translate UI labels into Devanagari unless explicitly asked
+> for later.** The goal is "understand the concept in Hinglish while keeping the English
+> vocabulary used in software jobs," not "translate the application into Hindi."
+
+#### [x] Phase 3 — admin generate → review/edit → publish workflow (2026-08-21)
+> **Owner brief honored exactly: AI-generated Hindi is NEVER auto-published.** `generate` always
+> writes/updates `status="draft"` rows only; `publish` is the sole call that makes them
+> learner-visible, and only for rows whose `source_version` matches the lesson's CURRENT version —
+> a stale draft is blocked, reported by id, and left untouched until regenerated. Admin can edit a
+> draft's text/options before publishing (editing always reverts the row to `draft`, so an edit is
+> never silently re-live). Built directly on Slice 1 / Phase 2's tables (`LessonSectionTranslation`,
+> `ExerciseTranslation`, `source_version`) — **no schema change needed**, confirming the Phase 2
+> architecture verdict.
+- **Backend:** `translation_service.py` (`generate_translation_draft`, `get_translation_review`,
+  `update_section_translation`, `update_exercise_translation`, `publish_translation`) + two new
+  `llm_service.py` methods (`translate_section`, `translate_exercise` — return `None` on any
+  provider failure, NEVER a placeholder, so a failed call can't accidentally get treated as a real
+  draft) + 5 new admin routes under `/admin/content/{id}/translations/{language}/...`, mirroring
+  the EXISTING "AI proposes / admin previews / admin accepts" pattern already used for section
+  revise (`ReviseRequest` / `SectionRevisionPreviewOut`) rather than inventing a new one.
+  - **Regenerating a language that's already PUBLISHED takes it OFFLINE** (falls back to English
+    for learners) the instant the new draft is written, rather than overwriting a still-published
+    row's text in place — same "AI can never overwrite published work" rule this project already
+    applies to research citations. Verified live: publish → learner sees Hindi → English version
+    bumps → regenerate → learner immediately back to English (draft, not yet republished) →
+    publish → learner back on Hindi.
+  - **A malformed AI reply is discarded, never persisted:** if a translated exercise's `options`
+    doesn't have EXACTLY the same length as the English row, that exercise is reported in
+    `generate`'s `failed` list and the existing row (if any) is left untouched — option
+    count/order is the exercise's grading identity (`correct_option_index`), so a corrupted count
+    is treated the same as "translation failed," not "translation succeeded with an edit."
+  - **A total-failure `generate` (provider down) returns 503 and writes NOTHING** — no
+    `db.rollback()` is called in that branch (nothing was ever `db.add()`-ed to roll back;
+    calling it anyway was found, during testing, to needlessly expire the whole session — removed).
+- **Frontend:** `TranslationPanel.tsx`, a new standalone panel in the admin lesson page (added
+  after Advanced/Details, before Citations — this page has no tab system, so it follows the
+  existing stacked-panel convention of `GroundingPanel`/`CitationsPanel`, not a new tab). Generate
+  draft / per-section+exercise status+stale badges / inline edit-and-save (reverts to draft) /
+  Publish, with blocked-count surfaced in the result message.
+- **Verified against the REAL running Docker stack with a REAL LLM provider** (not mocked) —
+  translated `"Why Migrations Matter"` (a lesson not touched in Phase 2, python /
+  building-rest-apis-with-fastapi's sibling path): `generate` → 4 sections + 10 exercises drafted.
+  - **🔴 Real content-quality finding, exactly what the review step exists to catch:** the LLM
+    wrapped one entire section in a stray outer ` ```markdown...``` ` fence that doesn't exist in
+    the English original (Devanagari body text, not code, ending up fenced). Caught at the review
+    step, fixed via the admin edit endpoint (`PATCH .../translations/sections/{id}`) before ever
+    publishing — a direct, real demonstration of why "generate → review → publish" and not
+    "generate → publish" is the right rule, on the very first real generation run.
+  - `publish` → learner endpoint served the corrected Hindi with `translation_stale: false`,
+    `answer` unchanged, `correct_option_index` correctly computed.
+  - Lesson version bumped → learner endpoint immediately read `translation_stale: true` (still
+    served, not pulled) → `publish` reported the stale rows in `blocked_sections`/
+    `blocked_exercises` and published nothing → `generate` again (fresh) → learner fell back to
+    English (draft, not yet published) → `publish` → `translation_stale: false` again. Full cycle
+    verified end-to-end on live infra.
+- **Tests:** `test_translation_workflow.py` (8 tests — never-auto-publish, 503-writes-nothing,
+  admin-edit-reverts-to-draft, option-count-mismatch-rejected, malformed-AI-reply-discarded,
+  publish-matches-answer-identity, stale-draft-blocked-then-unblocked-by-regenerate,
+  regenerate-takes-published-offline-until-republished). **Full backend regression: 1479 passed, 2
+  skipped, 1 deselected** — zero regressions from this change across the entire suite.
+- **Explicitly NOT done yet:**
+  - No bulk translation — still ONE lesson from Phase 2 plus ONE lesson from this Phase 3 run
+    have real Hindi content.
+  - No batch/multi-lesson generate — the endpoints are per-lesson; a "generate for every published
+    lesson in a path" bulk action is future work, deliberately not built yet.
+  - Static UI string localization, syllabus/list-endpoint localization, and the stale-translation
+    UI banner remain not started (per the owner's explicit "don't start these yet" instruction).
+  - **Backlog item (does not block anything):** browser/E2E UI verification once
+    `chromium-cli`/browser automation is available in this environment — this session verified via
+    the real Docker stack + exact HTTP/grading/admin-workflow contract instead.
+- **Hinglish-register lock applied retroactively, same session:** after the owner's correction
+  above, both lessons' Hindi drafts were REGENERATED with the corrected prompt and re-published —
+  `"Why Migrations Matter"` (this lesson) came back with NO stray fence and a genuinely Hinglish
+  register (`"Base.metadata.create_all() existing tables ko modify nahi kar sakta..."`) instead of
+  the earlier heavier-Devanagari style; verified by diffing the regenerated output against the
+  pre-lock version. `"Request Bodies with Pydantic"` (Phase 2's hand-written lesson) was already
+  written in Roman-script Hinglish and needed no rework.
+- **Last reconciled:** 2026-08-21
+
+#### [x] Phase 4 — static UI localization infra, deliberately kept small (2026-08-21)
+> **Owner brief: keep this boring.** "Static UI localization infrastructure → but Hindi mode
+> mostly keeps familiar English UI labels. Don't waste time translating every button." Built the
+> lookup infra + ONE real vertical slice (same discipline as every prior phase — prove it on one
+> real thing before scaling), then stopped, per the explicit "ship learner-visible value quickly,
+> not more architecture" instruction.
+- **Infra:** `frontend/src/lib/i18n.ts` — a plain `{key: {en, hi?}}` dictionary + `t()`/`useT()`/
+  `useLanguage()` (reads `preferred_language` straight off the existing auth store, no separate
+  "UI language" state to drift out of sync with it). Deliberately NOT a full i18n library — this
+  repo has none yet and doesn't need one for a small, curated string set (per CLAUDE.md, "do NOT
+  duplicate UI components just because they have two languages" — this is a string lookup, not a
+  second component tree). Missing `hi` copy silently falls back to English; an unknown key
+  renders itself (visible dev-time signal, never a blank).
+  - `PRODUCT_CHROME_STAYS_ENGLISH` is an explicit, documented list (Submit, Next, Continue,
+    Review, Practice, Try Again, Start Learning, View Progress, Correct, Dashboard) of labels
+    that are NOT looked up through `t()` at all — components keep rendering literal English text
+    exactly as before this feature existed. Listed so "not translated" reads as a reviewed
+    decision, not a gap someone forgot.
+- **The one slice:** the Progress page's motivational line (`app/(dashboard)/progress/page.tsx`)
+  — chosen because it's genuinely prose (not a label), self-contained, and NOT governed by the
+  dashboard's Journey Authority ADRs (the dashboard itself was deliberately avoided for this —
+  too heavily ADR-governed for a "keep it boring" slice). 4 variants translated to natural
+  Hinglish (e.g. `"Every lesson is a step forward. Keep going!"` → `"Har lesson ek step forward
+  hai. Aise hi lage raho!"`), everything else on that page (labels, stat names, "Progress" itself)
+  untouched.
+- **Verified:** `next build` type-checked clean (this repo's `typescript.ignoreBuildErrors` gate
+  is OFF, so a red `tsc` would have failed the build); rebuilt + redeployed the real frontend
+  container and grepped the served `.next` bundle for the Hinglish string to confirm it actually
+  shipped (the CLAUDE.md "a started, healthy container is not proof the code shipped" rule).
+- **Explicitly NOT done (intentionally, per the owner's "keep it boring" + "ship value, don't
+  keep refining architecture" instructions):**
+  - No sweep of the rest of the app — this was one page, one motivational line, as a deliberate
+    stopping point, not a partial rollout that got cut short.
+  - The heavily-ADR-governed dashboard (Journey Authority / Lucy Mentor Home copy) was
+    deliberately NOT touched in this pass — any future Hinglish pass there needs to go through
+    that surface's own review process, not be folded into a "boring infra" phase.
+  - No admin UI to manage `STRINGS` entries — it's a plain source file, edited like any other
+    code, which is appropriate at this size.
+- **Priority now, per the owner: bulk Hindi/Hinglish LESSON content is the major task from here**
+  — not further static-UI sweep, not further architecture. The Phase 3 admin workflow
+  (generate → review → publish) is what scales that; static UI stays a minor, occasional
+  follow-up touched only where a specific page's copy genuinely calls for it.
+- **Last reconciled:** 2026-08-21
+
+#### [x] Phase 5A — complete Python curriculum in Hinglish (2026-08-22)
+> **Python declared complete.** 111/111 published Python lessons processed via the Phase 3
+> `generate → draft → review → publish` workflow — never bulk-published without the automated
+> integrity gate, and every flagged/failed item was individually investigated (not blanket-retried)
+> before deciding publish vs. leave-as-English-fallback. Other technology curricula (JavaScript,
+> React, etc.) are explicitly NOT started — Python-only per the owner's scoped instruction.
+- **Coverage:** 110/111 lessons fully published (all sections + all exercises); 1 lesson
+  (`RAG Evaluation basics`) has zero sections/exercises at all — a **pre-existing platform gap**
+  (`generation_status: pending` despite `status: published`), not a translation defect, flagged
+  and deliberately left unfixed (out of this feature's scope); 1 lesson (`Context Managers for
+  Safe File Handling`) has 9/10 exercises published — the 10th's English options are literal
+  Python code containing nested single-quotes, which reliably breaks the LLM's JSON output
+  (confirmed non-stochastic via 3 direct manual retries, not a transient failure). Falls back to
+  English for that one exercise, verified safe (`correct_option_index` still computes correctly)
+  — no bulk-publish-anyway override was used.
+- **🔴 Two real bugs found and fixed during the bulk rollout, both with regression tests:**
+  - **Connection-pool leak** in the bulk driver's own `admin_token()` helper (opened a
+    `SessionLocal()` per lesson, never closed) — crashed the batch at lesson 18 with
+    `QueuePool limit ... reached`. Fixed with `with SessionLocal() as db`.
+  - **🔴 Check-then-insert race in `translation_service.generate_translation_draft`**
+    (`app/services/translation_service.py`): two overlapping `generate` calls for the SAME
+    lesson (root cause: a `TaskStop`'d background job's *host-side* wrapper died but its
+    *container-side* `python3` process kept running and inserting rows late — `docker exec`
+    does not propagate the kill into the container; confirmed via `ps aux` showing two live
+    `bulk_translate_python.py` processes) could both decide "no row exists yet" and collide on
+    INSERT, raising an unhandled 500 (`UniqueViolation` on `uq_section_translation_lang` /
+    `uq_exercise_translation_lang`). Fixed with `_upsert_section_translation` /
+    `_upsert_exercise_translation`: a `SAVEPOINT`-wrapped insert attempt that catches
+    `IntegrityError` and converts a lost race into the UPDATE it should have been, instead of
+    failing the request. Regression test:
+    `test_upsert_section_translation_survives_a_lost_race` (forces the exact stale-read →
+    INSERT-conflict path via a monkeypatched query). **Operational lesson: `TaskStop` on a
+    `docker compose exec` background task does NOT kill the process inside the container —
+    verify with `docker compose exec backend ps aux` and `kill -9` the PID directly if a task
+    needs to actually stop.**
+  - Also hardened (same rollout): the Phase 2/3 LLM prompts now explicitly forbid echoing the
+    `Lesson:/Topic:/Section:` context lines as literal output headers (found twice, both fixed
+    in-place before this batch — see Phase 3 above), plus a defensive
+    `_strip_echoed_context_header` post-processor and one JSON-parse retry in
+    `translate_exercise` as a second line of defense.
+- **Content quality: 0 defects** across the full published set — 440 sections + 1089 exercises
+  scanned for echoed headers, stray/unbalanced fences, empty content, and malformed options.
+- **Learner-side verification: PASS** on a 10-lesson sample spanning every major Python framework
+  (mypy, FastAPI basics/REST/auth/testing, OOP, relationships, modules, and the one known
+  mixed-language lesson) — EN/HI resolve correctly, `answer` identity preserved,
+  `correct_option_index` computed, grading correct in Hindi, EN↔HI switching preserves
+  progress/attempts exactly, `translation_stale` reads `false` throughout (no stale published
+  rows found: 0/0 across the whole curriculum).
+- **Full backend regression: 1490 passed, 2 skipped, 1 deselected, 1 failed.** The 1 failure
+  (`test_diagnostic_evidence_contract.py::test_answer_is_refused_once_the_skill_is_no_longer_unknown`)
+  is in `diagnostic_service.py` — an **untracked file this session never touched** (confirmed via
+  `git status`), belonging to separate, uncommitted work elsewhere in this shared checkout (see
+  [[shared-checkout-test-contamination]] memory). Flagged, not fixed — out of scope.
+- **Explicitly NOT done:** JavaScript/React/other technology curricula (Python-only per scope);
+  bulk generation tooling was not made a permanent admin feature (the driver script is a one-off
+  utility, not wired into the admin UI — Phase 3's per-lesson panel remains the supported
+  interactive path; a "bulk generate a whole path" button is future work if ever needed).
+- **Last reconciled:** 2026-08-22
+
+#### [x] Phase 5B — JavaScript Fundamentals curriculum in Hinglish (2026-08-22)
+> **Owner ruling: Python is the reference implementation, frozen — reuse the exact pipeline,
+> no new architecture.** Confirmed true: zero code changes were needed to translate this
+> curriculum. Same `generate → draft → review → publish` workflow, same automated integrity
+> gate, same batch discipline (6 + 6, not all 12 at once).
+- **Scope:** the `JavaScript Fundamentals` domain specifically (`javascript-basics` +
+  `working-with-data`, 12 lessons) — NOT the `React` domain, which also sits under the
+  `javascript` Technology but is a separate scope the owner did not select for this pass.
+- **Batch 1 (6 lessons, javascript-basics):** 5/6 clean; 1 (`Control Flow`) flagged by the
+  automated integrity gate for the same known stray-outer-fence pattern from the Python rollout
+  (recurs at a low but nonzero rate even with the hardened prompt) — fixed via the same
+  strip-and-republish approach, then published. Rescanned: 24/24 published sections clean.
+- **Batch 2 (6 lessons, working-with-data):** 6/6 clean, 0 flagged.
+- **Coverage: 12/12 lessons fully published**, 0 incomplete, 0 stale, **0 content-quality
+  defects** across 48 published sections.
+- **Learner-side verification: PASS on all 12/12 lessons** (not just a sample, since the whole
+  curriculum is only 12 lessons) — EN/HI resolve correctly, `answer` identity preserved,
+  `correct_option_index` computed, grading correct in Hindi, EN↔HI switching preserves
+  progress/attempts exactly.
+- **Regression:** `test_translation_workflow.py` + `test_learner_language.py` — 19 passed.
+- **No new bugs found** in the pipeline itself this round — the only issue was the pre-known
+  stray-fence content defect, caught by the existing gate exactly as designed.
+- **Explicitly NOT done:** React (separate domain, not in scope), any other JavaScript-adjacent
+  curriculum.
+- **Last reconciled:** 2026-08-22
+
+#### [x] Phase 5C — React curriculum in Hinglish (2026-08-24)
+> Same frozen pipeline, zero code changes needed. **18/18 lessons** across 3 frameworks
+> (`components-and-rendering`, `effects-and-data-fetching`, `state-forms-and-lifting-state`),
+> run as 3 batches of 6 with verification between each.
+- **Coverage: 18/18 published**, 0 incomplete, 0 stale, 0 leftover drafts, **0 content-quality
+  defects** across 72 published sections.
+- **Learner-side verification: PASS on all 18/18** — EN/HI resolve, `answer` identity preserved,
+  `correct_option_index` computed, grading correct in Hindi, EN↔HI preserves progress/attempts.
+- **Regression:** 28 passed (`test_translation_workflow` + `test_learner_language` +
+  `test_content_projection` + `test_exercises_p1`).
+- **2 lessons flagged by the integrity gate**, both the SAME pre-existing English defect
+  (backlog 0f), not translation faults — see below.
+- **🔍 NEW CHECK ADDED THIS ROUND — code-block integrity.** React's JSX/TSX is denser than
+  Python's, so before trusting the batch a check was added comparing every fenced code block
+  EN-vs-HI and run **retroactively across all 512+ published translations** (Python + JS +
+  React):
+  - **0 executable-code changes anywhere.** No identifier, JSX, keyword, or user-facing string
+    literal was ever altered (`'Clicked!'` etc. correctly stay English).
+  - **~63 comment-only differences** — inline comments translated
+    (`// Update state` → `// State update karo`). Judged **acceptable and arguably desirable**
+    for a Hinglish learner; the check now distinguishes translated-comment from changed-code
+    rather than flagging both.
+  - ⚠️ **Measurement lesson worth keeping:** the check's first version compared HI against the
+    RAW English. For the 3 lessons carrying the pre-existing ` ```markdown ` wrapper (backlog
+    0f) that inflates English's fence count by one pair and produces a **false** "dropped code
+    block" alarm — which was reported before being caught. Always unwrap the English the same
+    way before comparing. Re-checked correctly: those lessons' code blocks are **byte-identical**.
+- **Explicitly NOT done:** the 3 pre-existing English wrapper defects (backlog **0f**) were
+  found by this work but deliberately NOT fixed from inside it — the language feature must not
+  mutate canonical English content, and fixing them will make those Hindi translations stale
+  (needing regeneration) which is a decision for whoever owns that item.
+- **Last reconciled:** 2026-08-24
+
+#### [x] Phase 5D — .NET / ASP.NET Core curriculum in Hinglish (2026-08-25)
+> Smallest curriculum so far — **6 lessons**, one batch, same frozen pipeline, zero code changes.
+- **Coverage: 6/6 published**, 0 incomplete, 0 stale, 0 leftover drafts, **0 content-quality
+  defects** across 24 sections. **Learner verification: PASS on 6/6.** Regression: 28 passed.
+- **1 lesson flagged — the known backlog-0f English wrapper** (`Attribute Routing`, section
+  `a49de23a`, the exact row already listed in 0f). Handled per the owner's ruling: the wrapper
+  was stripped from the **Hindi copy only**, canonical English left untouched (so nothing went
+  stale and 0f remains intact as its own task). All 7 C# blocks verified byte-identical first.
+- **Code-integrity checker refined (finding, not a defect).** One .NET block flagged as "code
+  changed" turned out to be **indentation-only**: the English source has two lines at column 0
+  while the rest are indented, and the translation normalised them. Verified line-by-line —
+  every line identical after `.strip()`, whitespace-normalised forms equal. C# is
+  whitespace-insensitive, so this is harmless (arguably an improvement). **The checker's
+  "verbatim code" rule must therefore distinguish three tiers, not two:** byte-identical /
+  whitespace-or-comment-only (acceptable) / token-level change (real defect). Only the third
+  is a defect. Same class of over-strict alarm as the wrapped-English fence miscount recorded
+  in Phase 5C — measurement bugs in the checker have now produced 2 of the 3 "code integrity"
+  alarms seen across this whole rollout.
+- **Running total: 146 lessons Hinglish-ready** across 147 published lessons in the target
+  curricula. ⚠️ **Corrected 2026-08-25** — earlier notes (and the "147" figure repeated in
+  chat) counted `RAG Evaluation basics`, which has **zero sections/exercises** and therefore
+  nothing to translate. Accurate split: Python 110 translated of 111 published (1 empty),
+  JS Fundamentals 12, React 18, .NET 6 → **146 translated, 0 translatable-but-missing, 1
+  untranslatable-by-content-gap.**
+- **Last reconciled:** 2026-08-25
+
+#### [x] Language toggle UX — instant switching + animation (2026-08-25)
+> Owner report: *"toggle par click karo to content turant change nahi hota, page refresh karna
+> padta hai"* — plus a request for smoother visuals.
+- **🔴 Root cause (real bug, not polish):** the toggle correctly PATCHed `preferred_language`
+  and updated the auth store, but **every already-fetched page kept its old text** because
+  their fetch effects didn't depend on language. `learn/lessons/[lessonId]` depended on
+  `[lessonId, previewRevisionId]` and `practice/[lessonId]` on `[lessonId]` — so the content
+  only changed on a manual refresh, which read as "the toggle does nothing".
+- **Fix:** `useLanguage()` is now a fetch dependency on both pages. `chat/page.tsx` was
+  deliberately NOT changed — it only reads the lesson *title*, which is never translated, so a
+  language dep there would be a pointless refetch.
+- **Smoothness (two parts, both deliberate):**
+  1. **Optimistic toggle** — the pill slides on click, before the PATCH resolves; rolls back
+     visibly (red border, 2s) on failure. Making a learner watch a spinner to change wording
+     implies something risky is happening.
+  2. **No skeleton flash** — a language switch re-fetches the SAME lesson, so tearing the page
+     down to a loading skeleton is wrong. The viewer now fades the current content
+     (`opacity-40`) and leaves it on screen until the new copy lands.
+- **Extracted** the inline toggle from `(dashboard)/layout.tsx` into
+  `components/language-toggle.tsx` (sliding-pill indicator via `translateX`,
+  `motion-reduce:transition-none`, `aria-pressed`, equal-width grid so the pill aligns).
+- **Verified:** `next build` type-checked clean; both images rebuilt and the new strings
+  (`Learning language`, `translateX`) confirmed present in the served `.next` bundle.
+  ⚠️ **NOT browser-verified** — no browser automation in this environment; the dependency-array
+  fix and animation are verified by build + code review, not by driving the UI.
+
 <<<<<<< HEAD
 =======
 #### ✅ ADMIN ANALYTICS OVERHAUL — COMPLETE 2026-08-16 (final step: Dashboard Layout Redesign, P1.2)
@@ -1590,6 +2054,200 @@ experience surfaces waits until the learner can reliably move through the core c
   framework should be spot-checked for the same class of query-collision mismatch before
   trusting it blindly).
 
+#### ✅ CLOSED 2026-08-18/19 — object-oriented-programming: batch 1, all 12 lessons live
+- **Pack fixed before any generation, per explicit instruction** ("do NOT start generation
+  until verified"): the existing pack had 25 chunks of GitHub-repo-browser-page chrome from
+  `IrvKalb`/`PacktPublishing`/`leriomaggio` — legitimately Python-OOP-topic repos, but the
+  fetched text was navigation/file-listing HTML, not source or docs. Distinct defect class
+  from `control-structures-and-functions`'s wrong-*topic* source: this was right-topic,
+  bad-*extraction*. Fixed by surgical chunk deletion (not a rediscovery, which would likely
+  re-find the same badly-extracted repos) — 25 rows removed, `chunk_count` corrected to 19,
+  re-verified clean before touching generation.
+- **All 12 lessons regenerated research-grounded** via the same proven pipeline
+  (diversity rotation, missing-code/answerability, answer-consistency, evidence-anchoring,
+  options contract, strict validation). 11/12 clean on the first pass; **Special Methods**
+  human-reviewed and caught testing `__iter__`/`__next__` (iterator protocol) on
+  `mcq.std.04` — a concept this lesson never teaches (it only covers `__init__`, `__str__`,
+  `__repr__`, `__len__`, `__add__`). **The single-exercise revise gate then caught a SECOND,
+  identical-class defect while fixing the first**: `mcq.std.08` tested the same untaught
+  iterator protocol, missed by the initial manual scope-leak scan (which only grepped the
+  literal word "generator", present in 04's solution but not 08's). Both fixed together in
+  one coordinated operation — replaced with `__len__` (04) and a `__repr__` spot-the-mistake
+  question (08), each checked against the other 8 exercises AND against each other for
+  duplicates before either was accepted, via `llm_service.revise_exercise()` against the
+  draft's own data (same mechanism proven on `control-structures-and-functions`'s Organizing
+  Code with Functions fix). Required 3 attempts on 08 alone — 2 blocked by the Redis LLM
+  response cache replaying an identical duplicate-options defect on retry (fixed by varying
+  the instruction text to bust the cache, scoped to the one-off script, not `llm_service.py`
+  itself), 1 clean.
+- **All 12 lessons published**, `has_draft=false`, 10/10 exercises, `/provenance` confirms
+  `mode="research"` against the clean pack for every one. DB→Pool sync run and verified
+  `in_sync` via the real CCSS diff/push API (`content_pool/python/fundamentals/*.json`
+  updated, uncommitted). `python-basics` and `control-structures-and-functions` untouched
+  throughout, per standing instruction.
+
+#### ✅ CLOSED 2026-08-20 — error-handling-and-debugging: batch 2, all 8 lessons live
+- **New research pack found contaminated before generation started** (per instruction:
+  "verify the pack before generation, reject irrelevant/malformed sources") — of 2 admitted
+  sources / 17 chunks, 14 (82%) came from `docs.python.org/3/c-api/exceptions.html`: the
+  CPython C-extension API reference (`PyErr_SetString`, `PyObject*`, "Part of the Stable
+  ABI"), written for people embedding/extending the interpreter in C — not for any Python-
+  learner lesson. A third distinct defect class from the two found in earlier batches:
+  real host, real licence (PSF-2.0), right site, wrong *audience* — so neither the licence
+  gate nor the trust-tier gate would ever have caught it, and it out-ranked
+  `docs.python.org/3/tutorial/errors.html` (the actual intended teaching page) in search.
+- **Fixed at the registry level, not just this one pack**: `source_registry.py` gained a
+  path-scoped pre-gate exclusion (`_BLOCKED_PATH_PREFIXES`, `REASON_WRONG_AUDIENCE`) —
+  `docs.python.org`'s `/c-api/` tree is rejected by URL alone, before the licence gate would
+  otherwise admit it, while the rest of the host (tutorial/library/reference) is untouched.
+  Durable fix: protects every current and future Python path's pack, not a one-off deletion.
+  2 new tests in `test_source_registry.py`; 98/98 passed (`test_source_registry.py` +
+  `test_research_service.py` + `test_research_grounding_p1.py`).
+  `docker compose build backend` + `up -d --no-deps backend`, confirmed shipped via
+  `grep -c REASON_WRONG_AUDIENCE` on the running container before rebuilding the pack.
+- **Pack rebuilt** (old pack disabled via the real `/research/packs/{id}/disable` endpoint,
+  then a fresh `POST /admin/frameworks/{id}/research` run — persist-once only reuses an
+  existing pack while it's `ready` and non-disabled, so disabling first was required for an
+  actual rebuild rather than a no-op reuse). **Result is clean and better-targeted than
+  before**: with the C-API page now pre-gate-rejected, the SAME two queries surfaced
+  `docs.python.org/3/tutorial/errors.html` instead (11 chunks — try/except/finally, raise,
+  custom exception classes, exception chaining, syntax vs. runtime errors, exactly on
+  topic) + `docs.python.org/3/library/pdb.html` (3 chunks, debugger commands) — 2 sources,
+  14 chunks, both official docs.python.org, sampled and confirmed clean prose (no chrome,
+  no boilerplate).
+- **All 8 lessons generated research-grounded** (`use_research=true`, serial per
+  `GENERATION_CONCURRENCY=1`; 1 lesson needed a retry — the known single-slot retry-budget
+  pattern, not a new bug). Deterministic checklist passed 8/8 (4/4 sections, 10/10 exercises,
+  no duplicate slot_keys, no unanswerable/missing-code/answer-contradiction/duplicate
+  findings, every citation across all 8 traced to the clean pack).
+- **Human scope-alignment review found real defects in 2 of 8** — the class no deterministic
+  gate catches ("is this concept actually taught by THIS lesson"):
+  - **Debugging with Print Statements and the logging Module**: 2 of 10 exercises
+    (`mcq.std.03`, `.07`) tested `pdb` commands/breakpoints — this lesson teaches only
+    print()/logging, `pdb` is the separate "Interactive Debugging with pdb" lesson. Fixed via
+    the proven single-exercise-revise mechanism (both slots coordinated, checked against the
+    other 8 and each other), replaced with `logging.basicConfig` level semantics and a
+    print()-formatting question.
+  - **Handling Multiple Exception Types and Using else/finally**: **7 of 10** exercises
+    (`.00,.02,.03,.05,.06,.08,.09`) tested `ExceptionGroup`/`except*` (Python 3.11+, the
+    separate "Raising Exceptions and Exception Chaining" lesson's subject) — this lesson's
+    sections teach only classic per-type `except`/`else`/`finally`. Too large a fraction to
+    patch slot-by-slot, so **regenerated exercises-only**: reused the real pipeline functions
+    (`_plan_exercises_step`, `_gen_one_valid_slot`, `_fill_missing_exercise_slots_or_fail`,
+    `_review_exercises_step`) with NO fresh research retrieval — each slot grounded in the
+    lesson's own already-generated sections instead, sections/citations carried forward
+    byte-for-byte (verified via direct comparison).
+  - **Post-regeneration review found 2 MORE defects independent of scope-leak** — real
+    Python-execution errors the deterministic gates can't see (they only check internal
+    self-consistency, not actual behavior): `mcq.std.01`'s code put `else` *after* `finally`,
+    which is an actual `SyntaxError` (confirmed via `compile()`), not the "silently skipped at
+    runtime" behavior its answer claimed; `mcq.std.09` called a *correct*, idiomatic
+    except-ordering pattern "wrong" (the flagged handler WOULD run for any non-`ValueError`
+    exception). Both fixed via single-exercise revise, each replacement checked by directly
+    **running** the resulting code, not just the deterministic gates.
+  - **Then 2 borderline "multiple defensible options" questions tightened on request**
+    (`.02`, `.04`) — each had a second option that was also technically true, just less
+    complete, so neither was genuinely single-answer. Took 3 rounds: two attempts reshuffled
+    the same ambiguity (a distractor that happened to *also* satisfy the stated criterion for
+    the specific literal input shown) before a fully execution-verified redesign (every wrong
+    option asserts something now confirmed FALSE, not merely incomplete) closed it.
+- **Root fix, not a one-off**: the pack contamination (14/17 chunks from
+  `docs.python.org/3/c-api/exceptions.html`, the CPython C-extension reference — real host,
+  real licence, right site, wrong *audience*) was fixed at the registry level
+  (`source_registry.py`'s path-scoped `_BLOCKED_PATH_PREFIXES`/`REASON_WRONG_AUDIENCE`),
+  protecting every current and future Python pack, not just this one. 98/98 tests green
+  throughout.
+- **All 8 lessons published** via the real `publish-draft` path, `has_draft=false`, 10/10
+  exercises confirmed on the LIVE `exercises` table, `/provenance` confirms `mode="research"`
+  against the clean pack (100% citations research-method) for every one. DB→Pool sync run and
+  independently re-diffed `in_sync` (62/62 in `python/fundamentals`, 0 diverged/db_ahead/
+  pool_ahead/unmanaged) via the real CCSS diff/push API — only `content_pool/python/
+  fundamentals/{manifest,sections,exercises}.json` touched, uncommitted. `python-basics`,
+  `control-structures-and-functions`, and `object-oriented-programming` untouched throughout.
+  Temp admin account deactivated at batch close.
+
+#### ⏸️ PAUSED (deliberate) 2026-08-20 — owner milestone: Python curriculum quality arc closed, further batches on hold
+- **Owner-declared milestone, not an engineering stopping point**: "Python ka main curriculum
+  genuinely done hai." Four Python Fundamentals paths have now been through the full arc this
+  session — research-grounded regeneration → human scope/correctness review → targeted fixes
+  → publish → DB→Pool sync → independent re-verification: **Python Basics** (9 lessons),
+  **Control Structures and Functions** (10), **Object-Oriented Programming** (12), **Error
+  Handling and Debugging** (8) — 39 lessons total, all `published`/`has_draft=false`/10-10
+  exercises/`mode="research"`/`in_sync`.
+- **Explicit owner decision: STOP starting new batches without a fresh readiness check.** The
+  proven pipeline (read-only check → research pack quality → existing generation/drafts →
+  smallest safe batch → generate → review → publish → sync) stays the reference process for
+  whenever work resumes — this is a pause, not an abandonment of the discipline.
+- **What's deliberately NOT touched by this arc, for accuracy**: 3 more real paths exist under
+  Python Fundamentals — **Best Practices and Code Review** (8 lessons), **File Input/Output
+  and Persistence** (8), **Modules and Packages** (7) — all already `published` from the
+  earlier July bulk-generation pass, but NOT re-verified against the research-grounded
+  pipeline or this session's scope-leak/correctness review discipline. They are not assumed
+  clean; they are simply out of scope until picked up. (Six `zz-*` framework rows under this
+  domain are pre-existing parity-test scaffolding with 0 lessons — not real content, ignore.)
+  FastAPI and React are untouched, per standing instruction, for the same reason.
+- **Next action is explicitly a PRODUCT one, not an engineering one**: use the platform as a
+  real learner (the UI polish — compact Key Points, collapsed-by-default long code blocks —
+  already shipped for exactly this). Resume framework/domain batches only when either (a) real
+  learner usage surfaces a concrete problem, or (b) the owner explicitly restarts the batch
+  process for a specific target.
+
+#### ✅ CLOSED 2026-08-20/21 — CCSS: publish now auto-syncs DB → Pool for that one lesson
+- **Root cause found via the owner-surfaced Sync Status screenshot**: `publish_content()`
+  (first-ever publish) and `publish_lesson_draft()` (draft → live, G7 path) both commit new
+  live content but never touch the canonical pool — pool sync only ever ran through the
+  separate, manual `/admin/sync/push` route. Every publish became a `db_ahead`/`diverged` row
+  until someone opened Sync Status and pushed by hand; the screenshot's "27 pending" was this
+  compounding across every publish since the pool was last touched by hand.
+- **Read-only diagnosis first, approved before any code changed** (owner-required gate): traced
+  both publish call sites, confirmed `content_sync.apply_push`/`verify_scope` already do exactly
+  "push only these lesson keys, then verify", confirmed the ONLY gap was resolving
+  `(tech/domain, path/lesson)` from a `lesson_id`, and confirmed **no new "pending" state/DB
+  column was needed at all** — `GET /admin/sync/diff` already computes `db_ahead`/`diverged` on
+  demand from live hashes, so a failed auto-sync just needs to fall through to that existing
+  signal to stay retryable. Also confirmed via grep that `pool_service.import_content_pool`
+  (the PULL/import direction) is the only other writer of `status=published`, and must NOT
+  trigger a push-back — excluded by construction (only the two publish routes call the hook).
+- **Implementation**: `content_sync.scope_and_key_for_lesson()` (new, resolves the chain,
+  returns `None` — never raises — for anything unresolvable) + `admin.py`'s
+  `_auto_sync_published_lesson()` (no-ops outside `CONTENT_AUTHORING_ENV`; calls the EXISTING
+  `apply_push`/`verify_scope`/`record_sync_run` for exactly one lesson; never raises into the
+  publish response). Wired into both publish routes, called after their own commit.
+- **Real finding from testing, fixed before merge**: the first draft called `db.rollback()` in
+  the failure branch (copying `_record_sync_history`'s pattern), but `apply_push`'s internals
+  never call `db.add()`/`db.commit()` — they only read the DB and write pool files. Calling
+  `rollback()` on a session with nothing to roll back triggered `ObjectDeletedError` on the
+  caller's next query in one test. Removed; documented why.
+- **Tests** (`test_publish_pool_autosync.py`, 11/11): all six required scenarios — draft never
+  touches the pool, publish auto-updates it, DB↔pool converge to `in_sync`, an unrelated lesson
+  stays byte-identical, a forced sync failure leaves the publish committed and the lesson
+  retryable (not rolled back), the manual Review & Sync still recovers afterward — plus
+  `scope_and_key_for_lesson` resolution/`None`-safety, a production-safety no-op test, and two
+  full HTTP round-trips through the real `/publish` and `/publish-draft` routes with real auth.
+  Full suite showed 338 unrelated failures from a concurrent session's shared-SQLite-file
+  contamination (documented hazard) — confirmed non-regressions by re-running every affected
+  file in isolation (100% pass) and confirming none reference the changed code at all.
+- **The pre-existing 27-pending backlog cleaned deliberately, not blindly**: read-only diff +
+  direct DB-vs-pool content comparison (not just hashes) on every diverged item before touching
+  anything. **26 of 27 were genuinely safe** — 20 `javascript/core` lessons with no pool
+  manifest at all (first-time canonicalization, nothing to lose), 5 `javascript-basics` lessons
+  where sections/exercises were byte-identical and only `order_index` differed (a `status=draft`
+  leftover acceptance-test lesson occupying position 1 had shifted them), and 1 `react` lesson
+  with a cosmetic question-wording difference. **1 was NOT pushed**: `working-with-data/arrays`
+  had two exercises (`mcq.std.06`, `.07`) where the DB side was independently confirmed, against
+  the real `references_uncontained_code` validator, to be a REGRESSED, broken version ("what
+  will the code output" with no code shown) while the pool held the clean one — pushing would
+  have silently destroyed working content and shipped two known-defective exercises. Pushed the
+  26 in 3 scoped calls, held `arrays` back, verified `171 in_sync / 0 pending` with the 1
+  divergence being exactly and only the excluded lesson.
+- **`arrays` repaired as its own tiny task, then used as the auto-sync's first live proof**:
+  restored `mcq.std.06`/`.07` to the pool's already-known-good content (not a fresh LLM
+  generation — the correct content already existed) via draft → the real `publish-draft`
+  route. The auto-sync fired for real and converged the lesson to `in_sync` with **zero manual
+  push** — the first live, non-test confirmation the feature works. **Final state: 172
+  in_sync, 0 pool_ahead, 0 db_ahead, 0 unmanaged, 0 diverged**, platform-wide.
+- Generation, research, UI, and all other existing content untouched throughout. No commits.
+
 #### ⏸️ SUPERSEDED CONTEXT — original batch triage (2026-08-17, pre-override)
 - **2026-08-17, read-only checkpoint across the 4 research-pack-ready frameworks** (FastAPI,
   python-basics, control-structures-and-functions, react — the only ones with a `ready`,
@@ -2726,7 +3384,33 @@ learner walkthrough satisfies** — and the next sprint is journey, not features
     `test_journey_authority_2_0_2.py`; the 2.0.1 pin that encoded the disproved assumption is
     amended with its supersession recorded. Full record:
     [`plans/phase-freeze-register.md`](plans/phase-freeze-register.md) §2.0.2.
-    **Last reconciled:** 2026-08-04.
+    ⚠️ **Reopened a THIRD time: Journey Authority 2.0.3 — Scope-Anchor Correction** (owner
+    ruling, 2026-08-27, condition 3). `current_journey.resolve()`'s own goal-vs-legacy authority
+    was already correctly wired into `/journey`, the dashboard's legacy Continue card,
+    `mission_composer`, `planner_service`, and `resume.current_lesson` — but
+    `learner_state._scope_anchor()` (which `progress`/Mentor-Notes stats and `unlocks` hang
+    their ancestry on) was the one caller never extended: for a goal-first learner it still fell
+    through `current_lesson (nulled) → last_completed → last_opened → learning_track's first
+    lesson`, resurrecting stale technology-track evidence (e.g. "Building REST APIs with
+    FastAPI 1/7") as the ACTIVE goal's current progress after Redo Onboarding. Fix is the same
+    shape as 2.0.1/2.0.2 — **scope input correction only**: `_scope_anchor` now gates on
+    `current_journey.kind == KIND_GOAL` and anchors to the first completed lesson on the
+    *active goal's own* `lesson_ids`, else `None` ("no evidence yet" rendered honestly) — never
+    on evidence from a goal/track that isn't currently active. Not a hide-Python hack: verified
+    across the full transition matrix on one learner (Python track → Redo → Interview Prep
+    JD#1 → Redo → Skill Enhancement/Python → Redo → different JD#2) that old evidence
+    legitimately RESURFACES as current when its own technology/skill becomes the active goal
+    again (Skill Enhancement→Python), and stays excluded when the active goal doesn't cover it
+    (Interview Prep JD#1, JD#2) — confirming the fix is `current_journey.lesson_ids`-driven, not
+    a special case. Legacy no-goal learners unaffected (unchanged fallback chain). Frontend
+    audit found no client-side cache (no `persist` middleware, no SWR/react-query) that could
+    show a previous goal's stale data — `/dashboard`, `/journey`, `/goal` each fetch
+    `/learner/state` / `/goal-path/current` fresh on every route mount. 56/56 affected backend
+    tests pass. Verified via live API calls (register → onboard → complete lesson → redo →
+    goal/JD → inspect `/learner/state`) rather than a headed browser (no Playwright/chromium-cli
+    available in this session) — a literal UI screenshot pass remains a nice-to-have, not a
+    blocker, given the architecture-level (API + frontend-source) evidence.
+    **Last reconciled:** 2026-08-27.
   - [x] **Onboarding v1 — FROZEN 2026-08-02** (tag `onboarding-v1`;
     [ADR 0028](decisions/0028-onboarding-freeze-lessons-learned.md)). Ran as a **brand-new
     discovery** per the owner — no assumptions inherited from Journey Authority except its

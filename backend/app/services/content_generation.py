@@ -24,6 +24,7 @@ from app.repositories.content_repository import content_repository
 from app.services.llm_service import llm_service
 from app.services.exercise_planner import exercise_planner
 from app.services.datasource_service import retrieve, framework_has_data
+from app.services.visual_preservation import preserve_visuals, describe_visuals
 from app.core.exceptions import ResourceNotFoundError, ValidationError
 
 logger = logging.getLogger("Praxis924.Generation")
@@ -301,13 +302,21 @@ def revise_section_content(db: Session, section_id: UUID, instruction: str) -> L
     revised = llm_service.revise_section(
         section_label=label, content=section.content, instruction=instruction,
         title=lesson.title, topic=lesson.topic or "", source=source,
+        # Teaching Connection: tell the model which hand-authored visuals this section
+        # already has so its rewrite introduces and interprets them. The blocks
+        # themselves are re-spliced by preserve_visuals() — this is context only.
+        existing_visuals=describe_visuals(section.content),
     )
     if revised is None:
         raise LLMUnavailableError(
             "The AI provider is unavailable (or no provider is configured) — the section was left unchanged."
         )
 
-    section.content = revised
+    # Same 2026-08-25 regression as the generate path: `revise_section` is given the
+    # section's markdown but the LLM's prompt has no notion of `visual:` fences, so its
+    # rewrite drops them. Splice them back deterministically before persisting — a
+    # revise must not be a way to silently delete hand-authored teaching visuals.
+    section.content = preserve_visuals(revised, section.content)
     # Re-score so the quality badge reflects the revised content.
     level = getattr(lesson.level, "value", lesson.level) or "basic"
     section.score = llm_service.score_section(
@@ -345,12 +354,19 @@ def preview_section_revision(db: Session, section_id: UUID, instruction: str) ->
     revised = llm_service.revise_section(
         section_label=label, content=section.content, instruction=instruction,
         title=lesson.title, topic=lesson.topic or "", source=source,
+        # Teaching Connection: tell the model which hand-authored visuals this section
+        # already has so its rewrite introduces and interprets them. The blocks
+        # themselves are re-spliced by preserve_visuals() — this is context only.
+        existing_visuals=describe_visuals(section.content),
     )
     if revised is None:
         raise LLMUnavailableError(
             "The AI provider is unavailable (or no provider is configured) — no revision was produced."
         )
-    return {"current": section.content, "proposed": revised}
+    # Preserve here too, or the diff shows visuals being deleted and accepting the
+    # preview (which persists `proposed` verbatim via PATCH /content/sections/{id})
+    # really would delete them. Preview must equal what Accept writes.
+    return {"current": section.content, "proposed": preserve_visuals(revised, section.content)}
 
 
 _EX_LABELS = {

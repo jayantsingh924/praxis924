@@ -36,6 +36,9 @@ interface UserProfile {
   phone?: string | null
   avatar_url?: string | null
   email_verified?: boolean
+  /** Learner's language preference — "en" | "hi". Presentation-only: never
+   *  changes lesson progress, mastery, or Mentor OS state. Defaults to "en". */
+  preferred_language?: "en" | "hi"
 }
 
 interface AuthState {

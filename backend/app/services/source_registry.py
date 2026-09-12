@@ -142,6 +142,25 @@ _BLOCKED_HOSTS = frozenset({
 })
 _BLOCKED_SUFFIXES = (".stackexchange.com",)
 
+# Path-scoped exclusions on an otherwise-allowlisted documentation host. Not a host
+# block: docs.python.org is exactly the right host for a Python curriculum, but its
+# /c-api/ tree is the CPython C-extension API reference (PyErr_SetString, PyObject*,
+# "Part of the Stable ABI") — written for people embedding or extending the
+# interpreter in C, not for any Python-learner lesson this platform builds. It is
+# real, permissively-licensed (PSF-2.0) and passes every other check, which is exactly
+# why the pre-gate has to name it explicitly rather than rely on the licence/trust
+# gates to catch it. Found 2026-08-20: it out-ranked docs.python.org's own
+# tutorial/errors.html in search results for the "Error Handling and Debugging" path
+# and became 14 of that pack's 17 chunks — wrong audience, not wrong licence, so
+# neither existing gate would ever have caught it.
+_BLOCKED_PATH_PREFIXES: dict[str, tuple[str, ...]] = {
+    "docs.python.org": ("/3/c-api/", "/c-api/"),
+}
+
+
+def _is_blocked_path(host: str, path: str) -> bool:
+    return any((path or "").startswith(p) for p in _BLOCKED_PATH_PREFIXES.get(host, ()))
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Licence policy — task 2.3 / 2.4
@@ -188,6 +207,7 @@ _SPDX_ALIASES = {
 # (ResearchRun.pre_gate_rejected / license_rejected) and an over-filtering rule has to be
 # identifiable from the logs, not guessed at.
 REASON_BLOCKED_PLATFORM = "blocked_platform"
+REASON_WRONG_AUDIENCE = "wrong_audience_path"
 REASON_NOT_ALLOWLISTED = "not_allowlisted"
 REASON_BAD_URL = "bad_url"
 REASON_INSECURE_SCHEME = "insecure_scheme"
@@ -290,6 +310,12 @@ def classify_url(url: str) -> UrlVerdict:
     # Hard blocks first, so no later rule can re-admit them.
     if is_blocked_host(host):
         return UrlVerdict(False, raw, host=host, reason=REASON_BLOCKED_PLATFORM)
+
+    # Path-scoped exclusion on an otherwise-trusted host — checked before the
+    # doc-domain table so a wrong-audience page never reaches the licence gate
+    # (it would pass; PSF-2.0 is permitted) and never gets counted as admitted.
+    if _is_blocked_path(host, parts.path or ""):
+        return UrlVerdict(False, raw, host=host, reason=REASON_WRONG_AUDIENCE)
 
     for table, source_class in (
         (_OFFICIAL_DOC_DOMAINS, SOURCE_OFFICIAL_DOCS),

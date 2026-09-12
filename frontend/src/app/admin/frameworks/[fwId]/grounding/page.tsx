@@ -73,6 +73,13 @@ export default function GroundingAndAuthoringPage() {
     window.scrollTo({ top: 0, behavior: "smooth" })
   }, [])
 
+  // Same surface as `report`, but into the red error banner — a failed build is not a success
+  // notice with different colouring, it needs the admin's attention and a reason.
+  const reportError = useCallback((message: string) => {
+    setError(message)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }, [])
+
   // ── Research completion ───────────────────────────────────────────────────
   // Keyed off the RUN ID reaching a terminal status, not off observing a `building` state: a
   // build that finishes between two poll ticks would never be seen, and the admin would get
@@ -87,16 +94,20 @@ export default function GroundingAndAuthoringPage() {
     if (run.id === pending.runIdAtClick) return
     pendingBuild.current = null
     if (run.status === "failed") {
-      report("The research build failed — the run counters below show where it stopped.")
+      // Surface the run's own error when the backend recorded one — "the build failed" with
+      // no reason forces the admin to open Details and hunt through counters for a clue that
+      // may not even be there (a network/provider failure shows up in `error`, not counters).
+      reportError(run.error ? `Research build failed — ${run.error}` : "The research build failed — the run counters below show where it stopped.")
       return
     }
     const pack = research.verdict.pack
     const chunks = pack?.chunk_count ?? run.chunks_stored ?? 0
     report(
       `Research pack ready${pack?.pinned_version ? ` (pinned to ${pack.pinned_version})` : ""} — ` +
-        `${chunks} evidence ${chunks === 1 ? "chunk" : "chunks"} available for lesson generation.`,
+        `${chunks} evidence ${chunks === 1 ? "chunk" : "chunks"} available. ` +
+        `Generate lessons from research below, or from the lesson list.`,
     )
-  }, [research.research, research.verdict.pack, report])
+  }, [research.research, research.verdict.pack, report, reportError])
 
   // ── Material completion ───────────────────────────────────────────────────
   // Fires when a source finishes INDEXING, not when the upload POST returns. "Uploaded" is not

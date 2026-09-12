@@ -98,6 +98,15 @@ export function ResearchPanel({ research: r }: { research: UseResearch }) {
         )
       )}
 
+      {/* The run's own error, when the backend recorded one — "failed" with no reason forces
+          a trip into Details to find a clue that a network/provider failure may not even leave
+          in the counters. */}
+      {verdict.state === "failed" && run?.error && (
+        <p data-testid="research-error" className="mt-2 text-xs text-red-300">
+          {run.error}
+        </p>
+      )}
+
       {/* Actions pinned to the bottom so two side-by-side cards line up regardless of body
           length — mt-auto rather than a fixed height, which would clip on a phone. */}
       <div className="mt-auto pt-4 flex items-center gap-2 flex-wrap">
@@ -113,7 +122,7 @@ export function ResearchPanel({ research: r }: { research: UseResearch }) {
             ) : (
               <RefreshCw className="w-4 h-4" />
             )}
-            {pack ? "Refresh" : "Build"}
+            {verdict.state === "failed" ? "Retry" : pack ? "Refresh" : "Build"}
           </button>
         )}
         {(run || pack) && (

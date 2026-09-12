@@ -33,6 +33,7 @@ import { LucyCelebration, type CelebrationFacts } from "../../../components/lucy
 import Link from "next/link"
 import { LucyFace } from "../../../components/lucy-face"
 import { LUCY_EDITOR } from "../../../lib/lucy-voice"
+import { useLanguage } from "../../../lib/i18n"
 
 type Tab = "quiz" | "challenge" | "about"
 type BottomTab = "output" | "result" | "attempts"
@@ -251,6 +252,10 @@ export default function PracticePage() {
     if (!token) router.replace("/login")
   }, [token, router])
 
+  // Exercises are served per-language, so this must be a fetch dependency —
+  // otherwise a language change leaves the practice workspace on stale text.
+  const language = useLanguage()
+
   useEffect(() => {
     let active = true
     contentService
@@ -273,7 +278,7 @@ export default function PracticePage() {
       .catch(() => { /* quiz simply renders fresh */ })
       .finally(() => { if (active) setPriorsReady(true) })
     return () => { active = false }
-  }, [lessonId])
+  }, [lessonId, language])
 
   // `passed` stays a local optimistic flag for the submit flow; its source of
   // truth is the canonical state's challenge_proven marker (OQ-3).

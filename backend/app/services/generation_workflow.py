@@ -42,6 +42,7 @@ from app.services.lesson_revisions import (
     snapshot_lesson, save_draft, lesson_is_published,
     REASON_REGENERATE, REASON_FILL_GAPS, REASON_REVISE,
 )
+from app.services.visual_preservation import preserve_visuals, describe_visuals
 from app.services.research_control import research_state
 from app.services.presentation_order import allocate_presentation_order
 from app.services.lesson_review import compute_review
@@ -426,15 +427,36 @@ def _ground_source_step(content_id: str, run_id: str) -> dict:
 
 
 @DBOS.step(retries_allowed=False)
+def _existing_visuals_step(content_id: str) -> dict:
+    """`{section_type: [{kind, anchor, gist}]}` for the lesson's CURRENT sections.
+
+    Teaching Connection (2026-08-26): the generate pass must know which hand-authored
+    visuals a section already has, so its prose introduces and interprets them instead
+    of ignoring a diagram `preserve_visuals()` will splice back in afterwards.
+
+    Returns METADATA only (kind + anchor + a <=120-char gist), never the block bodies —
+    DBOS checkpoints step returns into Postgres, and the actual `visual:` payloads stay
+    authoritative in the section rows where they already live.
+    """
+    db = SessionLocal()
+    try:
+        rows = db.query(LessonSection).filter(LessonSection.lesson_id == UUID(content_id)).all()
+        return {r.section_type.value: describe_visuals(r.content) for r in rows}
+    finally:
+        db.close()
+
+
+@DBOS.step(retries_allowed=False)
 def _gen_section_step(label: str, instructions: str, title: str, topic: str, source: str, level: str = "basic",
                        previously_written: str = "", exclusions: list | None = None,
-                       pinned_version: str | None = None, evidence_grounded: bool = False) -> str:
+                       pinned_version: str | None = None, evidence_grounded: bool = False,
+                       existing_visuals: list | None = None) -> str:
     # `pinned_version` defaults to None, so a seed-grounded call renders no version block
     # and the prompt stays byte-identical to its pre-Phase-2 form.
     content = llm_service.generate_section(
         section_label=label, instructions=instructions, title=title, topic=topic, source=source, level=level,
         previously_written=previously_written, exclusions=exclusions, pinned_version=pinned_version,
-        evidence_grounded=evidence_grounded,
+        evidence_grounded=evidence_grounded, existing_visuals=existing_visuals,
     )
     if content is None:
         raise LLMUnavailableError(f"LLM unavailable generating section '{label}'")
@@ -449,7 +471,8 @@ def _score_section_step(label: str, content: str, title: str = "", level: str = 
 @DBOS.step(retries_allowed=False)
 def _improve_section_step(label: str, content: str, source: str, score: int, title: str = "", level: str = "basic",
                           exclusions: list | None = None, pinned_version: str | None = None,
-                          evidence_grounded: bool = False, previously_written: str = "") -> str:
+                          evidence_grounded: bool = False, previously_written: str = "",
+                          existing_visuals: list | None = None) -> str:
     # The improve pass gets the SAME version as the draft. Without it a rewrite could
     # reintroduce another version's behaviour after the draft had it right. It also gets the
     # same `previously_written` context as the draft pass — otherwise the review/improve loop
@@ -458,6 +481,9 @@ def _improve_section_step(label: str, content: str, source: str, score: int, tit
         section_label=label, content=content, source=source, score=score, title=title, level=level,
         exclusions=exclusions, pinned_version=pinned_version,
         evidence_grounded=evidence_grounded, previously_written=previously_written,
+        # The improve pass needs them too, or it rewrites away the lead-in/lead-out the
+        # draft pass just wrote for the visual.
+        existing_visuals=existing_visuals,
     )
 
 
@@ -783,10 +809,24 @@ def _persist_sections_step(content_id: str, sections: list) -> None:
     Regenerate could erase hand-authored teaching with no way back (it happened in
     production on 2026-08-06). The snapshot is what makes that click undoable —
     never remove it, and never add another path that deletes sections without one.
+
+    Also preserves hand-authored `visual:` teaching blocks (2026-08-25 regression fix): a
+    section's markdown is the ONLY place they live (no separate schema field), the generator
+    never emits that syntax, and a plain overwrite silently deletes them. Read live before the
+    delete/draft below, and splice each section_type's existing blocks onto the newly generated
+    content of that SAME section_type — deterministically, never by asking the LLM to reproduce
+    them. See `services/visual_preservation.py`.
     """
     db = SessionLocal()
     try:
         lid = UUID(content_id)
+
+        existing_by_type = {
+            row.section_type.value: row.content
+            for row in db.query(LessonSection).filter(LessonSection.lesson_id == lid).all()
+        }
+        for s in sections:
+            s["content"] = preserve_visuals(s["content"], existing_by_type.get(s["section_type"]))
 
         # DRAFT-FIRST (owner rule, 2026-08-06): "AI can never overwrite published work.
         # AI only proposes changes. Authors publish them." A published lesson has an
@@ -1184,6 +1224,8 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
 
         sections = []
         section_texts = []
+        # Hand-authored visuals already in this lesson, so the prose can teach with them.
+        visuals_by_type = _existing_visuals_step(content_id)
         for order, (section_type, label, instructions) in enumerate(SECTION_PLAN):
             previously_written = "\n\n".join(section_texts)[-1500:]
             # Per-consumer retrieval (task 5.3). `section_source` is the lesson's base
@@ -1202,9 +1244,11 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
                     section_source = got["source"]
                     section_evidence = True
                     used_citations.extend(got["citations"])
+            section_visuals = visuals_by_type.get(section_type.value) or None
             content = _gen_section_step(label, instructions, title, topic, section_source, level,
                                        previously_written, exclusions,
-                                       research.get("pinned_version"), section_evidence)
+                                       research.get("pinned_version"), section_evidence,
+                                       section_visuals)
             score = _score_section_step(label, content, title, level)
             rounds = 0
             while score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS:
@@ -1214,7 +1258,8 @@ def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = Tr
                 # section against material it never read.
                 content = _improve_section_step(label, content, section_source, score, title, level,
                                                 exclusions, research.get("pinned_version"),
-                                                section_evidence, previously_written)
+                                                section_evidence, previously_written,
+                                                section_visuals)
                 score = _score_section_step(label, content, title, level)
             sections.append({
                 "section_type": section_type.value,
@@ -1617,6 +1662,10 @@ def _persist_revised_section_step(section_id: str, content: str, score: int) -> 
         section = db.query(LessonSection).filter(LessonSection.id == UUID(section_id)).first()
         if section:
             snapshot_lesson(db, section.lesson_id, reason=REASON_REVISE)
+            # Whole-lesson AI revise hits the same 2026-08-25 visual regression as the
+            # generate path — the LLM rewrite has no `visual:` fences, so persisting it
+            # raw deletes hand-authored teaching visuals. Splice them back first.
+            content = preserve_visuals(content, section.content)
             section.content = content
             section.score = score
             db.add(section)
