@@ -851,8 +851,7 @@
         "answer": "{\"status\": \"OK\"}",
         "solution": "The health check endpoint is defined to return a JSON object with the key 'status' set to 'OK', indicating that the API is running properly."
       }
-    ],
-    "agentic-ai": []
+    ]
   },
   "building-rest-apis-with-fastapi": {
     "request-bodies-with-pydantic": [

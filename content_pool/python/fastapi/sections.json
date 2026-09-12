@@ -179,36 +179,6 @@
         "score": 9,
         "rounds": 0
       }
-    ],
-    "agentic-ai": [
-      {
-        "section_type": "main_explanation",
-        "order_index": 0,
-        "content": "> **TL;DR:** **Agentic AI** refers to AI systems that can operate independently, making decisions and taking actions based on their environment.\n\n### What is Agentic AI?\n\n**Agentic AI** is a type of artificial intelligence that functions autonomously within a defined environment. Unlike traditional AI, which depends on human input for operation, agentic AI can evaluate situations, make decisions, and take actions independently. This capability enables it to adapt to changing conditions without ongoing human oversight.\n\n### Importance of Agentic AI\n\nAgentic AI is significant for several reasons:\n\n- **Autonomy:** Performs tasks without human intervention, allowing for continuous operation.\n- **Adaptability:** Learns from its environment, enhancing decision-making over time.\n- **Scalability:** Manages multiple tasks simultaneously, which is beneficial in complex fields like logistics and healthcare.\n\n### Examples of Agentic AI\n\nAgentic AI is utilized in various applications, such as:\n\n- **Autonomous Vehicles:** Cars that navigate and drive themselves using sensors and algorithms.\n- **Robotic Process Automation (RPA):** Software bots that automate repetitive business tasks without human input.\n- **Smart Assistants:** AI systems that autonomously manage schedules and control smart home devices.\n\n### Challenges and Considerations\n\nWhile agentic AI offers numerous advantages, it also presents challenges:\n\n- **Ethical Concerns:** Issues arise regarding accountability and the ethics of decision-making.\n- **Safety Risks:** Autonomous actions can lead to unintended consequences if the AI misinterprets its surroundings.\n- **Complexity in Design:** Creating effective agentic systems requires advanced algorithms and rigorous testing.\n\nUnderstanding agentic AI is essential for leveraging its benefits while addressing the challenges it presents. As technology evolves, the significance of agentic AI across various sectors is expected to increase, making it a vital area for developers and technologists to explore.",
-        "score": 8,
-        "rounds": 2
-      },
-      {
-        "section_type": "practical_explanation",
-        "order_index": 1,
-        "content": "### Practical Example\n\nIn this section, we will create a simple **Agentic AI** simulation that autonomously decides whether to take an action based on a given environmental condition. We will use a basic if-else structure to represent the decision-making process.\n\n#### Setup Steps\n\n1. **Create a new Python file** named `agentic_ai_example.py`.\n2. **Copy the following code** into the file:\n\n    ```python\n    # Define the environment condition\n    environment_condition = \"clear\"\n\n    # Define the agentic AI decision function\n    def agentic_ai_decision(condition):\n        if condition == \"clear\":\n            return \"Proceed with the task.\"\n        elif condition == \"obstacle\":\n            return \"Pause and assess the situation.\"\n        else:\n            return \"Condition unknown, take no action.\"\n\n    # Execute the decision-making process\n    decision = agentic_ai_decision(environment_condition)\n    print(decision)\n    ```\n\n3. **Run the script** using the command:\n   ```bash\n   python agentic_ai_example.py\n   ```\n\n4. **Verify the output** in your terminal. You should see:\n   ```\n   Proceed with the task.\n   ```\n\n### Walkthrough\n\n#### Environment Condition\n\n- The variable `environment_condition` is set to `\"clear\"` to simulate a scenario where the AI can proceed with a task.\n\n#### Decision Function\n\n- The function `agentic_ai_decision` takes the condition as input and uses an if-else statement to determine the action:\n  - If the condition is `\"clear\"`, it returns a message to proceed.\n  - If the condition is `\"obstacle\"`, it suggests pausing to assess the situation.\n  - For any other condition, it indicates that the condition is unknown.\n\n#### Execution\n\n- The decision function is called with the current `environment_condition`, and the result is printed to the console. This demonstrates how an **Agentic AI** can autonomously make decisions based on its environment.\n\n> **Tip:** You can modify the `environment_condition` variable to test different scenarios, such as changing it to `\"obstacle\"` to see how the AI responds.",
-        "score": 6,
-        "rounds": 2
-      },
-      {
-        "section_type": "key_principles",
-        "order_index": 2,
-        "content": "### Key Points / Rules / Principles\n\n- **Agentic AI** operates based on environmental conditions, making autonomous decisions to proceed, pause, or take no action.\n- The decision-making process uses **if-else statements** to evaluate the current state and determine the appropriate response.\n- Input conditions can be customized to test different scenarios, allowing for flexible experimentation with the AI's behavior.\n- The output of the decision function provides clear feedback on the action taken based on the evaluated condition. \n- **Testing** different conditions helps in understanding how Agentic AI adapts its responses to various environments.",
-        "score": 8,
-        "rounds": 0
-      },
-      {
-        "section_type": "summary",
-        "order_index": 3,
-        "content": "You have learned to implement a basic **Agentic AI** decision-making function that autonomously responds to environmental conditions. This foundational skill equips you to explore more complex AI behaviors in future lessons. Remember to test various input conditions to see how the AI adapts its responses to different scenarios.",
-        "score": 5,
-        "rounds": 2
-      }
     ]
   },
   "building-rest-apis-with-fastapi": {
