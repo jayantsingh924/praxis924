@@ -456,13 +456,48 @@ def _first_published_in_technology(db, tech_slug) -> ContentItem | None:
     return None
 
 
-def _scope_anchor(db, user, resume_obj: dict) -> ContentItem | None:
+def _scope_anchor(db, user, resume_obj: dict, journey: dict | None = None) -> ContentItem | None:
     """THE lesson progress/unlocks hang their ancestry on. Distinct from the navigation Position
     (which is legitimately empty for a caught-up learner) — a learner who has finished everything
     must still see their TRACK-scoped progress, never a demotivating platform-global % (ADR 0021:
-    platform is never primary). Falls back: current → last completed → last opened → track's first
-    lesson."""
+    platform is never primary).
+
+    Goal-first learners (`journey.kind == KIND_GOAL`) NEVER fall through to
+    `last_completed`/`last_opened`/`user.learning_track` — those are technology-track evidence
+    that predates (or is unrelated to) the active goal, and resurrecting them here is exactly how
+    "Building REST APIs with FastAPI 1/7" kept showing up on a learner's Interview Prep dashboard
+    after Redo Onboarding (`current_journey.py`'s founding bug, extended to this anchor). For a
+    goal-first learner the anchor is the first COMPLETED lesson on the goal path, else None —
+    "no evidence yet" must render honestly rather than inventing progress from a different goal.
+
+    Legacy/no-journey learners keep the original fallback: current → last completed → last
+    opened → track's first lesson."""
     import uuid as _uuid
+    from app.services import current_journey as _cj
+
+    if journey is None:
+        journey = _cj.resolve(db, user)
+
+    if journey.get("kind") == _cj.KIND_GOAL:
+        goal_lesson_ids = {str(x) for x in journey.get("lesson_ids") or []}
+        node = resume_obj.get("current_lesson")
+        if node and str(node["lesson"]["id"]) in goal_lesson_ids:
+            lesson = db.query(ContentItem).filter(
+                ContentItem.id == _uuid.UUID(node["lesson"]["id"]),
+                ContentItem.deleted_at.is_(None)).first()
+            if lesson is not None:
+                return lesson
+        if goal_lesson_ids:
+            completed = _completed_ids(db, user.id)
+            for lid in goal_lesson_ids:
+                if _uuid.UUID(lid) in completed:
+                    lesson = db.query(ContentItem).filter(
+                        ContentItem.id == _uuid.UUID(lid),
+                        ContentItem.deleted_at.is_(None)).first()
+                    if lesson is not None:
+                        return lesson
+        return None
+
     for key in ("current_lesson", "last_completed", "last_opened"):
         node = resume_obj.get(key)
         if node:
@@ -610,10 +645,23 @@ def recommendations(db: Session, user_id, resume_obj: dict) -> list:
 
 def state(db: Session, user) -> dict:
     """GET /learner/state — the one composite. Everything above, computed once, coherently."""
+    from app.services import current_journey as _cj
+
     r = resume(db, user.id)
+    _journey = _cj.resolve(db, user)
+    # The dashboard's Continue may not point outside the current journey: a learner who
+    # switched from a FastAPI goal to an AI-Engineer goal must not be walked back to
+    # "Creating Resources (POST)" wearing the new goal's badge. Progress is untouched — this
+    # only decides what is PRESENTED as the next step.
+    if not _cj.is_on_journey(_journey, ((r.get("current_lesson") or {}).get("lesson") or {}).get("id")):
+        r = dict(r)
+        r["current_lesson"] = None
+        r["off_journey"] = True
     # Navigation Position = where the learner would continue (empty when caught up). The SCOPE
-    # anchor is separate: progress/unlocks stay track-scoped even for a caught-up learner.
-    anchor = _scope_anchor(db, user, r)
+    # anchor is separate: progress/unlocks stay track-scoped even for a caught-up learner — but
+    # for a goal-first learner (`_journey.kind == KIND_GOAL`) it is goal-scoped, never resurrected
+    # from technology-track evidence (`_scope_anchor`'s own docstring explains why).
+    anchor = _scope_anchor(db, user, r, journey=_journey)
     from app.repositories.progress_repository import progress_repository
     summary = progress_repository.summary(db, user.id)  # streak/accuracy/active_days (already server)
     return {
@@ -627,8 +675,17 @@ def state(db: Session, user) -> dict:
                    "active_days": summary.get("active_days", 0)},
         "accuracy_pct": summary.get("accuracy_pct", 0),
         "unlocks": unlocks(db, user.id, anchor),
-        # The Journey page reads the WHOLE track (additive; ADR 0031 Am.1).
-        "journey": journey_paths(db, user.id, user.learning_track),
+        # JOURNEY AUTHORITY (2026-08-20): the ACTIVE GOAL owns the journey, not the track.
+        # This used to be `journey_paths(user.learning_track)` unconditionally, which is how a
+        # learner pursuing "Backend Engineer" was shown a 110-lesson Python curriculum with no
+        # overlap with their goal — and how archiving a goal still left that journey standing.
+        # `current_journey.resolve` returns the same shape, so consumers are unchanged.
+        "journey": _journey["paths"],
+        # Additive: what KIND of journey this is ("goal" | "legacy" | "none") and which goal
+        # it serves. A surface that needs to say "set a goal" must not infer it from an empty
+        # list — empty is also what a brand-new track looks like.
+        "current_journey": {"kind": _journey["kind"], "goal_id": _journey["goal_id"],
+                            "title": _journey["title"]},
         "recommendations": recommendations(db, user.id, r),
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }

@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import {
+  Target,
   LayoutDashboard,
   Map,
   BarChart3,
@@ -33,6 +34,7 @@ import { LucyLauncher } from "../../components/lucy-launcher"
 import { PaywallModal } from "../../components/paywall-modal"
 import { TrialBadge } from "../../components/trial-badge"
 import { BetaBanner } from "../../components/beta-banner"
+import { LanguageToggle } from "../../components/language-toggle"
 
 // How often to ping the backend while a tab is visible. Kept short enough that
 // "last active" / time-spent tracking stays reasonably accurate.
@@ -44,10 +46,15 @@ const HEARTBEAT_INTERVAL_MS = 30_000
 // feature — a menu item named "Lucy" filed her between Search and Messages as if
 // she were a screen. Chat stays reachable through her own presence: the floating
 // launcher on learning surfaces and the host's "Ask Lucy" link on the dashboard.
+// "My Goal" is named for how a learner thinks ("what am I working toward?"), not for the
+// engine behind it. It sits ABOVE Your Journey deliberately: the journey answers "where am
+// I in this track", the goal answers "where am I going and what is still missing" — and the
+// second question is the one that should frame the first.
 const SIDEBAR_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Search", href: "/search", icon: Search },
   { label: "Messages", href: "/messages", icon: MessageCircle },
+  { label: "My Goal", href: "/goal", icon: Target },
   { label: "Your Journey", href: "/journey", icon: Map },
 ]
 
@@ -57,7 +64,7 @@ const MOBILE_NAV_ITEMS = [
   { label: "Home", href: "/dashboard", icon: LayoutDashboard },
   { label: "Messages", href: "/messages", icon: MessageCircle },
   { label: "Search", href: "/search", icon: Search },
-  { label: "Journey", href: "/journey", icon: Map },
+  { label: "My Goal", href: "/goal", icon: Target },
 ]
 
 // Account-scoped destinations, surfaced only through the header avatar menu
@@ -332,6 +339,7 @@ export default function DashboardLayout({
                 <div className="hidden md:block">
                   <MessagesNavBadge />
                 </div>
+                <LanguageToggle />
                 <NotificationBell />
                 <div className="relative" ref={accountMenuRef}>
                   <button
@@ -445,3 +453,4 @@ export default function DashboardLayout({
     </div>
   )
 }
+

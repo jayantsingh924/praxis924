@@ -37,7 +37,29 @@ STATES = (NOT_STARTED, IN_PROGRESS, AWAITING_ROADMAP, READY)
 # The facts onboarding must collect (contract §3 + owner ruling Q1: weekly commitment is
 # REQUIRED — it is the strongest personalisation input, and without it the daily plan and
 # the roadmap estimate are both guesses).
+#
+# `learning_track` is NOT universal (owner correction, 2026-08-26). Praxis has two
+# legitimate destination modes: "I want to learn a technology" (learning_track IS the
+# destination) and "I want this role / to pass this interview" (the destination is the
+# JD/target text collected at step 5 — Mentor OS derives which technologies matter FROM
+# the JD, so pre-asking the learner to pick one is asking them to answer their own goal
+# before Praxis has read it). Treating it as universally required forced every Interview
+# Prep / Job Switch / Certification learner through a technology-picker ("Which track
+# should we build around? Python / .NET / JavaScript") that contradicts the product's own
+# promise on the very next screen ("paste the JD, Praxis decides"). See
+# `GoalPathService.INTENT_SOURCE` — same two-mode split, same reasoning, one layer up.
 REQUIRED_FACTS = ("goal", "learning_track", "experience_level", "weekly_commitment")
+TECHNOLOGY_GOAL = "skill_enhancement"
+_NON_TRACK_FACTS = tuple(f for f in REQUIRED_FACTS if f != "learning_track")
+
+
+def required_facts(user: User) -> tuple[str, ...]:
+    """Which facts THIS learner's goal actually needs. `learning_track` only for a
+    technology-learning goal; role/exam-driven goals derive it from their target text."""
+    if (user.goal or "") == TECHNOLOGY_GOAL:
+        return REQUIRED_FACTS
+    return _NON_TRACK_FACTS
+
 
 # Valid commitment bands (R5). Bands, not hours: a learner picks a shape of week, not a
 # number, and the Roadmap Service turns the band into an estimate.
@@ -54,12 +76,12 @@ def _has(user: User, fact: str) -> bool:
 
 
 def collected(user: User) -> list[str]:
-    """Which required facts the learner has actually given."""
-    return [f for f in REQUIRED_FACTS if _has(user, f)]
+    """Which required facts the learner has actually given (goal-scoped, see `required_facts`)."""
+    return [f for f in required_facts(user) if _has(user, f)]
 
 
 def missing(user: User) -> list[str]:
-    return [f for f in REQUIRED_FACTS if not _has(user, f)]
+    return [f for f in required_facts(user) if not _has(user, f)]
 
 
 def has_roadmap(user: User) -> bool:
@@ -101,7 +123,7 @@ def derive(db: Session, user: User) -> dict:
     done = collected(user)
     if not done:
         state = NOT_STARTED
-    elif len(done) < len(REQUIRED_FACTS):
+    elif len(done) < len(required_facts(user)):
         state = IN_PROGRESS
     elif has_roadmap(user):
         state = READY

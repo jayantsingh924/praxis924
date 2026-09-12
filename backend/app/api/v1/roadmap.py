@@ -389,9 +389,22 @@ def get_roadmap(
     db: Session = Depends(get_db),
 ):
     """Return the user's roadmap, refreshing lesson completion + unlock state.
-    Generates on first access."""
+
+    NO roadmap data => NO roadmap. This read is deliberately NOT a generator: it used to
+    build and persist one on first access, which made "the learner has no roadmap" a state
+    the product could not actually hold. Redo onboarding sets `roadmap_data = NULL`, and the
+    very next page load rebuilt a roadmap and saved it — so the reset never stuck, and a
+    learner who had just archived their goal was handed a fresh route to somewhere they had
+    not chosen.
+
+    Generation is an EXPLICIT act, and every real creation path already performs it:
+    onboarding (`/onboarding` calls generate on completion), the track-reselect modal, and
+    the journey page's Rebuild/Customize — all `POST /roadmap/generate`. The branches below
+    still rebuild STALE data (wrong track, bad shape, topical-before-lessons), because that
+    is repairing a roadmap the learner asked for, not inventing one they did not.
+    """
     if not current_user.roadmap_data:
-        return _build_and_save_roadmap(current_user, db)
+        return []
     try:
         raw = json.loads(current_user.roadmap_data)
     except Exception:

@@ -37,7 +37,22 @@ def test_one_answer_is_in_progress_not_nothing(db_session):
     got = ob.derive(db_session, _learner(goal="interview_prep"))
     assert got["state"] == ob.IN_PROGRESS
     assert got["collected"] == ["goal"]
-    assert "learning_track" in got["missing"]
+    # interview_prep is a ROLE goal — its destination is the JD (step 5), not a
+    # pre-declared technology, so `learning_track` is not on this learner's required list.
+    assert "learning_track" not in got["missing"]
+    assert got["missing"] == ["experience_level", "weekly_commitment"]
+
+
+def test_learning_track_is_required_only_for_a_technology_goal(db_session):
+    """The 2026-08-26 correction: `learning_track` is the destination question for
+    skill_enhancement (I want to learn Python) but NOT for a role/exam goal, where the
+    JD/target text is the destination and Mentor OS derives the technologies from it."""
+    tech = ob.derive(db_session, _learner(goal="skill_enhancement"))
+    assert "learning_track" in tech["missing"]
+
+    for role_goal in ("interview_prep", "job_switch", "certification"):
+        role = ob.derive(db_session, _learner(goal=role_goal))
+        assert "learning_track" not in role["missing"], role_goal
 
 
 def test_all_facts_but_no_roadmap_is_awaiting_roadmap_never_ready(db_session):

@@ -20,6 +20,7 @@ import { GuestWall } from "../../../components/guest-wall"
 import { socialService, FollowCounts, PublicUser } from "../../../services/social-service"
 import { extractError } from "../../../services/admin-service"
 import { FollowListModal } from "../../../components/follow-list-modal"
+import { Modal } from "../../../components/ui/modal"
 import { PushNotificationToggle } from "../../../components/push-notification-toggle"
 
 type ModalKind = "followers" | "following" | null
@@ -71,6 +72,8 @@ export default function ProfilePage() {
 
   const [followCounts, setFollowCounts] = useState<FollowCounts | null>(null)
   const [modal, setModal] = useState<ModalKind>(null)
+  const [confirmRedo, setConfirmRedo] = useState(false)
+  const [redoing, setRedoing] = useState(false)
   const [followers, setFollowers] = useState<PublicUser[] | null>(null)
   const [following, setFollowing] = useState<PublicUser[] | null>(null)
   const [listLoading, setListLoading] = useState(false)
@@ -80,6 +83,22 @@ export default function ProfilePage() {
     if (!token || !user?.id) return
     socialService.myCounts().then(setFollowCounts).catch(() => {})
   }, [token, user?.id])
+
+  const handleRedoOnboarding = async () => {
+    setRedoing(true)
+    try {
+      // Write the refreshed user back before navigating: a cached user still carrying
+      // `onboarding_completed: true` would let the onboarding route bounce straight out.
+      const fresh = await authService.resetOnboarding()
+      setUser(fresh)
+      router.push("/onboarding")
+    } catch (err) {
+      setError(extractError(err, "Could not restart onboarding"))
+      setConfirmRedo(false)
+    } finally {
+      setRedoing(false)
+    }
+  }
 
   const openModal = (kind: ModalKind) => {
     if (!user?.id) return
@@ -442,10 +461,14 @@ export default function ProfilePage() {
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <CheckCircle2 className="w-4 h-4" /> : null}
               {saving ? "Saving…" : saved ? "Saved" : "Save changes"}
             </button>
+            {/* This used to jump straight to /onboarding with the old answers pre-filled,
+                which is not a redo: the learner re-read their previous choices and their old
+                goal stayed active. It now RESETS first (server-side), so onboarding starts
+                genuinely blank and exactly one goal can be active afterwards. */}
             <button
               type="button"
-              onClick={() => router.push("/onboarding")}
-              title="Rebuild your personalized roadmap — your answers are pre-filled."
+              onClick={() => setConfirmRedo(true)}
+              title="Start onboarding again — your progress and demonstrated skills are kept."
               className="inline-flex items-center gap-2 text-sm font-semibold text-on-surface-variant hover:text-primary transition-colors"
             >
               <RotateCcw className="w-4 h-4" /> Redo onboarding
@@ -495,6 +518,43 @@ export default function ProfilePage() {
           onToggleFollow={(u) => toggleFollowInList(u, setFollowing)}
           emptyLabel="Not following anyone yet."
         />
+      )}
+
+      {/* Deliberately NOT phrased as a destructive action — nothing the learner earned is
+          deleted. Saying "start over" without that reassurance is how a safe action gets
+          read as a dangerous one and stops being used. */}
+      {confirmRedo && (
+        <Modal
+          onClose={() => (redoing ? null : setConfirmRedo(false))}
+          title="Start over?"
+          icon={<RotateCcw className="w-5 h-5 text-primary" />}
+          footer={
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmRedo(false)}
+                disabled={redoing}
+                className="px-4 py-2 rounded-lg text-sm font-semibold text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleRedoOnboarding}
+                disabled={redoing}
+                className="px-4 py-2 rounded-lg bg-primary text-[#04261b] text-sm font-bold hover:opacity-90 transition-all disabled:opacity-50 inline-flex items-center gap-2"
+              >
+                {redoing && <Loader2 className="w-4 h-4 animate-spin" />}
+                {redoing ? "Starting over…" : "Redo onboarding"}
+              </button>
+            </div>
+          }
+        >
+          <p className="text-sm text-on-surface-variant">
+            Your current goal will be paused. Your learning progress and demonstrated skills
+            are kept — anything you have already proved still counts toward your next journey.
+          </p>
+        </Modal>
       )}
     </div>
   )

@@ -10,6 +10,7 @@ from app.core.security import create_email_verify_token, verify_password
 from app.core.exceptions import AuthenticationError, RateLimitedError, ValidationError
 from app.api.deps import get_current_user
 from app.models.content import Technology
+from app.api.v1.roadmap import _build_and_save_roadmap
 from app.models.user import User
 from app.repositories.user_repository import user_repository
 from app.schemas.user import (
@@ -86,8 +87,7 @@ def update_my_profile(
         current_user.email_verified = False
 
     new_track = update_data.get("learning_track")
-    if new_track is not None and new_track != current_user.learning_track:
-        current_user.roadmap_data = None
+    track_changed = new_track is not None and new_track != current_user.learning_track
 
     for key, value in update_data.items():
         setattr(current_user, key, value)
@@ -95,11 +95,65 @@ def update_my_profile(
     db.commit()
     db.refresh(current_user)
 
+    # Changing track REBUILDS the roadmap here, at the moment of the explicit act. It used
+    # to just null the column and leave `GET /roadmap` to regenerate on the next read — but
+    # a read that generates cannot express "this learner has no roadmap", which is exactly
+    # the state onboarding reset needs to hold. With the read now pure, clearing alone would
+    # strand a learner who switched track from Profile (that page never calls
+    # /roadmap/generate; only the track-reselect modal and onboarding do).
+    if track_changed:
+        _build_and_save_roadmap(current_user, db)
+        db.refresh(current_user)
+
     if email_changed:
         token = create_email_verify_token(current_user.id, current_user.email)
         send_verification_email(current_user.email, token)
 
     return _attach_onboarding_state(db, _attach_track_validity(db, current_user))
+
+
+@router.post("/me/onboarding/reset", response_model=UserOut)
+def reset_onboarding(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Send the learner back to the start of onboarding, WITHOUT losing what they proved.
+
+    The line this draws is the whole point: onboarding ANSWERS are re-askable, learner
+    EVIDENCE is not. So this clears the four required facts, the derived roadmap and the
+    completion flag, and archives the active goal — while `exercise_attempts`,
+    `learner_skill_state`, lesson progress and every archived goal are left untouched. A
+    learner who redoes onboarding still walks in with everything they have demonstrated, which
+    is exactly what makes the next journey shorter than their first one.
+
+    `onboarding_state` is DERIVED from these facts (never stored), so clearing them is what
+    actually returns the learner to `not_started` — there is no step counter to reset.
+    `experience_level` goes back to NULL rather than `fresher`: a registration default is not
+    an onboarding answer, and collapsing the two is the defect that column's nullability was
+    introduced to fix.
+
+    Goals are ARCHIVED, never deleted (one learner -> one active goal -> one active journey).
+    The scan is scoped to this learner's own rows; a global sweep would end other learners'
+    journeys.
+    """
+    from app.models.goal import GoalTarget
+
+    for fact in ("goal", "learning_track", "weekly_commitment", "experience_level"):
+        setattr(current_user, fact, None)
+    # Derived artefacts of the old answers — stale the moment the answers are gone.
+    current_user.roadmap_data = None
+    current_user.onboarding_completed = False
+    # NOT NULL at the DB level, so it takes the registration placeholder rather than None.
+    current_user.target_role = ""
+
+    archived = (
+        db.query(GoalTarget)
+        .filter(GoalTarget.user_id == current_user.id, GoalTarget.status == "active")
+        .update({"status": "archived"}, synchronize_session=False)
+    )
+    db.commit()
+    db.refresh(current_user)
+    logger.info(
+        "Onboarding reset for user %s (archived %s active goal(s))", current_user.id, archived,
+    )
+    return current_user
 
 
 @router.post("/me/password/verify-current")

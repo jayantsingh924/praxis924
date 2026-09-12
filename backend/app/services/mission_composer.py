@@ -166,12 +166,53 @@ def _anchor(item: MissionItem) -> tuple:
 
 
 class MissionComposer:
+    @staticmethod
+    def _goal_next_non_lesson_act(db: Session, user: User, now: datetime) -> dict:
+        """The goal path's own first action when it points at no lesson (validate / content
+        gap). Returns an act-shaped dict, or {} when the path is genuinely empty.
+
+        CONTENT_GAP branch added 2026-09-02 (STEP 11): this method's own docstring has said
+        "validate / content gap" since it was written, but only `validate` was ever
+        implemented — a goal whose ONLY remaining work is a content gap (every other
+        requirement proven or itself a gap) produced an EMPTY mission, i.e. silence, not the
+        honest "still being built" state the product owes the learner. Checked FIRST for
+        `validate` (thin evidence that can be acted on right now outranks a gap nothing can
+        be done about yet), falling through to the first content gap only when no validate
+        action exists — same precedence `build_path` itself uses lower in the file."""
+        try:
+            from app.services.goal_path_service import goal_path_service
+
+            goal = goal_path_service.active_for_user(db, user.id)
+            if goal is None:
+                return {}
+            path = goal_path_service.build_path(db, goal=goal, now=now)["path"]
+            for item in path:
+                if item["action"] == "validate":
+                    return {"act": "practice_skill", "lesson_id": "",
+                            "reason_code": "goal_validate", "title": item["title"]}
+            for item in path:
+                if item["action"] == "content_gap":
+                    return {"act": "content_gap", "lesson_id": "",
+                            "reason_code": "goal_content_gap", "title": item["skill_name"]}
+            return {}
+        except Exception:                               # noqa: BLE001 — never break the mission
+            return {}
+
     def compose(self, db: Session, user: User, now: datetime) -> Mission:
         day = now.astimezone(timezone.utc).date()
         budget_minutes, budget_label = _budget_for(user)
 
+        # JOURNEY AUTHORITY + ADR 0032. The cold-start gate used to be "no track, no mission",
+        # which silenced exactly the learner this product exists for: someone who set a goal
+        # and just proved something in a diagnostic, but never picked a track. They had a
+        # goal, real evidence, and a computed path — and were told Praxis was still warming
+        # up. An ACTIVE GOAL is a destination, and a destination is what a mission needs; the
+        # track is only the legacy way of having one.
+        from app.services import current_journey as _cj_gate
+
         track = (user.learning_track or "").strip()
-        if not track:
+        goal_journey = _cj_gate.resolve(db, user, now)
+        if not track and goal_journey["kind"] != _cj_gate.KIND_GOAL:
             # Cold start (D3): honest warming-up, never an invented task. Seeds are
             # deliberately empty — absence is silence, the renderer owns the honest copy.
             return Mission(
@@ -182,10 +223,35 @@ class MissionComposer:
 
         items: List[MissionItem] = []
 
+        # JOURNEY AUTHORITY (2026-08-20). The act below is TRACK-derived. When the learner
+        # has an active goal, the goal owns the journey, and a mission built from the track
+        # sends them somewhere their goal never asked for — measured in a browser: a learner
+        # whose goal was "Backend Engineer" was told to do "Effective Code Review Practices".
+        # So an off-journey act is replaced by the goal path's own first learn action.
+        # Nothing else about the composer changes: Mentor OS still decides, and a learner
+        # with no active goal (kind="legacy"/"none") is composed exactly as before.
+        from app.services import current_journey as _cj
+
+        journey = goal_journey
+
         # ── Item 1 — the Authority's act, verbatim (never re-derived) ────────────────
         resume_obj = learner_state.resume(db, user.id)
         act = resume_obj.get("next_action") or {}
         act_lesson_id = act.get("lesson_id") or ""
+        if journey["kind"] == _cj.KIND_GOAL and not _cj.is_on_journey(journey, act_lesson_id):
+            on_path = [str(x) for x in journey["lesson_ids"]]
+            if on_path:
+                act = {"act": "read_lesson", "lesson_id": on_path[0], "reason_code": "goal_next_action"}
+            else:
+                # NO LESSON on the path is not the same as nothing to do. Straight after a
+                # diagnostic, thin evidence puts skills in `needs_validation`, whose action is
+                # "validate" and carries no lesson — so a lesson-only mission went empty at
+                # exactly the moment the learner had just finished answering. The learner
+                # assesses everything, the offer disappears, and the dashboard has nothing:
+                # a gate with no exit. The goal path already decided what comes next; this
+                # surfaces that decision instead of inventing a second one.
+                act = self._goal_next_non_lesson_act(db, user, now)
+            act_lesson_id = act.get("lesson_id", "")
         item1_skill_ids: set = set()
         if act.get("act") and act["act"] not in _NO_CONTINUE_ACTS:
             title = ""
@@ -198,7 +264,7 @@ class MissionComposer:
                         .filter(ContentItemSkill.content_item_id == lesson.id).all()
                     }
             items.append(MissionItem(
-                id="", kind=CONTINUE, title=title or "Continue your track",
+                id="", kind=CONTINUE, title=title or act.get("title") or "Continue your track",
                 because=act.get("reason_code") or "",
                 est_minutes=10, act=act.get("act", ""), lesson_id=act_lesson_id,
             ))
@@ -206,7 +272,25 @@ class MissionComposer:
         # ── Items 2–3 — track-scoped engine recommendations, no duplicate focus ──────
         from app.services import observation_engine as obs
         scope = track_scope.resolve(db, user)
-        recs = [r for r in obs.recommendations(db, user.id, now) if scope.allows(r.skill_id)]
+        # GOAL SCOPE beats track scope. `track_scope` filters by `learning_track`, so a learner
+        # who just set a Backend-Engineer goal was still recommended "Effective Code Review
+        # Practices" — in-track, and nothing to do with where they are going. When a goal
+        # journey exists, its required skills (already resolved above) are the universe.
+        goal_skills = {str(x) for x in (journey.get("skill_ids") or [])}             if journey["kind"] == _cj_gate.KIND_GOAL else set()
+
+        def _in_universe(skill_id) -> bool:
+            if not goal_skills:
+                return scope.allows(skill_id)
+            # CORRECTION (2026-08-27): a goal is a BOUNDED destination, unlike a track (which
+            # has no boundary to cross, so "unattributed = allow" was safe there). Copying that
+            # rule here let an unattributed recommendation bypass goal scoping entirely — found
+            # in the browser as "Effective Code Review Practices" and "Response Modeling" on a
+            # learner whose active goal required neither, surfaced under the journey's current
+            # chapter as if they were part of the plan. An unattributed rec cannot be VERIFIED
+            # goal-relevant, so for a goal-first learner it is excluded, not defaulted to allow.
+            return bool(skill_id) and str(skill_id) in goal_skills
+
+        recs = [r for r in obs.recommendations(db, user.id, now) if _in_universe(r.skill_id)]
         rec_items: List[MissionItem] = []
         for r in recs:
             if len(rec_items) >= _MAX_RECOMMENDATIONS:
@@ -233,9 +317,25 @@ class MissionComposer:
                 item.challenge_lesson_id = shim.challenge_lesson_id
         items.extend(rec_items)
 
-        # ── Items 4+ — due IN-TRACK reviews (2.0.2 lesson set; cross-track stays on
-        # /progress). The act's lesson is excluded — it is already item 1. ─────────────
-        lesson_ids = learner_state._track_lesson_ids(db, track)
+        # ── Items 4+ — due reviews (2.0.2 lesson set; cross-track stays on /progress). The
+        # act's lesson is excluded — it is already item 1.
+        #
+        # GOAL SCOPE beats track scope here too (2026-08-27, same fix as the recommendations
+        # above). `_track_lesson_ids(db, track)` returns `None` ("do not scope") whenever
+        # `track` is empty — true for EVERY role/exam goal, since those goals never set a
+        # technology track. `None` was read downstream as "show reviews from every track this
+        # learner has ever touched", so a redone Interview Prep learner with old Python/FastAPI
+        # review debt saw it resurface under their new goal's journey chapter. A goal-first
+        # learner's reviews are scoped to the goal's own lesson set instead — the same
+        # `lesson_ids` `is_on_journey`/the Continue-card gate already use.
+        if journey["kind"] == _cj_gate.KIND_GOAL:
+            # journey["lesson_ids"] are strings (goal_path_service.build_path's shape); the
+            # ContentItem.id compared against below is a UUID object — cast once here rather
+            # than let a str/UUID mismatch silently exclude everything (`x not in {strings}`
+            # is always True for a UUID key).
+            lesson_ids = {UUID(x) for x in (journey.get("lesson_ids") or []) if x}
+        else:
+            lesson_ids = learner_state._track_lesson_ids(db, track)
         review_q = (
             db.query(ReviewSchedule, ContentItem)
             .join(ContentItem, ContentItem.id == ReviewSchedule.lesson_id)

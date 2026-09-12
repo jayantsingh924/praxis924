@@ -20,7 +20,9 @@ from sqlalchemy.orm import Session
 from app.models.skill import SkillNode, SkillEdge
 from app.models.learner_state import LearnerSkillState
 from app.models.learner_daily_plan import LearnerDailyPlan
+from app.models.user import User
 from app.repositories.mastery_repository import mastery_repository
+from app.repositories.skill_repository import skill_repository
 from app.services import diagnosis_service as dx
 from app.services import mastery_service as ms
 from app.services import mentor_events
@@ -111,7 +113,44 @@ class PlannerService:
         canonical_seed = [n.id for n in touched if n.framework_id is None]
         for sk in self._canonical_component(db, canonical_seed):
             result[sk.id] = sk
+
+        # GOAL SCOPING (Journey Authority, 2026-08-20). Mentor OS still DECIDES — this only
+        # narrows what it decides over. Without it the plan follows the learner's history:
+        # a learner whose active goal is "Backend Engineer" was being handed "Effective Code
+        # Review Practices" because they had once touched that skill.
+        #
+        # Prerequisites of goal skills stay in the universe: `diagnosis_service` answers
+        # "the deepest unmet prerequisite", and dropping those would let the planner
+        # recommend a skill the learner cannot attempt yet. Falls open — an empty goal
+        # universe leaves the history-based candidates alone rather than planning nothing.
+        goal_universe = self._goal_skill_universe(db, user_id)
+        if goal_universe:
+            scoped = {sid: sk for sid, sk in result.items() if sid in goal_universe}
+            if scoped:
+                result = scoped
         return sorted(result.values(), key=lambda s: s.slug)
+
+    def _goal_skill_universe(self, db: Session, user_id: UUID) -> set:
+        """Skills the learner's ACTIVE goal requires, plus their prerequisites. Empty set
+        when there is no active goal (or anything goes wrong) — the planner then behaves
+        exactly as it did before goals existed."""
+        try:
+            from app.services import current_journey
+
+            user = db.query(User).filter(User.id == user_id).first()
+            if user is None:
+                return set()
+            journey = current_journey.resolve(db, user)
+            if journey["kind"] != current_journey.KIND_GOAL:
+                return set()
+            required = {UUID(str(s)) for s in journey["skill_ids"]}
+            with_prereqs = set(required)
+            for skill_id in required:
+                for node in skill_repository.get_prerequisites(db, skill_id):
+                    with_prereqs.add(node.id)
+            return with_prereqs
+        except Exception:                               # noqa: BLE001 — fail open
+            return set()
 
     def _canonical_component(self, db: Session, seed_ids: list):
         """All canonical skills connected (undirected, via prerequisite edges) to any seed skill.

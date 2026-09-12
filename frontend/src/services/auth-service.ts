@@ -16,6 +16,15 @@ export const authService = {
     return response.data
   },
 
+  /** Send the learner back to the start of onboarding. Clears the onboarding ANSWERS and
+   *  archives the active goal; attempts, mastery and past goals are kept server-side.
+   *  Returns the refreshed user, so the caller must write it back into the auth store —
+   *  a stale cached user would still say `onboarding_completed: true`. */
+  async resetOnboarding() {
+    const response = await apiClient.post("/users/me/onboarding/reset")
+    return response.data
+  },
+
   async updateProfile(payload: any) {
     const response = await apiClient.patch("/users/me", payload)
     return response.data

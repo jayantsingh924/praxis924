@@ -65,6 +65,68 @@ def _rich_formatting_guide(section_label: str) -> str:
     )
 
 
+def _visual_block(visuals: "list | None") -> str:
+    """Prompt fragment describing hand-authored `visual:` teaching blocks that already
+    exist in this section, so the prose can INTRODUCE and INTERPRET them.
+
+    Teaching Connection fix (2026-08-26). `preserve_visuals()` made visuals survive
+    regeneration and land under the right concept, but the generator was still blind
+    to them, so the rewritten prose neither set a visual up nor said what to notice
+    in it — the learner met a diagram the text ignored.
+
+    WARNING: renders "" when there are no visuals, so a section without any produces
+    a BYTE-IDENTICAL prompt to before this existed. Assert BOTH directions when
+    changing this — a conditional tested only in the interesting direction is how it
+    silently starts applying to everyone.
+
+    WARNING: this metadata is CONTEXT, never content. The `visual:` block itself is
+    authoritative and is spliced back byte-for-byte by `preserve_visuals()`; the model
+    must not reproduce, move, invent, or reference a visual not listed here.
+    """
+    if not visuals:
+        return ""
+    lines = [
+        f'- a `{v["kind"]}` visual under "{v["anchor"]}"'
+        + (f' - showing: {v["gist"]}' if v.get("gist") else "")
+        for v in visuals
+    ]
+    return (
+        "\n\nEXISTING TEACHING VISUALS - this section already contains these "
+        "hand-authored visuals, which are re-inserted automatically after you write:\n"
+        + "\n".join(lines)
+        + "\n\nWrite the prose so each one TEACHES:\n"
+        "- Immediately before where it belongs, add a short line setting up why the "
+        "learner is about to look at it (e.g. \"Watch what happens with two attempts:\").\n"
+        "- Immediately after, add one or two lines saying what they should notice in it, "
+        "then continue.\n"
+        "- Do NOT write the visual yourself, do NOT output any ```visual: fence, do NOT "
+        "describe a visual that is not listed above, and do NOT move one - placement is "
+        "handled for you.\n"
+    )
+
+
+def _strip_echoed_context_header(text: str) -> str:
+    """Defensive post-processing for translate_section: on rare occasions the
+    model echoes the prompt's context lines ("# Lesson: ...", "## Topic: ...",
+    "### Section: ...") as literal leading headers instead of treating them as
+    metadata (observed on ~2/23 real generations during the Python-curriculum
+    bulk rollout — the instruction-only fix in the system prompt reduces but
+    doesn't guarantee this never happens again, so this strip runs regardless).
+    Only strips a LEADING run of these exact three prefixes (+ blank lines
+    between them) — never touches genuine content, including a legitimate
+    English `#`/`##` heading that happens to start a section."""
+    lines = text.split("\n")
+    cut = 0
+    for i, line in enumerate(lines):
+        if line.startswith("# Lesson:") or line.startswith("## Topic:") or line.startswith("### Section:"):
+            cut = i + 1
+        elif line.strip() == "" and cut > 0:
+            cut = i + 1
+        else:
+            break
+    return "\n".join(lines[cut:]).lstrip("\n") if cut else text
+
+
 class LLMService:
     """All text-generation operations run against the Hugging Face Inference Providers
     router (https://router.huggingface.co/v1/chat/completions), which is OpenAI-compatible.
@@ -1102,7 +1164,8 @@ class LLMService:
 
     def generate_section(self, *, section_label: str, instructions: str, title: str, topic: str, source: str,
                           level: str = "basic", previously_written: str = "", exclusions=None,
-                          pinned_version: str | None = None, evidence_grounded: bool = False):
+                          pinned_version: str | None = None, evidence_grounded: bool = False,
+                          existing_visuals: list | None = None):
         """Returns the section Markdown. In dev mode (no HF_TOKEN) returns a placeholder.
         When a provider IS configured but the call fails, returns None so the caller can
         mark the lesson failed instead of persisting placeholder content."""
@@ -1148,6 +1211,7 @@ class LLMService:
             "- Put any code in fenced ```language code blocks, never inline paragraphs of code.\n"
             "- Prefer a short table over prose when comparing 3+ items across the same 2-3 attributes.\n"
             f"{_rich_formatting_guide(section_label)}\n"
+            f"{_visual_block(existing_visuals)}"
             f"{self._density_block(section_label)}"
             f"{anti_repeat_block}"
             f"{self._exclusions_block(exclusions)}"
@@ -1203,7 +1267,8 @@ class LLMService:
     def improve_section(self, *, section_label: str, content: str, source: str, score: int,
                          title: str = "", level: str = "basic", exclusions=None,
                          pinned_version: str | None = None,
-                         evidence_grounded: bool = False, previously_written: str = "") -> str:
+                         evidence_grounded: bool = False, previously_written: str = "",
+                         existing_visuals: list | None = None) -> str:
         if not self.available:
             return content
         system = (
@@ -1242,12 +1307,14 @@ class LLMService:
             "bullet/numbered lists for steps or rules instead of prose, **bold** key terms, and code in "
             "fenced code blocks.\n"
             f"{_rich_formatting_guide(section_label)}"
+            f"{_visual_block(existing_visuals)}"
             f"{self._density_block(section_label)}"
         )
         return self._run_llm(system, user, temperature=0.5) or content
 
     def revise_section(self, *, section_label: str, content: str, instruction: str,
-                       title: str, topic: str, source: str) -> str | None:
+                       title: str, topic: str, source: str,
+                       existing_visuals: list | None = None) -> str | None:
         """Rewrite an existing section following an admin's free-form instruction
         (e.g. "add more code examples", "make it beginner-friendly").
 
@@ -1269,6 +1336,7 @@ class LLMService:
             f"CURRENT SECTION CONTENT:\n{content}\n\n"
             f"Reference source material (stay consistent with it):\n{source or '(none)'}\n"
             f"{_rich_formatting_guide(section_label)}"
+            f"{_visual_block(existing_visuals)}"
         )
         out = self._run_llm(system, user, temperature=0.5)
         return out if (out and out.strip()) else None
@@ -1309,6 +1377,122 @@ class LLMService:
         out = self._run_llm(system, user, temperature=0.5)
         parsed = self._safe_json_dict(out)
         return parsed or None
+
+    # ===================== Learner-language translation (Phase 3) =====================
+    # 🔒 LOCKED (owner correction, 2026-08-21): "Hindi mode" on this platform means
+    # HINGLISH, not formal/pure Hindi localization. Register: an English sentence
+    # skeleton and vocabulary with Hindi mixed in for the explanation — e.g.
+    # "Dependency Injection ka simple matlab hai ki class apni dependencies khud
+    # create nahi karti, balki unhe bahar se receive karti hai." — NOT a wall of
+    # Devanagari prose with a few English nouns dropped in. This is the DEFAULT
+    # register, not an occasional fallback; the prompts below must keep saying so
+    # explicitly, because an unqualified "translate into Hindi" reliably drifts
+    # toward formal Devanagari prose (observed on this platform's own first live
+    # generation run — a section came back almost entirely in Devanagari). Common
+    # product/UI words (Submit, Next, Continue, Review, Practice, etc.) also stay
+    # English — this governs lesson/exercise text; Phase 4's static-UI strings
+    # follow the same rule and must NOT be translated into Devanagari by default.
+    _LANGUAGE_NAMES = {"hi": "Hindi (Hinglish register — see note above)"}
+
+    def translate_section(self, *, section_label: str, content: str, title: str, topic: str,
+                          target_language: str) -> str | None:
+        """Translate one lesson section into `target_language` for the learner-language
+        feature (draft only — callers must never publish this without admin review).
+
+        Returns the translated Markdown, or None when no provider is configured OR the
+        call fails — callers must treat None as "no draft produced" and must not write
+        a translation row from it."""
+        if not self.available:
+            return None
+        language_name = self._LANGUAGE_NAMES.get(target_language, target_language)
+        system = (
+            f"You are an expert bilingual technical educator rewriting a lesson section from "
+            f"English into natural, conversational Hinglish for a developer skill-practice "
+            f"platform — target language: {language_name}. Rules, non-negotiable:\n"
+            f"- The DEFAULT register is Hinglish, not formal/pure Hindi: an English sentence "
+            f"skeleton and vocabulary with Hindi mixed in for the explanation, the way a "
+            f"Hindi-speaking developer actually talks. Example register: 'Dependency Injection "
+            f"ka simple matlab hai ki class apni dependencies khud create nahi karti, balki "
+            f"unhe bahar se receive karti hai.' Do NOT produce long stretches of pure Devanagari "
+            f"prose — that reads as formal Hindi, which is explicitly NOT the target style.\n"
+            f"- Keep ALL technical terminology in English exactly as written: framework/library/"
+            f"class/function/API names, HTTP methods, code identifiers, generic technical terms "
+            f"(e.g. API, JWT, class, function, endpoint, async/await), AND common product/UI "
+            f"words (e.g. Submit, Next, Continue, Review, Practice) if any appear in the text.\n"
+            f"- Copy every fenced code block, inline code, and JSON/URL example VERBATIM, "
+            f"byte-for-byte — never translate code, and never wrap the whole section (or any "
+            f"part that isn't already a code block in the English original) in a NEW code "
+            f"fence — only the code blocks that were already fenced in the English source stay "
+            f"fenced; do not add a fence around plain prose.\n"
+            f"- Preserve the exact Markdown structure: same headings, same list/table structure, "
+            f"the same number of code fences as the English original — no more, no fewer.\n"
+            f"- Preserve the meaning and learning objective exactly — do not add, remove, or "
+            f"simplify content, and do not change the difficulty.\n"
+            f"- The Lesson/Topic/Section lines below are CONTEXT for you only — they are NOT "
+            f"part of the section and must NEVER appear in your output. Do not start your reply "
+            f"with a '# Lesson:', '## Topic:', or '### Section:' heading, or repeat this context "
+            f"in any form — start directly with the section's own first line, exactly like the "
+            f"English content does.\n"
+            f"Return ONLY the rewritten Markdown — no preamble, no commentary, no wrapping fence, "
+            f"no repeated context header."
+        )
+        user = (
+            f"Lesson: {title}\nTopic: {topic or '-'}\nSection: {section_label}\n\n"
+            f"ENGLISH CONTENT TO REWRITE IN HINGLISH:\n{content}"
+        )
+        out = self._run_llm(system, user, temperature=0.3)
+        return _strip_echoed_context_header(out) if (out and out.strip()) else None
+
+    def translate_exercise(self, *, question: str, options: list | None, solution: str,
+                           target_language: str) -> dict | None:
+        """Translate one MCQ's question/options/solution into `target_language`.
+
+        NEVER asked for `answer` — scoring/answer identity stays English-only by
+        construction (see content_localization.py's correct_option_index). Returns a
+        dict with keys question/options/solution; callers MUST verify `options` kept
+        the same length/order as the input before trusting it — an AI reply that
+        drops/reorders/adds an option must be discarded, never persisted. Returns None
+        when no provider is configured or the call fails."""
+        if not self.available:
+            return None
+        language_name = self._LANGUAGE_NAMES.get(target_language, target_language)
+        opts = options or []
+        system = (
+            f"You are rewriting ONE multiple-choice practice question from English into "
+            f"natural, conversational Hinglish — target language: {language_name}. The DEFAULT "
+            f"register is Hinglish (English sentence skeleton, Hindi mixed in), NOT formal/pure "
+            f"Hindi — e.g. 'Request data ko validate aur structure karne ke liye' rather than a "
+            f"fully Devanagari sentence. Keep ALL technical terminology, code, class/function/"
+            f"API names, HTTP methods, and common product/UI words (Submit, Next, Continue, "
+            f"Review, Practice, etc.) in English exactly as written — rewrite only ordinary "
+            f"prose. An option that is ITSELF a code snippet or identifier (e.g. a line of "
+            f"code, a single field name) must be left UNCHANGED, verbatim. You MUST return "
+            f"exactly {len(opts)} options, in the SAME ORDER as given — never add, remove, or "
+            f"reorder options. Respond as STRICT JSON only — no markdown, no commentary."
+        )
+        user = (
+            f"ENGLISH QUESTION (JSON):\n"
+            f'{{"question": {json.dumps(question)}, "options": {json.dumps(opts)}, '
+            f'"solution": {json.dumps(solution or "")}}}\n\n'
+            f'Return a JSON object with keys: "question" (string), '
+            f'"options" (array of exactly {len(opts)} strings, same order), '
+            f'"solution" (string).'
+        )
+        # One retry on a malformed JSON reply — observed in practice during the
+        # Python-curriculum bulk rollout (a stray misplaced `}` right after
+        # `options`, e.g. `..."options":[...]},"solution":""}`), which reads as
+        # a stochastic formatting slip rather than a systematic prompt failure.
+        # `generate_translation_draft` already discards a malformed/mismatched
+        # reply rather than persisting it, so a genuine second failure here just
+        # falls through to that same safe "leave untouched, report as failed"
+        # path — this only recovers the transient case instead of needlessly
+        # losing a translation to a single bad JSON response.
+        for attempt in range(2):
+            out = self._run_llm(system, user, temperature=0.3)
+            parsed = self._safe_json_dict(out)
+            if parsed:
+                return parsed
+        return None
 
     def _fallback_exercises(self, kind: str, title: str, count: int) -> list:
         items = []
@@ -1860,6 +2044,66 @@ class LLMService:
                 "note": str(entry.get("note", "")).strip(),
             })
         return verdicts
+
+    def extract_job_requirements(self, *, jd_text: str, known_skills: list[str] | None = None) -> list[dict] | None:
+        """Read a job description and name the SKILLS it requires. Returns
+        `[{"label": str, "aliases": [str], "priority": "high"|"medium"}]`, or None when no
+        provider is available so the caller falls back to deterministic extraction.
+
+        This exists because deterministic matching reads a JD literally: a React posting
+        saying "build UI components, manage application state, handle effects" matched **0
+        of 6** seeded React skills, because none of the strings `ui-composition` /
+        `ui-state-management` / `effect-synchronization` appear in prose a human wrote.
+        Bridging that vocabulary gap is a language problem — the one thing a model does
+        better than a matcher.
+
+        `known_skills` is passed IN THE PROMPT on purpose: the model cannot align to a
+        vocabulary it was never shown, and asking it to guess Praxis's internal names yields
+        near-misses that the deterministic mapper then drops. Same technique as the research
+        pipeline's evidence anchors.
+
+        The model NAMES requirements. It never selects lessons, orders a path, or decides
+        what the learner should study — that stays with the deterministic Goal Engine, which
+        maps these labels onto canonical `skill_nodes` itself.
+        """
+        if not self.available:
+            return None
+        vocabulary = ", ".join(sorted(known_skills or [])) or "(none configured)"
+        system = (
+            "You extract required SKILLS from job descriptions for a learning platform. "
+            "You do not recommend courses, lessons, or study order — you only name what the "
+            "role requires. Respond as STRICT JSON only — no markdown, no commentary."
+        )
+        user = (
+            "Job description:\n" + jd_text[:6000] + "\n\n"
+            "Skills this platform already teaches: " + vocabulary + "\n\n"
+            'Return a JSON object with one key "requirements", an array of objects:\n'
+            '- "label": the skill required. Use a name from the platform list above when one '
+            "genuinely matches the responsibility described; otherwise the clearest short "
+            "name for it.\n"
+            '- "aliases": 1-4 short phrases FROM THE JOB DESCRIPTION that evidence this '
+            "requirement.\n"
+            '- "priority": "high" if the description marks it as required/strong/must-have, '
+            'otherwise "medium".\n\n'
+            "Name at most 12 requirements. Do not invent skills the description does not "
+            "support, and do not list a platform skill merely because it appears in the list."
+        )
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        parsed = self._safe_json_dict(self._chat(messages, temperature=0.1, max_tokens=900))
+        rows = parsed.get("requirements")
+        if not isinstance(rows, list):
+            return None
+        out: list[dict] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            label = str(row.get("label") or "").strip()
+            if not label:
+                continue
+            aliases = [str(a).strip() for a in (row.get("aliases") or []) if str(a).strip()]
+            priority = "high" if str(row.get("priority", "")).lower() == "high" else "medium"
+            out.append({"label": label[:120], "aliases": aliases[:4], "priority": priority})
+        return out or None
 
     def classify_technology(self, *, name: str, description: str = "", existing_names: list[str] | None = None) -> dict | None:
         """Advisory taxonomy classification — is `name` a top-level Technology, or

@@ -1,6 +1,7 @@
 # Praxis924 — Learner Initialization Pipeline Integration Suite
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 
+import json
 import uuid
 from app.models.content import (
     ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology,
@@ -125,9 +126,15 @@ def test_learner_initialization_pipeline_end_to_end(db_session):
     users_api.update_my_profile(profile_in=switch_dto, current_user=user, db=db_session)
     db_session.refresh(user)
     assert user.learning_track == "js-init-test"
-    assert user.roadmap_data is None  # Stale roadmap cleared!
+    # CONTRACT CHANGED 2026-08-20: the switch now REBUILDS here rather than nulling the
+    # column and leaving the next GET to regenerate. `GET /roadmap` became a pure read so
+    # that "this learner has no roadmap" is a state the product can actually hold (onboarding
+    # reset depends on it); with a pure read, clearing alone would strand a learner who
+    # switched track from Profile, since that page never calls /roadmap/generate.
+    assert user.roadmap_data is not None
+    assert json.loads(user.roadmap_data)["_track_slug"] == "js-init-test"
 
-    # 9. GET roadmap automatically regenerates for js-init-test track
+    # 9. The roadmap now on file is the js-init-test one — and the read returns it untouched.
     switched_rm = roadmap_api.get_roadmap(current_user=user, db=db_session)
     assert switched_rm[0]["tasks"][0]["lesson_id"] == str(js_lesson.id)
     assert switched_rm[0]["tasks"][0]["title"] == "react-components-test"

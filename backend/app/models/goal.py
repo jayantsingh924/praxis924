@@ -25,7 +25,22 @@ class GoalTarget(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True,
     )
     title = Column(String(160), nullable=False)
+    # WHY the learner is here, carried from onboarding's step 1 (`User.goal` already stores
+    # this vocabulary: interview_prep | skill_enhancement | job_switch | certification).
+    # Nullable because a goal can also be created straight from a pasted JD, before any
+    # onboarding answer exists.
+    goal_type = Column(String(40), nullable=True)
+    # WHAT the target is expressed as. Deliberately a plain string, not an enum: role /
+    # certification / skill / course join `jd` without a migration, and nothing downstream of
+    # extraction cares where the requirements came from.
     source_type = Column(String(20), nullable=False, default="jd", server_default="jd")
+    # ONE learner -> ONE active goal -> ONE active journey (product rule, 2026-08-20).
+    # This was previously true only by accident — `latest_for_user()` returned whichever goal
+    # was saved last — which would have quietly become "one active journey" meaning "the most
+    # recent row" the moment a second goal existed. `active | archived`; changing goals
+    # archives the old one rather than deleting it, so the target a learner worked toward
+    # survives as history.
+    status = Column(String(16), nullable=False, default="active", server_default="active", index=True)
     source_text = Column(Text, nullable=False)
     extracted_requirements = Column(JSONColumn, nullable=False, default=list)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())

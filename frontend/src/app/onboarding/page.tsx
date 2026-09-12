@@ -31,6 +31,7 @@ import { BetaBanner } from "../../components/beta-banner"
 import { expressionFor } from "../../lib/lucy-presence-map"
 import { useAuthStore } from "../../store/use-auth-store"
 import { authService } from "../../services/auth-service"
+import { goalPathService } from "../../services/goal-path-service"
 import { contentService } from "../../services/content-service"
 import { roadmapService } from "../../services/roadmap-service"
 import { Technology } from "../../services/admin-service"
@@ -54,7 +55,18 @@ import {
  *
  * Freeze the philosophy, not the number.
  */
-const TOTAL_STEPS = 4
+// Step 5 exists only for the intents that need a target document: a JD (interview / job
+// switch) or an exam syllabus (certification). "Skill Enhancement" already answered its
+// question at the track step — its requirements come from that technology's content graph,
+// so asking it for a job description would mean inventing one.
+const TOTAL_STEPS = 5
+const NEEDS_TARGET_TEXT = new Set(["interview_prep", "job_switch", "certification"])
+// Step 2 ("which track?") is the destination question ONLY for a technology-learning
+// goal — for a role/exam goal the destination is the JD/target text (step 5), and Mentor
+// OS derives which technologies it involves FROM that text. Forcing a technology-picker
+// on every intent contradicted the product's own next screen ("paste the JD, Praxis
+// decides") — same two-mode split as `onboarding_state.required_facts` on the backend.
+const NEEDS_TRACK = new Set(["skill_enhancement"])
 
 /** R5 — bands, not hours. The Roadmap Service derives an estimate from the band; the
  *  learner never states a completion date they could not possibly know. */
@@ -97,6 +109,12 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(1)
   // Lucy's welcome beat (ADR 0023 / S1-3): a skippable step 0 rendered before the questions.
   const [metLucy, setMetLucy] = useState(false)
+  // Language choice (English/Hindi feature) — deliberately NOT one of the four
+  // required facts (STEP_OF_FACT/TOTAL_STEPS below): it's presentation-only, so
+  // it never blocks resume/completion and never gets a progress dot. Shown once
+  // per onboarding pass, right after Lucy's welcome.
+  const [languageConfirmed, setLanguageConfirmed] = useState(false)
+  const [language, setLanguage] = useState<"en" | "hi">("en")
   const [goal, setGoal] = useState("")
   const [experience, setExperience] = useState("")
   const [technologies, setTechnologies] = useState<Technology[]>([])
@@ -108,6 +126,8 @@ export default function OnboardingPage() {
   const [fullName, setFullName] = useState("")
   const [focus, setFocus] = useState<string[]>([])
   const [skills, setSkills] = useState<string[]>([])
+  const [targetText, setTargetText] = useState("")
+  const [journeyError, setJourneyError] = useState<string | null>(null)
 
   const [isCompleted, setIsCompleted] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -126,6 +146,7 @@ export default function OnboardingPage() {
     if (user.focus_areas) setFocus(user.focus_areas.split(",").map((s) => s.trim()).filter(Boolean))
     if (user.weekly_commitment) setCommitment(user.weekly_commitment)
     if (user.target_companies) setSkills(user.target_companies.split(",").map((s) => s.trim()).filter(Boolean))
+    if (user.preferred_language) setLanguage(user.preferred_language)
   }, [user])
 
   useEffect(() => {
@@ -168,9 +189,12 @@ export default function OnboardingPage() {
 
   const canContinue =
     (step === 1 && !!goal) ||
-    (step === 2 && !!track) ||
+    (step === 2 && (!NEEDS_TRACK.has(goal) || !!track)) ||
     (step === 3 && !!experience) ||
-    (step === 4 && !!commitment)
+    (step === 4 && !!commitment) ||
+    // Step 5: a JD/syllabus is required to compute a role or certification journey; a
+    // technology journey has everything it needs already.
+    (step === 5 && (!NEEDS_TARGET_TEXT.has(goal) || targetText.trim().length >= 40))
 
   /**
    * RESUME, not restart (owner ruling Q3). The server says which facts are missing; this
@@ -214,10 +238,30 @@ export default function OnboardingPage() {
    * produced the celebration screen and Lucy saying "now I know where to start" over
    * nothing at all.
    */
+  /** Onboarding's answer must START the journey. Before this, a learner finished onboarding
+   *  with profile facts and then had to discover `/goal` on their own to get one. The goal is
+   *  created through the SAME engine `/goal` uses — no second journey system. */
+  const buildJourney = async () => {
+    setJourneyError(null)
+    try {
+      await goalPathService.createFromIntent({
+        goal_type: goal,
+        title: undefined,
+        source_text: NEEDS_TARGET_TEXT.has(goal) ? targetText.trim() : undefined,
+        technology_slug: NEEDS_TARGET_TEXT.has(goal) ? undefined : track,
+      })
+    } catch (err) {
+      // Non-fatal: the profile is saved and the learner is not trapped. They can set the
+      // goal from /goal, and the honest message says so.
+      setJourneyError("We saved your answers, but could not build your journey yet. You can add your goal from My Goal.")
+    }
+  }
+
   const buildRoadmap = async () => {
     setRoadmapFailed(false)
     setLoading(true)
     try {
+      await buildJourney()
       await roadmapService.generate()
       // Re-read rather than assume: `ready` is the SERVER's verdict on whether the
       // artifact exists, and a 200 from generate() is not the same claim.
@@ -265,8 +309,22 @@ export default function OnboardingPage() {
     }
   }
 
-  const next = () => (step < TOTAL_STEPS ? setStep(step + 1) : finish())
-  const prev = () => step > 1 && setStep(step - 1)
+  const next = () => {
+    // Skip the track-picker entirely for a role/exam goal — it isn't their destination
+    // question, the JD at step 5 is.
+    if (step === 1 && !NEEDS_TRACK.has(goal)) return setStep(3)
+    // Skip the target-document step entirely for a technology journey rather than showing an
+    // empty screen the learner has to click past.
+    if (step === 4 && !NEEDS_TARGET_TEXT.has(goal)) return finish()
+    return step < TOTAL_STEPS ? setStep(step + 1) : finish()
+  }
+  const prev = () => {
+    if (!(step > 1)) return
+    // Symmetric with the forward skip above — Back from experience must return to goal,
+    // not to a track step this goal never asked.
+    if (step === 3 && !NEEDS_TRACK.has(goal)) return setStep(1)
+    setStep(step - 1)
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-[#0f1714] text-[#eaf2ed] font-body-base">
@@ -315,6 +373,35 @@ export default function OnboardingPage() {
                       {LUCY_WELCOME.skip}
                     </button>
                   </div>
+                </div>
+              </div>
+            </div>
+          ) : !isCompleted && !languageConfirmed ? (
+            /* Language choice — presentation-only, asked once right after the welcome
+               beat. Persisted immediately like every other onboarding answer (§4). */
+            <div className="glass-card rounded-2xl p-stack-md md:p-stack-lg shadow-2xl relative animate-fade">
+              <div className="space-y-6 text-center">
+                <h1 className="font-headline-lg text-2xl font-bold text-on-surface">
+                  Choose your learning language
+                </h1>
+                <p className="font-body-base text-on-surface-variant">
+                  You can change this anytime from the header.
+                </p>
+                <div className="flex items-center justify-center gap-3">
+                  {[
+                    { value: "en" as const, label: "English" },
+                    { value: "hi" as const, label: "हिंदी" },
+                  ].map((opt) => (
+                    <button key={opt.value} type="button"
+                      onClick={async () => {
+                        setLanguage(opt.value)
+                        await persist({ preferred_language: opt.value })
+                        setLanguageConfirmed(true)
+                      }}
+                      className={`px-8 py-4 rounded-xl border text-lg font-semibold transition-all lift ${language === opt.value ? "border-primary bg-primary/10 text-primary" : "border-outline-variant hover:border-primary/50 bg-surface-container-lowest text-on-surface"}`}>
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
@@ -414,6 +501,41 @@ export default function OnboardingPage() {
                     </div>
                   )}
 
+                  {/* Step 5: the target document. Only reached by intents that need one —
+                      this is where onboarding stops collecting facts and starts computing a
+                      journey. */}
+                  {step === 5 && (
+                    <div className="space-y-4">
+                      <div>
+                        <h1 className="font-headline-lg text-2xl font-bold text-on-surface mb-1">
+                          {goal === "certification"
+                            ? "What are you preparing for?"
+                            : "What role are you aiming at?"}
+                        </h1>
+                        <p className="font-body-base text-on-surface-variant">
+                          {goal === "certification"
+                            ? "Paste the exam objectives or syllabus. Praxis reads it as a target — your lessons still come from the Praxis library."
+                            : "Paste the job description. Praxis reads it as a target, not as course material — it decides what you need, then arranges existing lessons around it."}
+                        </p>
+                      </div>
+                      <textarea
+                        value={targetText}
+                        onChange={(e) => setTargetText(e.target.value)}
+                        rows={9}
+                        placeholder={goal === "certification"
+                          ? "Paste the certification syllabus or exam objectives…"
+                          : "Paste the full job description…"}
+                        className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary resize-y"
+                      />
+                      <p className="text-xs text-on-surface-variant">
+                        {targetText.trim().length < 40
+                          ? "Paste at least a few lines so Praxis can read the requirements."
+                          : `${targetText.trim().length} characters`}
+                      </p>
+                      {journeyError && <p className="text-sm text-amber-300">{journeyError}</p>}
+                    </div>
+                  )}
+
                   {/* Step 4: Weekly commitment — bands, not hours (R5). Plain question,
                       no Lucy: one speaker per screen. */}
                   {step === 4 && (
@@ -446,7 +568,11 @@ export default function OnboardingPage() {
                     <button onClick={next} type="button" disabled={loading || !canContinue}
                       className="bg-primary text-[#04261b] px-8 py-3 rounded-lg font-bold hover:opacity-90 active:scale-95 transition-all flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
                       {loading ? (
-                        <><Loader2 className="w-4 h-4 animate-spin" /> Building…</>
+                        <><Loader2 className="w-4 h-4 animate-spin" />
+                          {/* Name what is actually happening. "Building…" over a JD submission
+                              tells the learner nothing about whether Praxis understood them. */}
+                          {NEEDS_TARGET_TEXT.has(goal) ? "Understanding your role…" : "Building your path…"}
+                        </>
                       ) : step === TOTAL_STEPS ? (
                         <>Done <CheckCircle2 className="w-4 h-4" /></>
                       ) : (
@@ -467,18 +593,40 @@ export default function OnboardingPage() {
               {/* R3 — NEVER CELEBRATE UNVERIFIED WORK. Three states, one celebration.
                   Lucy appears only at `ready`: her "now I know where to start" is a claim
                   about a plan that exists, and showing her over a failed build would make
-                  her the face of something untrue. */}
-              {obState === "ready" ? (
+                  her the face of something untrue.
+
+                  `obState === "ready"` ALONE is not enough (found 2026-08-26, browser +
+                  network trace, reproduced 1/4 runs under a cold LLM call): `onboarding_state`
+                  predates the Goal Engine and derives "ready" from the LEGACY roadmap
+                  (`has_roadmap()`) plus the four required facts — and `finish()`'s FIRST
+                  `updateProfile()` PATCH can satisfy BOTH on its own, because a track change
+                  triggers `_build_and_save_roadmap` synchronously inside that same PATCH. So
+                  `obState` can already read "ready" the instant that PATCH returns — BEFORE
+                  `buildRoadmap()` (called right after) has even started `buildJourney()`,
+                  the call that actually creates the GoalTarget. A learner (or a fast click)
+                  landing on "See my path" during that window navigates to `/goal` before the
+                  goal exists: `GET /goal-path/current` genuinely 404s at that instant, not a
+                  frontend caching bug. `loading` is already true for the ENTIRE `finish()`
+                  call — including `buildRoadmap()`/`buildJourney()` — so gating on it here
+                  costs nothing new and tracks the REAL operation, not a fixed wait. */}
+              {obState === "ready" && !loading ? (
                 <>
                   <LucyExpression expression={expressionFor("setup_complete")} size="xl" priority className="mx-auto mb-6" />
                   <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">{LUCY_COMPLETION.title}</h2>
                   <p className="font-body-base text-lg text-on-surface-variant mb-stack-lg max-w-sm mx-auto">
                     {LUCY_COMPLETION.body}
                   </p>
-                  <button type="button" onClick={() => router.push("/dashboard")}
+                  {/* Straight to the goal they just described. Dropping a learner on the
+                      dashboard here is what made onboarding feel like it had been ignored —
+                      they answer "where do you want to go", then land on a page about
+                      something else. */}
+                  <button type="button" onClick={() => router.push(journeyError ? "/dashboard" : "/goal")}
                     className="bg-primary text-[#04261b] px-10 py-4 rounded-xl font-bold active:scale-95 transition-all">
-                    {LUCY_COMPLETION.cta}
+                    {journeyError ? LUCY_COMPLETION.cta : "See my path"}
                   </button>
+                  {journeyError && (
+                    <p className="mt-3 text-sm text-amber-300 max-w-sm mx-auto">{journeyError}</p>
+                  )}
                 </>
               ) : roadmapFailed ? (
                 <>
