@@ -314,6 +314,9 @@ def retrieve_chunks(
     pass this; the per-consumer research path (`_retrieve_evidence_step`) only runs when this
     lesson has already opted in, so it keeps the default.
     """
+    bind = getattr(db, "bind", None)
+    is_sqlite = bind is not None and getattr(bind, "dialect", None) and bind.dialect.name == "sqlite"
+
     base = db.query(ContentChunk).filter(ContentChunk.framework_id == framework_id)
 
     # Disabled/unusable-for-this-caller packs are removed from retrieval entirely. Applied
@@ -321,7 +324,8 @@ def retrieve_chunks(
     # emits the identical query it always has.
     disabled_ids = _excluded_source_ids(db, framework_id, allow_research=allow_research)
     if disabled_ids:
-        base = base.filter(~ContentChunk.data_source_id.in_(disabled_ids))
+        clean_disabled_ids = [UUID(str(d)) if not isinstance(d, UUID) else d for d in disabled_ids]
+        base = base.filter(~ContentChunk.data_source_id.in_(clean_disabled_ids))
 
     # Evidence-type bias. A FILTER, not a boost, and only when the caller asks: a
     # Practical Example section that receives prose instead of code has been given the
@@ -338,7 +342,7 @@ def retrieve_chunks(
 
     # Vector search (semantic) — select the cosine distance so we can report a score.
     qvec = embedding_service.embed_one(query) if embedding_service.available else None
-    if qvec is not None:
+    if qvec is not None and not is_sqlite:
         dist = ContentChunk.embedding.cosine_distance(qvec)
         rows = (
             base.filter(ContentChunk.embedding.isnot(None))
