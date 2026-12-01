@@ -73,8 +73,9 @@ for `db` + `redis` to be **healthy**; `frontend` waits for `backend` to be
   domain you must pass it as a **build ARG** when building the frontend image (e.g.
   `--build-arg NEXT_PUBLIC_API_URL=https://api.example.com/api/v1`), or the deployed
   frontend will ship pointing at localhost.
-- **Datasets:** raw RAG corpora are git-ignored (`data_source/*`). Curriculum is
-  shared via the portable `content_pool/` instead.
+- **Datasets:** raw RAG corpora are git-ignored (`data_source/*`). `content_pool/` has
+  not completed a rights review; do not publish or reuse its curriculum until the
+  rights holder and license are confirmed. It must be excluded from any public release meanwhile.
 
 ## Deploy
 

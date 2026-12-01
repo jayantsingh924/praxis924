@@ -355,8 +355,9 @@ See [docs/ops/testing-policy.md](docs/ops/testing-policy.md) for how much to ver
 - **Production** = a Docker Compose stack behind a TLS reverse proxy. Operators configure their
   own host, domain, cloud resources, and credentials; the repository does not publish live
   deployment identifiers.
-- **CD** (`.github/workflows/deploy.yml`) runs after CI is green on `main`: SSH → `git reset --hard
-  origin/main` → `docker compose up -d --build` → health check. Requires `DEPLOY_*` repo secrets.
+- **CD** (`.github/workflows/deploy.yml`) is manual-only: a maintainer dispatches it on `main`
+  after reviewing CI. It deploys over SSH and checks service health. Store `DEPLOY_*` as protected
+  production-environment secrets; contributor merges do not deploy automatically.
 - Migrations run with a **pre-flight stamp check** that aborts before running against an unstamped
   production database.
 

@@ -64,7 +64,7 @@ When enabling branch protection on `main` (GitHub → Settings → Branches):
 - Mark the **CI jobs** (`Backend (lint & tests)`, `Frontend (lint & build)`) as
   required status checks.
 - Do **NOT** mark `PR Review (OpenCodeReview)` as required.
-- Deploy flow is unchanged: merging a PR is a push to `main`, which runs CI → CD
+- Deploy flow is manual-only: merging a PR runs CI; a trusted maintainer must separately dispatch production deploy
   exactly as before.
 
 ## Trial evaluation (first 5–10 PRs)

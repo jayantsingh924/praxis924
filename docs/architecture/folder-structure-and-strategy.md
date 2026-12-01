@@ -104,7 +104,7 @@ Praxis924/
 |   |-- package.json
 |   |-- tailwind.config.js
 |   `-- tsconfig.json
-|-- content_pool/                 # shareable curriculum (Markdown + quiz YAML)
+|-- content_pool/                 # curriculum data; rights review pending, exclude from public release
 |-- docs/
 |-- docker-compose.yml
 |-- .env.example

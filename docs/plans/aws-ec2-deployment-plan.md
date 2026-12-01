@@ -257,8 +257,8 @@ CD is implemented in `.github/workflows/deploy.yml` (see also CLAUDE.md
 "Deploy & infra"). Actual flow:
 
 1. `ci.yml` runs the backend tests and the frontend build on every push/PR to `main`.
-2. On a **successful** CI run on `main` (a `workflow_run` gate; also runnable manually
-   via `workflow_dispatch`), `deploy.yml` connects over SSH to EC2.
+2. A trusted maintainer manually dispatches `deploy.yml` on `main` after reviewing CI.
+   Merges, CI completions, and fork pull requests do not deploy automatically.
 3. The server runs `git reset --hard origin/main` (mirrors `main`) and
    `docker compose up -d --build`.
 4. The workflow health-checks `http://127.0.0.1:8000/health` (and the frontend on
@@ -272,9 +272,9 @@ Required repository secrets:
 - `DEPLOY_PATH` (e.g. `/home/ubuntu/praxis924`)
 - `DEPLOY_PORT` (optional; defaults to 22)
 
-The deploy job references a GitHub `production` environment — enable manual approval on
-it initially, and test once via **Actions → Deploy → Run workflow** before trusting
-auto-deploy. Never store `.env` or production credentials in GitHub source control.
+The deploy job references a GitHub `production` environment — require reviewer approval
+and store `DEPLOY_*` values as environment secrets. Verify those settings in GitHub before
+enabling production dispatch. Never store `.env` or production credentials in source control.
 Because the box is reset to `origin/main`, never hand-edit tracked files on the server.
 
 ## Migration exit plan

@@ -8,6 +8,11 @@ on:
   pull_request:
     branches: [main]
 
+# Fork pull requests receive a read-only token. The image-publish job below
+# explicitly elevates only its own token to packages:write on main pushes.
+permissions:
+  contents: read
+
 # Cancel superseded runs on the same ref to save CI minutes.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}

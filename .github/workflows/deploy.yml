@@ -6,8 +6,8 @@
 # `docker compose up -d --build`. Nginx/TLS are host-managed and NOT touched here
 # (certbot owns /etc/nginx/...); update them manually from docs/ops/nginx/praxis924.conf.
 #
-# Runs ONLY after the CI workflow succeeds on main (workflow_run gate), so tests and
-# the frontend build must be green before anything ships. Also triggerable manually.
+# Manual-only production deployment. A merge or fork PR can never deploy by itself;
+# a trusted maintainer must dispatch this workflow on main after reviewing CI.
 #
 # Required repository secrets (Settings → Secrets and variables → Actions):
 #   DEPLOY_HOST        EC2 public IP or hostname
@@ -20,10 +20,6 @@
 name: Deploy
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch: {}
 
 # Never interrupt an in-flight deploy; queue the next one instead.
@@ -35,10 +31,11 @@ jobs:
   deploy:
     name: Deploy to EC2
     runs-on: ubuntu-latest
-    # Gate: only when triggered manually, or when the CI run it followed actually passed.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
+    permissions:
+      packages: read
+    # workflow_dispatch requires write access; only run the checked-in main ref.
+    # Store DEPLOY_* as production-environment secrets and require reviewer approval.
+    if: github.ref == 'refs/heads/main'
     environment: production
     steps:
       - name: Deploy over SSH

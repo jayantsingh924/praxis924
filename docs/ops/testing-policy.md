@@ -37,7 +37,7 @@ own push is not protection on a shared branch.*
 The same day, the same cause produced a second defect: a rename was committed for the
 files while its import fixes sat uncommitted in the shared tree, so `origin/main` had
 tests importing modules that no longer existed. Local runs passed (they saw the
-uncommitted fixes); CI went red — and because Deploy is `workflow_run`-gated on CI, that
+uncommitted fixes); CI went red — and because Deploy is manual-only, that
 red build is the only reason the rejected version never deployed.
 
 Before every commit on any shared tree: `git status -sb` **and** `git log --oneline -1`.
