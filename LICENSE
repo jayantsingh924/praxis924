@@ -1,52 +1,21 @@
-Praxis924 — Proprietary Software License
-Copyright (c) 2026 Jayant Singh. All Rights Reserved.
+MIT License
 
-1. Definitions
-   "Software" means the Praxis924 source code, documentation, assets, and all
-   accompanying materials in this repository.
-   "Author" means Jayant Singh (jayantsingh924@gmail.com), the sole owner and
-   copyright holder of the Software.
+Copyright (c) 2026 Jayant Singh
 
-2. Ownership
-   The Software is the exclusive intellectual property of the Author. It is
-   licensed, not sold. No title to or ownership of the Software is transferred
-   to any party by this license.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-3. Grant of Rights
-   No rights are granted under this license except those expressly authorized
-   by the Author in writing. Any use, reproduction, modification, distribution,
-   sublicensing, public display, or creation of derivative works requires the
-   Author's prior written permission.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-4. Restrictions
-   Without prior written consent from the Author, you may NOT:
-   (a) copy, reproduce, or redistribute the Software in whole or in part;
-   (b) modify, adapt, translate, or create derivative works of the Software;
-   (c) sell, rent, lease, sublicense, or otherwise commercialize the Software;
-   (d) remove, alter, or obscure any copyright, authorship, or proprietary
-       notices contained in the Software;
-   (e) reverse engineer, decompile, or disassemble the Software except to the
-       extent such activity is expressly permitted by applicable law.
-
-5. Confidentiality
-   The Software contains valuable trade secrets and confidential information of
-   the Author. You agree to maintain the confidentiality of the Software and to
-   protect it from unauthorized disclosure.
-
-6. Disclaimer of Warranty
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-   FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
-
-7. Limitation of Liability
-   IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
-   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM,
-   OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-   SOFTWARE.
-
-8. Termination
-   Any breach of this license automatically terminates your rights under it and
-   obligates you to destroy all copies of the Software in your possession.
-
-For licensing, partnership, or commercial-use inquiries, contact:
-Jayant Singh — jayantsingh924@gmail.com
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

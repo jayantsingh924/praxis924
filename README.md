@@ -7,7 +7,8 @@ quizzes, AI-graded coding challenges, an AI mentor (**Lucy**), and evidence-base
 (**Mentor OS**). The curriculum is a portable **content pool** that can be exported and imported as a
 git-friendly folder of Markdown + quiz YAML.
 
-> Proprietary software © 2026 Jayant Singh <jayantsingh924@gmail.com>. See [LICENSE](LICENSE).
+> Praxis924 is open source under the [MIT License](LICENSE). Contributions are
+> welcome; see [Contributing](.github/CONTRIBUTING.md).
 
 ---
 
@@ -28,6 +29,7 @@ git-friendly folder of Markdown + quiz YAML.
 - [Documentation](#documentation)
 - [Security](#security)
 - [License](#license)
+- [Commercial services](#commercial-services)
 
 ---
 
@@ -370,7 +372,8 @@ The canonical work tracker (what is done, next, left) is
 - **Decisions** — 30+ ADRs (RAG, DBOS, exercise identity, content pool, Mentor OS, …)
 - **Ops** — runbooks: production deployment, SRE troubleshooting playbook, structured logging
 - **Product** — PRD, SRS, experience manifesto, journey audits
-- Engineering conventions and traps for contributors: [CLAUDE.md](CLAUDE.md)
+- Contributor setup, development workflow, and pull request guidance:
+  [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md)
 
 ---
 
@@ -385,11 +388,19 @@ The canonical work tracker (what is done, next, left) is
   classes outside the gateway.
 - **Hardening tracker** — open items (scheduled backups, prod observability, secrets hygiene,
   rate limiting on AI generation) are tracked in
-  [`docs/project-plan.md` §4](docs/project-plan.md). See also [SECURITY.md](.github/SECURITY.md).
+  [`docs/project-plan.md` §4](docs/project-plan.md). See also [`.github/SECURITY.md`](.github/SECURITY.md).
 
 ---
 
 ## License
 
-Proprietary software © 2026 Jayant Singh <jayantsingh924@gmail.com>. All rights reserved. See
-[LICENSE](LICENSE).
+Praxis924 is licensed under the [MIT License](LICENSE). You may use, modify,
+and redistribute it under the terms of that license.
+
+## Commercial services
+
+The project may offer paid hosted access, support, implementation, or consulting
+as it grows. The MIT License permits those services while keeping the code open
+for community use and contributions. It also permits others to offer services
+using the software. See [Contributing](.github/CONTRIBUTING.md) for how
+contributions are licensed and what that means for any future license change.

@@ -16,7 +16,7 @@ headings are reading lists that point into the existing folders.
 
 ### 01 · Getting Started
 **[getting-started/](getting-started/README.md)** — orientation · **[Developer Handbook](getting-started/handbook.md)** — clone → first PR
-[`README.md`](../README.md) (run it) · [`CLAUDE.md`](../CLAUDE.md) (conventions + traps) ·
+[`README.md`](../README.md) (run it) · [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md) (conventions + contribution guide) ·
 [system-map.md](system-map.md) · [architecture/folder-structure-and-strategy.md](architecture/folder-structure-and-strategy.md)
 
 ### 02 · Product
@@ -40,9 +40,8 @@ Feature specs: [features/content-pool.md](features/content-pool.md) ·
 enters, who owns it, what survives the pool (measured 2026-08-13)
 
 ### 04 · Development
-[`CLAUDE.md`](../CLAUDE.md) — the working contract · [openspec-guide.md](openspec-guide.md) — propose before coding ·
+[`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md) — the contribution guide · [openspec-guide.md](openspec-guide.md) — propose before coding ·
 [decisions/README.md](decisions/README.md) — all 30 ADRs · [ops/migration.md](ops/migration.md) — schema changes ·
-[`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md)
 
 ### 05 · Testing
 [plans/e2e-automation-testing-system.md](plans/e2e-automation-testing-system.md) 🧊 — the frozen E2E blueprint ·

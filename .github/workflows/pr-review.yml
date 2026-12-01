@@ -1,4 +1,4 @@
-# Proprietary software © 2026 Jayant Singh <jayantsingh924@gmail.com>. See LICENSE.
+# Copyright (c) 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 #
 # AI code review on every pull request targeting main, via OpenCodeReview
 # (github.com/alibaba/open-code-review). Posts inline comments + a sticky
@@ -23,6 +23,9 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-latest
+    # Fork pull requests do not receive repository secrets. Skip the optional AI
+    # review for them; the normal CI workflow still validates fork contributions.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     steps:
       - uses: actions/checkout@v4
         with:

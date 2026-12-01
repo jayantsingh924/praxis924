@@ -1,43 +1,46 @@
 # Contributing to Praxis924
 
-Thanks for your interest in Praxis924. This is proprietary software owned by
-**Jayant Singh** (see [LICENSE](LICENSE)). Contributions are accepted from
-authorized team members only. By submitting a contribution you agree that it
-becomes part of the Software under the project's proprietary license.
+Thanks for helping improve Praxis924. Contributions are welcome through issues
+and pull requests. By contributing, you agree that your contribution is
+licensed under the repository's [MIT License](../LICENSE); you keep your
+copyright in your contribution.
 
-## Getting set up
+## Before you start
 
-1. Read the [README](README.md) and the design docs in [`docs/`](docs/).
-2. Copy the environment template: `cp .env.example .env` and fill in values.
-3. Start the stack: `docker compose up -d --build`.
+- Read the [README](../README.md) and relevant docs in [`docs/`](../docs/).
+- For substantial changes, open an issue first so the design can be discussed.
+- Copy `.env.example` to `.env` and add your own local credentials. Never commit
+  secrets, personal data, production configuration, or private datasets.
 
-## Branching & commits
+## Development
 
-- Create a feature branch from `main`: `feature/<short-description>` or
-  `fix/<short-description>`.
-- Keep commits small and focused. Use [Conventional Commits](https://www.conventionalcommits.org/):
-  - `feat: add roadmap regeneration endpoint`
-  - `fix: handle expired refresh token`
-  - `docs: update API overview`
-  - `chore: bump dependencies`
-- Never commit secrets. `.env` and other secret files are git-ignored — keep them that way.
-
-## Code style
-
-- **Backend (Python):** follow PEP 8, type-hint public functions, keep routers thin
-  and push logic into `services/`. Run `uv run pytest` before opening a PR.
-- **Frontend (TypeScript/React):** follow the existing component conventions,
-  run `npm run lint` and `npm run build` before opening a PR.
-- A shared [`.editorconfig`](.editorconfig) enforces basic formatting.
+- Backend: from `backend/`, install dependencies with `uv sync --dev` and run
+  tests with `uv run pytest -q`.
+- Frontend: from `frontend/`, run `npm install`, `npm run lint`, and
+  `npm run build`.
+- Keep changes focused and follow the existing Python and TypeScript patterns.
+- For curriculum changes, validate `content_pool/` using the instructions in
+  the README.
 
 ## Pull requests
 
-- Fill out the PR template.
-- Ensure CI passes (lint, build, tests).
-- Link the related issue and describe the change and testing performed.
-- At least one approval is required before merge.
+- Describe the problem and the change, link related issues, and note what you
+  verified.
+- Update documentation when behavior or setup changes.
+- Keep pull requests focused; add screenshots for visible UI changes.
+- CI must pass and a maintainer must review before merge.
 
 ## Reporting issues
 
-Use the issue templates under `.github/ISSUE_TEMPLATE/`. For security issues,
-**do not** open a public issue — follow [SECURITY.md](SECURITY.md) instead.
+Use the repository issue templates. For a suspected vulnerability, follow the
+private reporting instructions in [SECURITY.md](SECURITY.md); do not post it in
+a public issue.
+
+## Commercial services and future licensing
+
+The MIT License permits the project owner to offer paid hosting, support,
+consulting, and other services around Praxis924. It also permits others to use
+and sell the software under the same license. If the project later considers a
+different license for the combined codebase, contributions may require
+additional contributor permission; no such permission is requested by this
+guide.

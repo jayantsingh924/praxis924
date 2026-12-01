@@ -10,7 +10,7 @@
 > - `openspec/changes/<name>/` — the *full proposal + design + tasks* for substantial changes.
 > - `docs/plans/*.md` — code-grounded design docs for specific pieces of work.
 >
-> **Maintenance contract (enforced by [`CLAUDE.md`](../CLAUDE.md)):** whenever you **start** or
+> **Maintenance contract:** whenever you **start** or
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
@@ -3582,8 +3582,8 @@ generated from that. In practice: the model's own memory with a lesson title att
 **Spec:** [`openspec/changes/research-augmented-generation/`](../openspec/changes/research-augmented-generation/)
 (proposal + design D1–D16 + 3 delta specs + 57 tasks). Phase 1 sources: official documentation,
 permissively-licensed official GitHub, RFCs. YouTube and Stack Overflow are excluded
-**permanently**, not deferred (ToS; CC BY-SA share-alike is incompatible with a proprietary
-product).
+**permanently**, not deferred (ToS; CC BY-SA share-alike does not fit the project's planned
+content model).
 
 - [x] **Group 1 — schema** (additive, deploys alone). `DataSource.kind` (`upload` | `research`)
   + licence/version/trust/disabled/stale provenance; `ContentChunk` classification +
@@ -3831,7 +3831,7 @@ Not built yet; do **not** start these before beta. Full tables in [`project-stat
 
 ## 8. How this document is maintained
 
-1. **On start/finish of a tracked item** → flip its checkbox (`[ ]`→`[~]`→`[x]`) and adjust status here, in the same session, before ending. (This is a [`CLAUDE.md`](../CLAUDE.md) rule.)
+1. **On start/finish of a tracked item** → flip its checkbox (`[ ]`→`[~]`→`[x]`) and adjust status here, in the same session, before ending.
 2. **Scope change** → edit the gate/section; don't let the plan drift from reality.
 3. **Detail lives elsewhere** → this file tracks *state and sequence*; deep design/tasks go in `backlog.md`, `plans/`, or an OpenSpec change, and are linked, not duplicated.
 4. **Update the "Last reconciled" date** whenever you touch this file.

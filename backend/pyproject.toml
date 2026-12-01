@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Praxis924 backend — an AI-powered skill practice workspace for software engineers."
 readme = "README.md"
 requires-python = ">=3.14"
-license = { text = "Proprietary" }
+license = { text = "MIT" }
 authors = [
     { name = "Jayant Singh", email = "jayantsingh924@gmail.com" },
 ]

@@ -603,10 +603,10 @@ content). Condensed:
 
 | Section | Primary files (folder unchanged) |
 | --- | --- |
-| 01 Getting Started | `../README.md`, `../CLAUDE.md`, `architecture/system-architecture.md`, `architecture/folder-structure-and-strategy.md`, **NEW** getting-started + handbook |
+| 01 Getting Started | `../README.md`, `../.github/CONTRIBUTING.md`, `architecture/system-architecture.md`, `architecture/folder-structure-and-strategy.md`, **NEW** getting-started + handbook |
 | 02 Product | `product/{prd-and-vision,srs,user-stories,roadmap-and-sprints}.md`, `features/{content-pool,direct-messaging,pwa,seo-and-marketing-site}.md` |
 | 03 Architecture | `architecture/{system-architecture,architecture-design,database-design,api-design,content-v2,content-vocabulary,domain-design-rules,codebase-report}.md` |
-| 04 Development | `../CLAUDE.md`, `openspec-guide.md`, `decisions/` (all ADRs + README), `ops/migration.md`, **NEW** development-guide |
+| 04 Development | `../.github/CONTRIBUTING.md`, `openspec-guide.md`, `decisions/` (all ADRs + README), `ops/migration.md`, **NEW** development-guide |
 | 05 Testing | `plans/e2e-automation-testing-system.md`, **NEW** testing-overview |
 | 06 Deployment | `ops/{production-deployment,ci-cd-ghcr-offloading,migration}.md`, `plans/aws-ec2-deployment-plan.md`, `ops/nginx/` |
 | 07 Operations | `ops/{sre-troubleshooting-playbook,cloudwatch-monitoring,ec2-server-inventory,python-fundamentals-production-migration-runbook}.md`, `postmortems/*` |

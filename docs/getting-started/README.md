@@ -27,7 +27,7 @@ folder of Markdown + JSON — so it can be shared and grown across instances.
 | --- | --- | --- | --- |
 | 1 | [`README.md`](../../README.md) (repo root) | What it is, how to run it | 5 min |
 | 2 | [System map](../system-map.md) | What actually runs, and which doc owns each box | 2 min |
-| 3 | [`CLAUDE.md`](../../CLAUDE.md) (repo root) | Conventions and the traps that keep biting. **The single highest-value file in the repo.** | 20 min |
+| 3 | [Contributing](../../.github/CONTRIBUTING.md) | Development workflow, code conventions, and pull request guidance. | 5 min |
 | 4 | [architecture/system-architecture.md](../architecture/system-architecture.md) | The design behind the map | 15 min |
 
 Then keep [Where should I look?](../where-to-look.md) open in a tab — it routes any task to its doc.
@@ -47,7 +47,7 @@ docker compose logs -f backend
 
 Day-to-day development usually runs backend/frontend **natively** with only `db` + `redis` in
 Docker — it avoids an image rebuild on every change. Both modes, and the trap where they collide on
-ports 8000/3000, are documented in [`CLAUDE.md`](../../CLAUDE.md) → *Local dev iteration mode*.
+ports 8000/3000, see [Contributing](../../.github/CONTRIBUTING.md) and [Local development](../../README.md#local-development).
 
 **No LLM keys?** Everything still runs — generation falls back to deterministic placeholder content.
 That is a feature, not a broken install.

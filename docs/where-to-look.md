@@ -43,14 +43,14 @@ Searchable form of the tree above. **Start at the first column.**
 
 | I need to… | Go here | Then |
 | --- | --- | --- |
-| **Start from zero — clone to first PR** | [getting-started/handbook.md](getting-started/handbook.md) | [system-map.md](system-map.md), [`CLAUDE.md`](../CLAUDE.md) |
+| **Start from zero — clone to first PR** | [getting-started/handbook.md](getting-started/handbook.md) | [system-map.md](system-map.md), [Contributing](../.github/CONTRIBUTING.md) |
 | **See the whole project on one page** | [project-plan.md](project-plan.md) | [project-status.md](project-status.md) for the weekly snapshot |
 | **Understand what runs, in 2 minutes** | [system-map.md](system-map.md) | [architecture/system-architecture.md](architecture/system-architecture.md) |
 | **Change or read an API** | [architecture/api-design.md](architecture/api-design.md) | `backend/app/api/v1/*` — routers stay thin, logic goes in `services/` |
 | **Change the DB schema** | [architecture/database-design.md](architecture/database-design.md) | [ADR 0002](decisions/0002-hybrid-schema-migrations.md) (new table = `create_all`, alter = Alembic), [ops/migration.md](ops/migration.md) |
 | **A migration is failing / the stamp looks wrong** | [ops/sre-troubleshooting-playbook.md](ops/sre-troubleshooting-playbook.md) — Play 5 | [ops/migration.md](ops/migration.md) |
 | **Work on AI, prompts, providers, cost** | [architecture/ai-system.md](architecture/ai-system.md) | [ADR 0003](decisions/0003-llm-provider-priority-and-failover.md) (failover), [ADR 0007](decisions/0007-redis-llm-response-cache.md) (cache) |
-| **Work on Lucy (the AI Teacher chat)** | [`CLAUDE.md`](../CLAUDE.md) — the Lucy + LangGraph sections | [ADR 0009](decisions/0009-langgraph-over-a-runnable-never-native-providers.md) — native provider classes are **banned** and CI enforces it |
+| **Work on Lucy (the AI Teacher chat)** | [AI system architecture](architecture/ai-system.md) | [ADR 0009](decisions/0009-langgraph-over-a-runnable-never-native-providers.md) — native provider classes are **banned** and CI enforces it |
 | **Work on RAG / embeddings** | [architecture/ai-system.md](architecture/ai-system.md) | [ADR 0001](decisions/0001-postgres-pgvector-for-rag.md) |
 | **Work on lesson generation** | [ADR 0004](decisions/0004-dbos-durable-generation-workflow.md) (DBOS) | [plans/ai-content-qa-and-taxonomy-check.md](plans/ai-content-qa-and-taxonomy-check.md) |
 | **Work on the curriculum / content model** | [architecture/content-v2.md](architecture/content-v2.md) | [ADR 0011](decisions/0011-content-v2-domain-hierarchy.md), [architecture/domain-design-rules.md](architecture/domain-design-rules.md), [architecture/content-vocabulary.md](architecture/content-vocabulary.md) |
@@ -73,7 +73,7 @@ Searchable form of the tree above. **Start at the first column.**
 ## Rules of thumb
 
 - **Root = the project as a whole.** [`README.md`](../README.md) (run it),
-  [`CLAUDE.md`](../CLAUDE.md) (conventions + traps), [`CHANGELOG.md`](../CHANGELOG.md) (what changed).
+  [Contributing](../.github/CONTRIBUTING.md) (conventions), [`CHANGELOG.md`](../CHANGELOG.md) (what changed).
 - **`docs/` = organized by kind.** Not by date — see the folder table in [README.md](README.md).
 - **`openspec/` = work not yet landed.** Proposals live there; results are recorded in `docs/`.
 - **Two things disagree?** The code wins over the doc, and an ADR wins over a description of

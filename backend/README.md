@@ -144,5 +144,4 @@ All routes are mounted under `/api/v1`.
 ## Author & License
 
 Created and maintained by **Jayant Singh** ([jayantsingh924@gmail.com](mailto:jayantsingh924@gmail.com)).
-Proprietary software — Copyright (c) 2026 Jayant Singh. All Rights Reserved.
-See the root [LICENSE](../LICENSE) for terms.
+Licensed under the [MIT License](../LICENSE).

@@ -86,7 +86,7 @@ curl -fsS localhost:8000/health/ready
 ```
 
 Schema changes: new *tables* auto-create on startup; *altering* existing tables
-uses Alembic (`alembic upgrade head`). See [CLAUDE.md](../../CLAUDE.md).
+uses Alembic (`alembic upgrade head`). See [Contributing](../../.github/CONTRIBUTING.md) for development workflow.
 
 ## Deploying a migration that touches learner data
 

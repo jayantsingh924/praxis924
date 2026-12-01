@@ -152,7 +152,7 @@ down` (add `-v` only if you want to discard the log volume).
 ## 5. ⚠️ Before enabling this in production
 
 **Not enabled in prod, and it should not be until these are done.** Per
-[`CLAUDE.md`](../../CLAUDE.md) and [`ec2-server-inventory.md`](ec2-server-inventory.md) §4, prod is a
+[`ec2-server-inventory.md`](ec2-server-inventory.md) §4, prod is a
 single EC2 whose **50 GiB root volume also holds the Postgres data**, and there are **no scheduled
 backups**. Seq writes events to disk, so an unbounded Seq competes for space with the crown jewels
 and would be discovered during an incident, not before one.

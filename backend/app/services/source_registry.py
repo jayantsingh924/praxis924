@@ -129,8 +129,8 @@ _REPO_HOSTS = frozenset({"github.com", "raw.githubusercontent.com"})
 #     metadata discovery only — "which demos are popular" — ingests no text and is not
 #     what this blocks.)
 #   * Stack Overflow / Stack Exchange — CC BY-SA is share-alike, which would push its
-#     terms onto derived lesson content. This is a paid, proprietary product, so that is
-#     a licence incompatibility, not a preference.
+#     terms onto derived lesson content. The project's planned content distribution model
+#     does not accept that share-alike obligation, so this is a licence policy, not a preference.
 #
 # Deliberately checked before every other rule so no allowlist entry, config value, or
 # future source class can re-admit them.
@@ -175,9 +175,9 @@ _DEFAULT_PERMITTED = frozenset({
 })
 
 # EXPLICITLY forbidden, and unconditionally so. Copyleft (GPL family) and share-alike
-# (CC BY-SA) both propagate their terms to derived work, which is incompatible with a
-# proprietary product. Checked BEFORE the permitted set, so no config value can admit
-# them — config may narrow policy, never widen it.
+# (CC BY-SA) both propagate their terms to derived work, which is incompatible with the
+# project's planned content distribution model. Checked BEFORE the permitted set, so no
+# config value can admit them — config may narrow policy, never widen it.
 _FORBIDDEN = frozenset({
     "GPL-2.0", "GPL-3.0", "GPL-2.0-only", "GPL-3.0-only",
     "GPL-2.0-or-later", "GPL-3.0-or-later",
@@ -243,7 +243,7 @@ def permitted_licenses() -> frozenset[str]:
 
     Config can restrict policy but never widen it. That asymmetry is deliberate — an
     operator (or a bad merge) editing an env var must not be able to admit GPL or
-    CC BY-SA into a proprietary product's content pipeline.
+    CC BY-SA into the content pipeline under the current distribution policy.
     """
     configured = {
         part.strip()

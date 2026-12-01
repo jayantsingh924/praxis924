@@ -8,12 +8,18 @@ Thumbs.db
 
 # env files (can opt-in for committing if needed)
 .env*
+/.env
+/env
 !.env.example
 !**/.env.example
 
 # local config files that hold the TestSprite API key — never commit
 .mcp.json
 testsprite_tests/tmp/config.json
+
+# Private/local planning artifacts; keep out of public releases.
+/CLAUDE.md
+/g7-g8-from-a748db8.patch
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

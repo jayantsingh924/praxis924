@@ -10,7 +10,7 @@
 ```mermaid
 flowchart LR
   D1["Day 1 · Orient"] --> D2["Day 1–2 · Run & explore"] --> D3["Day 2 · Make a change"]
-  D1 -.-> a["01 Getting Started →<br/>system map → CLAUDE.md"]
+  D1 -.-> a["01 Getting Started →<br/>system map → Contribution guide"]
   D2 -.-> b["docker compose up · walk the golden path ·<br/>skim the ADR index · run the tests"]
   D3 -.-> c["pick a backlog item · OpenSpec ·<br/>branch → PR → CI green"]
 ```
@@ -35,8 +35,7 @@ whole stack locally.
 1. [`README.md`](../../README.md) — what it is, how to run it.
 2. [System map](../system-map.md) — what actually runs, and which doc owns each box. **2 minutes,
    highest ratio of understanding to time in the repo.**
-3. [`CLAUDE.md`](../../CLAUDE.md) — conventions, invariants, and the traps. Read it properly; almost
-   every rule in it exists because something broke.
+3. [Contributing](../../.github/CONTRIBUTING.md) — setup, code conventions, and pull request guidance.
 4. [project-plan.md](../project-plan.md) — where the project is and what is next. Skim §1–§3.
 
 **Checkpoint:** you can say what a *lesson* is made of, and name the four layers of the content
@@ -89,13 +88,13 @@ cd frontend && npx tsc --noEmit
 2. **Substantial change?** Propose it first — [openspec-guide.md](../openspec-guide.md). Small fix?
    Go straight to code.
 3. **Branch.** Never commit to `main` directly — see gotcha #1 below.
-4. **Write it** following the conventions in [`CLAUDE.md`](../../CLAUDE.md): thin routers →
+4. **Write it** following the conventions in [Contributing](../../.github/CONTRIBUTING.md): thin routers →
    `services/` for logic → `repositories/` for DB access; custom exceptions in `core/exceptions.py`;
    new models imported in `main.py`; the copyright header on new files.
 5. **Test it.** A behavioural change needs a test that fails without it. Look at
    `backend/app/tests/` for the house style.
 6. **Update the tracker.** [project-plan.md](../project-plan.md) — flip the checkbox and bump
-   *Last reconciled*, in the same session. This is a [`CLAUDE.md`](../../CLAUDE.md) rule, not a nicety.
+   *Last reconciled*, in the same session.
 7. **Open a PR** against `main`. CI runs backend tests + the frontend build (with `tsc` gating).
 
 **Checkpoint:** green CI on a branch, tracker updated, one reviewer-ready diff.
@@ -104,7 +103,7 @@ cd frontend && npx tsc --noEmit
 
 ## The ten gotchas that will bite you
 
-Curated from [`CLAUDE.md`](../../CLAUDE.md), which has the full reasoning for each.
+Curated from project experience and the documentation linked below.
 
 | # | Trap | What happens |
 | --- | --- | --- |
@@ -131,7 +130,7 @@ Bonus, because it costs an hour every time: **run the backend via Docker or `uv 
 | 01 Getting Started | [getting-started/](README.md) |
 | 02 Product | [product/prd-and-vision.md](../product/prd-and-vision.md) |
 | 03 Architecture | [architecture/system-architecture.md](../architecture/system-architecture.md) |
-| 04 Development | [`CLAUDE.md`](../../CLAUDE.md), [openspec-guide.md](../openspec-guide.md) |
+| 04 Development | [Contributing](../../.github/CONTRIBUTING.md), [openspec-guide.md](../openspec-guide.md) |
 | 05 Testing | [plans/e2e-automation-testing-system.md](../plans/e2e-automation-testing-system.md) |
 | 06 Deployment | [ops/production-deployment.md](../ops/production-deployment.md) |
 | 07 Operations | [ops/sre-troubleshooting-playbook.md](../ops/sre-troubleshooting-playbook.md) |

@@ -176,7 +176,7 @@ evidence-based progress · weakness-driven daily planning. The benchmark changes
 ### Operational safeguards (not product decisions — damage prevention)
 
 - **Never merge while the Builder session owns `main`.** Moving `main` under an active session
-  destroys work; see the one-worktree rule in [`CLAUDE.md`](../../CLAUDE.md).
+  destroys work; keep changes isolated on a feature branch.
 - **`docs/project-plan.md` is the highest-risk merge file** — multiple streams update it.
 - **Never `rm -rf` the `praxis924-design-benchmark` worktree** while its `node_modules`
   junction exists: `rm -rf` follows the junction and deletes the real directory in the primary
