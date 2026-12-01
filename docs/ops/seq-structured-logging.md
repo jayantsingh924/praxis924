@@ -32,7 +32,7 @@ Every record gets `RequestId`; once authenticated it also gets `UserId` (bound i
 
 ```
 [Warning] GET /api/v1/nonexistent -> 404 in 0.6ms
-   RequestId=fixed-trace-77  ClientIp=172.18.0.1  Environment=development
+   RequestId=fixed-trace-77  ClientIp=YOUR_SERVER_IP  Environment=development
 ```
 
 - **Request ids round-trip.** An inbound `X-Request-ID` is sanitized and reused; otherwise one is
@@ -149,34 +149,13 @@ down` (add `-v` only if you want to discard the log volume).
 - **`uvicorn.access` is silenced.** Our middleware already logs one line per request; leaving both
   on doubles every request, and duplicate access logs are what actually fill a disk-capped Seq.
 
-## 5. ⚠️ Before enabling this in production
+## 5. Before enabling this in production
 
-**Not enabled in prod, and it should not be until these are done.** Per
-[`ec2-server-inventory.md`](ec2-server-inventory.md) §4, prod is a
-single EC2 whose **50 GiB root volume also holds the Postgres data**, and there are **no scheduled
-backups**. Seq writes events to disk, so an unbounded Seq competes for space with the crown jewels
-and would be discovered during an incident, not before one.
-
-1. **Set a retention policy first.** Seq's default keeps events far longer than this box can afford.
-   Via the UI (*Settings → Retention*), or the API:
-   ```bash
-   curl -X POST http://localhost:5341/api/retentionpolicies \
-     -H 'Content-Type: application/json' -H 'X-Seq-ApiKey: <key>' \
-     -d '{"RetentionTime":"7.00:00:00","RemovedSignalExpression":null}'
-   ```
-2. **Set up authentication before the container ever holds real data** — see §3a. Both switches:
-   an admin password hash *and* `SEQ_REQUIRE_INGESTION_AUTH=True` with an ingest-only API key. They
-   are FIRSTRUN-only, so getting this wrong means destroying the volume to fix it. The compose port
-   binding is loopback-only (`127.0.0.1:5341`), so reaching it needs an SSH tunnel; do not expose it
-   through Nginx even with auth on, unless you have a reason to.
-3. **Consider `SEQ_LOG_LEVEL=WARNING`** in prod so INFO stays in container stdout only.
-4. **Decide where it runs.** Putting Seq on the *same* box is the simplest option and the one this
-   compose file supports, but it shares the at-risk disk. A separate small instance (or Seq's hosted
-   tier) removes that coupling and is the better answer if this becomes load-bearing.
-5. **CD note:** `deploy.yml` runs `docker compose up -d --build` without `--profile observability`,
-   so the Seq container is *not* started by a deploy. Enabling it on the server is a deliberate,
-   manual act.
-
+Set and verify a disk-backed retention policy before enabling a persistent log
+sink. Confirm that application logs cannot crowd out database storage or backups.
+Prefer managed log storage when it fits the deployment, and monitor ingestion,
+retention, and cost. Keep production capacity and incident details in the private
+operations system.
 ## 6. Not included
 
 - **Frontend error shipping.** Browser/Next.js errors do not reach Seq. That needs a thin API route

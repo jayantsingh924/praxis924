@@ -28,7 +28,7 @@ and what was consciously deferred — the day new-curriculum work became routine
 | Learner data | 1 lesson_progress, 11 exercise_attempts, 0 orphaned, 0 bookmarks, 0 notes |
 | Backup of record | `~/backups/practiceai-20260725T203843Z.dump` (restore-verified) |
 | Acceptance | Prod walkthrough 12/12 desktop+mobile (`frontend/e2e/prod-acceptance.spec.ts`) |
-| Infra | 1× EC2 (manual console), Elastic IP 13.49.14.173, host nginx + Let's Encrypt, Docker Compose stack, DB on root volume |
+| Infra | Self-hosted Docker Compose behind a TLS reverse proxy; environment-specific details stay in private operations notes |
 
 ## Known technical debt (accepted at freeze)
 

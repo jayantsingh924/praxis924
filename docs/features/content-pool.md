@@ -1,7 +1,7 @@
 # The Content Pool
 
 Praxis924's curriculum lives in PostgreSQL, but it can be serialized to a **portable,
-git-friendly folder** — the *content pool* — so curriculum can be shared, forked, reviewed,
+git-friendly folder** — the *content pool* — so curriculum can be exported, reviewed,
 and grown across instances, independent of any LLM. The format is intentionally
 **DevPedia-compatible**: Markdown for reading + quiz YAML for practice.
 
@@ -129,7 +129,9 @@ suitable for a pre-PR / CI check.
 
 ## Contributing curriculum (the workflow)
 
-The pool is the shareable source of truth. To add or improve content **without touching the app**:
+The pool is the source of truth. Its materials are not cleared for public reuse yet; check
+[`content_pool/LICENSE`](../../content_pool/LICENSE) before sharing or redistributing them. To add
+or improve content **without touching the app**:
 
 1. Fork the repo; add/edit files under `content_pool/` following the format above
    (a lesson `.md` + its `quizzes/*.yaml`).

@@ -10,7 +10,7 @@ the other way around ([ADR 0015](../docs/decisions/0015-content-pool-is-the-cano
 | | Canonical (this pool) | DevPedia export (`pool_service`) |
 | --- | --- | --- |
 | Format | **faithful, lossless JSON** | Markdown + quiz YAML |
-| Purpose | source of truth; rebuild the DB | human-readable / external sharing |
+| Purpose | source of truth; rebuild the DB | human-readable; share after rights review |
 | Fidelity | full — carries `slot_key`, `solution`, `exclusions`, section `score`, objectives | **lossy** — drops all of those; published-only |
 | Round-trips into the DB? | yes, faithfully | no — never import *canonical* data from it |
 
@@ -47,3 +47,12 @@ are its reserved-topic boundaries ([ADR 0013](../docs/decisions/0013-coverage-pr
 
 Content changes are reviewed as PRs against the JSON above. Once merged, import into any Praxis924
 instance with `import_content_pool`.
+
+## License and source review
+
+The curriculum and exercises in this folder have not completed a source and
+rights review and are excluded from the root [MIT License](../LICENSE). Do not
+assume that repository visibility or the software license grants permission to
+reuse or redistribute this material. Before accepting community curriculum,
+verify its provenance and agree on a separate content license. See
+[`LICENSE`](LICENSE) for this status.

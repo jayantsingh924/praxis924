@@ -7,8 +7,11 @@ quizzes, AI-graded coding challenges, an AI mentor (**Lucy**), and evidence-base
 (**Mentor OS**). The curriculum is a portable **content pool** that can be exported and imported as a
 git-friendly folder of Markdown + quiz YAML.
 
-> Praxis924 is open source under the [MIT License](LICENSE). Contributions are
-> welcome; see [Contributing](.github/CONTRIBUTING.md).
+Created and maintained by **Jayant Singh**; see [AUTHORS](AUTHORS).
+
+> Praxis924 application code and project documentation are licensed under the
+> [MIT License](LICENSE). Contributions are welcome; see
+> [Contributing](.github/CONTRIBUTING.md).
 
 ---
 
@@ -28,6 +31,7 @@ git-friendly folder of Markdown + quiz YAML.
 - [Deployment & CI/CD](#deployment--cicd)
 - [Documentation](#documentation)
 - [Security](#security)
+- [Community support](#community-support)
 - [License](#license)
 - [Commercial services](#commercial-services)
 
@@ -49,9 +53,9 @@ evidence (attempts, quizzes, challenges), never guesses.
 
 **Every answer is evidence, and every belief is derived from that evidence and shown back.**
 
-It is also an **open content pool**: the entire curriculum can be exported to / imported from a
-git-friendly folder of Markdown + quiz YAML, so it can be shared, forked, and grown across
-instances — independent of any LLM.
+It is also a **portable content pool**: curriculum can be exported to / imported from a
+git-friendly folder of Markdown + quiz YAML. The pool's separate license and source-rights review
+is still pending; see [`content_pool/LICENSE`](content_pool/LICENSE) before reusing or sharing it.
 
 ---
 
@@ -85,15 +89,14 @@ instances — independent of any LLM.
   (zero LLM calls when nothing is missing).
 - **Quality gates** — deterministic validators plus an LLM review layer; lessons cannot be published
   without passing.
-- **Content pool** — export / import the whole corpus as a shareable zip of Markdown + quiz YAML.
+- **Content pool** — export / import the corpus as a zip of Markdown + quiz YAML.
 
 ---
 
 ## Architecture
 
-A three-tier architecture on a single Ubuntu EC2 host: all services run inside a private Docker
-bridge network, exposed to the public internet only through Nginx (TLS, rate limits, security
-headers).
+A three-tier architecture for self-hosted deployment: services run inside a private Docker
+bridge network and are exposed through a reverse proxy (TLS, rate limits, and security headers).
 
 ```text
                  Public Internet (80 / 443)
@@ -206,7 +209,7 @@ subsystems, each with its own model:
 | **Frontend** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Zustand, Axios, TanStack Query, Monaco editor, react-markdown, mermaid, dnd-kit |
 | **PWA** | Web app manifest + service worker + push (VAPID) |
 | **Testing** | pytest (backend, 50+ modules incl. live-stack integration), Playwright (frontend e2e) |
-| **Infra** | Docker Compose (db / redis / backend / frontend), Nginx + Let's Encrypt, GitHub Actions CI/CD, GHCR image registry, single Ubuntu EC2 |
+| **Infra** | Docker Compose (db / redis / backend / frontend), reverse proxy, GitHub Actions CI/CD, GHCR image registry |
 
 ---
 
@@ -305,7 +308,7 @@ frontend/src/
   app/admin/         admin console: technologies → domain tree → frameworks → content/[id]
   services/          api-client, *-service.ts (content, progress, roadmap, chat, stream, ...)
   components/        markdown renderer, chat-dock (DMs), badges, ui primitives
-content_pool/      shareable curriculum (Markdown + quiz YAML) — the canonical content store
+content_pool/      curriculum source files (Markdown + quiz YAML) — see its license status
 docs/              architecture/ decisions/ product/ features/ plans/ ops/ — see docs/README.md
 ```
 
@@ -349,9 +352,9 @@ See [docs/ops/testing-policy.md](docs/ops/testing-policy.md) for how much to ver
 
 ## Deployment & CI/CD
 
-- **Production** = one Ubuntu EC2 running the same Docker Compose stack behind host-level Nginx +
-  Let's Encrypt. Infrastructure is provisioned manually today (`infra/terraform/` is an unapplied
-  skeleton).
+- **Production** = a Docker Compose stack behind a TLS reverse proxy. Operators configure their
+  own host, domain, cloud resources, and credentials; the repository does not publish live
+  deployment identifiers.
 - **CD** (`.github/workflows/deploy.yml`) runs after CI is green on `main`: SSH → `git reset --hard
   origin/main` → `docker compose up -d --build` → health check. Requires `DEPLOY_*` repo secrets.
 - Migrations run with a **pre-flight stamp check** that aborts before running against an unstamped
@@ -392,10 +395,18 @@ The canonical work tracker (what is done, next, left) is
 
 ---
 
+## Community support
+
+Use GitHub issues and pull requests for community questions and proposed changes.
+The project is under development; no support response time or service-level
+commitment is promised for the community repository.
+
 ## License
 
-Praxis924 is licensed under the [MIT License](LICENSE). You may use, modify,
-and redistribute it under the terms of that license.
+Praxis924 application code and project documentation are licensed under the
+[MIT License](LICENSE). The curriculum in [`content_pool/`](content_pool/README.md)
+and the repository's screenshots, images, and other media have not completed
+their source and rights review and are excluded from that grant.
 
 ## Commercial services
 
@@ -404,3 +415,5 @@ as it grows. The MIT License permits those services while keeping the code open
 for community use and contributions. It also permits others to offer services
 using the software. See [Contributing](.github/CONTRIBUTING.md) for how
 contributions are licensed and what that means for any future license change.
+For commercial inquiries, contact Jayant Singh at
+[jayantsingh924@gmail.com](mailto:jayantsingh924@gmail.com).

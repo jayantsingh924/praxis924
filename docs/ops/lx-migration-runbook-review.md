@@ -24,7 +24,7 @@ Runbook lines 6-7 state the code half is deployed. Verified 2026-07-26:
 
 ```
 PR #25   state=OPEN   merged=no   mergeStateStatus=UNSTABLE
-curl https://praxis924.com/api/v1/content/technologies/python/frameworks  ->  200
+curl https://example.com/api/v1/content/technologies/python/frameworks  ->  200
 ```
 
 PR #25 is open (and its CI is not green), so the flat-endpoint removal is **not in production**.

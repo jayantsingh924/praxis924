@@ -2643,14 +2643,14 @@ Dependencies:
   and no code references them (`grep` across `backend/app` for `private_key`/`public_key`/`RSA`
   is empty — auth signing is HS256 with `SECRET_KEY`, no RSA keypair is used anywhere). Whatever
   this row referred to (in `project-status.md` §5, undated) is already gone. Only pem file in the
-  repo today is the gitignored `praxis924.pem` SSH key, which is expected and correctly ignored.
+  repo today is the gitignored `your-server-key.pem` SSH key, which is expected and correctly ignored.
 - [x] **Nightly local DB backup** — verified live 2026-08-16. `root`'s crontab on the box
   (undocumented until that date) runs `scripts/db-backup.sh` daily at 02:00 and has been
   succeeding cleanly every night since at least 2026-08-09 (log + on-disk dumps both confirmed
   via SSH; disk at a healthy 21%). This closes the "nothing runs them" gap this row used to
   describe — **on-box** backups are solved. Off-site copy is a separate, still-deferred item
   (below).
-- [x] **CloudWatch agent deployment** — running on the box (`Praxis924-CloudWatch-Agent-Role`),
+- [x] **CloudWatch agent deployment** — running on the box (`the monitoring IAM role`),
   shipping CPU/memory/disk metrics + nginx access/error logs, re-verified live 2026-08-16.
 
 **Deferred production reliability / observability work** (4 items, tracked individually so none
@@ -2708,7 +2708,7 @@ gets silently folded into "done" by a future pass that only skims the checkbox):
    - **Not created.**
 
 All four items above also share a structural blocker, not just a to-do: the box's own IAM role
-(`Praxis924-CloudWatch-Agent-Role`) is deliberately scoped to metrics/logs only and **cannot**
+(`the monitoring IAM role`) is deliberately scoped to metrics/logs only and **cannot**
 create S3 buckets, IAM policies, CloudWatch alarms, or SNS topics — confirmed live via SSH
 (`aws s3 ls`, `aws cloudwatch describe-alarms`, `aws sns list-topics` from the box's own role all
 correctly return `AccessDenied`). Items 1, 2, and 4 require AWS console/CloudShell access under

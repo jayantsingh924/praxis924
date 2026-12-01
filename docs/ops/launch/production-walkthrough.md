@@ -1,6 +1,6 @@
 # Production walkthrough evidence (Sprint 5)
 
-**Date:** 2026-07-28 · Read-only against `https://praxis924.com` (prod writes stay owner-gated).
+**Date:** 2026-07-28 · Read-only against `https://example.com` (prod writes stay owner-gated).
 
 - Site root 200 · `/robots.txt` Allow / (admin disallowed) · `/api/v1/content/technologies` 200.
 - All S1–S4 surfaces reached production via health-checked CD (final deploy run 30379267662, 16:39 UTC); each sprint's PR merged only after its own desktop + mobile browser pass on the same code (specs listed in `launch-acceptance-report.md`).

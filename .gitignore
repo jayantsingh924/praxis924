@@ -20,6 +20,9 @@ testsprite_tests/tmp/config.json
 # Private/local planning artifacts; keep out of public releases.
 /CLAUDE.md
 /g7-g8-from-a748db8.patch
+/docs/ops/ec2-server-inventory.private.md
+/docs/ops/cloudwatch-monitoring.private.md
+/docs/ops/disaster-recovery-runbook.private.md
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

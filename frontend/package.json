@@ -4,7 +4,7 @@
   "private": true,
   "description": "Praxis924 frontend — an AI-powered skill practice workspace for software engineers.",
   "author": "Jayant Singh <jayantsingh924@gmail.com>",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "keywords": [
     "praxis924",
     "ai",

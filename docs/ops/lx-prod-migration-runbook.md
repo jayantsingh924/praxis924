@@ -6,7 +6,7 @@ flat on prod — the 2026-07-24 React re-parent ran on dev only), with a verifie
 a learner-data invariance proof after. Code half already deployed
 (PR #25); this is the data half. Owner-approved 2026-07-26; sequenced **before** React P3.
 
-**Where:** on the EC2 box (`ssh -i ~/.ssh/praxis924.pem ubuntu@13.49.14.173`), from the repo dir.
+**Where:** on the EC2 box (`ssh -i ~/.ssh/your-server-key.pem YOUR_SSH_USER@YOUR_SERVER_IP`), from the repo dir.
 
 ## 1. Verified backup (hard gate — do NOT proceed without it)
 
@@ -75,10 +75,10 @@ docker compose exec -T backend python -m app.scripts.path_quality_report   # spo
 ## 6. Projection verification (from anywhere)
 
 ```bash
-curl -s https://praxis924.com/api/v1/content/technologies/python/domains   # fundamentals + web-development ▸ fastapi
-curl -s https://praxis924.com/api/v1/content/domains/python/web-development/fastapi
-curl -s "https://praxis924.com/api/v1/content/search?q=fastapi"            # 4-level breadcrumbs
-curl -so /dev/null -w '%{http_code}' https://praxis924.com/api/v1/content/technologies/python/frameworks  # 404
+curl -s https://example.com/api/v1/content/technologies/python/domains   # fundamentals + web-development ▸ fastapi
+curl -s https://example.com/api/v1/content/domains/python/web-development/fastapi
+curl -s "https://example.com/api/v1/content/search?q=fastapi"            # 4-level breadcrumbs
+curl -so /dev/null -w '%{http_code}' https://example.com/api/v1/content/technologies/python/frameworks  # 404
 ```
 Then the browser walkthrough: guest browse Python → Web Development → FastAPI → path → lesson;
 same for JavaScript → Frontend Development → React; login demo learner → dashboard resume,

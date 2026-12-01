@@ -8,5 +8,5 @@ Respect differing viewpoints and keep feedback focused on improving the work.
 
 Project maintainers may remove comments, close issues or pull requests, or
 restrict participation when conduct undermines a safe and productive community.
-Report concerns privately to the project maintainers using the contact details
-in [SECURITY.md](.github/SECURITY.md).
+Report conduct concerns privately to the maintainer using the contact details
+in [AUTHORS](AUTHORS). Report vulnerabilities using [SECURITY.md](.github/SECURITY.md).

@@ -16,13 +16,13 @@ sudo docker compose up -d --build --remove-orphans
 ### The Failure Mode
 Next.js production builds (`next build`) are resource-intensive. During compilation and minification, Node.js memory consumption frequently spiked above 1.5 GB. 
 * **OOM Crashes:** Without virtual memory safety nets, the Linux kernel's Out of Memory (OOM) Killer terminated the docker build processes (exiting with status code `255`).
-* **Nginx Terminations:** In severe cases, the OOM Killer also terminated other critical host-level services, including the `nginx` reverse proxy, causing the entire website (https://praxis924.com) to go offline.
+* **Nginx Terminations:** In severe cases, the OOM Killer also terminated other critical host-level services, including the `nginx` reverse proxy, causing the entire website (https://example.com) to go offline.
 
 ---
 
 ## 2. Diagnostics & Investigation
 
-To identify the root cause, the following commands were executed over SSH using the host's PEM key (`praxis924.pem`):
+To identify the root cause, the following commands were executed over SSH using the host's PEM key (`your-server-key.pem`):
 
 1. **Verify Host Memory Usage:**
    ```bash

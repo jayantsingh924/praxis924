@@ -1,9 +1,10 @@
 # Contributing to Praxis924
 
 Thanks for helping improve Praxis924. Contributions are welcome through issues
-and pull requests. By contributing, you agree that your contribution is
-licensed under the repository's [MIT License](../LICENSE); you keep your
-copyright in your contribution.
+and pull requests. Code and documentation contributions are licensed under the
+repository's [MIT License](../LICENSE); you keep your copyright in your
+contribution. Curriculum and media contributions need a separate rights review;
+see [`content_pool/LICENSE`](../content_pool/LICENSE) before proposing them.
 
 ## Before you start
 
@@ -19,8 +20,9 @@ copyright in your contribution.
 - Frontend: from `frontend/`, run `npm install`, `npm run lint`, and
   `npm run build`.
 - Keep changes focused and follow the existing Python and TypeScript patterns.
-- For curriculum changes, validate `content_pool/` using the instructions in
-  the README.
+- For curriculum changes, confirm you have the rights to contribute the material
+  and discuss its license with a maintainer before submitting it. Validate the
+  pool using its README instructions.
 
 ## Pull requests
 

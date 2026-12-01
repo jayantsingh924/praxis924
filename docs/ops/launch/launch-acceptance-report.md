@@ -16,7 +16,7 @@ pre-beta gate open (production backup scheduling — see beta-checklist).
 
 ## Production spot-verification (read-only, 2026-07-28)
 
-`https://praxis924.com/` → 200 · `/robots.txt` → Allow / (admin disallowed) ·
+`https://example.com/` → 200 · `/robots.txt` → Allow / (admin disallowed) ·
 `/api/v1/content/technologies` → 200. Full S1–S4 surfaces deployed via health-checked
 CD runs (last: run 30379267662, 16:39 UTC).
 

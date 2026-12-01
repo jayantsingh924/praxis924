@@ -1,7 +1,7 @@
 ## 1. Durability first (no Terraform needed — do this before anything else)
 
 - [ ] 1.1 Move `C:\Users\jayan\praxis924-offbox-backup\praxis924.env.backup` into a password manager, then delete the local plaintext copy — it holds `SECRET_KEY`, `POSTGRES_PASSWORD`, `GROQ_API_KEY`, `SMTP_PASSWORD` and other live keys
-- [ ] 1.2 Move `praxis924.pem` out of `C:\Users\jayan\Downloads\` into `~/.ssh/` and confirm the folder is not cloud-synced (inventory §2 warns against exactly this)
+- [ ] 1.2 Move `your-server-key.pem` out of `C:\Users\jayan\Downloads\` into `~/.ssh/` and confirm the folder is not cloud-synced (inventory §2 warns against exactly this)
 - [ ] 1.3 Verify the 29 off-box dumps are intact and keep them until the S3 chain works: `gzip -t` each file in `C:\Users\jayan\praxis924-offbox-backup\`
 
 ## 2. Correct the source of truth

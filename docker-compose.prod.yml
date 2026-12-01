@@ -5,7 +5,7 @@
 # environment has, and `docker compose up` would fail to start any container using it without
 # that. Closes the "Docker/FastAPI/Postgres logs" gap in docs/ops/cloudwatch-monitoring.md §9.2 —
 # only nginx logs reached CloudWatch before this, so a backend traceback or a DBOS workflow
-# failure was invisible off-box. The box's existing `Praxis924-CloudWatch-Agent-Role` already
+# failure was invisible off-box. The box's existing `the monitoring IAM role` already
 # grants `logs:Create*/Put*/Describe*` (verified live, docs/ops/cloudwatch-monitoring.md §3) —
 # no IAM change needed for this piece, unlike the S3/alarms/SNS work which does.
 services:
