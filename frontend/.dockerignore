@@ -1,0 +1,19 @@
+# Keep the build context small and the image clean.
+node_modules/
+.next/
+out/
+dist/
+
+# Local env & secrets (never bake into an image)
+.env
+.env.*
+!.env.example
+
+# VCS / editor noise
+.git/
+.gitignore
+*.md
+npm-debug.log*
+.DS_Store
+*.tsbuildinfo
+

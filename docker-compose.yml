@@ -1,0 +1,269 @@
+name: praxis924
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: praxis924_db_app
+    restart: always
+    logging: *default-logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: praxis924_redis_app
+    restart: always
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Structured-log server (docs/ops/seq-structured-logging.md).
+  #
+  # Behind a PROFILE, so `docker compose up -d` does NOT start it — you opt in with
+  # `--profile observability`. Deliberate: Seq stores events on disk, and on prod
+  # that disk is the SAME 50 GiB root volume that holds the Postgres data (CLAUDE.md,
+  # "the DB is on the ROOT volume"). An always-on log server quietly competing with
+  # the crown jewels for space is exactly the failure we don't want to discover
+  # during an incident. Set a retention policy BEFORE pointing prod at this.
+  seq:
+    image: datalust/seq:2024.3
+    container_name: praxis924_seq
+    restart: always
+    profiles: ["observability"]
+    logging: *default-logging
+    environment:
+      # Required by the image; Seq is free for a single user (Individual licence).
+      ACCEPT_EULA: "Y"
+      # Bound Seq's cache to ~15% of host RAM. The default lets it grow to a share
+      # of total memory, which on a small EC2 is memory Postgres and the backend need.
+      SEQ_CACHE_SYSTEMRAMTARGET: "0.15"
+      # ── Authentication ──────────────────────────────────────────────────────
+      # ⚠️ These are FIRSTRUN settings: Seq reads them only when initialising an
+      # EMPTY /data volume and IGNORES them forever after. Adding a password to an
+      # already-initialised Seq must be done in the UI (or by discarding the
+      # volume) — setting the var and restarting looks like it worked and does
+      # nothing. See docs/ops/seq-structured-logging.md §5.
+      #
+      # Built-in username/password login. Empty = NO AUTHENTICATION AT ALL: anyone
+      # who reaches the port reads every application log, including whatever a
+      # future `extra={...}` puts in them. Generate the hash with:
+      #   echo 'your-password' | docker run --rm -i datalust/seq:2024.3 config hash
+      SEQ_FIRSTRUN_ADMINUSERNAME: ${SEQ_ADMIN_USERNAME:-admin}
+      SEQ_FIRSTRUN_ADMINPASSWORDHASH: ${SEQ_ADMIN_PASSWORD_HASH:-}
+      # Require an API key to INGEST, not just to read. Separate switch, and it
+      # matters: with a password set but this off (Seq's default is False), Seq
+      # still accepts unauthenticated writes, so anyone who can reach the port can
+      # forge or flood log events — and a flood is a disk-exhaustion vector on the
+      # box that also holds Postgres.
+      SEQ_FIRSTRUN_REQUIREAUTHENTICATIONFORHTTPINGESTION: ${SEQ_REQUIRE_INGESTION_AUTH:-True}
+    ports:
+      # Seq serves the UI *and* CLEF ingestion on container port 80. Bound to
+      # loopback like every other service here — it is never internet-facing, and
+      # an unauthenticated Seq is a full read of your application logs.
+      - "127.0.0.1:5341:80"
+    volumes:
+      - seqdata:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      # Baked into the image (not a runtime override). A host .env cannot make a
+      # stale image pretend to be HEAD — that is the whole point of the version gate.
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+        APP_VERSION: ${APP_VERSION:-1.0.0}
+    container_name: praxis924_backend_app
+    restart: always
+    logging: *default-logging
+    # Pin reliable resolvers — Docker Desktop's embedded DNS is intermittent for
+    # CloudFront-backed hosts (e.g. router.huggingface.co), which breaks embedding calls.
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=${REDIS_URL}
+      - ENV=${ENV}
+      - SECRET_KEY=${SECRET_KEY}
+      # Auth hardening. These MUST be listed here or they are silently ignored:
+      # this service enumerates its environment explicitly, so a value set in
+      # .env never reaches the container unless it appears on this list. Defaults
+      # match config.py, so omitting them from .env changes nothing.
+      - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      - REFRESH_TOKEN_EXPIRE_DAYS=${REFRESH_TOKEN_EXPIRE_DAYS:-3}
+      - LOGIN_MAX_FAILURES_PER_ACCOUNT=${LOGIN_MAX_FAILURES_PER_ACCOUNT:-8}
+      - LOGIN_MAX_FAILURES_PER_IP=${LOGIN_MAX_FAILURES_PER_IP:-50}
+      - LOGIN_FAILURE_WINDOW_MINUTES=${LOGIN_FAILURE_WINDOW_MINUTES:-15}
+      - REGISTER_MAX_PER_IP=${REGISTER_MAX_PER_IP:-20}
+      - REGISTER_WINDOW_MINUTES=${REGISTER_WINDOW_MINUTES:-60}
+      - REQUIRE_VERIFIED_EMAIL_FOR_LOGIN=${REQUIRE_VERIFIED_EMAIL_FOR_LOGIN:-false}
+      - ENABLE_API_DOCS=${ENABLE_API_DOCS:-true}
+      # CCSS (ADR 0016): is THIS box the authoring machine? It decides whether the
+      # admin may push DB → Pool (`can_push`) and what the console's environment
+      # badge says. Same allowlist rule as above — without this line the value in
+      # .env never reaches the container, so a dev box silently calls itself
+      # "production" and cannot author. Default false keeps PRODUCTION pull-only,
+      # which is the invariant that protects canonical content.
+      - CONTENT_AUTHORING_ENV=${CONTENT_AUTHORING_ENV:-false}
+      # Observability. Same allowlist rule as the rest of this block: a value set
+      # in .env never reaches the container unless it is listed here. SEQ_URL
+      # empty (the default) = console logging only, no Seq sink, no behaviour
+      # change. There is deliberately NO depends_on: seq — the log sink fails open,
+      # so the backend must start and serve whether or not Seq is running.
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - LOG_FORMAT=${LOG_FORMAT:-console}
+      - SEQ_URL=${SEQ_URL:-}
+      - SEQ_API_KEY=${SEQ_API_KEY:-}
+      - SEQ_LOG_LEVEL=${SEQ_LOG_LEVEL:-INFO}
+      # DBOS durable workflow engine (self-hosted; system DB on the same Postgres server)
+      - DBOS_SYSTEM_DATABASE_URL=${DBOS_SYSTEM_DATABASE_URL}
+      - DBOS_CONDUCTOR_KEY=${DBOS_CONDUCTOR_KEY}
+      - GENERATION_CONCURRENCY=${GENERATION_CONCURRENCY:-1}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
+      - OR_API_KEY=${OR_API_KEY}
+      - OR_MODEL=${OR_MODEL:-meta-llama/llama-3.3-70b-instruct}
+      - NVIDIA_API_KEY=${NVIDIA_API_KEY}
+      - NVIDIA_MODEL=${NVIDIA_MODEL:-meta/llama-3.3-70b-instruct}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROQ_MODEL=${GROQ_MODEL:-meta-llama/llama-4-scout-17b-16e-instruct}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
+      - HF_TOKEN=${HF_TOKEN}
+      - HF_MODEL=${HF_MODEL:-Qwen/Qwen2.5-72B-Instruct}
+      - EMBED_MODEL=${EMBED_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      # Research-Augmented Generation. These MUST be enumerated here — compose forwards
+      # only the variables it names, so a key sitting in .env reaches the container only
+      # if it is listed. Without these lines `RESEARCH_ENABLED` reads as unset and
+      # the providers see no key, which looks exactly like "research does nothing".
+      #
+      # Defaults to TRUE to match the app default: this is an operator KILL SWITCH, not the
+      # feature's on-switch, and the product on/off is the DB-backed admin setting (which
+      # ships false). A `:-false` here would silently override the app default and make the
+      # admin toggle permanently inert inside the container.
+      - RESEARCH_ENABLED=${RESEARCH_ENABLED:-true}
+      - SEARCH_PROVIDER=${SEARCH_PROVIDER:-tavily}
+      - FETCH_PROVIDER=${FETCH_PROVIDER:-jina}
+      - LICENSE_PROVIDER=${LICENSE_PROVIDER:-github}
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - JINA_API_KEY=${JINA_API_KEY:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - RESEARCH_HTTP_TIMEOUT_SECONDS=${RESEARCH_HTTP_TIMEOUT_SECONDS:-20}
+      - RESEARCH_MAX_CHUNKS_PER_PACK=${RESEARCH_MAX_CHUNKS_PER_PACK:-400}
+      - RESEARCH_ALLOWED_LICENSES=${RESEARCH_ALLOWED_LICENSES:-}
+      - ADMIN_EMAIL=${ADMIN_EMAIL}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - ADMIN_FULL_NAME=${ADMIN_FULL_NAME}
+      # Optional: auto-seed curriculum from a mounted content-pool dir on startup
+      - SEED_POOL_DIR=${SEED_POOL_DIR:-}
+      # Email (profile: email verification). Unset SMTP_HOST = dev fallback (logged, not sent).
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-no-reply@praxis924.local}
+      - SMTP_USE_TLS=${SMTP_USE_TLS:-true}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+      # Web Push (profile: PWA push notifications). Unset = dev fallback (logged, not sent).
+      # This allowlist is the only bridge from .env into the container — a key set in
+      # .env but missing here silently never reaches the backend.
+      - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
+      - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
+      - VAPID_SUBJECT=${VAPID_SUBJECT:-mailto:jayantsingh924@gmail.com}
+      # Razorpay Standard Checkout spike (test-mode). Same allowlist rule as above:
+      # these MUST be here or a key in .env never reaches the backend. Inert unless
+      # both are set, and forced off in production (config.py payments_spike_enabled).
+      # The frontend needs no build arg — it reads key_id from the create-order response.
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
+      # Subscriptions (Phase 3, ships disabled). Same allowlist rule — a value in
+      # .env never reaches the backend unless it is listed here. SUBSCRIPTION_ENFORCED
+      # defaults false, so omitting all of these changes nothing.
+      - RAZORPAY_PLAN_ID_MONTHLY=${RAZORPAY_PLAN_ID_MONTHLY:-}
+      - RAZORPAY_PLAN_ID_YEARLY=${RAZORPAY_PLAN_ID_YEARLY:-}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}
+      - SUBSCRIPTION_TRIAL_DAYS=${SUBSCRIPTION_TRIAL_DAYS:-7}
+      - SUBSCRIPTION_ENFORCED=${SUBSCRIPTION_ENFORCED:-false}
+    volumes:
+      # Profile photo uploads — persisted across rebuilds, served at /uploads/*
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+        NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ${NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION:-}
+        NEXT_PUBLIC_BING_SITE_VERIFICATION: ${NEXT_PUBLIC_BING_SITE_VERIFICATION:-}
+        NEXT_PUBLIC_PLAUSIBLE_DOMAIN: ${NEXT_PUBLIC_PLAUSIBLE_DOMAIN:-}
+        NEXT_PUBLIC_PLAUSIBLE_HOST: ${NEXT_PUBLIC_PLAUSIBLE_HOST:-}
+    container_name: praxis924_frontend_app
+    restart: always
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  pgdata:
+    name: praxis924_pgdata
+  redisdata:
+    name: praxis924_redisdata
+  uploads:
+    name: praxis924_uploads
+  seqdata:
+    name: praxis924_seqdata

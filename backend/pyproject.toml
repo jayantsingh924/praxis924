@@ -1,0 +1,52 @@
+[project]
+name = "praxis924-backend"
+version = "0.1.0"
+description = "Praxis924 backend — an AI-powered skill practice workspace for software engineers."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "MIT" }
+authors = [
+    { name = "Jayant Singh", email = "jayantsingh924@gmail.com" },
+]
+keywords = ["praxis924", "fastapi", "ai", "skill-practice", "developer-tools"]
+dependencies = [
+    "alembic>=1.18.4",
+    "bcrypt>=5.0.0",
+    "dbos>=2.23.0",
+    "email-validator>=2.3.0",
+    "fastapi>=0.136.3",
+    "google-genai>=2.7.0",
+    # langchain-core only. The provider packages (langchain-groq /
+    # -google-genai / -huggingface) were dropped with the dead LangChain tutor:
+    # they bind ONE provider at build time, which loses llm_service's per-call
+    # Groq -> Gemini -> HF failover. Graph code reaches the LLM exclusively via
+    # the Runnable adapter over LLMService — see openspec/specs/llm-providers.
+    "langchain-core>=0.3.0",
+    "passlib>=1.7.4",
+    "pgvector>=0.3.6",
+    "psycopg[binary]>=3.3.4",
+    "pydantic-settings>=2.14.1",
+    # Razorpay Standard Checkout spike (services/payments_razorpay.py). Lazy-imported
+    # there so a missing install degrades to a 503 on /payments/* rather than breaking boot.
+    "razorpay>=1.4.2",
+    "pywebpush>=2.0.3",
+    "python-jose>=3.5.0",
+    "python-multipart>=0.0.9",
+    "pyyaml>=6.0.2",
+    "redis>=4.6.0",
+    "sqlalchemy>=2.0.50",
+    "uvicorn>=0.48.0",
+    "ag-ui-protocol>=0.1.19",
+    "langgraph>=1.2.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+    "httpx>=0.28.1",   # FastAPI TestClient + live-stack integration tests
+]
+
+[tool.pytest.ini_options]
+markers = [
+    "integration: live-stack end-to-end tests that drive the running API (Postgres + DBOS). Skipped automatically when the backend is unreachable.",
+]

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journey v2 — Experiment 2: IMMERSIVE ("The Trail")</title>
+<style>
+  /* EXPERIMENT 2 — IMMERSIVE. Emotion: being ON a journey.
+     The path is a winding trail drawn in SVG; stations sit on its bends. The
+     travelled part is lit, the future dims, the NEXT WORLD is visible through fog
+     at the bottom — the trail never ends. History (✓ ★) sits on the trail itself. */
+  :root{
+    --bg:#0b1210; --bg2:#0e1815; --ink:#eaf3ee; --soft:#a3b8ad; --mute:#647a6f;
+    --trail:#243730; --lit:#10e0a0; --lit2:#7df3cc; --dim:#0a6b4d;
+    --voice:ui-serif,"Iowan Old Style",Palatino,Georgia,serif;
+    --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box} body{margin:0;color:var(--ink);font:15px/1.55 var(--ui);
+    background:radial-gradient(1200px 500px at 70% -80px,#12241d 0%,var(--bg) 55%);-webkit-font-smoothing:antialiased}
+  .page{max-width:640px;margin:0 auto;padding:56px 20px 40px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  .narr{font-family:var(--voice);font-size:clamp(26px,5.6vw,36px);line-height:1.2;margin:0 0 10px;text-wrap:balance}
+  .narr b{font-weight:400;color:var(--lit)}
+  .sub{font-family:var(--voice);color:var(--soft);font-size:17px;margin:0;max-width:44ch}
+  .door{display:inline-flex;align-items:center;gap:8px;margin-top:22px;background:var(--lit);color:#04261b;
+        font:600 14px/1 var(--ui);padding:13px 20px;border-radius:999px;text-decoration:none}
+  .door:active{transform:scale(.98)}
+
+  .trailwrap{position:relative;margin-top:44px}
+  svg{display:block;width:100%;height:auto}
+  .t-base{fill:none;stroke:var(--trail);stroke-width:3;stroke-linecap:round}
+  .t-lit{fill:none;stroke:url(#g);stroke-width:3;stroke-linecap:round;
+         stroke-dasharray:var(--len,1000);stroke-dashoffset:var(--off,540);
+         animation:walk 1.4s cubic-bezier(.22,.61,.36,1) both}
+  @keyframes walk{from{stroke-dashoffset:var(--len,1000)}}
+
+  .stn{position:absolute;transform:translate(-6px,-6px)}
+  .stn .pt{width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--trail)}
+  .stn.done .pt{background:var(--dim);border-color:var(--dim)}
+  .stn.here .pt{background:var(--lit);border-color:var(--lit);box-shadow:0 0 0 6px rgba(16,224,160,.15),0 0 24px rgba(16,224,160,.35)}
+  .tag{position:absolute;left:24px;top:-8px;width:max-content;max-width:230px}
+  .stn.flip .tag{left:auto;right:24px;text-align:right}
+  .nm{font-size:15px;font-weight:650;margin:0}
+  .stn.ahead .nm{color:var(--mute);font-weight:550}
+  .idty{font-family:var(--voice);font-size:13px;color:var(--soft);margin:1px 0 0}
+  .stn.ahead .idty{color:var(--mute)}
+  .you{font-size:9px;letter-spacing:.16em;color:var(--lit);text-transform:uppercase}
+
+  /* History markers ON the trail — small ✓/★, click for the date fact. */
+  .mark{position:absolute;transform:translate(-8px,-8px);width:16px;height:16px;border-radius:50%;
+        border:0;cursor:pointer;font-size:9px;line-height:16px;text-align:center;color:#04261b;background:var(--dim);padding:0}
+  .mark.star{background:var(--lit)}
+  .mark:focus-visible{outline:2px solid var(--lit2);outline-offset:2px}
+  .tip{position:absolute;background:var(--bg2);border:1px solid var(--trail);border-radius:8px;
+       padding:7px 11px;font-size:12px;color:var(--soft);width:max-content;max-width:210px;display:none;z-index:3}
+  .tip.on{display:block}
+
+  /* The fog: the next world exists, unfocused. The journey does not end. */
+  .fog{position:relative;margin-top:-8px;padding:38px 0 26px;text-align:center}
+  .fog::before{content:"";position:absolute;inset:0;backdrop-filter:blur(0);
+       background:linear-gradient(transparent,rgba(11,18,16,.65) 30%,var(--bg) 90%)}
+  .fogline{filter:blur(2.2px);opacity:.5;font-family:var(--voice);font-size:16px;color:var(--soft);margin:7px 0}
+  .fogline.f2{filter:blur(3.2px);opacity:.34}
+  .fogline.f3{filter:blur(4.5px);opacity:.2}
+  .fogcap{position:relative;z-index:1;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);margin-top:12px}
+</style></head><body>
+<div class="page">
+
+  <p class="narr">You're on the trail — <b>API Fundamentals</b>.</p>
+  <p class="sub">Python Basics is behind you. You've already built enough for this stretch.</p>
+  <a class="door" href="#">Go to today's session →</a>
+
+  <div class="trailwrap">
+    <svg viewBox="0 0 600 560" aria-hidden="true">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0a6b4d"/><stop offset="1" stop-color="#10e0a0"/>
+      </linearGradient></defs>
+      <path class="t-base" id="tp" d="M 90 20 C 260 60, 470 70, 470 150 C 470 235, 130 205, 120 300 C 112 385, 430 350, 460 440 C 480 500, 300 540, 210 552"/>
+      <path class="t-lit" id="tl" d="M 90 20 C 260 60, 470 70, 470 150 C 470 235, 130 205, 120 300 C 112 385, 430 350, 460 440 C 480 500, 300 540, 210 552"/>
+    </svg>
+
+    <div class="stn done" style="left:15%;top:3%"><span class="pt"></span>
+      <span class="tag"><p class="nm">Python Basics</p><p class="idty">You can now read Python code.</p></span></div>
+
+    <button class="mark" style="left:52%;top:9%" data-f="Jul 30 — completed Variables &amp; Syntax">✓</button>
+    <button class="mark star" style="left:74%;top:16%" data-f="Aug 1 — first skill milestone">★</button>
+
+    <div class="stn here flip" style="left:78.3%;top:26.7%"><span class="pt"></span>
+      <span class="tag"><span class="you">you are here</span><p class="nm">API Fundamentals</p><p class="idty">Where requests become endpoints.</p></span></div>
+
+    <button class="mark" style="left:44%;top:38%" data-f="Aug 6 — review passed: Path Parameters">✓</button>
+
+    <div class="stn ahead" style="left:20%;top:53.5%"><span class="pt"></span>
+      <span class="tag"><p class="nm">Authentication</p><p class="idty">Unlock secure APIs.</p></span></div>
+
+    <div class="stn ahead flip" style="left:76.6%;top:78.5%"><span class="pt"></span>
+      <span class="tag"><p class="nm">Production</p><p class="idty">Deploy real applications.</p></span></div>
+
+    <div class="tip" id="tip"></div>
+  </div>
+
+  <div class="fog">
+    <p class="fogline">AI Engineering — build systems that reason</p>
+    <p class="fogline f2">Agents — software that acts for you</p>
+    <p class="fogline f3">Distributed Systems</p>
+    <p class="fogcap">the trail continues</p>
+  </div>
+</div>
+<script>
+  // Light the travelled fraction of the real path length.
+  const tl=document.getElementById("tl"), len=tl.getTotalLength();
+  tl.style.setProperty("--len",len); tl.style.setProperty("--off",len*0.62);   // 38% travelled
+
+  const tip=document.getElementById("tip");
+  document.querySelectorAll(".mark").forEach(m=>m.addEventListener("click",e=>{
+    const r=m.getBoundingClientRect(), w=m.closest(".trailwrap").getBoundingClientRect();
+    tip.style.left=(r.left-w.left+20)+"px"; tip.style.top=(r.top-w.top-6)+"px";
+    const same=tip.classList.contains("on")&&tip.dataset.k===m.dataset.f;
+    tip.innerHTML=m.dataset.f; tip.dataset.k=m.dataset.f; tip.classList.toggle("on",!same);
+    e.stopPropagation();
+  }));
+  document.addEventListener("click",()=>tip.classList.remove("on"));
+</script>
+</body></html>

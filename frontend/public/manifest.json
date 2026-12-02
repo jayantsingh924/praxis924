@@ -1,0 +1,28 @@
+{
+  "name": "Praxis924",
+  "short_name": "Praxis924",
+  "description": "AI-Powered Technical Skill Practice platform",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f1714",
+  "theme_color": "#0f1714",
+  "orientation": "portrait-primary",
+  "shortcuts": [
+    {
+      "name": "Your Roadmap",
+      "short_name": "Roadmap",
+      "url": "/roadmap"
+    },
+    {
+      "name": "Ask Lucy — AI Teacher",
+      "short_name": "Ask Lucy",
+      "url": "/chat"
+    },
+    {
+      "name": "Mock Interview",
+      "short_name": "Mock Interview",
+      "url": "/mock-interview"
+    }
+  ]
+}

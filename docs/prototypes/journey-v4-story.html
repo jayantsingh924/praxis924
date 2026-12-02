@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journey v4 — The Story</title>
+<style>
+  /* v4 — the owner's six notes on v3:
+     · The hero carries an OBSERVATION: why today matters. It is a Mentor OS fact
+       narrated by Lucy ("Today you'll make your first endpoint") — never a quote,
+       never motivation, always derivable from the mission/plan that already exists.
+     · "What's left in this chapter" is gone — the next steps sit inside the current
+       node bare, under one quiet word: Continue.
+     · History is a MEMORY, not a destination: three dots that barely exist until
+       touched. · Motion: ONLY the breathing dot. The spine's glow is still; nothing
+       draws, nothing fades in. · Lucy has no "I" anywhere on the page.
+     Test the whole page against one sentence: the learner is looking at their
+     learning story, not at a course. */
+  :root{
+    --bg:#0e1210; --ink:#e9efec; --soft:#9db0a7; --mute:#5c6e65; --faint:#3b4a43;
+    --line:#26312b; --acc:#10e0a0; --acc-soft:#0a6b4d; --glow:rgba(16,224,160,.16);
+    --voice:ui-serif,"Iowan Old Style",Palatino,Georgia,serif;
+    --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--ui);-webkit-font-smoothing:antialiased}
+  .page{max-width:560px;margin:0 auto;padding:72px 24px 140px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+  /* ── The hero: position, then the observation — why today matters ── */
+  .here{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--acc);margin:0 0 14px}
+  .narr{font-family:var(--voice);font-size:clamp(27px,5.6vw,36px);line-height:1.22;letter-spacing:-.012em;margin:0;text-wrap:balance}
+  .narr .dim{color:var(--soft)}
+  .obs{font-family:var(--voice);font-size:18px;color:var(--ink);margin:22px 0 0;max-width:40ch}
+  .obs::before{content:"";display:block;width:34px;height:1px;background:var(--acc);margin-bottom:14px}
+  .go{display:inline-flex;align-items:center;gap:9px;margin-top:26px;background:var(--acc);color:#04261b;
+      font:600 14.5px/1 var(--ui);padding:14px 24px;border-radius:999px;text-decoration:none;
+      transition:transform .12s,filter .12s}
+  .go:hover{filter:brightness(1.07)} .go:active{transform:scale(.975)}
+
+  /* ── The story ── */
+  .story{margin-top:78px;position:relative;padding-left:30px}
+  .seg{position:absolute;left:7px;width:2px}
+  .lit{background:linear-gradient(var(--acc-soft),var(--acc));box-shadow:0 0 10px var(--glow)}
+  .dim-l{width:1px;left:7.5px;background:var(--line)}
+  .fade-l{width:1px;left:7.5px;background:linear-gradient(var(--line),transparent)}
+
+  .node{position:relative;padding:0 0 46px}
+  .dot{position:absolute;left:-30px;top:4px;width:15px;height:15px;border-radius:50%;
+       display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--bg)}
+  .past .dot{background:var(--acc-soft)}
+  .future .dot{width:11px;height:11px;left:-28px;border:1px solid var(--faint);background:var(--bg)}
+  .past .nm{font-size:15px;font-weight:600;color:var(--soft);margin:0}
+  .past .say{font-family:var(--voice);font-size:14px;color:var(--mute);margin:2px 0 0}
+  .future .nm{font-size:15px;font-weight:500;color:var(--mute);margin:0}
+  .future .say{font-family:var(--voice);font-size:13.5px;color:var(--faint);margin:2px 0 0}
+
+  /* memory: three specks. They are almost not there — until they are. */
+  .mem{display:flex;gap:7px;margin-top:9px;align-items:center}
+  .speck{width:5px;height:5px;border-radius:50%;background:var(--faint);border:0;padding:0;cursor:pointer;
+         transition:background .15s,transform .15s}
+  .speck:hover{background:var(--acc-soft);transform:scale(1.3)}
+  .speck:focus-visible{outline:1px solid var(--acc);outline-offset:2px}
+  .fact{font-size:12px;color:var(--mute);margin-top:7px;display:none}
+  .fact.on{display:block}
+
+  /* the current node — hero of the spine */
+  .now{padding:8px 0 56px}
+  .now .dot{width:22px;height:22px;left:-33px;top:9px;background:var(--acc);
+            box-shadow:0 0 0 6px var(--glow),0 0 28px var(--glow);animation:breathe 3.4s ease-in-out infinite}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 6px var(--glow),0 0 24px var(--glow)}
+                     50%{box-shadow:0 0 0 9px var(--glow),0 0 38px var(--glow)}}
+  .now .nm{font-family:var(--voice);font-size:clamp(22px,4.6vw,27px);font-weight:400;margin:0;letter-spacing:-.01em}
+  .now .say{font-family:var(--voice);font-size:15.5px;color:var(--soft);margin:6px 0 0}
+  .tbar{height:2px;background:var(--line);border-radius:2px;max-width:220px;overflow:hidden;margin-top:16px}
+  .tbar i{display:block;height:100%;width:66%;background:var(--acc);border-radius:2px}
+  .tmeta{font-size:12px;color:var(--mute);margin-top:7px;font-variant-numeric:tabular-nums}
+
+  /* next steps live INSIDE the node — bare, one quiet word above them */
+  .nexts{margin-top:22px}
+  .nl{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
+  .step{display:flex;gap:12px;align-items:baseline;padding:5px 0;font-size:15px}
+  .step .k{color:var(--acc);font-size:12px;width:12px;flex:none}
+  .step.dimmed{color:var(--mute)} .step.dimmed .k{color:var(--faint)}
+  .step b{font-weight:500;color:var(--ink)} .step.dimmed b{color:var(--mute);font-weight:400}
+
+  .far{filter:blur(1.2px);opacity:.38;pointer-events:none}
+  .ellip{color:var(--faint);letter-spacing:.2em;margin:0;font-size:13px}
+  :focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:4px}
+</style></head><body>
+<div class="page">
+
+  <!-- The hero. Position → the story so far → the observation: why TODAY matters.
+       The observation line is Mentor OS fact, Lucy-narrated. Never "I". -->
+  <p class="here">You're here</p>
+  <h1 class="narr">API Fundamentals.<br>
+    <span class="dim">Python is crossed — everything ahead assumes it.</span></h1>
+  <p class="obs">Today you'll make your first endpoint.</p>
+  <a class="go" href="#">Continue the journey →</a>
+
+  <div class="story">
+    <span class="seg lit"   style="top:6px;height:92px"></span>
+    <span class="seg dim-l" style="top:98px;height:330px"></span>
+    <span class="seg fade-l" style="top:428px;height:180px"></span>
+
+    <!-- past — a settled sentence, and a memory that barely exists -->
+    <div class="node past">
+      <span class="dot">✓</span>
+      <p class="nm">Python Basics</p>
+      <p class="say">You learned to read and write Python.</p>
+      <div class="mem" aria-label="memories">
+        <button class="speck" data-f="Jul 28 — Getting Started"></button>
+        <button class="speck" data-f="Jul 30 — Variables &amp; Syntax"></button>
+        <button class="speck" data-f="Aug 1 — first skill milestone"></button>
+      </div>
+      <p class="fact"></p>
+    </div>
+
+    <!-- now — the hero of the spine; the next steps live inside it, bare -->
+    <div class="node now">
+      <span class="dot"></span>
+      <p class="nm">API Fundamentals</p>
+      <p class="say">You're turning requests into endpoints.</p>
+      <div class="tbar"><i></i></div>
+      <p class="tmeta">4 of 6</p>
+      <div class="nexts">
+        <p class="nl">Continue</p>
+        <p class="step"><span class="k">→</span><b>Dependency Injection</b></p>
+        <p class="step dimmed"><span class="k">·</span><b>Request Validation</b></p>
+        <p class="step dimmed"><span class="k">·</span><b>Your First API, end to end</b></p>
+      </div>
+    </div>
+
+    <!-- future — the story's next sentences -->
+    <div class="node future">
+      <span class="dot"></span>
+      <p class="nm">Authentication</p>
+      <p class="say">Next, you'll secure them.</p>
+    </div>
+
+    <div class="node future">
+      <span class="dot"></span>
+      <p class="nm">Production</p>
+      <p class="say">Then you'll ship them.</p>
+    </div>
+
+    <div class="node future far" style="padding-bottom:6px">
+      <span class="dot"></span>
+      <p class="nm">AI Engineering</p>
+      <p class="say">And after that, systems that reason.</p>
+    </div>
+    <p class="ellip">···</p>
+  </div>
+</div>
+<script>
+  document.querySelectorAll(".speck").forEach(s=>s.addEventListener("click",()=>{
+    const f=s.parentElement.nextElementSibling;
+    const same=f.textContent===s.dataset.f&&f.classList.contains("on");
+    f.textContent=s.dataset.f; f.classList.toggle("on",!same);
+  }));
+</script>
+</body></html>

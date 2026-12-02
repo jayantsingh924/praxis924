@@ -1,0 +1,22 @@
+# Keep the build context small and the image clean.
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local env & secrets (never bake into an image)
+.env
+.env.*
+!.env.example
+
+# VCS / editor noise
+.git/
+.gitignore
+*.md
+!README.md
+
+# Tests aren't needed at runtime
+app/tests/

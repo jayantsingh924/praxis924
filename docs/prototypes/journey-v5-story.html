@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your Journey — v5</title>
+<style>
+  /* v5 — craft pass on v4 (owner: "architecture mat badlo, pixels polish karo").
+     The structural note #1 is solved by making it literal: THE HERO IS THE CURRENT
+     NODE. One spine runs the whole page; the past hangs above it as a settled
+     memory, the hero-chapter sits ON the line, the future flows out of it. There is
+     no transition between hero and journey because there is no boundary.
+     · The spine curves gently (SVG), never a mechanical rule.
+     · Progress is "4 / 6" in text — no bar.
+     · Future nodes are readable, quietly hopeful; only the far distance softens.
+     · History does not exist until the past is touched (hover/focus reveals specks).
+     · Motion remains ONE thing: the breathing dot.
+     · No weeks. Never weeks. */
+  :root{
+    --bg:#0e1210; --ink:#eaf1ed; --soft:#a7b9b0; --mute:#66786e; --faint:#465650;
+    --line:#26312b; --acc:#10e0a0; --acc-soft:#0a6b4d; --glow:rgba(16,224,160,.15);
+    --voice:ui-serif,"Iowan Old Style",Palatino,Georgia,serif;
+    --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--ui);-webkit-font-smoothing:antialiased}
+  .page{max-width:600px;margin:0 auto;padding:56px 24px 150px;position:relative}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+  .kicker{font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--mute);margin:0 0 54px}
+
+  /* one column: rail 44px, content beside it */
+  .flow{position:relative;padding-left:44px}
+  .rail{position:absolute;left:0;top:0;width:24px;height:100%;pointer-events:none}
+  .rail path{fill:none;stroke-linecap:round}
+  .rail .lit{stroke:url(#lg);stroke-width:2.5;filter:drop-shadow(0 0 6px var(--glow))}
+  .rail .thin{stroke:var(--line);stroke-width:1.4}
+  .rail .van{stroke:var(--line);stroke-width:1.2;opacity:.55}
+
+  .dot{position:absolute;border-radius:50%}
+
+  /* ── the past: one settled line, memory hidden until touched ── */
+  .past{position:relative;padding:0 0 64px;color:var(--soft)}
+  .past .d{left:-38px;top:5px;width:14px;height:14px;background:var(--acc-soft);
+           display:flex;align-items:center;justify-content:center;font-size:8px;color:var(--bg)}
+  .past .nm{font-size:15px;font-weight:600;margin:0}
+  .past .say{font-family:var(--voice);font-size:14px;color:var(--mute);margin:3px 0 0}
+  .mem{display:flex;gap:8px;margin-top:10px;height:6px;align-items:center}
+  .speck{width:5px;height:5px;border-radius:50%;background:var(--faint);border:0;padding:0;cursor:pointer;
+         opacity:0;transition:opacity .25s,transform .15s,background .15s}
+  .past:hover .speck,.past:focus-within .speck{opacity:1}
+  .speck:hover{background:var(--acc-soft);transform:scale(1.35)}
+  .speck:focus-visible{outline:1px solid var(--acc);outline-offset:2px;opacity:1}
+  .fact{font-size:12px;color:var(--mute);margin-top:8px;display:none}
+  .fact.on{display:block}
+
+  /* ── the chapter — the hero, ON the spine ───────────────────── */
+  .chapter{position:relative;padding:6px 0 84px}
+  .chapter .d{left:-42px;top:14px;width:22px;height:22px;background:var(--acc);
+              box-shadow:0 0 0 6px var(--glow),0 0 30px var(--glow);animation:breathe 3.6s ease-in-out infinite}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 6px var(--glow),0 0 24px var(--glow)}
+                     50%{box-shadow:0 0 0 10px var(--glow),0 0 40px var(--glow)}}
+  .h1{font-family:var(--voice);font-size:clamp(30px,6vw,40px);font-weight:400;line-height:1.16;
+      letter-spacing:-.015em;margin:0;text-wrap:balance}
+  .h2{font-family:var(--voice);font-size:clamp(17px,3.6vw,20px);color:var(--soft);
+      font-weight:400;line-height:1.4;margin:16px 0 0;max-width:42ch;text-wrap:balance}
+  .obs{font-family:var(--voice);font-size:19px;color:var(--ink);margin:34px 0 0;max-width:40ch}
+  .obs::before{content:"";display:block;width:36px;height:1px;background:var(--acc);margin-bottom:16px}
+  .go{display:inline-flex;align-items:center;gap:10px;margin:30px 0 0;background:var(--acc);color:#04261b;
+      font:600 15px/1 var(--ui);padding:15px 26px;border-radius:999px;text-decoration:none;
+      transition:transform .12s,filter .12s}
+  .go:hover{filter:brightness(1.07)} .go:active{transform:scale(.975)}
+
+  .today{margin-top:52px}
+  .tl{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute);margin:0 0 14px;
+      display:flex;align-items:baseline;gap:12px}
+  .tl s{text-decoration:none;color:var(--faint);font-variant-numeric:tabular-nums;letter-spacing:.08em}
+  .step{display:flex;gap:14px;align-items:baseline;padding:7px 0;font-size:15.5px}
+  .step .k{color:var(--acc);font-size:12px;width:14px;flex:none}
+  .step b{font-weight:500}
+  .step.dimmed{color:var(--mute)} .step.dimmed .k{color:var(--faint)} .step.dimmed b{font-weight:400;color:var(--mute)}
+
+  /* ── the future: readable, quietly hopeful ──────────────────── */
+  .next{position:relative;padding:0 0 56px}
+  .next .d{left:-36px;top:6px;width:11px;height:11px;border:1.4px solid var(--mute);background:var(--bg)}
+  .next .nm{font-size:16px;font-weight:550;color:var(--soft);margin:0}
+  .next .say{font-family:var(--voice);font-size:14.5px;color:var(--mute);margin:3px 0 0}
+  .next.far{opacity:.55}
+  .next.farther{opacity:.34;filter:blur(.6px)}
+  .ellip{color:var(--faint);letter-spacing:.24em;font-size:13px;margin:0 0 0 -1px}
+</style></head><body>
+<div class="page">
+  <p class="kicker">Your journey</p>
+
+  <div class="flow">
+    <svg class="rail" viewBox="0 0 24 1200" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0a6b4d"/><stop offset="1" stop-color="#10e0a0"/>
+      </linearGradient></defs>
+      <!-- travelled: past → chapter (gentle lean in) -->
+      <path class="lit"  d="M 11 22 C 15 60, 7 90, 11 128"/>
+      <!-- chapter → next -->
+      <path class="thin" d="M 11 150 C 16 340, 6 470, 11 640"/>
+      <!-- onward, softening -->
+      <path class="van"  d="M 11 660 C 15 760, 8 830, 11 900"/>
+      <path class="van"  d="M 11 918 C 14 990, 9 1030, 11 1080" opacity=".3"/>
+    </svg>
+
+    <!-- the settled past -->
+    <div class="past" tabindex="-1">
+      <span class="dot d">✓</span>
+      <p class="nm">Python Basics</p>
+      <p class="say">You learned to read and write Python.</p>
+      <div class="mem" aria-label="memories">
+        <button class="speck" data-f="Jul 28 — Getting Started"></button>
+        <button class="speck" data-f="Jul 30 — Variables &amp; Syntax"></button>
+        <button class="speck" data-f="Aug 1 — first skill milestone"></button>
+      </div>
+      <p class="fact"></p>
+    </div>
+
+    <!-- THE CHAPTER — hero and current node are one thing -->
+    <section class="chapter">
+      <span class="dot d"></span>
+      <h1 class="h1">API Fundamentals.</h1>
+      <p class="h2">Python is crossed — everything ahead assumes it.</p>
+      <p class="obs">Today you'll make your first endpoint.</p>
+      <a class="go" href="#">Continue the journey →</a>
+
+      <div class="today">
+        <p class="tl">Today <s>4 / 6</s></p>
+        <p class="step"><span class="k">→</span><b>Dependency Injection</b></p>
+        <p class="step dimmed"><span class="k">·</span><b>Request Validation</b></p>
+        <p class="step dimmed"><span class="k">·</span><b>Your First API, end to end</b></p>
+      </div>
+    </section>
+
+    <!-- the future, in future tense — visible hope -->
+    <div class="next">
+      <span class="dot d"></span>
+      <p class="nm">Authentication</p>
+      <p class="say">Next, you'll secure your APIs.</p>
+    </div>
+
+    <div class="next far">
+      <span class="dot d"></span>
+      <p class="nm">Production</p>
+      <p class="say">Then you'll ship them.</p>
+    </div>
+
+    <div class="next farther">
+      <span class="dot d"></span>
+      <p class="nm">AI Engineering</p>
+      <p class="say">And after that, systems that reason.</p>
+    </div>
+    <p class="ellip">···</p>
+  </div>
+</div>
+<script>
+  document.querySelectorAll(".speck").forEach(s=>s.addEventListener("click",()=>{
+    const f=s.closest(".past").querySelector(".fact");
+    const same=f.textContent===s.dataset.f&&f.classList.contains("on");
+    f.textContent=s.dataset.f; f.classList.toggle("on",!same);
+  }));
+</script>
+</body></html>
