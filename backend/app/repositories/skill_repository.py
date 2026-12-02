@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS skill graph repository (Phase 0, ADR 0018 / Spec 1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """DB access for the skill graph. Two invariants are load-bearing and enforced here
 (not just documented), each with a contract test:
 

@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS mastery math tests (ADR 0019 §5, pure BKT × decay).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Hand-computed known values pin the BKT × decay math (ADR 0019 INV-C). These are the
 fixtures a future engine change must reproduce or deliberately bump ENGINE_VERSION for."""
 import math

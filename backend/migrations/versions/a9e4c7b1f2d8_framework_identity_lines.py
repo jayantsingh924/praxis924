@@ -1,5 +1,5 @@
 # Praxis924 — Journey identity lines on learning paths (ADR 0031 / Journey plan §2-A).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """frameworks.identity + identity_future — owner-authored curriculum assets.
 
 Who the learner IS once the path is theirs ("You build HTTP APIs") and who they WILL

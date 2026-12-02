@@ -1,5 +1,5 @@
 # Praxis924 — backfill slot keys for pre-Stage-2 exercises (Stage 2, Commit 3a).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """backfill exercises.slot_key from order_index within exercise type
 
 Every existing exercise gets a positional key: ordinal within its

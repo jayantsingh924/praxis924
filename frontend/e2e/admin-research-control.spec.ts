@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin research control, real-browser verification.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY A BROWSER SPEC AND NOT JUST API TESTS: the gap this change closes IS the product
  * surface. Research worked end-to-end at the API level for days while the console gave an

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — /privacy
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Written against what the code actually does, not a template. If you change what
  * is collected, where it is sent, or how long it is kept, this page changes too —

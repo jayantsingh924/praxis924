@@ -1,6 +1,6 @@
 /*
  * Praxis924 — e2e content discovery, in ONE place.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY THIS FILE EXISTS: two specs each carried their own copy of this walk, and both
  * walked `/content/technologies/{slug}/tree` — a route REMOVED by the canonical-hierarchy

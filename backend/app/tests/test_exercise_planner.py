@@ -1,5 +1,5 @@
 # Unit tests for ExercisePlanner service.
-# Copyright (c) 2026 Jayant Singh. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 
 import pytest
 from app.services.exercise_planner import exercise_planner

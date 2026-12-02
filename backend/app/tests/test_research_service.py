@@ -1,5 +1,5 @@
 # Praxis924 — tests for research orchestration (Group 4).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Network-free by construction: every provider is a fake. The alternative is tests that
 # hit paid third-party APIs — slow, flaky, and dependent on someone's quota.

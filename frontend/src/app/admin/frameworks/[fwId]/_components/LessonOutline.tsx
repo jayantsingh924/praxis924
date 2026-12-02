@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: flat, drag-sortable lesson outline with inline insert points.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

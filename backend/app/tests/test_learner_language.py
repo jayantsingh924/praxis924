@@ -1,5 +1,5 @@
 # Praxis924 — learner language preference + localized content (EN/HI feature).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Vertical slice: one lesson, one exercise, English + Hindi.
 
 Proves the contract from CLAUDE.md's "English + Hindi Learning Language

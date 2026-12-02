@@ -1,6 +1,6 @@
 # Praxis924 — backfill the completion side-effects orphaned between 2026-07-31 and the
 # record_completion_side_effects fix (commit 7481213).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Recreate DERIVED data only — nothing is invented (owner ruling, 2026-08-05).
 
 Between the Completion State Machine contract (2026-07-31, frontend setComplete deleted)

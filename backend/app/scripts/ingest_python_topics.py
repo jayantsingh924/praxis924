@@ -1,5 +1,5 @@
 # Praxis924 — seed the curated Python topics corpus as a RAG DataSource.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Imports the hand-written Python curriculum (originally from the DevPedia `topics/`
 # corpus, pre-converted to an alpaca-style JSON dataset in app/seed_data/python_topics.json)

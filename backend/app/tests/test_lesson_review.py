@@ -1,7 +1,7 @@
 # Praxis924 — unit tests for the independent lesson-quality review pipeline:
 # compute layer, repository round-trip, and the DBOS review step's
 # success/failure/skip postures.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # No LLM provider key reaches this in-process SQLite run, so
 # `llm_service.review_lesson` takes its deterministic dev-fallback path

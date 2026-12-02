@@ -1,6 +1,6 @@
 /*
  * Praxis924 — D22: the practice quiz is a STEPPER, one question per screen.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY THIS EXISTS: the D22 verification pass found that NO spec asserted the quiz
  * surface's shape at all — the quiz could silently revert to one long scrolling form

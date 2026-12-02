@@ -1,5 +1,5 @@
 # Praxis924 — one safe way to ask "does this text mention this technology?"
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Substring matching has produced the same defect twice, in two different subsystems:
 
   * `"rag"` matched inside `"sto-rag-e"`, so an admin was offered *Storage and persistence* as

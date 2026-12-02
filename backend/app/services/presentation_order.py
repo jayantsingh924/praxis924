@@ -1,5 +1,5 @@
 # Praxis924 — the single authority for exercise presentation order (Batch B).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # `order_index` is PRESENTATION ORDER — where an exercise appears in a lesson.
 # It is not identity (`slot_key` is, see ADR-0010 decision 9) and it is not the

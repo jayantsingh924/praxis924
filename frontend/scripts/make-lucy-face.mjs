@@ -1,6 +1,6 @@
 /*
  * Praxis924 — derive Lucy's face asset from her canonical expression art.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * public/lucy/face.webp is GENERATED, not drawn. It is a crop of public/lucy/neutral.webp,
  * which stays the single source of truth for what she looks like — so this does not violate

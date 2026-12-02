@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS daily plan model (LearnerDailyPlan).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The planner's output cache (Spec 5 §4). One row per (learner, UTC day): the ordered
 plan of what to do today, generated lazily on first access and STABLE within the day
 (Spec 5 INV-36). A cache/projection — regenerated per day, never a source of truth.

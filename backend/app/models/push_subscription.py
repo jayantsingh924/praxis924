@@ -1,5 +1,5 @@
 # Praxis924 — Web Push subscriptions (one row per browser/device a user opted in on).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import uuid
 from datetime import datetime, timezone

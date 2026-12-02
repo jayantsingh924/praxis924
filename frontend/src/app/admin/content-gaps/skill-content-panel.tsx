@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: what exists for a skill, and the cheapest way to close its gap.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * REUSE FIRST is the whole point of this panel's ordering. The backend already decides a
  * `recommended_action`, and this renders that decision rather than re-deriving it: publish a

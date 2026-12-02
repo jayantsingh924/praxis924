@@ -1,5 +1,5 @@
 # Praxis924 — export published lessons to a DevPedia-compatible content pool on disk.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Writes the pool to a directory (default ./content_pool). Run inside the backend
 # container, then commit the folder to share the corpus:

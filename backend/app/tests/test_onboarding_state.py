@@ -1,5 +1,5 @@
 # Praxis924 — Onboarding State contract pins (contract 2026-08-02 §3, §5).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """These pin the contract, not the implementation.
 
 The state is DERIVED, so the tests set facts and assert the state — never the reverse. If

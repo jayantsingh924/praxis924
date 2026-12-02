@@ -1,5 +1,5 @@
 # Praxis924 — onboarding contract R5: weekly commitment replaces the weeks estimate.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """onboarding: add weekly_commitment
 
 `target_timeline_weeks` was never asked, silently defaulted to 4 for every learner, and

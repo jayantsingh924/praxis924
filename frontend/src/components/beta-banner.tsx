@@ -1,6 +1,6 @@
 /*
  * Praxis924 — calm beta transparency strip (Experience phase; not architecture).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Sets expectations without competing with Today's Journey or Lucy. Not sticky,
  * not a modal — scrolls with the page. Dismiss persists in localStorage.

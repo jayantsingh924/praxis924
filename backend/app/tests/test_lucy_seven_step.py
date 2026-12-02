@@ -1,5 +1,5 @@
 # Praxis924 — Lucy's 7-step error-correction protocol.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Before this it was 3/7 (name, explain, correct). Steps 6 and 7 were not merely
 # unprompted — they were IMPOSSIBLE: the only lookup was a single attempt by id,

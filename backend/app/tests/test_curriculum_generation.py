@@ -1,5 +1,5 @@
 # Praxis924 — unit tests for AI curriculum-designer endpoints and the Framework
-# reorder bug fix. Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# reorder bug fix. Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # No LLM provider key reaches this in-process SQLite test run (Settings reads
 # backend/.env, which doesn't exist here — only the repo-root .env used by Docker

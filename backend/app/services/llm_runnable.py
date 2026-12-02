@@ -1,5 +1,5 @@
 # Praxis924 — LangChain Runnable adapter over LLMService.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # THE ONLY sanctioned way for LangChain/LangGraph code to reach an LLM in this
 # codebase. Graph nodes bind to this; they must never import ChatGroq,

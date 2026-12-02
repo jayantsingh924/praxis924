@@ -1,7 +1,7 @@
 # Praxis924 — harden-forward-content-promotion, §2: research-generated content moves through
 # the REAL apply_push/apply_pull mechanism (not the raw export/import functions tested by
 # test_import_export_p1.py) exactly like standard content, minus provenance (F2, deferred).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Zero LLM/provider calls: these tests operate on already-generated DB rows (fixtures), no
 # generation call is made anywhere in this file.

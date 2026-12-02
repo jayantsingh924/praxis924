@@ -1,5 +1,5 @@
 # Praxis924 — the exercise identity contract (Stage 2, Commit 1: tests only).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Slot keys (Stage 2 of preserve-exercise-attempts-on-regeneration) derive an
 # exercise's BUSINESS IDENTITY from its position in the plan: exercise type +

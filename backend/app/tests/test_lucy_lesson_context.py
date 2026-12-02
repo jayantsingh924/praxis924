@@ -1,5 +1,5 @@
 # Praxis924 — Lucy lesson-context tests (Lucy Everywhere S2, OpenSpec add-lucy-presence-s2).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """S2-1 guards: taught-skill annotation matches the single StateView derivation; untagged
 lessons answer honestly (empty skills, null challenge, no error); draft lessons 404; the
 endpoint writes nothing; the response contract is frozen additive-only."""

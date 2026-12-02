@@ -1,7 +1,7 @@
 /*
  * Praxis924 — Landing-page teaser for the build journal: the latest posts,
  * linking through to /blog. Static, server-rendered.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import Link from "next/link"
 import { ArrowRight, Clock } from "lucide-react"

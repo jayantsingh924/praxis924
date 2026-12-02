@@ -1,7 +1,7 @@
 # Praxis924 — regression test: research/standard regeneration must not delete hand-authored
 # `visual:` teaching blocks from a lesson's sections, AND must not detach them from the concept
 # they were authored to illustrate.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Two regressions on the same real lesson ("How ChatGPT Actually Thinks"), found the same day:
 #   1. (2026-08-25, first pass) its `flow` visual (question -> tokens -> predict next token ->

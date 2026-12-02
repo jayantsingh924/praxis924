@@ -1,5 +1,5 @@
 # Praxis924 — the Learning State Model service (ADR 0021, LSM v1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # THE ONLY place learner state is computed (ADR 0021 §3): Track, Position, the canonical Resume
 # object, scoped Progress rollups, server XP, streak, daily goal, Unlocks and Recommendations are

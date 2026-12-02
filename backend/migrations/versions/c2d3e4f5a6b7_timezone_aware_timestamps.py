@@ -1,5 +1,5 @@
 # Praxis924 — make all timestamp columns timezone-aware with DB-side defaults.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """timezone aware timestamps
 
 Converts every DateTime column to timestamptz (interpreting existing naive

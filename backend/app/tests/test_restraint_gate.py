@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS Restraint Gate tests (Spec 7 / ADR 0020).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Every push is earned: silence-default, feature-flag OFF, ranking, budget, safety bypass."""
 from types import SimpleNamespace
 

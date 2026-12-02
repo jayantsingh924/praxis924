@@ -1,5 +1,5 @@
 # Praxis924 — admin subscription & revenue management API.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Read surface over the billing subsystem for the admin console: who is subscribed,
 # in what state, and the money that has actually cleared (from recorded Razorpay

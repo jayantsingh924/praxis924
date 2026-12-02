@@ -1,5 +1,5 @@
 # Praxis924 — G7: citations obey the draft-first rule, exactly like sections and exercises.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The bug this pins (found 2026-08-13): `_persist_sections_step` and `_persist_exercises_step`
 # checked `lesson_is_published()`, but `_ground_source_step` and `_append_citations_step` did not.

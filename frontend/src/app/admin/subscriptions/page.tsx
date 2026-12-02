@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin subscriptions & revenue console.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Read-only view of the billing subsystem: status counts, captured revenue, the
  * subscriber table, and per-learner transaction history (fetched on expand).

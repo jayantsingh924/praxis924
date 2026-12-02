@@ -1,5 +1,5 @@
 # Praxis924 — Lucy per-learner daily usage limits.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Counts Lucy turns per learner per UTC day in Redis and refuses further turns
 # past the configured limit — BEFORE any LLM call, so a refusal costs nothing.

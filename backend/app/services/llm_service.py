@@ -1,5 +1,5 @@
 # Praxis924 — LLM operations via Hugging Face Inference Providers (OpenAI-compatible router).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import hashlib
 import logging

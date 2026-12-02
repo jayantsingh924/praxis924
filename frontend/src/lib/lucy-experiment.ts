@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy experiment arms.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * The validation plan (docs/product/lucy-validation-plan.md §4) requires the prototype
  * to carry BOTH celebration forms, switchable, because Q1 is a real open question and

@@ -1,5 +1,5 @@
 # Praxis924 — admin-active-learners-drilldown schemas.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Backs `GET /admin/analytics/active-learners` AND the `current_lesson` field on the per-learner
 `LearnerReport` (learner-report-card-v2) — `CurrentLesson` is imported by both, never redefined,
 so the list and the learner detail page can never describe "what they're working on" differently.

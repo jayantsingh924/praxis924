@@ -1,5 +1,5 @@
 # Praxis924 — technology-readiness cache (Lucy Everywhere S3, policy D-4).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """One row per (learner, technology): the D-4 readiness value plus the rung fingerprint it
 was computed from. A cache, never a source of truth — the value is fully re-derivable from
 StateViews. The fingerprint (sorted skill/rung/provisional hash) is what makes the number

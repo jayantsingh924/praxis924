@@ -1,5 +1,5 @@
 # Praxis924 — dynamic, learning-objective driven exercise planner.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from typing import List, Dict, Any
 from pydantic import BaseModel, Field

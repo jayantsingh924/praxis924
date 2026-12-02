@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS learning-capacity tests (ADR 0030 slice S1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins the owner's lock-ins: 30-day recency-weighted window; confidence gate of
 >=3 active weeks AND >=6 completions; rhythm derived from real study signals; measured
 effort with sanity clamps; and JS-3 stability (no new evidence ⇒ no change)."""

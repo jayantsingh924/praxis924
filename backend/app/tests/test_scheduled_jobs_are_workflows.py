@@ -1,5 +1,5 @@
 # Praxis924 — every scheduled job must also be a registered workflow.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # `@DBOS.scheduled` builds each run's workflow id from `get_dbos_func_name(func)`
 # on the decorated function (dbos/_scheduler_decorator.py), so a function that is

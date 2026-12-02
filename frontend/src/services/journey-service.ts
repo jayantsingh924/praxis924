@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the Journey Authority's answer, client-side (contract 2026-08-02).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * THE INVARIANT THIS FILE EXISTS TO ENFORCE (owner, 2026-08-02):
  *

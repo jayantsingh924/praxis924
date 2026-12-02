@@ -1,5 +1,5 @@
 # Praxis924 — code runner sandbox client.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The property that matters most: a failure of the sandbox's OWN container runtime
 # (e.g. Wandbox's "crun: clone: Resource temporarily unavailable" when its host is out

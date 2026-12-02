@@ -1,5 +1,5 @@
 # Praxis924 — attempts carry the snapshot they were answered against (Stage 3, Commit 4).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # This is the commit where Stage 3 delivers what Stage 1 could not: Stage 1 kept
 # the attempt row alive, Stage 2 kept it attached to the right exercise, and this

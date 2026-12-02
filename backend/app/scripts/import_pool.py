@@ -1,5 +1,5 @@
 # Praxis924 — import a content pool directory into the DB.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 #     docker compose exec backend python -m app.scripts.import_pool /app/content_pool
 #

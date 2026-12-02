@@ -1,5 +1,5 @@
 # Praxis924 — seed FastAPI Path 2 lesson drafts (human-approved blueprint).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Creates the "Building REST APIs with FastAPI" learning path and its six lesson
 # DRAFTS under the existing FastAPI domain. It does NOT generate content — it only

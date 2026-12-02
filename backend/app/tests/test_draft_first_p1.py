@@ -1,5 +1,5 @@
 # Praxis924 — P1: draft-first NULL-vs-[] gap fill (6.3) + per-step structural guard (6.5/6.6).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # test_citations_draft_first.py already covers the NULL (not-recorded) half of 6.3/6.5
 # thoroughly (test_restoring_a_pre_g7_revision_does_not_wipe_sources). It never tests the

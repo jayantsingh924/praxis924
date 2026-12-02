@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Topic Practice browser walkthrough (PR #31 pre-merge quality gate).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Drives the REAL app (desktop + 375px iPhone SE) through the first Practice Engine V2
  * surface: register → login → /practice index (exploratory framing, "why" panel) →

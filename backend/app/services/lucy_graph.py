@@ -1,5 +1,5 @@
 # Praxis924 — Lucy's turn as a LangGraph graph.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Shape:  call_model ──(tool requested & budget left)──> run_tool ──┐
 #              │                                                    │

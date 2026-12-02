@@ -3,7 +3,7 @@
  * account menu and the profile page). Requires the current password, unlike
  * /reset-password which redeems a mailed token — see
  * backend/app/api/v1/users.py::change_my_password for the full contract.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

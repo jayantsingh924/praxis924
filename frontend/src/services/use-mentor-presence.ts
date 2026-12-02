@@ -1,6 +1,6 @@
 /*
  * Praxis924 — shared hook for Lucy's ambient presence (Mentor OS, ADR 0020).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * One place to pull `GET /mentor/presence`, so the presence card and the floating
  * launcher render the SAME evolving Lucy on a page.

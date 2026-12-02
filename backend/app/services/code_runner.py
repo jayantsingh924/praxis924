@@ -8,7 +8,7 @@
 #     emkc.org instance went whitelist-only in Feb 2026, so this is for self-hosted Piston —
 #     point CODE_RUNNER_URL at it.
 #
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import json
 import logging

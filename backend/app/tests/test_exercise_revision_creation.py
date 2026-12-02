@@ -1,5 +1,5 @@
 # Praxis924 — revisions are created on persistence, deduped by content (Stage 3, Commit 3).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Commit 2 built the table; this is where rows start appearing. The two things
 # that can go wrong are opposites, and both are silent:

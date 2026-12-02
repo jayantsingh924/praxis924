@@ -1,4 +1,4 @@
-// Praxis924 — "Your Rhythm" learning calendar (LJX Phase D). © 2026 Jayant Singh. All Rights Reserved.
+// Praxis924 — "Your Rhythm" learning calendar (LJX Phase D). © 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 "use client"
 
 /**

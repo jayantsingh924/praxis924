@@ -1,5 +1,5 @@
 # Praxis924 — Observation Engine contract tests (ADR 0024).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """These tests enforce the CONTRACT, not the implementation: the threshold gate (C8),
 the evidence spine (D8 — no observation without evidence, chains down to attempt ids),
 learner dismissal semantics (D5 — dismissed feeds no chain, never resurfaces), and the

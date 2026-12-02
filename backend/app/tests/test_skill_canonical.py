@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS canonical vs framework skill model (ADR 0018 Amendment 1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Guards the two-level model: canonical skills are global (framework_id NULL, slug-unique) and
 framework-specific skills stay local ((framework_id, slug)); mastery-conduit and identity rules."""
 import uuid

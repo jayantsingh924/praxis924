@@ -1,5 +1,5 @@
 # Praxis924 — immutable exercise content snapshots (Stage 3, Commit 2).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """add exercise_revisions
 
 Stage 3 of preserve-exercise-attempts-on-regeneration. Purely additive: a new

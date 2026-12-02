@@ -1,6 +1,6 @@
 # Praxis924 — tests for the admin lesson-quality review-run API:
 # list / status-patch / manual-trigger happy paths + admin-only access.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # No LLM key reaches this in-process SQLite run, so the manual-trigger endpoint
 # uses `review_lesson`'s deterministic dev fallback (all scores 8) — a path CI

@@ -1,5 +1,5 @@
 # Praxis924 — regression tests for the auth-hardening controls.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Each test here pins a hole that was open before this work. They are written to
 # fail loudly if someone removes the control, because every one of these is

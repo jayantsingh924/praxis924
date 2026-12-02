@@ -1,5 +1,5 @@
 # Praxis924 — regenerate ONLY the exercise slots a quality gate flagged.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Repairs already-generated lessons after a gate is added, without paying to
 # regenerate content that was already fine. Two detectors, matching the pipeline:

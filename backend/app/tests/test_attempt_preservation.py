@@ -1,5 +1,5 @@
 # Praxis924 — learner attempt history must survive exercise regeneration/deletion.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Regression cover for the P0 data-loss bug: the generation workflow DELETEs a
 # lesson's Exercise rows and re-inserts them, and `exercise_attempts.exercise_id`

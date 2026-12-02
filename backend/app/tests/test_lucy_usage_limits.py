@@ -1,5 +1,5 @@
 # Praxis924 — Lucy per-learner daily usage limits.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The two properties that matter most here are the ones that bite in production:
 #   * a refusal must cost NO LLM call (otherwise the limit protects nothing), and

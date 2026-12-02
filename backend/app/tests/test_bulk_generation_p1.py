@@ -1,5 +1,5 @@
 # Praxis924 — P1: bulk generation isolation on real failure (5.4) + concurrency config (5.6).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import uuid
 

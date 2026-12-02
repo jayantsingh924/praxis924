@@ -1,5 +1,5 @@
 # Praxis924 — Lucy's LangGraph turn: tool loop, call budget, and scoping.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The graph exists for exactly one reason (design.md Decision 1): call a tool,
 # observe, decide again. Everything asserted here is about that cycle staying

@@ -1,5 +1,5 @@
 # Praxis924 — canonical platform-analytics metrics (canonical-analytics-events).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """ONE definition of "active learner", reused by the admin analytics overview endpoint and by
 every future drill-down surface — see openspec/changes/canonical-analytics-events/design.md for
 why this exists: three independent, disagreeing definitions of "active"/"at risk" existed in this

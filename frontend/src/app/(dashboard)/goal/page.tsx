@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the learner-facing Goal Path (Goal Engine P0, first UI slice).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * This page has ONE job: make it obvious that the path was computed for THIS learner's goal
  * and THIS learner's evidence — not generated as a course. So the two things that lead the

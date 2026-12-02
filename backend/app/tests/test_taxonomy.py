@@ -1,7 +1,7 @@
 # Praxis924 — tests for taxonomy classification: seed idempotency, lookup-first
 # (zero-LLM) hits, LLM-fallback with parent resolution, admin-approved write-back,
 # the classify endpoint, and the Technology/Framework isolation invariant.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import ast
 import os

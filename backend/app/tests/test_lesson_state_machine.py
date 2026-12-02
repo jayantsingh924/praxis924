@@ -1,5 +1,5 @@
 # Praxis924 — Completion State Machine tests (contract 2026-07-31, RATIFIED).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The ladder is a contract: unread → reading → quiz_done → reviewed → practiced
 → mastered, strictly sequential, derived only from persisted facts. These tests
 walk a learner up the ladder fact by fact and pin the owner rulings:

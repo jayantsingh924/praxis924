@@ -1,5 +1,5 @@
 # Praxis924 — path-aligned roadmap regression suite (learner-projection.md §2, surface 3).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Proves the two invariants of the migrated roadmap: canonical ordering (domain tree -> paths ->
 # lessons) and PATH-ALIGNED weeks (a week never mixes two learning paths).

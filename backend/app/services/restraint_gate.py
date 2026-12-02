@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS Restraint Gate (Intervention Engine, Spec 7 / ADR 0020).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Every proactive *push* (a notification/email that interrupts the learner) must be EARNED.
 Ambient presence bypasses this entirely — this gate governs only pushes.
 

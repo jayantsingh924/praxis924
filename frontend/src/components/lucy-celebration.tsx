@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy's celebration, both experimental arms.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Grammar §8. Two arms exist because Q1 is open (see lib/lucy-experiment.ts).
  *

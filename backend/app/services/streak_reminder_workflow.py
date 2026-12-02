@@ -1,6 +1,6 @@
 # Praxis924 — daily DBOS-scheduled check that pushes a reminder to learners
 # whose streak lapses if they don't do anything today.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from datetime import datetime
 from typing import Any

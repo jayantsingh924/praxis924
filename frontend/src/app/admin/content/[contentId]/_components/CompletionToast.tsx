@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: "generation just finished" toast (design D4).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Distinct from the Draft card in `Workspace`: that one is PERSISTENT (shows as long as a
  * draft exists, even across reloads); this one is TRANSIENT — it fires exactly once, on the

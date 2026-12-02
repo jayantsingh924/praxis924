@@ -1,5 +1,5 @@
 # Praxis924 — targeted continuity corrections to FastAPI Path 4 (content authoring).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Structural review PASSED (schema evolves via Alembic, public API + repository
 # unchanged). These are the domain-review continuity fixes — classic, not

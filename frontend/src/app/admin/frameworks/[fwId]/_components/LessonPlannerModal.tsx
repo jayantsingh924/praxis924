@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lesson Planner: propose the lessons for one Learning Path, review, approve.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Deliberately the same shape as the Curriculum Planner one level up: propose, review,
  * approve, create. An author who has used one already knows this one, and neither can

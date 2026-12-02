@@ -1,6 +1,6 @@
 /*
  * Praxis924 — shared right-side sliding drawer.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY THIS EXISTS: every feature that needs a side drawer (notes, discussion,
  * etc.) used to hand-roll the same flex skeleton, and each one independently

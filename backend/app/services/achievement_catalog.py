@@ -1,5 +1,5 @@
 # Praxis924 — achievement catalog + unlock-threshold evaluation.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Single source of truth for what achievements exist and when they unlock. Mirrors
 # the badge set previously hardcoded (and ephemeral, non-persisted) in the frontend

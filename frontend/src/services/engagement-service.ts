@@ -1,6 +1,6 @@
 /*
  * Praxis924 — lesson engagement API client: notes, like/bookmark, content issue reports.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import { apiClient } from "./api-client"
 import type { ContentSummary } from "./admin-service"

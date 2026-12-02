@@ -1,5 +1,5 @@
 # Praxis924 — CCSS Diff Engine (ADR 0016).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The directional difference between the canonical content_pool (Git = source of truth) and the
 # working database. Hashes are DERIVED and computed on demand (no stored column): both sides run

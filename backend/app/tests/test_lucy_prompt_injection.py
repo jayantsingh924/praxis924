@@ -1,5 +1,5 @@
 # Praxis924 — prompt-injection defense for text folded into Lucy's system prompt.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The threat: build_error_correction_instruction interpolates the learner's OWN
 # submitted exercise answer into the SYSTEM prompt, and build_grounding_instruction

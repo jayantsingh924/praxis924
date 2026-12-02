@@ -1,5 +1,5 @@
 # Praxis924 — Journey Authority 2.0.1: the contract correction, pinned.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The freeze held one assumption that runtime disproved: *activity alone fully determines
 the learner's position*. It is false for every newly onboarded learner — someone who had
 answered every onboarding question and chosen Python was told to `start_track`, i.e. invited

@@ -1,5 +1,5 @@
 # Praxis924 — track-relevant scoping for learner-guidance reads (audit 2026-08-04).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """THE one definition of "relevant to the learner's active track" for skill-centric
 surfaces (Learner State Consumer Audit, owner rulings 2026-08-04).
 

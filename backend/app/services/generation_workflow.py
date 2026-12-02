@@ -1,5 +1,5 @@
 # Praxis924 — durable lesson-generation pipeline (DBOS workflow).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The whole generation pipeline runs as a DBOS durable workflow:
 #   - Each LLM call and DB write is a @DBOS.step (checkpointed to Postgres).

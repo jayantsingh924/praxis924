@@ -1,5 +1,5 @@
 # Praxis924 — P1: AI Sources combinations (3.4, 3.5, 3.6) + P2 (3.9).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # 3.4 includes the regression test for a REAL bug found during this pass: with platform
 # research ON and a ready research pack present, standard (use_research=False) generation's

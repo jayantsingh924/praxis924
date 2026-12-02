@@ -2,7 +2,7 @@
  * Praxis924 — achievement badge grid (shared by the self progress page and
  * public learner profiles). Icon keys come from the backend catalog
  * (backend/app/services/achievement_catalog.py) — keep this map in sync.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import { BookOpen, Zap, GraduationCap, Target, Crown, Flame, Rocket, Star, Users2, Lock } from "lucide-react"
 

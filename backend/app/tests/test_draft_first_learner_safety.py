@@ -1,5 +1,5 @@
 # Praxis924 — learner-safety guarantees at the DRAFT-FIRST mutation boundary.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # ADR-0010 guaranteed that regenerating a lesson never destroys learner attempts. Those
 # guarantees were written when generation itself mutated live content. After the

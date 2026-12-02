@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Monaco-based code editor (client-only, app-matched dark theme).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

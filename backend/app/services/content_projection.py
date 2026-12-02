@@ -1,5 +1,5 @@
 # Praxis924 — the Learner Projection service (learner-projection.md §1, frozen 2026-07-25).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # THE server-side projection of the canonical hierarchy for learners:
 #   Technology → Domain tree (specializations; branches expand, leaves are the libraries)

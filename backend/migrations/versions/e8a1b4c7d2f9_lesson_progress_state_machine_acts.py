@@ -1,5 +1,5 @@
 # Praxis924 — Completion State Machine explicit-act columns (contract 2026-07-31).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """lesson_progress: reading_finished_at + quiz_reviewed_at (explicit learner acts)
 
 The canonical lesson_state is DERIVED (contract D2), so this migration adds only

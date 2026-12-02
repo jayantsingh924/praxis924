@@ -1,6 +1,6 @@
 /*
  * Praxis924 — lite social profile in a right-side drawer (the messaging social hub).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Opened via useChatDockStore.openProfile(userId) from any PersonRow. Shows
  * identity + follow/unfollow + follower/following counts (openable in-panel) +

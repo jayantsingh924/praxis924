@@ -1,6 +1,6 @@
 /*
  * Praxis924 — subscription (recurring) client.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Builds on payment-service's loadRazorpayScript. KEY_SECRET never reaches here;
  * activation is driven by the backend webhook, so the checkout handler just

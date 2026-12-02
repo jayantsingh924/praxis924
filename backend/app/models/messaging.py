@@ -1,5 +1,5 @@
 # Praxis924 — direct messaging (1-on-1 and group conversations between users).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import uuid
 from datetime import datetime, timezone

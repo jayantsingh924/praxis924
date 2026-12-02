@@ -1,5 +1,5 @@
 # Praxis924 — tests for the research admin surface (Group 6).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Three properties matter here, in this order:
 #   1. every route is admin-only,

@@ -1,5 +1,5 @@
 # Praxis924 — CD deploy pre-flight migration check.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 #     docker compose exec -T backend python -m app.scripts.preflight_migration_check
 #

@@ -1,5 +1,5 @@
 # Praxis924 — Mission Composer pinned tests (LJX Phase A, slice A1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins the composition contract from the Phase A design brief (owner-ratified
 2026-08-05): item 1 IS the Journey Authority's act; recommendations are track-scoped and
 never duplicate item 1's focus; reviews are in-track only; the budget label maps from

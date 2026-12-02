@@ -1,5 +1,5 @@
 # Praxis924 — canonical analytics metrics tests (canonical-analytics-events).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins the exact defect this proposal fixes: a logins-only learner must NOT count as
 "active", while a completions-only or challenge-only learner MUST — the prior
 admin_analytics.py definition (exercise attempts only) got both of these wrong."""

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — GOAL JOURNEY ACCEPTANCE PROOF (owner ruling, 2026-08-27).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * THE CONTRACT under test, semantically — not a screenshot comparison:
  *

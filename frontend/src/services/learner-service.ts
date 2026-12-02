@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Learning State Model client (ADR 0021).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * PURE CLIENT of the frozen LSM contracts. The server owns learner state; surfaces render these
  * shapes verbatim and NEVER re-derive progression, resume, XP or unlock logic (Contract: a client

@@ -1,5 +1,5 @@
 # Praxis924 — admin-analytics-recharts (P1.1): the four range-controlled trend series.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins that the two genuinely-new aggregations (active_learners_by_day, completions_by_day)
 reuse the EXACT SAME canonical definitions as the existing KPI functions — never a second,
 independently-invented definition of "active" or "completed" — and that the two moved

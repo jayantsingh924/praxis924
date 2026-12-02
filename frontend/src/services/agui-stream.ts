@@ -1,6 +1,6 @@
 /*
  * Praxis924 — AG-UI event-stream client (replaces the ad-hoc SSE reader).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * The old services/stream.ts read ONE untyped field per frame (`{"t": token}`)
  * and threw away `res.status`, so a 429 — this project's most common failure —

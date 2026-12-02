@@ -1,5 +1,5 @@
 # Praxis924 — G8: an IMPOSSIBLE research request is refused, on every door.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The contract: "research requested with no usable pack is refused with a coded 409
 # (ResearchUnavailableError), never silently downgraded to a standard draft that looks

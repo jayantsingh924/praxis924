@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS: the learner's observed learning capacity (ADR 0030, slice S1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """**JS-2**: how the learner ACTUALLY studies, derived from recorded evidence.
 
 This is Mentor OS knowledge, not a projection internal (ADR 0030 D1/D6d): the Plan

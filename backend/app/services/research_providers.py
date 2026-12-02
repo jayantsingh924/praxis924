@@ -1,5 +1,5 @@
 # Praxis924 — research provider interfaces, registry, and implementations.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # THREE interfaces, not one (design D14): search, fetch and licence detection are
 # separate concerns with different failure modes and different swap pressure.

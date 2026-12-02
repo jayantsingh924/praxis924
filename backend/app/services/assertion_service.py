@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS Assertion Policy (Spec 3). Pure: state classification + rung gating.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Article II of the Constitution, executable. Turns a learner's derived mastery signals
 into (a) a **state** (unknown/weak/developing/strong) and (b) the highest **rung** the
 evidence permits — never higher (D6: claim strength ≤ evidence strength).

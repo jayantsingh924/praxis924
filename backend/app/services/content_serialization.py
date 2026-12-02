@@ -1,5 +1,5 @@
 # Praxis924 — canonical per-lesson serialization: the CCSS core primitive (ADR 0016).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The ONE place a lesson's content is turned into its faithful form (the fields the canonical
 # pool stores, ADR 0015). Shared by:

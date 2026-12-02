@@ -1,5 +1,5 @@
 # Praxis924 — WebSocket connection manager + async Redis subscriber (the "live" side).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # This is the ASYNC counterpart to `messaging_events.py` (which does sync publish +
 # room presence). One instance runs per backend worker:

@@ -1,5 +1,5 @@
 # Praxis924 — Plan Projection: projects Mentor OS recommendations onto time (ADR 0030, S2).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """**The projection may change TIME, never CURRICULUM (JS-6).**
 
 Journey Authority changes *where the learner is*. Mentor OS changes *what is

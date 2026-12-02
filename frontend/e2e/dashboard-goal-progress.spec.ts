@@ -1,6 +1,6 @@
 /*
  * Praxis924 — STEP 11: Dashboard consumes the SAME Goal Path authority Journey already
- * does. Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * does. Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * INSPECTED FIRST (owner instruction, 2026-08-28/09-02) — current data flow, before any
  * implementation:

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — EN | हिंदी learner language toggle.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Presentation-only (CLAUDE.md language feature): flips `preferred_language` on
  * the profile, which content endpoints and Lucy read to pick a text variant. It

@@ -1,5 +1,5 @@
 # Praxis924 — canonical analytics event log (AnalyticsEvent). Append-only.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The foundation for `canonical-analytics-events` (OpenSpec change): a platform-wide analytics
 log, seeded going forward at existing write points (session start/end, lesson completion,
 exercise attempt, challenge submission) so a future drill-down/Learner-Activity/timeline page has

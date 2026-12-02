@@ -1,5 +1,5 @@
 # Praxis924 - Goal-to-Path Engine P0.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Deterministic Goal-to-Path decision layer.
 
 P0 guardrail: the LLM may assist extraction later, but final path selection is deterministic

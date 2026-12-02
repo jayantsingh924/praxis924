@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS event emitter (the single appender of learner_events).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """ADR 0020: Mentor OS *emits* events; the Lucy delivery layer consumes them. `emit` is the
 ONLY path that appends to `learner_events` (a regex/AST test guards it) — keeping the log
 append-only and the emit-point auditable. This module is UI-agnostic: it knows nothing of

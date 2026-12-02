@@ -1,5 +1,5 @@
 # Praxis924 — the exercise_revisions table's structural contract (Stage 3, Commit 2).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Commit 2 is additive only — nothing writes revisions yet. What these tests pin
 # is the shape, because the shape encodes decisions that are expensive to reverse

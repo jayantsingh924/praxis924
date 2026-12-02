@@ -218,7 +218,10 @@ async def upload_avatar(
     ext = _ALLOWED_AVATAR_TYPES.get(file.content_type)
     if not ext:
         raise ValidationError("Avatar must be a PNG, JPEG, or WEBP image.")
-    data = await file.read()
+    # Read at most one byte over the limit. UploadFile.read() without a size
+    # materializes the entire request in memory before the limit check, allowing
+    # authenticated callers to create avoidable memory pressure with parallel uploads.
+    data = await file.read(settings.MAX_AVATAR_BYTES + 1)
     if len(data) > settings.MAX_AVATAR_BYTES:
         raise ValidationError(f"Avatar must be under {settings.MAX_AVATAR_BYTES // (1024 * 1024)}MB.")
 

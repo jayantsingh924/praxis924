@@ -3,7 +3,7 @@
  * while offline. Attempts are safe to replay unchanged later because the
  * client already computed `isCorrect` before the request was sent — the
  * server call is just persistence + achievement re-sync, not live grading.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import { useAuthStore } from "../store/use-auth-store"
 import { progressService } from "./progress-service"

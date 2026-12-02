@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the Intent layer: (body state × intent) → motion.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * This is the layer the state model named as a forward reference and deliberately did
  * not write:

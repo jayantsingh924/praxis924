@@ -1,5 +1,5 @@
 # Praxis924 — GET /roadmap must not generate: an empty roadmap is a real state.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The bug this pins: onboarding reset could never stick.
 
 `POST /users/me/onboarding/reset` sets `roadmap_data = NULL`, but `GET /roadmap` used to

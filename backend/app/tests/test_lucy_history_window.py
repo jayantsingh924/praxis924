@@ -1,5 +1,5 @@
 # Praxis924 — Lucy bounded conversation history.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Before this, Lucy re-sent the ENTIRE transcript every turn with no truncation,
 # against providers this codebase documents as TPM/quota-fragile — a long session

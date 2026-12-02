@@ -1,6 +1,6 @@
 /*
  * Praxis924 — local UI verification screenshots (owner pipeline step 3).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * BINDING PIPELINE (owner, 2026-08-06): implement → rebuild local Docker → VERIFY ON
  * localhost:3000 WITH SCREENSHOTS → fix → owner's local approval → push → CI/CD → verify

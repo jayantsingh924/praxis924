@@ -1,5 +1,5 @@
 # Praxis924 — creating and resolving exercise content snapshots (Stage 3, Commit 3).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # One function does the work, called from two places, and the split matters:
 #

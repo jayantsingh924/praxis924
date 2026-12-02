@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: one exercise attempt, rendered.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Shared by the learner page (latest attempts) and the per-lesson drill-down, so an
  * attempt looks the same wherever an admin meets it. Lives in admin/_components/

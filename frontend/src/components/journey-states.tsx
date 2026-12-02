@@ -1,4 +1,4 @@
-// Praxis924 — the Journey's loading, empty and error states. © 2026 Jayant Singh. All Rights Reserved.
+// Praxis924 — the Journey's loading, empty and error states. © 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 "use client"
 
 /**

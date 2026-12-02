@@ -1,5 +1,5 @@
 # Praxis924 — Topic Practice discovery (Practice Engine V2, slice 1). Read-only.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Skill-first practice discovery under the RATIFIED Recommendation Policy
 (`docs/plans/recommendation-policy-draft.md`) — this module composes shipped primitives
 and adds NO new intelligence:

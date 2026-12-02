@@ -1,4 +1,4 @@
-// Praxis924 — "Your Plan": the next few days (ADR 0030 S4). © 2026 Jayant Singh. All Rights Reserved.
+// Praxis924 — "Your Plan": the next few days (ADR 0030 S4). © 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 "use client"
 
 /**

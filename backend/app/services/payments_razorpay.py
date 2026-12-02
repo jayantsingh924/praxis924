@@ -1,5 +1,5 @@
 # Praxis924 — Razorpay Standard Checkout spike: server-side order + verify logic.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # SCOPE: this is an isolated, test-mode proof-of-concept (see
 # docs/plans/razorpay-standard-checkout-spike.md). It proves the two server-side

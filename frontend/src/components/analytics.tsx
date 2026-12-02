@@ -1,6 +1,6 @@
 /*
  * Praxis924 — privacy-preserving analytics (Plausible).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Plausible specifically, and not GA4, because it sets no cookies and collects no
  * personal data or cross-site identifiers. That's what keeps this site free of a

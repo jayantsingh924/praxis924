@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: detailed grounding/pack metadata (Advanced / Details only).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * The at-a-glance answer ("was this research-grounded, live vs draft?") lives in the header's
  * GroundingBadge (live) and the Workspace draft card (pending) — that's the ONE place each

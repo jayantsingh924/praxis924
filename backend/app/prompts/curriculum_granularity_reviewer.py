@@ -1,5 +1,5 @@
 # Praxis924 — prompt spec for AI self-review of a drafted roadmap's granularity.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Companion to curriculum_gap_reviewer.py: where that prompt looks for MISSING
 # paths, this one looks for paths that are too NARROW and should be merged.

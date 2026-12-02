@@ -1,5 +1,5 @@
 # Praxis924 — structured logging, request correlation, and the Seq CLEF sink.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The tests that matter here are the ones covering the ways a log sink can hurt
 # the app rather than help it: leaking a secret to a server that keeps it for the

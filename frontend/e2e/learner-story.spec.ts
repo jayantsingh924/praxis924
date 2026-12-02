@@ -1,6 +1,6 @@
 /*
  * Praxis924 — THE LEARNER STORY: onboarding and Journey Authority in ONE flow.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Owner's gate before the onboarding freeze: new account → ready dashboard → first lesson
  * → the Authority's act. Each foundation is already verified alone; this asks the question

@@ -1,5 +1,5 @@
 # Praxis924 — learner-language content overlay.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Applies a learner's language preference to already-loaded lesson content.
 
 Presentation-only, by design (see CLAUDE.md "Praxis924 English + Hindi Learning

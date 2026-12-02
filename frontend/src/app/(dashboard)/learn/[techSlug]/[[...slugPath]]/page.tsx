@@ -1,6 +1,6 @@
 /*
  * Praxis924 — learner Browse: canonical hierarchy via the Learner Projection (surface 4).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * ONE slug-path route renders the whole chain (learner-projection.md):
  *   /learn/{tech}                     → specialization tree

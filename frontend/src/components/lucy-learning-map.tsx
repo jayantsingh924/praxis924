@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the Learning Map: the learner model, made visible.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * THE GATE THIS COMPONENT PASSES (owner, 2026-07-30 — binding for every new
  * component): it must answer at least one of —

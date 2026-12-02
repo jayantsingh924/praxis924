@@ -1,5 +1,5 @@
 # Praxis924 — publish -> pool auto-sync regression suite.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Publishing a lesson (either `publish_content`'s first-ever publish, or
 # `publish_lesson_draft`'s draft-to-live) must automatically leave the canonical

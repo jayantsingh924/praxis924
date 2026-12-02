@@ -1,7 +1,7 @@
 /*
  * Praxis924 — shared chrome for public, content-heavy marketing pages
  * (/about, /blog, /blog/[slug]).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * This file used to own its own header, nav model and footer, and had drifted from
  * the landing page's: a flat `border-b` slab instead of the floating pill, four nav

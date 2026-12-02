@@ -1,5 +1,5 @@
 # Praxis924 — the JOURNEY AUTHORITY (contract 2026-08-02 + Amendment 1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """One job, and only one:
 
     For this learner, right now: what is the ONE thing to do next, and where?

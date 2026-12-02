@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy's semantic state model, as executable rules.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * This file is the code projection of docs/product/lucy-semantic-state-model.md.
  * It exists so the Constitution is ENFORCED rather than merely documented: every

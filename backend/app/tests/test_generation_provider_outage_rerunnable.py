@@ -1,5 +1,5 @@
 # Praxis924 — P0 1.3: an LLM/provider outage mid-generation leaves the lesson re-runnable.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # CLAUDE.md's own claim: "Raises LLMUnavailableError (leaves lesson re-runnable) when the
 # provider is down/quota'd." Before this file, ZERO tests anywhere referenced

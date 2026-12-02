@@ -1,9 +1,10 @@
 # Praxis924 — REST endpoints for direct messaging (conversations, history, send).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # History + management over plain REST; live delivery (typing/read/new message)
 # is pushed over the WebSocket endpoint in `ws_messaging.py`.
 
+import asyncio
 import json
 import logging
 import uuid as uuidlib
@@ -19,6 +20,7 @@ from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.database import SessionLocal, get_db
 from app.core.exceptions import AppException, AuthorizationError
+from app.core.security import token_is_revoked
 from app.models.messaging import Conversation
 from app.models.user import User
 from app.repositories.messaging_repository import messaging_repository
@@ -145,9 +147,9 @@ def mark_read(
 # frames. Inbound: {type: join|leave|typing|message|read, conversation_id, ...}.
 # Outbound (pushed by the backplane): {type: message|read|typing|presence, ...}.
 
-def _authenticate_ws(token: str) -> UUID | None:
+def _authenticate_ws(token: str) -> tuple[UUID, int] | None:
     """Verify a JWT passed as a WS query param (browsers can't set WS headers).
-    Returns the user id, or None if invalid/inactive."""
+    Returns the user id and token version, or None if invalid, inactive, or revoked."""
     db = SessionLocal()
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
@@ -157,9 +159,25 @@ def _authenticate_ws(token: str) -> UUID | None:
         if not sub:
             return None
         user = user_repository.get(db, uuidlib.UUID(sub))
-        return user.id if (user and user.is_active) else None
+        if not user or not user.is_active or token_is_revoked(payload, user.token_version):
+            return None
+        return user.id, int(user.token_version or 0)
     except (JWTError, ValueError):
         return None
+    finally:
+        db.close()
+
+
+def _ws_token_is_current(user_id: UUID, token_version: int) -> bool:
+    """Re-check revocation on each frame so an open socket cannot outlive a password change."""
+    db = SessionLocal()
+    try:
+        user = user_repository.get(db, user_id)
+        return bool(
+            user
+            and user.is_active
+            and int(user.token_version or 0) == token_version
+        )
     finally:
         db.close()
 
@@ -208,16 +226,28 @@ def _ws_mark_read(user_id: UUID, conversation_id: str) -> None:
 
 @router.websocket("/ws")
 async def messaging_ws(websocket: WebSocket, token: str = Query(...)):
-    user_id = _authenticate_ws(token)
-    if user_id is None:
+    authenticated = _authenticate_ws(token)
+    if authenticated is None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
+    user_id, token_version = authenticated
     uid = str(user_id)
     await ws_manager.connect(uid, websocket)
     joined: set[str] = set()  # conversation rooms this socket is viewing (for cleanup)
     try:
         while True:
-            raw = await websocket.receive_text()
+            try:
+                # A quiet socket can still receive messages, so checking only
+                # after inbound frames leaves a revoked session subscribed.
+                raw = await asyncio.wait_for(websocket.receive_text(), timeout=15)
+            except asyncio.TimeoutError:
+                if not await run_in_threadpool(_ws_token_is_current, user_id, token_version):
+                    await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+                    break
+                continue
+            if not await run_in_threadpool(_ws_token_is_current, user_id, token_version):
+                await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+                break
             try:
                 data = json.loads(raw)
             except Exception:  # noqa: BLE001

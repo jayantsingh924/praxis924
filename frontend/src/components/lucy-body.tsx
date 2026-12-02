@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy's body register: the persistent presence.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Mounted ONCE at shell level. TR-1: Lucy does not enter and does not exit — the
  * learner moves and she persists. Never mount this per-route.

@@ -1,5 +1,5 @@
 # Praxis924 — data-access layer for learning content.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import json
 from datetime import datetime, timedelta, timezone

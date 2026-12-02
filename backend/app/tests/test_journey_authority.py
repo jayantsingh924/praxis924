@@ -1,5 +1,5 @@
 # Praxis924 — Journey Authority contract pins (2026-08-02 + Amendment 1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """These tests pin the contract, not the implementation.
 
 No database and no fixtures on purpose: the Authority is a pure function over two

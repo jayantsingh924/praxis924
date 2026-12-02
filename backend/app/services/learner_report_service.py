@@ -1,5 +1,5 @@
 # Praxis924 — canonical learner report: the ONE place engagement/risk is computed.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Before this, the admin dashboard showed raw tiles with no grade at all, and the
 # downloadable PDF independently derived its own grade from the same raw data —

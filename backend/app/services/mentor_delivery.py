@@ -1,5 +1,5 @@
 # Praxis924 — Lucy delivery layer: ambient/contextual presence + continuity (ADR 0020).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The Lucy side of ADR 0020 — the *default* mode: **presence, not interruption**, and it is
 **longitudinal, not session-based.** Lucy assembles what the learner sees (dashboard card,
 learning companion, progress insights) from Mentor OS *outputs* — the daily plan, skill

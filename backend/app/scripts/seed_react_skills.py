@@ -1,5 +1,5 @@
 # Praxis924 — React Skill Graph V1: canonical skills + evidence tagging for React P1–P3.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Implements the RATIFIED React taxonomy (owner-approved 2026-07-27 —
 `docs/curriculum/react-skill-taxonomy-draft.md` §7, governed by ADR 0022): **6 canonical
 skills**, framework-independent, evidenced by the three React Foundation paths.

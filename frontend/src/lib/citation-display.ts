@@ -1,6 +1,6 @@
 /*
  * Praxis924 — learner-facing citation display filtering (presentation layer only).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * The research pipeline sometimes ingests a whole documentation PAGE, including its nav/
  * footer boilerplate ("genindex", "Report a bug", "Improve this page", ...) as its own

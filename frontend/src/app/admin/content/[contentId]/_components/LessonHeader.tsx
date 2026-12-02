@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: lesson detail header (sticky actions + inline metadata edit).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Redesigned 2026-08-16 (second pass): ONE contextual primary action, everything else behind
  * "More" — the page kept showing "generated"/"failed" as its own header badge AND again in a

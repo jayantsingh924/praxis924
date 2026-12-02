@@ -1,5 +1,5 @@
 # Praxis924 — achievement API schema.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from datetime import datetime
 from typing import Optional

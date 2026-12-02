@@ -1,5 +1,5 @@
 # Praxis924 — tests for trust-aware retrieval ranking (Group 3).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # DB-free by construction: `composite_rank` is a pure function and `_rerank` operates on
 # a plain list of dicts, so the ranking policy is testable with lightweight stand-ins for

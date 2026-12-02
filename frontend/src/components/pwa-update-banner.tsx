@@ -1,7 +1,7 @@
 /*
  * Praxis924 — "a new version is available" prompt, shown when the service
  * worker has a waiting (installed but not yet active) update.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

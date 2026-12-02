@@ -1,5 +1,5 @@
 # Praxis924 — admin Domain API tests (content-domain-hierarchy, Phase 2 SWITCH).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """HTTP-level coverage of the Domain CRUD endpoints, the D9 branch-XOR-leaf rule,
 domain-scoped framework creation, and the R5 move endpoints. Admin-guarded."""
 import uuid

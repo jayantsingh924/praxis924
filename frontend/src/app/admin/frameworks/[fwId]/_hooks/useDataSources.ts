@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: framework grounding data-source state (load, poll, upload, delete).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

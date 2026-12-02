@@ -1,6 +1,6 @@
 /*
  * Praxis924 — /terms
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * A good-faith plain-language draft matched to how the service actually runs
  * today (free, early-stage, single operator, AI-generated content). It has not

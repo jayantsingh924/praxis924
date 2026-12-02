@@ -1,5 +1,5 @@
 # Praxis924 — unit tests for the semantic exclusion checker (ADR 0013 clause 4).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The cases here are the exact ones the Function Annotations golden sample produced. They pin
 # the taught-vs-named distinction: a raw grep would fail all three; the checker must pass the

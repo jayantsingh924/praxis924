@@ -1,5 +1,5 @@
 # Praxis924 — independent lesson-quality review (compute layer).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Combines Layer 1 (deterministic `lesson_validators`) with Layer 2 (one
 # structured `llm_service.review_lesson` call) into a plain ReviewResult dict —

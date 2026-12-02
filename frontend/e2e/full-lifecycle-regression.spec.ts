@@ -1,6 +1,6 @@
 /*
  * Praxis924 — STEP 14: FULL GOAL LIFECYCLE REGRESSION.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * ONE LEARNER. ONE CONTINUOUS LIFECYCLE. Every prior pass proved one slice in isolation
  * (Goal Path — P0; Journey — Pass 7; Dashboard — Pass 11; content-gap lifecycle — Pass 10;

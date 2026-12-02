@@ -1,5 +1,5 @@
 # Praxis924 — tests for the per-lesson research opt-out (research-grounding-admin-ui, Group 2).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # ONE property dominates this file: **absent is not false.**
 #

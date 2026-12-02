@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS Observe log (LearnerEvent). Append-only.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The Observe Engine backbone (ADR 0020, Constitution §9.2). An **append-only** log of
 learner events that Mentor OS emits and the Lucy delivery layer consumes. Immutable —
 never edited or deleted (north-star #2, "everything is an event"). Keyed off the learner

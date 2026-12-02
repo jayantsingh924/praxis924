@@ -3,7 +3,7 @@
  * The first "KPI → list → learner" workflow: clicking "Active learners" on
  * /admin/analytics lands here; each row links to the existing, comprehensive
  * learner detail page (/admin/users/{id}, learner-report-card-v2).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

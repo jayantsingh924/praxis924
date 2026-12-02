@@ -3,7 +3,7 @@
  * (admin-learning-kpi-drilldowns). The KPI → list workflow for
  * "Completions" — individual completion events across EVERY learner,
  * newest first. Mirrors active-learners/page.tsx's structure exactly.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

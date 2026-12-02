@@ -1,6 +1,6 @@
 /*
  * Praxis924 — self-provisioning e2e catalogue fixtures.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY THIS EXISTS: the specs used to assume a hand-made technology ("ai-engineering")
  * and a hand-made domain tree existed in the dev database. Two things went wrong.

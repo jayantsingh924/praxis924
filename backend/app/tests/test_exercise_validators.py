@@ -1,5 +1,5 @@
 # Praxis924 — unit tests for the deterministic (zero-token) exercise validators.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Every "broken" fixture below is a VERBATIM defect from the FastAPI Path 1 batch
 # review (docs/curriculum/generator-improvements-backlog.md, B5/B6). These are

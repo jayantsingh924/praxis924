@@ -1,5 +1,5 @@
 # Praxis924 — ONBOARDING STATE (contract 2026-08-02, §3). Derived, never stored.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """How far through onboarding a learner is — derived from the facts they gave.
 
     not_started → in_progress → awaiting_roadmap → ready

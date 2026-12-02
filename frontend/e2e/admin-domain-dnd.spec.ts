@@ -1,6 +1,6 @@
 /*
  * Praxis924 — C4 domain drag-and-drop, real-browser verification.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * These specs arrange their own throwaway domains through the API so they never
  * disturb the shared Phase 3 fixtures, and clean up afterwards.

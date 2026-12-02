@@ -1,5 +1,5 @@
 # Praxis924 — Learning State Model regression suite (ADR 0021, LSM v1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Proves the state components and FREEZES the composite contract (additive-only).
 

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: resolve one Learning Path's research state into a single verdict.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 
 import { FrameworkResearch, ResearchPack } from "../../../../../services/admin-service"

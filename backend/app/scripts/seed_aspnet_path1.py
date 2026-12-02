@@ -1,5 +1,5 @@
 # Praxis924 — seed ASP.NET Core Path 1 (the first CROSS-FRAMEWORK validation of the methodology).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Creates a new Technology (.NET) + Domain (ASP.NET Core) and the "Getting Started
 # with ASP.NET Core Web API" learning path (Controllers, NOT minimal APIs). This is

@@ -1,5 +1,5 @@
 # Praxis924 — Journey Authority: the active goal owns the current journey.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """What these pin, and why each one exists as a test rather than a comment.
 
 Measured in a real browser on 2026-08-20, before this slice: a learner whose active goal was

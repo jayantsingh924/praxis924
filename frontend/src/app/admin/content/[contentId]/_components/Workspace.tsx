@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: the AI draft card + separate version history for one lesson.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * AI proposes, authors publish. A published lesson's generation lands here as a DRAFT;
  * learners keep reading the live version until an author publishes it. History is the

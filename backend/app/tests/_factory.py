@@ -1,5 +1,5 @@
 # Praxis924 — shared test factory helpers.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Small builders so tests create catalog rows the way production does. Post the
 content-domain-hierarchy contract, a Framework REQUIRES a domain — these helpers
 get-or-create the technology's 'Core' domain (reuse-safe, so multiple frameworks

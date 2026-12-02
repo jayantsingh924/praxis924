@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Sprint 1 Pass 3 Studio (Refined Expressions Pass).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Locked Direction: Direction B — Unbounded Companion (Right Rail Anchor)
  * Refined Mentor-Presence Vocabulary:

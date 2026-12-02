@@ -1,5 +1,5 @@
 # Praxis924 — unit tests for the sibling-path context handed to the lesson planner.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The sibling list is prompt context, not a validator, so nothing downstream fails when it
 # goes missing — the planner just quietly starts teaching a neighbour's capability again.

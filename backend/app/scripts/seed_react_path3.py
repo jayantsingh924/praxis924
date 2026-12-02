@@ -1,5 +1,5 @@
 # Praxis924 — seed React Fundamentals Path 3 "Effects & Data Fetching" (human-approved blueprint).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The component tree from Paths 1-2 connects to the outside world. Owner refinements baked in
 # (2026-07-25): document.title before the timer; "[] means depends on nothing" (never "runs once");

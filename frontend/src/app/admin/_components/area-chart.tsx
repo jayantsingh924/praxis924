@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: single-series daily area chart.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Replaces the 14-bar mini-charts. Two reasons it is an area chart and not bars:
  * 30 daily points read as a continuous trend (30 bars at card width are 6px slivers),

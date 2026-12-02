@@ -1,5 +1,5 @@
 # Praxis924 — Web Push delivery (VAPID via pywebpush).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import json
 import logging

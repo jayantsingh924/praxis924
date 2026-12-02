@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: learner-language (Hindi) translation review panel.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Generate -> Draft -> admin review/edit -> Publish. AI-generated Hindi is
  * NEVER auto-published (owner ruling, Phase 3 brief) — Generate only ever

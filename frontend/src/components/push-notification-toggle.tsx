@@ -1,7 +1,7 @@
 /*
  * Praxis924 — profile settings toggle to opt in/out of Web Push notifications
  * (new follower, achievement unlocked, streak reminders).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — live message toasts (pop up when a message arrives elsewhere).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Mounted once per layout. Reads toasts raised by <MessagingLiveProvider/> when a
  * message arrives for a conversation you're not currently viewing, and lets you

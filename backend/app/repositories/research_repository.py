@@ -1,5 +1,5 @@
 # Praxis924 — DB access for research packs and research runs.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Repository layer, following the house split: thin routers -> services (logic) ->
 # repositories (DB access). Kept separate from `content_repository` because a research pack

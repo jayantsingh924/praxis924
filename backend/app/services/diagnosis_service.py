@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS Diagnosis Engine (Spec 4). Deterministic, read-only.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Article III, part 1. Turns a weak skill (a "Learning Opportunity") into a *diagnosis*
 of WHY it's weak (D13: diagnosis, not the "weak" label) — the cause names the action
 (Spec 5 maps it). Deterministic, engine-side, no LLM (D12); reads only (INV-27).

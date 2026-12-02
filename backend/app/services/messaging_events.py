@@ -1,5 +1,5 @@
 # Praxis924 — messaging real-time backplane (Redis pub/sub + room presence).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # This is the SYNC side of the WebSocket backplane, safe to call from ordinary
 # (sync) request handlers and services. It PUBLISHES events to a Redis channel

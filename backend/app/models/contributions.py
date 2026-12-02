@@ -1,5 +1,5 @@
 # Praxis924 — lesson contribution (community-submitted lessons awaiting admin review).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import uuid
 import enum

@@ -1,5 +1,5 @@
 # Praxis924 — research source registry: trust tiers, the URL pre-gate, and licence policy.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The POLICY layer of research-augmented generation. Pure constants and pure functions:
 # no network, no database, no LLM. That is what makes it exhaustively unit-testable and

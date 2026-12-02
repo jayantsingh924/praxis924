@@ -1,5 +1,5 @@
 # Praxis924 — admin-learning-kpi-drilldowns: platform-wide recent completions/attempts.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins the two genuinely-missing gaps this change closes: individual completion/attempt EVENTS
 across ALL learners (not grouped by lesson, not scoped to one learner)."""
 import uuid

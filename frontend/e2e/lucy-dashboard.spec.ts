@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy Everywhere Sprint 3 walkthrough: the Mentor Dashboard.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * The owner's Dashboard Test, as an executable spec: looking ONLY at the dashboard,
  * the learner must instantly know what to do today. Two learners prove both halves:

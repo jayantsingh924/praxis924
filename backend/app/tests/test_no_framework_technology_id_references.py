@@ -1,5 +1,5 @@
 # Praxis924 — contract guard: no code may reference Framework.technology_id.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The content-domain-hierarchy contract migration dropped frameworks.technology_id.
 A framework's technology is reached via framework.domain.technology (design D1). This
 test fails the build if any source reintroduces the column, mirroring

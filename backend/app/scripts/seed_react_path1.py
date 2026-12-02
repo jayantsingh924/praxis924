@@ -1,5 +1,5 @@
 # Praxis924 — seed React Fundamentals Path 1 "Components & Rendering" (human-approved blueprint).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The methodology's decisive next test: the first path whose subject is UI THINKING, not a
 # language or a backend. There is no evolving file (playground.js) and no evolving application

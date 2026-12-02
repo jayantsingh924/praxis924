@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Sprint 1 Pass 2 Studio (Presence Pass).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Locked Direction: Direction B — Unbounded Companion (Soft Halo Frame)
  * Iteration 2 Question: "Does Lucy feel calm when she is alive?"

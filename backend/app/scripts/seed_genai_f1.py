@@ -1,5 +1,5 @@
 # Praxis924 — seed GenAI Fundamentals F1 "LLM & Prompt Foundations" (human-approved blueprint).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # First path of the GenAI domain (GDDD v1.1.0). Blueprint FROZEN v1.0 2026-08-05 —
 # docs/curriculum/blueprints/f1-llm-and-prompt-foundations.md is the source of truth; this

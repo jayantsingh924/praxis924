@@ -1,6 +1,6 @@
 /*
  * Praxis924 — shared e2e helpers (admin auth + API access).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import fs from "node:fs"
 import path from "node:path"

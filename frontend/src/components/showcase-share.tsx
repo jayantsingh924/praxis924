@@ -2,7 +2,7 @@
  * Praxis924 — Showcase Instagram share: turns a feature or architecture chapter
  * into downloadable 1080×1080 carousel slides. Mirrors the lesson carousel
  * (components/instagram-share.tsx) so posts share one visual identity.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

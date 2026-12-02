@@ -1,5 +1,5 @@
 # Praxis924 — analytics event emission at the five canonical write points.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """canonical-analytics-events: proves each of the five emission points (login, session end,
 lesson completion, exercise attempt, challenge submission) records exactly one analytics_events
 row of the right type, AND that the underlying action still succeeds even if emission fails."""

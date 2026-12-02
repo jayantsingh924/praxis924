@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy Everywhere Sprint 1 walkthrough (entry journey).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Register → Lucy welcome (skippable) → scripted conversation (all six steps, with
  * acknowledgments) → PATCH CONTRACT FREEZE (payload keys must equal today's wizard's) →

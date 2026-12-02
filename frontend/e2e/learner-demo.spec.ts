@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the LEARNER DEMO: a recorded walkthrough of the current journey.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY THIS EXISTS (owner, 2026-07-31): every phase should end with a short
  * "before → after" learner demo — living proof for debugging, for onboarding

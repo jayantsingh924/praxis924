@@ -1,5 +1,5 @@
 # Praxis924 — P0 5.1/5.2/5.3: `generate-batch` isolation and partial-failure contract.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # `generate_content_batch` (admin.py) claims three things in its own docstring that had no
 # behavioral test before this file (only a structural source-text check in

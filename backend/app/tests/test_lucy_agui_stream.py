@@ -1,6 +1,6 @@
 # Praxis924 — Lucy's AG-UI event stream, structured citations, and current-lesson
 # inference.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Before this, the stream carried ONE untyped field (`data: {"t": "token"}`) plus
 # an ad-hoc trailing metadata object — no event taxonomy, no lifecycle, no

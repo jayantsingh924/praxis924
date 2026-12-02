@@ -1,5 +1,5 @@
 # Praxis924 — Mentor Dashboard composer (Lucy Everywhere S3). Read-only; zero LLM calls.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """`GET /mentor/home`'s single composer: weekly narrative facts, D-4 technology readiness,
 and the deterministic weekly digest. Everything here is derived from what Mentor OS already
 stores (attempt records, StateViews, the skill graph) — the prime directive in code: Lucy

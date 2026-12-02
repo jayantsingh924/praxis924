@@ -1,5 +1,5 @@
 # Praxis924 — seed FastAPI Path 8 "Advanced FastAPI: Production Patterns" (human-approved blueprint).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The tested Task API becomes production-grade — config, middleware, errors, logging, background
 # work, uploads, lifespan — with the Path 7 suite staying GREEN after every lesson. Owner

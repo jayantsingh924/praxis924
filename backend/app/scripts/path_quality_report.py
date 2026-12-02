@@ -1,5 +1,5 @@
 # Praxis924 — per-path content quality metrics.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # One table per learning path, so "is the engine getting better?" becomes a
 # measured question instead of a remembered impression. Run it after generating

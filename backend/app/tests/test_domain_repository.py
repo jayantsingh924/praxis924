@@ -1,5 +1,5 @@
 # Praxis924 — Domain repository tests (content-domain-hierarchy, Phase 2 SWITCH).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Covers the Domain tier of ContentRepository: the D9 branch-XOR-leaf invariant,
 tree-correct soft-delete/restore, and the R5 move-subtree guarantee that learner
 data survives a re-parent (a pointer UPDATE, never a copy-then-delete)."""

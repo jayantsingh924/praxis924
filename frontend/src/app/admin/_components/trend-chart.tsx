@@ -2,7 +2,7 @@
  * Praxis924 — admin: real Recharts trend chart (admin-analytics-recharts, P1.1).
  * Replaces the hand-rolled SVG `area-chart.tsx` — real axes, dates, an
  * exact-value hover tooltip, responsive sizing, a real empty state.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Carries forward `area-chart.tsx`'s MEASURED house rule rather than
  * re-deciding chart styling from scratch: running this product's palette

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: Canonical Content Synchronization (CCSS, ADR 0016).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * PURE RENDERER. It renders exactly what the /admin/sync/* endpoints return — state, selectable,
  * recommended_action — and never computes sync state itself (Developer Contract §2). The only

@@ -1,5 +1,5 @@
 # Praxis924 — Learner State Consumer Audit pins (owner rulings, 2026-08-04).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """After a deliberate track switch, every guidance surface must reflect the active track;
 history is labeled, never erased. These pin the four ruled treatments:
 

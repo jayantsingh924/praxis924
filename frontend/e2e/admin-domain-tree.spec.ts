@@ -1,6 +1,6 @@
 /*
  * Praxis924 — C3 admin domain tree, real-browser verification.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Covers what `next build` cannot: that the tree actually renders, that expansion
  * survives a reload via localStorage, and that the D9 branch-XOR-leaf rule is visible

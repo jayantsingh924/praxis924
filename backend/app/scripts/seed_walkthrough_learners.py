@@ -1,5 +1,5 @@
 # Praxis924 — seed deterministic learner scenarios for the LX end-to-end walkthrough.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # DEV/QA ONLY — creates five `walk-*@praxis924.test` learners in precise progression states so a
 # Playwright walkthrough can exercise every learner surface (new, in-progress, cross-domain,

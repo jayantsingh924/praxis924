@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Slice 3: FRESHNESS. Does every surface show the act that is true NOW?
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Slice 2 proved the Authority answers correctly. This asks a different question: after
  * the learner DOES something, does every other screen catch up — and if not, WHERE does

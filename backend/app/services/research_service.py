@@ -1,5 +1,5 @@
 # Praxis924 — research orchestration: discover -> gate -> normalize -> chunk.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The logic layer between the providers (research_providers.py) and the durable workflow
 # (research_workflow.py). It consumes only the three provider INTERFACES and the policy

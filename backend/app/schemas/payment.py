@@ -1,5 +1,5 @@
 # Praxis924 — Razorpay Standard Checkout spike: request/response schemas.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from typing import Optional
 from pydantic import BaseModel, Field

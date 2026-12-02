@@ -1,5 +1,5 @@
 # Praxis924 — Technology/Framework/Library taxonomy classification.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Advisory-only classification behind the create-Technology form: given a name,
 # decide whether it is really a top-level Technology or should nest under an

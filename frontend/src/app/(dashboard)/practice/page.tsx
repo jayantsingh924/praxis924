@@ -3,7 +3,7 @@
  * Read-only surface under the ratified Recommendation Policy: copy comes ONLY from
  * lib/practice-framing (TP-4); a zero-evidence learner sees the full catalogue in
  * exploratory framing, never a blank screen (TP-9/E3).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

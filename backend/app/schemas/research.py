@@ -1,5 +1,5 @@
 # Praxis924 — research pack / research run IO schemas.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # A separate module rather than more classes in `schemas/content.py`. Two reasons: research
 # is its own capability with its own lifecycle, and `content.py` is large and currently

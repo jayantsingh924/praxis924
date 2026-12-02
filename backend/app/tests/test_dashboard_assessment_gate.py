@@ -1,5 +1,5 @@
 # Praxis924 — the dashboard must ask before it recommends.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """With an active goal whose skills have no evidence, a lesson recommendation is a guess
 dressed as a plan — Praxis has not yet earned the right to say what this learner should study.
 

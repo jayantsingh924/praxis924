@@ -1,5 +1,5 @@
 # Praxis924 — targeted continuity/domain corrections to FastAPI Path 5 (content authoring).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Structural review PASSED (every invariant honored) and the Validation Engine
 # caught the syntax gate automatically. These are the domain-review polish items —

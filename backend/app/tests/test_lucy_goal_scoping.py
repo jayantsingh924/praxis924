@@ -1,5 +1,5 @@
 # Praxis924 — STEP 13: Lucy/Mentor must follow the SAME active Goal Path, never a second
-# recommendation source. Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# recommendation source. Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """INSPECTED FIRST (owner instruction, 2026-09-04), before any implementation:
 
 Traced every place Lucy assembles learner context / recommendations:

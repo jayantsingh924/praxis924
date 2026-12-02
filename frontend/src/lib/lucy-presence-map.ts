@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the Lucy Presence Map, as code (docs/product/lucy-presence-map.md §0–§2a).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * THE RULE THIS FILE ENFORCES:
  *

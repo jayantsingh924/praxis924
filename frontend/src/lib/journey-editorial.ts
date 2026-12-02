@@ -1,4 +1,4 @@
-// Praxis924 — the Journey's editorial model (ADR 0031 Am.2). © 2026 Jayant Singh. All Rights Reserved.
+// Praxis924 — the Journey's editorial model (ADR 0031 Am.2). © 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 
 /**
  * "Every learner-facing surface owns its editorial model" (owner, 2026-08-08).

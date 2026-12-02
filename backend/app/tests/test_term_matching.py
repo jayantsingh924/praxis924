@@ -1,5 +1,5 @@
 # Praxis924 — the shared term matcher (the substring bug, twice burned).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Two subsystems made the same mistake, so the rules live in one place and are pinned here.
 
 Real incidents:
