@@ -226,7 +226,7 @@ def _ws_mark_read(user_id: UUID, conversation_id: str) -> None:
 
 @router.websocket("/ws")
 async def messaging_ws(websocket: WebSocket, token: str = Query(...)):
-    authenticated = _authenticate_ws(token)
+    authenticated = await run_in_threadpool(_authenticate_ws, token)
     if authenticated is None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return

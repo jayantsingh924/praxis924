@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 480" role="img" aria-labelledby="title desc">
+  <title id="title">The Praxis924 learning loop</title>
+  <desc id="desc">Admins structure a curriculum, quality-gated AI workflows prepare lessons, learners practice, and Mentor OS turns evidence into the next learning step.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1512"/>
+      <stop offset="1" stop-color="#111b18"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2dd4a7"/>
+      <stop offset="1" stop-color="#87f3ce"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#b5d7c9" stroke-opacity=".045" stroke-width="1"/>
+    </pattern>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#55d9b2"/>
+    </marker>
+  </defs>
+  <rect width="1600" height="480" rx="24" fill="url(#bg)"/>
+  <rect width="1600" height="480" rx="24" fill="url(#grid)"/>
+  <text x="72" y="72" fill="#85f1cc" font-family="Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="3">A LEARNING LOOP BUILT ON EVIDENCE</text>
+  <text x="72" y="119" fill="#f3f7f5" font-family="Arial, sans-serif" font-size="30" font-weight="700">From a clear curriculum to a useful next step.</text>
+
+  <g font-family="Arial, sans-serif">
+    <g transform="translate(72 172)">
+      <rect width="326" height="198" rx="16" fill="#14231e" stroke="#416458"/>
+      <circle cx="34" cy="35" r="17" fill="#1c4236"/><text x="34" y="41" text-anchor="middle" fill="#8af2ce" font-size="16" font-weight="700">01</text>
+      <text x="26" y="87" fill="#eff7f3" font-size="21" font-weight="700">Structure the path</text>
+      <text x="26" y="120" fill="#b9ccc4" font-size="15">Technology → domain → framework</text>
+      <text x="26" y="145" fill="#b9ccc4" font-size="15">→ lessons and learning goals</text>
+      <text x="26" y="177" fill="#64dcb8" font-size="13" font-weight="700" letter-spacing="1">ADMIN CURRICULUM</text>
+    </g>
+    <g transform="translate(472 172)">
+      <rect width="326" height="198" rx="16" fill="#14231e" stroke="#416458"/>
+      <circle cx="34" cy="35" r="17" fill="#1c4236"/><text x="34" y="41" text-anchor="middle" fill="#8af2ce" font-size="16" font-weight="700">02</text>
+      <text x="26" y="87" fill="#eff7f3" font-size="21" font-weight="700">Prepare with guardrails</text>
+      <text x="26" y="120" fill="#b9ccc4" font-size="15">Durable generation · optional RAG</text>
+      <text x="26" y="145" fill="#b9ccc4" font-size="15">Deterministic checks · human review</text>
+      <text x="26" y="177" fill="#64dcb8" font-size="13" font-weight="700" letter-spacing="1">DBOS + QUALITY GATES</text>
+    </g>
+    <g transform="translate(872 172)">
+      <rect width="326" height="198" rx="16" fill="#14231e" stroke="#416458"/>
+      <circle cx="34" cy="35" r="17" fill="#1c4236"/><text x="34" y="41" text-anchor="middle" fill="#8af2ce" font-size="16" font-weight="700">03</text>
+      <text x="26" y="87" fill="#eff7f3" font-size="21" font-weight="700">Learn by doing</text>
+      <text x="26" y="120" fill="#b9ccc4" font-size="15">Read lessons · answer quizzes</text>
+      <text x="26" y="145" fill="#b9ccc4" font-size="15">Try coding challenges · ask Lucy</text>
+      <text x="26" y="177" fill="#64dcb8" font-size="13" font-weight="700" letter-spacing="1">LEARNER PRACTICE</text>
+    </g>
+    <g transform="translate(1272 172)">
+      <rect width="256" height="198" rx="16" fill="#14231e" stroke="#55d9b2" stroke-width="1.5"/>
+      <circle cx="34" cy="35" r="17" fill="#1c4236"/><text x="34" y="41" text-anchor="middle" fill="#8af2ce" font-size="16" font-weight="700">04</text>
+      <text x="24" y="87" fill="#eff7f3" font-size="20" font-weight="700">Use the evidence</text>
+      <text x="24" y="120" fill="#b9ccc4" font-size="15">Mastery · observations</text>
+      <text x="24" y="145" fill="#b9ccc4" font-size="15">Roadmap · next mission</text>
+      <text x="24" y="177" fill="#64dcb8" font-size="13" font-weight="700" letter-spacing="1">MENTOR OS</text>
+    </g>
+  </g>
+
+  <path d="M402 270H456" fill="none" stroke="url(#accent)" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M802 270H856" fill="none" stroke="url(#accent)" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M1202 270H1256" fill="none" stroke="url(#accent)" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M1400 384V416H235V384" fill="none" stroke="#55d9b2" stroke-opacity=".72" stroke-width="2" stroke-dasharray="6 7" marker-end="url(#arrow)"/>
+  <rect x="635" y="397" width="300" height="34" rx="17" fill="#10221c" stroke="#315448"/>
+  <text x="785" y="419" text-anchor="middle" fill="#bfe9d9" font-family="Arial, sans-serif" font-size="13" letter-spacing="1">EVIDENCE SHAPES THE NEXT CYCLE</text>
+  <text x="72" y="458" fill="#77938a" font-family="Arial, sans-serif" font-size="12">Self-hosted · Open-source application code · Community contributions welcome</text>
+</svg>

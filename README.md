@@ -1,17 +1,31 @@
 # Praxis924
 
-**An AI-powered skill-practice and learning platform for software engineers.** Admins define a
-structured curriculum; the platform **AI-generates** each lesson through a durable, quality-gated
-pipeline — optionally grounded in an uploaded dataset via RAG — and learners practice it with
-quizzes, AI-graded coding challenges, an AI mentor (**Lucy**), and evidence-based progress tracking
-(**Mentor OS**). The curriculum is a portable **content pool** that can be exported and imported as a
-git-friendly folder of Markdown + quiz YAML.
+<div align="center">
+  <img src="docs/assets/praxis924-learning-loop.svg" alt="Praxis924 turns structured curriculum into quality-checked lessons, learner practice, evidence, and a personalized next step." width="100%" />
+
+  <p><strong>Open-source learning platform for software engineers.</strong><br />Build a curriculum, practice real skills, and let learning evidence guide what comes next.</p>
+
+  <p>
+    <a href="https://github.com/jayantsingh924/praxis924/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/jayantsingh924/praxis924/ci.yml?branch=main&label=CI" alt="CI status" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/application%20code-MIT-2dd4a7" alt="Application code license: MIT" /></a>
+    <a href=".github/CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-6478ff" alt="Contributions welcome" /></a>
+  </p>
+
+  <p>
+    <a href="#quickstart">Quickstart</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#architecture">Architecture</a> ·
+    <a href="docs/README.md">Documentation</a> ·
+    <a href=".github/CONTRIBUTING.md">Contribute</a>
+  </p>
+</div>
 
 Created and maintained by **Jayant Singh**; see [AUTHORS](AUTHORS).
 
-> Praxis924 application code and project documentation are licensed under the
-> [MIT License](LICENSE). Contributions are welcome; see
-> [Contributing](.github/CONTRIBUTING.md).
+> Application code, this README, and original project documentation visuals are licensed under the
+> [MIT License](LICENSE). Curriculum and existing screenshots/media remain outside that grant while
+> their source and reuse rights are reviewed; see [`content_pool/LICENSE`](content_pool/LICENSE).
+> Contributions are welcome—start with [Contributing](.github/CONTRIBUTING.md).
 
 ---
 
@@ -141,7 +155,7 @@ bridge network and are exposed through a reverse proxy (TLS, rate limits, and se
 The AI surface is not a single wrapper around one LLM — it is a layered system with four
 subsystems, each with its own model:
 
-### 1. LLM gateway (`services/llm_service.py`)
+### 1. LLM gateway ([`backend/app/services/llm_service.py`](backend/app/services/llm_service.py))
 - One singleton routes every LLM call through **`_chat()`**, which fails over across providers in
   priority order: **OpenAI → OpenRouter → Groq → NVIDIA → Gemini → Hugging Face** (first provider
   with a configured key wins).
@@ -156,14 +170,14 @@ subsystems, each with its own model:
 - LangChain/LangGraph code reaches the LLM only through `LLMServiceRunnable` (an adapter over
   `_chat()`); native provider classes are banned and CI enforces it.
 
-### 2. RAG grounding (`services/datasource_service.py`)
+### 2. RAG grounding ([`backend/app/services/datasource_service.py`](backend/app/services/datasource_service.py))
 - Admin uploads a dataset per framework → chunked (alpaca-aware) → embedded via HF → stored in
   **pgvector**.
 - Retrieval = vector cosine search, with `ILIKE` keyword then first-N fallback.
 - The grounded source is capped (`MAX_SOURCE_CHARS`) because it is re-sent in every prompt and
   blows token-per-minute budgets.
 
-### 3. Content generation (`services/generation_workflow.py`, DBOS)
+### 3. Content generation ([`backend/app/services/generation_workflow.py`](backend/app/services/generation_workflow.py), DBOS)
 - **DBOS durable workflow** per lesson: build grounded source → generate four sections
   (`main_explanation`, `practical_explanation`, `key_principles`, `summary`), each with an **AI
   review/improve loop** (score < 7 → improve, max 2 rounds) → generate exercises (10 MCQs, slot-key
@@ -208,7 +222,7 @@ subsystems, each with its own model:
 | **Payments** | Razorpay Subscriptions (shipped behind a flag, off by default) |
 | **Frontend** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Zustand, Axios, TanStack Query, Monaco editor, react-markdown, mermaid, dnd-kit |
 | **PWA** | Web app manifest + service worker + push (VAPID) |
-| **Testing** | pytest (backend, 50+ modules incl. live-stack integration), Playwright (frontend e2e) |
+| **Testing** | pytest (backend unit, contract, and live-stack integration), Playwright (frontend e2e) |
 | **Infra** | Docker Compose (db / redis / backend / frontend), reverse proxy, GitHub Actions CI/CD, GHCR image registry |
 
 ---
@@ -339,8 +353,8 @@ See [docs/features/content-pool.md](docs/features/content-pool.md).
 
 ## Testing
 
-- **Backend** — `cd backend && uv run pytest -q` (90+ test modules: unit, contract tests for the
-  exercise identity + LLM-runnable AST bans, live-stack integration behind the `integration` marker).
+- **Backend** — `cd backend && uv run pytest -q` (unit and contract tests, including exercise
+  identity and LLM-runnable AST checks; live-stack integration is behind the `integration` marker).
 - **Frontend** — `cd frontend && npm run test:e2e` (Playwright, desktop + mobile 375px specs for the
   learner journey, admin console, and production acceptance). `next build` type-checks.
 - **CI** (`ci.yml`) — backend pytest + migration-drift check; frontend lint + build (with
@@ -406,8 +420,9 @@ commitment is promised for the community repository.
 
 Praxis924 application code and project documentation are licensed under the
 [MIT License](LICENSE). The curriculum in [`content_pool/`](content_pool/README.md)
-and the repository's screenshots, images, and other media have not completed
-their source and rights review and are excluded from that grant.
+and existing screenshots, illustrations, and other media have not completed their source and rights
+review and are excluded from that grant. Original documentation visuals created for this project,
+including the learning-loop diagram above, are covered as project documentation.
 
 ## Commercial services
 
