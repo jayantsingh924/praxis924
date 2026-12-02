@@ -1,5 +1,5 @@
 # Praxis924 — Lucy presence API (ADR 0020). Read-only, learner-scoped.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The first frontend-facing Lucy surface: one endpoint the single Lucy component pulls for
 its evolving state (`lead` + content). Read-only (L1/L8 — Lucy reads Mentor OS, never writes).
 The learner is bound from the auth token, never a parameter (L2 / Spec 9 INV-63). Ambient —

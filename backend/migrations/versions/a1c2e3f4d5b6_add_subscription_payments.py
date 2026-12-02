@@ -1,5 +1,5 @@
 # Praxis924 — add subscription_payments (revenue/transaction history).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # NOTE: this table is ALSO created by Base.metadata.create_all at startup (the model
 # is imported in main.py). CD starts the backend before running migrations, so

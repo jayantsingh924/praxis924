@@ -1,5 +1,5 @@
 # Praxis924 — content ingestion (JSON source -> YAML stored in the database).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import json
 import logging

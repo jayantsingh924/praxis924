@@ -1,5 +1,5 @@
 # Praxis924 — the Completion State Machine (contract 2026-07-31, RATIFIED). Derived, never stored.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The canonical per-lesson learner state — the owner's ladder:
 
     unread → reading → quiz_done → reviewed → practiced → mastered

@@ -1,5 +1,5 @@
 # Praxis924 — the attempts read path (Step 2, contract D5).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The platform never had a way to read back what a learner answered — quizzes
 visibly reset on every revisit (journey audit C1). These pin the endpoint's two
 correctness rules: orphaned attempts (ADR 0010) never break the read, and an

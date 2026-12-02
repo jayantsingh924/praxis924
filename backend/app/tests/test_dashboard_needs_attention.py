@@ -1,5 +1,5 @@
 # Praxis924 — GET /api/v1/admin/dashboard/summary: `needs_attention` vs failed RUN counts.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """A failed RUN is not a failed LESSON, and the dashboard must not conflate them.
 
 `generation_queue.failed` is a lifetime count of `generation_runs` rows; it grows every

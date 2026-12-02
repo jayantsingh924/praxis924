@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS mastery repository tests (ADR 0019, the single writer).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Guards ADR 0019's load-bearing invariants on learner_skill_state:
   * INV-A single writer — only mastery_repository assigns .p_known (regex scan over app/).
   * INV-B rebuildable — the incrementally-written row equals an in-order replay of the stream.

@@ -1,6 +1,6 @@
 # Praxis924 — P1 8.6: `import_content_pool`'s unsafe "published" default is never relied on
 # by any API-reachable caller.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # 8.3 (diverged state) is already thoroughly covered by test_content_sync.py's
 # test_diverged / test_diverged_is_not_bulk_selectable — nothing new needed there.

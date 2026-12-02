@@ -1,6 +1,6 @@
 /*
  * Praxis924 — email verification landing page (opened from the emailed link).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

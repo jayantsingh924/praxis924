@@ -1,5 +1,5 @@
 # Praxis924 — DB access for learner-to-learner follows.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from typing import List, Optional, Tuple
 from uuid import UUID

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — who builds it.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * One source of truth, read by the landing page's Builders section, the /about
  * page and the Organization JSON-LD. Those three must agree: structured data

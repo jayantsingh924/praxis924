@@ -1,5 +1,5 @@
 # Praxis924 — the research decision must have exactly ONE reader.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Why an AST check and not a code review convention: `RESEARCH_ENABLED` was read independently
 # at FIVE call sites, and the one that mattered most was in `datasource_service` — retrieval,

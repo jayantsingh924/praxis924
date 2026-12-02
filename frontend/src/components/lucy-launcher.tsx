@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy's Mentor Presence Entry Point (screen rules §5, owner-ratified 2026-08-02).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Mounted once in the dashboard layout so Lucy is reachable from every page. This is NOT a
  * chat launcher any more: it is her, resident in the corner, and chat is how you reach her.

@@ -1,5 +1,5 @@
 # Praxis924 — P1: standard (non-research) generation edge cases (1.2, 1.4, 1.5).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Same technique as test_generation_provider_outage_rerunnable.py: the real
 # `generate_lesson_workflow` body, called via `.__wrapped__` to bypass DBOS's own launched-runtime

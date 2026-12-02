@@ -1,5 +1,5 @@
 # Praxis924 — Razorpay Standard Checkout spike: create-order + verify-payment API.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Both routes are login-gated (get_current_user) so orders are attributed to a real
 # account and abuse is bounded by auth, and both are INERT unless the spike is

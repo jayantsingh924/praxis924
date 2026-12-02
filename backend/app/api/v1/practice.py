@@ -1,5 +1,5 @@
 # Praxis924 — Topic Practice API (Practice Engine V2, slice 1). Read-only, learner-scoped.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Skill-first practice discovery (OpenSpec add-topic-practice). Thin router over
 `practice_service`; the learner is bound from the auth token, never a parameter. Both
 responses carry the TP-8 snapshot (policy_version + generated_at). Response shapes are a

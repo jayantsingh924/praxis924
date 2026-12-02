@@ -1,5 +1,5 @@
 # Praxis924 — enforce slot-key uniqueness (Stage 2, Commit 3b).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """unique (lesson_id, slot_key) on exercises
 
 Runs only after the backfill revision verified zero NULLs and zero duplicates.

@@ -1,5 +1,5 @@
 # Praxis924 — export a technology's frozen curriculum to the canonical content_pool.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # This is the FAITHFUL, lossless pool (ADR 0015) — distinct from pool_service's lossy,
 # human-readable DevPedia Markdown export. It captures everything a rebuild needs and that

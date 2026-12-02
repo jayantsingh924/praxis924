@@ -1,5 +1,5 @@
 # Praxis924 — Learning Calendar endpoint tests (LJX Phase D, slice D1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins the calendar contract (owner rulings 2026-08-06): three canonical markers
 only; UTC-day bucketing tolerant of naive DB datetimes; reviews scoped in-track
 (2.0.2) while completions stay unfiltered evidence; empty days ABSENT (absence is

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — small "trial: N days left" pill in the header.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Renders NOTHING unless enforcement is on AND the learner is trialing — so while
  * SUBSCRIPTION_ENFORCED is off (the default) it is invisible. One status fetch per

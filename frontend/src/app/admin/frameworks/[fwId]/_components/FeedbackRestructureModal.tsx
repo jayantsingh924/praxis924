@@ -2,7 +2,7 @@
  * Praxis924 — admin: restructure the syllabus from pasted reviewer feedback.
  * Paste a critique (e.g. from another AI tool) → AI proposes a full revised
  * lesson plan (keep / rename / add / remove) → admin reviews → apply.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

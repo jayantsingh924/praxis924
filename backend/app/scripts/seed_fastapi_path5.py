@@ -1,5 +1,5 @@
 # Praxis924 — seed FastAPI Path 5 lesson drafts (human-approved, invariant-first blueprint).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # "Securing the Task API with JWT Authentication" — auth-only (per-user ownership is
 # Path 6). First path authored AND validated end-to-end by the Curriculum Validation

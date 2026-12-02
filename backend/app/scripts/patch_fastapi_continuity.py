@@ -1,5 +1,5 @@
 # Praxis924 — cross-path continuity patches for FastAPI Paths 1 & 2 (content authoring).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # From the Internal-QA continuity review of Paths 1-3 (learner journey, not generator).
 # Three human-approved edits, update-only:

@@ -1,5 +1,5 @@
 # Praxis924 — seed FastAPI Path 6 lesson drafts (human-approved, invariant-first blueprint).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # "Relationships & Ownership" — per-user task ownership: the user_id FK deferred from Path 5.
 # Extends the secured Task API from Path 5 so every task belongs to a user and the API only

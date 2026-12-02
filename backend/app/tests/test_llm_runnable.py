@@ -1,6 +1,6 @@
 # Praxis924 — the LLMService Runnable adapter and the guard that keeps it the
 # only LangChain -> LLM path.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The failover test here is the point of the whole file. core/lc_setup.py (deleted
 # in phase 0) bound ONE provider at build time and silently lost LLMService's

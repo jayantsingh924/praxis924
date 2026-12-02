@@ -1,5 +1,5 @@
 # Praxis924 — canonical analytics event emitter (the single appender of analytics_events).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """`canonical-analytics-events` (OpenSpec change). `emit` is the ONLY path that appends to
 `analytics_events` (a regex-scan guard test enforces this, mirroring
 `test_mentor_events.py::test_only_mentor_events_appends_the_log`) — keeping the log append-only

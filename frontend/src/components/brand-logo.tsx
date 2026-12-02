@@ -2,7 +2,7 @@
  * Praxis924 — shared brand mark (icon + wordmark), used identically on every
  * public-facing page so the logo never drifts between the marketing site and
  * the auth flow.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import Link from "next/link"
 import { Brain } from "lucide-react"

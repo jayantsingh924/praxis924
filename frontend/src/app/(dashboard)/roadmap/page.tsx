@@ -1,4 +1,4 @@
-// Praxis924 — /roadmap keeps working; the Journey lives at /journey. © 2026 Jayant Singh. All Rights Reserved.
+// Praxis924 — /roadmap keeps working; the Journey lives at /journey. © 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 import { redirect } from "next/navigation"
 
 /**

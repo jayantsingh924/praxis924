@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: informational lesson-progress sidebar (replaces the plain TOC).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Purely informational — it reflects the state of the lesson's authoring surfaces
  * and NEVER gates Publish (quality review is advisory-only). "Ready to publish" is a

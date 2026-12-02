@@ -1,5 +1,5 @@
 # Praxis924 — unit tests for the LLM safety controls (paid-provider lock, kill switch).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The paid-provider lock is a blast-radius guard: in production, an accidental OpenAI/
 # OpenRouter key must NEVER be used unless explicitly allowed. These pin exactly that.

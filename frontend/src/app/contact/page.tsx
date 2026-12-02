@@ -1,6 +1,6 @@
 /*
  * Praxis924 — /contact (server shell; the form itself is the client half).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import type { Metadata } from "next"
 import Link from "next/link"

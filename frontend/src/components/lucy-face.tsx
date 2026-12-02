@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy's face: the ONE way she is identified at icon size.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Owner ruling (2026-08-01): Lucy's FACE is her canonical identity across the product.
  * Wherever she is the subject — an Ask Lucy action, Mentor Notes, a line she speaks, her

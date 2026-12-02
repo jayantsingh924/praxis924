@@ -1,5 +1,5 @@
 # Praxis924 — deterministic (zero-token) exercise validators.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Backlog B6. `is_valid_exercise_item` (content_generation) answers only "can this
 # be answered at all?" — a non-blank answer that matches an option. That gate

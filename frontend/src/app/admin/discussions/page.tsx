@@ -9,7 +9,7 @@
  *
  * "All recent" is the INBOX — what learners are actually saying. Not a replacement for the
  * queue; the missing half of it (dogfood D20).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

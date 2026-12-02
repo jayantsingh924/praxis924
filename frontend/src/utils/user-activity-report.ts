@@ -11,7 +11,7 @@
  * exactly how this PDF ended up saying "No activity in 20 days" right next to
  * "Logged in 7/25/2026" for the same learner. Every number below is read
  * straight off the report the admin dashboard also renders from.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import { jsPDF } from "jspdf"
 import { LearnerReport } from "../services/admin-users-service"

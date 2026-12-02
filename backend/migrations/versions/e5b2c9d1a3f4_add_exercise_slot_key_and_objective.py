@@ -1,5 +1,5 @@
 # Praxis924 — additive columns for stable exercise identity (Stage 2, Commit 2).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """add exercises.slot_key and exercises.objective (additive only)
 
 Stage 2 of preserve-exercise-attempts-on-regeneration. Deliberately contains

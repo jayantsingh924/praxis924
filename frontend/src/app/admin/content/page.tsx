@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: all lessons, flat and filterable.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * This route did not exist, and the admin dashboard's Generation Queue linked
  * straight at it ("View all →") — so that link 404'd.

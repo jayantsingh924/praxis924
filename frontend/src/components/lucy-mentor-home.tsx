@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy's Mentor Dashboard section (Lucy Everywhere S3, ADR 0023).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Renders `GET /mentor/home`: the weekly narrative (measured facts, never deltas),
  * the D-4 technology-readiness card ("based on N measured skills" — Article V: absent

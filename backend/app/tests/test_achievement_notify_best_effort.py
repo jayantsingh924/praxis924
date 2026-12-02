@@ -1,5 +1,5 @@
 # Praxis924 — notifications are best-effort; the learner's action always wins.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pre-Sprint-2 gate follow-up (2026-08-04, prod-only 500): the attempt that crosses the
 ladder into quiz_done unlocks the account's FIRST achievement, whose email is the
 account's first SMTP send — and send_email with SMTP configured raises on a refused

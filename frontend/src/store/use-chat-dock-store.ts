@@ -1,6 +1,6 @@
 /*
  * Praxis924 — global messaging UI state (the social hub).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * <MessagingLiveProvider/> (mounted once per layout) owns the single app-wide
  * messaging socket and writes here: it publishes the send-helpers so the inline

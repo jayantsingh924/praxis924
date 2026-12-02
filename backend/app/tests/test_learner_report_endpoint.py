@@ -1,5 +1,5 @@
 # Praxis924 — GET /admin/users/{user_id}/report (learner-report-card-v2).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Integration coverage for the canonical learner report endpoint. The specific
 scenario in `test_report_login_only_learner_matches_reported_bug` is the exact
 repro from the bug report this change exists to fix: a learner with one login

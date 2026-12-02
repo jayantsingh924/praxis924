@@ -1,5 +1,5 @@
 # Praxis924 — Content coverage + the supply/demand bridge.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Admin builds the content universe once; Praxis assembles it per learner.
 
 The rule these pin: a goal's outcome picture must show EVERY required skill, and the ones

@@ -1,5 +1,5 @@
 # Praxis924 — CI content gate: no defective or structurally-broken content can merge.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Builds a FRESH database from the canonical content_pool (the artifact a PR ships), then runs
 # every deterministic gate against it:

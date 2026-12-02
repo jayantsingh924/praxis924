@@ -1,5 +1,5 @@
 # Praxis924 — contract phase of the Technology->Domain->Framework re-parent.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """contract: drop frameworks.technology_id, make domain_id NOT NULL
 
 Contract half of the expand/contract re-parent (design §3.1/§3.2). Runs only AFTER

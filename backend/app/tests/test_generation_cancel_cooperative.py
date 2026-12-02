@@ -1,6 +1,6 @@
 # Praxis924 — tests for D3 (harden-generation-review-publish-ux): cooperative,
 # between-step cancellation of generation — deliberately NOT via DBOS.cancel_workflow().
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Investigated against the real vendored dbos==2.23.0 source: DBOS.cancel_workflow() only
 # preempts ASYNC preemptible=True steps, and every step in generation_workflow.py is a plain

@@ -1,5 +1,5 @@
 # Praxis924 — unit tests for exercise-output coercion.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The model is asked for a bare JSON array but frequently wraps it in an object
 # ({"exercises": [...]}, {"questions": [...]}). Left unhandled, the wrapper was read as a

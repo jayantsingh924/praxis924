@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Razorpay Standard Checkout spike: browser-side client.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Loads the hosted Checkout script, asks the backend to create an order, and posts
  * the returned handshake back for server-side signature verification. The KEY_SECRET

@@ -1,5 +1,5 @@
 # Praxis924 — Journey Authority 2.0.2: track-scoped Resume inputs, pinned.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """2.0.1 corrected one unwritten assumption (activity alone determines position) and left
 its sibling standing: *activity is always activity on the learner's current track*. A
 deliberate track switch falsifies it — production evidence 2026-08-04 was one learner with

@@ -1,5 +1,5 @@
 # Praxis924 — P1: admin-authored exercises survive regeneration untouched (9.5).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # 9.3 (deterministic validators reject duplicate/near-duplicate/unparseable options) is
 # already extensively covered — 32 tests in test_exercise_validators.py (29 pre-existing +

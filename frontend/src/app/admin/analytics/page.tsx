@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: platform analytics dashboard.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * admin-analytics-dashboard-redesign (P1.2): five reasoning-ordered sections —
  * Platform Overview → Learner Activity → Learning Outcomes → User Growth →

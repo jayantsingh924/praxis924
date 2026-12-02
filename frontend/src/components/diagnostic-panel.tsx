@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the diagnostic panel: find out what the learner already knows (ADR 0032).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Shown on /goal when the path contains skills Praxis has no evidence for. The framing matters
  * as much as the mechanism: this is Praxis admitting what it does not know, not a test the

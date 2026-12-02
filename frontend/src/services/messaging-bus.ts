@@ -1,6 +1,6 @@
 /*
  * Praxis924 — in-process pub/sub for live messaging WebSocket events.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * There is ONE app-wide messaging socket (owned by <MessagingLiveProvider/> in the
  * layout) so toasts + the unread badge work on every page. The inline conversation

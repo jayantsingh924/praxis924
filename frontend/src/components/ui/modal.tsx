@@ -1,6 +1,6 @@
 /*
  * Praxis924 — shared centered modal overlay.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY THIS EXISTS: same story as SidePanel — ad-hoc modals kept shipping
  * without the two responsive safeguards that matter on a phone:

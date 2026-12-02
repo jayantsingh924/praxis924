@@ -3,7 +3,7 @@
  * Every feature and architecture chapter as a static blog post, dated from the
  * real git history (day one = 2026-07-04). One source of truth for the /blog
  * timeline, the post detail pages, and the Instagram-carousel share.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 
 import blogArticles from "./blog-articles.json"

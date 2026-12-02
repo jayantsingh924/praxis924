@@ -1,5 +1,5 @@
 # Praxis924 — admin-learning-kpi-drilldowns schemas.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Backs `GET /admin/analytics/recent-completions` and `GET /admin/analytics/recent-attempts` —
 platform-wide (across ALL learners), individual-event feeds, distinct from the per-learner
 versions of these same lists (already built) and from grouped-count aggregates like `top_lessons`.

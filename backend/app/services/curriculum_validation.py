@@ -1,5 +1,5 @@
 # Praxis924 — Curriculum Validation Engine v1 (verify, don't judge).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Consolidates the checks proven across FastAPI Paths 1-4 (previously throwaway
 # scripts: verify_p4.py, cont4.py, tblrefs.py, continuity.py) into ONE reusable,

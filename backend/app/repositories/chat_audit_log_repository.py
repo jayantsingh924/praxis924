@@ -1,7 +1,7 @@
 # Praxis924 — DB access for the Lucy chat audit log. Append-only by convention:
 # no update method exists here — only `create` (and deletion via the GDPR
 # data-rights flow, added in a later step).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from uuid import UUID
 from sqlalchemy.orm import Session

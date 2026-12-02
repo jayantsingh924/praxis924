@@ -1,6 +1,6 @@
 # Praxis924 — harden-forward-content-promotion, §4/§5: malformed pool content fails cleanly,
 # and a failed import commits nothing.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import json
 import os

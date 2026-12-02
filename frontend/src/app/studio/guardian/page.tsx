@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Sprint 1 Pass 1 Studio (Static Guardian Review).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Iteration 1 Question: "Does this look like a mentor?"
  * 4 distinct visual directions for 5-second Keep/Reject evaluation.

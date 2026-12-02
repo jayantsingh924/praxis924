@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS mastery backfill: replay attempt history into learner_skill_state.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Rebuild `learner_skill_state` for every learner by replaying their immutable attempt stream
 through the now-tagged exercises (INV-B / D49). The rollout tool: after a curriculum is tagged,
 learners with PRE-tagging attempts get meaningful state at once instead of warming up from zero.

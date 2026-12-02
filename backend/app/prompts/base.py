@@ -1,5 +1,5 @@
 # Praxis924 — shared prompt-spec type for the app/prompts/ modules.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from dataclasses import dataclass
 

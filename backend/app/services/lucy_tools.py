@@ -1,5 +1,5 @@
 # Praxis924 — Lucy's tools (read-only, learner-scoped).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Exactly the four tools fixed in design.md Decision 10b — no more, this change:
 #   1. curriculum lookup       — resolve/search lessons (backs navigable references)

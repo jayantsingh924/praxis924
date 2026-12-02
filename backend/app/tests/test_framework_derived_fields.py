@@ -1,5 +1,5 @@
 # Praxis924 — FrameworkOut derived-field regression tests (Phase 3, C2).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The technology link is no longer a column on Framework — the contract migration
 dropped it, and a framework reaches its technology via `framework.domain.technology`.
 `FrameworkOut` keeps `technology_id` as a *derived* field alongside `domain_name` /

@@ -1,5 +1,5 @@
 # Praxis924 — Diagnostic session (ADR 0032). The smallest thing that acquires evidence.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Find out what a new learner already knows, before planning anything for them.
 
 **The session is DERIVED, not stored.** It is exactly "the required skills of my active goal

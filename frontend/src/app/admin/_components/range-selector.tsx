@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: 7d / 30d / 90d range selector (admin-analytics-recharts, P1.1).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

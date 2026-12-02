@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy on the lesson surface (Lucy Everywhere S2, ADR 0023).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Intro (S2-6: past → current → next milestone) and outro (S2-7: explained choices).
  * Presence-card discipline: silent-absent on any fetch failure — the lesson never

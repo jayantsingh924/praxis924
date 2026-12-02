@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Curriculum Planner: propose a structure, review it, then approve.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * The product promise is "AI proposes, you approve". That is enforced by the API —
  * planning and applying are separate endpoints and planning writes nothing — so this

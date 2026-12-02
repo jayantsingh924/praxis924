@@ -1,5 +1,5 @@
 # Praxis924 — canonical learner report schema (admin dashboard + PDF export).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # See openspec/changes/learner-report-card-v2/design.md for the full rationale.
 # Four concepts that used to collide under overlapping "active" language get

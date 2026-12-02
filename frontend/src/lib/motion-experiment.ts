@@ -1,6 +1,6 @@
 /*
  * Praxis924 — motion experiment (owner ruling 2026-07-30). DASHBOARD ONLY.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * "Animate state changes, never decoration" needs a definition of CHANGE: the
  * difference between what the dashboard shows now and what this learner last SAW

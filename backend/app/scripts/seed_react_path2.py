@@ -1,5 +1,5 @@
 # Praxis924 — seed React Fundamentals Path 2 "Interactive UIs: State, Forms & Lifting State".
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Continues React Path 1's COMPONENT TREE and makes it interactive. Subject is UI thinking:
 # where state lives and how data flows. Canonical placement: JavaScript > Frontend Development

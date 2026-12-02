@@ -2,7 +2,7 @@
 # section reprinted the ENTIRE Key Points bullet list under its own `### Key Points`
 # heading, and the LLM reviewer scored it 8/10 anyway. Deterministic structural checks in
 # `llm_service` must catch this independent of what any LLM call returns.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from app.services.llm_service import llm_service
 

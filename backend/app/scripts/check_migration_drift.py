@@ -1,5 +1,5 @@
 # Praxis924 — CI migration-drift check, phase 2 of 2.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 #     uv run python -m app.scripts.check_migration_drift
 #

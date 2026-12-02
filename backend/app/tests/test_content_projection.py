@@ -1,5 +1,5 @@
 # Praxis924 — Learner Projection regression suite (learner-projection.md §1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Proves: published-pruning, branch/leaf behavior, slug-path resolution, completion overlay,
 # ancestry breadcrumbs — and FREEZES the response contracts (additive-only).

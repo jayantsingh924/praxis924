@@ -1,5 +1,5 @@
 # Praxis924 — onboarding intent becomes the journey (four modes, one engine).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Onboarding asks "what brings you here?" and that answer must START the journey.
 
 Before this, the answer only tuned copy: the learner finished onboarding with profile facts

@@ -1,5 +1,5 @@
 # Praxis924 — learner-to-learner follow relationships.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import uuid
 from datetime import datetime, timezone

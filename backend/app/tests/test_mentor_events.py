@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS Observe log tests (ADR 0020).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Guards the append-only Observe log: emit/read, the single-appender invariant (L10-ish —
 only mentor_events constructs LearnerEvent), and that the planner emits daily_plan_generated
 for a real plan but stays silent (dormant) for an empty one."""

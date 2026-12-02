@@ -1,5 +1,5 @@
 # Praxis924 — rebuild/update the database from the canonical content_pool (ADR 0015).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The faithful inverse of export_content_pool: reads the lossless slug-keyed JSON and upserts
 # it into a database, preserving the fields the Markdown pool would drop — exercise slot_key

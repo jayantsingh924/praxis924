@@ -1,5 +1,5 @@
 # Praxis924 — P1 10.2/10.4: import/export boundary.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # 10.2 is a KNOWN LIMITATION (F2, docs/plans/f2-research-provenance-pool-investigation.md),
 # explicitly NOT being fixed in this pass. This test asserts the CURRENT documented behavior

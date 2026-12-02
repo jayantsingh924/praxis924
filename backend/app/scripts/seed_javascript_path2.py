@@ -1,5 +1,5 @@
 # Praxis924 — seed JavaScript Fundamentals Path 2 "Working with Data" (human-approved blueprint).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Objective is NOT "more JavaScript" — it is preparing the learner's mental model for React.
 # Path 1 gave the building blocks; Path 2 turns them into DATA and COMPOSITION (objects, arrays,

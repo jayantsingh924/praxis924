@@ -1,4 +1,4 @@
-# Praxis924 — Lucy Presence: return-after-gap correctness. © 2026 Jayant Singh. All Rights Reserved.
+# Praxis924 — Lucy Presence: return-after-gap correctness. © 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 """
 The P0 contract for this workstream: **Lucy must never make an unsupported claim about
 the learner.**

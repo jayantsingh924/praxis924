@@ -1,5 +1,5 @@
 # Praxis924 — GET /health build-identity contract.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Acceptance needs a version-check, not a port-check.
 
 `/health` must expose the baked `git_commit` so the e2e gate can refuse a stale

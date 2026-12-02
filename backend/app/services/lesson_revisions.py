@@ -1,5 +1,5 @@
 # Praxis924 — lesson revision snapshots: nothing overwrites a lesson unrecorded.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Every path that rewrites a lesson's authored content calls `snapshot_lesson()` FIRST.
 # That is the whole contract: an AI action may replace a lesson, but it may never make the

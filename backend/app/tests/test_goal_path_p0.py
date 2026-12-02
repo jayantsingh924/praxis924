@@ -1,5 +1,5 @@
 # Praxis924 — Goal-to-Path Engine P0 proof: relevance, personalization, adaptation.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The three things P0 has to prove, pinned end-to-end through the real service.
 
 Why this lives in tests rather than a dev seed: proving personalization and adaptation needs a

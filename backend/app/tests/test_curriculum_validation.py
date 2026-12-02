@@ -1,5 +1,5 @@
 # Praxis924 — the Validation Engine must have TEETH, not just say PASS.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Each test feeds a KNOWN defect (a real one from the FastAPI paths) through the
 # engine and asserts the right check fires at the right severity — and that clean

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — keeps Lucy's context true as the learner moves.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Renders nothing. It exists because grammar §6.3 makes every Lucy state a CLAIM —
  * `attending` asserts a real object of work, and the surface decides what the language

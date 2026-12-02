@@ -1,5 +1,5 @@
 # Praxis924 — Content demand: record what goals need, derive what admin should build.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The supply/demand bridge.
 
 Two operations, deliberately separated:

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Playwright browser-test configuration.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY THIS EXISTS: `next build` type-checks, it does not render. Every responsive
  * and layout bug this codebase has shipped (the notes drawer, the hand-rolled fixed

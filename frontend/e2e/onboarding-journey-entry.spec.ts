@@ -1,7 +1,7 @@
 /*
  * Praxis924 — ONBOARDING WIZARD -> JOURNEY ENTRY POINT (closes the handoff's explicit
  * "OPEN — Onboarding as the journey entry point (do NOT mark green)" item, JD shape).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHAT WAS ALREADY VERIFIED (handoff, "VERIFIED"): `POST /goal-path/intent` for all three
  * shapes via API; 6 service tests; and in a browser, that picking an intent persists it and

@@ -1,5 +1,5 @@
 # Praxis924 — tests for research-grounded generation (Group 5).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The contract this file exists to defend: **research is an enhancement, never a
 # dependency.** Every path that could go wrong — no pack, disabled pack, half-built pack,

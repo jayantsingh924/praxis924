@@ -3,7 +3,7 @@
  * (Background Sync's fallback for Safari/Firefox, and a reliable complement
  * to it everywhere else since it goes through apiClient's token refresh).
  * Also renders a small "N pending sync" indicator when the queue is non-empty.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

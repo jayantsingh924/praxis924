@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the Checkpoint Overlay: a FOCUS LAYER over the lesson.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Step 2C (design: docs/plans/checkpoint-overlay-design.md, owner-approved with
  * rulings; FROZEN 2026-07-31). It gives every lesson the same rhythm:

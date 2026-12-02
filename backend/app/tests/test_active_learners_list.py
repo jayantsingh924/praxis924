@@ -1,5 +1,5 @@
 # Praxis924 — admin-active-learners-drilldown: batched active-learners list.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins the "current lesson" shared signal and the batched list — both must never re-derive
 "who is active" (reuses canonical-analytics-events' active_learner_ids) and must produce the
 exact "explicit absence, not a guess" behavior the spec requires."""

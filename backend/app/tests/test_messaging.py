@@ -1,5 +1,5 @@
 # Praxis924 — tests for direct messaging (REST slice + WS auth guard).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The REST slice runs fully on the SQLite test DB (via the get_db override).
 # Live cross-socket WebSocket delivery (message/typing/read fan-out through Redis)

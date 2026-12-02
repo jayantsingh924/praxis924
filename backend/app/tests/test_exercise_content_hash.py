@@ -1,5 +1,5 @@
 # Praxis924 — the exercise content-hash contract (Stage 3, Commit 1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Stage 3 creates a revision only when a slot's content hash changes. So the hash
 # IS the correctness boundary: anything it fails to notice becomes a stale revision

@@ -1,5 +1,5 @@
 # Praxis924 — Topic Practice discovery tests (OpenSpec add-topic-practice).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """First coverage of the practice read-surface. Guards the ratified policy:
 D6 eligibility gates · S4 deterministic ordering · evidence-honest annotation (TP-7
 reason codes) · TP-8 snapshot · NULL-tolerance · read-only-by-construction · and the

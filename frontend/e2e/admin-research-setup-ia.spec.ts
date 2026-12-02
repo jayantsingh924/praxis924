@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the research SETUP flow and its information architecture, in a real browser.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY: a Learning Path with no pack showed "0 sources" and "Research grounding is not available
  * yet", which read as a broken feature. It was not — the build flow worked and nobody had run

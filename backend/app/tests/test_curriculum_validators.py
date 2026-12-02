@@ -1,5 +1,5 @@
 # Praxis924 — curriculum validator tests.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Every case below is a real planner output from the 2026-07-22 session, not an
 invented example — including the false positive a previous detector produced.
 

@@ -1,7 +1,7 @@
 /*
  * Praxis924 — shared chrome for standalone public pages with a page title
  * (/contact, /terms, /privacy, /security).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Chrome (header, footer, backdrop) comes from <SiteHeader>/<SiteFooter>/<AuroraBackdrop>
  * — the same components the landing page uses. This file previously carried its own

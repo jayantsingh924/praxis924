@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the mentor timeline: Lucy's visible memory (Lucy Everywhere S4, ADR 0023).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Renders `GET /mentor/timeline` — recorded facts only, server-seeded copy, grouped by
  * time here (grouping is presentation; the API is the pure record). An empty history

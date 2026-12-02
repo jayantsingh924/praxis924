@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the social hub: a dedicated inline messaging screen.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * A WhatsApp-Web / Instagram-DM style two-pane layout: the left pane is the
  * conversation list + a Chats | People toggle (discover/search/follow); the right

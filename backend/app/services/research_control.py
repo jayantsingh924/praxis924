@@ -1,5 +1,5 @@
 # Praxis924 — the ONE place that decides whether research-augmented generation is active.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Why this module exists at all: `RESEARCH_ENABLED` used to be read independently at five call
 # sites (generation grounding, pack build, framework state, lesson provenance, and — easiest to

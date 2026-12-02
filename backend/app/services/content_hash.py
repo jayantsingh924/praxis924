@@ -1,5 +1,5 @@
 # Praxis924 — canonical content hashing for the CCSS Diff Engine (ADR 0016).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # ONE hash function, called on BOTH sides of a sync (pool JSON and DB rows) so equality is
 # meaningful. The hash is DERIVED, never persisted (ADR 0016): the Diff Engine computes it on

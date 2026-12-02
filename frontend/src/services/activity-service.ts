@@ -1,6 +1,6 @@
 /*
  * Praxis924 — activity heartbeat client (session + per-lesson time tracking).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import { apiClient } from "./api-client"
 

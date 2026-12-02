@@ -2,7 +2,7 @@
 # re-parent framework leaf-domains under their canonical area branch, per the frozen model
 # (canonical-product-decisions.md §2): FastAPI → Python ▸ Web Development; React → JavaScript ▸
 # Frontend Development.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Re-parent ONLY: no slug changes, no ContentItem/Exercise/progress rows touched. Idempotent —
 # each item independently no-ops when already canonical. Dry-run by default; --commit to write.

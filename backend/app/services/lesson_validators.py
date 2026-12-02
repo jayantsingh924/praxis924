@@ -1,5 +1,5 @@
 # Praxis924 — deterministic (zero-token) lesson validators.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Layer 1 of the independent lesson-quality review (see
 # openspec/specs/lesson-quality-review): pure-Python checks that run against a

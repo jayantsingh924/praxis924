@@ -1,5 +1,5 @@
 # Praxis924 — Lucy ambient presence tests (ADR 0020).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Presence is the default mode: honest warming-up when dormant (cold-start, D8), real
 focus from the Mentor OS plan otherwise. Lucy assembles, never computes."""
 import uuid

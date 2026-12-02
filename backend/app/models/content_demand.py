@@ -1,5 +1,5 @@
 # Praxis924 — Content demand: the supply/demand bridge between learners and the curriculum.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """What learners' goals need that Praxis cannot teach yet.
 
 This is NOT an admin notification. It is the signal that turns Praxis's content roadmap from a

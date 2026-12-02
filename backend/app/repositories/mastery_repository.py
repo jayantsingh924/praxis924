@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS mastery repository: the SINGLE WRITER of learner_skill_state.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """ADR 0019 INV-A: `apply_attempt_evidence` is the ONLY code path that writes
 `LearnerSkillState.p_known`. Everything else reads it. This is enforced by a regex/AST
 contract test (test_mastery_repository) that fails the build if any other module assigns

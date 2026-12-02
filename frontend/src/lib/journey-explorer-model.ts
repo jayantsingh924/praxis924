@@ -1,4 +1,4 @@
-// Praxis924 — the Journey Explorer's model (ADR 0031 Am.3/Am.4, fold 2). © 2026 Jayant Singh. All Rights Reserved.
+// Praxis924 — the Journey Explorer's model (ADR 0031 Am.3/Am.4, fold 2). © 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 
 /**
  * Fold 2's editorial model — and it is deliberately the OPPOSITE of fold 1's.

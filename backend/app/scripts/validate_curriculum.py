@@ -1,5 +1,5 @@
 # Praxis924 — Curriculum Validation Engine CLI.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Runs the blueprint-driven validator over a path and prints findings grouped by
 # severity. Exit code is non-zero iff any GATE fails — so it can slot into CI or a

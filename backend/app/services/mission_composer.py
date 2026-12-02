@@ -1,5 +1,5 @@
 # Praxis924 — Mission Composer (LJX Phase A, ADR 0025). Derived on read, day-pinned.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Today's Mission — ONE planner, many renderers (owner spine, 2026-08-05).
 
 This is a PRESENTATION layer over authorities that already exist; it computes no new

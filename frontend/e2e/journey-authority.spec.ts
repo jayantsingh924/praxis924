@@ -1,6 +1,6 @@
 /*
  * Praxis924 — JOURNEY AUTHORITY ACCEPTANCE PROOF.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * This is NOT a demo. The learner demo records what the journey looks like; this proves
  * a property about it, at every rung, and fails the build when the property breaks.

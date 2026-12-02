@@ -1,5 +1,5 @@
 # Praxis924 — Journey Authority: ONE current journey, owned by the active goal.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The single answer to *"what is this learner's current journey?"*.
 
 Before this module, five surfaces answered that question from five different inputs —

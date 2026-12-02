@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Goal-to-Path API client (Goal Engine P0).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Read-mostly: the backend owns every decision here. The client never computes a gap, never
  * decides what to skip, and never re-sorts the path — the whole point of the engine is that

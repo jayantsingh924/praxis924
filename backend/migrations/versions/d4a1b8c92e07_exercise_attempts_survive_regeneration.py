@@ -1,5 +1,5 @@
 # Praxis924 — decouple learner attempt history from exercise row lifetime.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """exercise_attempts survive exercise regeneration
 
 Regenerating a lesson replaces its exercises wholesale: the generation workflow

@@ -1,5 +1,5 @@
 # Praxis924 — harden-forward-content-promotion, §3: repeated push/pull idempotency.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Previously assumed from serialize_db_lesson's determinism, never actually asserted.
 

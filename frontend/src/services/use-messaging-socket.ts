@@ -1,6 +1,6 @@
 /*
  * Praxis924 — React hook wrapping the messaging WebSocket connection.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Connects to the live messaging socket (JWT in the query string), auto-reconnects
  * with backoff, and dispatches inbound events to `onEvent`. Exposes small helpers

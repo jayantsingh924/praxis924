@@ -1,5 +1,5 @@
 # Praxis924 — lesson engagement data access (notes, likes/bookmarks, content issue reports).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from datetime import datetime, timezone
 from uuid import UUID

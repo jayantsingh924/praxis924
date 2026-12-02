@@ -1,6 +1,6 @@
 /*
  * Praxis924 — one source of truth for the "you are about to regenerate" warning.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Three places start a generation run — the lesson detail header, the lesson-row
  * icon, and the framework toolbar's bulk/all actions. Only the first was guarded,

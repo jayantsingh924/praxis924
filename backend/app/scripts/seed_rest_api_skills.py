@@ -1,5 +1,5 @@
 # Praxis924 — un-dormant seed: canonical skill graph for "Building REST APIs with FastAPI".
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The first real skill population (ADR 0018 Amendment 1). Product-owner-locked taxonomy:
 **5 canonical skills**, framework-independent, evidenced by this FastAPI path's lessons/exercises.
 

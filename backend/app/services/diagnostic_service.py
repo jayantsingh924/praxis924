@@ -1,5 +1,5 @@
 # Praxis924 — Diagnostic evidence acquisition (ADR 0032). Contract slice, not the full engine.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Find out what a learner already knows, instead of assuming they know nothing.
 
 A brand-new learner has zero evidence, and `needs_assessment` says so honestly — but nothing

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: Lesson Health banner + findings drawer (replaces the inline
- * Lesson Quality panel). Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Lesson Quality panel). Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * A compact banner (score % + open-suggestion count + Review again) that opens a
  * side drawer of findings/suggestions. Advisory only — NEVER gates publish. Each

@@ -1,5 +1,5 @@
 # Praxis924 — the reset script's safety contract.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # This script is the only code in the repository that can destroy learner data on
 # purpose. Every test here exists because the corresponding mistake would be

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — app-wide paywall shown when a 402 subscription_required lands.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Driven by use-paywall-store (the api-client interceptor opens it). Mounted once
  * in the dashboard layout. Inert until SUBSCRIPTION_ENFORCED is on — no 402, no open.

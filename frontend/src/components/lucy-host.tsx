@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy hosting the dashboard (Dashboard IA contract D2).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Lucy may explain, encourage, celebrate, narrate. She may NEVER choose a destination
  * or emit a navigational primary CTA. warming_up is presentation only.

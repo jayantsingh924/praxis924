@@ -1,5 +1,5 @@
 # Praxis924 — CCSS Diff Engine regression suite (ADR 0016, Slice 1 gate).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Proves the five directional states and FREEZES the API response shape. The pool is written by
 # serializing the seeded DB (via the shared canonical serializer), so `in_sync` holds by

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Instagram carousel share: turns a lesson into downloadable 1080×1080 slides.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

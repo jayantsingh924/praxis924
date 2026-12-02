@@ -1,6 +1,6 @@
 /*
  * Praxis924 — general notification center (follows, achievements, etc.).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Messages are NOT shown here — they live in the messaging surface (dock + toast +
  * /messages unread). This bell is the general notification center: paginated

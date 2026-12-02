@@ -1,5 +1,5 @@
 # Praxis924 — Mentor Dashboard composer tests (Lucy Everywhere S3, add-lucy-presence-s3).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """S3 guards: the ratified D-4 formula verbatim (weights, provisional cap); readiness is
 rung-transition-stable (fingerprint cache) and honestly absent on thin evidence; the
 narrative claims only measured activity + standing and is silent on a silent week; the

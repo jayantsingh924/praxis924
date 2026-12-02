@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the FOCUS LAYER: the app asking for full attention, over the page.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY THIS EXISTS: the Checkpoint Overlay (2C) established a rhythm — dim + blur
  * the page, hold one thing, return the learner to the exact same pixel. The

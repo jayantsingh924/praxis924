@@ -1,7 +1,7 @@
 /*
  * Praxis924 — About page (public). The story, philosophy and people behind the
  * platform. Server component so `metadata` is emitted for SEO.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import type { Metadata } from "next"
 import Link from "next/link"

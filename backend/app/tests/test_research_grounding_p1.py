@@ -1,5 +1,5 @@
 # Praxis924 — P1/P2: research generation evidence assembly + ranking (2.2, 2.6, 2.7, 2.3).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # All pure-function / DB-light tests — no LLM call, no Tavily/Jina, no live stack needed.
 

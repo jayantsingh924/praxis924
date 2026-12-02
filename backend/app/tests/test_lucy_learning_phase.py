@@ -1,5 +1,5 @@
 # Praxis924 — Lucy learning-phase tone + the revived style_hint API path.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Covers the ONE precedence order pinned in specs/lucy-personality:
 #   stress > style_hint > topper opt-in > learning phase > experience_level > default

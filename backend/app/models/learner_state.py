@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS learner state model (LearnerSkillState).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The canonical learner model (ADR 0019). One row per (learner, skill): the CURRENT
 projected mastery. It is a *materialized projection* of the append-only attempt stream —
 rebuildable by replay, NEVER a source of truth (D10/D11). Written by exactly one path,

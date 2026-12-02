@@ -1,6 +1,6 @@
 # Praxis924 — tests for D1 (harden-generation-review-publish-ux): lesson list
 # research/draft indicators, bulk-computed rather than per-row.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import json
 

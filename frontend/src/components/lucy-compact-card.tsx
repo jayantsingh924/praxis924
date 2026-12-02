@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy's compact mentor card (Lucy Everywhere S4, ADR 0023).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * The thread that follows the learner between major screens: track, today's plan effort,
  * and how much has already moved — all straight from the presence payload (Article I:

@@ -1,5 +1,5 @@
 # Praxis924 — F3: legacy `/admin/pool/*` routes refuse instead of silently no-op.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The contract (docs/plans/f3-legacy-pool-routes-investigation.md): the four legacy
 # Markdown+quiz-YAML `/admin/pool/*` routes (export/import/import-dir/scan) used to silently

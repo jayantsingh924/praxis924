@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: a single lesson row with inline generate/publish/delete actions.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

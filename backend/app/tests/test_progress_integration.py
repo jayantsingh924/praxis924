@@ -1,5 +1,5 @@
 # Praxis924 — live-stack integration test for learner progress tracking.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Skips cleanly when the backend is unreachable or admin credentials are absent.
 #     PRAXIS924_BASE_URL=http://localhost:8000 ADMIN_PASSWORD=... \

@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS mastery math (BKT × decay). Pure, no DB, no wall-clock.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The algorithmic heart of the Learner Model (ADR 0019 §5, Spec 2).
 
 Every function here is a PURE function of its inputs — no `now()`, no randomness, no DB

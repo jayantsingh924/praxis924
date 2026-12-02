@@ -1,5 +1,5 @@
 # Praxis924 — the Observation + Recommendation Engine (ADR 0024). Deterministic.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Observation → Evidence → Recommendation → Because.
 
 D1: every function here is a deterministic rule over persisted evidence — no LLM

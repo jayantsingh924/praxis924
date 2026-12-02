@@ -1,6 +1,6 @@
 /*
  * Praxis924 — inline conversation thread (the right pane of the messaging hub).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Renders one open conversation full-height: header (identity + presence), the
  * message list (grouped bubbles, live typing, "Seen"), and the compose bar. Sends

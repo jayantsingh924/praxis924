@@ -1,7 +1,7 @@
 /*
  * Praxis924 — Build-journal post detail (public). Renders one feature/chapter's
  * full story with a "Share on Instagram" button. Statically generated per slug.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import Link from "next/link"
 import type { Metadata } from "next"

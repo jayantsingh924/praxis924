@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Dashboard IA acceptance probes (contract D1–D7).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * L2 acceptance (Dashboard IA freeze 2026-08-03, tag dashboard-ia). Requires
  * EXPECTED_GIT_COMMIT matching /health (assertRunningBuild).

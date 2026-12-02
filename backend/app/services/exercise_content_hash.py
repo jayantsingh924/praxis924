@@ -1,5 +1,5 @@
 # Praxis924 — canonical content hashing for exercise revisions (Stage 3, Commit 1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # A revision is created only when a slot's content actually changes, and "changed"
 # is decided by this hash. That makes the hash the correctness boundary of Stage 3:

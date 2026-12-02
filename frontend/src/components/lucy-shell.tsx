@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy's single app-wide mount.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Mounted ONCE, in the ROOT layout. This placement is constitutional, not stylistic.
  *

@@ -5,7 +5,7 @@
  * ratified copy rules (D-1: no diagnostic language below the soft rung; D-3: provisional
  * evidence reads as an early signal, never as established mastery) have exactly one
  * enforcement point. Never render the word "weak" below the Firm rung.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import { PracticeSkill, ReasonCode } from "../services/practice-service"
 

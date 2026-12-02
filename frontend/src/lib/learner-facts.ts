@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the learner's own facts, in ONE vocabulary.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Onboarding asks these and Profile edits them (contract R4). Both read the labels from
  * here so the same choice cannot be worded two ways on two screens — the same rule

@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS Action Planner tests (Spec 5).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Guards deterministic + stable planning (INV-30/INV-36), the budget bound (D15), the
 momentum guard (D24/D25), and per-item recommendation_id + prediction (D35/D17)."""
 import uuid

@@ -1,5 +1,5 @@
 # Praxis924 — polish ASP.NET Core Path 1 L1: use the canonical TodoItem from lesson 1.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Domain-review nit (Architecture / CCO): L1's first controller returned List<string>
 # instead of List<TodoItem>. The blueprint pinned TodoItem correctly — this was an

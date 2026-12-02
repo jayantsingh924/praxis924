@@ -9,7 +9,7 @@
  *  - Article V honesty lines appear verbatim where Lucy admits what she doesn't know.
  *  - Record<> maps over the wizard's value unions make missing acknowledgments a
  *    TypeScript error — the compiler is the coverage test.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 
 /**

@@ -1,7 +1,7 @@
 /*
  * Praxis924 — Client "Share on Instagram" trigger for a blog post detail page.
  * Owns the modal open-state; the carousel itself lives in showcase-share.tsx.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

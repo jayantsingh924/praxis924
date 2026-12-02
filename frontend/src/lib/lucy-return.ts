@@ -1,6 +1,6 @@
 /*
  * Praxis924 — where Lucy sends the learner back to (dogfood D10).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Every "Ask Lucy" entry point passed context INTO the chat (`?lesson_id=`,
  * `&exercise_attempt_id=`) and nothing carried the learner back out. A grep for

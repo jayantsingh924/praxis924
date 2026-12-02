@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Sprint 1 Pass 4: polish + surface integration (not new art).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Pass 3 is LOCKED. This page adds no stances and no expressions.
  * It verifies: 400ms crossfades · same identity across Dashboard / Lesson /

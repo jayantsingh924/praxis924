@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: grounding citations (the source chunks a lesson was built from).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

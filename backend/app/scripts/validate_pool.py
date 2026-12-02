@@ -1,5 +1,5 @@
 # Praxis924 — validate a content pool before contributing (PR check).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 #     python -m app.scripts.validate_pool content_pool
 #

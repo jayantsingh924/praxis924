@@ -1,5 +1,5 @@
 # Praxis924 — a single recorded subscription charge (revenue/transaction history).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # One row per Razorpay payment we observe on a `subscription.charged` webhook. This is
 # a HISTORICAL record: it outlives the learner it belonged to (user_id is nullable +

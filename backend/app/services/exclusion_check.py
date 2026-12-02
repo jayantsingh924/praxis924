@@ -1,5 +1,5 @@
 # Praxis924 — semantic exclusion checker for generated lesson sections.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # ADR 0013 clause 4: a lesson's exclusions bind its sections, and enforcement is SEMANTIC,
 # not lexical. A raw keyword grep over-reports — it flags a tool named once in passing, and

@@ -1,5 +1,5 @@
 # Praxis924 — seed FastAPI Path 3 lesson drafts (human-approved blueprint, v2).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Creates "Persistence with PostgreSQL & SQLAlchemy" and its six lesson DRAFTS under
 # the FastAPI domain. Transcribes the human's blueprint verbatim — it does not plan

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — onboarding: Lucy's first conversation with the learner.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * ARCHITECTURE PASS (owner, 2026-07-30) — this is deliberately NOT a wizard:
  *

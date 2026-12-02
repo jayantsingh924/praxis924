@@ -1,5 +1,5 @@
 # Praxis924 — durable Research Pack pipeline (DBOS workflow).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Discover -> licence gate -> version pin -> normalize -> chunk -> embed -> store, with
 # every stage a checkpointed @DBOS.step. Research is slow, network-flaky and PAID, so a

@@ -1,5 +1,5 @@
 # Praxis924 — DBOS Transact singleton (self-hosted durable workflow engine).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Constructing DBOS(config=...) here, at import time, creates the global singleton
 # that the @DBOS.workflow() / @DBOS.step() decorators register against. Construction

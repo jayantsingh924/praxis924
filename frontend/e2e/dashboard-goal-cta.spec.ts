@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Dashboard CTA, for a learner with an ACTIVE GOAL (owner ruling, 2026-08-28).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * `dashboard-ia-runtime.spec.ts` already proves the D1-D7 contract (exactly one primary CTA,
  * Lucy never invents a destination, F4 no-heartbeat) for the LEGACY track-based learner, using

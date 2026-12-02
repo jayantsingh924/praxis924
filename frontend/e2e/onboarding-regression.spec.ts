@@ -1,6 +1,6 @@
 /*
  * Praxis924 — ONBOARDING REGRESSION: the audit's findings, inverted.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * This file is the SUCCESSOR to `onboarding-discovery.spec.ts`, and the relationship
  * matters. That suite asserted what the product did on 2026-08-02 — several of its checks

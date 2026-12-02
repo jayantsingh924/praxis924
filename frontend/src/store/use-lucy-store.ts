@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy's two-register state store.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Holds the semantic state (lib/lucy-state.ts) for the whole app. Mounted once at
  * shell level, never per-route — TR-1: Lucy does not enter and does not exit; the

@@ -1,5 +1,5 @@
 # Praxis924 — public contact form API (+ admin triage of what it collects).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import logging
 from datetime import datetime, timedelta, timezone

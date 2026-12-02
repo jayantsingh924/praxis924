@@ -1,6 +1,6 @@
 /*
  * Praxis924 — shared person row (avatar + name + optional action).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * One row used across the messaging social hub: search results, discover roster,
  * and a profile's followers/following lists. Replaces the previously triplicated

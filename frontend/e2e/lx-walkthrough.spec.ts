@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Learner Experience end-to-end walkthrough (Gate LX acceptance).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Drives the REAL running app through the whole learner journey — onboarding → dashboard →
  * continue → roadmap → browse → lesson → search → notifications — across five deterministic

@@ -1,5 +1,5 @@
 # Praxis924 — presentation order is allocated, never assumed (Batch B).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The bug this fixes was found in production on 2026-07-18: regenerating a lesson
 # that still carries legacy fill_blank/calculation exercises put two rows on each

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the Goal Journey: the JD/target's own complete preparation path.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * WHY THIS EXISTS (owner ruling, 2026-08-27): the capped, editorial `/journey` story
  * (`journey-story.tsx`) and the "whole road" explorer both read from

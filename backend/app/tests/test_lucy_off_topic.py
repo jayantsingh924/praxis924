@@ -1,5 +1,5 @@
 # Praxis924 — Lucy off-topic scope refusal.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Marker-based by design (specs/lucy-safety-logging): the scope instruction tells
 # Lucy to emit one exact token when a question is out of scope, and the post-hoc

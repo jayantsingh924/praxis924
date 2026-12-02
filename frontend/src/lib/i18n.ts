@@ -1,6 +1,6 @@
 /*
  * Praxis924 — static UI string localization infrastructure (Phase 4).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * 🔒 LOCKED (owner ruling, 2026-08-21): Hindi mode is a HINGLISH LEARNING
  * EXPERIENCE, not a Hindi-localized APPLICATION. Product/UI chrome — Submit,

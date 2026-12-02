@@ -1,4 +1,4 @@
-// Praxis924 — The Journey: one spine, the learner's story (J1/J2). © 2026 Jayant Singh. All Rights Reserved.
+// Praxis924 — The Journey: one spine, the learner's story (J1/J2). © 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 "use client"
 
 /**

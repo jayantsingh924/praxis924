@@ -1,6 +1,6 @@
 /*
  * Praxis924 — what the progress numbers MEAN (dogfood D9 / owner D-UX-07).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * The tiles showed "3/9 · Level 3 · 800 XP · Streak 3" and the owner's reaction was the
  * right one: *"Ye numbers hain. Lekin user ka dimag puchta hai: iska matlab?"*

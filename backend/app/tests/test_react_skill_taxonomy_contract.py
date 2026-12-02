@@ -1,5 +1,5 @@
 # Praxis924 — React Skill Graph V1: the ratified vocabulary is a frozen contract (ADR 0022).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Canonical slugs are EVIDENCE IDENTITIES (ADR 0022): once evidenced, renaming/splitting/
 merging a node is a governed migration, never a drive-by seed edit. This test fails the
 build if the ratified React vocabulary (owner-approved 2026-07-27, taxonomy doc §7) drifts —

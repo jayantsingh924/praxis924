@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Sprint 5 launch-readiness sweep (Lucy Everywhere S5).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Three launch gates, as executable evidence:
  *  1. EMPTY-STATE HONESTY — a fresh learner walks every major route: each screen must

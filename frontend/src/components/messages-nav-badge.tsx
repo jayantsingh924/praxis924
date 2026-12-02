@@ -1,6 +1,6 @@
 /*
  * Praxis924 — header Messages icon with an aggregate-unread badge.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Messages are their own surface (separate from the notification bell). This shows
  * total unread across conversations, updating live when the live provider signals

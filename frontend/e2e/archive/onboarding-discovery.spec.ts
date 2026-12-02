@@ -1,6 +1,6 @@
 /*
  * Praxis924 — ONBOARDING DISCOVERY (ARCHIVED 2026-08-02): does runtime agree with the audit?
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * ── ARCHIVED, AND IT PASSED ────────────────────────────────────────────────────────────
  * Excluded from runs (playwright.config.ts `testIgnore`) and kept as the record of what was

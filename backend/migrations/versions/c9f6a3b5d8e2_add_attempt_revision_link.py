@@ -1,5 +1,5 @@
 # Praxis924 — link attempts to the content they were answered against (Stage 3, Commit 4).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """add exercise_attempts.exercise_revision_id
 
 Additive: one nullable column and its FK. No backfill, deliberately and

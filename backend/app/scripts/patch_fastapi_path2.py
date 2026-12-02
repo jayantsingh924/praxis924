@@ -1,5 +1,5 @@
 # Praxis924 — targeted human corrections to FastAPI Path 2 (one-off content authoring).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # NOT a generator/engine change. These are five domain-specific FastAPI corrections a
 # human author makes to an AI draft — the kind every framework needs and prompt

@@ -1,5 +1,5 @@
 # Praxis924 — one-off data migration: make already-generated lessons MCQ-only, min 10 exercises.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Generation now only produces MCQ exercises (see exercise_planner.validate_metadata), but lessons
 # generated before that change still carry a mix of mcq/fill_blank/calculation and only ~6 total.

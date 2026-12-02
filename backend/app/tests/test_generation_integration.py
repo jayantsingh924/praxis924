@@ -1,5 +1,5 @@
 # Praxis924 — end-to-end integration tests for the durable generation pipeline.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # These are LIVE-STACK integration tests: they drive the real running API
 # (FastAPI + Postgres + the DBOS durable-workflow engine + the generation queue),

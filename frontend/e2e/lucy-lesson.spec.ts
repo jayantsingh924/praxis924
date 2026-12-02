@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy Everywhere Sprint 2 walkthrough: the learning loop.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Fresh learner → lesson INTRO (new-ground honesty, past/current/future arc) →
  * complete via API → OUTRO (explained choices) → workspace VERDICT frame

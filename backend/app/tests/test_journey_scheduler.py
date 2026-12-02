@@ -1,5 +1,5 @@
 # Praxis924 — Plan Projection tests (ADR 0030 slice S2).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins the owner's S2 review: projection not plan · real objects only · deterministic
 priority (D6f) · dates advisory, sequence never · reason_codes not prose ·
 **JS-6 — two learners, same roadmap, different rhythms ⇒ IDENTICAL sequence** ·

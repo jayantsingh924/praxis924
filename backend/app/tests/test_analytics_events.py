@@ -1,5 +1,5 @@
 # Praxis924 — canonical analytics event log tests (canonical-analytics-events).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Guards the append-only analytics log: emit/count, the single-appender invariant (mirroring
 test_mentor_events.py's guard for the SEPARATE Mentor OS log), and that emission failures never
 propagate to the caller."""

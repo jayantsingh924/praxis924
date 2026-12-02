@@ -1,5 +1,5 @@
 # Praxis924 — unit tests for the exercise answer review (backlog B7).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Two things must hold, and the second matters more than the first:
 #   1. A confidently-wrong answer gets flagged and its slot regenerated.

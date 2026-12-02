@@ -1,5 +1,5 @@
 # Praxis924 — targeted human corrections to FastAPI Path 3 (content authoring).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # NOT an engine change. Path 3 v2 met the north star (the API contract is preserved
 # and the app evolves rather than being rewritten); these are the ~5 framework-specific

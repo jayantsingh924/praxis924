@@ -1,5 +1,5 @@
 # Praxis924 — lesson-quality review-run data access.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The ONLY module that reads/writes LessonReviewRun (same services-vs-
 # repositories split as content/progress/user). Rows are append-only history:

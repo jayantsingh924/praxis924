@@ -1,6 +1,6 @@
 /*
  * Praxis924 — drag wrapper for domain / learning-path rows.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Wraps a C3 row rather than replacing it: DomainRow / FrameworkRow stay purely
  * presentational and simply receive a `dragHandle` plus drop-state flags.

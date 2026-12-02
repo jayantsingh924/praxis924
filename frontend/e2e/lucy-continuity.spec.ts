@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy Everywhere Sprint 4 walkthrough: continuous presence.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * "Lucy should feel continuously present." An EVIDENCE learner (real attempts + a real
  * lesson completion through the real API) sees: the mentor timeline narrating recorded

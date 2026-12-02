@@ -1,5 +1,5 @@
 # Praxis924 — Phase 3: admin generate -> review/edit -> publish Hindi workflow.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Generate never auto-publishes; publish is blocked on a stale draft; an admin
 edit reverts a row to draft; option count/order can never drift from English."""
 import json

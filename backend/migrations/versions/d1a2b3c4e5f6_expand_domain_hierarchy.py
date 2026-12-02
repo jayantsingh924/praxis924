@@ -1,5 +1,5 @@
 # Praxis924 — expand phase of the Technology->Domain->Framework re-parent.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """expand: create domains + add frameworks.domain_id (backfill), relax technology_id
 
 Expand half of the expand/contract re-parent (design §3.1/§3.2). This migration is

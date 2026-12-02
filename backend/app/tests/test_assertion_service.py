@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS Assertion Policy tests (Spec 3).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins Article II: state classification (incl. the memorized clause) and rung gating
 (incl. INV-17 — MCQ-only can never reach Mastery; and D8 — Silent is a valid result)."""
 from app.services import assertion_service as a

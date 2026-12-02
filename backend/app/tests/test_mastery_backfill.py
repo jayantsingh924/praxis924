@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS mastery backfill: replay-correctness + idempotency (INV-B).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """`rebuild_and_persist` must reproduce the incrementally-written row from the same attempt
 stream (INV-B) and be idempotent — the two guarantees the production backfill relies on."""
 import uuid

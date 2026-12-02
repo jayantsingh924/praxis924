@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS skill graph models (SkillNode / SkillEdge / ContentItemSkill).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Phase 0 of the Mentor OS Learner Model (Spec 1, ADR 0018).
 
 The skill graph is the Truth-layer *structure* content is measured against (Constitution

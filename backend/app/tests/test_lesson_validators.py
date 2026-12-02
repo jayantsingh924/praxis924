@@ -1,5 +1,5 @@
 # Praxis924 — unit tests for the deterministic (zero-token) lesson validators.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import json
 from types import SimpleNamespace

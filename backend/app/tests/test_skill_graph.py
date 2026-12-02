@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS skill graph contract tests (Phase 0, ADR 0018 / Spec 1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Guards the load-bearing Phase-0 invariants:
   * DAG integrity — self-loops and cycle-closing prerequisites are rejected (ADR 0018 §8).
   * Admin protection — `source='admin'` nodes survive an AI upsert (ADR 0018 §6; mirrors slot_key).

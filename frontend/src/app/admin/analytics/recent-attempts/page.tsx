@@ -5,7 +5,7 @@
  * rendered via the shared AttemptCard (extended with an optional
  * learnerName slot so it can attribute an attempt across learners here,
  * while every existing per-learner usage stays visually unchanged).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

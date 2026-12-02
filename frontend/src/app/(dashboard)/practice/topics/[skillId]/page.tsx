@@ -2,7 +2,7 @@
  * Praxis924 — Topic Practice detail: one skill's challenges in the ratified S4 order
  * (unsolved-first → difficulty → deterministic). Launches into the existing full-screen
  * practice workspace with the challenge preselected. Read-only; copy from lib/practice-framing.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

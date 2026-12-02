@@ -1,6 +1,6 @@
 /*
  * Praxis924 — Lucy constitutional inspector (development only).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Shows Lucy's live semantic state and, more importantly, WHICH LAW REFUSED WHAT.
  * The owner's directive for this build phase was "validate against the Constitution

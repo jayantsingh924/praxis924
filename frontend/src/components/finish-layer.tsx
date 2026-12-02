@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the FINISH MOMENT: result → (review) → breath → one next step.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Step 2D (design: docs/plans/finish-and-review-design.md, owner-approved 9.7/10).
  * It exists to close the emotional audit's headline gap: finishing a quiz used to

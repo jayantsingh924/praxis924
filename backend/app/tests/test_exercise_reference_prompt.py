@@ -1,6 +1,6 @@
 # Praxis924 — regression test for the 2026-08-15 root-cause fix: generate_exercises must
 # tell the model not to invent a URL/website/documentation reference UNCONDITIONALLY, not
-# only on evidence-grounded (research) runs. Copyright (c) 2026 Jayant Singh. All Rights Reserved.
+# only on evidence-grounded (research) runs. Copyright (c) 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 #
 # Measured on the Python Basics pilot: seed-grounded lessons (no research pack — the large
 # majority of Learning Paths) got NO "never cite a source" instruction at all, and the model

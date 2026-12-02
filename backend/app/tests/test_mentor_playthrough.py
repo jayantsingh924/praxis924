@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS first real end-to-end playthrough (ADR 0018 Amendment 1 + ADR 0020).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """The un-dormant proof: seed the REST APIs path's canonical skill graph, put a learner through
 a realistic journey, and assert the WHOLE chain produces real output — not a warming-up shell:
 

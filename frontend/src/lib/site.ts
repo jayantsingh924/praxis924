@@ -1,6 +1,6 @@
 /*
  * Praxis924 — canonical site identity, shared by every SEO surface.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * One source of truth for the public origin. metadataBase, canonical URLs,
  * robots.txt, the sitemap, and JSON-LD all read from here — a wrong origin in

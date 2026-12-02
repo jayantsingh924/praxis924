@@ -1,5 +1,5 @@
 # Praxis924 — tests for the research source registry (policy layer).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # These are pure-function tests: no network, no DB, no fixtures. That is the point of
 # keeping the registry free of I/O — the licensing rules that decide what may enter a

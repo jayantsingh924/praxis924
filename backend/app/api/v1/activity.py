@@ -1,5 +1,5 @@
 # Praxis924 — learner activity tracking (session heartbeat + per-lesson time).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import logging
 from datetime import datetime, timezone

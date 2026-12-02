@@ -1,5 +1,5 @@
 # Praxis924 — prompt spec for AI lesson-outline (syllabus) generation.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from app.prompts.base import PromptSpec
 

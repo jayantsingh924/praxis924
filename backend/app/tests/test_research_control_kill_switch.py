@@ -1,6 +1,6 @@
 # Praxis924 — P0 7.1: the `RESEARCH_ENABLED` kill switch actually resolves to `kill_switch`,
 # and the DB setting cannot override it.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # `test_research_control_single_reader.py` proves ONLY that `research_control.py` is the sole
 # module reading `settings.RESEARCH_ENABLED` (an AST/static check). It never sets the flag to

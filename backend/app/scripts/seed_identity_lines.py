@@ -1,5 +1,5 @@
 # Praxis924 — seed owner-authored identity lines onto learning paths (ADR 0031 Am.1).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Identity lines are CURRICULUM assets: who the learner IS once a path is theirs
 (`identity`, present tense) and who they WILL be while it's ahead (`identity_future`).
 Handcrafted — never LLM-generated at runtime; the future curriculum generator fills

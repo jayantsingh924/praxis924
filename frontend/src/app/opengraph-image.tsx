@@ -1,6 +1,6 @@
 /*
  * Praxis924 — the social link preview card (also reused as the Twitter image).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Rendered by next/og at request time rather than shipped as a PNG, so the card
  * can't drift out of sync with the brand tokens the way a hand-exported image does.

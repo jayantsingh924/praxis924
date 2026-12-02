@@ -1,5 +1,5 @@
 # Praxis924 — GET /api/v1/admin/analytics/overview (canonical-analytics-events).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins the corrected `active_learners_7d` definition end-to-end through the actual endpoint —
 not just the metrics-service unit tests — since this is the number an admin actually sees."""
 import uuid

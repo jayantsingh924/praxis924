@@ -1,6 +1,6 @@
 /*
  * Praxis924 — STEP 10: the closed loop, Demand -> Content Gap -> Authoring -> Publish ->
- * Learner Path automatically expands. Copyright (c) 2026 Jayant Singh. All Rights Reserved.
+ * Learner Path automatically expands. Copyright (c) 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
  *
  * INSPECTED FIRST, PER THE OWNER'S INSTRUCTION (2026-08-28) — nothing new was built before
  * confirming what already exists:

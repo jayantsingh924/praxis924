@@ -1,5 +1,5 @@
 # Praxis924 — add missing indexes on hot / frequently-joined foreign keys.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """add missing fk indexes
 
 Adds B-tree indexes on foreign-key columns that are filtered/joined but were

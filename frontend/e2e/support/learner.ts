@@ -1,6 +1,6 @@
 /*
  * Praxis924 — e2e helpers for the learner walkthrough (login + runtime-error guard).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * These drive the REAL app as a seeded learner. Learners are provisioned out-of-band by
  * `backend/app/scripts/seed_walkthrough_learners.py` (five deterministic progression states);

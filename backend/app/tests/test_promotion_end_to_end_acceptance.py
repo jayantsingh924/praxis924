@@ -1,6 +1,6 @@
 # Praxis924 — harden-forward-content-promotion, §6: the owner's literal pipeline, exercised
 # once, end-to-end, against real (non-mocked) implementations.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 #   generate locally -> push -> inspect the actual file change -> CI content gate ->
 #   import into a FRESH, SEPARATE database -> assert content matches

@@ -1,5 +1,5 @@
 # Praxis924 — challenge → learner-model evidence wire (OpenSpec add-challenge-skill-evidence).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """First direct test coverage the challenge subsystem has ever had. Guards the evidence
 wire end to end:
 

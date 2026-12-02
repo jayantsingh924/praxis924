@@ -1,6 +1,6 @@
 # Praxis924 — harden-forward-content-promotion, §1: pushing/pulling MULTIPLE lessons in one
 # call behaves exactly like the single-lesson case already proven in test_content_sync.py.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Every existing apply_push/apply_pull test in test_content_sync.py selects exactly ONE lesson.
 # These tests close that gap: multiple lessons (new + regenerated, in one call) must all land

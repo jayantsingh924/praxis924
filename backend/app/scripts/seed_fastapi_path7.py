@@ -1,5 +1,5 @@
 # Praxis924 — seed FastAPI Path 7 "Testing the Task API" (human-approved, invariant-first blueprint).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Testing as the natural continuation of Paths 1-6: the learner PROVES the API they built.
 # Owner refinements baked in (2026-07-25): Red->Green confidence (not TDD philosophy); SQLite framed

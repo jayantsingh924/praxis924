@@ -1,6 +1,6 @@
 /*
  * Praxis924 — PRODUCTION acceptance walkthrough (Gate LX closure evidence).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Runs against the LIVE site — read-mostly by design: the only writes are one clearly-labeled
  * walkthrough learner account per project (lx-walkthrough-*@praxis924.test) exercising the real

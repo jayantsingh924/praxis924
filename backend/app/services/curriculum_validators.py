@@ -1,5 +1,5 @@
 # Praxis924 — deterministic quality checks for a proposed curriculum plan.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # WHY THESE ARE CODE AND NOT PROMPT RULES.
 #

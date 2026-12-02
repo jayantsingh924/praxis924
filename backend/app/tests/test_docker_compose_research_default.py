@@ -1,6 +1,6 @@
 # Praxis924 — P1 7.7: docker-compose.yml's RESEARCH_ENABLED default is the kill switch's
 # fail-safe direction, not a silent override of it.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # `RESEARCH_ENABLED` is the operator KILL SWITCH (can only force OFF, never turns research
 # on by itself — the DB platform setting decides that). Compose MUST use `${RESEARCH_ENABLED:-true}`:

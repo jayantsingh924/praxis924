@@ -1,5 +1,5 @@
 # Praxis924 — the FULL roadmap reconstruction contract (owner ruling, 2026-08-27).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins the contract the owner drew after the leak-fix passes: closing "old goal leaking into
 new goal" is NOT the same claim as "the new goal's roadmap represents its FULL target". A
 journey that is merely leak-free can still be product-wrong if it silently narrows the goal

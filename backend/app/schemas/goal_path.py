@@ -1,5 +1,5 @@
 # Praxis924 - Goal-to-Path P0 schemas.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 from typing import Optional
 from uuid import UUID
 

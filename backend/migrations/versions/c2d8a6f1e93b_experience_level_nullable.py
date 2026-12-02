@@ -1,5 +1,5 @@
 # Praxis924 — onboarding contract: an unanswered question must be representable.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """users.experience_level becomes nullable
 
 `experience_level` was NOT NULL with a registration default of `fresher`. That made two

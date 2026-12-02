@@ -1,5 +1,5 @@
 # Praxis924 — one-time V2 baseline migration notice sender.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 #   python -m app.scripts.send_v2_notification                       # dry run (default)
 #   python -m app.scripts.send_v2_notification --execute \

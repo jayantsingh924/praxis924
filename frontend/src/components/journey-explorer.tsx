@@ -1,4 +1,4 @@
-// Praxis924 — The Journey Explorer (fold 2, ADR 0031 Am.3/Am.4). © 2026 Jayant Singh. All Rights Reserved.
+// Praxis924 — The Journey Explorer (fold 2, ADR 0031 Am.3/Am.4). © 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 "use client"
 
 /**

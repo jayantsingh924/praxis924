@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: lesson detail (generate, edit sections/exercises, publish).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Layout (2026-08-16, fourth pass — pure placement, the information architecture from the
  * second/third passes is unchanged). MAIN column: Draft/Version history, Sections, Exercises,

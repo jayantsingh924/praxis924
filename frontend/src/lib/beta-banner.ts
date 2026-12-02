@@ -1,6 +1,6 @@
 /*
  * Praxis924 — beta transparency banner persistence (local only).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Placement rule (Experience Manifesto): show where learners ORIENT themselves,
  * not where they CONCENTRATE (lesson, practice, full-screen chat).

@@ -1,6 +1,6 @@
 /*
  * Praxis924 — when Lucy's entry-point greeting is allowed to speak.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Owner ruling (2026-08-02, screen rules §5): the greeting is EVENT-DRIVEN, not page-driven.
  *

@@ -1,5 +1,5 @@
 # Praxis924 — the prompt-facing subset of the content vocabulary.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # THIS IS NOT THE WHOLE DOCUMENT. `docs/architecture/content-vocabulary.md` and
 # `domain-design-rules.md` carry the full reasoning, worked examples and history — for

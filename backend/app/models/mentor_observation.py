@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS observations (ADR 0024, D3/D5/D8).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """A persisted, evidence-linked observation about ONE learner's learning behaviour.
 
 Contract (docs/plans/observation-recommendation-engine-contract.md):

@@ -5,7 +5,7 @@
  * (surface 4, inventory item B4). Kept only as a redirect so the sitemap and old bookmarks
  * still resolve — the server resolves fwId → {tech, domain path, path slug}; the client renders
  * nothing but the redirect.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

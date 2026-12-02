@@ -1,5 +1,5 @@
 # Praxis924 — seed JavaScript Fundamentals Path 1 (the CONCEPT-COURSE test of the methodology).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # The biggest methodology test yet: not backend→frontend, but application-centric →
 # concept-centric. There is no evolving APPLICATION and no API contract; the learning

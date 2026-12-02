@@ -22,7 +22,7 @@
  * Dashboard never derives or repairs journey state (D7). It renders the effective
  * act from Resume only.
  *
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 "use client"
 

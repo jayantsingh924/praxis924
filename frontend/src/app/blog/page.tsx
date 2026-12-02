@@ -1,7 +1,7 @@
 /*
  * Praxis924 — Build journal (public). A chronological devlog of every feature
  * and architecture chapter, from day one to now, rendered as a timeline.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import Link from "next/link"
 import type { Metadata } from "next"

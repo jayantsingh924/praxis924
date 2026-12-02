@@ -1,5 +1,5 @@
 # Praxis924 — admin learner drill-down: GET /admin/users/{id}/attempts.
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Pins the two rules that make this endpoint safe to show an admin.
 
 The activity timeline could only say "Answered an exercise correctly", so there was

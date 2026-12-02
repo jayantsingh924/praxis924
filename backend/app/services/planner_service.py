@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS Action Planner (Spec 5). Deterministic; the LLM writes only prose (later).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """Article III, part 2. Takes diagnoses (Spec 4) and produces the daily plan — ordered,
 bounded, momentum-preserving. Selection is PURE deterministic code (D6/Spec 5 INV-30); no
 LLM here. Objective: expected next-attempt improvement, subject to coverage/prerequisite

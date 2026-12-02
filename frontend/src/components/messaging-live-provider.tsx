@@ -1,6 +1,6 @@
 /*
  * Praxis924 — owns the single app-wide messaging WebSocket (renders nothing).
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * Mounted once per layout so live messaging works on every page even though the
  * open chat now renders inline on /messages (no floating dock). Responsibilities:

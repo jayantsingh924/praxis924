@@ -3,7 +3,7 @@
 # bottleneck — the redesigned reference validator caught every single hallucinated reference,
 # but a lone bounded replacement attempt wasn't enough headroom against how persistently the
 # model reproduced the same defect class on an unguided retry).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # "10 interactive exercises" is the lesson's product/UI contract, not a soft target. Before
 # this fix, a slot that failed all its generation attempts simply left the lesson with fewer

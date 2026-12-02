@@ -1,5 +1,5 @@
 # Praxis924 — Mentor OS planner: prerequisite redirect + dedupe + skill_name (Spec 5 / D13).
-# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+# Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 """A WEAK_PREREQUISITE must not surface the blocked symptom skill — it redirects to the deepest
 unmet prerequisite the learner should actually practice, deduped, and every item is named."""
 import uuid

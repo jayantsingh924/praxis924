@@ -1,6 +1,6 @@
 /*
  * Praxis924 — admin: what ONE learner did on ONE lesson.
- * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
+ * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
  * The deepest level of the learner drill-down. The user page could say "answered an
  * exercise incorrectly"; this says which question, what they picked, what was right,
