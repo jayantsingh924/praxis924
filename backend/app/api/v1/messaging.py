@@ -4,6 +4,7 @@
 # History + management over plain REST; live delivery (typing/read/new message)
 # is pushed over the WebSocket endpoint in `ws_messaging.py`.
 
+import asyncio
 import json
 import logging
 import uuid as uuidlib
@@ -235,7 +236,15 @@ async def messaging_ws(websocket: WebSocket, token: str = Query(...)):
     joined: set[str] = set()  # conversation rooms this socket is viewing (for cleanup)
     try:
         while True:
-            raw = await websocket.receive_text()
+            try:
+                # A quiet socket can still receive messages, so checking only
+                # after inbound frames leaves a revoked session subscribed.
+                raw = await asyncio.wait_for(websocket.receive_text(), timeout=15)
+            except asyncio.TimeoutError:
+                if not await run_in_threadpool(_ws_token_is_current, user_id, token_version):
+                    await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+                    break
+                continue
             if not await run_in_threadpool(_ws_token_is_current, user_id, token_version):
                 await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
                 break
