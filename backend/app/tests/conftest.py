@@ -28,7 +28,7 @@ def _reset_login_guard():
     file cannot forget it. No-ops when Redis is unreachable (the guard fails open
     there anyway, so there is nothing to clear).
     """
-    from app.services import login_guard
+    from app.domains.identity.services import login_guard
     login_guard.reset_all()
     yield
 

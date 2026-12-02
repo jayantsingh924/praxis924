@@ -4,7 +4,7 @@
 # `llm_service` must catch this independent of what any LLM call returns.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
-from app.services.llm_service import llm_service
+from app.integrations.ai.llm_service import llm_service
 
 # VERBATIM (trimmed) fixture from the Variables and Basic Syntax pilot draft.
 DUPLICATED_SUMMARY = (

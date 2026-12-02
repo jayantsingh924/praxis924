@@ -9,12 +9,11 @@ These pin the correction AND its limit. The limit matters more: a bootstrap that
 outrank real activity would be a worse bug than the one it fixes, because it would silently
 pull learners backwards out of lessons they were part-way through.
 """
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology,
-)
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import journey_authority as ja
-from app.services import learner_state, lesson_state_service
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.learning.services import journey_authority as ja
+from app.domains.learning.services import learner_state
+from app.domains.curriculum.services import lesson_state_service
 
 
 def _tech(db, slug, *, published=True, with_content=True):

@@ -14,10 +14,8 @@
 
 import inspect
 
-from app.services import generation_workflow as gw
-from app.services.content_generation import (
-    MAX_IMPROVE_ROUNDS, MAX_SOURCE_CHARS, SCORE_THRESHOLD, SECTION_PLAN,
-)
+from app.domains.curriculum.workflows import generation_workflow as gw
+from app.domains.curriculum.services.content_generation import MAX_IMPROVE_ROUNDS, MAX_SOURCE_CHARS, SCORE_THRESHOLD, SECTION_PLAN
 
 
 def code_only(text: str) -> str:

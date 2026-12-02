@@ -14,12 +14,12 @@ from langchain_core.messages import AIMessage, AIMessageChunk
 
 from app.core.config import settings
 from app.core.security import get_password_hash
-from app.models.content import ContentItem, ContentStatus, Exercise, ExerciseType, Framework, Technology
-from app.models.progress import ExerciseAttempt, LessonProgress
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.progress import ExerciseAttempt, LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 from app.prompts.chat_templates import TOOL_MARKER, build_tool_instruction
-from app.services.lucy_graph import parse_tool_request, run_turn, stream_turn
-from app.services.lucy_tools import build_tools
+from app.domains.mentor.services.lucy_graph import parse_tool_request, run_turn, stream_turn
+from app.domains.mentor.services.lucy_tools import build_tools
 
 
 class _ScriptedLLM:

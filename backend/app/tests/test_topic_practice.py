@@ -9,14 +9,14 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.models.challenge import ChallengeAttempt, LessonChallenge
-from app.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
-from app.models.learner_state import LearnerSkillState
-from app.models.progress import LessonProgress
-from app.models.user import ExperienceLevel, User
-from app.repositories.mastery_repository import mastery_repository as mastery
-from app.repositories.skill_repository import skill_repository as skills
-from app.services import practice_service as ps
+from app.domains.learning.models.challenge import ChallengeAttempt, LessonChallenge
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.learning.models.progress import LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.mastery_repository import mastery_repository as mastery
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.learning.services import practice_service as ps
 
 
 def _sfx():
@@ -146,7 +146,7 @@ def test_untouched_skill_reads_unknown_silent_no_evidence(db_session):
 
 def test_reason_codes_derivations():
     """Pure TP-7 table checks over synthetic StateViews — no DB."""
-    from app.repositories.mastery_repository import StateView
+    from app.domains.learning.repositories.mastery_repository import StateView
     mk = lambda **kw: StateView(**{**dict(
         skill_id=uuid.uuid4(), exists=True, p_known=0.5, effective_mastery=0.5,
         certainty=0.5, first_try_rate=1.0, retrievability=1.0, attempts=2,
@@ -200,9 +200,7 @@ def test_endpoints_write_nothing(db_session):
 # --- Schema freeze (additive-only public contract) ----------------------------
 
 def test_response_schema_freeze():
-    from app.api.v1.practice import (
-        PracticeChallengeOut, PracticeSkillOut, PracticeSkillsIndexOut, PracticeTopicOut,
-    )
+    from app.domains.learning.api.practice import PracticeChallengeOut, PracticeSkillOut, PracticeSkillsIndexOut, PracticeTopicOut
     assert set(PracticeSkillOut.model_fields) == {
         "skill_id", "slug", "name", "description", "state", "rung", "provisional",
         "attempts", "eligible_challenges", "solved_challenges", "reason_codes",

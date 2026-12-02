@@ -188,8 +188,8 @@ Docker Compose:
 | Technology | Where | Why it is used | Important packages/files | Alternatives |
 | --- | --- | --- | --- | --- |
 | Python 3.14 | Backend | Modern Python runtime for FastAPI and services. | `backend/pyproject.toml`, `backend/Dockerfile` | Python 3.12/3.13 would be more conservative. |
-| FastAPI | Backend API | Async-friendly API framework with OpenAPI docs and dependency injection. | `backend/app/main.py`, `backend/app/api/v1/*` | Django REST Framework, Flask. |
-| SQLAlchemy 2 | ORM | Declarative models, repositories, Postgres access. | `backend/app/models/*`, `repositories/*` | Django ORM, SQLModel. |
+| FastAPI | Backend API | Async-friendly API framework with OpenAPI docs and dependency injection. | `backend/app/main.py`, `backend/app/api/v1/*`, domain routers | Django REST Framework, Flask. |
+| SQLAlchemy 2 | ORM | Declarative models, repositories, Postgres access. | `backend/app/domains/*/models/*`, `backend/app/domains/*/repositories/*` | Django ORM, SQLModel. |
 | Alembic | Migrations | Versioned database schema changes. | `backend/migrations/*` | Flyway, raw SQL migrations. |
 | PostgreSQL 16 | Database | Primary relational store. | `docker-compose.yml` | MySQL, SQLite for dev only. |
 | pgvector | Vector search | Stores dataset embeddings for RAG retrieval. | `ContentChunk.embedding`, startup `CREATE EXTENSION` | External vector DB: Pinecone, Weaviate, Qdrant. |
@@ -621,7 +621,7 @@ had NVIDIA first). Code remains authoritative if they ever diverge again.
 
 There is no longer a second, LangChain-specific provider chain. `core/lc_setup.py` — which bound
 one provider at build time and bypassed this failover — was deleted along with the standalone
-lesson tutor; LangChain/LangGraph now reach the LLM only through `services/llm_runnable.py`, and
+lesson tutor; LangChain/LangGraph now reach the LLM only through `integrations/ai/llm_runnable.py`, and
 a CI test fails the build if any module imports a native provider class. See
 [ADR-0009](../decisions/0009-langgraph-over-a-runnable-never-native-providers.md).
 

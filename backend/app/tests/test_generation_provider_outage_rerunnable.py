@@ -19,13 +19,10 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationRun, GenerationRunStatus,
-    GenerationStatus, LessonLevel, LessonSection, Technology,
-)
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import generation_workflow as gw
-from app.services.content_generation import LLMUnavailableError
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationRun, GenerationRunStatus, GenerationStatus, LessonLevel, LessonSection, Technology
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.workflows import generation_workflow as gw
+from app.domains.curriculum.services.content_generation import LLMUnavailableError
 
 
 @pytest.fixture

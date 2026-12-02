@@ -26,10 +26,10 @@ from pathlib import Path
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.models.user import User
+from app.domains.identity.models.user import User
 from app.scripts.reset_content import snapshot_founding_testers
-from app.services import email_service
-from app.services.email_service import send_v2_reset_notification
+from app.integrations.email import email_service
+from app.integrations.email.email_service import send_v2_reset_notification
 
 CONFIRM_TOKEN = "SEND_V2_NOTIFICATION"
 LEDGER_NAME = "v2_notification_sent.json"

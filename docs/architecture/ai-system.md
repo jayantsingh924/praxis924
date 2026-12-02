@@ -4,13 +4,14 @@ Canonical reference for everything AI/LLM in this codebase: providers, prompt li
 the generation/review pipeline, RAG, embeddings, cost, and what's planned but not yet built.
 Read this instead of hunting across CLAUDE.md / ADRs / status docs for AI-specific detail.
 
-> The provider chain is **Groq → NVIDIA → Gemini → HF** (`backend/app/services/llm_service.py`).
+> The provider chain is **Groq → NVIDIA → Gemini → HF**
+> (`backend/app/integrations/ai/llm_service.py`).
 > CLAUDE.md and ADR-0003 used to omit NVIDIA; both were corrected on 2026-07-18, so all four
 > now agree with the code. If you find a doc still claiming a three-provider chain, the code wins.
 
 ## 1. Providers & failover
 
-Single `LLMService` singleton (`backend/app/services/llm_service.py`). All chat — generation,
+Single `LLMService` singleton (`backend/app/integrations/ai/llm_service.py`). All chat — generation,
 Lucy, mock interview, grading — routes through `_chat()`, which fails over across the chain
 rather than hard-depending on one provider.
 
@@ -36,11 +37,11 @@ rather than hard-depending on one provider.
 
 ## 2. Generation pipeline & review loop
 
-`backend/app/services/generation_workflow.py`, run as a **DBOS durable workflow** (survives
+`backend/app/domains/curriculum/workflows/generation_workflow.py`, run as a **DBOS durable workflow** (survives
 crashes/restarts mid-pipeline without corrupting state — ADR-0004) — see CLAUDE.md's "Lesson
 generation" flow for the full step order (grounded source → 4 sections → exercises → persist).
 
-Review loop constants (`content_generation.py:34-40`):
+Review loop constants (`backend/app/domains/curriculum/services/content_generation.py:34-40`):
 - `SCORE_THRESHOLD = 7`
 - `MAX_IMPROVE_ROUNDS = 2`
 - `MAX_SOURCE_CHARS = 3000` (grounded source cap — re-sent every prompt, controls TPM burn)
@@ -56,7 +57,7 @@ a re-runnable state instead of persisting partial/placeholder content.
 
 ## 3. Exercise planner
 
-`backend/app/services/exercise_planner.py` (added most recently — see CHANGELOG/git log for
+`backend/app/domains/curriculum/services/exercise_planner.py` (added most recently — see CHANGELOG/git log for
 when). Two responsibilities:
 - `validate_metadata()`: sanitizes LLM-extracted `LessonMetadata`; currently forces
   `exercise_capabilities = [mcq]` — **exercises are MCQ-only platform-wide** by explicit design
@@ -73,11 +74,11 @@ Wired into both the main generation workflow (`generation_workflow.py:316-338`: 
 
 - **Embedding model:** `settings.EMBED_MODEL` (`sentence-transformers/all-MiniLM-L6-v2`),
   dim `settings.EMBED_DIM = 384`, always via Hugging Face regardless of chat provider
-  (`embeddings.py`). Batches of 32, retries 4x.
+  (`backend/app/integrations/embeddings/embeddings.py`). Batches of 32, retries 4x.
 - **Storage:** pgvector (`content_chunks.embedding`, `Vector(384)`) — chosen over a dedicated
   vector DB to avoid an extra service for this project's scale (ADR-0001). No HNSW index
   tuning yet; revisit if corpus size grows enough to matter.
-- **Indexing** (`datasource_service.py::index_data_source`): chunks are stored *before*
+- **Indexing** (`backend/app/domains/curriculum/services/datasource_service.py::index_data_source`): chunks are stored *before*
   embedding, so keyword search still works if embedding fails outright. `MAX_CHUNK_CHARS = 2000`,
   capped by `settings.MAX_INDEX_CHUNKS`.
 - **Retrieval** (`datasource_service.py::retrieve_chunks`): vector search (cosine distance) →
@@ -98,14 +99,12 @@ gaps worth knowing about without opening that file:
 - **No global AI cost accounting dashboard** exists; cost risk today is a qualitative table, not
   metered spend.
 
-## 6. Taxonomy (planned, not implemented)
+## 6. Taxonomy
 
-There is no taxonomy code anywhere in `backend/app/services/`. It's the **next planned sprint**
-(paired with the review-run work in §2), per `../project-status.md` and the approved-but-unbuilt
-plan doc `docs/plans/ai-content-qa-and-taxonomy-check.md`. Planned shape (subject to change before
-it's actually built): a `taxonomy_entries` table + a "lookup-first" classifier prompt
-(`classify_technology` — check existing taxonomy entries before asking the LLM to invent a new
-one, to keep the taxonomy from drifting into near-duplicate tags over time).
+Taxonomy is curriculum-owned: the `TaxonomyEntry` model is in
+`backend/app/domains/curriculum/models/content.py`, and seeding/classification logic lives in
+`backend/app/domains/curriculum/services/taxonomy_service.py`. The admin classifier route is in
+`backend/app/domains/curriculum/api/admin.py`; startup seeds the taxonomy idempotently.
 
 ## 7. Future: LangGraph
 

@@ -11,11 +11,11 @@ import pytest
 from app.tests._factory import core_domain
 
 from app.core.security import get_password_hash
-from app.models.content import ContentItem, Framework, Technology
-from app.models.user import ExperienceLevel, User, UserRole
-from app.repositories.review_repository import review_repository
-from app.services.lesson_review import compute_review
-from app.services.llm_service import llm_service
+from app.domains.curriculum.models.content import ContentItem, Framework, Technology
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.learning.repositories.review_repository import review_repository
+from app.domains.curriculum.services.lesson_review import compute_review
+from app.integrations.ai.llm_service import llm_service
 
 
 @pytest.fixture(autouse=True)

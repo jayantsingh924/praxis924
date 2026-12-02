@@ -9,10 +9,10 @@
 
 import inspect
 
-from app.api.v1 import admin as admin_api
-from app.repositories.research_repository import research_repository
-from app.schemas import research as research_schemas
-from app.schemas.content import CitationOut
+from app.domains.curriculum.api import admin as admin_api
+from app.domains.curriculum.repositories.research_repository import research_repository
+from app.domains.curriculum.schemas import research as research_schemas
+from app.domains.curriculum.schemas.content import CitationOut
 
 
 ADMIN_SRC = inspect.getsource(admin_api)
@@ -149,7 +149,7 @@ def test_pack_lookup_is_scoped_to_research_kind():
 def test_active_pack_mirrors_the_generation_side_choice():
     """If the repository and `_usable_research_pack` disagree, the admin UI reports one
     pack while grounding uses another."""
-    from app.services import generation_workflow as gw
+    from app.domains.curriculum.workflows import generation_workflow as gw
 
     repo_src = inspect.getsource(research_repository.active_pack)
     gen_src = inspect.getsource(gw._usable_research_pack)

@@ -4,12 +4,12 @@
 stream (INV-B) and be idempotent — the two guarantees the production backfill relies on."""
 import uuid
 
-from app.models.content import Technology, Domain, Framework, ContentItem, Exercise, ExerciseType, LessonLevel
-from app.models.learner_state import LearnerSkillState
-from app.models.user import User, ExperienceLevel
-from app.repositories.skill_repository import skill_repository as skills
-from app.repositories.progress_repository import progress_repository as progress
-from app.repositories.mastery_repository import mastery_repository as mastery
+from app.domains.curriculum.models.content import Technology, Domain, Framework, ContentItem, Exercise, ExerciseType, LessonLevel
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.identity.models.user import User, ExperienceLevel
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.learning.repositories.progress_repository import progress_repository as progress
+from app.domains.learning.repositories.mastery_repository import mastery_repository as mastery
 
 
 def _sfx():
@@ -43,7 +43,7 @@ def _snap(row):
 
 
 def _challenge(db, lesson, skill_id):
-    from app.models.challenge import LessonChallenge
+    from app.domains.learning.models.challenge import LessonChallenge
     row = LessonChallenge(lesson_id=lesson.id, order_index=0, title=f"C-{_sfx()}",
                           skill_id=skill_id, is_generated=True, description="Do it.")
     db.add(row); db.commit(); db.refresh(row)
@@ -52,7 +52,7 @@ def _challenge(db, lesson, skill_id):
 
 def _grade(db, monkeypatch, *, user, lesson, challenge_id, passed, is_submit=True):
     """Drive the LIVE emission path with the judge stubbed — parity is against this."""
-    from app.services import challenge_service
+    from app.domains.learning.services import challenge_service
     monkeypatch.setattr(
         challenge_service.llm_service, "grade_code",
         lambda **kw: {"passed": passed, "feedback": "stub", "scores": None},
@@ -84,7 +84,7 @@ def test_backfill_matches_incremental_and_is_idempotent(db_session):
     assert _snap(db.query(LearnerSkillState).filter_by(user_id=u.id, skill_id=skill.id).first()) == rebuilt
 
     # Replay only: the attempt history is untouched (still 3 rows).
-    from app.models.progress import ExerciseAttempt
+    from app.domains.learning.models.progress import ExerciseAttempt
     assert db.query(ExerciseAttempt).filter_by(user_id=u.id).count() == 3
 
 
@@ -156,7 +156,7 @@ def test_replay_tolerates_deleted_challenge_history(db_session, monkeypatch):
     _grade(db, monkeypatch, user=u, lesson=lesson, challenge_id=ch.id, passed=True)
     assert _snap(_row(db, u, skill))[5] == 1
 
-    from app.repositories.challenge_repository import challenge_repository
+    from app.domains.learning.repositories.challenge_repository import challenge_repository
     challenge_repository.delete_for_lesson(db, lesson.id)   # regeneration-style hard delete
 
     n = mastery.rebuild_and_persist(db, u.id, skill.id)     # must not raise

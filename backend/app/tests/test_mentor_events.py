@@ -8,16 +8,16 @@ import re
 import uuid
 from datetime import datetime, timezone
 
-from app.models.content import Technology, Domain, Framework, ContentItem
-from app.models.learner_state import LearnerSkillState
-from app.models.learner_event import LearnerEvent
-from app.models.user import User, ExperienceLevel
-from app.repositories.skill_repository import skill_repository as skills
-from app.repositories.mastery_repository import mastery_repository as mastery
-from app.repositories.progress_repository import progress_repository as progress
-from app.services import mentor_events as me
-from app.services import planner_service as pl
-from app.services import mastery_service as ms
+from app.domains.curriculum.models.content import Technology, Domain, Framework, ContentItem
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.mentor.models.learner_event import LearnerEvent
+from app.domains.identity.models.user import User, ExperienceLevel
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.learning.repositories.mastery_repository import mastery_repository as mastery
+from app.domains.learning.repositories.progress_repository import progress_repository as progress
+from app.domains.mentor.services import mentor_events as me
+from app.domains.learning.services import planner_service as pl
+from app.domains.learning.services import mastery_service as ms
 
 NOW = datetime(2026, 6, 1, tzinfo=timezone.utc)
 

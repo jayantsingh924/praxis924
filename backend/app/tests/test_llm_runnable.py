@@ -14,13 +14,9 @@ import pathlib
 import pytest
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, SystemMessage
 
-from app.services import llm_runnable as mod
-from app.services.llm_runnable import (
-    LLMServiceRunnable,
-    LLMUnavailable,
-    to_provider_messages,
-)
-from app.services.llm_service import llm_service
+from app.integrations.ai import llm_runnable as mod
+from app.integrations.ai.llm_runnable import LLMServiceRunnable, LLMUnavailable, to_provider_messages
+from app.integrations.ai.llm_service import llm_service
 
 BACKEND = pathlib.Path(__file__).resolve().parents[2]
 
@@ -62,7 +58,7 @@ def test_no_module_imports_a_native_langchain_provider_class():
     assert not offenders, (
         "Native LangChain provider classes bind ONE provider at build time and lose "
         "LLMService's per-call failover — the exact regression that killed "
-        "services/tutor_chain.py. Use app.services.llm_runnable instead.\n  "
+        "services/tutor_chain.py. Use app.integrations.ai.llm_runnable instead.\n  "
         + "\n  ".join(offenders)
     )
 

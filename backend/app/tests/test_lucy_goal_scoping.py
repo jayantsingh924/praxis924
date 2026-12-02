@@ -34,14 +34,12 @@ already do.
 import uuid
 from datetime import datetime, timezone
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology,
-)
-from app.models.mentor_observation import MentorObservation
-from app.models.progress import LessonProgress
-from app.models.user import ExperienceLevel, User
-from app.repositories.skill_repository import skill_repository
-from app.services.goal_path_service import goal_path_service
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.mentor.models.mentor_observation import MentorObservation
+from app.domains.learning.models.progress import LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.skill_repository import skill_repository
+from app.domains.learning.services.goal_path_service import goal_path_service
 
 NOW = datetime(2026, 9, 4, tzinfo=timezone.utc)
 
@@ -125,7 +123,7 @@ def test_current_lesson_inference_ignores_an_off_goal_lesson_even_if_most_recent
     the most recently touched row overall."""
     from datetime import timedelta
 
-    from app.services.lucy_service import resolve_current_lesson_id
+    from app.domains.mentor.services.lucy_service import resolve_current_lesson_id
 
     w = _world(db_session)
     user = _learner(db_session, track=None)   # role goal: no learning_track, by design
@@ -146,7 +144,7 @@ def test_current_lesson_inference_ignores_an_off_goal_lesson_even_if_most_recent
 def test_current_lesson_inference_prefers_an_on_goal_lesson_over_a_more_recent_off_goal_one(db_session):
     from datetime import timedelta
 
-    from app.services.lucy_service import resolve_current_lesson_id
+    from app.domains.mentor.services.lucy_service import resolve_current_lesson_id
 
     w = _world(db_session)
     user = _learner(db_session, track=None)
@@ -175,7 +173,7 @@ def test_mentor_observation_grounding_excludes_an_off_goal_observation(db_sessio
     """Scenario 3 (owner's list): an unresolved observation about a skill the ACTIVE goal
     does not need must never reach Lucy's system prompt — same rule
     `mission_composer._in_universe` already enforces for Dashboard/Journey recommendations."""
-    from app.services.lucy_service import build_mentor_observation_context
+    from app.domains.mentor.services.lucy_service import build_mentor_observation_context
 
     w = _world(db_session)
     user = _learner(db_session, track=None)
@@ -192,7 +190,7 @@ def test_mentor_observation_grounding_excludes_an_off_goal_observation(db_sessio
 def test_mentor_observation_grounding_excludes_unattributed_observations_for_a_goal_first_learner(db_session):
     """Same rule as the mission_composer recommendation leak (Pass 6): an observation with NO
     skill_id cannot be verified as goal-relevant and must not be defaulted to allowed."""
-    from app.services.lucy_service import build_mentor_observation_context
+    from app.domains.mentor.services.lucy_service import build_mentor_observation_context
 
     w = _world(db_session)
     user = _learner(db_session, track=None)
@@ -212,7 +210,7 @@ def test_mentor_observation_grounding_excludes_unattributed_observations_for_a_g
 # --- 3+4. lucy_tools: no stale off-goal lesson, no platform-wide progress count -----------
 
 def test_current_progress_tool_does_not_report_an_off_goal_lesson_as_current(db_session):
-    from app.services.lucy_tools import build_tools
+    from app.domains.mentor.services.lucy_tools import build_tools
 
     w = _world(db_session)
     user = _learner(db_session, track=None)
@@ -228,7 +226,7 @@ def test_current_progress_tool_does_not_report_an_off_goal_lesson_as_current(db_
 
 
 def test_find_practice_exercise_tool_does_not_fall_back_to_an_off_goal_lesson(db_session):
-    from app.services.lucy_tools import build_tools
+    from app.domains.mentor.services.lucy_tools import build_tools
 
     w = _world(db_session)
     user = _learner(db_session, track=None)

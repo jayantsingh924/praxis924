@@ -17,11 +17,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
-from app.models.content import (
-    ContentItem, ContentStatus, Exercise, ExerciseRevision, ExerciseType,
-    Framework, GenerationStatus, Technology,
-)
-from app.services.exercise_content_hash import HASHED_FIELDS, content_hash
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, ExerciseRevision, ExerciseType, Framework, GenerationStatus, Technology
+from app.domains.curriculum.services.exercise_content_hash import HASHED_FIELDS, content_hash
 
 
 @pytest.fixture
@@ -202,7 +199,7 @@ def test_no_update_path_is_introduced_for_revisions():
     """Append-only by convention, the same way ChatAuditLog is. Enforced by there
     being no update method to call — if a future repository grows one, this fails
     and the reviewer has to justify rewriting what a learner was shown."""
-    from app.repositories import content_repository as module
+    from app.domains.curriculum.repositories import content_repository as module
 
     repo = module.content_repository
     offenders = [

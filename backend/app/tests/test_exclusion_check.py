@@ -5,7 +5,7 @@
 # the taught-vs-named distinction: a raw grep would fail all three; the checker must pass the
 # two legitimate uses and flag only genuine teaching.
 
-from app.services.exclusion_check import check_section, summarize
+from app.domains.curriculum.services.exclusion_check import check_section, summarize
 
 
 def _classes(hits):

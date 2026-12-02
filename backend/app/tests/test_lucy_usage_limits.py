@@ -12,8 +12,8 @@ import pytest
 
 from app.core.config import settings
 from app.core.security import get_password_hash
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import lucy_usage
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.mentor.services import lucy_usage
 
 
 class _FakeRedis:
@@ -164,7 +164,7 @@ def test_exhausted_learner_gets_429_with_a_machine_readable_code(client, db_sess
         raise AssertionError("a refused turn must make NO LLM call")
 
     monkeypatch.setattr(lucy_service_module := __import__(
-        "app.services.lucy_service", fromlist=["send_message"]), "send_message", _fail_if_called)
+        "app.domains.mentor.services.lucy_service", fromlist=["send_message"]), "send_message", _fail_if_called)
 
     resp = client.post(f"/api/v1/chat/sessions/{sid}/message", json={"content": "hi"}, headers=headers)
     assert resp.status_code == 429

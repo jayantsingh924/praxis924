@@ -14,10 +14,8 @@ import sys
 from uuid import UUID
 
 from app.core.database import SessionLocal
-from app.models.content import Framework
-from app.services.curriculum_validation import (
-    BLUEPRINTS, GATE, WARN, ADVISORY, load_path, validate,
-)
+from app.domains.curriculum.models.content import Framework
+from app.domains.curriculum.services.curriculum_validation import BLUEPRINTS, GATE, WARN, ADVISORY, load_path, validate
 
 _ICON = {GATE: "GATE", WARN: "WARN", ADVISORY: "INFO"}
 

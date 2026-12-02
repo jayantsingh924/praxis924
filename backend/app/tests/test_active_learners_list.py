@@ -7,12 +7,12 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from app.core.security import get_password_hash
-from app.models.activity import LessonTimeSpent
-from app.models.challenge import ChallengeAttempt, LessonChallenge
-from app.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
-from app.models.progress import ExerciseAttempt, LessonProgress
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import analytics_metrics_service as metrics
+from app.domains.community.models.activity import LessonTimeSpent
+from app.domains.learning.models.challenge import ChallengeAttempt, LessonChallenge
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.progress import ExerciseAttempt, LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.administration.services import analytics_metrics_service as metrics
 
 NOW = datetime(2026, 8, 16, 12, 0, 0, tzinfo=timezone.utc)
 

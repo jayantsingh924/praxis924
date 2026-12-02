@@ -18,7 +18,7 @@ import argparse
 import sys
 
 from app.core.database import SessionLocal
-from app.models.content import ContentItem, LessonSection, SectionType
+from app.domains.curriculum.models.content import ContentItem, LessonSection, SectionType
 
 FW = "a9209c34-73ae-4168-af38-f3731e0f06c3"
 

@@ -20,12 +20,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology,
-)
-from app.models.progress import ExerciseAttempt
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services.exercise_revisions import UNAVAILABLE_QUESTION, get_or_create_revision
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.services.exercise_revisions import UNAVAILABLE_QUESTION, get_or_create_revision
 
 
 def _sfx() -> str:

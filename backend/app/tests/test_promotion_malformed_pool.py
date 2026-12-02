@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
-from app.models.content import ContentItem
+from app.domains.curriculum.models.content import ContentItem
 from app.scripts import ci_content_gate
 from app.scripts.import_content_pool import PoolFormatError, import_content_pool
 

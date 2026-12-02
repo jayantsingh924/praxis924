@@ -17,13 +17,11 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 from app.core.database import Base
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationRun,
-    GenerationRunStatus, GenerationStatus, LessonLevel, LessonSection, Technology,
-)
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationRun, GenerationRunStatus, GenerationStatus, LessonLevel, LessonSection, Technology
 from app.scripts import ci_content_gate
 from app.scripts.import_content_pool import import_content_pool
-from app.services import content_sync, generation_workflow as gw
+from app.domains.curriculum.services import content_sync
+from app.domains.curriculum.workflows import generation_workflow as gw
 
 TECH, DOM, PATH = "t-e2e-accept", "d-e2e-accept", "p1"
 

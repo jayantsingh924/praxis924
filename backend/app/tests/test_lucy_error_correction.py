@@ -1,10 +1,10 @@
 import uuid
 
 from app.tests._factory import core_domain
-from app.models.content import Technology, Framework, ContentItem, ExerciseType, Exercise
-from app.models.progress import ExerciseAttempt
-from app.models.user import User
-from app.services.exercise_revisions import get_or_create_revision
+from app.domains.curriculum.models.content import Technology, Framework, ContentItem, ExerciseType, Exercise
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import User
+from app.domains.curriculum.services.exercise_revisions import get_or_create_revision
 
 
 def _register_and_login(client, email):

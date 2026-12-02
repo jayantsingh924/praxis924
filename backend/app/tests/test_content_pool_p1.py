@@ -17,7 +17,7 @@
 
 import inspect
 
-from app.services import content_sync
+from app.domains.curriculum.services import content_sync
 
 
 def test_apply_pull_itself_defaults_to_draft():
@@ -31,7 +31,7 @@ def test_sync_pull_route_defaults_to_draft_when_status_omitted():
     """The one API-reachable caller that lets an admin choose 'published' explicitly (a
     documented, intentional pull-and-publish action) still falls back to 'draft' when the
     request omits `status` entirely."""
-    from app.api.v1 import admin as admin_api
+    from app.domains.curriculum.api import admin as admin_api
     src = inspect.getsource(admin_api.sync_pull)
     assert 'payload.get("status", "draft")' in src, (
         "the /sync/pull route must default to 'draft' when the request omits `status` — "

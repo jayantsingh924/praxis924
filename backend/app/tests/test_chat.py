@@ -1,9 +1,9 @@
 import json
 import uuid
 import pytest
-from app.models.chat import ChatSession, ChatMessage
-from app.services import lucy_service
-from app.services.llm_service import llm_service
+from app.domains.mentor.models.chat import ChatSession, ChatMessage
+from app.domains.mentor.services import lucy_service
+from app.integrations.ai.llm_service import llm_service
 
 
 def _register_and_login(client, email="chatuser@domain.com"):

@@ -9,8 +9,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from app.core.security import get_password_hash
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import analytics_events_service as ae
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.administration.services import analytics_events_service as ae
 
 NOW = datetime(2026, 8, 15, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -108,7 +108,11 @@ def test_mentor_os_log_is_a_completely_separate_table():
     for cross-contamination (e.g. someone importing LearnerEvent into
     analytics_events_service.py, or vice versa)."""
     app_root = pathlib.Path(__file__).resolve().parents[1]
-    analytics_service = (app_root / "services" / "analytics_events_service.py").read_text(encoding="utf-8")
-    mentor_service = (app_root / "services" / "mentor_events.py").read_text(encoding="utf-8")
+    analytics_service = (
+        app_root / "domains" / "administration" / "services" / "analytics_events_service.py"
+    ).read_text(encoding="utf-8")
+    mentor_service = (
+        app_root / "domains" / "mentor" / "services" / "mentor_events.py"
+    ).read_text(encoding="utf-8")
     assert "LearnerEvent" not in analytics_service
     assert "AnalyticsEvent" not in mentor_service

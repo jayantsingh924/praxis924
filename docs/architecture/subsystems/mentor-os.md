@@ -117,11 +117,11 @@ Reference taxonomy (`Building REST APIs with FastAPI`, 5 canonical skills):
 
 ## Where things live
 
-- **Backend**: `services/mastery_service.py` (pure BKT×decay), `assertion_service.py` (state/rung
-  classification), `diagnosis_service.py`, `planner_service.py`, `mentor_events.py`, `restraint_gate.py`,
-  `mentor_delivery.py`; repos `mastery_repository.py` (single writer), `skill_repository.py`; route
-  `api/v1/mentor.py` (`GET /mentor/presence`); models `models/skill.py`, `learner_state.py`,
-  `learner_daily_plan.py`, `learner_event.py`.
+- **Backend**: learning services (`mastery_service.py`, `assertion_service.py`,
+  `diagnosis_service.py`, `planner_service.py`) and repositories (`mastery_repository.py`,
+  `skill_repository.py`) live under `domains/learning/`. Mentor services (`mentor_events.py`,
+  `restraint_gate.py`, `mentor_delivery.py`), the route `domains/mentor/api/mentor.py`
+  (`GET /mentor/presence`), and Mentor OS event models live under `domains/mentor/`.
 - **Frontend**: `components/lucy-presence.tsx` (the card, mounted on `/dashboard`), `lucy-launcher.tsx`
   (app-wide floating presence indicator), `services/mentor-service.ts` + `use-mentor-presence.ts`.
 - **Onboarding a new curriculum**: `app/scripts/seed_rest_api_skills.py` is the reference seed to model a

@@ -9,14 +9,7 @@
 # inside generation, so a spurious rejection burns real LLM retries and can starve
 # a slot to empty — a worse outcome than the flaw being caught.
 
-from app.services.exercise_validators import (
-    find_duplicate_questions,
-    is_anchored_exercise_item,
-    is_clean_exercise_item,
-    questions_are_duplicates,
-    validate_exercise_item,
-    validate_question_anchoring,
-)
+from app.domains.curriculum.services.exercise_validators import find_duplicate_questions, is_anchored_exercise_item, is_clean_exercise_item, questions_are_duplicates, validate_exercise_item, validate_question_anchoring
 
 MCQ = "mcq"
 
@@ -402,7 +395,7 @@ def test_rephrased_recall_question_is_still_rejected_for_lacking_an_anchor():
     }
     # Confirm this fixture genuinely evades the shape blacklist — otherwise the test would be
     # proving the wrong mechanism caught it.
-    from app.services.exercise_validators import _RECALL_TEMPLATES
+    from app.domains.curriculum.services.exercise_validators import _RECALL_TEMPLATES
     assert not any(t.search(item["question"]) for t in _RECALL_TEMPLATES), \
         "fixture must evade the template blacklist to test the anchoring rule, not the templates"
 
@@ -599,7 +592,7 @@ def test_research_evidence_anchor_still_works_unchanged_when_no_lesson_code_supp
 
 
 def test_extract_lesson_code_blocks_pulls_only_fenced_code_not_prose():
-    from app.services.exercise_validators import extract_lesson_code_blocks
+    from app.domains.curriculum.services.exercise_validators import extract_lesson_code_blocks
     lesson_content = (
         "### Understanding break and continue\n\n"
         "In Python, break and continue are essential for managing loop execution.\n\n"
@@ -617,7 +610,7 @@ def test_extract_lesson_code_blocks_pulls_only_fenced_code_not_prose():
 # Text Manipulation drafted 5 near-identical `.replace()` questions)
 # --------------------------------------------------------------------------
 
-from app.services.exercise_validators import answer_shape, is_repetitive_answer_shape  # noqa: E402
+from app.domains.curriculum.services.exercise_validators import answer_shape, is_repetitive_answer_shape  # noqa: E402
 
 
 def test_replace_calls_with_different_literals_collapse_to_the_same_shape():
@@ -669,7 +662,7 @@ def test_different_methods_are_not_treated_as_the_same_shape():
 # none of which the lesson ever mentioned, as if they were real facts)
 # --------------------------------------------------------------------------
 
-from app.services.exercise_validators import find_reference_defect, is_referentially_clean  # noqa: E402
+from app.domains.curriculum.services.exercise_validators import find_reference_defect, is_referentially_clean  # noqa: E402
 
 LESSON_CONTENT = (
     "Visit python.org to download the installer. Run `python --version` to verify, then "

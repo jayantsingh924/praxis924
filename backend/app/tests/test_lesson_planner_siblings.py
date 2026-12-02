@@ -7,7 +7,7 @@
 # reach the rendered prompt.
 
 from app.prompts.lesson_planner import LESSON_PLANNER
-from app.services.llm_service import LLMService
+from app.integrations.ai.llm_service import LLMService
 
 
 def _rendered(monkeypatch, siblings):

@@ -10,8 +10,8 @@
 
 import pytest
 from app.core.security import get_password_hash
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services.llm_service import LLMService, llm_service
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.integrations.ai.llm_service import LLMService, llm_service
 
 
 @pytest.fixture(autouse=True)
@@ -248,7 +248,7 @@ def test_map_roadmap_paths_skips_non_dict_entries():
 
 
 def test_coerce_enum_value_never_raises_on_bad_input():
-    from app.models.content import DifficultyLevel
+    from app.domains.curriculum.models.content import DifficultyLevel
     svc = LLMService()
     assert svc._coerce_enum_value("not-a-real-difficulty", DifficultyLevel) is None
     assert svc._coerce_enum_value(None, DifficultyLevel) is None

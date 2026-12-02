@@ -6,13 +6,13 @@ endpoint writes nothing; the response contract is frozen additive-only."""
 import uuid
 from datetime import datetime, timezone
 
-from app.models.challenge import LessonChallenge
-from app.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
-from app.models.learner_state import LearnerSkillState
-from app.models.user import ExperienceLevel, User
-from app.repositories.mastery_repository import mastery_repository as mastery
-from app.repositories.skill_repository import skill_repository as skills
-from app.services import practice_service as ps
+from app.domains.learning.models.challenge import LessonChallenge
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.mastery_repository import mastery_repository as mastery
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.learning.services import practice_service as ps
 
 
 def _sfx():
@@ -86,7 +86,7 @@ def test_context_writes_nothing(db_session):
 
 
 def test_response_schema_freeze():
-    from app.api.v1.mentor import LessonContextChallengeOut, LessonContextOut, LessonContextSkillOut
+    from app.domains.mentor.api.mentor import LessonContextChallengeOut, LessonContextOut, LessonContextSkillOut
     # Additive-only, as the docstring promises. `lesson_state` + its confidence and
     # `challenge_proven` were added by Slice 3C so every Lucy surface reads the SAME
     # canonical completion state as the lesson and practice pages instead of deriving

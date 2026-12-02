@@ -9,57 +9,25 @@ Praxis924/
 |-- backend/
 |   |-- app/
 |   |   |-- api/
-|   |   |   |-- deps.py            # get_current_user, get_optional_user, require_admin
-|   |   |   `-- v1/
-|   |   |       |-- __init__.py    # router wiring (prefixes/tags)
-|   |   |       |-- auth.py
-|   |   |       |-- users.py
-|   |   |       |-- content.py     # learner-facing: browse, tutor[+stream], challenge, grade, explain-code, search
-|   |   |       |-- admin.py       # content mgmt + generation + content-pool
-|   |   |       |-- chat.py
-|   |   |       |-- roadmap.py
-|   |   |       |-- interview.py
-|   |   |       |-- progress.py
-|   |   |       `-- contributions.py
-|   |   |-- core/
-|   |   |   |-- config.py
-|   |   |   |-- database.py
-|   |   |   |-- security.py
-|   |   |   |-- exceptions.py
-|   |   |   |-- seed.py            # auto-seed admin/demo + optional content pool
-|   |   |   |-- dbos_instance.py   # DBOS durable-workflow runtime
-|   |   |   `-- utils.py
-|   |   |-- models/
-|   |   |   |-- user.py
-|   |   |   |-- chat.py
-|   |   |   |-- content.py         # Technology/Framework/ContentItem/LessonSection/Exercise/DataSource/ContentChunk/GenerationRun/LessonCitation + enums
-|   |   |   |-- progress.py        # LessonProgress, ExerciseAttempt, ReviewSchedule
-|   |   |   `-- contributions.py   # LessonContribution
-|   |   |-- repositories/
-|   |   |   |-- user_repository.py
-|   |   |   |-- content_repository.py
-|   |   |   `-- progress_repository.py
-|   |   |-- schemas/               # Pydantic IO models (user, chat, content, progress, ...)
-|   |   |-- services/
-|   |   |   |-- llm_service.py          # provider priority Groq->Gemini->HF, _chat(), stream_chat()
-|   |   |   |-- gemini_service.py
-|   |   |   |-- embeddings.py           # HF embeddings (EMBED_MODEL, EMBED_DIM)
-|   |   |   |-- datasource_service.py   # RAG: chunk/embed/retrieve + lesson search
-|   |   |   |-- content_generation.py   # syllabus + fill_lesson_gaps
-|   |   |   |-- generation_workflow.py  # DBOS durable per-lesson pipeline
-|   |   |   |-- content_ingestion.py    # JSON -> YAML ingest
-|   |   |   |-- pool_service.py         # content-pool export/import/scan
-|   |   |   |-- devpedia_service.py     # DevPedia-format pool interop
-|   |   |   |-- llm_runnable.py           # THE only LangChain->LLM path: Runnable over LLMService (ADR 0009)
-|   |   |   |-- lucy_graph.py             # Lucy's LangGraph turn: tool cycle + per-turn call budget
-|   |   |   |-- lucy_tools.py             # Lucy's 4 read-only, learner-scoped tools
-|   |   |   `-- lucy_usage.py             # per-learner daily limits (Redis, fail-open)
-|   |   |-- prompts/
-|   |   |   `-- chat_templates.py
-|   |   |-- scripts/               # export_pool, import_pool, validate_pool, ingest_python_topics
-|   |   |-- seed_data/             # python_topics.json
-|   |   |-- tests/                 # pytest (+ live-stack integration, marker: integration)
-|   |   `-- main.py               # app factory, lifespan (pgvector + create_all), router include
+|   |   |   |-- deps.py            # shared FastAPI auth/entitlement dependencies
+|   |   |   `-- v1/__init__.py     # versioned router composition; preserves public prefixes/tags
+|   |   |-- core/                  # configuration, DB, security, logging, middleware, exceptions
+|   |   |-- domains/
+|   |   |   |-- identity/         # auth, users, login protection, user administration
+|   |   |   |-- curriculum/       # catalog, authoring, RAG, research, generation, content pool
+|   |   |   |-- learning/         # practice, progress, journey, mastery, goals, diagnostics
+|   |   |   |-- mentor/           # Lucy, chat, Mentor OS capabilities and audit
+|   |   |   |-- community/        # messaging, social, engagement, contributions, notifications
+|   |   |   `-- administration/   # analytics, subscriptions, payments, contact, platform settings
+|   |   |       # Each domain owns its api/, models/, repositories/, schemas/, and services/.
+|   |   |       # Curriculum and learning also own their DBOS workflows under workflows/.
+|   |   |-- integrations/         # reusable external-provider adapters (AI, embeddings, email, payments)
+|   |   |-- models/__init__.py    # explicit registry of every domain model for Alembic/create_all
+|   |   |-- prompts/              # shared prompt templates not assigned to a single domain
+|   |   |-- scripts/              # backend CLI utilities
+|   |   |-- seed_data/            # bundled seed datasets
+|   |   |-- tests/                # pytest (+ live-stack integration, marker: integration)
+|   |   `-- main.py               # application composition root and workflow registration
 |   |-- migrations/               # Alembic env + versions (0001_baseline, 0002_onboarding_fields)
 |   |-- alembic.ini
 |   |-- Dockerfile
@@ -113,19 +81,21 @@ Praxis924/
 
 ## Backend Strategy
 
-The backend currently uses a pragmatic layered structure:
+The backend is a modular monolith organized by business capability:
 
-- `api`: FastAPI routers and dependency wiring.
-- `core`: settings, database session management, JWT/password helpers, exception handlers.
-- `models`: SQLAlchemy persistence models.
-- `schemas`: Pydantic request and response contracts.
-- `repositories`: reusable data-access helpers.
-- `services`: external integrations and business logic (LLM, embeddings, RAG, generation, content pool).
-- `prompts`: prompt builders for LLM calls.
-- `scripts`: CLI utilities (content-pool export/import/validate, topic ingest).
-- `seed_data`: bundled seed datasets (e.g. `python_topics.json`).
-- `migrations`: Alembic environment and versioned migrations.
-- `tests`: pytest unit + live-stack integration tests (marker: `integration`).
+- `api/deps.py` holds dependencies shared across routers; `api/v1/__init__.py` is the single
+  versioned composition point and assigns the existing URL prefixes and OpenAPI tags.
+- `domains/<domain>/` colocates each capability's routers, SQLAlchemy models, repositories,
+  Pydantic schemas, services, and (where needed) durable workflows.
+- `integrations/` contains reusable external-provider adapters. Database-backed orchestration and
+  product policy stay in their owning domains.
+- `core/` contains cross-cutting runtime concerns; `prompts/` retains templates not yet assigned to
+  a single domain.
+- `models/__init__.py` is a compatibility registry that imports every domain model so Alembic and
+  startup `create_all()` see the same metadata.
+- `main.py` composes the application, loads the model registry, and explicitly registers DBOS
+  workflows before launch.
+- `scripts/`, `seed_data/`, `migrations/`, and `tests/` remain application-wide support packages.
 
 New tables are created at application startup with `Base.metadata.create_all(bind=engine)`.
 Alembic **is** configured (`backend/alembic.ini`, `backend/migrations/`) with two migrations

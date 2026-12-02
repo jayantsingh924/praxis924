@@ -6,12 +6,9 @@
 import json
 import os
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework,
-    GenerationStatus, LessonLevel, LessonRevision, LessonSection, SectionType, Technology,
-)
-from app.services import content_sync
-from app.services.content_serialization import serialize_db_lesson
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus, LessonLevel, LessonRevision, LessonSection, SectionType, Technology
+from app.domains.curriculum.services import content_sync
+from app.domains.curriculum.services.content_serialization import serialize_db_lesson
 
 TECH, DOM, PATH = "t-idem", "d-idem", "p1"
 POOL_FILES = ("manifest.json", "learning-paths.json", "lessons.json", "sections.json", "exercises.json")

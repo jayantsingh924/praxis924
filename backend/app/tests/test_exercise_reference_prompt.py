@@ -8,7 +8,7 @@
 # `www.python`) for 2 of 3 pilot lessons, roughly half their slots once the deterministic
 # reference-defect gate started catching it. The fix must reach BOTH generation modes.
 
-from app.services.llm_service import llm_service
+from app.integrations.ai.llm_service import llm_service
 
 
 def test_reference_instruction_present_regardless_of_evidence_grounding(monkeypatch):

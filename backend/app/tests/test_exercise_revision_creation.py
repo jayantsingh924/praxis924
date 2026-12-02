@@ -21,13 +21,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
-from app.models.content import (
-    ContentItem, ContentStatus, Exercise, ExerciseRevision, ExerciseType,
-    Framework, GenerationStatus, Technology,
-)
-from app.services import generation_workflow as gw
-from app.services.exercise_content_hash import content_hash
-from app.services.exercise_revisions import current_revision_id, get_or_create_revision
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, ExerciseRevision, ExerciseType, Framework, GenerationStatus, Technology
+from app.domains.curriculum.workflows import generation_workflow as gw
+from app.domains.curriculum.services.exercise_content_hash import content_hash
+from app.domains.curriculum.services.exercise_revisions import current_revision_id, get_or_create_revision
 
 
 @pytest.fixture
@@ -207,7 +204,7 @@ def test_the_fill_gaps_path_also_creates_revisions(wf_db):
 def test_reordering_exercises_creates_no_revisions(wf_db):
     """order_index is presentation, not content (ADR-0010, decision 9). If it
     leaked into the hash, every admin drag would mint a revision per exercise."""
-    from app.repositories.content_repository import content_repository
+    from app.domains.curriculum.repositories.content_repository import content_repository
 
     lesson = _seed_lesson(wf_db)
     _persist(lesson, _slots(3), "First")

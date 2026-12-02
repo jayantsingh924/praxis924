@@ -9,9 +9,9 @@ import uuid
 
 import pytest
 
-from app.models.content import Technology, Domain, Framework, ContentItem, Exercise, ExerciseType
+from app.domains.curriculum.models.content import Technology, Domain, Framework, ContentItem, Exercise, ExerciseType
 from app.core.exceptions import ValidationError
-from app.repositories.skill_repository import skill_repository as repo
+from app.domains.learning.repositories.skill_repository import skill_repository as repo
 
 
 def _sfx():
@@ -138,7 +138,7 @@ def test_tag_lesson_skill_idempotent(db_session):
     node = _node(db_session, fw, "jsx")
     repo.tag_lesson_skill(db_session, content_item_id=lesson.id, skill_id=node.id)
     repo.tag_lesson_skill(db_session, content_item_id=lesson.id, skill_id=node.id)
-    from app.models.skill import ContentItemSkill
+    from app.domains.learning.models.skill import ContentItemSkill
     rows = (
         db_session.query(ContentItemSkill)
         .filter(ContentItemSkill.content_item_id == lesson.id)

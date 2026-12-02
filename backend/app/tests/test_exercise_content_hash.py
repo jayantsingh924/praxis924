@@ -15,10 +15,8 @@ import json
 
 import pytest
 
-from app.models.content import Exercise, ExerciseType
-from app.services.exercise_content_hash import (
-    CONTENT_HASH_VERSION, HASHED_FIELDS, canonical_payload, content_hash,
-)
+from app.domains.curriculum.models.content import Exercise, ExerciseType
+from app.domains.curriculum.services.exercise_content_hash import CONTENT_HASH_VERSION, HASHED_FIELDS, canonical_payload, content_hash
 
 HASH_MSG = (
     "Exercise content-hash contract changed. Revisions are deduplicated by this "

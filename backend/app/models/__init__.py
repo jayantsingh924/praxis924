@@ -10,26 +10,35 @@
 # have dropped `contact_messages` (real user submissions) and
 # `push_subscriptions`. CI's migration-drift check cannot catch this: it builds
 # its scratch schema from this same list, so the tables never exist there to be
-# noticed. Only `app/main.py` imported them, which is enough for create_all at
-# startup and not enough for Alembic.
-from app.models import (  # noqa: F401
+# noticed. At the time, only `app/main.py` imported them, which was enough for
+# create_all at startup and not enough for Alembic.
+from app.domains.learning.models import (
     achievement,
-    activity,
     challenge,
-    chat,
-    chat_audit_log,
-    contact,
-    content,
+    goal,
+    learner_daily_plan,
+    learner_readiness,
+    learner_state,
+    progress,
+    skill,
+)
+from app.domains.community.models import (
+    activity,
     contributions,
     engagement,
     follow,
-    learner_daily_plan,
-    learner_event,
-    learner_state,
     messaging,
     notification,
-    progress,
     push_subscription,
-    skill,
-    user,
 )
+from app.domains.mentor.models import chat, chat_audit_log, learner_event, mentor_observation
+from app.domains.administration.models import (
+    analytics_event,
+    contact,
+    content_demand,
+    platform_setting,
+    subscription,
+    subscription_payment,
+)
+from app.domains.curriculum.models import content
+from app.domains.identity.models import user

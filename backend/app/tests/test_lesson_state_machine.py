@@ -9,11 +9,11 @@ and the untagged-lesson cap (no evidence → no mastery claim)."""
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from app.models.challenge import ChallengeAttempt, LessonChallenge
-from app.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
-from app.models.progress import ExerciseAttempt
-from app.models.user import User
-from app.services import lesson_state_service as lsm
+from app.domains.learning.models.challenge import ChallengeAttempt, LessonChallenge
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import User
+from app.domains.curriculum.services import lesson_state_service as lsm
 
 
 def _sfx() -> str:
@@ -21,7 +21,7 @@ def _sfx() -> str:
 
 
 def _user(db) -> User:
-    from app.models.user import ExperienceLevel
+    from app.domains.identity.models.user import ExperienceLevel
     u = User(email=f"l-{_sfx()}@t.dev", password_hash="x", full_name="Learner",
              experience_level=ExperienceLevel.fresher, target_role="Dev")
     db.add(u); db.commit(); db.refresh(u)
@@ -124,7 +124,7 @@ def test_untagged_lesson_caps_at_practiced(db_session):
 def test_mastered_needs_no_challenge_and_carries_confidence(db_session, monkeypatch):
     # OQ-3: quiz-only (provisional) strong evidence reaches mastered.
     user, (lesson, exs) = _user(db_session), _lesson(db_session)
-    from app.models.skill import ContentItemSkill, SkillNode
+    from app.domains.learning.models.skill import ContentItemSkill, SkillNode
     skill = SkillNode(name=f"S-{_sfx()}", slug=f"s-{_sfx()}")
     db_session.add(skill); db_session.commit()
     db_session.add(ContentItemSkill(content_item_id=lesson.id, skill_id=skill.id)); db_session.commit()
@@ -196,7 +196,7 @@ def test_legacy_completed_row_derives_without_acts(db_session):
     # D7: existing learners' completed rows keep working — completion implies
     # the reading acts happened even though the columns are NULL.
     user, (lesson, exs) = _user(db_session), _lesson(db_session)
-    from app.models.progress import LessonProgress
+    from app.domains.learning.models.progress import LessonProgress
     db_session.add(LessonProgress(user_id=user.id, lesson_id=lesson.id, completed=True))
     for ex in exs:
         _attempt(db_session, user, lesson, ex, correct=True)

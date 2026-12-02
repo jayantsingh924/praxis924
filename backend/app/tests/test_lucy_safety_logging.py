@@ -1,9 +1,6 @@
-from app.models.chat_audit_log import ChatAuditLog
-from app.repositories.chat_audit_log_repository import chat_audit_log_repository
-from app.services.lucy_service import (
-    check_safety, classify_safety, safety_fallback_for,
-    SAFETY_FALLBACK_REPLY, _CRISIS_FALLBACK_REPLY, _CHEAT_FALLBACK_REPLY,
-)
+from app.domains.mentor.models.chat_audit_log import ChatAuditLog
+from app.domains.mentor.repositories.chat_audit_log_repository import chat_audit_log_repository
+from app.domains.mentor.services.lucy_service import check_safety, classify_safety, safety_fallback_for, SAFETY_FALLBACK_REPLY, _CRISIS_FALLBACK_REPLY, _CHEAT_FALLBACK_REPLY
 
 
 def _register_and_login(client, email):

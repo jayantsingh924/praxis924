@@ -23,12 +23,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Exercise, ExerciseType, Framework,
-    GenerationStatus, Technology,
-)
-from app.models.progress import ExerciseAttempt
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, ExerciseType, Framework, GenerationStatus, Technology
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 
 
 @pytest.fixture

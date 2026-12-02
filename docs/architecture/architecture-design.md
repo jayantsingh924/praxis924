@@ -153,18 +153,26 @@ graph LR
     GeminiAPI --> UseCases
 ```
 
-### Layer Responsibilities
-1. **Persistence Models (`app/models`)**: SQLAlchemy models — `user`, `chat`, `content`
-   (technology/framework/lesson/section/exercise/datasource/chunk/citation/run), `progress`.
-2. **Service/Use Case Layer (`app/services`)**: `llm_service` (multi-provider + streaming),
-   `embeddings`, `datasource_service` (RAG), `content_generation` (+ `fill_lesson_gaps`),
-   `generation_workflow` (DBOS), `content_ingestion`, `pool_service` (export/import).
-3. **Repository Layer (`app/repositories`)**: `user_repository`, `content_repository`,
-   `progress_repository`.
-4. **API Controllers/Schemas (`app/api/v1`, `app/schemas`)**: route handlers for auth, users,
-   chat, roadmap, interview, progress, admin (content mgmt + pool), and learner content;
-   request validation and response serialization.
-5. **Migrations (`app/migrations`)**: Alembic env + versioned migrations for schema alterations.
+### Implemented Package Boundaries
+
+The backend is a modular monolith. Business capabilities live in `app/domains/`, with each
+domain owning its API routers, models, repositories, schemas, and services. The current domains
+are `identity`, `curriculum`, `learning`, `mentor`, `community`, and `administration`; DBOS
+workflows live beside the curriculum or learning capability that owns them.
+
+- `app/api/v1/__init__.py` composes domain-exported routers and preserves the public route
+  prefixes, tags, and registration order.
+- `app/models/__init__.py` imports every domain model for Alembic metadata discovery; `main.py`
+  loads this registry before `create_all()`.
+- `app/integrations/` holds reusable provider adapters (AI, embeddings, email, and payments).
+  Domain-level orchestration and policy remain inside the domain.
+- `app/core/` contains cross-cutting runtime concerns; `app/api/deps.py` contains shared FastAPI
+  authentication and entitlement dependencies.
+- `app/prompts/` retains prompt templates whose ownership is shared or not yet domain-specific.
+- `backend/migrations/` contains the Alembic environment and versioned schema alterations.
+
+This organization communicates code ownership without introducing separate services or changing
+the single-application deployment model.
 
 ---
 

@@ -17,8 +17,8 @@ import os
 import sys
 
 from app.core.database import SessionLocal
-from app.models.content import ContentItem, Domain, Framework, Technology
-from app.services.content_serialization import serialize_db_lesson
+from app.domains.curriculum.models.content import ContentItem, Domain, Framework, Technology
+from app.domains.curriculum.services.content_serialization import serialize_db_lesson
 
 # v2: sections/exercises are nested by path slug THEN lesson slug, because a lesson slug is
 # unique only WITHIN a framework — two paths in one domain can share a lesson slug (e.g. both

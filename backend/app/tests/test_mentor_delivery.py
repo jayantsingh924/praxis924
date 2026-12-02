@@ -5,14 +5,14 @@ focus from the Mentor OS plan otherwise. Lucy assembles, never computes."""
 import uuid
 from datetime import datetime, timezone, timedelta
 
-from app.models.content import Technology, Domain, Framework
-from app.models.learner_state import LearnerSkillState
-from app.models.learner_daily_plan import LearnerDailyPlan
-from app.models.user import User, ExperienceLevel
-from app.repositories.skill_repository import skill_repository as skills
-from app.services.mentor_delivery import mentor_delivery, DASHBOARD
-from app.services import mentor_events as me
-from app.services import mastery_service as ms
+from app.domains.curriculum.models.content import Technology, Domain, Framework
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.learning.models.learner_daily_plan import LearnerDailyPlan
+from app.domains.identity.models.user import User, ExperienceLevel
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.mentor.services.mentor_delivery import mentor_delivery, DASHBOARD
+from app.domains.mentor.services import mentor_events as me
+from app.domains.learning.services import mastery_service as ms
 
 NOW = datetime(2026, 6, 1, tzinfo=timezone.utc)
 

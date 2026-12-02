@@ -5,13 +5,11 @@
 
 from datetime import datetime, timezone
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology,
-)
-from app.models.progress import ExerciseAttempt, LessonProgress
-from app.models.activity import LessonTimeSpent
-from app.models.user import User, UserRole, ExperienceLevel
-from app.services import journey_authority, learner_state
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.learning.models.progress import ExerciseAttempt, LessonProgress
+from app.domains.community.models.activity import LessonTimeSpent
+from app.domains.identity.models.user import User, UserRole, ExperienceLevel
+from app.domains.learning.services import journey_authority, learner_state
 
 NOW = datetime.now(timezone.utc)
 
@@ -238,7 +236,7 @@ def test_global_act_reads_the_ladder_not_just_resume(db_session):
     that does not regress is theatre, so this one was verified by reintroducing the bug
     and watching it fail.
     """
-    from app.services import lesson_state_service
+    from app.domains.curriculum.services import lesson_state_service
 
     _, _, _, lessons, user = _seed(db_session)
     lesson = lessons[0]
@@ -296,8 +294,8 @@ def test_api_ladder_without_heartbeat_keeps_continue_practice(db_session):
     to say `all_caught_up` while scoped Authority said `continue_practice`. Composer
     must restore JA D2; Dashboard only renders what Resume says.
     """
-    from app.models.content import Exercise, ExerciseType
-    from app.services import lesson_state_service as lsm
+    from app.domains.curriculum.models.content import Exercise, ExerciseType
+    from app.domains.curriculum.services import lesson_state_service as lsm
 
     _, _, _, lessons, user = _seed(db_session, n_paths=1, lessons_per_path=1)
     lesson = lessons[0]
@@ -370,9 +368,9 @@ def test_act_and_current_lesson_never_disagree_after_a_quiz_with_wrong_answers(d
     a "Review your answers" CTA that belonged to lesson 1. The act is the authority on
     WHERE, and `resume()` now applies that rule when the two DISAGREE, not only when
     `current_lesson` is empty."""
-    from app.models.content import Exercise, ExerciseType
-    from app.repositories.progress_repository import progress_repository
-    from app.services import lesson_state_service
+    from app.domains.curriculum.models.content import Exercise, ExerciseType
+    from app.domains.learning.repositories.progress_repository import progress_repository
+    from app.domains.curriculum.services import lesson_state_service
 
     _, _, _, lessons, user = _seed(db_session)
     l1 = lessons[0]
@@ -414,10 +412,11 @@ def test_modern_completion_path_schedules_review_and_records_the_event(db_sessio
     zero review rows and an empty timeline, for everyone. Both flip-paths now share
     `record_completion_side_effects`; this replays the modern ladder end-to-end and
     asserts both facts exist — and that re-syncing does not duplicate them."""
-    from app.models.content import Exercise, ExerciseType
-    from app.models.progress import ReviewSchedule
-    from app.repositories.progress_repository import progress_repository
-    from app.services import lesson_state_service, mentor_events
+    from app.domains.curriculum.models.content import Exercise, ExerciseType
+    from app.domains.learning.models.progress import ReviewSchedule
+    from app.domains.learning.repositories.progress_repository import progress_repository
+    from app.domains.curriculum.services import lesson_state_service
+    from app.domains.mentor.services import mentor_events
 
     _, _, _, lessons, user = _seed(db_session)
     l1 = lessons[0]

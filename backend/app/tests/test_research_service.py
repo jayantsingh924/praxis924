@@ -6,12 +6,9 @@
 
 import pytest
 
-from app.services import research_service as rs
-from app.services import source_registry as reg
-from app.services.research_providers import (
-    FakeFetchProvider, FakeLicenseProvider, FakeSearchProvider, FetchedDoc,
-    ProviderError, ResearchProviderRegistry,
-)
+from app.domains.curriculum.services import research_service as rs
+from app.domains.curriculum.services import source_registry as reg
+from app.domains.curriculum.services.research_providers import FakeFetchProvider, FakeLicenseProvider, FakeSearchProvider, FetchedDoc, ProviderError, ResearchProviderRegistry
 
 
 def registry(*, hits=None, docs=None, licenses=None, fail_urls=None, fail_search=False):
@@ -23,7 +20,7 @@ def registry(*, hits=None, docs=None, licenses=None, fail_urls=None, fail_search
 
 
 def hit(url, title=""):
-    from app.services.research_providers import SearchHit
+    from app.domains.curriculum.services.research_providers import SearchHit
     return SearchHit(url=url, title=title)
 
 
@@ -304,7 +301,7 @@ def test_workflow_steps_obtain_providers_through_the_injectable_factory():
     asserted against a real documentation page instead of its fixture — passing for the
     wrong reason. This asserts the indirection exists and is honoured.
     """
-    from app.services import research_workflow as rw
+    from app.domains.curriculum.workflows import research_workflow as rw
 
     sentinel = registry(hits=[hit("https://fastapi.tiangolo.com/")])
     rw.set_provider_factory(lambda: sentinel)
@@ -319,7 +316,7 @@ def test_no_step_constructs_a_provider_registry_inline():
     """Belt and braces: a future step that bypasses the factory would silently
     reintroduce live network calls into the offline tests."""
     import inspect
-    from app.services import research_workflow as rw
+    from app.domains.curriculum.workflows import research_workflow as rw
 
     # Comment lines are stripped: the module deliberately DOCUMENTS the old inline
     # construction in a comment explaining why the seam exists, and a naive substring

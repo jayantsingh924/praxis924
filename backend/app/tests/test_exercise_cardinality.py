@@ -18,8 +18,8 @@
 
 import pytest
 
-import app.services.generation_workflow as gw
-from app.services.content_generation import ExerciseCardinalityError
+import app.domains.curriculum.workflows.generation_workflow as gw
+from app.domains.curriculum.services.content_generation import ExerciseCardinalityError
 
 
 def _slot(key):

@@ -1,9 +1,7 @@
 # Praxis924 — unit tests for content-pool (de)serialization helpers (no DB needed).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
-from app.services.pool_service import (
-    parse_lesson_markdown, parse_quiz_yaml, _strip_leading_heading,
-)
+from app.domains.curriculum.services.pool_service import parse_lesson_markdown, parse_quiz_yaml, _strip_leading_heading
 
 
 def test_strip_leading_heading():

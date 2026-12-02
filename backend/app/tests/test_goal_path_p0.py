@@ -16,13 +16,11 @@ development database.
 import uuid
 from datetime import datetime, timezone
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, Technology,
-)
-from app.models.user import ExperienceLevel, User
-from app.repositories.mastery_repository import mastery_repository
-from app.repositories.skill_repository import skill_repository
-from app.services.goal_path_service import goal_path_service
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.mastery_repository import mastery_repository
+from app.domains.learning.repositories.skill_repository import skill_repository
+from app.domains.learning.services.goal_path_service import goal_path_service
 
 NOW = datetime(2026, 8, 20, tzinfo=timezone.utc)
 
@@ -208,7 +206,7 @@ def test_analyze_reports_requirements_without_creating_a_target(db_session):
     """The review step must not persist. A learner who reads the detected requirements and
     backs out should leave no goal behind — otherwise abandoning the flow silently sets a
     target they never confirmed."""
-    from app.models.goal import GoalTarget
+    from app.domains.learning.models.goal import GoalTarget
 
     _fw, api, _err = _curriculum(db_session)
     before = db_session.query(GoalTarget).count()
@@ -295,7 +293,7 @@ def test_setting_a_goal_archives_the_previous_one(db_session):
     could exist as far as the data was concerned. Changing goals now archives the old target
     rather than deleting it — the destination a learner worked toward is history worth keeping.
     """
-    from app.models.goal import GoalTarget
+    from app.domains.learning.models.goal import GoalTarget
 
     _fw, _api, _err = _curriculum(db_session)
     user = _learner(db_session)
@@ -334,7 +332,7 @@ def test_goal_inherits_the_onboarding_outcome_answer(db_session):
 def test_one_learners_goal_never_affects_another(db_session):
     """The archive sweep is per-learner; a shared "active" flag that reached across users
     would end one learner's journey when another set a goal."""
-    from app.models.goal import GoalTarget
+    from app.domains.learning.models.goal import GoalTarget
 
     _fw, _api, _err = _curriculum(db_session)
     a, b = _learner(db_session), _learner(db_session)
@@ -383,7 +381,7 @@ def _react_curriculum(db):
 
 def _stub_llm(monkeypatch, rows):
     monkeypatch.setattr(
-        "app.services.goal_path_service.llm_service.extract_job_requirements",
+        "app.domains.learning.services.goal_path_service.llm_service.extract_job_requirements",
         lambda **_kwargs: rows,
     )
 
@@ -452,7 +450,7 @@ def test_llm_failure_falls_back_to_deterministic_extraction(db_session, monkeypa
         raise RuntimeError("provider down")
 
     monkeypatch.setattr(
-        "app.services.goal_path_service.llm_service.extract_job_requirements", _boom)
+        "app.domains.learning.services.goal_path_service.llm_service.extract_job_requirements", _boom)
 
     reqs = goal_path_service.extract_requirements(db_session, JD)
 

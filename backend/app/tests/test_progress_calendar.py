@@ -8,13 +8,10 @@ carries facts (titles capped) and no act/CTA fields at all."""
 import uuid
 from datetime import date, datetime, timezone
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel,
-    Technology,
-)
-from app.models.progress import LessonProgress, ReviewSchedule
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import mentor_events
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.learning.models.progress import LessonProgress, ReviewSchedule
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.mentor.services import mentor_events
 
 API = "/api/v1"
 PW = "TestPass@123"

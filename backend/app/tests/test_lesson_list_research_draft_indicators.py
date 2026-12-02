@@ -4,12 +4,8 @@
 
 import json
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework,
-    GenerationStatus, LessonCitation, LessonLevel, LessonRevision, LessonSection,
-    SectionType, Technology,
-)
-from app.repositories.content_repository import content_repository
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus, LessonCitation, LessonLevel, LessonRevision, LessonSection, SectionType, Technology
+from app.domains.curriculum.repositories.content_repository import content_repository
 
 
 TECH, DOM, PATH = "t-list-ind", "d-list-ind", "p-list-ind"

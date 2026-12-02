@@ -1,5 +1,5 @@
 from app.core.security import get_password_hash
-from app.models.user import ExperienceLevel, User
+from app.domains.identity.models.user import ExperienceLevel, User
 
 
 def _make_user(db_session, *, email, full_name):

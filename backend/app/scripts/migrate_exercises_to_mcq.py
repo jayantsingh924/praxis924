@@ -14,9 +14,9 @@ import json
 import logging
 
 from app.core.database import SessionLocal
-from app.models.content import ContentItem, Exercise, ExerciseType, GenerationStatus
-from app.services.llm_service import llm_service
-from app.services.content_generation import MAX_SOURCE_CHARS, is_valid_exercise_item
+from app.domains.curriculum.models.content import ContentItem, Exercise, ExerciseType, GenerationStatus
+from app.integrations.ai.llm_service import llm_service
+from app.domains.curriculum.services.content_generation import MAX_SOURCE_CHARS, is_valid_exercise_item
 
 logger = logging.getLogger("Praxis924.Migration")
 logging.basicConfig(level=logging.INFO)

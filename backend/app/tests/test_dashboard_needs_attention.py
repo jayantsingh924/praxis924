@@ -19,11 +19,8 @@ import uuid
 from datetime import datetime, timezone
 
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationRun, GenerationRunStatus,
-    GenerationStatus, Technology,
-)
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationRun, GenerationRunStatus, GenerationStatus, Technology
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 
 
 def _sfx() -> str:
@@ -195,7 +192,7 @@ def test_review_buckets_count_lessons_and_partition_the_catalogue(db_session, cl
     data they summed to 404 against 435 lessons (86 open runs spread over 32 lessons). They
     now all count lessons and must partition the catalogue exactly.
     """
-    from app.models.content import LessonReviewRun
+    from app.domains.curriculum.models.content import LessonReviewRun
 
     headers = _admin_headers(db_session, client)
     fw = _framework(db_session)
@@ -215,7 +212,7 @@ def test_review_buckets_count_lessons_and_partition_the_catalogue(db_session, cl
 def test_a_lesson_with_open_and_resolved_runs_lands_in_one_bucket_only(db_session, client):
     """Precedence: an open finding outranks an already-resolved run on the same lesson,
     otherwise the buckets double-count and stop summing to the catalogue."""
-    from app.models.content import LessonReviewRun
+    from app.domains.curriculum.models.content import LessonReviewRun
 
     headers = _admin_headers(db_session, client)
     before = client.get("/api/v1/admin/dashboard/summary", headers=headers).json()["content_quality"]

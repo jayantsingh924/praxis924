@@ -7,8 +7,8 @@ import time
 from app.tests._factory import core_domain
 
 from app.core.security import get_password_hash
-from app.models.content import ContentItem, ContentStatus, Framework, LessonSection, SectionType, Technology
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Framework, LessonSection, SectionType, Technology
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 
 
 def _make_user(db_session, *, email, role=UserRole.user, full_name="Learner"):

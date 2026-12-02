@@ -20,19 +20,17 @@ import sys
 from collections import Counter, defaultdict
 
 from app.core.database import Base, SessionLocal, engine
-import app.models.user  # noqa: F401  (FKs)
-import app.models.content  # noqa: F401
-import app.models.skill  # noqa: F401  (exercises.skill_id FK -> skill_nodes)
-import app.models.learner_state  # noqa: F401
-import app.models.progress  # noqa: F401
-from app.models.content import (
-    ContentItem, Domain, Exercise, Framework, LessonSection, Technology,
-)
+import app.domains.identity.models.user  # noqa: F401  (FKs)
+import app.domains.curriculum.models.content  # noqa: F401
+import app.domains.learning.models.skill  # noqa: F401  (exercises.skill_id FK -> skill_nodes)
+import app.domains.learning.models.learner_state  # noqa: F401
+import app.domains.learning.models.progress  # noqa: F401
+from app.domains.curriculum.models.content import ContentItem, Domain, Exercise, Framework, LessonSection, Technology
 from app.scripts.import_content_pool import PoolFormatError, import_content_pool
-from app.services.content_serialization import parse_options
-from app.services.content_sync import list_pool_scopes, status as sync_status
-from app.services.curriculum_validation import BLUEPRINTS, load_path, validate as engine_validate
-from app.services.exercise_validators import find_duplicate_questions, validate_exercise_item
+from app.domains.curriculum.services.content_serialization import parse_options
+from app.domains.curriculum.services.content_sync import list_pool_scopes, status as sync_status
+from app.domains.curriculum.services.curriculum_validation import BLUEPRINTS, load_path, validate as engine_validate
+from app.domains.curriculum.services.exercise_validators import find_duplicate_questions, validate_exercise_item
 
 SECTION_TYPES = {"main_explanation", "practical_explanation", "key_principles", "summary"}
 

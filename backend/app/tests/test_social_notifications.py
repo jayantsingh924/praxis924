@@ -2,10 +2,10 @@ from datetime import datetime, timedelta, timezone
 
 from app.core.security import get_password_hash
 from app.tests._factory import core_domain
-from app.models.challenge import ChallengeAttempt, LessonChallenge
-from app.models.content import ContentItem, ContentStatus, Framework, Technology
-from app.models.progress import LessonProgress
-from app.models.user import ExperienceLevel, User
+from app.domains.learning.models.challenge import ChallengeAttempt, LessonChallenge
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Framework, Technology
+from app.domains.learning.models.progress import LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User
 
 
 def _make_user(db_session, *, email, full_name="Learner"):

@@ -19,10 +19,10 @@ from datetime import datetime, timezone
 from sqlalchemy import distinct
 
 from app.core.database import SessionLocal
-from app.models.content import Exercise
-from app.models.progress import ExerciseAttempt
-from app.models.learner_daily_plan import LearnerDailyPlan
-from app.repositories.mastery_repository import mastery_repository
+from app.domains.curriculum.models.content import Exercise
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.learning.models.learner_daily_plan import LearnerDailyPlan
+from app.domains.learning.repositories.mastery_repository import mastery_repository
 
 
 def run() -> dict:

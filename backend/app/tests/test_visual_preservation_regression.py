@@ -18,12 +18,9 @@ import pytest
 
 from app.tests._factory import core_domain
 
-from app.models.content import (
-    ContentItem, ContentStatus, Framework, GenerationStatus, LessonLevel,
-    LessonSection, SectionType, Technology,
-)
-from app.services import generation_workflow
-from app.services.visual_preservation import extract_visual_blocks, preserve_visuals
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Framework, GenerationStatus, LessonLevel, LessonSection, SectionType, Technology
+from app.domains.curriculum.workflows import generation_workflow
+from app.domains.curriculum.services.visual_preservation import extract_visual_blocks, preserve_visuals
 
 FLOW_VISUAL = (
     "```visual:flow\n"
@@ -168,7 +165,7 @@ def test_research_generate_on_a_published_lesson_preserves_visuals_in_the_new_dr
 
     generation_workflow._persist_sections_step(str(lesson.id), _regenerated_sections())
 
-    from app.models.content import LessonRevision
+    from app.domains.curriculum.models.content import LessonRevision
     draft = (
         workflow_db.query(LessonRevision)
         .filter(LessonRevision.lesson_id == lesson.id, LessonRevision.is_draft.is_(True))
@@ -351,8 +348,8 @@ def _assignments_into_section_content(path: pathlib.Path) -> list:
 def test_every_section_content_overwrite_routes_through_preserve_visuals():
     root = pathlib.Path(__file__).resolve().parents[1]
     targets = [
-        root / "services" / "content_generation.py",
-        root / "services" / "generation_workflow.py",
+        root / "domains" / "curriculum" / "services" / "content_generation.py",
+        root / "domains" / "curriculum" / "workflows" / "generation_workflow.py",
     ]
     unguarded = []
     for path in targets:
@@ -379,8 +376,8 @@ def test_every_section_content_overwrite_routes_through_preserve_visuals():
 # that closes that gap — and, critically, that it stays INERT for sections with no
 # visuals.
 # ---------------------------------------------------------------------------
-from app.services.llm_service import _visual_block
-from app.services.visual_preservation import describe_visuals, preserve_visuals
+from app.integrations.ai.llm_service import _visual_block
+from app.domains.curriculum.services.visual_preservation import describe_visuals, preserve_visuals
 
 _VIS = "```visual:compare\n# Same model. Same English. Different outcome.\n[ok] a\n---\n[no] b\n```"
 _AUTHORED = (

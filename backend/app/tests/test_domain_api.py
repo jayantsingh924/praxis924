@@ -5,7 +5,7 @@ domain-scoped framework creation, and the R5 move endpoints. Admin-guarded."""
 import uuid
 
 from app.core.security import get_password_hash
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 
 API = "/api/v1/admin"
 

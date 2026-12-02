@@ -18,13 +18,13 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
-from app.models.content import ContentItem, ContentStatus, Exercise, Framework, GenerationStatus, Technology
-from app.models.progress import ExerciseAttempt
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, Framework, GenerationStatus, Technology
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 from app.core.security import get_password_hash
-from app.repositories.content_repository import content_repository
-from app.services import generation_workflow as gw
-from app.services.exercise_planner import exercise_planner
+from app.domains.curriculum.repositories.content_repository import content_repository
+from app.domains.curriculum.workflows import generation_workflow as gw
+from app.domains.curriculum.services.exercise_planner import exercise_planner
 
 
 @pytest.fixture

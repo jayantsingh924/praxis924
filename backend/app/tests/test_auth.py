@@ -74,7 +74,7 @@ def test_reset_password_with_valid_token(client, db_session):
     }
     client.post("/api/v1/auth/register", json=payload)
 
-    from app.models.user import User
+    from app.domains.identity.models.user import User
     user = db_session.query(User).filter(User.email == "reset@domain.com").first()
     token = create_password_reset_token(user.id, user.email)
 
@@ -122,7 +122,7 @@ def test_full_forgot_reset_flow_via_email_token(client, monkeypatch):
         captured["to"] = to
         captured["token"] = token
 
-    monkeypatch.setattr("app.api.v1.auth.send_password_reset_email", _capture_send)
+    monkeypatch.setattr("app.domains.identity.api.auth.send_password_reset_email", _capture_send)
 
     forgot = client.post("/api/v1/auth/forgot-password", json={"email": email})
     assert forgot.status_code == 200

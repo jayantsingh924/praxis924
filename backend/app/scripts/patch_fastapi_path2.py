@@ -15,7 +15,7 @@ import json
 import sys
 
 from app.core.database import SessionLocal
-from app.models.content import ContentItem, LessonSection, Exercise, SectionType
+from app.domains.curriculum.models.content import ContentItem, LessonSection, Exercise, SectionType
 
 FW = "086e1a27-d2ae-441f-b24d-131f43ae9f8d"
 

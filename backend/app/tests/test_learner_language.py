@@ -12,13 +12,9 @@ import json
 import uuid
 
 from app.core.security import create_access_token, get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseTranslation,
-    ExerciseType, Framework, LessonSection, LessonSectionTranslation,
-    SectionType, Technology,
-)
-from app.models.user import User
-from app.services import content_localization
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseTranslation, ExerciseType, Framework, LessonSection, LessonSectionTranslation, SectionType, Technology
+from app.domains.identity.models.user import User
+from app.domains.curriculum.services import content_localization
 
 
 def _sfx() -> str:

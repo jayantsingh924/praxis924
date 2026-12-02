@@ -10,14 +10,12 @@ import pytest
 
 from app.core.config import settings
 from app.core.exceptions import PaymentRequiredError
-from app.models.user import User, UserRole
-from app.models.subscription import (
-    STATUS_TRIALING, STATUS_ACTIVE, STATUS_PAST_DUE, STATUS_CANCELLED,
-)
-from app.models.subscription_payment import SubscriptionPayment
-from app.repositories.subscription_repository import subscription_repository
-from app.repositories.user_repository import user_repository
-from app.services import subscription_service
+from app.domains.identity.models.user import User, UserRole
+from app.domains.administration.models.subscription import STATUS_TRIALING, STATUS_ACTIVE, STATUS_PAST_DUE, STATUS_CANCELLED
+from app.domains.administration.models.subscription_payment import SubscriptionPayment
+from app.domains.administration.repositories.subscription_repository import subscription_repository
+from app.domains.identity.repositories.user_repository import user_repository
+from app.domains.administration.services import subscription_service
 from app.api.deps import require_entitlement
 
 
@@ -97,7 +95,7 @@ def test_cancel_subscription_calls_gateway_and_marks_cancelled(db_session, monke
     row = subscription_repository.create_trial(db_session, user_id=u.id, status=STATUS_ACTIVE, trial_end=None)
     subscription_repository.update(db_session, row, {"razorpay_subscription_id": "sub_C", "status": STATUS_ACTIVE})
     called = {}
-    from app.services import payments_razorpay
+    from app.integrations.payments import payments_razorpay
     monkeypatch.setattr(payments_razorpay, "cancel_subscription",
                         lambda sid, **kw: called.update(sid=sid, kw=kw) or {"status": "cancelled"})
     subscription_service.cancel_subscription(db_session, u)
@@ -111,7 +109,7 @@ def test_cancel_without_razorpay_id_is_local_only(db_session, monkeypatch):
     """A still-trialing learner (no Razorpay object yet) cancels locally, no gateway call."""
     u = _make_user(db_session, "sub-cancel-trial@t.com")
     subscription_repository.create_trial(db_session, user_id=u.id, status=STATUS_TRIALING, trial_end=_now() + timedelta(days=3))
-    from app.services import payments_razorpay
+    from app.integrations.payments import payments_razorpay
     monkeypatch.setattr(payments_razorpay, "cancel_subscription",
                         lambda *a, **k: pytest.fail("gateway must not be called without a razorpay id"))
     updated = subscription_service.cancel_subscription(db_session, u)
@@ -136,7 +134,7 @@ def _sign(secret: str, body: bytes) -> str:
 
 def test_verify_webhook_signature(monkeypatch):
     monkeypatch.setattr(settings, "RAZORPAY_WEBHOOK_SECRET", "whsec_test")
-    from app.services import payments_razorpay
+    from app.integrations.payments import payments_razorpay
     body = b'{"event":"subscription.activated"}'
     good = _sign("whsec_test", body)
     assert payments_razorpay.verify_webhook_signature(body, good) is True

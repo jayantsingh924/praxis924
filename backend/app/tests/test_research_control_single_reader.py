@@ -15,7 +15,7 @@ import pathlib
 
 APP = pathlib.Path(__file__).resolve().parents[1]
 # The single legitimate reader. Nothing else may read the flag.
-ALLOWED = {"services/research_control.py", "core/config.py"}
+ALLOWED = {"domains/curriculum/services/research_control.py", "core/config.py"}
 
 
 def _reads_research_enabled(tree: ast.AST) -> bool:
@@ -52,7 +52,7 @@ def test_only_research_control_reads_the_env_flag():
         if _reads_research_enabled(tree):
             offenders.append(rel)
     assert not offenders, (
-        "RESEARCH_ENABLED must only be read by services/research_control.py — it is an "
+        "RESEARCH_ENABLED must only be read by domains/curriculum/services/research_control.py — it is an "
         "operator kill switch, and the product decision belongs to the resolver. Offending "
         "modules: %s. Call research_state(db) / research_state_for_framework(db, fw_id) "
         "instead." % offenders
@@ -62,5 +62,9 @@ def test_only_research_control_reads_the_env_flag():
 def test_the_resolver_itself_does_read_the_flag():
     """Guards the guard: if the resolver stopped reading the flag, the kill switch would be
     dead and this suite would otherwise pass with research uncontrollable by an operator."""
-    tree = ast.parse((APP / "services/research_control.py").read_text(encoding="utf-8"))
+    tree = ast.parse(
+        (APP / "domains" / "curriculum" / "services" / "research_control.py").read_text(
+            encoding="utf-8"
+        )
+    )
     assert _reads_research_enabled(tree)

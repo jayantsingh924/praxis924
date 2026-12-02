@@ -13,7 +13,7 @@ Run:  python -m app.scripts.seed_identity_lines            (dry run)
 import sys
 
 from app.core.database import SessionLocal
-from app.models.content import Domain, Framework, Technology
+from app.domains.curriculum.models.content import Domain, Framework, Technology
 
 # ── OWNER-APPROVED wording (2026-08-07). Principle: an identity line states a
 # ── MEASURABLE CAPABILITY ("what kind of person do I become"), never marketing. ──

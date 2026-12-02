@@ -17,10 +17,7 @@ import json
 import os
 
 from app.core.database import SessionLocal
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework,
-    GenerationStatus, LearningLevel, LessonLevel, LessonSection, SectionType, Technology,
-)
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus, LearningLevel, LessonLevel, LessonSection, SectionType, Technology
 
 
 class PoolFormatError(Exception):
@@ -161,7 +158,7 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
                 # console. Snapshot first so a sync is as undoable as a regenerate is.
                 # (New lessons have nothing to lose; snapshot_lesson skips empty ones.)
                 if not is_new:
-                    from app.services.lesson_revisions import REASON_SYNC_PULL, snapshot_lesson
+                    from app.domains.curriculum.services.lesson_revisions import REASON_SYNC_PULL, snapshot_lesson
                     snapshot_lesson(db, item.id, reason=REASON_SYNC_PULL)
                 for s in _secs_for(path_slug, lesson["slug"]):
                     st = SectionType(s["section_type"])

@@ -19,10 +19,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus,
-    LessonCitation, LessonLevel, LessonSection, SectionType, Technology,
-)
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus, LessonCitation, LessonLevel, LessonSection, SectionType, Technology
 from app.scripts import export_content_pool as export_mod
 from app.scripts.import_content_pool import import_content_pool
 
@@ -151,7 +148,7 @@ def test_seed_pool_dir_startup_seeding_uses_the_legacy_importer_directly():
     import inspect
     from app import main as main_mod
     src = inspect.getsource(main_mod)
-    assert "from app.services.pool_service import import_pool" in src
+    assert "from app.domains.curriculum.services.pool_service import import_pool" in src
     assert "import_pool(db, settings.SEED_POOL_DIR)" in src
 
 

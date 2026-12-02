@@ -14,11 +14,8 @@
 
 import json
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus,
-    LessonCitation, LessonLevel, LessonSection, SectionType, Technology,
-)
-from app.services import lesson_revisions
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus, LessonCitation, LessonLevel, LessonSection, SectionType, Technology
+from app.domains.curriculum.services import lesson_revisions
 
 
 def _lesson(db, *, published: bool, slug="g7-lesson"):

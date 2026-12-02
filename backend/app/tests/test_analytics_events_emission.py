@@ -7,13 +7,13 @@ import uuid
 from datetime import datetime, timezone
 
 from app.core.security import get_password_hash
-from app.models.analytics_event import AnalyticsEvent
-from app.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
-from app.models.challenge import LessonChallenge
-from app.models.user import ExperienceLevel, User, UserRole
-from app.repositories.challenge_repository import challenge_repository
-from app.repositories.progress_repository import progress_repository
-from app.services import analytics_events_service as ae
+from app.domains.administration.models.analytics_event import AnalyticsEvent
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.challenge import LessonChallenge
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.learning.repositories.challenge_repository import challenge_repository
+from app.domains.learning.repositories.progress_repository import progress_repository
+from app.domains.administration.services import analytics_events_service as ae
 
 
 def _sfx() -> str:
@@ -70,7 +70,7 @@ def test_login_emits_session_started(db_session, client):
     resp = client.post("/api/v1/auth/token", json={"email": email, "password": "strongPassword123!"})
     assert resp.status_code == 200, resp.text
 
-    from app.models.user import User as UserModel
+    from app.domains.identity.models.user import User as UserModel
     user = db_session.query(UserModel).filter(UserModel.email == email).first()
     events = _events(db_session, user.id, ae.SESSION_STARTED)
     assert len(events) == 1
@@ -91,7 +91,7 @@ def test_session_end_emits_session_ended(db_session, client):
     resp = client.post("/api/v1/activity/session/end", json={"session_id": body["session_id"]}, headers=headers)
     assert resp.status_code == 200, resp.text
 
-    from app.models.user import User as UserModel
+    from app.domains.identity.models.user import User as UserModel
     user = db_session.query(UserModel).filter(UserModel.email == email).first()
     events = _events(db_session, user.id, ae.SESSION_ENDED)
     assert len(events) == 1

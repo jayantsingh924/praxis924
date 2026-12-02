@@ -7,7 +7,7 @@
 #      lesson an exercise. The audit only upgrades quality; degrading to pre-B7
 #      behaviour is the correct failure mode, dropping content is not.
 
-import app.services.generation_workflow as gw
+import app.domains.curriculum.workflows.generation_workflow as gw
 
 
 def _slot(key="mcq.std.00", objective="Understand routing"):
@@ -150,7 +150,7 @@ class _FakeLLM:
 
 
 def _review(payload, exercises=None):
-    from app.services.llm_service import LLMService
+    from app.integrations.ai.llm_service import LLMService
     fake = _FakeLLM(payload)
     return LLMService.review_exercises(
         fake, title="T", topic="FastAPI", lesson_content="body",

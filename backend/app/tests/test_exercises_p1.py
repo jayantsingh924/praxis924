@@ -18,12 +18,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus,
-    LessonLevel, Technology,
-)
-from app.services import generation_workflow as gw
-from app.services.exercise_planner import exercise_planner
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.curriculum.workflows import generation_workflow as gw
+from app.domains.curriculum.services.exercise_planner import exercise_planner
 
 
 @pytest.fixture

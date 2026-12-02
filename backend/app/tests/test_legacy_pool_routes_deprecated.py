@@ -17,7 +17,7 @@ import uuid
 import zipfile
 
 from app.core.security import get_password_hash
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 
 
 def _admin(db):
@@ -90,7 +90,7 @@ def test_all_four_pool_routes_raise_before_any_pool_service_call():
     """Structural check, same pattern as G8's per-door assertion: pin that the deprecation is a
     guard at the top of each handler, not a wrapper around still-executing legacy logic."""
     import inspect
-    from app.api.v1 import admin as admin_api
+    from app.domains.curriculum.api import admin as admin_api
     src = inspect.getsource(admin_api)
     for handler in (
         "def export_pool(", "async def import_pool_zip(",

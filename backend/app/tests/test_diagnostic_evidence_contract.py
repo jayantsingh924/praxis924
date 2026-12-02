@@ -15,16 +15,14 @@ skill diagnosis never runs.
 import uuid
 from datetime import datetime, timezone
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology,
-)
-from app.models.progress import ExerciseAttempt, LessonProgress
-from app.models.user import ExperienceLevel, User
-from app.repositories.mastery_repository import mastery_repository
-from app.repositories.skill_repository import skill_repository
-from app.services import assertion_service as asrt
-from app.services import diagnostic_service as dx
-from app.services.goal_path_service import goal_path_service
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.progress import ExerciseAttempt, LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.mastery_repository import mastery_repository
+from app.domains.learning.repositories.skill_repository import skill_repository
+from app.domains.learning.services import assertion_service as asrt
+from app.domains.learning.services import diagnostic_service as dx
+from app.domains.learning.services.goal_path_service import goal_path_service
 
 NOW = datetime(2026, 8, 21, tzinfo=timezone.utc)
 
@@ -256,7 +254,7 @@ def test_diagnostic_evidence_moves_a_skill_out_of_needs_assessment(db_session):
 
 def test_practice_still_flows_through_the_existing_path(db_session):
     """Nothing about ordinary practice changed: default source, lesson credited, same writer."""
-    from app.repositories.progress_repository import progress_repository
+    from app.domains.learning.repositories.progress_repository import progress_repository
 
     w = _world(db_session)
     user = _learner(db_session)
@@ -425,7 +423,7 @@ def test_diagnostic_evidence_produces_a_mission_for_the_assessed_skill(db_sessio
     existing planner/composer is still the sole decision-maker — there is no diagnostic-
     specific mission system.
     """
-    from app.services.mission_composer import mission_composer
+    from app.domains.learning.services.mission_composer import mission_composer
 
     w = _world(db_session)
     user = _learner(db_session)          # deliberately NO learning_track
@@ -446,7 +444,7 @@ def test_diagnostic_evidence_produces_a_mission_for_the_assessed_skill(db_sessio
 def test_a_goal_alone_is_enough_for_a_mission_without_a_track(db_session):
     """`learning_track` was the only accepted destination before Journey Authority; a learner
     who set a goal but never picked a track was told Praxis was still warming up."""
-    from app.services.mission_composer import mission_composer
+    from app.domains.learning.services.mission_composer import mission_composer
 
     _world(db_session)
     user = _learner(db_session)
@@ -460,7 +458,7 @@ def test_a_goal_alone_is_enough_for_a_mission_without_a_track(db_session):
 
 def test_mission_stays_inside_the_goal_and_leaves_unassessed_skills_alone(db_session):
     """Evidence on one skill must not conjure work on skills nobody has assessed."""
-    from app.services.mission_composer import mission_composer
+    from app.domains.learning.services.mission_composer import mission_composer
 
     w = _world(db_session)
     user = _learner(db_session)

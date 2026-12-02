@@ -7,7 +7,7 @@
 
 import pytest
 
-from app.services import source_registry as reg
+from app.domains.curriculum.services import source_registry as reg
 
 
 # ── Trust tiers (task 2.6: "trust tiers ordered as specified") ───────────────

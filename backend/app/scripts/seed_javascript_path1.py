@@ -13,10 +13,7 @@ import argparse
 import sys
 
 from app.core.database import SessionLocal
-from app.models.content import (
-    ContentItem, Domain, Framework, Technology, LessonSection, Exercise,
-    ContentStatus, GenerationStatus, LessonLevel,
-)
+from app.domains.curriculum.models.content import ContentItem, Domain, Framework, Technology, LessonSection, Exercise, ContentStatus, GenerationStatus, LessonLevel
 
 from app.scripts.seed_fastapi_path2 import _slugify
 

@@ -32,13 +32,13 @@ work (if any) is UI presentation, not data-flow.
 import uuid
 from datetime import datetime, timezone
 
-from app.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
-from app.models.content_demand import ContentDemandEvent
-from app.models.user import ExperienceLevel, User
-from app.repositories.mastery_repository import mastery_repository
-from app.repositories.skill_repository import skill_repository
-from app.services import current_journey
-from app.services.goal_path_service import goal_path_service
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
+from app.domains.administration.models.content_demand import ContentDemandEvent
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.mastery_repository import mastery_repository
+from app.domains.learning.repositories.skill_repository import skill_repository
+from app.domains.learning.services import current_journey
+from app.domains.learning.services.goal_path_service import goal_path_service
 
 NOW = datetime(2026, 8, 27, tzinfo=timezone.utc)
 
@@ -118,7 +118,7 @@ def test_full_roadmap_reconstruction_across_all_four_requirement_buckets(db_sess
     skill's canonical name verbatim (a real-JD habit: "REST API design", "AWS Bedrock"), which
     is exactly what the literal pass is for."""
     monkeypatch.setattr(
-        "app.services.goal_path_service.llm_service.extract_job_requirements",
+        "app.domains.learning.services.goal_path_service.llm_service.extract_job_requirements",
         lambda **_kwargs: None)
     fw = _framework(db_session)
 

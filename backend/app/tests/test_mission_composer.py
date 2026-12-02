@@ -9,20 +9,15 @@ inputs ⇒ same mission (determinism is trust — owner Q4)."""
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel,
-    Technology,
-)
-from app.models.progress import ReviewSchedule
-from app.models.skill import ContentItemSkill
-from app.models.user import ExperienceLevel, User, UserRole
-from app.repositories.skill_repository import skill_repository as skills
-from app.services import mentor_events
-from app.services import observation_engine as obs
-from app.services.mission_composer import (
-    CONTINUE, DONE, PENDING, RECOMMENDATION, REVIEW, SKIPPED, mission_composer,
-)
-from app.services import learner_state
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.learning.models.progress import ReviewSchedule
+from app.domains.learning.models.skill import ContentItemSkill
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.mentor.services import mentor_events
+from app.domains.mentor.services import observation_engine as obs
+from app.domains.learning.services.mission_composer import CONTINUE, DONE, PENDING, RECOMMENDATION, REVIEW, SKIPPED, mission_composer
+from app.domains.learning.services import learner_state
 
 NOW = datetime(2026, 8, 5, 12, 0, tzinfo=timezone.utc)
 
@@ -239,7 +234,7 @@ def test_reflection_only_when_settled_and_carries_bound_facts(db_session, monkey
 def test_presence_repoints_to_mission_when_skill_plan_is_empty(db_session, monkeypatch):
     """A4: a tracked learner with an empty skill-plan still has a mission (item 1 =
     the act) — Lucy must never say 'warming up' beside a mission list showing work."""
-    from app.services.mentor_delivery import mentor_delivery, DASHBOARD
+    from app.domains.mentor.services.mentor_delivery import mentor_delivery, DASHBOARD
 
     _no_recs(monkeypatch)
     t, _fw, lessons = _track(db_session)

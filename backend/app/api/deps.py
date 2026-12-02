@@ -8,8 +8,8 @@ from app.core.database import get_db
 from app.core.exceptions import AuthenticationError, AuthorizationError
 from app.core.logging_config import set_log_user
 from app.core.security import token_is_revoked
-from app.repositories.user_repository import user_repository
-from app.models.user import User, UserRole
+from app.domains.identity.repositories.user_repository import user_repository
+from app.domains.identity.models.user import User, UserRole
 
 security_scheme = HTTPBearer()
 # auto_error=False so unauthenticated requests pass through (returns None)
@@ -92,7 +92,7 @@ def require_entitlement(
     if not settings.SUBSCRIPTION_ENFORCED:
         return current_user
     from app.core.exceptions import PaymentRequiredError
-    from app.services import subscription_service
+    from app.domains.administration.services import subscription_service
     if not subscription_service.is_entitled(db, current_user):
         raise PaymentRequiredError()
     return current_user
@@ -110,7 +110,7 @@ def require_entitlement_optional(
     if not settings.SUBSCRIPTION_ENFORCED:
         return user
     from app.core.exceptions import PaymentRequiredError
-    from app.services import subscription_service
+    from app.domains.administration.services import subscription_service
     if user is None or not subscription_service.is_entitled(db, user):
         raise PaymentRequiredError()
     return user

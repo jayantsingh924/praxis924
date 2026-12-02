@@ -9,11 +9,7 @@
 # lowest-severity failure here.
 
 from app.prompts.chat_templates import LUCY_SCOPE_INSTRUCTION, OFF_TOPIC_MARKER
-from app.services.lucy_service import (
-    _CRISIS_FALLBACK_REPLY,
-    classify_safety,
-    safety_fallback_for,
-)
+from app.domains.mentor.services.lucy_service import _CRISIS_FALLBACK_REPLY, classify_safety, safety_fallback_for
 
 
 def test_scope_instruction_names_the_marker_and_the_scope():

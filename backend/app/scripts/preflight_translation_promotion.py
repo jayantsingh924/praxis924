@@ -49,7 +49,7 @@ def _pref():
 
 @check("localization service importable + language resolution correct")
 def _service():
-    from app.services import content_localization as cl
+    from app.domains.curriculum.services import content_localization as cl
     if cl.resolve_language(None, "hi") != "hi":
         return False, "stored preference not honoured"
     if cl.resolve_language("en", "hi") != "en":
@@ -61,10 +61,10 @@ def _service():
 
 @check("localized MCQ grading field present (correct_option_index)")
 def _grading():
-    from app.schemas.content import ExerciseOut
+    from app.domains.curriculum.schemas.content import ExerciseOut
     if "correct_option_index" not in ExerciseOut.model_fields:
         return False, "ExerciseOut.correct_option_index missing — localized grading would break"
-    from app.services.content_localization import _compute_correct_option_index
+    from app.domains.curriculum.services.content_localization import _compute_correct_option_index
     idx = _compute_correct_option_index(["a", "b", "c"], "b")
     if idx != 1:
         return False, f"index computation wrong (got {idx}, expected 1)"

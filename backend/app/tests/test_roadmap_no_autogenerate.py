@@ -15,10 +15,8 @@ import json
 import uuid
 
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, Technology,
-)
-from app.models.user import ExperienceLevel, User
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
+from app.domains.identity.models.user import ExperienceLevel, User
 
 PASSWORD = "strongPassword123!"
 
