@@ -63,6 +63,22 @@ def test_no_module_imports_a_native_langchain_provider_class():
     )
 
 
+def test_google_genai_sdk_is_confined_to_the_shared_llm_service():
+    """Direct provider SDK access must stay behind the shared LLMService."""
+    offenders = []
+    approved = BACKEND / "app" / "integrations" / "ai" / "llm_service.py"
+    for path in (BACKEND / "app").rglob("*.py"):
+        if path == approved:
+            continue
+        imported = _imports_of(path)
+        if any(name == "google.genai" or name.startswith("google.genai.") for name in imported):
+            offenders.append(str(path.relative_to(BACKEND)))
+    assert not offenders, (
+        "Google GenAI SDK imports must stay inside app.integrations.ai.llm_service.\n  "
+        + "\n  ".join(offenders)
+    )
+
+
 def test_the_guard_would_actually_catch_an_offender(tmp_path):
     """A guard nobody has seen fail is not a guard."""
     bad = tmp_path / "bad.py"

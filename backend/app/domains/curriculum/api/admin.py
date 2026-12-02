@@ -19,26 +19,20 @@ from app.domains.curriculum.models.content import ContentStatus, GenerationStatu
 from app.domains.curriculum.repositories.content_repository import content_repository
 from app.domains.curriculum.services.term_matching import any_term_matches
 from app.domains.curriculum.services.lesson_review import compute_review, ReviewUnavailableError
-from app.domains.curriculum.services import taxonomy_service
 from app.domains.curriculum.services.content_ingestion import ingest_source
 from app.integrations.ai.llm_service import llm_service
 from app.domains.curriculum.services.curriculum_validators import lesson_count_warning, validate_lesson_plan
 from app.domains.curriculum.services.content_generation import create_syllabus, LLMUnavailableError, revise_section_content, preview_section_revision, revise_exercise_content, propose_syllabus_restructure, apply_syllabus_restructure
-from app.domains.curriculum.workflows.generation_workflow import enqueue_lesson_generation, enqueue_fill_gaps, enqueue_lesson_revise
-from app.domains.curriculum.services.datasource_service import index_data_source
 # Research packs (Group 6). Imported here rather than inside the handlers so a
 # misconfigured provider surfaces at import time, not on an admin's first click.
 from app.domains.curriculum.workflows.research_workflow import enqueue_research_pack
 from app.domains.curriculum.services.research_providers import ProviderError
 from app.domains.curriculum.repositories.research_repository import research_repository
 from app.domains.curriculum.services.research_control import research_state, research_state_for_framework, set_platform_setting, REASON_KILL_SWITCH, REASON_ACTIVE
-from app.domains.administration.models.platform_setting import PlatformSetting, RESEARCH_ENABLED_KEY
 from app.domains.curriculum.schemas.research import FrameworkResearchOut, ResearchPackOut, ResearchRunOut, ResearchTriggerRequest
 from app.domains.curriculum.schemas.content import TechnologyCreate, TechnologyUpdate, TechnologyOut, DomainCreate, DomainUpdate, DomainOut, DomainMoveRequest, DomainReorderRequest, FrameworkMoveRequest, FrameworkCreate, FrameworkUpdate, FrameworkOut, ContentCreate, ContentUpdate, ContentOut, ContentSummaryOut, LessonDetailOut, SyllabusRequest, DataSourceOut, GenerationRunOut, ReorderRequest, ArrangeResponse, SectionUpdate, LessonSectionOut, ExerciseCreate, ExerciseUpdate, ExerciseOut, ExerciseReorderRequest, ReviseRequest, SectionRevisionPreviewOut, RestructureRequest, RestructureProposal, RestructureApplyRequest, RestructureResult, ChallengeSummaryOut, ChallengeOut, FrameworkMetadataRequest, FrameworkMetadataDraft, CurriculumRequest, CurriculumDraftResponse, CurriculumGapsRequest, CurriculumGapsResponse, LessonReviewRunOut, ReviewRunStatusUpdate, TaxonomyClassifyRequest, TaxonomyClassifyResponse, LessonProvenanceOut, LessonGroundingPackOut, ResearchStateOut, ResearchSettingUpdate, BatchGenerateRequest, BatchGenerateResult, CurriculumPlanResponse, ApplyCurriculumPlanRequest, ApplyCurriculumPlanResponse, CurriculumPlanRequest, LessonPlanRequest, LessonPlanResponse, ApplyLessonPlanRequest, ApplyLessonPlanResponse, AdminDashboardSummary, TranslationReviewOut, TranslationGenerateResult, TranslationPublishResult, TranslationSectionUpdate, TranslationExerciseUpdate
 from app.domains.curriculum.services import translation_service
 from app.domains.curriculum.services.content_localization import SUPPORTED_LANGUAGES
-from app.domains.community.repositories.engagement_repository import engagement_repository
-from app.domains.community.repositories.discussion_repository import discussion_repository
 from app.domains.community.schemas.engagement import IssueReportOut, IssueReportStatusUpdate
 from app.domains.community.schemas.discussion import ReportedCommentOut
 from datetime import datetime, timezone
@@ -685,6 +679,8 @@ def classify_technology(
     calls this before submitting so it can offer a 'nest under X' step. When the
     resolved parent matches an existing catalog Technology, its id is returned so
     the UI can redirect straight into the create-Framework flow."""
+    from app.domains.curriculum.services import taxonomy_service
+
     existing = [t.name for t in content_repository.list_technologies(db)]
     result = taxonomy_service.classify(
         db, name=payload.name, description=payload.description or "", existing_names=existing,
@@ -1302,6 +1298,8 @@ async def upload_datasource(
     db.add(ds)
     db.commit()
     db.refresh(ds)
+    from app.domains.curriculum.services.datasource_service import index_data_source
+
     background_tasks.add_task(index_data_source, ds.id, raw_bytes)
     return ds
 
@@ -1524,6 +1522,8 @@ def generate_all(
         db.refresh(lesson)
         # Bulk generation stays cheap: no independent review per lesson
         # (review_status = "skipped"; an admin can trigger one manually later).
+        from app.domains.curriculum.workflows.generation_workflow import enqueue_lesson_generation
+
         enqueue_lesson_generation(db, lesson, run_review=False, sections_only=sections_only)
         enqueued += 1
     return {"status": "scheduled", "enqueued": enqueued}
@@ -1940,6 +1940,8 @@ def generate_content(
 
     # Create the GenerationRun and durably enqueue the workflow. The helper marks
     # the lesson "generating" so the existing UI/polling reflects it immediately.
+    from app.domains.curriculum.workflows.generation_workflow import enqueue_lesson_generation
+
     enqueue_lesson_generation(db, item, sections_only=sections_only)
     db.refresh(item)
     return item
@@ -2259,6 +2261,8 @@ def fill_gaps(
 
     _persist_research_choice(db, item, use_research)
 
+    from app.domains.curriculum.workflows.generation_workflow import enqueue_fill_gaps
+
     enqueue_fill_gaps(db, item)
     db.refresh(item)
     return item
@@ -2424,6 +2428,8 @@ def revise_lesson(
     if not claimed:
         raise ValidationError("Generation is in progress for this lesson — wait for it to finish")
     db.refresh(item)
+
+    from app.domains.curriculum.workflows.generation_workflow import enqueue_lesson_revise
 
     enqueue_lesson_revise(db, item, payload.instruction.strip())
     db.refresh(item)
@@ -2637,6 +2643,8 @@ def list_issue_reports(
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ):
+    from app.domains.community.repositories.engagement_repository import engagement_repository
+
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
@@ -2650,6 +2658,8 @@ def update_issue_report(
     db: Session = Depends(get_db),
     _: User = Depends(require_admin),
 ):
+    from app.domains.community.repositories.engagement_repository import engagement_repository
+
     report = engagement_repository.get_issue_report(db, report_id)
     if not report:
         raise ResourceNotFoundError("Issue report not found")
@@ -2660,6 +2670,8 @@ def update_issue_report(
 
 @router.get("/discussions/reports", response_model=list[ReportedCommentOut])
 def list_discussion_reports(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    from app.domains.community.repositories.discussion_repository import discussion_repository
+
     rows = discussion_repository.list_reported_comments(db)
     return [
         ReportedCommentOut(
@@ -2686,6 +2698,8 @@ def list_recent_discussion(
     Reuses ReportedCommentOut deliberately — the shape is identical and `report_count: 0` is
     the honest value for an unreported comment, so the admin UI needs no second type.
     """
+    from app.domains.community.repositories.discussion_repository import discussion_repository
+
     rows = discussion_repository.list_recent_comments(db, limit=limit)
     return [
         ReportedCommentOut(
@@ -2698,6 +2712,8 @@ def list_recent_discussion(
 
 @router.post("/discussions/comments/{comment_id}/hide")
 def hide_comment(comment_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    from app.domains.community.repositories.discussion_repository import discussion_repository
+
     comment = discussion_repository.get_comment(db, comment_id)
     if not comment:
         raise ResourceNotFoundError("Comment not found")
@@ -2707,6 +2723,8 @@ def hide_comment(comment_id: UUID, db: Session = Depends(get_db), _: User = Depe
 
 @router.post("/discussions/comments/{comment_id}/unhide")
 def unhide_comment(comment_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    from app.domains.community.repositories.discussion_repository import discussion_repository
+
     comment = discussion_repository.get_comment(db, comment_id)
     if not comment:
         raise ResourceNotFoundError("Comment not found")
@@ -2716,6 +2734,8 @@ def unhide_comment(comment_id: UUID, db: Session = Depends(get_db), _: User = De
 
 @router.delete("/discussions/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_comment(comment_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    from app.domains.community.repositories.discussion_repository import discussion_repository
+
     comment = discussion_repository.get_comment(db, comment_id)
     if not comment:
         raise ResourceNotFoundError("Comment not found")
@@ -3066,6 +3086,8 @@ def get_research_state(
     "an operator has shut this down" from "nobody has turned it on", which previously looked
     identical and got read as a broken feature."""
     state = research_state(db)
+    from app.domains.administration.models.platform_setting import PlatformSetting, RESEARCH_ENABLED_KEY
+
     row = (
         db.query(PlatformSetting)
         .filter(PlatformSetting.key == RESEARCH_ENABLED_KEY)
@@ -3166,6 +3188,8 @@ def generate_content_batch(
             continue
         db.refresh(item)
         _persist_research_choice(db, item, payload.use_research)
+        from app.domains.curriculum.workflows.generation_workflow import enqueue_lesson_generation
+
         enqueue_lesson_generation(db, item, sections_only=payload.sections_only)
         queued.append(lesson_id)
 

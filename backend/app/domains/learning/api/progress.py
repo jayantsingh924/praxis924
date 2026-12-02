@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 from uuid import UUID
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -11,13 +11,32 @@ from app.api.deps import get_current_user
 from app.domains.identity.models.user import User
 from app.domains.curriculum.models.content import ContentItem, Exercise
 from app.domains.learning.repositories.progress_repository import progress_repository
-from app.domains.learning.services import achievement_service
-from app.integrations.email.email_service import send_framework_completed_email
 from app.domains.learning.schemas.achievement import AchievementOut
 
 import logging
 
 logger = logging.getLogger("Praxis924.Progress")
+
+
+def _send_framework_completion_email(
+    user_id: UUID,
+    to: str,
+    full_name: str,
+    *,
+    framework_name: str,
+    technology_name: str,
+) -> None:
+    try:
+        from app.integrations.email.email_service import send_framework_completed_email
+
+        send_framework_completed_email(
+            to,
+            full_name,
+            framework_name=framework_name,
+            technology_name=technology_name,
+        )
+    except Exception:  # noqa: BLE001 - notification, never the action
+        logger.exception("framework-completed email failed for %s — completion persisted", user_id)
 
 
 def _require_lesson(db: Session, lesson_id: UUID) -> None:
@@ -211,9 +230,12 @@ def get_lesson_progress(lesson_id: UUID, db: Session = Depends(get_db), user: Us
 def set_complete(
     lesson_id: UUID,
     payload: CompleteRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    from app.domains.learning.services import achievement_service
+
     _require_lesson(db, lesson_id)
     lesson = db.query(ContentItem).filter(ContentItem.id == lesson_id).first()
     existing_progress = progress_repository.get_lesson(db, user.id, lesson_id)
@@ -225,16 +247,14 @@ def set_complete(
     if payload.completed and not was_completed_before:
         for fw in progress_repository.framework_progress(db, user.id):
             if fw["framework_id"] == lesson.framework_id and fw["completion_pct"] == 100:
-                # Best-effort, same rule as the achievement notify (pre-Sprint-2 gate):
-                # the completion row is committed above — a refused SMTP recipient must
-                # cost the congratulations email, never the 200.
-                try:
-                    send_framework_completed_email(
-                        user.email, user.full_name,
-                        framework_name=fw["framework_name"], technology_name=fw["technology_name"],
-                    )
-                except Exception:  # noqa: BLE001 - notification, never the action
-                    logger.exception("framework-completed email failed for %s — completion persisted", user.id)
+                background_tasks.add_task(
+                    _send_framework_completion_email,
+                    user.id,
+                    user.email,
+                    user.full_name,
+                    framework_name=fw["framework_name"],
+                    technology_name=fw["technology_name"],
+                )
                 break
     return row
 
@@ -252,6 +272,8 @@ def record_attempt(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    from app.domains.learning.services import achievement_service
+
     if not db.query(Exercise.id).filter(Exercise.id == exercise_id).first():
         raise ResourceNotFoundError("Exercise not found")
     if payload.lesson_id:
@@ -277,6 +299,8 @@ def record_attempt(
 @router.get("/achievements", response_model=list[AchievementOut])
 def get_my_achievements(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Full catalog annotated with unlocked state + timestamp for the current user."""
+    from app.domains.learning.services import achievement_service
+
     return achievement_service.list_achievements(db, user.id)
 
 

@@ -1,4 +1,4 @@
-# Praxis924 — LLM operations via Hugging Face Inference Providers (OpenAI-compatible router).
+# Praxis924 — canonical shared LLMService; provider API access stays in this module.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import hashlib

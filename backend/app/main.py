@@ -33,7 +33,6 @@ from sqlalchemy import text
 from app.core.database import Base, engine, SessionLocal
 import app.models  # noqa: F401 - register every model before create_all or Alembic inspection
 from app.domains.curriculum.models.content import DataSource, DataSourceStatus
-from app.domains.identity.services.seed import seed_admin
 
 # Construct the DBOS singleton and register the durable generation workflow + its
 # queue. Importing these has no DB side effects; DBOS only connects at launch().
@@ -58,6 +57,8 @@ async def lifespan(app: FastAPI):
     # Seed an admin user when ADMIN_EMAIL / ADMIN_PASSWORD are configured
     db = SessionLocal()
     try:
+        from app.domains.identity.services.seed import seed_admin
+
         seed_admin(db)
     except Exception as exc:  # pragma: no cover - never block startup on seeding
         db.rollback()  # leave the shared session usable for the next startup step

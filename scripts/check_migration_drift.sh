@@ -57,7 +57,13 @@ echo "==> Building base-branch schema via create_all()"
 (cd "$BASE_CHECKOUT/backend" && PYTHONPATH="$BASE_CHECKOUT/backend" python -c "
 from sqlalchemy import text
 
-from app.main import app
+try:
+    from app.main import app
+except ImportError as exc:
+    raise RuntimeError(
+        'Base app.main could not be imported; this check requires complete startup model registration. '
+        'Refusing an app.models-only fallback that could produce false migration drift.'
+    ) from exc
 from app.core.database import Base, engine
 
 # Mirrors app/main.py's lifespan: pgvector's 'vector' type must exist before
