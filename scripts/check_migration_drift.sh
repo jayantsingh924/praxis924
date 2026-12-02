@@ -54,7 +54,7 @@ echo "==> Building base-branch schema via create_all()"
 # full model set used by its startup create_all(). Importing migrations/env.py
 # alone is not equivalent: it may not load models imported transitively by
 # app.main's routers.
-(cd "$BASE_CHECKOUT/backend" && python -c "
+(cd "$BASE_CHECKOUT/backend" && PYTHONPATH="$BASE_CHECKOUT/backend" python -c "
 from sqlalchemy import text
 
 from app.main import app

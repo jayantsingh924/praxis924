@@ -51,7 +51,6 @@ from app.domains.learning.services import learner_state
 from app.domains.mentor.services import mentor_events
 from app.domains.learning.services import journey_authority as ja
 from app.domains.learning.services import track_scope
-from app.domains.mentor.services.mentor_delivery import mentor_delivery, PresenceItem
 
 logger = logging.getLogger("Praxis924.Mentor")
 
@@ -306,6 +305,8 @@ class MissionComposer:
         # uses (one authority on "which lesson/challenge serves this skill") — a shim
         # PresenceItem per rec, links copied back.
         if rec_items:
+            from app.domains.mentor.services.mentor_delivery import mentor_delivery, PresenceItem
+
             shims = [PresenceItem(skill_id=i.skill_id, skill_name="", kind="", reason="",
                                   est_minutes=i.est_minutes) for i in rec_items]
             tech_id = scope.technology.id if scope.technology is not None else None

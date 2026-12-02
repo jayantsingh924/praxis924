@@ -18,13 +18,10 @@ from app.domains.identity.models.user import User
 from app.domains.curriculum.models.content import ContentStatus, GenerationStatus, DataSource, DataSourceStatus, ContentItem, GenerationRun, GenerationRunStatus, LessonReviewRun, LessonCitation, CurriculumPlanRun, Framework, Domain, Technology
 from app.domains.curriculum.repositories.content_repository import content_repository
 from app.domains.curriculum.services.term_matching import any_term_matches
-from app.domains.learning.repositories.challenge_repository import challenge_repository
-from app.domains.learning.repositories.review_repository import review_repository
 from app.domains.curriculum.services.lesson_review import compute_review, ReviewUnavailableError
 from app.domains.curriculum.services import taxonomy_service
 from app.domains.curriculum.services.content_ingestion import ingest_source
 from app.integrations.ai.llm_service import llm_service
-from app.domains.learning.services import challenge_service
 from app.domains.curriculum.services.curriculum_validators import lesson_count_warning, validate_lesson_plan
 from app.domains.curriculum.services.content_generation import create_syllabus, LLMUnavailableError, revise_section_content, preview_section_revision, revise_exercise_content, propose_syllabus_restructure, apply_syllabus_restructure
 from app.domains.curriculum.workflows.generation_workflow import enqueue_lesson_generation, enqueue_fill_gaps, enqueue_lesson_revise
@@ -2032,6 +2029,8 @@ def list_review_runs(
 ):
     """A lesson's independent quality-review history (newest first). Empty when a
     lesson has never been reviewed (e.g. bulk generate-all, which skips review)."""
+    from app.domains.learning.repositories.review_repository import review_repository
+
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
@@ -2045,6 +2044,8 @@ def get_review_run(
     _: User = Depends(require_admin),
 ):
     """Get a single review run by ID with full details."""
+    from app.domains.learning.repositories.review_repository import review_repository
+
     run = review_repository.get(db, run_id)
     if not run:
         raise ResourceNotFoundError("Review run not found")
@@ -2064,6 +2065,8 @@ def update_review_run_status(
 ):
     """Triage a review run: open → acknowledged/dismissed. Advisory only —
     never touches the lesson's content or publish state."""
+    from app.domains.learning.repositories.review_repository import review_repository
+
     run = review_repository.get(db, run_id)
     if not run or run.lesson_id != content_id:
         raise ResourceNotFoundError("Review run not found")
@@ -2083,6 +2086,8 @@ def trigger_review_run(
     """Manually run an independent review NOW and persist it (a new history row,
     `generation_run_id` NULL). Used for lessons that skipped review at generation
     time, or to re-review after manual edits. Runs synchronously — one LLM call."""
+    from app.domains.learning.repositories.review_repository import review_repository
+
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
@@ -2263,6 +2268,8 @@ def fill_gaps(
 def list_challenges_admin(content_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     """The lesson's coding-challenge questions for admin review (generated once, then
     served from the DB, same as the learner-facing list — no per-user solve stats here)."""
+    from app.domains.learning.services import challenge_service
+
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
@@ -2282,6 +2289,8 @@ def get_challenge_admin(
 ):
     """The full problem for one challenge, for admin review — generated + persisted on
     first open, same cost model as the learner-facing endpoint."""
+    from app.domains.learning.services import challenge_service
+
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
@@ -2300,6 +2309,8 @@ def regenerate_challenges(content_id: UUID, db: Session = Depends(get_db), _: Us
     """Discard the lesson's persisted challenge list and generate a fresh one — use when
     the existing questions aren't satisfactory. WARNING: also deletes any learner attempts
     recorded against the old questions (they cascade with their challenge)."""
+    from app.domains.learning.services import challenge_service
+
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
@@ -2321,6 +2332,8 @@ def regenerate_challenge(
 ):
     """Discard one challenge's persisted full problem and generate a fresh one, keeping
     its place in the list — use when that specific problem isn't satisfactory."""
+    from app.domains.learning.services import challenge_service
+
     item = content_repository.get_content(db, content_id)
     if not item:
         raise ResourceNotFoundError("Content item not found")
