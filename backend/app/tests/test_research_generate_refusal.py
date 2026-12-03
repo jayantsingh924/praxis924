@@ -140,7 +140,7 @@ def test_ready_pack_is_accepted(client, db_session, monkeypatch):
     """The other direction of the conditional. Enqueue is stubbed: this asserts the GATE, not the
     durable workflow (which needs DBOS and would spend LLM quota)."""
     calls = []
-    monkeypatch.setattr("app.domains.curriculum.api.admin.enqueue_lesson_generation",
+    monkeypatch.setattr("app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
                         lambda db, item, **kw: calls.append(item.id))
     item = _lesson(db_session, pack="ready")
     r = _generate(client, _headers(client, _admin(db_session)), item, use_research="true")
@@ -153,7 +153,7 @@ def test_ready_pack_is_accepted(client, db_session, monkeypatch):
 def test_use_research_false_still_generates_without_a_pack(client, db_session, monkeypatch):
     """Standard generation must be unaffected by the gate — it is the 24-of-25-paths case."""
     calls = []
-    monkeypatch.setattr("app.domains.curriculum.api.admin.enqueue_lesson_generation",
+    monkeypatch.setattr("app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
                         lambda db, item, **kw: calls.append(item.id))
     item = _lesson(db_session, pack=None)
     r = _generate(client, _headers(client, _admin(db_session)), item, use_research="false")
@@ -169,7 +169,7 @@ def test_omitted_flag_fails_open_even_with_no_pack(client, db_session, monkeypat
     Only an EXPLICIT request is refused. Refusing here would make research a dependency rather
     than an enhancement, which is the opposite of the design."""
     calls = []
-    monkeypatch.setattr("app.domains.curriculum.api.admin.enqueue_lesson_generation",
+    monkeypatch.setattr("app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
                         lambda db, item, **kw: calls.append(item.id))
     item = _lesson(db_session, pack=None)
     item.use_research = True          # a stored preference from a time when a pack existed

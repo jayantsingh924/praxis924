@@ -103,7 +103,7 @@ def test_one_enqueue_call_per_lesson_not_one_call_for_the_batch(client, db_sessi
     per-lesson calls — which is what "each lesson does its own retrieval" depends on."""
     calls = []
     monkeypatch.setattr(
-        "app.domains.curriculum.api.admin.enqueue_lesson_generation",
+        "app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
         lambda db, item, **kw: calls.append(item.id),
     )
     fw = _framework(db_session)
@@ -145,7 +145,7 @@ def test_batch_never_constructs_a_research_provider_regardless_of_batch_size(
     )
     calls = []
     monkeypatch.setattr(
-        "app.domains.curriculum.api.admin.enqueue_lesson_generation",
+        "app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
         lambda db, item, **kw: calls.append(item.id),
     )
     fw = _framework(db_session, pack="ready")
@@ -177,7 +177,7 @@ def test_mixed_batch_skips_ineligible_lessons_and_still_generates_the_rest(
 ):
     calls = []
     monkeypatch.setattr(
-        "app.domains.curriculum.api.admin.enqueue_lesson_generation",
+        "app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
         lambda db, item, **kw: calls.append(item.id),
     )
     fw = _framework(db_session)
@@ -204,7 +204,7 @@ def test_mixed_batch_skips_ineligible_lessons_and_still_generates_the_rest(
 def test_unknown_lesson_id_in_a_batch_is_skipped_not_a_500(client, db_session, monkeypatch):
     calls = []
     monkeypatch.setattr(
-        "app.domains.curriculum.api.admin.enqueue_lesson_generation",
+        "app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
         lambda db, item, **kw: calls.append(item.id),
     )
     fw = _framework(db_session)
