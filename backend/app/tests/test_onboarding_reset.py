@@ -13,17 +13,15 @@ import uuid
 from datetime import datetime, timezone
 
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology,
-)
-from app.models.goal import GoalTarget
-from app.models.progress import ExerciseAttempt
-from app.models.learner_state import LearnerSkillState
-from app.models.user import ExperienceLevel, User
-from app.repositories.mastery_repository import mastery_repository
-from app.repositories.skill_repository import skill_repository
-from app.services import onboarding_state
-from app.services.goal_path_service import goal_path_service
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.goal import GoalTarget
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.mastery_repository import mastery_repository
+from app.domains.learning.repositories.skill_repository import skill_repository
+from app.domains.learning.services import onboarding_state
+from app.domains.learning.services.goal_path_service import goal_path_service
 
 NOW = datetime(2026, 8, 20, tzinfo=timezone.utc)
 PASSWORD = "strongPassword123!"

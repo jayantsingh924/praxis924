@@ -8,9 +8,7 @@ learner report that could say "No activity in 20 days" right next to
 scenario alongside the ordinary grade-boundary cases."""
 from datetime import datetime, timedelta, timezone
 
-from app.services.learner_report_service import (
-    EngagementResult, _learning_status, _recommendation, compute_engagement,
-)
+from app.domains.learning.services.learner_report_service import EngagementResult, _learning_status, _recommendation, compute_engagement
 
 NOW = datetime(2026, 8, 14, 12, 0, 0, tzinfo=timezone.utc)
 

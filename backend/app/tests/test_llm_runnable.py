@@ -14,13 +14,9 @@ import pathlib
 import pytest
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, SystemMessage
 
-from app.services import llm_runnable as mod
-from app.services.llm_runnable import (
-    LLMServiceRunnable,
-    LLMUnavailable,
-    to_provider_messages,
-)
-from app.services.llm_service import llm_service
+from app.integrations.ai import llm_runnable as mod
+from app.integrations.ai.llm_runnable import LLMServiceRunnable, LLMUnavailable, to_provider_messages
+from app.integrations.ai.llm_service import llm_service
 
 BACKEND = pathlib.Path(__file__).resolve().parents[2]
 
@@ -62,7 +58,23 @@ def test_no_module_imports_a_native_langchain_provider_class():
     assert not offenders, (
         "Native LangChain provider classes bind ONE provider at build time and lose "
         "LLMService's per-call failover — the exact regression that killed "
-        "services/tutor_chain.py. Use app.services.llm_runnable instead.\n  "
+        "services/tutor_chain.py. Use app.integrations.ai.llm_runnable instead.\n  "
+        + "\n  ".join(offenders)
+    )
+
+
+def test_google_genai_sdk_is_confined_to_the_shared_llm_service():
+    """Direct provider SDK access must stay behind the shared LLMService."""
+    offenders = []
+    approved = BACKEND / "app" / "integrations" / "ai" / "llm_service.py"
+    for path in (BACKEND / "app").rglob("*.py"):
+        if path == approved:
+            continue
+        imported = _imports_of(path)
+        if any(name == "google.genai" or name.startswith("google.genai.") for name in imported):
+            offenders.append(str(path.relative_to(BACKEND)))
+    assert not offenders, (
+        "Google GenAI SDK imports must stay inside app.integrations.ai.llm_service.\n  "
         + "\n  ".join(offenders)
     )
 

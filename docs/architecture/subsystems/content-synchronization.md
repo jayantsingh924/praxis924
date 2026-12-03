@@ -25,13 +25,13 @@ applies only what they select; every apply is verified, and every apply is recor
 ## The pipeline (each stage single-responsibility)
 
 ```
-Canonical Serializer   services/content_serialization.py   one faithful form of a lesson (the ONLY serializer)
+Canonical Serializer   domains/curriculum/services/content_serialization.py   one faithful form of a lesson (the ONLY serializer)
         │
-Hash                   services/content_hash.py            derived, computed on demand — never persisted
+Hash                   domains/curriculum/services/content_hash.py            derived, computed on demand — never persisted
         │
-Scope enumeration      services/content_sync.py            list_pool_scopes = pool only (the CI gate's meaning)
+Scope enumeration      domains/curriculum/services/content_sync.py            list_pool_scopes = pool only (the CI gate's meaning)
         │                                                  list_all_scopes  = pool ∪ DB (what REPORTING uses)
-Diff Engine            services/content_sync.py            pool-hash vs db-hash → in_sync/pool_ahead/db_ahead/
+Diff Engine            domains/curriculum/services/content_sync.py            pool-hash vs db-hash → in_sync/pool_ahead/db_ahead/
         │                                                  unmanaged/diverged, + backend-decided selectable
         │                                                  + recommended_action
 Status                 GET /admin/sync/status              directional drift summary (the badge)
@@ -60,8 +60,9 @@ History                sync_runs + GET /admin/sync/history  observational, appen
 
 ## Where things live
 
-- Backend: `services/content_serialization.py`, `content_hash.py`, `content_sync.py`; routes in
-  `api/v1/admin.py` (`/admin/sync/*`); model `SyncRun` in `models/content.py`; flag `CONTENT_AUTHORING_ENV`.
+- Backend: `domains/curriculum/services/content_serialization.py`, `content_hash.py`,
+  `content_sync.py`; routes in `domains/curriculum/api/admin.py` (`/admin/sync/*`);
+  model `SyncRun` in `domains/curriculum/models/content.py`; flag `CONTENT_AUTHORING_ENV`.
 - Frontend: `app/admin/_components/SyncPanel.tsx` (pure renderer) + `services/admin-service.ts` (`sync*`).
 - Tests: `app/tests/test_content_sync.py` (states, schema-freeze, selective apply, verify, authoring guard, history).
 

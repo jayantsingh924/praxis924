@@ -1,7 +1,7 @@
 import uuid
 
 from app.tests._factory import core_domain
-from app.models.content import Technology, Framework, ContentItem, LessonSection, SectionType, ContentStatus
+from app.domains.curriculum.models.content import Technology, Framework, ContentItem, LessonSection, SectionType, ContentStatus
 
 
 def _register_and_login(client, email="grounder@domain.com"):

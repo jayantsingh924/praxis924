@@ -4,11 +4,11 @@ import uuid
 from datetime import datetime, timezone
 
 from app.core.security import get_password_hash
-from app.models.user import User, ExperienceLevel
-from app.models.content import Technology, Domain, Framework, ContentItem, LessonLevel, ContentStatus
-from app.models.learner_state import LearnerSkillState
-from app.repositories.skill_repository import skill_repository as skills
-from app.services import mastery_service as ms
+from app.domains.identity.models.user import User, ExperienceLevel
+from app.domains.curriculum.models.content import Technology, Domain, Framework, ContentItem, LessonLevel, ContentStatus
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.learning.services import mastery_service as ms
 
 API = "/api/v1"
 PW = "strongPassword123!"

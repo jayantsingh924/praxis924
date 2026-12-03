@@ -15,12 +15,9 @@ import os
 
 import pytest
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework,
-    GenerationStatus, LessonLevel, LessonSection, SectionType, Technology,
-)
-from app.services import content_sync
-from app.services.content_serialization import serialize_db_lesson
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus, LessonLevel, LessonSection, SectionType, Technology
+from app.domains.curriculum.services import content_sync
+from app.domains.curriculum.services.content_serialization import serialize_db_lesson
 
 TECH, DOM, PATH = "t-sync", "d-sync", "p1"
 
@@ -345,7 +342,7 @@ def test_authoring_env_defaults_false():
 
 def test_push_forbidden_in_production(db_session, monkeypatch):
     from fastapi import HTTPException
-    from app.api.v1 import admin
+    from app.domains.curriculum.api import admin
     from app.core.config import settings
     monkeypatch.setattr(settings, "CONTENT_AUTHORING_ENV", False, raising=False)
     with pytest.raises(HTTPException) as ei:
@@ -365,7 +362,7 @@ def test_capabilities_reflect_environment(monkeypatch):
 
 
 def test_sync_run_recorded_and_listed(db_session, tmp_path):
-    from app.models.content import SyncRun
+    from app.domains.curriculum.models.content import SyncRun
     fw = _seed(db_session)
     _add_lesson(db_session, fw, "l3", 2)
     db_session.commit()

@@ -5,12 +5,12 @@ own-evidence diagnosis. Deterministic, read-only."""
 import uuid
 from datetime import datetime, timezone
 
-from app.models.content import Technology, Domain, Framework
-from app.models.learner_state import LearnerSkillState
-from app.models.user import User, ExperienceLevel
-from app.repositories.skill_repository import skill_repository as skills
-from app.services import diagnosis_service as dx
-from app.services import mastery_service as ms
+from app.domains.curriculum.models.content import Technology, Domain, Framework
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.identity.models.user import User, ExperienceLevel
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.learning.services import diagnosis_service as dx
+from app.domains.learning.services import mastery_service as ms
 
 NOW = datetime(2026, 6, 1, tzinfo=timezone.utc)
 

@@ -16,8 +16,8 @@
 # the old shape. Write a migration strategy first (see
 # openspec/changes/preserve-exercise-attempts-on-regeneration/design.md, D1).
 
-from app.models.content import ExerciseType
-from app.services.exercise_planner import exercise_planner
+from app.domains.curriculum.models.content import ExerciseType
+from app.domains.curriculum.services.exercise_planner import exercise_planner
 
 CONTRACT_MSG = (
     "Exercise identity contract changed — slot keys are derived from plan shape. "
@@ -72,7 +72,7 @@ def test_workflow_call_sites_pass_the_contract_target_count():
     If someone changes target_count in generation_workflow.py, identity shifts
     even though this file's other tests still pass — so read the source."""
     import inspect
-    from app.services import generation_workflow
+    from app.domains.curriculum.workflows import generation_workflow
 
     src = inspect.getsource(generation_workflow)
     calls = [line for line in src.splitlines() if "plan_exercises(" in line]

@@ -18,11 +18,11 @@ from typing import Dict, Tuple
 
 from sqlalchemy.orm import Session
 
-from app.models.challenge import LessonChallenge
-from app.models.content import ContentItem, Exercise, Framework
-from app.models.skill import SkillNode
-from app.repositories.challenge_repository import challenge_repository
-from app.repositories.skill_repository import skill_repository
+from app.domains.learning.models.challenge import LessonChallenge
+from app.domains.curriculum.models.content import ContentItem, Exercise, Framework
+from app.domains.learning.models.skill import SkillNode
+from app.domains.learning.repositories.challenge_repository import challenge_repository
+from app.domains.learning.repositories.skill_repository import skill_repository
 
 FRAMEWORK_SLUG = "building-rest-apis-with-fastapi"
 

@@ -10,8 +10,8 @@ import json
 
 import pytest
 
-from app.models.user import User
-from app.services import onboarding_state as ob
+from app.domains.identity.models.user import User
+from app.domains.learning.services import onboarding_state as ob
 
 
 def _learner(**facts) -> User:

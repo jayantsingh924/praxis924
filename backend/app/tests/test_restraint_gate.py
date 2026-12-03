@@ -3,8 +3,8 @@
 """Every push is earned: silence-default, feature-flag OFF, ranking, budget, safety bypass."""
 from types import SimpleNamespace
 
-from app.services import restraint_gate as gate
-from app.services import mentor_events as me
+from app.domains.mentor.services import restraint_gate as gate
+from app.domains.mentor.services import mentor_events as me
 
 
 def _c(event_type):

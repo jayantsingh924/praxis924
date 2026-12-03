@@ -16,14 +16,12 @@ import pathlib
 import uuid
 from datetime import datetime, timezone
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology,
-)
-from app.models.user import ExperienceLevel, User
-from app.repositories.skill_repository import skill_repository
-from app.services import diagnostic_service as dx
-from app.services.goal_path_service import goal_path_service
-from app.services.mission_composer import mission_composer
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.skill_repository import skill_repository
+from app.domains.learning.services import diagnostic_service as dx
+from app.domains.learning.services.goal_path_service import goal_path_service
+from app.domains.learning.services.mission_composer import mission_composer
 
 NOW = datetime(2026, 8, 22, tzinfo=timezone.utc)
 JD = """Backend Engineer

@@ -7,10 +7,10 @@ attempt against a REGENERATED question is marked stale so its answer is never
 painted onto content the learner never saw."""
 import uuid
 
-from app.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
-from app.models.progress import ExerciseAttempt
-from app.models.user import ExperienceLevel, User
-from app.services.exercise_revisions import get_or_create_revision
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.curriculum.services.exercise_revisions import get_or_create_revision
 
 
 def _sfx() -> str:

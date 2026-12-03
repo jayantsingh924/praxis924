@@ -19,16 +19,14 @@ So every rule below is a defect that actually shipped, not a hypothetical:
 import uuid
 from datetime import datetime, timezone
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology,
-)
-from app.models.learner_state import LearnerSkillState
-from app.models.progress import ExerciseAttempt
-from app.models.user import ExperienceLevel, User
-from app.repositories.mastery_repository import mastery_repository
-from app.repositories.skill_repository import skill_repository
-from app.services import current_journey, learner_state
-from app.services.goal_path_service import goal_path_service
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.mastery_repository import mastery_repository
+from app.domains.learning.repositories.skill_repository import skill_repository
+from app.domains.learning.services import current_journey, learner_state
+from app.domains.learning.services.goal_path_service import goal_path_service
 
 NOW = datetime(2026, 8, 20, tzinfo=timezone.utc)
 
@@ -224,7 +222,7 @@ def test_continue_cannot_surface_a_lesson_outside_the_current_goal_path(db_sessi
 def test_todays_mission_is_scoped_to_the_goal_skill_universe(db_session):
     """The learner has evidence on an OUT-OF-GOAL skill (the browser run planned 'Effective
     Code Review Practices' for a Backend Engineer). The planner must no longer consider it."""
-    from app.services.planner_service import planner_service
+    from app.domains.learning.services.planner_service import planner_service
 
     w = _world(db_session)
     user = _learner(db_session, track=w["tech"].slug)
@@ -240,7 +238,7 @@ def test_todays_mission_is_scoped_to_the_goal_skill_universe(db_session):
 
 def test_planner_universe_is_unchanged_without_an_active_goal(db_session):
     """Fail open: a learner with no goal plans exactly as they did before goals existed."""
-    from app.services.planner_service import planner_service
+    from app.domains.learning.services.planner_service import planner_service
 
     w = _world(db_session)
     user = _learner(db_session, track=w["tech"].slug)
@@ -315,8 +313,8 @@ def test_changing_the_goal_invalidates_todays_cached_mission(db_session):
     the learner). Without invalidation, setting a new goal left yesterday's destination on
     the dashboard — observed in the browser as a Backend-Engineer learner still being told to
     do 'Effective Code Review Practices'."""
-    from app.models.learner_daily_plan import LearnerDailyPlan
-    from app.services.planner_service import planner_service
+    from app.domains.learning.models.learner_daily_plan import LearnerDailyPlan
+    from app.domains.learning.services.planner_service import planner_service
 
     w = _world(db_session)
     user = _learner(db_session, track=w["tech"].slug)
@@ -336,7 +334,7 @@ def test_mission_recommendations_never_leave_the_goal_universe(db_session):
     """Observed by the owner: the dashboard kept recommending "Effective Code Review Practices"
     to a learner whose goal was Backend Engineer. Item 1 was already gated on the journey, but
     items 2-3 came from `track_scope` — in-track, and unrelated to the destination."""
-    from app.services.mission_composer import mission_composer
+    from app.domains.learning.services.mission_composer import mission_composer
 
     w = _world(db_session)
     user = _learner(db_session, track=w["tech"].slug)
@@ -358,8 +356,8 @@ def test_unattributed_recommendation_does_not_bypass_goal_scope(db_session, monk
     cross) straight onto goal scope (unsafe — a goal IS a boundary). A recommendation with no
     skill attached cannot be verified as goal-relevant and must be dropped for a goal-first
     learner, not defaulted to allowed."""
-    from app.services import observation_engine as obs
-    from app.services.mission_composer import mission_composer
+    from app.domains.mentor.services import observation_engine as obs
+    from app.domains.learning.services.mission_composer import mission_composer
 
     w = _world(db_session)
     user = _learner(db_session, track=w["tech"].slug)
@@ -391,8 +389,8 @@ def test_reviews_are_scoped_to_the_goal_not_the_empty_track(db_session):
     lesson set instead, exactly like the Continue-card gate already does."""
     from datetime import date
 
-    from app.models.progress import ReviewSchedule
-    from app.services.mission_composer import mission_composer
+    from app.domains.learning.models.progress import ReviewSchedule
+    from app.domains.learning.services.mission_composer import mission_composer
 
     w = _world(db_session)
     # A role goal: NO learning_track, matching how onboarding actually creates one.
@@ -418,7 +416,7 @@ def test_mission_surfaces_a_content_gap_when_that_is_the_only_work_left(db_sessi
     (Dashboard, `/journey`'s chapter) when the honest state is "Praxis is still building
     this". A single required skill with NO lesson tagged to it — the whole goal is a
     content gap — must still produce a real item 1."""
-    from app.services.mission_composer import mission_composer
+    from app.domains.learning.services.mission_composer import mission_composer
 
     user = _learner(db_session, track=None)
     gap_skill = skill_repository.upsert_canonical_skill(

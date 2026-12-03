@@ -20,9 +20,9 @@ import inspect
 
 from sqlalchemy import inspect as sa_inspect
 
-from app.api.v1 import admin as admin_api
-from app.models.content import ContentItem
-from app.services import generation_workflow as gw
+from app.domains.curriculum.api import admin as admin_api
+from app.domains.curriculum.models.content import ContentItem
+from app.domains.curriculum.workflows import generation_workflow as gw
 
 
 def code_only(text: str) -> str:
@@ -57,8 +57,9 @@ def test_migration_alters_and_never_creates_a_table():
     DuplicateTable after create_all won the CD race — the 2026-07-19 failure mode.
     """
     from pathlib import Path
-    # gw.__file__ is backend/app/services/generation_workflow.py -> parents[2] is backend/
-    mig = Path(gw.__file__).parents[2] / "migrations" / "versions"
+    # gw.__file__ is backend/app/domains/curriculum/workflows/generation_workflow.py.
+    backend_root = Path(gw.__file__).resolve().parents[4]
+    mig = backend_root / "migrations" / "versions"
     src = (mig / "a3f9c2e7b514_content_items_use_research.py").read_text(encoding="utf-8")
     # Scoped to upgrade()'s body: the module docstring explains at length WHY there is no
     # server_default, and prose describing the trap reads identically to the trap itself.

@@ -14,14 +14,13 @@ learner switches back.
 """
 from datetime import date, timedelta
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology,
-)
-from app.models.progress import ReviewSchedule
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import journey_authority as ja
-from app.services import learner_state, lesson_state_service
-from app.services.lucy_service import resolve_current_lesson_id
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.learning.models.progress import ReviewSchedule
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.learning.services import journey_authority as ja
+from app.domains.learning.services import learner_state
+from app.domains.curriculum.services import lesson_state_service
+from app.domains.mentor.services.lucy_service import resolve_current_lesson_id
 
 
 def _tech(db, slug):
@@ -119,7 +118,7 @@ def test_an_in_track_due_review_still_reaches_the_journey(db_session):
 
     # The lesson is completed, so the resume walk reaches the review branch.
     lesson_state_service.record_open(db_session, user.id, lesson.id)
-    from app.models.progress import LessonProgress
+    from app.domains.learning.models.progress import LessonProgress
     from datetime import datetime, timezone
     row = db_session.query(LessonProgress).filter(
         LessonProgress.user_id == user.id, LessonProgress.lesson_id == lesson.id).first()

@@ -6,7 +6,7 @@
 # single question-less item and the slot was silently dropped — which cost ~half the
 # exercises on some lessons. These pin the unwrap so that regression cannot return quietly.
 
-from app.services.llm_service import LLMService
+from app.integrations.ai.llm_service import LLMService
 
 _coerce = LLMService._coerce_exercise_items
 

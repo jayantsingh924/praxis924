@@ -25,20 +25,20 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.core.security import get_password_hash
-from app.models.challenge import LessonChallenge
-from app.models.content import ContentItem, ContentStatus, Domain, Framework, LessonLevel, Technology
-from app.models.learner_state import LearnerSkillState
-from app.models.mentor_observation import MentorObservation
-from app.models.progress import ExerciseAttempt, ReviewSchedule
-from app.models.user import ExperienceLevel, User
-from app.repositories.skill_repository import skill_repository as skills
-from app.services import mastery_service as ms
-from app.services import mentor_events as me
-from app.services import observation_engine as obs
-from app.services import track_scope
-from app.services.mentor_delivery import mentor_delivery, DASHBOARD
-from app.services import mentor_home as mh
-from app.services import practice_service
+from app.domains.learning.models.challenge import LessonChallenge
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, LessonLevel, Technology
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.mentor.models.mentor_observation import MentorObservation
+from app.domains.learning.models.progress import ExerciseAttempt, ReviewSchedule
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.learning.services import mastery_service as ms
+from app.domains.mentor.services import mentor_events as me
+from app.domains.mentor.services import observation_engine as obs
+from app.domains.learning.services import track_scope
+from app.domains.mentor.services.mentor_delivery import mentor_delivery, DASHBOARD
+from app.domains.mentor.services import mentor_home as mh
+from app.domains.learning.services import practice_service
 
 API = "/api/v1"
 PW = "strongPassword123!"
@@ -162,7 +162,7 @@ def test_observation_rows_survive_but_the_payload_is_scoped(client, db_session, 
     """S1 end-to-end: both observations PERSIST (evidence is never invalidated by a
     switch); the API presents only the active track's."""
     tt = two_tracks
-    from app.repositories.mastery_repository import mastery_repository
+    from app.domains.learning.repositories.mastery_repository import mastery_repository
 
     real_views = [(tt["skill_a"], mastery_repository.get_state_view(db_session, tt["user"].id, tt["skill_a"].id, datetime.now(timezone.utc))),
                   (tt["skill_b"], mastery_repository.get_state_view(db_session, tt["user"].id, tt["skill_b"].id, datetime.now(timezone.utc)))]
@@ -189,7 +189,7 @@ def test_weekly_narrative_names_only_in_track_skills(db_session, two_tracks):
     tt = two_tracks
     now = datetime.now(timezone.utc)
     # One in-window attempt so the narrative isn't the silent-week early return.
-    from app.models.content import Exercise
+    from app.domains.curriculum.models.content import Exercise
     ex = Exercise(lesson_id=tt["lesson_a"].id, skill_id=tt["skill_a"].id,
                   exercise_type="mcq", question="q", options='["a"]', answer="a")
     db_session.add(ex); db_session.flush()

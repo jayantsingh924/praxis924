@@ -32,7 +32,7 @@ def test_change_password_success_and_old_token_is_revoked(client, db_session):
     assert resp.status_code == 200, resp.text
 
     # DB actually holds the new hash.
-    from app.models.user import User
+    from app.domains.identity.models.user import User
     user = db_session.query(User).filter(User.email == email).first()
     db_session.refresh(user)
     assert verify_password(new_pw, user.password_hash)

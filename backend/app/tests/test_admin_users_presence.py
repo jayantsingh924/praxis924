@@ -1,9 +1,9 @@
 from datetime import datetime, timedelta
 
 from app.core.security import get_password_hash
-from app.models.activity import ONLINE_WINDOW_SECONDS
-from app.models.user import ExperienceLevel, User, UserRole
-from app.models.activity import UserSession
+from app.domains.community.models.activity import ONLINE_WINDOW_SECONDS
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.community.models.activity import UserSession
 
 
 def _make_user(db_session, *, email, role=UserRole.user, full_name="Learner"):

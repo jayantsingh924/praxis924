@@ -22,17 +22,11 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
 from app.core.security import get_password_hash
-from app.services import generation_workflow as gw
-from app.models.content import (
-    ContentItem, ContentStatus, Exercise, ExerciseType, Framework, GenerationStatus,
-    LessonRevision, LessonSection, SectionType, Technology,
-)
-from app.models.progress import ExerciseAttempt
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services.lesson_revisions import (
-    discard_draft, get_open_draft, publish_draft, restore_revision, save_draft,
-    snapshot_lesson,
-)
+from app.domains.curriculum.workflows import generation_workflow as gw
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, ExerciseType, Framework, GenerationStatus, LessonRevision, LessonSection, SectionType, Technology
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.services.lesson_revisions import discard_draft, get_open_draft, publish_draft, restore_revision, save_draft, snapshot_lesson
 from app.tests._factory import core_domain
 
 

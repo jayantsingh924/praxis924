@@ -7,8 +7,8 @@
 # their code was never run, and showing them crun's stderr with a "read the error"
 # coaching tip is actively misleading.
 
-from app.services import code_runner as cr
-from app.services.code_runner import CodeRunner, _SANDBOX_BUSY, _infra_failure
+from app.domains.learning.services import code_runner as cr
+from app.domains.learning.services.code_runner import CodeRunner, _SANDBOX_BUSY, _infra_failure
 
 
 def test_infra_failure_detects_crun_clone_exhaustion():

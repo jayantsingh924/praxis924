@@ -5,9 +5,7 @@
 # engine and asserts the right check fires at the right severity — and that clean
 # input stays clean (no false positives).
 
-from app.services.curriculum_validation import (
-    GATE, WARN, PathBlueprint, validate,
-)
+from app.domains.curriculum.services.curriculum_validation import GATE, WARN, PathBlueprint, validate
 
 BP = PathBlueprint(
     slug="test", expected_persistence_objects={"tasks"},

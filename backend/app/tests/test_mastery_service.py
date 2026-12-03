@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from app.services import mastery_service as ms
+from app.domains.learning.services import mastery_service as ms
 
 
 # --- BKT update (known values) ---------------------------------------------

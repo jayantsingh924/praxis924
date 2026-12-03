@@ -11,7 +11,7 @@ Read ADR 0022 §2 and write a migration ADR instead.
 import uuid
 
 from app.scripts import seed_react_skills as srs
-from app.repositories.skill_repository import skill_repository as skills
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
 
 
 RATIFIED_SLUGS = {
@@ -90,7 +90,7 @@ def test_seed_is_idempotent_for_nodes_and_edges(db_session):
     second = srs.seed(db)
     assert {s: n.id for s, n in first.items()} == {s: n.id for s, n in second.items()}
 
-    from app.models.skill import SkillNode, SkillEdge
+    from app.domains.learning.models.skill import SkillNode, SkillEdge
     canon = db.query(SkillNode).filter(
         SkillNode.framework_id.is_(None), SkillNode.slug.in_(RATIFIED_SLUGS)
     ).count()
@@ -104,8 +104,8 @@ def test_seed_tags_content_when_present(db_session):
     """With one React framework + one lesson + exercises present, seed() tags the taught
     edge, the assessed edge, and stays idempotent on the tag counts."""
     db = db_session
-    from app.models.content import Technology, Domain, Framework, ContentItem, Exercise, ExerciseType
-    from app.models.skill import ContentItemSkill
+    from app.domains.curriculum.models.content import Technology, Domain, Framework, ContentItem, Exercise, ExerciseType
+    from app.domains.learning.models.skill import ContentItemSkill
 
     s = uuid.uuid4().hex[:8]
     t = Technology(name=f"JS-{s}", slug=f"js-{s}"); db.add(t); db.commit(); db.refresh(t)

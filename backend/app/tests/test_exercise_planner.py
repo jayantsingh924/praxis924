@@ -2,8 +2,8 @@
 # Copyright (c) 2026 Jayant Singh. Licensed under the MIT License; see LICENSE.
 
 import pytest
-from app.services.exercise_planner import exercise_planner
-from app.models.content import ExerciseType
+from app.domains.curriculum.services.exercise_planner import exercise_planner
+from app.domains.curriculum.models.content import ExerciseType
 
 def test_planner_setup_lesson_overrides():
     """Verify that setup lessons have their calculation capability removed and procedural skill added."""

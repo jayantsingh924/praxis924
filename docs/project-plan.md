@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-08-17
+**Last reconciled:** 2026-12-03
 
 ---
 
@@ -2772,7 +2772,7 @@ Shipped together in one window; unit-tested by `backend/app/tests/test_auth_hard
 | # | Layer | Status | One-line verdict |
 | --- | --- | --- | --- |
 | 5.1 | Frontend | 🟡 | Feature-complete + SEO/PWA; **no error boundaries, no unit tests, e2e not in CI** |
-| 5.2 | API & backend logic | ✅🟡 | Layered + conventions solid; hardening (§4) is the gap, not structure |
+| 5.2 | API & backend logic | ✅🟡 | Layered behavior works; domain-structure cleanup is proposed, hardening (§4) tracked separately |
 | 5.3 | Database & storage | 🟡 | Postgres+pgvector w/ Alembic; **no ANN index, uploads on a local volume** |
 | 5.4 | Auth & permissions | 🟡 | JWT + admin RBAC works; **tokens in `localStorage`**, roles are coarse |
 | 5.5 | Hosting & deployment | 🟡 | Single EC2 + Compose + nginx/TLS; **one box = single point of failure** |
@@ -2797,11 +2797,17 @@ Shipped together in one window; unit-tested by `backend/app/tests/test_auth_hard
 - [ ] Client-side error reporting (see 5.12)
 
 ### 5.2 API & backend logic · ✅🟡
-✅ FastAPI, thin routers → `services/` → `repositories/`, custom exceptions, `require_admin`,
+✅ FastAPI, domain-owned routers → services → repositories, custom exceptions, `require_admin`,
 DBOS durable generation, provider failover, `/health` + `/health/ready`.
+- [x] **Modularize backend by domain** — completed in
+  `openspec/changes/modularize-backend-by-domain/`. Backend modules now live in identity,
+  curriculum, learning, mentor, community, administration, and integrations packages, with imports,
+  router composition, model registration, and workflow registration updated. Verified 276/276
+  OpenAPI route-method-tag entries, all 59 SQLAlchemy tables, DBOS workflow registration, baseline
+  schema parity with no migration drift, and the full backend suite (1,532 passed, 6 skipped).
 - [ ] Retire the legacy technology-scoped framework-create route (no frontend callers) — next backend window
 - [ ] API versioning/deprecation policy beyond the `/api/v1` prefix
-- Remaining gaps are hardening, tracked in §4 — not architectural.
+- Remaining hardening gaps are tracked in §4.
 
 ### 5.3 Database & storage · 🟡
 ✅ Postgres 16 + pgvector, Alembic + CI drift check + CD pre-flight, timezone-aware timestamps,

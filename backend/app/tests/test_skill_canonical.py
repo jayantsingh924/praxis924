@@ -7,9 +7,9 @@ import uuid
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from app.models.content import Technology, Domain, Framework
+from app.domains.curriculum.models.content import Technology, Domain, Framework
 from app.core.exceptions import ValidationError
-from app.repositories.skill_repository import skill_repository as repo
+from app.domains.learning.repositories.skill_repository import skill_repository as repo
 
 
 def _sfx():

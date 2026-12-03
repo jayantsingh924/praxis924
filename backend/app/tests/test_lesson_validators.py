@@ -4,11 +4,8 @@
 import json
 from types import SimpleNamespace
 
-from app.models.content import SectionType
-from app.services.lesson_validators import (
-    MIN_SECTION_WORDS,
-    run_validators,
-)
+from app.domains.curriculum.models.content import SectionType
+from app.domains.curriculum.services.lesson_validators import MIN_SECTION_WORDS, run_validators
 
 _SECTION_TYPES = [
     SectionType.main_explanation,

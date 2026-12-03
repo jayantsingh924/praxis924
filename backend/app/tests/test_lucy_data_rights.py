@@ -1,5 +1,5 @@
-from app.models.chat import ChatSession, ChatMessage
-from app.models.chat_audit_log import ChatAuditLog
+from app.domains.mentor.models.chat import ChatSession, ChatMessage
+from app.domains.mentor.models.chat_audit_log import ChatAuditLog
 
 
 def _register_and_login(client, email):

@@ -50,25 +50,20 @@ print(ScriptDirectory.from_config(Config('alembic.ini')).get_current_head())
 echo "    base head: ${BASE_HEAD_REVISION:-<none>}"
 
 echo "==> Building base-branch schema via create_all()"
-# Registers models the same way the base checkout's OWN migrations/env.py does
-# (whatever that happened to be at that commit — don't assume a particular
-# import shape, since it can change between commits) by running that env.py
-# for real with a no-op migration callback, then reading the metadata it built.
-(cd "$BASE_CHECKOUT/backend" && python -c "
-from alembic.config import Config
-from alembic.script import ScriptDirectory
-from alembic.runtime.environment import EnvironmentContext
+# Import the base checkout's application composition root, which registers the
+# full model set used by its startup create_all(). Importing migrations/env.py
+# alone is not equivalent: it may not load models imported transitively by
+# app.main's routers.
+(cd "$BASE_CHECKOUT/backend" && PYTHONPATH="$BASE_CHECKOUT/backend" python -c "
 from sqlalchemy import text
 
-cfg = Config('alembic.ini')
-script = ScriptDirectory.from_config(cfg)
-
-def no_op(rev, context):
-    return []
-
-with EnvironmentContext(cfg, script, fn=no_op):
-    script.run_env()  # executes this commit's env.py, registering its models
-
+try:
+    from app.main import app
+except ImportError as exc:
+    raise RuntimeError(
+        'Base app.main could not be imported; this check requires complete startup model registration. '
+        'Refusing an app.models-only fallback that could produce false migration drift.'
+    ) from exc
 from app.core.database import Base, engine
 
 # Mirrors app/main.py's lifespan: pgvector's 'vector' type must exist before

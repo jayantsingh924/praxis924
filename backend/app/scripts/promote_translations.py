@@ -40,10 +40,7 @@ import sys
 from collections import Counter
 
 from app.core.database import SessionLocal
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseTranslation,
-    Framework, LessonSection, LessonSectionTranslation, SectionType, Technology,
-)
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseTranslation, Framework, LessonSection, LessonSectionTranslation, SectionType, Technology
 
 
 def _sha(text: str) -> str:

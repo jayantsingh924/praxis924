@@ -16,14 +16,11 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Exercise, ExerciseRevision, ExerciseType,
-    Framework, GenerationStatus, Technology,
-)
-from app.models.progress import ExerciseAttempt
-from app.models.user import ExperienceLevel, User, UserRole
-from app.repositories.progress_repository import progress_repository
-from app.services import generation_workflow as gw
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, ExerciseRevision, ExerciseType, Framework, GenerationStatus, Technology
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.learning.repositories.progress_repository import progress_repository
+from app.domains.curriculum.workflows import generation_workflow as gw
 
 
 @pytest.fixture
@@ -227,7 +224,7 @@ def test_a_revision_failure_does_not_cost_the_learner_their_attempt(fk_db, monke
     _persist(lesson, "Original")
     ex = fk_db.query(Exercise).one()
 
-    import app.repositories.progress_repository as repo_module
+    import app.domains.learning.repositories.progress_repository as repo_module
 
     def _boom(*_args, **_kwargs):
         raise RuntimeError("revision store unavailable")

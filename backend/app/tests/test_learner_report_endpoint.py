@@ -10,10 +10,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from app.core.security import get_password_hash
-from app.models.activity import UserSession
-from app.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
-from app.models.progress import ExerciseAttempt, LessonProgress
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.community.models.activity import UserSession
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
+from app.domains.learning.models.progress import ExerciseAttempt, LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 
 NOW = datetime.now(timezone.utc)
 
@@ -270,7 +270,7 @@ def test_report_current_lesson_matches_active_learners_list(db_session, client):
     shared analytics_metrics_service.current_lesson_for_users, so a learner's
     current_lesson must be field-for-field identical whether fetched from the
     list endpoint or their own report."""
-    from app.models.activity import LessonTimeSpent
+    from app.domains.community.models.activity import LessonTimeSpent
 
     admin = _make_user(db_session, role=UserRole.admin)
     learner = _make_user(db_session)

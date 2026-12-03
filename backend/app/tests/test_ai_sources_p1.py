@@ -15,14 +15,10 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 from app.core.database import Base
-from app.models.content import (
-    ContentChunk, ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain,
-    Framework, GenerationRun, GenerationRunStatus, GenerationStatus, LessonCitation,
-    LessonLevel, Technology,
-)
-from app.services import generation_workflow as gw
-from app.services.datasource_service import retrieve_chunks
-from app.services.research_control import set_platform_setting
+from app.domains.curriculum.models.content import ContentChunk, ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain, Framework, GenerationRun, GenerationRunStatus, GenerationStatus, LessonCitation, LessonLevel, Technology
+from app.domains.curriculum.workflows import generation_workflow as gw
+from app.domains.curriculum.services.datasource_service import retrieve_chunks
+from app.domains.curriculum.services.research_control import set_platform_setting
 
 
 @pytest.fixture

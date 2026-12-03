@@ -4,8 +4,8 @@
 content-domain-hierarchy contract, a Framework REQUIRES a domain — these helpers
 get-or-create the technology's 'Core' domain (reuse-safe, so multiple frameworks
 under one technology don't collide on the sibling-unique slug)."""
-from app.models.content import Domain, Framework
-from app.repositories.content_repository import content_repository
+from app.domains.curriculum.models.content import Domain, Framework
+from app.domains.curriculum.repositories.content_repository import content_repository
 
 
 def core_domain(db, tech):

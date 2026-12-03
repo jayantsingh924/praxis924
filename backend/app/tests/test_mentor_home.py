@@ -9,17 +9,15 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from app.models.challenge import LessonChallenge, ChallengeAttempt
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology,
-)
-from app.models.learner_readiness import LearnerReadiness
-from app.models.learner_state import LearnerSkillState
-from app.models.progress import ExerciseAttempt
-from app.models.user import ExperienceLevel, User
-from app.repositories.mastery_repository import mastery_repository as mastery
-from app.repositories.skill_repository import skill_repository as skills
-from app.services import mentor_home as mh
+from app.domains.learning.models.challenge import LessonChallenge, ChallengeAttempt
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.learner_readiness import LearnerReadiness
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.mastery_repository import mastery_repository as mastery
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.mentor.services import mentor_home as mh
 
 
 def _sfx():
@@ -246,9 +244,7 @@ def test_home_writes_only_the_readiness_cache(db_session):
 
 
 def test_response_schema_freeze():
-    from app.api.v1.mentor import (
-        DigestOut, MentorHomeOut, NarrativeAdvancedOut, NarrativeNeedsOut, NarrativeOut, ReadinessOut,
-    )
+    from app.domains.mentor.api.mentor import DigestOut, MentorHomeOut, NarrativeAdvancedOut, NarrativeNeedsOut, NarrativeOut, ReadinessOut
     assert set(MentorHomeOut.model_fields) == {
         "policy_version", "generated_at", "narrative", "readiness", "digest",
     }

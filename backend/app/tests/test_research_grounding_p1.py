@@ -5,9 +5,9 @@
 
 import uuid
 
-from app.services.generation_workflow import MAX_SOURCE_CHARS, _assemble_evidence
-from app.services.llm_service import LLMService
-from app.services.source_registry import composite_rank
+from app.domains.curriculum.workflows.generation_workflow import MAX_SOURCE_CHARS, _assemble_evidence
+from app.integrations.ai.llm_service import LLMService
+from app.domains.curriculum.services.source_registry import composite_rank
 
 
 # ── 2.2: evidence assembly — typed, capped, never truncates mid-block ──────────────────────
@@ -90,8 +90,8 @@ def test_composite_rank_treats_no_trust_tier_as_official_docs_not_zero():
 # ── 2.7: score (raw cosine) vs composite_rank (blended) are never conflated ────────────────
 
 def test_rerank_leaves_raw_score_untouched_while_setting_composite_rank():
-    from app.services.datasource_service import _rerank
-    from app.models.content import ContentChunk
+    from app.domains.curriculum.services.datasource_service import _rerank
+    from app.domains.curriculum.models.content import ContentChunk
 
     # Equal semantic scores, so trust tier is what decides the order — W_TRUST=0.30 is a
     # bounded tie-breaking nudge (max spread 0.3 across the whole 0-100 tier range), not an
@@ -126,8 +126,8 @@ def test_rerank_leaves_raw_score_untouched_while_setting_composite_rank():
 def test_rerank_is_a_no_op_when_no_candidate_has_a_trust_tier():
     """An admin-upload-only framework has no tiers anywhere — ordering must be completely
     untouched, not merely stable-sorted with equal keys."""
-    from app.services.datasource_service import _rerank
-    from app.models.content import ContentChunk
+    from app.domains.curriculum.services.datasource_service import _rerank
+    from app.domains.curriculum.models.content import ContentChunk
 
     items = [
         {"chunk": ContentChunk(id=uuid.uuid4(), data_source_id=uuid.uuid4(),

@@ -15,7 +15,7 @@ import argparse
 import sys
 
 from app.core.database import SessionLocal
-from app.models.content import ContentItem, SectionType
+from app.domains.curriculum.models.content import ContentItem, SectionType
 
 P1 = "72095e0a-a76f-4b7d-ad97-73ae876ee936"   # Getting Started with FastAPI
 P2 = "086e1a27-d2ae-441f-b24d-131f43ae9f8d"   # Building REST APIs with FastAPI

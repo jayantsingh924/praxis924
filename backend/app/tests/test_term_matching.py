@@ -9,7 +9,7 @@ Real incidents:
     `"c"` and matched almost anything, so an AWS/Applied-AI job description reported `.NET` and
     `C#` as required skills — under a heading that says "What Praxis understood".
 """
-from app.services.term_matching import any_term_matches, matching_terms, term_matches
+from app.domains.curriculum.services.term_matching import any_term_matches, matching_terms, term_matches
 
 AWS_JD = """Applied AI Full Stack Engineer II (AWS)
 

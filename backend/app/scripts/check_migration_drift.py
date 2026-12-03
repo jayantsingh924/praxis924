@@ -33,7 +33,7 @@ def main() -> int:
         print("[ERROR] SQLAlchemy models and Alembic migrations have drifted:")
         print(exc)
         print(
-            "\nA model in backend/app/models/ changed without a matching Alembic "
+            "\nA model in backend/app/domains/*/models/ changed without a matching Alembic "
             "revision. Generate one with:\n"
             "  docker compose exec backend alembic revision --autogenerate -m \"<what changed>\""
         )

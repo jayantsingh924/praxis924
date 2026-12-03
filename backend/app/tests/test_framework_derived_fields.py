@@ -16,7 +16,7 @@ returns a FrameworkOut to the derived-field contract so the regression cannot co
 import uuid
 
 from app.core.security import get_password_hash
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 
 ADMIN_API = "/api/v1/admin"
 CONTENT_API = "/api/v1/content"

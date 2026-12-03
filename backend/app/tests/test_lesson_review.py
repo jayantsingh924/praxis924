@@ -13,16 +13,12 @@ import pytest
 
 from app.tests._factory import core_domain
 
-from app.models.content import ContentItem, Framework, GenerationRun, Technology
-from app.repositories.review_repository import review_repository
-from app.services import generation_workflow, lesson_review
-from app.services.lesson_review import (
-    REVIEW_PROMPT_VERSION,
-    REVIEW_SCORE_WEIGHTS,
-    ReviewUnavailableError,
-    compute_review,
-)
-from app.services.llm_service import llm_service
+from app.domains.curriculum.models.content import ContentItem, Framework, GenerationRun, Technology
+from app.domains.learning.repositories.review_repository import review_repository
+from app.domains.curriculum.workflows import generation_workflow
+from app.domains.curriculum.services import lesson_review
+from app.domains.curriculum.services.lesson_review import REVIEW_PROMPT_VERSION, REVIEW_SCORE_WEIGHTS, ReviewUnavailableError, compute_review
+from app.integrations.ai.llm_service import llm_service
 
 
 @pytest.fixture(autouse=True)

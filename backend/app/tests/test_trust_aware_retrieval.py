@@ -8,8 +8,8 @@
 
 import pytest
 
-from app.services import source_registry as reg
-from app.services.datasource_service import _rerank
+from app.domains.curriculum.services import source_registry as reg
+from app.domains.curriculum.services.datasource_service import _rerank
 
 
 class FakeChunk:

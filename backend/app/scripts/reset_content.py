@@ -38,10 +38,10 @@ from sqlalchemy import case, func, inspect, text
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.models.achievement import UserAchievement
-from app.models.progress import LessonProgress
-from app.models.user import User
-from app.services.achievement_catalog import FOUNDING_TESTER_KEY
+from app.domains.learning.models.achievement import UserAchievement
+from app.domains.learning.models.progress import LessonProgress
+from app.domains.identity.models.user import User
+from app.domains.learning.services.achievement_catalog import FOUNDING_TESTER_KEY
 
 CONFIRM_TOKEN = "RESET_PRODUCTION_CONTENT"
 

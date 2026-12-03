@@ -18,12 +18,10 @@ from uuid import uuid4
 import pytest
 
 from app.core.security import get_password_hash
-from app.models.activity import LessonTimeSpent
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology,
-)
-from app.models.user import User
-from app.services.mentor_delivery import mentor_delivery, _GAP_DAYS, _STALE_GAP_DAYS
+from app.domains.community.models.activity import LessonTimeSpent
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.identity.models.user import User
+from app.domains.mentor.services.mentor_delivery import mentor_delivery, _GAP_DAYS, _STALE_GAP_DAYS
 
 NOW = datetime(2026, 8, 8, 12, 0, tzinfo=timezone.utc)
 
@@ -79,7 +77,7 @@ def fresh_learner(db_session):
 
 def _at(db, user_id, days_ago: float, now: datetime):
     """Place the learner's last heartbeat `days_ago` days before `now`."""
-    from app.models.activity import LessonTimeSpent
+    from app.domains.community.models.activity import LessonTimeSpent
 
     row = db.query(LessonTimeSpent).filter(LessonTimeSpent.user_id == user_id).first()
     assert row is not None, "fixture must have created activity"
@@ -112,7 +110,7 @@ def test_welcome_back_names_the_real_place(db_session, learner_with_activity):
     gap = next((n for n in notes if n.kind == "return_after_gap"), None)
     assert gap is not None, "a real gap must be acknowledged"
 
-    from app.services import learner_state
+    from app.domains.learning.services import learner_state
     expected = (learner_state.resume(db_session, user_id).get("current_lesson") or {}).get("name")
     if expected:
         assert expected in gap.text_seed, (
@@ -184,7 +182,7 @@ def test_coming_back_outranks_yesterdays_plan(db_session, learner_with_activity)
     plan had 3 focus items", Lucy would be answering a question nobody asked with
     information that is three weeks stale. The welcome comes first.
     """
-    from app.models.learner_daily_plan import LearnerDailyPlan
+    from app.domains.learning.models.learner_daily_plan import LearnerDailyPlan
 
     user_id, now = learner_with_activity
     _at(db_session, user_id, _GAP_DAYS + 4, now)

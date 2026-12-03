@@ -11,15 +11,13 @@ seed run against the dev DB with the FastAPI content imported.
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from app.models.content import (
-    Technology, Domain, Framework, ContentItem, Exercise, ExerciseType, LessonLevel,
-)
-from app.models.learner_state import LearnerSkillState
-from app.models.user import User, ExperienceLevel
-from app.repositories.mastery_repository import mastery_repository as mastery
-from app.services import diagnosis_service as dx
-from app.services import planner_service as pl
-from app.services.mentor_delivery import mentor_delivery, DASHBOARD
+from app.domains.curriculum.models.content import Technology, Domain, Framework, ContentItem, Exercise, ExerciseType, LessonLevel
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.identity.models.user import User, ExperienceLevel
+from app.domains.learning.repositories.mastery_repository import mastery_repository as mastery
+from app.domains.learning.services import diagnosis_service as dx
+from app.domains.learning.services import planner_service as pl
+from app.domains.mentor.services.mentor_delivery import mentor_delivery, DASHBOARD
 from app.scripts.seed_rest_api_skills import seed, CANONICAL
 
 TODAY = datetime(2026, 6, 2, 12, tzinfo=timezone.utc)

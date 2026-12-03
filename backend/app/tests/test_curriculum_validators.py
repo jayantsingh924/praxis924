@@ -11,10 +11,7 @@ a claim, not a check.
 """
 import pytest
 
-from app.services.curriculum_validators import (
-    find_duplicate_paths, flag_boundary, flag_lesson_title, flag_tool_name,
-    flag_vague_title, normalize, validate_plan,
-)
+from app.domains.curriculum.services.curriculum_validators import find_duplicate_paths, flag_boundary, flag_lesson_title, flag_tool_name, flag_vague_title, normalize, validate_plan
 
 DOMAINS = ["Fundamentals", "Web Development", "Data & Analysis", "Automation",
            "AI & Machine Learning", "Testing & Quality"]
@@ -180,10 +177,7 @@ def test_normalize_is_punctuation_insensitive():
 
 
 # ============================== lesson-plan checks ==============================
-from app.services.curriculum_validators import (  # noqa: E402
-    find_duplicate_lessons, flag_lesson_restates_path, lesson_count_warning,
-    validate_lesson_plan,
-)
+from app.domains.curriculum.services.curriculum_validators import find_duplicate_lessons, flag_lesson_restates_path, lesson_count_warning, validate_lesson_plan
 
 
 def test_a_lesson_may_name_a_tool():

@@ -3,13 +3,12 @@
 
 import json
 import uuid
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology,
-)
-from app.models.user import User
-from app.services import learner_state, onboarding_state
-from app.api.v1 import roadmap as roadmap_api, users as users_api
-from app.schemas.user import UserUpdate
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.identity.models.user import User
+from app.domains.learning.services import learner_state, onboarding_state
+from app.domains.learning.api import roadmap as roadmap_api
+from app.domains.identity.api import users as users_api
+from app.domains.identity.schemas.user import UserUpdate
 
 
 def test_learner_initialization_pipeline_end_to_end(db_session):

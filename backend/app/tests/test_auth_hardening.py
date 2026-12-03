@@ -18,7 +18,7 @@ from app.core.security import (
     create_refresh_token,
     token_is_revoked,
 )
-from app.services import login_guard
+from app.domains.identity.services import login_guard
 
 STRONG = "correct-horse-9-battery"
 
@@ -111,7 +111,7 @@ def test_a_duplicate_signup_creates_no_second_account(client):
 def test_changing_the_password_revokes_existing_access_tokens(client, db_session):
     """The incident case: an attacker holds a token, the owner resets their
     password, and the attacker must be evicted immediately."""
-    from app.repositories.user_repository import user_repository
+    from app.domains.identity.repositories.user_repository import user_repository
 
     email = _email()
     tokens = _register_and_login(client, email)
@@ -127,7 +127,7 @@ def test_changing_the_password_revokes_existing_access_tokens(client, db_session
 def test_changing_the_password_revokes_refresh_tokens(client, db_session):
     """Without this, /refresh lets a stolen token mint fresh pairs forever and the
     account never actually recovers."""
-    from app.repositories.user_repository import user_repository
+    from app.domains.identity.repositories.user_repository import user_repository
 
     email = _email()
     tokens = _register_and_login(client, email)
@@ -169,7 +169,7 @@ def test_a_freshly_issued_token_is_not_revoked():
 # ── Password reset links are single use ──────────────────────────────────────
 
 def test_a_reset_link_cannot_be_replayed(client, db_session):
-    from app.repositories.user_repository import user_repository
+    from app.domains.identity.repositories.user_repository import user_repository
 
     email = _email()
     _register_and_login(client, email)

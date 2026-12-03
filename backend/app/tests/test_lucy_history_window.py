@@ -12,10 +12,10 @@ import pytest
 
 from app.core.config import settings
 from app.core.security import get_password_hash
-from app.models.chat import ChatMessage, ChatSession
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import lucy_service
-from app.services.lucy_service import _split_by_budget, estimate_tokens, resolve_history
+from app.domains.mentor.models.chat import ChatMessage, ChatSession
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.mentor.services import lucy_service
+from app.domains.mentor.services.lucy_service import _split_by_budget, estimate_tokens, resolve_history
 
 
 def _make_session(db_session):

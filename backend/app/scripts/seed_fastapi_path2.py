@@ -16,7 +16,7 @@ import logging
 import sys
 
 from app.core.database import SessionLocal
-from app.models.content import ContentItem, Domain, Framework, ContentStatus, GenerationStatus, LessonLevel
+from app.domains.curriculum.models.content import ContentItem, Domain, Framework, ContentStatus, GenerationStatus, LessonLevel
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger("Praxis924.SeedPath2")

@@ -6,13 +6,10 @@ import json
 import uuid
 
 from app.core.security import create_access_token, get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework,
-    LessonSection, LessonSectionTranslation, SectionType, Technology,
-)
-from app.models.user import User, UserRole
-from app.services import translation_service
-from app.services.content_generation import LLMUnavailableError
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, LessonSection, LessonSectionTranslation, SectionType, Technology
+from app.domains.identity.models.user import User, UserRole
+from app.domains.curriculum.services import translation_service
+from app.domains.curriculum.services.content_generation import LLMUnavailableError
 
 
 def _sfx() -> str:
@@ -71,7 +68,7 @@ def _auth_headers(user):
 
 def _stub_translate(monkeypatch, *, section_text="HI SECTION", exercise=None):
     """Stand in for the LLM boundary so tests never depend on a real provider."""
-    from app.services import llm_service as llm_module
+    from app.integrations.ai import llm_service as llm_module
 
     monkeypatch.setattr(llm_module.llm_service, "translate_section", lambda **kw: section_text)
     monkeypatch.setattr(
@@ -92,7 +89,7 @@ def test_upsert_section_translation_survives_a_lost_race(db_session, monkeypatch
     stale "not found" (as a concurrent transaction's read would, mid-race) —
     so the code takes the INSERT branch and must recover from the resulting
     IntegrityError by updating instead of crashing."""
-    from app.services import translation_service
+    from app.domains.curriculum.services import translation_service
 
     lesson, section, _exercise = _lesson_with_content(db_session)
     db_session.add(LessonSectionTranslation(
@@ -150,7 +147,7 @@ def test_generate_never_auto_publishes(client, db_session, monkeypatch):
     assert review["sections"][0]["stale"] is False
 
     # a draft is NEVER served to a learner — GET /content/items must still be English.
-    from app.services import content_localization
+    from app.domains.curriculum.services import content_localization
     out = content_localization.localize_learner_content(db_session, lesson, "hi")
     assert out.sections[0].content == section.content  # unchanged, still English
 
@@ -159,7 +156,7 @@ def test_llm_unavailable_returns_503_and_writes_nothing(client, db_session, monk
     lesson, section, exercise = _lesson_with_content(db_session)
     admin = _admin(db_session)
     headers = _auth_headers(admin)
-    from app.services import llm_service as llm_module
+    from app.integrations.ai import llm_service as llm_module
     monkeypatch.setattr(llm_module.llm_service, "translate_section", lambda **kw: None)
     monkeypatch.setattr(llm_module.llm_service, "translate_exercise", lambda **kw: None)
 
@@ -238,7 +235,7 @@ def test_publish_makes_translation_live_and_matches_answer_identity(client, db_s
     assert body["published_exercises"] == 1
     assert body["blocked_sections"] == []
 
-    from app.services import content_localization
+    from app.domains.curriculum.services import content_localization
     out = content_localization.localize_learner_content(db_session, lesson, "hi")
     assert out.sections[0].content == "HI SECTION"
     assert out.exercises[0].answer == exercise.answer  # untouched regardless of language
@@ -284,7 +281,7 @@ def test_regenerating_a_published_translation_takes_it_offline_until_republished
     client.post(f"/api/v1/admin/content/{lesson.id}/translations/hi/generate", headers=headers)
     client.post(f"/api/v1/admin/content/{lesson.id}/translations/hi/publish", headers=headers)
 
-    from app.services import content_localization
+    from app.domains.curriculum.services import content_localization
     out = content_localization.localize_learner_content(db_session, lesson, "hi")
     assert out.sections[0].content == "HI V1"  # live
 

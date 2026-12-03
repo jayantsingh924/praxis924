@@ -25,9 +25,9 @@ from typing import Dict
 
 from sqlalchemy.orm import Session
 
-from app.models.content import ContentItem, Exercise, Framework
-from app.models.skill import SkillNode
-from app.repositories.skill_repository import skill_repository
+from app.domains.curriculum.models.content import ContentItem, Exercise, Framework
+from app.domains.learning.models.skill import SkillNode
+from app.domains.learning.repositories.skill_repository import skill_repository
 from app.scripts.seed_rest_api_skills import backfill_challenge_skills
 
 FRAMEWORK_SLUGS = (

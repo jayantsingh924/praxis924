@@ -108,7 +108,7 @@ implementation ticket is opened.
 
 ```python
 if settings.SEED_POOL_DIR and os.path.isdir(settings.SEED_POOL_DIR):
-    from app.services.pool_service import import_pool
+    from app.domains.curriculum.services.pool_service import import_pool
     stats = import_pool(db, settings.SEED_POOL_DIR)
 ```
 

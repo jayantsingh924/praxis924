@@ -13,12 +13,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus,
-    LessonCitation, LessonLevel, LessonSection, SectionType, Technology,
-)
-from app.services import content_sync
-from app.services.lesson_revisions import save_draft
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus, LessonCitation, LessonLevel, LessonSection, SectionType, Technology
+from app.domains.curriculum.services import content_sync
+from app.domains.curriculum.services.lesson_revisions import save_draft
 
 TECH, DOM, PATH = "t-research-promo", "d-research-promo", "p1"
 

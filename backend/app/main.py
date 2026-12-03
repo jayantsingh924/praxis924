@@ -1,6 +1,5 @@
 # Praxis924 — AI-powered skill practice workspace for software engineers.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
-# Proprietary and confidential. See the LICENSE file for terms.
 
 import logging
 import os
@@ -32,50 +31,14 @@ from app.api.v1 import api_router
 from contextlib import asynccontextmanager
 from sqlalchemy import text
 from app.core.database import Base, engine, SessionLocal
-from app.models.user import User
-from app.models.chat import ChatSession, ChatMessage
-from app.models.content import (
-    Technology, Domain, Framework, ContentItem, LessonSection, Exercise, ExerciseRevision,
-    LessonRevision,
-    DataSource, ContentChunk,
-    GenerationRun, LessonReviewRun, TaxonomyEntry,
-    CurriculumPlanRun, SyncRun,
-    ResearchRun,
-    LessonSectionTranslation, ExerciseTranslation,  # noqa: F401 - create_all needs these
-)
-from app.models.progress import LessonProgress, ExerciseAttempt, ReviewSchedule  # noqa: F401 - create_all needs these
-from app.models.contributions import LessonContribution  # noqa: F401 - create_all needs this
-from app.models.challenge import LessonChallenge, ChallengeAttempt  # noqa: F401 - create_all needs these
-from app.models.activity import UserSession, LessonTimeSpent  # noqa: F401 - create_all needs these
-from app.models.follow import UserFollow  # noqa: F401 - create_all needs this
-from app.models.messaging import Conversation, ConversationParticipant, Message  # noqa: F401 - create_all needs these
-from app.models.achievement import UserAchievement  # noqa: F401 - create_all needs this
-from app.models.platform_setting import PlatformSetting  # noqa: F401 - create_all needs this
-from app.models.notification import Notification  # noqa: F401 - create_all needs this
-from app.models.push_subscription import PushSubscription  # noqa: F401 - create_all needs this
-from app.models.chat_audit_log import ChatAuditLog  # noqa: F401 - create_all needs this
-from app.models.engagement import (  # noqa: F401 - create_all needs these
-    LessonNote, LessonLike, LessonBookmark, DiscussionComment, DiscussionReport, ContentIssueReport,
-)
-from app.models.contact import ContactMessage  # noqa: F401 - create_all needs this
-from app.models.subscription import Subscription  # noqa: F401 - create_all needs this
-from app.models.subscription_payment import SubscriptionPayment  # noqa: F401 - create_all needs this
-from app.models.skill import SkillNode, SkillEdge, ContentItemSkill  # noqa: F401 - Mentor OS Phase 0 (ADR 0018); create_all needs these
-from app.models.learner_state import LearnerSkillState  # noqa: F401 - Mentor OS Phase 1 (ADR 0019); create_all needs this
-from app.models.learner_daily_plan import LearnerDailyPlan  # noqa: F401 - Mentor OS Phase 2 (Spec 5); create_all needs this
-from app.models.mentor_observation import MentorObservation  # noqa: F401 - Observation Engine (ADR 0024); create_all needs this
-from app.models.learner_event import LearnerEvent  # noqa: F401 - Mentor OS Phase B Observe log (ADR 0020); create_all needs this
-from app.models.analytics_event import AnalyticsEvent  # noqa: F401 - canonical analytics log (canonical-analytics-events); separate from LearnerEvent above, create_all needs this
-from app.models.learner_readiness import LearnerReadiness  # noqa: F401 - D-4 readiness cache (Lucy Everywhere S3); create_all needs this
-from app.models.goal import GoalTarget  # noqa: F401 - Goal-to-Path P0; create_all needs this
-from app.models.content_demand import ContentDemandEvent  # noqa: F401 - content supply/demand bridge
-from app.core.seed import seed_admin
+import app.models  # noqa: F401 - register every model before create_all or Alembic inspection
+from app.domains.curriculum.models.content import DataSource, DataSourceStatus
 
 # Construct the DBOS singleton and register the durable generation workflow + its
 # queue. Importing these has no DB side effects; DBOS only connects at launch().
 from dbos import DBOS
-import app.services.generation_workflow  # noqa: F401 - registers @workflow/@step + queue
-import app.services.streak_reminder_workflow  # noqa: F401 - registers the daily @scheduled push job
+import app.domains.curriculum.workflows.generation_workflow  # noqa: F401 - registers @workflow/@step + queue
+import app.domains.learning.workflows.streak_reminder_workflow  # noqa: F401 - registers the daily @scheduled push job
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -94,13 +57,15 @@ async def lifespan(app: FastAPI):
     # Seed an admin user when ADMIN_EMAIL / ADMIN_PASSWORD are configured
     db = SessionLocal()
     try:
+        from app.domains.identity.services.seed import seed_admin
+
         seed_admin(db)
     except Exception as exc:  # pragma: no cover - never block startup on seeding
         db.rollback()  # leave the shared session usable for the next startup step
         logger.warning("Admin seeding skipped: %s", exc)
     # Seed the curated Technology/Framework taxonomy (idempotent, two-pass).
     try:
-        from app.services.taxonomy_service import seed_taxonomy
+        from app.domains.curriculum.services.taxonomy_service import seed_taxonomy
         seed_taxonomy(db)
     except Exception as exc:  # pragma: no cover - never block startup on seeding
         db.rollback()
@@ -114,7 +79,7 @@ async def lifespan(app: FastAPI):
     # is loaded via /admin/sync/pull, not startup seeding).
     if settings.SEED_POOL_DIR and os.path.isdir(settings.SEED_POOL_DIR):
         try:
-            from app.services.pool_service import import_pool
+            from app.domains.curriculum.services.pool_service import import_pool
             stats = import_pool(db, settings.SEED_POOL_DIR)
             logger.info("Seeded content pool from %s: %s", settings.SEED_POOL_DIR, stats)
         except Exception as exc:  # pragma: no cover
@@ -126,7 +91,6 @@ async def lifespan(app: FastAPI):
     # needs orphan recovery here: DBOS.launch() below durably resumes interrupted
     # generation workflows from their last completed step.)
     try:
-        from app.models.content import DataSourceStatus
         sources = (
             db.query(DataSource)
             .filter(DataSource.status == DataSourceStatus.indexing)
@@ -149,7 +113,7 @@ async def lifespan(app: FastAPI):
     # in this codebase, so this runs once per boot (Docker Compose restarts on every
     # deploy, which is frequent enough) — mirrors the orphaned-dataset recovery above.
     try:
-        from app.repositories.content_repository import content_repository
+        from app.domains.curriculum.repositories.content_repository import content_repository
         purged = content_repository.purge_expired_trash(db, retention_days=settings.TRASH_RETENTION_DAYS)
         if any(purged.values()):
             logger.info("Purged expired trash (retention=%sd): %s", settings.TRASH_RETENTION_DAYS, purged)
@@ -159,7 +123,7 @@ async def lifespan(app: FastAPI):
     # Notification retention: drop read notifications older than the window (never
     # unread). Same once-per-boot approach as the trash purge above.
     try:
-        from app.repositories.notification_repository import notification_repository
+        from app.domains.community.repositories.notification_repository import notification_repository
         n_purged = notification_repository.purge_expired(db, retention_days=settings.NOTIFICATION_RETENTION_DAYS)
         if n_purged:
             logger.info("Purged %s expired read notifications (retention=%sd).", n_purged, settings.NOTIFICATION_RETENTION_DAYS)
@@ -180,7 +144,7 @@ async def lifespan(app: FastAPI):
     # Start the messaging WebSocket backplane subscriber (best-effort — live delivery
     # only; if it can't start, REST messaging still works).
     try:
-        from app.services.ws_manager import ws_manager
+        from app.domains.community.services.ws_manager import ws_manager
         await ws_manager.start()
     except Exception as exc:  # pragma: no cover
         logger.warning("Messaging WS subscriber not started: %s", exc)
@@ -189,7 +153,7 @@ async def lifespan(app: FastAPI):
 
     # Graceful shutdown: stop the WS subscriber, then DBOS.
     try:
-        from app.services.ws_manager import ws_manager
+        from app.domains.community.services.ws_manager import ws_manager
         await ws_manager.stop()
     except Exception as exc:  # pragma: no cover
         logger.warning("Messaging WS subscriber shutdown skipped: %s", exc)

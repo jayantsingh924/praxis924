@@ -10,7 +10,7 @@ import os
 import sys
 
 from app.core.database import SessionLocal
-from app.services.pool_service import serialize_pool, POOL_DIRNAME
+from app.domains.curriculum.services.pool_service import serialize_pool, POOL_DIRNAME
 
 
 def main():

@@ -15,12 +15,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Exercise, ExerciseType, Framework,
-    GenerationStatus, Technology,
-)
-from app.models.progress import ExerciseAttempt, LessonProgress
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, ExerciseType, Framework, GenerationStatus, Technology
+from app.domains.learning.models.progress import ExerciseAttempt, LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 from app.scripts import reset_content
 
 
@@ -232,10 +229,8 @@ def test_users_and_sessions_are_never_in_a_deletion_list():
 
 # ── founding-tester badge grant (the recovery gap) ──────────────────────────
 
-from app.models.achievement import UserAchievement
-from app.services.achievement_catalog import (
-    ACHIEVEMENT_CATALOG, FOUNDING_TESTER_KEY, evaluate_thresholds,
-)
+from app.domains.learning.models.achievement import UserAchievement
+from app.domains.learning.services.achievement_catalog import ACHIEVEMENT_CATALOG, FOUNDING_TESTER_KEY, evaluate_thresholds
 
 
 def test_founding_tester_is_in_the_catalog_but_never_threshold_derived():

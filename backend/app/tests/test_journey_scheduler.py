@@ -8,13 +8,10 @@ import json
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel,
-    Technology,
-)
-from app.models.progress import LessonProgress, ReviewSchedule
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import journey_scheduler as pp
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.learning.models.progress import LessonProgress, ReviewSchedule
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.learning.services import journey_scheduler as pp
 
 NOW = datetime(2026, 8, 6, 12, 0, tzinfo=timezone.utc)   # a Thursday
 TODAY = NOW.date()
@@ -202,8 +199,8 @@ def test_goal_first_projection_excludes_out_of_goal_reviews_and_legacy_roadmap(d
     goal owns the journey: (1) reviews are scoped to the goal's own lesson set, never the
     learner's whole history, and (2) the legacy `roadmap_data` sequence contributes nothing
     (same precedent as `/journey`'s Fold 2 suppressing `weeks` for a goal-first learner)."""
-    from app.models.skill import ContentItemSkill, SkillNode
-    from app.services.goal_path_service import goal_path_service
+    from app.domains.learning.models.skill import ContentItemSkill, SkillNode
+    from app.domains.learning.services.goal_path_service import goal_path_service
 
     lessons = _lessons(db_session)                      # the OLD, out-of-goal track
     user = _learner(db_session, _roadmap(lessons))

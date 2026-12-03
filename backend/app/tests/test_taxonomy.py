@@ -9,9 +9,9 @@ import os
 import pytest
 
 from app.core.security import get_password_hash
-from app.models.content import TaxonomyEntry, Technology
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import taxonomy_service
+from app.domains.curriculum.models.content import TaxonomyEntry, Technology
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.services import taxonomy_service
 
 
 def _make_user(db_session, *, email, role=UserRole.user):

@@ -8,16 +8,16 @@ import uuid
 
 from datetime import datetime, timedelta, timezone
 
-from app.models.challenge import LessonChallenge, ChallengeAttempt
-from app.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
-from app.models.learner_event import LearnerEvent
-from app.models.learner_readiness import LearnerReadiness
-from app.models.learner_state import LearnerSkillState
-from app.models.user import ExperienceLevel, User
-from app.repositories.skill_repository import skill_repository as skills
-from app.services import mastery_service as ms
-from app.services import mentor_events as me
-from app.services.mentor_delivery import mentor_delivery, DASHBOARD, LEARN, PRACTICE, TIMELINE_CAP
+from app.domains.learning.models.challenge import LessonChallenge, ChallengeAttempt
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
+from app.domains.mentor.models.learner_event import LearnerEvent
+from app.domains.learning.models.learner_readiness import LearnerReadiness
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.learning.services import mastery_service as ms
+from app.domains.mentor.services import mentor_events as me
+from app.domains.mentor.services.mentor_delivery import mentor_delivery, DASHBOARD, LEARN, PRACTICE, TIMELINE_CAP
 
 NOW = datetime(2026, 7, 28, 12, 0, tzinfo=timezone.utc)
 
@@ -184,7 +184,7 @@ def test_timeline_writes_nothing(db_session):
 
 
 def test_response_schema_freeze():
-    from app.api.v1.mentor import MentorTimelineOut, TimelineEntryOut, PresenceItemOut
+    from app.domains.mentor.api.mentor import MentorTimelineOut, TimelineEntryOut, PresenceItemOut
     assert set(MentorTimelineOut.model_fields) == {"policy_version", "generated_at", "entries"}
     # `technology_slug`/`technology_name` are the audit-S5 additive extension (owner
     # ruling 2026-08-04): entries carry their home technology so the client can LABEL

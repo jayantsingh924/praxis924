@@ -9,8 +9,8 @@ import uuid
 
 import pytest
 
-from app.models.user import ExperienceLevel, User
-from app.services import achievement_service
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.services import achievement_service
 
 
 @pytest.fixture

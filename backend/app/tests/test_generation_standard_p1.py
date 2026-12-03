@@ -14,13 +14,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.config import settings
 from app.core.database import Base
-from app.models.content import (
-    ContentChunk, ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain,
-    Framework, GenerationRun, GenerationRunStatus, GenerationStatus, LessonCitation,
-    LessonLevel, LessonSection, Technology,
-)
-from app.services import generation_workflow as gw
-from app.services.llm_service import llm_service
+from app.domains.curriculum.models.content import ContentChunk, ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain, Framework, GenerationRun, GenerationRunStatus, GenerationStatus, LessonCitation, LessonLevel, LessonSection, Technology
+from app.domains.curriculum.workflows import generation_workflow as gw
+from app.integrations.ai.llm_service import llm_service
 
 
 @pytest.fixture
@@ -149,7 +145,7 @@ def test_upload_dataset_grounds_generation_and_is_never_labelled_research(workfl
 def test_max_source_chars_caps_a_large_raw_content_seed(workflow_db, monkeypatch):
     """A raw_content far larger than the cap must be truncated before it ever reaches a
     prompt — asserted by capturing what `_gen_section_step` actually receives as `source`."""
-    from app.services.content_generation import MAX_SOURCE_CHARS
+    from app.domains.curriculum.services.content_generation import MAX_SOURCE_CHARS
     monkeypatch.setattr(settings, "DISABLE_LLM", True, raising=False)
     db = workflow_db
     huge = "X" * (MAX_SOURCE_CHARS * 3)

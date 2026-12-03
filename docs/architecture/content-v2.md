@@ -101,11 +101,11 @@ frameworks in Core until the admin organizes them).
 
 ## 7. Where the code lives
 
-- Models: `backend/app/models/content.py` (`Domain`, `Framework`, `DOMAIN_KINDS`).
-- Repository: `backend/app/repositories/content_repository.py` (Domain CRUD, D9 guard,
+- Models: `backend/app/domains/curriculum/models/content.py` (`Domain`, `Framework`, `DOMAIN_KINDS`).
+- Repository: `backend/app/domains/curriculum/repositories/content_repository.py` (Domain CRUD, D9 guard,
   tree cascade, `move_domain`/`move_framework`, `get_or_create_default_domain`).
-- Admin API: `backend/app/api/v1/admin.py` (Domain routes + `/domains/{id}/frameworks` +
+- Admin API: `backend/app/domains/curriculum/api/admin.py` (Domain routes + `/domains/{id}/frameworks` +
   `/frameworks/{id}/move`).
-- Schemas: `backend/app/schemas/content.py` (`DomainOut`, `FrameworkOut.from_framework`).
+- Schemas: `backend/app/domains/curriculum/schemas/content.py` (`DomainOut`, `FrameworkOut.from_framework`).
 - Design record: `openspec/changes/content-domain-hierarchy/` (proposal, design, tasks,
   delta spec) — decisions D1–D12 and rules R1–R6.

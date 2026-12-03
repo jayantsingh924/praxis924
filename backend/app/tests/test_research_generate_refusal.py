@@ -19,13 +19,10 @@ import uuid
 
 import pytest
 
-from app.models.content import (
-    ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain, Framework,
-    GenerationStatus, LessonLevel, Technology,
-)
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 from app.core.security import get_password_hash
-from app.services.research_control import set_platform_setting
+from app.domains.curriculum.services.research_control import set_platform_setting
 
 
 def _admin(db):
@@ -143,7 +140,7 @@ def test_ready_pack_is_accepted(client, db_session, monkeypatch):
     """The other direction of the conditional. Enqueue is stubbed: this asserts the GATE, not the
     durable workflow (which needs DBOS and would spend LLM quota)."""
     calls = []
-    monkeypatch.setattr("app.api.v1.admin.enqueue_lesson_generation",
+    monkeypatch.setattr("app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
                         lambda db, item, **kw: calls.append(item.id))
     item = _lesson(db_session, pack="ready")
     r = _generate(client, _headers(client, _admin(db_session)), item, use_research="true")
@@ -156,7 +153,7 @@ def test_ready_pack_is_accepted(client, db_session, monkeypatch):
 def test_use_research_false_still_generates_without_a_pack(client, db_session, monkeypatch):
     """Standard generation must be unaffected by the gate — it is the 24-of-25-paths case."""
     calls = []
-    monkeypatch.setattr("app.api.v1.admin.enqueue_lesson_generation",
+    monkeypatch.setattr("app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
                         lambda db, item, **kw: calls.append(item.id))
     item = _lesson(db_session, pack=None)
     r = _generate(client, _headers(client, _admin(db_session)), item, use_research="false")
@@ -172,7 +169,7 @@ def test_omitted_flag_fails_open_even_with_no_pack(client, db_session, monkeypat
     Only an EXPLICIT request is refused. Refusing here would make research a dependency rather
     than an enhancement, which is the opposite of the design."""
     calls = []
-    monkeypatch.setattr("app.api.v1.admin.enqueue_lesson_generation",
+    monkeypatch.setattr("app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
                         lambda db, item, **kw: calls.append(item.id))
     item = _lesson(db_session, pack=None)
     item.use_research = True          # a stored preference from a time when a pack existed
@@ -188,7 +185,7 @@ def test_both_generate_doors_resolve_research_before_enqueueing(client, db_sessi
     """The structural half of G8: the bug was not a wrong check, it was a MISSING one on a second
     entry point. Pin that both handlers consult the resolver."""
     import inspect
-    from app.api.v1 import admin as admin_api
+    from app.domains.curriculum.api import admin as admin_api
     src = inspect.getsource(admin_api)
     for handler in ("def generate_content(", "def generate_content_batch("):
         body = src.split(handler)[1].split("\n@router.")[0]

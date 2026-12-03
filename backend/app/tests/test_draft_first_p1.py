@@ -9,16 +9,13 @@
 
 import inspect
 
-from app.models.content import LessonCitation
-from app.services import lesson_revisions
-from app.services.lesson_revisions import apply_citations
+from app.domains.curriculum.models.content import LessonCitation
+from app.domains.curriculum.services import lesson_revisions
+from app.domains.curriculum.services.lesson_revisions import apply_citations
 
 
 def _lesson(db, *, published=False, slug="p1-draft"):
-    from app.models.content import (
-        ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel,
-        LessonSection, SectionType, Technology,
-    )
+    from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, LessonSection, SectionType, Technology
     import uuid
     sfx = uuid.uuid4().hex[:8]
     tech = Technology(name="P1DraftT", slug=f"p1-draft-tech-{sfx}")
@@ -97,7 +94,7 @@ def test_all_four_persistence_steps_check_lesson_is_published():
     """A count-based guard (`== 2` in the pre-fix version) cannot distinguish "the branch was
     deleted" from "the branch spread to only some steps" — this asserts each of the four call
     sites individually, the same failure mode the original count-based test missed."""
-    from app.services import generation_workflow as gw
+    from app.domains.curriculum.workflows import generation_workflow as gw
     src = inspect.getsource(gw)
     for step_name in (
         "_persist_sections_step", "_persist_exercises_step",

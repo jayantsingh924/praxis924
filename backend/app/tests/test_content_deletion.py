@@ -5,13 +5,10 @@
 from datetime import datetime, timedelta
 
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain, Framework,
-    GenerationStatus, Technology,
-)
-from app.models.engagement import LessonBookmark, LessonNote
-from app.models.progress import LessonProgress
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain, Framework, GenerationStatus, Technology
+from app.domains.community.models.engagement import LessonBookmark, LessonNote
+from app.domains.learning.models.progress import LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 
 
 def _make_user(db_session, *, email, role=UserRole.user, full_name="Learner"):

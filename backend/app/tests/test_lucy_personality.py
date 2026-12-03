@@ -1,7 +1,7 @@
 import pytest
-from app.services.lucy_service import select_style
-from app.models.chat import ChatSession, ChatMessage
-from app.models.user import User
+from app.domains.mentor.services.lucy_service import select_style
+from app.domains.mentor.models.chat import ChatSession, ChatMessage
+from app.domains.identity.models.user import User
 
 
 def _register_and_login(client, email, experience_level="1-3_years"):

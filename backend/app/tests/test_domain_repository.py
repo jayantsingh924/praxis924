@@ -7,11 +7,11 @@ import uuid
 
 import pytest
 
-from app.models.content import Technology, Domain, Framework, ContentItem, Exercise, ExerciseType
-from app.models.progress import ExerciseAttempt
-from app.models.user import User, ExperienceLevel
+from app.domains.curriculum.models.content import Technology, Domain, Framework, ContentItem, Exercise, ExerciseType
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import User, ExperienceLevel
 from app.core.exceptions import ValidationError
-from app.repositories.content_repository import content_repository as repo
+from app.domains.curriculum.repositories.content_repository import content_repository as repo
 
 
 def _sfx():

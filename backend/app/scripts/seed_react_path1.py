@@ -14,10 +14,7 @@ import argparse
 import sys
 
 from app.core.database import SessionLocal
-from app.models.content import (
-    ContentItem, Domain, Framework, Technology, LessonSection, Exercise,
-    ContentStatus, GenerationStatus, LessonLevel,
-)
+from app.domains.curriculum.models.content import ContentItem, Domain, Framework, Technology, LessonSection, Exercise, ContentStatus, GenerationStatus, LessonLevel
 
 # React content lives under the existing JavaScript technology; this seed never creates a
 # technology (React is not one). It creates the Frontend Development branch domain and the

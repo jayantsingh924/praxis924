@@ -32,9 +32,9 @@ from datetime import timedelta
 from sqlalchemy import and_
 
 from app.core.database import SessionLocal
-from app.models.learner_event import LearnerEvent
-from app.models.progress import LessonProgress, ReviewSchedule, SPACED_INTERVALS
-from app.services.mentor_events import mentor_events, LESSON_COMPLETED, CONTEXTUAL
+from app.domains.mentor.models.learner_event import LearnerEvent
+from app.domains.learning.models.progress import LessonProgress, ReviewSchedule, SPACED_INTERVALS
+from app.domains.mentor.services.mentor_events import mentor_events, LESSON_COMPLETED, CONTEXTUAL
 
 
 def find_gaps(db):

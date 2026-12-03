@@ -9,8 +9,8 @@
 from uuid import UUID
 
 from app.core.security import get_password_hash
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services.lucy_service import infer_learning_phase, select_style
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.mentor.services.lucy_service import infer_learning_phase, select_style
 
 
 def _make_user(db_session, *, email, learning_track=None):
@@ -120,7 +120,7 @@ def test_style_hint_is_persisted_at_session_creation(client, db_session):
         headers=headers,
     )
     assert resp.status_code == 201
-    from app.models.chat import ChatSession
+    from app.domains.mentor.models.chat import ChatSession
     row = db_session.query(ChatSession).filter(ChatSession.id == UUID(resp.json()["id"])).first()
     assert row.style_hint == "topper_socratic"  # the column is reachable at last
 
@@ -141,20 +141,20 @@ def test_omitted_style_hint_leaves_it_unset(client, db_session):
     headers = _login_headers(client, "hint-none@x.com")
     resp = client.post("/api/v1/chat/sessions", json={"role": "Python Developer"}, headers=headers)
     assert resp.status_code == 201
-    from app.models.chat import ChatSession
+    from app.domains.mentor.models.chat import ChatSession
     row = db_session.query(ChatSession).filter(ChatSession.id == UUID(resp.json()["id"])).first()
     assert row.style_hint is None
 
 
 # ------------------------- resolve_learning_phase_style (DB) -------------------------
 def test_resolve_reads_progress_and_returns_a_style(db_session):
-    from app.services.lucy_service import resolve_learning_phase_style
+    from app.domains.mentor.services.lucy_service import resolve_learning_phase_style
     user = _make_user(db_session, email="resolve-new@x.com", learning_track="python")
     # No progress rows at all -> brand new to their track.
     assert resolve_learning_phase_style(db_session, user) == "default"
 
 
 def test_resolve_returns_none_without_a_track(db_session):
-    from app.services.lucy_service import resolve_learning_phase_style
+    from app.domains.mentor.services.lucy_service import resolve_learning_phase_style
     user = _make_user(db_session, email="resolve-notrack@x.com", learning_track=None)
     assert resolve_learning_phase_style(db_session, user) is None

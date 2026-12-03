@@ -13,10 +13,10 @@ from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from app.core.security import get_password_hash
-from app.models.content import ContentItem, ContentStatus, Framework, LessonSection, SectionType, Technology
-from app.models.progress import LessonProgress
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import lucy_service, lucy_usage
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Framework, LessonSection, SectionType, Technology
+from app.domains.learning.models.progress import LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.mentor.services import lucy_service, lucy_usage
 
 
 def _make_user(db_session, *, email):
@@ -154,7 +154,7 @@ def test_mid_stream_provider_failure_becomes_a_typed_error_event(client, db_sess
     resp = client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
     errs = [e for e in _events(resp.text) if e["type"] == "RUN_ERROR"]
     assert len(errs) == 1
-    from app.api.v1.chat import PROVIDER_ERROR_CODE
+    from app.domains.mentor.api.chat import PROVIDER_ERROR_CODE
     assert errs[0]["code"] == PROVIDER_ERROR_CODE     # distinguishable from a limit refusal
     assert errs[0]["code"] != lucy_usage.LIMIT_ERROR_CODE
 
@@ -176,7 +176,7 @@ def test_partial_reply_still_persists_when_the_stream_breaks(client, db_session,
     # persist_stream_reply's rollback expires the session's identity map, so a
     # follow-up authenticated request would re-look-up a user this transaction
     # has already unwound. The persisted row is what's under test here.
-    from app.models.chat import ChatMessage
+    from app.domains.mentor.models.chat import ChatMessage
     ai = (
         db_session.query(ChatMessage)
         .filter(ChatMessage.session_id == UUID(sid), ChatMessage.sender == "ai")
@@ -225,7 +225,7 @@ def test_references_are_persisted_so_they_survive_the_session_reload(client, db_
     monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
     client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
 
-    from app.models.chat import ChatMessage
+    from app.domains.mentor.models.chat import ChatMessage
     ai = (
         db_session.query(ChatMessage)
         .filter(ChatMessage.session_id == UUID(sid), ChatMessage.sender == "ai")
@@ -243,7 +243,7 @@ def test_ungrounded_reply_persists_null_references_not_empty_list(client, db_ses
     monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
     client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
 
-    from app.models.chat import ChatMessage
+    from app.domains.mentor.models.chat import ChatMessage
     ai = (
         db_session.query(ChatMessage)
         .filter(ChatMessage.session_id == UUID(sid), ChatMessage.sender == "ai")

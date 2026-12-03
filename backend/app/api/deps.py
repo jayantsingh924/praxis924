@@ -8,8 +8,7 @@ from app.core.database import get_db
 from app.core.exceptions import AuthenticationError, AuthorizationError
 from app.core.logging_config import set_log_user
 from app.core.security import token_is_revoked
-from app.repositories.user_repository import user_repository
-from app.models.user import User, UserRole
+from app.domains.identity.models.user import User
 
 security_scheme = HTTPBearer()
 # auto_error=False so unauthenticated requests pass through (returns None)
@@ -19,6 +18,8 @@ def get_current_user(
     db: Session = Depends(get_db),
     token: HTTPAuthorizationCredentials = Depends(security_scheme)
 ) -> User:
+    from app.domains.identity.repositories.user_repository import user_repository
+
     try:
         payload = jwt.decode(token.credentials, settings.SECRET_KEY, algorithms=["HS256"])
         user_id: str = payload.get("sub")
@@ -54,6 +55,8 @@ def get_optional_user(
     Used for public-browse endpoints that work for guests but can also serve logged-in users."""
     if not token:
         return None
+    from app.domains.identity.repositories.user_repository import user_repository
+
     try:
         import uuid
         payload = jwt.decode(token.credentials, settings.SECRET_KEY, algorithms=["HS256"])
@@ -73,6 +76,8 @@ def get_optional_user(
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:
     """Allow access only to users with the admin role."""
+    from app.domains.identity.models.user import UserRole
+
     if current_user.role != UserRole.admin:
         raise AuthorizationError("Admin privileges are required for this operation")
     return current_user
@@ -92,7 +97,7 @@ def require_entitlement(
     if not settings.SUBSCRIPTION_ENFORCED:
         return current_user
     from app.core.exceptions import PaymentRequiredError
-    from app.services import subscription_service
+    from app.domains.administration.services import subscription_service
     if not subscription_service.is_entitled(db, current_user):
         raise PaymentRequiredError()
     return current_user
@@ -110,7 +115,7 @@ def require_entitlement_optional(
     if not settings.SUBSCRIPTION_ENFORCED:
         return user
     from app.core.exceptions import PaymentRequiredError
-    from app.services import subscription_service
+    from app.domains.administration.services import subscription_service
     if user is None or not subscription_service.is_entitled(db, user):
         raise PaymentRequiredError()
     return user

@@ -20,12 +20,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
-from app.models.content import (
-    ContentItem, ContentStatus, Exercise, ExerciseType, Framework,
-    GenerationStatus, Technology,
-)
-from app.services import generation_workflow as gw
-from app.services.presentation_order import allocate_presentation_order
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, ExerciseType, Framework, GenerationStatus, Technology
+from app.domains.curriculum.workflows import generation_workflow as gw
+from app.domains.curriculum.services.presentation_order import allocate_presentation_order
 
 
 @pytest.fixture
@@ -239,5 +236,5 @@ def test_no_persistence_path_computes_an_exercise_order_index_itself():
 
     assert not offenders, (
         f"{offenders} assigns an Exercise's order_index without the allocator. Use "
-        "allocate_presentation_order() — see app/services/presentation_order.py for why."
+        "allocate_presentation_order() — see app/domains/curriculum/services/presentation_order.py for why."
     )

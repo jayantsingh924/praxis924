@@ -9,8 +9,8 @@ the failing import IS the alarm.
 """
 import pytest
 
-from app.services import journey_authority as ja
-from app.services import lesson_state_service as ladder
+from app.domains.learning.services import journey_authority as ja
+from app.domains.curriculum.services import lesson_state_service as ladder
 
 
 def _state(state, **facts):

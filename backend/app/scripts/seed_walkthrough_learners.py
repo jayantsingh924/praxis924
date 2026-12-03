@@ -11,10 +11,10 @@ from datetime import datetime, timezone
 
 from app.core.database import SessionLocal
 from app.core.security import get_password_hash
-from app.models.user import User, UserRole, ExperienceLevel
-from app.models.content import ContentItem, ContentStatus, Framework, Domain, Technology
-from app.models.progress import LessonProgress
-from app.models.activity import LessonTimeSpent
+from app.domains.identity.models.user import User, UserRole, ExperienceLevel
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Framework, Domain, Technology
+from app.domains.learning.models.progress import LessonProgress
+from app.domains.community.models.activity import LessonTimeSpent
 
 PASSWORD = "Walk#Through924"          # dev-only fixture credential
 EMAIL_DOMAIN = "praxis924.test"

@@ -14,9 +14,9 @@ import os
 import logging
 
 from app.core.database import SessionLocal
-from app.models.content import DataSource, DataSourceStatus
-from app.repositories.content_repository import content_repository
-from app.services.datasource_service import index_data_source
+from app.domains.curriculum.models.content import DataSource, DataSourceStatus
+from app.domains.curriculum.repositories.content_repository import content_repository
+from app.domains.curriculum.services.datasource_service import index_data_source
 
 logger = logging.getLogger("Praxis924.Seed")
 logging.basicConfig(level=logging.INFO)

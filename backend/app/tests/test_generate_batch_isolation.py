@@ -21,13 +21,10 @@ import uuid
 
 import pytest
 
-from app.models.content import (
-    ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain, Framework,
-    GenerationStatus, LessonLevel, Technology,
-)
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, DataSource, DataSourceStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 from app.core.security import get_password_hash
-from app.services.research_control import set_platform_setting
+from app.domains.curriculum.services.research_control import set_platform_setting
 
 
 def _admin(db):
@@ -106,7 +103,7 @@ def test_one_enqueue_call_per_lesson_not_one_call_for_the_batch(client, db_sessi
     per-lesson calls — which is what "each lesson does its own retrieval" depends on."""
     calls = []
     monkeypatch.setattr(
-        "app.api.v1.admin.enqueue_lesson_generation",
+        "app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
         lambda db, item, **kw: calls.append(item.id),
     )
     fw = _framework(db_session)
@@ -143,12 +140,12 @@ def test_batch_never_constructs_a_research_provider_regardless_of_batch_size(
             "pack-BUILD-only, not generation-time"
         )
     monkeypatch.setattr(
-        "app.services.research_providers.ResearchProviderRegistry._resolve",
+        "app.domains.curriculum.services.research_providers.ResearchProviderRegistry._resolve",
         staticmethod(_boom),
     )
     calls = []
     monkeypatch.setattr(
-        "app.api.v1.admin.enqueue_lesson_generation",
+        "app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
         lambda db, item, **kw: calls.append(item.id),
     )
     fw = _framework(db_session, pack="ready")
@@ -167,7 +164,7 @@ def test_generation_workflow_module_never_references_the_provider_registry():
     has no path to the registry either, so a future addition inside the workflow (not just the
     route) is also caught."""
     import inspect
-    from app.services import generation_workflow
+    from app.domains.curriculum.workflows import generation_workflow
     src = inspect.getsource(generation_workflow)
     assert "research_providers" not in src
     assert "ResearchProviderRegistry" not in src
@@ -180,7 +177,7 @@ def test_mixed_batch_skips_ineligible_lessons_and_still_generates_the_rest(
 ):
     calls = []
     monkeypatch.setattr(
-        "app.api.v1.admin.enqueue_lesson_generation",
+        "app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
         lambda db, item, **kw: calls.append(item.id),
     )
     fw = _framework(db_session)
@@ -207,7 +204,7 @@ def test_mixed_batch_skips_ineligible_lessons_and_still_generates_the_rest(
 def test_unknown_lesson_id_in_a_batch_is_skipped_not_a_500(client, db_session, monkeypatch):
     calls = []
     monkeypatch.setattr(
-        "app.api.v1.admin.enqueue_lesson_generation",
+        "app.domains.curriculum.workflows.generation_workflow.enqueue_lesson_generation",
         lambda db, item, **kw: calls.append(item.id),
     )
     fw = _framework(db_session)

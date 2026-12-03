@@ -14,7 +14,7 @@ import sys
 import uuid
 
 from app.core.database import SessionLocal
-from app.models.content import ContentItem
+from app.domains.curriculum.models.content import ContentItem
 
 FW = uuid.UUID("5f4a4b6b-a5f0-4f2a-bd4c-d9eac71c8697")
 L1_INDEX = 0

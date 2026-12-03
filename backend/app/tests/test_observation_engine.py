@@ -12,11 +12,11 @@ from datetime import datetime, timezone
 import pytest
 
 from app.core.config import settings
-from app.models.mentor_observation import MentorObservation
-from app.models.user import ExperienceLevel, User
-from app.repositories.mastery_repository import StateView
-from app.services import assertion_service as asrt
-from app.services import observation_engine as obs
+from app.domains.mentor.models.mentor_observation import MentorObservation
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.mastery_repository import StateView
+from app.domains.learning.services import assertion_service as asrt
+from app.domains.mentor.services import observation_engine as obs
 
 
 def _view(**over):

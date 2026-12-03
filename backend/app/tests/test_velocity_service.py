@@ -6,14 +6,11 @@ effort with sanity clamps; and JS-3 stability (no new evidence ⇒ no change).""
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from app.models.activity import LessonTimeSpent
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel,
-    Technology,
-)
-from app.models.progress import LessonProgress
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import velocity_service as lcs
+from app.domains.community.models.activity import LessonTimeSpent
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.learning.models.progress import LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.learning.services import velocity_service as lcs
 
 NOW = datetime(2026, 8, 6, 12, 0, tzinfo=timezone.utc)
 

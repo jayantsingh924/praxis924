@@ -6,12 +6,10 @@
 
 from datetime import datetime, timezone
 
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology,
-)
-from app.models.progress import LessonProgress
-from app.models.user import User, UserRole, ExperienceLevel
-from app.services import content_projection as proj
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
+from app.domains.learning.models.progress import LessonProgress
+from app.domains.identity.models.user import User, UserRole, ExperienceLevel
+from app.domains.curriculum.services import content_projection as proj
 
 NOW = datetime.now(timezone.utc)
 

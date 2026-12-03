@@ -61,9 +61,11 @@ block fails to build. `.catch(() => {})` on those paths is the decision, not an 
   must tolerate `exercise_id IS NULL`; an inner join there IS a real finding.
 - **Lesson state is DERIVED, never stored.** `lesson_state_service.derive()` is the one
   derivation. A surface that stores or re-derives state client-side IS a real finding.
-- **All LLM calls go through `services/llm_service.py`.** Native LangChain provider
-  classes (`ChatGroq`, `ChatGoogleGenerativeAI`, `HuggingFaceEndpoint`) are banned
-  outside it and CI enforces it — importing one IS a real finding.
+- **All application LLM calls go through `app.integrations.ai.llm_service`.** This is
+  the canonical shared wrapper after the backend modularization; it owns provider
+  selection, retries, caching, and failover. LangChain/LangGraph code uses
+  `app.integrations.ai.llm_runnable`. Native provider SDKs/classes must not be used by
+  callers; CI enforces the LangChain and Google GenAI provider boundaries.
 - **Schema changes are hybrid:** `create_all` makes new tables, Alembic alters existing
   ones. A column with a Python-side `default=` but no `server_default=` IS a real finding
   (the two paths build different schemas). An unconditional `op.create_table` in a

@@ -22,14 +22,10 @@ import sys
 from uuid import UUID
 
 from app.core.database import SessionLocal
-from app.models.content import ContentItem, Exercise
-from app.services.content_generation import MAX_SOURCE_CHARS, is_valid_exercise_item
-from app.services.exercise_validators import (
-    find_duplicate_questions,
-    is_clean_exercise_item,
-    validate_exercise_item,
-)
-from app.services.llm_service import llm_service
+from app.domains.curriculum.models.content import ContentItem, Exercise
+from app.domains.curriculum.services.content_generation import MAX_SOURCE_CHARS, is_valid_exercise_item
+from app.domains.curriculum.services.exercise_validators import find_duplicate_questions, is_clean_exercise_item, validate_exercise_item
+from app.integrations.ai.llm_service import llm_service
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger("Praxis924.SlotRepair")

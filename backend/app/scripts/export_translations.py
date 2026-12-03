@@ -28,10 +28,7 @@ import json
 import sys
 
 from app.core.database import SessionLocal
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseTranslation,
-    Framework, LessonSection, LessonSectionTranslation, Technology,
-)
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseTranslation, Framework, LessonSection, LessonSectionTranslation, Technology
 
 LANGUAGE = "hi"
 

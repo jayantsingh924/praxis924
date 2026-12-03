@@ -23,26 +23,36 @@ community contributions, a portable content pool (export/import), and health pro
 ```text
 backend/
 |-- app/
-|   |-- api/v1/          auth, users, chat, roadmap, interview, progress,
-|   |                    contributions, admin (content mgmt + pool), content (learner)
-|   |-- core/            config, database, security, exceptions, seed,
-|   |                    dbos_instance, utils
-|   |-- models/          user, chat, content, progress, contributions (SQLAlchemy)
-|   |-- repositories/    user / content / progress data-access helpers
-|   |-- schemas/         Pydantic request/response models
-|   |-- services/        llm_service (providers + stream_chat), embeddings (HF),
-|   |                    datasource_service (RAG), content_generation,
-|   |                    generation_workflow (DBOS), content_ingestion, pool_service
-|   |-- scripts/         export_pool, import_pool, validate_pool, ingest_python_topics
-|   |-- seed_data/       python_topics.json (RAG corpus seed)
+|   |-- api/             shared dependencies + versioned router composition
+|   |-- core/            config, database, security, logging, middleware, exceptions
+|   |-- domains/
+|   |   |-- identity/    auth, users, and user administration
+|   |   |-- curriculum/  content, taxonomy, RAG, generation, research, content pool
+|   |   |-- learning/    practice, progress, journey, mastery, goals, diagnostics
+|   |   |-- mentor/      Lucy, chat, Mentor OS capabilities, audit
+|   |   |-- community/   messaging, social, engagement, contributions, notifications
+|   |   `-- administration/ analytics, subscriptions, payments, contact, settings
+|   |       # Domains colocate api/, models/, repositories/, schemas/, services/.
+|   |       # Curriculum and learning also own their DBOS workflows.
+|   |-- integrations/    reusable AI, embeddings, email, and payment adapters
+|   |-- models/          explicit registry of every domain model for Alembic/create_all
+|   |-- prompts/         shared prompt templates
+|   |-- scripts/         backend CLI utilities
+|   |-- seed_data/       bundled seed datasets
 |   `-- tests/           pytest (unit + integration marker)
+|-- app/main.py          application composition root and workflow registration
 |-- migrations/          Alembic env + versions (0001_baseline)
 |-- alembic.ini
 |-- Dockerfile
-|-- main.py              compatibility entry point (app lives in app/main.py)
+|-- main.py              compatibility entry point
 |-- pyproject.toml
 `-- uv.lock
 ```
+
+`app/api/v1/__init__.py` remains the single router composition point so the public `/api/v1`
+paths and OpenAPI tags stay stable. `app/models/__init__.py` imports all domain models for
+Alembic and startup metadata discovery. External-provider adapters belong in `app/integrations/`;
+database-backed orchestration stays in its owning domain.
 
 ## Environment
 

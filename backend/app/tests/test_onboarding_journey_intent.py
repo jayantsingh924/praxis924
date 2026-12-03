@@ -15,13 +15,11 @@ requirements into a learner's durable record.
 import uuid
 
 from app.core.exceptions import ResourceNotFoundError, ValidationError
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, Technology,
-)
-from app.models.goal import GoalTarget
-from app.models.user import ExperienceLevel, User
-from app.repositories.skill_repository import skill_repository
-from app.services.goal_path_service import goal_path_service
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
+from app.domains.learning.models.goal import GoalTarget
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.skill_repository import skill_repository
+from app.domains.learning.services.goal_path_service import goal_path_service
 
 JD = """Backend Engineer (Python/FastAPI)
 
@@ -225,7 +223,7 @@ def test_aws_jd_does_not_produce_dotnet_or_csharp(db_session):
     )
     _technology_with_content(db_session)
 
-    with patch("app.services.goal_path_service.llm_service.extract_job_requirements",
+    with patch("app.domains.learning.services.goal_path_service.llm_service.extract_job_requirements",
                return_value=None):          # literal pass only — the model is not on trial
         labels = {r.label for r in goal_path_service.extract_requirements(db_session, aws_jd)}
 
@@ -241,7 +239,7 @@ def test_a_real_dotnet_jd_still_produces_dotnet(db_session):
     dotnet_jd = "Backend Engineer (.NET)\n\nYou will build services in C# on .NET 8.\n"
     _technology_with_content(db_session)
 
-    with patch("app.services.goal_path_service.llm_service.extract_job_requirements",
+    with patch("app.domains.learning.services.goal_path_service.llm_service.extract_job_requirements",
                return_value=None):
         labels = {r.label for r in goal_path_service.extract_requirements(db_session, dotnet_jd)}
 

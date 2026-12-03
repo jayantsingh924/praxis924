@@ -17,11 +17,9 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Framework, GenerationStatus, Technology,
-)
-from app.models.progress import LessonProgress
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Framework, GenerationStatus, Technology
+from app.domains.learning.models.progress import LessonProgress
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 from app.scripts import send_v2_notification as sender
 
 
@@ -360,7 +358,7 @@ def test_test_send_and_execute_are_mutually_exclusive(send_db, spy, monkeypatch)
 def test_the_v2_email_sets_a_reply_to_and_a_sender_name(monkeypatch):
     """SMTP_FROM_EMAIL is a no-reply address and the copy invites a reply. Without
     Reply-To the email makes a promise the mailbox cannot keep."""
-    from app.services import email_service as es
+    from app.integrations.email import email_service as es
 
     captured = {}
     monkeypatch.setattr(es, "send_email", lambda **kw: captured.update(kw))
@@ -372,7 +370,7 @@ def test_the_v2_email_sets_a_reply_to_and_a_sender_name(monkeypatch):
 
 
 def test_send_email_sets_the_headers_it_is_given(monkeypatch):
-    from app.services import email_service as es
+    from app.integrations.email import email_service as es
 
     sent = {}
 

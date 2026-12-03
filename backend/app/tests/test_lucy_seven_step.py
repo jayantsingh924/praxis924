@@ -8,17 +8,17 @@
 
 from app.core.security import get_password_hash
 from app.tests._factory import core_domain
-from app.models.content import ContentItem, ContentStatus, Exercise, ExerciseType, Framework, Technology
-from app.models.progress import ExerciseAttempt
-from app.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 from app.prompts.chat_templates import (
     _UNTRUSTED_BEGIN,
     _UNTRUSTED_END,
     build_error_correction_instruction,
     fence_untrusted,
 )
-from app.services.lucy_graph import _run_tool
-from app.services.lucy_tools import build_tools
+from app.domains.mentor.services.lucy_graph import _run_tool
+from app.domains.mentor.services.lucy_tools import build_tools
 
 
 def _make_user(db_session, *, email):

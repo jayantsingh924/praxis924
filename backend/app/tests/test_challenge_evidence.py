@@ -15,16 +15,16 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.models.challenge import ChallengeAttempt, LessonChallenge
-from app.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
-from app.models.learner_state import LearnerSkillState
-from app.models.user import ExperienceLevel, User
-from app.repositories.challenge_repository import challenge_repository as challenges
-from app.repositories.mastery_repository import mastery_repository as mastery
-from app.repositories.skill_repository import skill_repository as skills
-from app.services import challenge_service
-from app.services import mastery_service as ms
-from app.services.mentor_delivery import PresenceItem, mentor_delivery
+from app.domains.learning.models.challenge import ChallengeAttempt, LessonChallenge
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, Technology
+from app.domains.learning.models.learner_state import LearnerSkillState
+from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.repositories.challenge_repository import challenge_repository as challenges
+from app.domains.learning.repositories.mastery_repository import mastery_repository as mastery
+from app.domains.learning.repositories.skill_repository import skill_repository as skills
+from app.domains.learning.services import challenge_service
+from app.domains.learning.services import mastery_service as ms
+from app.domains.mentor.services.mentor_delivery import PresenceItem, mentor_delivery
 
 
 def _sfx():
@@ -224,7 +224,7 @@ def test_sandbox_run_code_cannot_record_attempts():
     """§6.5, sandbox half: /content/run-code executes code only — it has no DB session at
     all, so it structurally cannot record an attempt. Guard that shape: if someone adds a
     `db` dependency here, attempt-recording becomes possible and needs an evidence review."""
-    from app.api.v1.content import run_code
+    from app.domains.curriculum.api.content import run_code
     assert "db" not in inspect.signature(run_code).parameters
 
 
@@ -261,7 +261,7 @@ def test_evidence_failure_never_costs_the_submission(db_session, monkeypatch):
         db.rollback()
         for model in (ChallengeAttempt, LessonChallenge):
             db.query(model).filter_by(lesson_id=lesson.id).delete()
-        from app.models.progress import LessonProgress
+        from app.domains.learning.models.progress import LessonProgress
         db.query(LessonProgress).filter_by(lesson_id=lesson.id).delete()
         domain = db.query(Domain).filter_by(id=fw.domain_id).first()
         tech = db.query(Technology).filter_by(id=domain.technology_id).first() if domain else None

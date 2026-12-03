@@ -20,17 +20,14 @@ import uuid
 
 import pytest
 
-from app.api.v1.admin import _auto_sync_published_lesson
+from app.domains.curriculum.api.admin import _auto_sync_published_lesson
 from app.core.config import settings
 from app.core.security import get_password_hash
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework,
-    GenerationStatus, LessonLevel, LessonSection, SectionType, Technology,
-)
-from app.models.user import ExperienceLevel, User, UserRole
-from app.services import content_sync
-from app.services.content_serialization import serialize_db_lesson
-from app.services.lesson_revisions import get_open_draft, publish_draft, save_draft
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, ExerciseType, Framework, GenerationStatus, LessonLevel, LessonSection, SectionType, Technology
+from app.domains.identity.models.user import ExperienceLevel, User, UserRole
+from app.domains.curriculum.services import content_sync
+from app.domains.curriculum.services.content_serialization import serialize_db_lesson
+from app.domains.curriculum.services.lesson_revisions import get_open_draft, publish_draft, save_draft
 
 TECH, DOM, PATH = "t-autosync", "d-autosync", "p-autosync"
 

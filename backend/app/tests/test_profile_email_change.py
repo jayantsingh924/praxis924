@@ -46,7 +46,7 @@ def test_setting_email_to_the_same_value_does_not_reset_verified_flag(client, db
     headers = _register_and_login(client, "same-email@domain.com")
 
     # Fake-verify first so we can prove a same-value "change" doesn't undo it.
-    from app.models.user import User
+    from app.domains.identity.models.user import User
     user = db_session.query(User).filter(User.email == "same-email@domain.com").first()
     user.email_verified = True
     db_session.commit()

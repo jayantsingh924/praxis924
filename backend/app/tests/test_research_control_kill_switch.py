@@ -14,10 +14,7 @@
 import pytest
 
 from app.core.config import settings
-from app.services.research_control import (
-    REASON_ACTIVE, REASON_KILL_SWITCH, REASON_PLATFORM_DISABLED,
-    research_state, set_platform_setting,
-)
+from app.domains.curriculum.services.research_control import REASON_ACTIVE, REASON_KILL_SWITCH, REASON_PLATFORM_DISABLED, research_state, set_platform_setting
 
 
 @pytest.fixture(autouse=True)

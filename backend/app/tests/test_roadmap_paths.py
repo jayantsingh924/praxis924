@@ -4,10 +4,8 @@
 # Proves the two invariants of the migrated roadmap: canonical ordering (domain tree -> paths ->
 # lessons) and PATH-ALIGNED weeks (a week never mixes two learning paths).
 
-from app.api.v1.roadmap import _published_paths_for_track, _build_roadmap_from_paths, _is_roadmap_for_track
-from app.models.content import (
-    ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology,
-)
+from app.domains.learning.api.roadmap import _published_paths_for_track, _build_roadmap_from_paths, _is_roadmap_for_track
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, GenerationStatus, LessonLevel, Technology
 
 
 def _seed(db):
