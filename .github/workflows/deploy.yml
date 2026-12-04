@@ -71,6 +71,14 @@ jobs:
             # so this is safe; do not hand-edit tracked files on the server.
             git reset --hard origin/main
 
+            echo "==> Updating the private curriculum pool"
+            if [ ! -d private/.git ]; then
+              echo "ERROR: private/ is not cloned; provision praxis924-core with a read-only deploy key" >&2
+              exit 1
+            fi
+            git -C private remote set-url origin git@github.com:jayantsingh924/praxis924-core.git
+            git -C private pull --ff-only
+
             echo "==> Checking volume identity before touching containers"
             chmod +x scripts/check_volume_identity.sh
             sudo bash scripts/check_volume_identity.sh --non-interactive
