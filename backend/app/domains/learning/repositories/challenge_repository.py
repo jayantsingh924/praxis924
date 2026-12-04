@@ -246,5 +246,19 @@ class ChallengeRepository:
             .exists()
         ).scalar()
 
+    def has_passed_submit_for_lesson(self, db: Session, user_id: UUID, lesson_id: UUID) -> bool:
+        """True iff the learner has a server-graded, PASSING Submit on any challenge of
+        this lesson — the only evidence that may set `LessonProgress.challenge_passed`."""
+        return db.query(
+            db.query(ChallengeAttempt)
+            .filter(
+                ChallengeAttempt.user_id == user_id,
+                ChallengeAttempt.lesson_id == lesson_id,
+                ChallengeAttempt.passed.is_(True),
+                ChallengeAttempt.is_submit.is_(True),
+            )
+            .exists()
+        ).scalar()
+
 
 challenge_repository = ChallengeRepository()

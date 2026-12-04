@@ -14,7 +14,11 @@ def _register_and_login(client, email, full_name="Learner"):
 def test_changing_email_updates_it_and_resets_verified_flag(client):
     headers = _register_and_login(client, "before-change@domain.com")
 
-    resp = client.patch("/api/v1/users/me", json={"email": "after-change@domain.com"}, headers=headers)
+    resp = client.patch(
+        "/api/v1/users/me",
+        json={"email": "after-change@domain.com", "current_password": "strongPassword123!"},
+        headers=headers,
+    )
     assert resp.status_code == 200
     body = resp.json()
     assert body["email"] == "after-change@domain.com"
@@ -25,7 +29,11 @@ def test_changing_to_someone_elses_email_is_rejected(client):
     _register_and_login(client, "taken@domain.com")
     headers = _register_and_login(client, "wants-taken@domain.com")
 
-    resp = client.patch("/api/v1/users/me", json={"email": "taken@domain.com"}, headers=headers)
+    resp = client.patch(
+        "/api/v1/users/me",
+        json={"email": "taken@domain.com", "current_password": "strongPassword123!"},
+        headers=headers,
+    )
     assert resp.status_code >= 400
 
     # The account's email must be unchanged.

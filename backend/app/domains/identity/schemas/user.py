@@ -62,6 +62,11 @@ class UserUpdate(BaseModel):
     # max_lengths mirror the VARCHAR column bounds — without them an oversized
     # value 500s with StringDataRightTruncation instead of a clean 422.
     email: Optional[EmailStr] = None
+    # Required (and verified) only when `email` actually changes. An email change
+    # re-routes password resets, so it must clear the same "prove you know the
+    # secret" bar as /users/me/password — otherwise a stolen 15-minute access token
+    # becomes a permanent takeover via change-email → forgot-password.
+    current_password: Optional[str] = Field(default=None, max_length=72)
     full_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
     experience_level: Optional[ExperienceLevel] = None
     target_role: Optional[str] = Field(default=None, max_length=100)

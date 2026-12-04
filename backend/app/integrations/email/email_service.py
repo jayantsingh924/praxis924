@@ -10,6 +10,16 @@ from app.core.config import settings
 
 logger = logging.getLogger("Praxis924.Email")
 
+
+def _e(value) -> str:
+    """HTML-escape a value bound for `_render_html`, which interpolates its inputs
+    raw. Every user- or content-derived string (names, titles, feedback, errors)
+    must pass through this before it reaches HTML: a learner can set their
+    `full_name` to arbitrary markup, and without escaping that markup would be
+    delivered as a live link/phishing block from our own domain. Plaintext bodies
+    are not affected and keep the raw values."""
+    return html.escape(str(value or ""))
+
 _PRIMARY = "#10e0a0"
 _ON_PRIMARY = "#04261b"
 _TEXT = "#1a1a1a"
@@ -148,7 +158,7 @@ def send_duplicate_signup_email(to: str, full_name: str) -> None:
         preheader="Someone tried to sign up with your email address — you already have an account.",
         heading="You already have an account",
         paragraphs=[
-            greeting,
+            _e(greeting),
             "Someone just tried to create a Praxis924 account using this email address, but you already have one.",
             "If that was you, simply sign in. If you've forgotten your password, you can reset it below.",
             "If it wasn't you, no action is needed — no account was created and nothing about your account has changed.",
@@ -173,7 +183,7 @@ def send_reengagement_email(to: str, full_name: str) -> None:
     )
     html_body = _render_html(
         preheader="We've missed you — new lessons and features are waiting.",
-        heading=f"We've missed you, {first_name}!",
+        heading=f"We've missed you, {_e(first_name)}!",
         paragraphs=[
             "It's been a while since your last visit to Praxis924. We've added new lessons, "
             "exercises, and features since then — your progress is saved and waiting for you.",
@@ -203,9 +213,9 @@ def send_contribution_reviewed_email(
         paragraphs.append(f"Reviewer feedback: “{feedback}”")
     text_body = "\n\n".join(paragraphs) + f"\n\n{link}"
     html_body = _render_html(
-        preheader=opening,
+        preheader=_e(opening),
         heading=heading,
-        paragraphs=paragraphs,
+        paragraphs=[_e(p) for p in paragraphs],
         cta_label="View your contributions",
         cta_url=link,
         footnote="You're receiving this because you submitted a lesson contribution to Praxis924.",
@@ -224,9 +234,9 @@ def send_new_follower_email(to: str, full_name: str, *, follower_name: str) -> N
         f"{link}"
     )
     html_body = _render_html(
-        preheader=f"{follower_name} started following you on Praxis924.",
+        preheader=f"{_e(follower_name)} started following you on Praxis924.",
         heading="You have a new follower",
-        paragraphs=[f"Hi {first_name},", f"<strong>{follower_name}</strong> just started following you on Praxis924."],
+        paragraphs=[f"Hi {_e(first_name)},", f"<strong>{_e(follower_name)}</strong> just started following you on Praxis924."],
         cta_label="View your profile",
         cta_url=link,
         footnote="You're receiving this because someone followed you on Praxis924.",
@@ -249,9 +259,9 @@ def send_issue_report_admin_email(
         paragraphs.append(f"Note: “{note}”")
     text_body = "\n\n".join(paragraphs) + f"\n\n{link}"
     html_body = _render_html(
-        preheader=f'{reporter_name} reported an issue on "{lesson_title}".',
+        preheader=_e(f'{reporter_name} reported an issue on "{lesson_title}".'),
         heading="New content issue report",
-        paragraphs=paragraphs,
+        paragraphs=[_e(p) for p in paragraphs],
         cta_label="Review lesson",
         cta_url=link,
         footnote="You're receiving this because you're a Praxis924 admin.",
@@ -276,9 +286,9 @@ def send_comment_reported_admin_email(
     ]
     text_body = "\n\n".join(paragraphs) + f"\n\n{link}"
     html_body = _render_html(
-        preheader=f'{reporter_name} reported a comment on "{lesson_title}".',
+        preheader=_e(f'{reporter_name} reported a comment on "{lesson_title}".'),
         heading="New comment report",
-        paragraphs=paragraphs,
+        paragraphs=[_e(p) for p in paragraphs],
         cta_label="Review lesson",
         cta_url=link,
         footnote="You're receiving this because you're a Praxis924 admin.",
@@ -297,9 +307,9 @@ def send_achievement_unlocked_email(to: str, full_name: str, *, label: str, desc
         f"{link}"
     )
     html_body = _render_html(
-        preheader=f'You unlocked "{label}"!',
+        preheader=_e(f'You unlocked "{label}"!'),
         heading="Achievement unlocked!",
-        paragraphs=[f"Hi {first_name},", f'You just unlocked <strong>"{label}"</strong> — {description}.'],
+        paragraphs=[f"Hi {_e(first_name)},", f'You just unlocked <strong>"{_e(label)}"</strong> — {_e(description)}.'],
         cta_label="View your achievements",
         cta_url=link,
         footnote="You're receiving this because you unlocked a new achievement on Praxis924.",
@@ -317,11 +327,11 @@ def send_framework_completed_email(to: str, full_name: str, *, framework_name: s
         f"{link}"
     )
     html_body = _render_html(
-        preheader=f'You completed "{framework_name}"!',
+        preheader=_e(f'You completed "{framework_name}"!'),
         heading="Course completed!",
         paragraphs=[
-            f"Hi {first_name},",
-            f'Congratulations — you completed every lesson in <strong>"{framework_name}"</strong> ({technology_name})!',
+            f"Hi {_e(first_name)},",
+            f'Congratulations — you completed every lesson in <strong>"{_e(framework_name)}"</strong> ({_e(technology_name)})!',
             "Check your roadmap for what to learn next.",
         ],
         cta_label="View your roadmap",
@@ -347,9 +357,9 @@ def send_generation_failed_admin_email(
     ]
     text_body = "\n\n".join(paragraphs) + f"\n\n{link}"
     html_body = _render_html(
-        preheader=f'Generation failed for "{lesson_title}".',
+        preheader=_e(f'Generation failed for "{lesson_title}".'),
         heading="Lesson generation failed",
-        paragraphs=paragraphs,
+        paragraphs=[_e(p) for p in paragraphs],
         cta_label="Review lesson",
         cta_url=link,
         footnote="You're receiving this because you're a Praxis924 admin.",
@@ -375,9 +385,9 @@ def send_datasource_processed_admin_email(
         paragraphs = [f'"{name}" failed to index.', f"Error: {snippet}"]
     text_body = "\n\n".join(paragraphs) + f"\n\n{link}"
     html_body = _render_html(
-        preheader=paragraphs[0],
+        preheader=_e(paragraphs[0]),
         heading=heading,
-        paragraphs=paragraphs,
+        paragraphs=[_e(p) for p in paragraphs],
         cta_label="View framework",
         cta_url=link,
         footnote="You're receiving this because you're a Praxis924 admin.",
@@ -481,6 +491,37 @@ def send_password_reset_email(to: str, token: str) -> None:
         footnote="This link expires in 1 hour. If you didn't request this, you can safely ignore this email — your password won't change.",
     )
     send_email(to=to, subject="Reset your Praxis924 password", text_body=text_body, html_body=html_body)
+
+
+def send_email_changed_notice(to: str, *, new_email: str) -> None:
+    """Tell the PREVIOUS address that the account's email was just changed.
+
+    Sent to the old inbox because that is the one the real owner still reads if the
+    change was made from a hijacked session — it is their only chance to notice before
+    a password reset is delivered to the new address."""
+    # NOT /forgot-password: a reset link now goes to the NEW address, which is exactly
+    # the inbox a hijacker controls. The old owner's recovery path is a human.
+    link = f"{settings.FRONTEND_URL.rstrip('/')}/contact"
+    text_body = (
+        f"The email address on your Praxis924 account was just changed to {new_email}.\n\n"
+        "If you made this change, no action is needed.\n\n"
+        "If you did NOT make this change, someone may have access to your account. "
+        f"Contact us right away so we can restore it:\n\n{link}"
+    )
+    html_body = _render_html(
+        preheader="The email address on your Praxis924 account was changed.",
+        heading="Your account email was changed",
+        paragraphs=[
+            f"The email address on your Praxis924 account was just changed to <strong>{_e(new_email)}</strong>.",
+            "If you made this change, no action is needed.",
+            "If you did <strong>not</strong> make this change, someone may have access to your account — "
+            "contact us right away so we can restore it.",
+        ],
+        cta_label="Contact support",
+        cta_url=link,
+        footnote="You're receiving this because this address was previously on a Praxis924 account.",
+    )
+    send_email(to=to, subject="Your Praxis924 account email was changed", text_body=text_body, html_body=html_body)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

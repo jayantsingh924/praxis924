@@ -15,7 +15,7 @@ from app.domains.identity.models.user import User
 from app.domains.identity.repositories.user_repository import user_repository
 from app.domains.identity.schemas.user import UserOut, UserUpdate, EmailVerifyConfirm, ChangePasswordRequest, VerifyCurrentPasswordRequest
 from app.domains.identity.services import login_guard
-from app.integrations.email.email_service import send_verification_email
+from app.integrations.email.email_service import send_email_changed_notice, send_verification_email
 
 router = APIRouter()
 logger = logging.getLogger("Praxis924.Users")
@@ -72,10 +72,31 @@ def update_my_profile(
     # be written and blow up with an IntegrityError (500). None of these fields
     # legitimately accept null via this endpoint.
     update_data = profile_in.model_dump(exclude_unset=True, exclude_none=True)
+    # Never a column — popped unconditionally so the setattr loop below can't see it.
+    current_password = update_data.pop("current_password", None)
 
     new_email = update_data.pop("email", None)
     email_changed = new_email is not None and new_email != current_user.email
+    old_email = current_user.email
     if email_changed:
+        # Re-authenticate before re-routing the account's recovery channel: without this,
+        # anyone holding a stolen access token could point the email at their own inbox
+        # and finish the takeover via /auth/forgot-password. 422 rather than 401 so the
+        # frontend's auth interceptor doesn't read a typo as "session expired".
+        # Same per-account throttle as /me/password/verify — otherwise this is an
+        # unlimited bcrypt oracle for the stolen-token holder.
+        if login_guard.is_password_check_throttled(str(current_user.id)):
+            raise RateLimitedError(
+                "Too many attempts — please wait a few minutes and try again.",
+                retry_after=login_guard.retry_after_seconds(),
+            )
+        if not current_password:
+            raise ValidationError("Enter your current password to change your email.")
+        if not verify_password(current_password, current_user.password_hash):
+            login_guard.record_password_check_failure(str(current_user.id))
+            raise ValidationError("Current password is incorrect.")
+        login_guard.clear_password_check(str(current_user.id))
+
         existing = user_repository.get_by_email(db, new_email)
         if existing and existing.id != current_user.id:
             raise ValidationError("That email is already in use by another account.")
@@ -106,6 +127,12 @@ def update_my_profile(
     if email_changed:
         token = create_email_verify_token(current_user.id, current_user.email)
         send_verification_email(current_user.email, token)
+        # Best-effort: the change is already committed, and a mail outage must not
+        # turn a successful save into a 500 the learner would retry.
+        try:
+            send_email_changed_notice(old_email, new_email=current_user.email)
+        except Exception:  # noqa: BLE001
+            logger.exception("Could not send email-changed notice for user=%s", current_user.id)
 
     return _attach_onboarding_state(db, _attach_track_validity(db, current_user))
 

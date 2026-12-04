@@ -754,9 +754,15 @@ class ChallengeOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+# Upper bound on learner-submitted code. Every one of these bodies is forwarded to a
+# paid LLM call or the code sandbox, so an unbounded field is a per-request cost lever;
+# 20k chars is far beyond any practice-challenge solution.
+MAX_SUBMITTED_CODE_CHARS = 20_000
+
+
 class ChallengeGradeRequest(BaseModel):
-    code: str = Field(..., min_length=1)
-    submit: bool = True                           # False = "Run" practice check
+    code: str = Field(..., min_length=1, max_length=MAX_SUBMITTED_CODE_CHARS)
+    submit: bool = True                          # False = "Run" practice check
 
 
 class GradeScores(BaseModel):
@@ -784,7 +790,7 @@ class ChallengeAttemptOut(BaseModel):
 
 
 class RunCodeRequest(BaseModel):
-    code: str = Field(..., min_length=1)
+    code: str = Field(..., min_length=1, max_length=MAX_SUBMITTED_CODE_CHARS)
     stdin: str = ""
 
 
@@ -798,7 +804,7 @@ class RunCodeResponse(BaseModel):
 
 # --------------------------- Code explanation -------------------------
 class ExplainCodeRequest(BaseModel):
-    code: str = Field(..., min_length=1)
+    code: str = Field(..., min_length=1, max_length=MAX_SUBMITTED_CODE_CHARS)
     language: str = "text"
 
 

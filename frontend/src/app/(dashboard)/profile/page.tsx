@@ -63,6 +63,8 @@ export default function ProfilePage() {
       .catch(() => {})
   }, [])
   const [email, setEmail] = useState(user?.email || "")
+  // Required by the backend only when the email changes (it re-routes password resets).
+  const [emailPassword, setEmailPassword] = useState("")
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -193,12 +195,14 @@ export default function ProfilePage() {
         full_name: fullName.trim() || user?.full_name,
         phone: phone.trim() || undefined,
         email: emailDirty ? email.trim() : undefined,
+        current_password: emailDirty ? emailPassword : undefined,
         goal: goal || undefined,
         learning_track: track || undefined,
         experience_level: experience || undefined,
         weekly_commitment: commitment || undefined,
       })
       apply(updated, epoch)
+      setEmailPassword("")
       setSaved(true)
       // The backend already sent a fresh verification link to the new address —
       // reflect that immediately instead of making them click "Send" again.
@@ -361,9 +365,23 @@ export default function ProfilePage() {
               className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
             />
             {emailDirty ? (
-              <p className="text-xs text-amber-400 mt-1.5">
-                Changing your email will mark it unverified — we'll send a new verification link to the new address.
-              </p>
+              <>
+                <p className="text-xs text-amber-400 mt-1.5">
+                  Changing your email will mark it unverified — we'll send a new verification link to the new address.
+                </p>
+                <label htmlFor="email-change-password" className="block font-body-sm text-on-surface-variant mt-3 mb-2">
+                  Current password
+                </label>
+                <input
+                  id="email-change-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={emailPassword}
+                  onChange={(e) => setEmailPassword(e.target.value)}
+                  placeholder="Confirm it's you to change your email"
+                  className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-3 text-on-surface focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none transition-all"
+                />
+              </>
             ) : user?.email_verified ? (
               <p className="flex items-center gap-1.5 text-xs text-primary mt-1.5">
                 <ShieldCheck className="w-3.5 h-3.5" /> This email is verified.
@@ -455,7 +473,7 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving || !dirty}
+              disabled={saving || !dirty || (emailDirty && !emailPassword)}
               className="bg-primary text-[#04261b] px-6 py-2.5 rounded-lg font-bold hover:opacity-90 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-2"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : saved ? <CheckCircle2 className="w-4 h-4" /> : null}

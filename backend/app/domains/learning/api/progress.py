@@ -6,10 +6,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.exceptions import ResourceNotFoundError
+from app.core.exceptions import AuthorizationError, ResourceNotFoundError
 from app.api.deps import get_current_user
 from app.domains.identity.models.user import User
 from app.domains.curriculum.models.content import ContentItem, Exercise
+from app.domains.learning.repositories.challenge_repository import challenge_repository
 from app.domains.learning.repositories.progress_repository import progress_repository
 from app.domains.learning.schemas.achievement import AchievementOut
 
@@ -261,7 +262,13 @@ def set_complete(
 
 @router.post("/lessons/{lesson_id}/challenge-passed", response_model=LessonProgressOut)
 def set_challenge_passed(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Idempotently (re)assert the lesson's challenge-passed flag — ONLY when the server
+    already holds a passing graded Submit for it. The flag feeds the leaderboard,
+    achievements and learner reports, so a bare client claim must never set it; the
+    authoritative path is `challenge_service.grade_attempt`, which sets it itself."""
     _require_lesson(db, lesson_id)
+    if not challenge_repository.has_passed_submit_for_lesson(db, user.id, lesson_id):
+        raise AuthorizationError("No passing graded submission for this lesson's challenge.")
     return progress_repository.set_challenge_passed(db, user.id, lesson_id)
 
 

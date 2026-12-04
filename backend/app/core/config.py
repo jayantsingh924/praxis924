@@ -5,6 +5,16 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # The insecure dev default — rejected when ENV=production.
 _INSECURE_SECRET_KEY = "supersecret_default_key_change_in_production_100k_users_key"
 
+# Every SECRET_KEY value that is published in this repository. A key anyone can
+# read lets anyone forge an HS256 access token for any user id, so production must
+# refuse all of them — not just the code default. The `.env.example` placeholder is
+# 33 chars and slipped past the old length-only check; copying that file to `.env`
+# and setting ENV=production used to boot with a public signing key.
+_PUBLISHED_SECRET_KEYS = frozenset({
+    _INSECURE_SECRET_KEY,
+    "generate_a_secure_random_key_here",
+})
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Praxis924"
     API_V1_STR: str = "/api/v1"
@@ -366,11 +376,19 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _enforce_production_safety(self) -> "Settings":
         """Refuse to boot with insecure defaults in production."""
+        # In EVERY environment: docker-compose passes `SECRET_KEY=${SECRET_KEY}`, so an
+        # unset host variable arrives as an empty string and overrides the default —
+        # signing every token with "" is never what anyone meant.
+        if not self.SECRET_KEY.strip():
+            raise ValueError(
+                "SECRET_KEY is empty. Set it in .env — generate one with "
+                "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
+            )
         if self.is_production:
-            if self.SECRET_KEY == _INSECURE_SECRET_KEY or len(self.SECRET_KEY) < 32:
+            if self.SECRET_KEY.strip() in _PUBLISHED_SECRET_KEYS or len(self.SECRET_KEY) < 32:
                 raise ValueError(
-                    "SECRET_KEY must be set to a strong, unique value (>=32 chars) "
-                    "when ENV=production. Generate one with "
+                    "SECRET_KEY must be set to a strong, unique value (>=32 chars, not a "
+                    "placeholder published in this repo) when ENV=production. Generate one with "
                     "`python -c \"import secrets; print(secrets.token_urlsafe(48))\"`."
                 )
             # Not a ValueError: an unreachable /docs is never worth failing a
