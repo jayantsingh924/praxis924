@@ -586,11 +586,25 @@ class GoalPathService:
         )
 
     def _best_skill(self, skills: list[SkillNode], label: str, terms: list[str]) -> SkillNode | None:
+        """The canonical skill a requirement IS, or None.
+
+        A skill qualifies only if its name equals the label or one of the JD terms, or EVERY
+        word of its name appears in the label. Overlap scoring alone was a defect: one shared
+        generic word ("ai", "engineering") was enough, so defining "Agentic AI" silently
+        mapped "Applied AI", "Cloud Engineering" and "Software Engineering Practices" onto it,
+        and the learner's path taught the wrong thing while admin's queue lost the real gap.
+        Unmapped is the honest answer when nothing qualifies — it reaches admin as a gap.
+        """
         label_words = _slug_words(label)
         term_words = set().union(*(_slug_words(term) for term in terms))
+        exact_targets = [_norm(label), *[_norm(t) for t in terms]]
         best: tuple[int, SkillNode] | None = None
         for skill in skills:
-            words = _slug_words(skill.slug) | _slug_words(skill.name)
+            name_words = _slug_words(skill.name)
+            exact = _norm(skill.name) in exact_targets or _norm(skill.slug.replace("-", " ")) in exact_targets
+            if not exact and not (name_words and name_words <= label_words):
+                continue
+            words = _slug_words(skill.slug) | name_words
             score = len(words & label_words) * 3 + len(words & term_words)
             if _norm(skill.name) in [_norm(label), *[_norm(t) for t in terms]]:
                 score += 10

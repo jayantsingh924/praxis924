@@ -146,9 +146,15 @@ def unmapped_queue(db: Session, *, limit: int = 100) -> list[dict]:
             label = (row.get("label") or "").strip()
             if not label or label.lower() in seen_here:
                 continue
-            if goal_path_service._best_skill(skills, label, list(row.get("source_terms") or [])):
-                continue      # a canonical skill exists for it now — it is a CONTENT gap, not
-                              # an unmodelled one, and belongs in the other queue.
+            late = goal_path_service._best_skill(skills, label, list(row.get("source_terms") or []))
+            if late is not None:
+                # A canonical skill exists for it now — it is a CONTENT gap, not an unmodelled
+                # one, and belongs in the other queue. Record that demand HERE: otherwise it
+                # only reached the queue on the learner's next goal-page load, so a skill admin
+                # just defined vanished from both lists. record_gaps is idempotent, and the
+                # content queue already drops skills that have published, tagged lessons.
+                record_gaps(db, user_id=goal.user_id, goal_id=goal.id, skill_ids=[late.id])
+                continue
             seen_here.add(label.lower())
             entry = by_label.setdefault(label.lower(), {"label": label, "demand": 0, "learners": set()})
             entry["demand"] += 1

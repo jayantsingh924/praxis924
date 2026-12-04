@@ -561,3 +561,37 @@ def test_candidate_matching_uses_whole_words_not_substrings(db_session, client):
     assert "Evaluating RAG pipelines" in titles
     assert "Storage and persistence" not in titles
     assert "Fragment basics" not in titles
+
+
+def test_defined_skill_moves_straight_into_the_content_gap_queue(db_session, client):
+    """Observed in the admin UI: "Define skill" removed the requirement from "Not modelled yet",
+    but the content-gap table above still said nothing was blocked — demand was only recorded on
+    the learner's NEXT goal-page load, so a freshly defined skill vanished from both lists."""
+    _framework(db_session)
+    user = _learner(db_session)
+    _build(db_session, user)
+    headers = _admin_headers(db_session, client)
+
+    client.post("/api/v1/admin/skills", headers=headers,
+                json={"slug": "rag-evaluation", "name": "RAG Evaluation"})
+    body = client.get("/api/v1/admin/content-gaps", headers=headers).json()
+
+    assert "rag-evaluation" in {i["skill_slug"] for i in body["items"]}
+    assert not any("rag evaluation" in u["label"].lower() for u in body["unmapped"])
+
+
+def test_one_shared_generic_word_does_not_map_a_requirement(db_session):
+    """Observed after defining "Agentic AI": "Applied AI", "Cloud Engineering" and "Software
+    Engineering Practices" silently mapped onto it through one shared word ("ai") in their JD
+    phrases. A learner asking for Applied AI was then taught Agentic AI, and admin lost the gap."""
+    skills = [skill_repository.upsert_canonical_skill(
+        db_session, slug="agentic-ai", name="Agentic AI", description="x")]
+    db_session.commit()
+    best = goal_path_service._best_skill
+
+    assert best(skills, "Applied AI", ["applied AI fluency", "AI/ML and agentic applications"]) is None
+    assert best(skills, "Cloud Engineering", ["AI/ML services"]) is None
+    # Real matches still resolve: the exact name, a JD term equal to it, or a label containing it.
+    assert best(skills, "Agentic AI", []) is skills[0]
+    assert best(skills, "AI agents", ["agentic ai"]) is skills[0]
+    assert best(skills, "Agentic AI Systems", []) is skills[0]

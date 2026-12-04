@@ -241,11 +241,13 @@ def admin_content_gaps(
     """
     from app.domains.curriculum.services import content_demand_service
 
-    items = content_demand_service.demand_queue(db, limit=limit)
     # TWO queues, two different admin actions. `items` = the skill exists, write content for
     # it. `unmapped` = Praxis has no canonical skill for what learners are asking for, so the
     # first action is to DEFINE the skill — until then no content gap can even be recorded.
+    # Unmapped FIRST: it records demand for requirements that a newly defined skill now
+    # covers, so the content queue read after it already includes that skill.
     unmapped = content_demand_service.unmapped_queue(db, limit=limit)
+    items = content_demand_service.demand_queue(db, limit=limit)
     return {"items": items, "total": len(items), "unmapped": unmapped}
 
 
