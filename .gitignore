@@ -220,6 +220,13 @@ CLAUDE.local.md
 data_source/*
 !data_source/.gitkeep
 
+# Production curriculum (and later the engine and internal docs) lives in a private repo,
+# praxis924-private, cloned into ./private.
+# It is excluded from the MIT license, so it is never committed here. The open-source repo ships
+# content_pool_sample/ instead (set CONTENT_POOL_DIR=./content_pool_sample in .env).
+/private/
+/content_pool/
+
 # Local database backups and dumps
 backups/
 *.sql

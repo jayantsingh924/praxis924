@@ -1,0 +1,17 @@
+{
+  "paths": [
+    {
+      "slug": "python-starter-sample",
+      "name": "Python Starter (sample)",
+      "description": "A two-lesson sample path that ships with the open-source repo so the app and CI run without the private curriculum.",
+      "learning_outcome": "Learner can create variables of the basic types and loop over a list to compute a total.",
+      "learning_level": "Foundation",
+      "difficulty": "Beginner",
+      "path_type": null,
+      "estimated_duration": "30 minutes",
+      "order_index": 0,
+      "display_order": 1,
+      "icon": null
+    }
+  ]
+}

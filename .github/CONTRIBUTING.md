@@ -3,8 +3,10 @@
 Thanks for helping improve Praxis924. Contributions are welcome through issues
 and pull requests. Code and documentation contributions are licensed under the
 repository's [MIT License](../LICENSE); you keep your copyright in your
-contribution. Curriculum and media contributions need a separate rights review;
-see [`content_pool/LICENSE`](../content_pool/LICENSE) before proposing them.
+contribution. The production curriculum is not part of this repository; the
+small MIT sample in [`content_pool_sample/`](../content_pool_sample/README.md)
+is what local development and CI use. Media contributions need a separate
+rights review.
 
 ## Before you start
 

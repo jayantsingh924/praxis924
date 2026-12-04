@@ -64,7 +64,8 @@ jobs:
       - name: Content gate (canonical pool → fresh DB → audits)
         env:
           DATABASE_URL: sqlite:///./ci_gate.db
-        run: uv run python -m app.scripts.ci_content_gate ../content_pool
+        # The production curriculum lives in a private repo; public CI gates the MIT sample pool.
+        run: uv run python -m app.scripts.ci_content_gate ../content_pool_sample
 
       - name: Check for model/migration drift
         run: uv run bash ../scripts/check_migration_drift.sh "origin/${{ github.event.pull_request.base.ref || 'main' }}"

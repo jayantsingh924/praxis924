@@ -1,0 +1,22 @@
+{
+  "python-starter-sample": [
+    {
+      "slug": "variables-and-types",
+      "title": "Variables and Types",
+      "topic": "Names bound to values; int, float, str and bool; type() and simple conversion.",
+      "level": "basic",
+      "objective": "Create variables, tell the four basic types apart, and convert between them with int(), float() and str().",
+      "exclusions": [],
+      "order_index": 0
+    },
+    {
+      "slug": "lists-and-loops",
+      "title": "Lists and Loops",
+      "topic": "Building lists, indexing and len(); iterating with for and enumerate().",
+      "level": "basic",
+      "objective": "Build a list, read items by index, and loop over it with for to compute a total.",
+      "exclusions": [],
+      "order_index": 1
+    }
+  ]
+}

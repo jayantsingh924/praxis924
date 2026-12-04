@@ -65,7 +65,7 @@ backend/app/
 frontend/src/
   app/(dashboard)/   learner shell      app/admin/   admin console
   services/          API clients        components/  UI
-content_pool/        the canonical curriculum
+content_pool_sample/ MIT sample curriculum (the production pool is a private repo)
 docs/                you are here
 openspec/            proposals for work not yet landed
 ```

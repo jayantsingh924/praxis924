@@ -118,28 +118,28 @@ generated**, so they appear in `/learn` immediately.
 ## Validate (before contributing)
 
 ```bash
-python -m app.scripts.validate_pool content_pool
+cd backend
+DATABASE_URL=sqlite:///./ci_gate.db uv run python -m app.scripts.ci_content_gate ../content_pool_sample
 ```
 
-Checks lesson front-matter (required keys, valid level, presence of `## ` sections) and quiz
-schema (valid `type`, non-empty questions, MCQ has options). Exits non-zero on any error —
-suitable for a pre-PR / CI check.
+Runs the canonical JSON content gate against a fresh SQLite database and exits non-zero on any
+validation or audit error. This is the same sample-pool gate used by public CI.
 
 ---
 
 ## Contributing curriculum (the workflow)
 
-The pool is the source of truth. Its materials are not cleared for public reuse yet; check
-[`content_pool/LICENSE`](../../content_pool/LICENSE) before sharing or redistributing them. To add
-or improve content **without touching the app**:
+The production curriculum lives in a private repository (`praxis924-private`, folder `content/`)
+that authorized maintainers clone into `./private`; it is not part of this open-source repo. This
+repo ships an MIT sample, [`content_pool_sample/`](../../content_pool_sample/README.md), for local
+development and CI. Public curriculum contributions should update the sample only:
 
-1. Fork the repo; add/edit files under `content_pool/` following the format above
-   (a lesson `.md` + its `quizzes/*.yaml`).
-2. Run `python -m app.scripts.validate_pool content_pool`.
-3. Open a PR. Once merged, any Praxis924 instance can **Import pool** to ingest it.
+1. Fork the repo; add/edit canonical JSON files under
+   `content_pool_sample/<technology>/<domain>/`.
+2. Run the content gate shown above.
+3. Open a PR. Production curriculum changes are maintained separately in the private repository.
 
-This makes the corpus grow independently of LLM quotas: anyone can drop curated files in →
-import → live. (Authoring is also how thin lessons were filled when provider quota ran out.)
+This keeps the public sample useful for local development without publishing the production corpus.
 
 ## Optional: AI enrichment
 

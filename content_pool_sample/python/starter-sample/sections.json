@@ -1,0 +1,64 @@
+{
+  "python-starter-sample": {
+    "variables-and-types": [
+      {
+        "section_type": "main_explanation",
+        "order_index": 0,
+        "content": "> **TL;DR:** A variable is a name that points at a value. Every value has a type, and the type decides what you can do with it.\n\n### Names and values\n\n```python\nage = 29\nprice = 4.5\nname = \"Asha\"\nis_member = True\n```\n\nEach line binds a **name** on the left to a **value** on the right. Python works out the type from the value itself; you never declare it.\n\n### The four basic types\n\n| Value | Type | Used for |\n| --- | --- | --- |\n| `29` | `int` | whole numbers |\n| `4.5` | `float` | numbers with a fractional part |\n| `\"Asha\"` | `str` | text |\n| `True` | `bool` | yes / no |\n\nAsk Python with `type(age)` and it answers `<class 'int'>`.",
+        "score": 8,
+        "rounds": 0
+      },
+      {
+        "section_type": "practical_explanation",
+        "order_index": 1,
+        "content": "### Converting between types\n\nInput from a user or a file arrives as text. Convert it before doing maths:\n\n```python\nraw = \"42\"\ncount = int(raw)      # 42 as a number\ntotal = count + 8     # 50\nlabel = str(total)    # \"50\" again, ready to print\n```\n\n`int(\"4.5\")` raises a `ValueError`; use `float(\"4.5\")` for decimals. Mixing types without converting is the most common beginner error:\n\n```python\n\"Total: \" + 50        # TypeError\n\"Total: \" + str(50)   # \"Total: 50\"\n```",
+        "score": 8,
+        "rounds": 0
+      },
+      {
+        "section_type": "key_principles",
+        "order_index": 2,
+        "content": "- A variable is a label for a value, not a box: `b = a` makes both names point at the same value.\n- The value decides the type; `type()` tells you what it is.\n- Text that looks like a number is still `str` until you convert it.\n- Convert explicitly with `int()`, `float()` and `str()`; Python will not guess for you.",
+        "score": 8,
+        "rounds": 0
+      },
+      {
+        "section_type": "summary",
+        "order_index": 3,
+        "content": "You bound names to values, met `int`, `float`, `str` and `bool`, and converted between them. Next you will group many values together in a list.",
+        "score": 8,
+        "rounds": 0
+      }
+    ],
+    "lists-and-loops": [
+      {
+        "section_type": "main_explanation",
+        "order_index": 0,
+        "content": "> **TL;DR:** A list holds values in order. A `for` loop visits each one.\n\n### Building a list\n\n```python\nscores = [72, 88, 95]\n```\n\nItems are counted from **zero**: `scores[0]` is `72` and `scores[2]` is `95`. `len(scores)` is `3`. Add an item with `scores.append(64)`.\n\n### Looping\n\n```python\nfor score in scores:\n    print(score)\n```\n\nThe loop body runs once per item, with `score` bound to the current value.",
+        "score": 8,
+        "rounds": 0
+      },
+      {
+        "section_type": "practical_explanation",
+        "order_index": 1,
+        "content": "### Computing a total\n\n```python\nscores = [72, 88, 95, 64]\ntotal = 0\nfor score in scores:\n    total = total + score\naverage = total / len(scores)   # 79.75\n```\n\nWhen you need the position as well, use `enumerate`:\n\n```python\nfor i, score in enumerate(scores):\n    print(i, score)\n```",
+        "score": 8,
+        "rounds": 0
+      },
+      {
+        "section_type": "key_principles",
+        "order_index": 2,
+        "content": "- Lists keep order and allow duplicates.\n- Indexes start at 0; the last item is at `len(items) - 1`.\n- `for item in items` is the normal way to visit every item.\n- Keep a running value (like `total`) outside the loop and update it inside.",
+        "score": 8,
+        "rounds": 0
+      },
+      {
+        "section_type": "summary",
+        "order_index": 3,
+        "content": "You built lists, read items by index and looped over them to compute a total and an average.",
+        "score": 8,
+        "rounds": 0
+      }
+    ]
+  }
+}

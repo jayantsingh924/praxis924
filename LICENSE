@@ -3,9 +3,10 @@ MIT License
 Copyright (c) 2026 Jayant Singh
 
 Scope: This license applies to Praxis924 application source code and project
-documentation. It does not cover `content_pool/`, screenshots, images, or other
-media assets. Third-party materials may have separate rights. See
-[content_pool/LICENSE](content_pool/LICENSE).
+documentation, including the sample curriculum in `content_pool_sample/`. It
+does not cover the production curriculum (kept in a separate private
+repository), screenshots, images, or other media assets. Third-party materials
+may have separate rights.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -24,7 +24,8 @@ Created and maintained by **Jayant Singh**; see [AUTHORS](AUTHORS).
 
 > Application code, this README, and original project documentation visuals are licensed under the
 > [MIT License](LICENSE). Curriculum and existing screenshots/media remain outside that grant while
-> their source and reuse rights are reviewed; see [`content_pool/LICENSE`](content_pool/LICENSE).
+> their source and reuse rights are reviewed. The production curriculum lives in a private repository;
+> this repo ships an MIT sample pool in [`content_pool_sample/`](content_pool_sample/README.md).
 > Contributions are welcome—start with [Contributing](.github/CONTRIBUTING.md).
 
 ---
@@ -68,8 +69,9 @@ evidence (attempts, quizzes, challenges), never guesses.
 **Every answer is evidence, and every belief is derived from that evidence and shown back.**
 
 It is also a **portable content pool**: curriculum can be exported to / imported from a
-git-friendly folder of Markdown + quiz YAML. The pool's separate license and source-rights review
-is still pending; see [`content_pool/LICENSE`](content_pool/LICENSE) before reusing or sharing it.
+git-friendly folder. The production curriculum is kept in a private repository; the open-source
+repo includes a small MIT sample pool, [`content_pool_sample/`](content_pool_sample/README.md), so
+the app and CI run without it.
 
 ---
 
@@ -318,7 +320,7 @@ frontend/src/
   app/admin/         admin console: technologies → domain tree → frameworks → content/[id]
   services/          api-client, *-service.ts (content, progress, roadmap, chat, stream, ...)
   components/        markdown renderer, chat-dock (DMs), badges, ui primitives
-content_pool/      curriculum source files (Markdown + quiz YAML) — see its license status
+content_pool_sample/  MIT sample curriculum for local dev and CI (production pool is private)
 docs/              architecture/ decisions/ product/ features/ plans/ ops/ — see docs/README.md
 ```
 
@@ -327,19 +329,20 @@ docs/              architecture/ decisions/ product/ features/ plans/ ops/ — s
 ## The Content Pool
 
 Praxis924's curriculum is the canonical, portably serializable store (ADR 0015): the database is a
-projection of the `content_pool/` folder, and the folder is a faithful, lossless, slug-keyed JSON +
-Markdown + quiz-YAML representation of every lesson.
+projection of the content-pool folder, and the folder is a faithful, lossless, slug-keyed JSON
+representation of every lesson. The production pool lives in a private repository that maintainers
+clone into `./private` (its `content/` folder is the pool); everyone else uses the sample pool by setting
+`CONTENT_POOL_DIR=./content_pool_sample` in `.env` (the default in `.env.example`).
 
 ```text
-content_pool/
-  <technology>/<framework>/
-    01-<lesson>.md          # reading: front-matter + ## sections
-    quizzes/01-<lesson>.yaml # practice exercises
+content_pool_sample/
+  <technology>/<domain>/
+    manifest.json  learning-paths.json  lessons.json  sections.json  exercises.json
 ```
 
-- **Export:** Admin → **Export pool**, or `python -m app.scripts.export_pool`.
-- **Import:** Admin → **Import pool** (upload zip), or `python -m app.scripts.import_pool <dir>`.
-- **Validate (pre-PR):** `python -m app.scripts.validate_pool content_pool`.
+- **Export (DB → pool):** `python -m app.scripts.export_content_pool <tech> <domain> <out-dir>`.
+- **Import (pool → DB):** Admin → **Canonical Content Sync** (pull), or `python -m app.scripts.import_content_pool <pool>/<tech>/<domain> --status draft`.
+- **Gate (pre-PR):** `DATABASE_URL=sqlite:///./ci_gate.db python -m app.scripts.ci_content_gate ../content_pool_sample`.
 - Imports are **idempotent** (existing lessons skipped, upserted by slug / `slot_key`); contributing
   = drop files → import → live.
 
@@ -415,8 +418,9 @@ commitment is promised for the community repository.
 ## License
 
 Praxis924 application code and project documentation are licensed under the
-[MIT License](LICENSE). The curriculum in [`content_pool/`](content_pool/README.md)
-and existing screenshots, illustrations, and other media have not completed their source and rights
+[MIT License](LICENSE), and so is the sample curriculum in
+[`content_pool_sample/`](content_pool_sample/README.md). The production curriculum is not part of
+this repository. Existing screenshots, illustrations, and other media have not completed their source and rights
 review and are excluded from that grant. Original documentation visuals created for this project,
 including the learning-loop diagram above, are covered as project documentation.
 

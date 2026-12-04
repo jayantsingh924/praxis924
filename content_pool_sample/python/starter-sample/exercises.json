@@ -1,0 +1,148 @@
+{
+  "python-starter-sample": {
+    "variables-and-types": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "What is the type of the value `4.5` in Python?",
+        "options": [
+          "int",
+          "float",
+          "str",
+          "bool"
+        ],
+        "answer": "float",
+        "solution": "4.5 has a fractional part, so Python stores it as a float."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "What does `int(\"42\") + 8` evaluate to?",
+        "options": [
+          "50",
+          "\"428\"",
+          "\"50\"",
+          "A TypeError"
+        ],
+        "answer": "50",
+        "solution": "int(\"42\") converts the text to the number 42, and 42 + 8 is the number 50."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which expression joins text and a number without an error?",
+        "options": [
+          "\"Total: \" + 50",
+          "\"Total: \" + str(50)",
+          "\"Total: \" + int(50)",
+          "\"Total: \" - 50"
+        ],
+        "answer": "\"Total: \" + str(50)",
+        "solution": "A str can only be joined with another str, so the number is converted with str() first."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "Which built-in tells you the type of a value?",
+        "options": [
+          "type()",
+          "len()",
+          "print()",
+          "range()"
+        ],
+        "answer": "type()",
+        "solution": "type(value) returns the value's class, for example <class 'int'>."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "What happens when you run `int(\"4.5\")`?",
+        "options": [
+          "It returns 4",
+          "It returns 5",
+          "It raises a ValueError",
+          "It returns 4.5"
+        ],
+        "answer": "It raises a ValueError",
+        "solution": "int() only accepts text that looks like a whole number; use float(\"4.5\") for decimals."
+      }
+    ],
+    "lists-and-loops": [
+      {
+        "slot_key": "mcq.std.00",
+        "exercise_type": "mcq",
+        "order_index": 0,
+        "question": "Given `scores = [72, 88, 95]`, what is `scores[0]`?",
+        "options": [
+          "72",
+          "88",
+          "95",
+          "An IndexError"
+        ],
+        "answer": "72",
+        "solution": "List indexes start at zero, so index 0 is the first item, 72."
+      },
+      {
+        "slot_key": "mcq.std.01",
+        "exercise_type": "mcq",
+        "order_index": 1,
+        "question": "What is `len([72, 88, 95, 64])`?",
+        "options": [
+          "3",
+          "4",
+          "5",
+          "64"
+        ],
+        "answer": "4",
+        "solution": "len() counts the items in the list, and there are four of them."
+      },
+      {
+        "slot_key": "mcq.std.02",
+        "exercise_type": "mcq",
+        "order_index": 2,
+        "question": "Which method adds an item to the end of a list?",
+        "options": [
+          "append()",
+          "add()",
+          "push()",
+          "insert_end()"
+        ],
+        "answer": "append()",
+        "solution": "list.append(value) adds value as the new last item."
+      },
+      {
+        "slot_key": "mcq.std.03",
+        "exercise_type": "mcq",
+        "order_index": 3,
+        "question": "How many times does the body of `for s in [1, 2, 3]:` run?",
+        "options": [
+          "Once",
+          "Twice",
+          "Three times",
+          "Forever"
+        ],
+        "answer": "Three times",
+        "solution": "A for loop runs its body once per item, and the list has three items."
+      },
+      {
+        "slot_key": "mcq.std.04",
+        "exercise_type": "mcq",
+        "order_index": 4,
+        "question": "Which built-in gives both the position and the item while looping?",
+        "options": [
+          "enumerate()",
+          "zip()",
+          "sorted()",
+          "reversed()"
+        ],
+        "answer": "enumerate()",
+        "solution": "enumerate(items) yields (index, item) pairs, so you get the position and the value together."
+      }
+    ]
+  }
+}
