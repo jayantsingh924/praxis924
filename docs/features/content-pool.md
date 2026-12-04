@@ -129,7 +129,7 @@ validation or audit error. This is the same sample-pool gate used by public CI.
 
 ## Contributing curriculum (the workflow)
 
-The production curriculum lives in a private repository (`praxis924-private`, folder `content/`)
+The production curriculum lives in a private repository (`praxis924-core`, folder `content/`)
 that authorized maintainers clone into `./private`; it is not part of this open-source repo. This
 repo ships an MIT sample, [`content_pool_sample/`](../../content_pool_sample/README.md), for local
 development and CI. Public curriculum contributions should update the sample only:

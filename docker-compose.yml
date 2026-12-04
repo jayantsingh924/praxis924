@@ -224,7 +224,7 @@ services:
       # layer (403 before any file write is attempted, backend/app/domains/curriculum/api/admin.py) regardless
       # of filesystem permissions, so this mount being writable never lets production actually
       # write the pool; a `:ro` mount here only ever broke authoring, it never protected anything.
-      # CONTENT_POOL_DIR: ./private/content comes from the private praxis924-private repo cloned into
+      # CONTENT_POOL_DIR: ./private/content comes from the private praxis924-core repo cloned into
       # ./private (maintainers, production). Contributors set CONTENT_POOL_DIR=./content_pool_sample
       # in .env (see .env.example).
       - ${CONTENT_POOL_DIR:-./private/content}:/app/content_pool
