@@ -1,0 +1,14 @@
+{
+  "name": "praxis924-intro-video",
+  "private": true,
+  "type": "module",
+  "description": "Renders the landing-page hero intro video from scene.html.",
+  "scripts": {
+    "render": "node render.mjs",
+    "draft": "node render.mjs --fps 15"
+  },
+  "devDependencies": {
+    "ffmpeg-static": "^5.2.0",
+    "playwright": "^1.49.0"
+  }
+}

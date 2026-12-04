@@ -1,0 +1,806 @@
+<!doctype html>
+<!--
+  Praxis924 hero intro video — the animated source.
+
+  Every frame is a pure function of time: render(t) sets every style from `t`
+  (seconds), with no CSS transitions or timers. That is what lets render.mjs step
+  through it frame by frame and get identical, jank-free output on any machine.
+
+  Open it in a browser to preview (it plays itself in real time), or run
+  `node render.mjs` to encode it. See README.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Praxis924 intro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=block" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0f1714;
+    --card: #18221d;
+    --card-hi: #1b261f;
+    --line: rgba(234, 242, 237, 0.09);
+    --text: #eaf2ed;
+    --muted: #9fb2a7;
+    --primary: #10e0a0;
+    --secondary: #5eead4;
+    --warn: #ff8a7a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: var(--bg); }
+  body { font-family: "Geist", system-ui, sans-serif; color: var(--text); -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1280px; height: 720px; overflow: hidden; background: var(--bg); }
+  .abs { position: absolute; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+
+  /* backdrop */
+  #grid {
+    inset: 0;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 65% at 50% 45%, #000 30%, transparent 80%);
+    mask-image: radial-gradient(ellipse 70% 65% at 50% 45%, #000 30%, transparent 80%);
+  }
+  .glow { border-radius: 50%; filter: blur(90px); }
+  #glowA { width: 620px; height: 620px; background: rgba(16, 224, 160, 0.20); }
+  #glowB { width: 540px; height: 540px; background: rgba(94, 234, 212, 0.13); }
+
+  .scene { inset: 0; opacity: 0; }
+
+  /* shared */
+  .eyebrow { font-size: 13px; letter-spacing: 0.32em; text-transform: uppercase; color: var(--primary); display: flex; align-items: center; gap: 14px; }
+  .eyebrow::before, .eyebrow::after { content: ""; height: 1px; width: 36px; background: linear-gradient(90deg, transparent, rgba(16,224,160,.7)); }
+  .eyebrow::after { transform: scaleX(-1); }
+  .h1 { font-weight: 800; letter-spacing: -0.035em; line-height: 1.04; }
+  .word { display: inline-block; will-change: transform, opacity; }
+  .green { color: var(--primary); }
+  .window {
+    background: linear-gradient(180deg, rgba(27,38,31,.96), rgba(20,29,24,.96));
+    border: 1px solid rgba(16,224,160,.16);
+    border-radius: 18px;
+    box-shadow: 0 30px 80px -20px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.02) inset;
+    overflow: hidden;
+  }
+  .titlebar { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #33453b; }
+  .crumb { margin-left: 12px; }
+
+  /* Lucy */
+  .lucy { left: 70px; bottom: -10px; width: 330px; height: 470px; }
+  .lucy img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 20px 40px rgba(0,0,0,.45)); }
+  .say { left: 70px; top: 92px; width: 380px; }
+  .say .who { font-size: 12px; letter-spacing: .28em; color: var(--primary); margin-bottom: 10px; }
+  .say .txt { font-size: 25px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; min-height: 66px; }
+  .caret { display: inline-block; width: 3px; height: 26px; background: var(--primary); vertical-align: -4px; margin-left: 3px; }
+
+  /* scene 2: onboarding */
+  .chip { display: inline-flex; align-items: center; gap: 10px; padding: 14px 20px; border-radius: 14px; border: 1px solid rgba(234,242,237,.12); background: rgba(255,255,255,.02); font-size: 18px; font-weight: 600; }
+  .chip .ic { width: 22px; height: 22px; border-radius: 6px; background: #2a382f; }
+  .bar { height: 10px; border-radius: 99px; background: #26332c; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--primary), var(--secondary)); }
+
+  /* scene 3: roadmap */
+  .step { display: flex; align-items: center; gap: 18px; height: 60px; }
+  .node { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #33453b; display: grid; place-items: center; font-size: 15px; font-weight: 800; color: var(--bg); flex: none; }
+  .step .t { font-size: 19px; font-weight: 600; }
+  .step .s { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .rail { left: 52px; top: 50px; width: 2px; height: 300px; background: #26332c; }
+  .rail > i { display: block; width: 100%; background: var(--primary); }
+
+  /* scene 4: code */
+  .code { font-size: 16px; line-height: 32px; padding: 18px 0; }
+  .ln { display: flex; padding: 0 22px; position: relative; white-space: pre; }
+  .ln .n { width: 34px; color: #4d6157; flex: none; }
+  .kw { color: #c792ea; } .fn { color: var(--secondary); } .st { color: #f2c97d; } .cm { color: #5f7a6c; }
+  .hl { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(255,138,122,.10); border-left: 3px solid var(--warn); }
+  .squig { position: absolute; height: 3px; bottom: 4px; background: repeating-linear-gradient(90deg, var(--warn) 0 6px, transparent 6px 9px); }
+  .review { border-radius: 16px; border: 1px solid rgba(16,224,160,.3); background: rgba(16,30,24,.97); padding: 18px 20px; box-shadow: 0 24px 60px -16px rgba(0,0,0,.7); }
+  .tag { display: inline-block; font-size: 11px; letter-spacing: .2em; padding: 5px 10px; border-radius: 99px; }
+
+  /* scene 5: score */
+  .ring { width: 230px; height: 230px; }
+  .metric { margin-bottom: 20px; }
+  .metric .row { display: flex; justify-content: space-between; font-size: 16px; font-weight: 600; margin-bottom: 9px; }
+
+  /* outro */
+  .cta { display: inline-flex; align-items: center; gap: 12px; padding: 18px 34px; border-radius: 99px; background: var(--primary); color: #04261b; font-weight: 800; font-size: 20px; box-shadow: 0 0 50px rgba(16,224,160,.38); }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--primary), var(--secondary)); display: grid; place-items: center; color: #04261b; font-weight: 900; font-size: 18px; }
+  #fade { inset: 0; background: var(--bg); pointer-events: none; }
+  .cursor { left: 0; top: 0; z-index: 5; }
+
+  /* goal picker (narrated cut) */
+  #tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #tracks .chip { padding: 13px 16px; font-size: 17px; }
+  .chip.dashed { border-style: dashed; border-color: rgba(16,224,160,.45); color: var(--primary); }
+
+  /* job description → skills */
+  .doc { background: #f3f6f4; color: #1b2a22; border-radius: 14px; box-shadow: 0 30px 80px -20px rgba(0,0,0,.6); overflow: hidden; }
+  .doc p { font-size: 15.5px; line-height: 1.55; margin-bottom: 12px; color: #3c4f45; }
+  .kwd { border-radius: 5px; padding: 0 3px; }
+  .skill { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 99px; border: 1px solid rgba(16,224,160,.4); background: rgba(16,224,160,.08); font-size: 16px; font-weight: 600; margin: 0 10px 12px 0; }
+  .skill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+
+  /* lesson + quiz */
+  .opt { display: flex; align-items: center; gap: 14px; padding: 11px 16px; border-radius: 12px; border: 1px solid rgba(234,242,237,.12); font-size: 16px; font-weight: 600; margin-bottom: 9px; }
+  .opt .k { width: 26px; height: 26px; border-radius: 8px; background: #26332c; display: grid; place-items: center; font-size: 13px; font-family: "JetBrains Mono", monospace; flex: none; }
+  .opt .mark { margin-left: auto; font-weight: 800; }
+
+  /* progress */
+  .tile { flex: 1; padding: 18px 20px; border-radius: 14px; background: rgba(255,255,255,.025); border: 1px solid var(--line); }
+  .tile .v { font-size: 34px; font-weight: 800; letter-spacing: -.03em; }
+  .tile .k { font-size: 12px; letter-spacing: .16em; color: var(--muted); text-transform: uppercase; margin-top: 4px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: 12px; font-size: 15px; font-weight: 700; }
+  .toast { padding: 14px 18px; border-radius: 14px; background: rgba(16,30,24,.98); border: 1px solid rgba(16,224,160,.4); box-shadow: 0 24px 60px -16px rgba(0,0,0,.7); font-size: 15px; display: flex; gap: 12px; align-items: center; }
+
+  /* community */
+  .avatar { border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #04261b; background: linear-gradient(135deg, var(--secondary), var(--primary)); }
+  .msg { max-width: 78%; padding: 12px 16px; border-radius: 16px; font-size: 16px; line-height: 1.4; margin-bottom: 12px; }
+  .msg.them { background: #223029; border-bottom-left-radius: 4px; }
+  .msg.me { background: rgba(16,224,160,.16); border: 1px solid rgba(16,224,160,.3); margin-left: auto; border-bottom-right-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glowA" class="abs glow"></div>
+  <div id="glowB" class="abs glow"></div>
+  <div id="grid" class="abs"></div>
+
+  <!-- ── 1 · Title ─────────────────────────────────────────── -->
+  <div id="s1" class="abs scene">
+    <div class="abs" style="left:0;right:0;top:232px;display:flex;flex-direction:column;align-items:center;">
+      <div id="s1brand" class="brand" style="margin-bottom:34px"><div class="logo">P</div>Praxis924</div>
+      <div id="s1head" class="h1" style="font-size:80px;text-align:center"></div>
+      <div id="s1sub" class="mono" style="margin-top:26px;font-size:16px;letter-spacing:.24em;color:var(--muted);text-transform:uppercase">for software engineers</div>
+    </div>
+  </div>
+
+  <!-- ── 2 · Onboarding ────────────────────────────────────── -->
+  <div id="s2" class="abs scene">
+    <div class="abs say"><div class="who mono">LUCY · YOUR MENTOR</div><div class="txt" id="s2say"></div></div>
+    <div class="abs lucy" id="s2lucy"><img src="../../frontend/public/lucy/welcome.webp" alt="" /></div>
+    <div id="s2win" class="abs window" style="left:500px;top:110px;width:700px;height:500px">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="crumb mono">praxis924 / onboarding</span></div>
+      <div style="padding:34px 38px">
+        <div class="mono" style="font-size:12px;letter-spacing:.24em;color:var(--primary)">STEP 1 OF 3</div>
+        <div style="font-size:30px;font-weight:700;margin:10px 0 26px;letter-spacing:-.02em">What are you aiming for?</div>
+        <div id="chips" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div class="chip"><span class="ic"></span>Frontend engineer</div>
+          <div class="chip"><span class="ic"></span>Backend engineer</div>
+          <div class="chip"><span class="ic"></span>Data &amp; ML</div>
+          <div class="chip"><span class="ic"></span>DevOps &amp; cloud</div>
+        </div>
+        <div style="margin-top:34px;display:flex;justify-content:space-between;font-size:15px;color:var(--muted)"><span>Current level</span><span id="lvl" class="mono" style="color:var(--text)">Junior</span></div>
+        <div class="bar" style="margin-top:12px"><i id="lvlbar"></i></div>
+      </div>
+      <!-- cursor -->
+      <svg id="cursor" class="abs" width="26" height="26" viewBox="0 0 24 24" style="left:0;top:0"><path d="M4 2l16 9-7 2-3 7z" fill="#eaf2ed" stroke="#0f1714" stroke-width="1.5"/></svg>
+    </div>
+  </div>
+
+  <!-- ── 3 · Roadmap ───────────────────────────────────────── -->
+  <div id="s3" class="abs scene">
+    <div class="abs say"><div class="who mono">LUCY · YOUR MENTOR</div><div class="txt" id="s3say"></div></div>
+    <div class="abs lucy" id="s3lucy"><img src="../../frontend/public/lucy/teaching.webp" alt="" /></div>
+    <div id="s3win" class="abs window" style="left:500px;top:90px;width:700px;height:540px">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="crumb mono">praxis924 / journey</span></div>
+      <div style="padding:26px 38px 0;display:flex;justify-content:space-between;align-items:baseline">
+        <div id="s3title" style="font-size:26px;font-weight:700;letter-spacing:-.02em">Backend engineer · Senior</div>
+        <div id="stepc" class="mono green" style="font-size:14px">STEP 3 / 12</div>
+      </div>
+      <div style="position:relative;padding:20px 38px">
+        <div class="abs rail"><i id="railfill"></i></div>
+        <div id="steps"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 4 · Code review ───────────────────────────────────── -->
+  <div id="s4" class="abs scene">
+    <div class="abs say"><div class="who mono">LUCY · CODE REVIEW</div><div class="txt" id="s4say"></div></div>
+    <div class="abs lucy" id="s4lucy"><img src="../../frontend/public/lucy/focus.webp" alt="" /></div>
+    <div id="s4win" class="abs window" style="left:500px;top:96px;width:700px;height:380px">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="crumb mono">orders/service.py</span></div>
+      <div class="code mono" id="code"></div>
+    </div>
+    <div id="s4rev" class="abs review" style="left:600px;top:448px;width:600px">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px">
+        <span class="tag mono" style="background:rgba(255,138,122,.14);color:var(--warn)">LINE 4</span>
+        <span class="tag mono" style="background:rgba(16,224,160,.12);color:var(--primary)">PERFORMANCE</span>
+      </div>
+      <div style="font-size:19px;font-weight:700;margin-bottom:6px">N+1 query inside the loop</div>
+      <div style="font-size:15px;color:var(--muted);line-height:1.5">One DB call per order. Fetch every customer in a single <span class="mono green">select_related()</span> and this drops from 101 queries to 1.</div>
+    </div>
+  </div>
+
+  <!-- ── 5 · Mock interview score ──────────────────────────── -->
+  <div id="s5" class="abs scene">
+    <div class="abs say"><div class="who mono">LUCY · MOCK INTERVIEW</div><div class="txt" id="s5say"></div></div>
+    <div class="abs lucy" id="s5lucy"><img src="../../frontend/public/lucy/celebration.webp" alt="" /></div>
+    <div id="s5win" class="abs window" style="left:500px;top:110px;width:700px;height:500px">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="crumb mono">praxis924 / interview / debrief</span></div>
+      <div style="display:flex;gap:44px;padding:44px 42px;align-items:center">
+        <div style="position:relative" class="ring">
+          <svg width="230" height="230" viewBox="0 0 230 230">
+            <circle cx="115" cy="115" r="98" fill="none" stroke="#26332c" stroke-width="16"/>
+            <circle id="arc" cx="115" cy="115" r="98" fill="none" stroke="url(#g)" stroke-width="16" stroke-linecap="round" transform="rotate(-90 115 115)" stroke-dasharray="615.75" stroke-dashoffset="615.75"/>
+            <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#10e0a0"/><stop offset="1" stop-color="#5eead4"/></linearGradient></defs>
+          </svg>
+          <div class="abs" style="inset:0;display:grid;place-items:center;text-align:center">
+            <div><div id="score" style="font-size:64px;font-weight:800;letter-spacing:-.04em;line-height:1">0</div><div class="mono" style="font-size:14px;color:var(--muted);margin-top:4px">/ 100</div></div>
+          </div>
+        </div>
+        <div style="flex:1" id="metrics"></div>
+      </div>
+      <div id="verdict" class="mono" style="margin:0 42px;padding:14px 18px;border-radius:12px;background:rgba(16,224,160,.08);border:1px solid rgba(16,224,160,.22);color:var(--primary);font-size:14px">VERDICT · Strong hire — practise caching trade-offs next</div>
+    </div>
+  </div>
+
+  <!-- ── narrated cut only: goal picker ────────────────────── -->
+  <div id="goal" class="abs scene">
+    <div class="abs say"><div class="who mono">LUCY · YOUR TUTOR</div><div class="txt" id="goalsay"></div></div>
+    <div class="abs lucy" id="goallucy"><img src="../../frontend/public/lucy/curious.webp" alt="" /></div>
+    <div id="goalwin" class="abs window" style="left:500px;top:100px;width:700px;height:520px">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="crumb mono">praxis924 / goal</span></div>
+      <div style="padding:30px 38px">
+        <div class="mono" style="font-size:12px;letter-spacing:.24em;color:var(--primary)">STEP 1 OF 3</div>
+        <div style="font-size:30px;font-weight:700;margin:10px 0 24px;letter-spacing:-.02em">Who do you want to become?</div>
+        <div id="tracks"></div>
+        <div class="mono" style="margin-top:22px;font-size:13px;color:var(--muted)">Your roadmap is built around the role, and around where you are today.</div>
+      </div>
+      <svg id="cur_goal" class="abs cursor" width="26" height="26" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#eaf2ed" stroke="#0f1714" stroke-width="1.5"/></svg>
+    </div>
+  </div>
+
+  <!-- ── narrated cut only: job description → roadmap ──────── -->
+  <div id="jd" class="abs scene">
+    <div id="jdeyebrow" class="abs eyebrow mono" style="left:0;right:0;top:52px;justify-content:center">Upload a job description</div>
+    <div id="jddoc" class="abs doc" style="left:110px;top:120px;width:480px;height:480px">
+      <div style="padding:16px 22px;background:#e3ebe6;display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:12px;color:#5a6f63"><span>fde-acme-ai.pdf</span><span>1 page</span></div>
+      <div style="padding:22px 26px">
+        <div style="font-size:24px;font-weight:800;letter-spacing:-.02em">Forward Deployed Engineer</div>
+        <div style="font-size:14px;color:#5a6f63;margin:4px 0 18px">Acme AI · Full-time · Hybrid</div>
+        <div id="jdtext"></div>
+        <div style="font-size:13px;font-weight:700;letter-spacing:.14em;color:#5a6f63;margin:20px 0 10px">REQUIREMENTS</div>
+        <div style="display:flex;flex-direction:column;gap:10px"><i style="display:block;height:9px;width:86%;border-radius:5px;background:#dbe4de"></i><i style="display:block;height:9px;width:72%;border-radius:5px;background:#dbe4de"></i><i style="display:block;height:9px;width:80%;border-radius:5px;background:#dbe4de"></i></div>
+      </div>
+      <div id="scan" class="abs" style="left:0;right:0;top:0;height:46px;background:linear-gradient(180deg,transparent,rgba(16,224,160,.28),transparent);border-bottom:2px solid rgba(16,224,160,.8)"></div>
+    </div>
+    <div id="jdright" class="abs" style="left:650px;top:150px;width:530px">
+      <div class="mono" style="font-size:12px;letter-spacing:.24em;color:var(--primary);margin-bottom:16px">SKILLS PRAXIS FOUND</div>
+      <div id="skills"></div>
+    </div>
+    <div id="jdready" class="abs review" style="left:650px;top:330px;width:510px">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><span class="tag mono" style="background:rgba(16,224,160,.12);color:var(--primary)">ROADMAP READY</span></div>
+      <div style="font-size:22px;font-weight:700;margin-bottom:6px">Forward deployed engineer</div>
+      <div class="mono" style="font-size:14px;color:var(--muted)">14 steps · ordered from what you already know</div>
+    </div>
+  </div>
+
+  <!-- ── narrated cut only: lesson + quiz ──────────────────── -->
+  <div id="lesson" class="abs scene">
+    <div class="abs say"><div class="who mono">LUCY · YOUR TUTOR</div><div class="txt" id="lessonsay"></div></div>
+    <div class="abs lucy" id="lessonlucy"><img src="../../frontend/public/lucy/encouraging.webp" alt="" /></div>
+    <div id="lessonwin" class="abs window" style="left:500px;top:62px;width:700px;height:600px">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="crumb mono">praxis924 / learn / rag-and-vector-search</span></div>
+      <div style="padding:24px 34px 0">
+        <div class="mono" style="font-size:12px;letter-spacing:.2em;color:var(--primary)">LESSON 3 · RAG &amp; VECTOR SEARCH</div>
+        <div style="font-size:25px;font-weight:700;letter-spacing:-.02em;margin:8px 0 10px">Why we chunk documents</div>
+        <div id="lessontext" style="font-size:16px;line-height:1.55;color:var(--muted)">Embeddings work best on focused passages. Split long documents into small chunks, so retrieval returns the exact part that answers the question.</div>
+      </div>
+      <div id="quiz" style="margin:18px 34px 0;padding:18px 20px;border-radius:14px;border:1px solid rgba(16,224,160,.22);background:rgba(16,224,160,.04)">
+        <div class="mono" style="font-size:11px;letter-spacing:.22em;color:var(--primary);margin-bottom:8px">QUICK CHECK · 1 OF 3</div>
+        <div style="font-size:18px;font-weight:700;margin-bottom:14px">What does chunking mainly improve?</div>
+        <div id="opts"></div>
+        <div id="quizfoot" class="mono" style="font-size:13px;height:20px;margin-top:4px"></div>
+      </div>
+      <svg id="cur_lesson" class="abs cursor" width="26" height="26" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#eaf2ed" stroke="#0f1714" stroke-width="1.5"/></svg>
+    </div>
+  </div>
+
+  <!-- ── narrated cut only: progress + download ────────────── -->
+  <div id="progress" class="abs scene">
+    <div id="progwin" class="abs window" style="left:140px;top:96px;width:1000px;height:500px">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="crumb mono">praxis924 / progress</span></div>
+      <div style="padding:26px 34px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:22px">
+          <div><div style="font-size:26px;font-weight:700;letter-spacing:-.02em">Your progress</div><div class="mono" style="font-size:13px;color:var(--muted);margin-top:4px">Forward deployed engineer · step 3 of 14</div></div>
+          <span id="dlbtn" class="btn" style="border:1px solid rgba(16,224,160,.5);color:var(--primary)">↓ Download report</span>
+        </div>
+        <div style="display:flex;gap:16px" id="tiles"></div>
+        <div style="display:flex;gap:30px;margin-top:26px">
+          <div style="flex:1.3">
+            <div class="mono" style="font-size:12px;letter-spacing:.2em;color:var(--muted);margin-bottom:12px">THIS WEEK · HOURS</div>
+            <div id="chart" style="display:flex;align-items:flex-end;gap:16px;height:150px"></div>
+          </div>
+          <div style="flex:1" id="topics"></div>
+        </div>
+      </div>
+      <svg id="cur_progress" class="abs cursor" width="26" height="26" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#eaf2ed" stroke="#0f1714" stroke-width="1.5"/></svg>
+    </div>
+    <div id="dltoast" class="abs toast" style="right:120px;bottom:40px"><span class="green" style="font-weight:800">✓</span><span><b>praxis924-progress.pdf</b> <span style="color:var(--muted)">· downloaded</span></span></div>
+  </div>
+
+  <!-- ── narrated cut only: community ──────────────────────── -->
+  <div id="community" class="abs scene">
+    <div id="profwin" class="abs window" style="left:90px;top:130px;width:510px;height:440px">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="crumb mono">praxis924 / u / aisha</span></div>
+      <div style="height:84px;background:linear-gradient(120deg,rgba(16,224,160,.35),rgba(94,234,212,.12))"></div>
+      <div style="padding:0 30px">
+        <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:-40px">
+          <div class="avatar" style="width:84px;height:84px;font-size:30px;border:4px solid #1b261f">AK</div>
+          <span id="follow" class="btn" style="background:var(--primary);color:#04261b;min-width:132px;justify-content:center">Follow</span>
+        </div>
+        <div style="font-size:26px;font-weight:800;letter-spacing:-.02em;margin-top:14px">Aisha Khan</div>
+        <div class="mono" style="font-size:13px;color:var(--muted);margin-top:4px">@aisha · Applied AI track</div>
+        <div style="display:flex;gap:14px;margin-top:22px">
+          <div class="tile" style="padding:14px 16px"><div class="v" style="font-size:26px">9/14</div><div class="k">Steps</div></div>
+          <div class="tile" style="padding:14px 16px"><div class="v" style="font-size:26px">31</div><div class="k">Day streak</div></div>
+          <div class="tile" style="padding:14px 16px"><div class="v" style="font-size:26px" id="fcount">212</div><div class="k">Followers</div></div>
+        </div>
+        <div style="margin-top:20px"><span class="skill">RAG</span><span class="skill">Agents</span><span class="skill">Mock 88/100</span></div>
+      </div>
+      <svg id="cur_community" class="abs cursor" width="26" height="26" viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z" fill="#eaf2ed" stroke="#0f1714" stroke-width="1.5"/></svg>
+    </div>
+    <div id="chatwin" class="abs window" style="left:640px;top:130px;width:550px;height:440px">
+      <div class="titlebar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="crumb mono">praxis924 / messages / aisha</span></div>
+      <div id="msgs" style="padding:26px 26px"></div>
+      <div class="abs" style="left:20px;right:20px;bottom:20px;height:50px;border-radius:12px;border:1px solid rgba(234,242,237,.12);display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:15px;color:var(--muted)"><span>Message Aisha…</span><span class="mono green" style="font-size:13px">SEND ↵</span></div>
+    </div>
+  </div>
+
+  <!-- ── 6 · Outro ─────────────────────────────────────────── -->
+  <div id="s6" class="abs scene">
+    <div class="abs" style="left:0;right:0;top:186px;display:flex;flex-direction:column;align-items:center;text-align:center">
+      <div id="s6eyebrow" class="eyebrow mono" style="margin-bottom:28px">Learn · Practise · Prove</div>
+      <div id="s6l1" class="h1" style="font-size:68px">Learn with an AI mentor</div>
+      <div id="s6l2" class="h1 green" style="font-size:68px">that knows what you know.</div>
+      <div id="s6cta" style="margin-top:46px"><span class="cta">Start practising — free <span style="font-size:22px">→</span></span></div>
+      <div id="s6brand" class="brand mono" style="margin-top:40px;font-size:16px;color:var(--muted);font-weight:500;letter-spacing:.08em">praxis924</div>
+    </div>
+    <div class="abs" id="s6lucy" style="right:70px;bottom:-14px;width:230px;height:330px"><img src="../../frontend/public/lucy/success.webp" alt="" style="width:100%;height:100%;object-fit:contain;object-position:bottom"/></div>
+  </div>
+
+  <div id="fade" class="abs"></div>
+</div>
+
+<script src="timeline.js"></script>
+<script>
+  // ── timeline ────────────────────────────────────────────────
+  // ?cut=hero (default) or ?cut=narrated; both are defined in timeline.js.
+  const CUT = new URLSearchParams(location.search).get("cut") || "hero";
+  const { duration: DURATION, scenes: SCENES } = window.TIMELINES[CUT];
+  // True while scene `id` is on screen, with a little slack either side.
+  const during = (t, id) => !!SCENES[id] && t > SCENES[id][0] - 0.2 && t < SCENES[id][1] + 0.2;
+  const NARRATED = CUT === "narrated";
+
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const lin = (t, a, b) => clamp((t - a) / (b - a));
+  const outCubic = (p) => 1 - Math.pow(1 - p, 3);
+  const inOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+  const outBack = (p) => { const c = 1.5; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+  const ease = (t, a, b, fn = outCubic) => fn(lin(t, a, b));
+  const $ = (id) => document.getElementById(id);
+  const set = (el, o, x = 0, y = 0, s = 1) => {
+    el.style.opacity = o.toFixed(3);
+    el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(4)})`;
+  };
+  // Scene visibility: fade in over 0.35s, fade out over 0.35s.
+  const sceneAlpha = (t, [a, b]) => Math.min(ease(t, a, a + 0.35), 1 - ease(t, b - 0.35, b));
+
+  function typeInto(el, text, t, start, cps = 42) {
+    const n = Math.floor(clamp((t - start) * cps, 0, text.length));
+    const done = n >= text.length;
+    const blink = done ? Math.floor(t * 2.4) % 2 === 0 : true;
+    el.innerHTML = text.slice(0, n) + `<span class="caret" style="opacity:${blink && t >= start ? 1 : 0}"></span>`;
+  }
+
+  function lucy(el, t, a) {
+    const p = ease(t, a + 0.1, a + 0.8, outBack);
+    const bob = Math.sin((t - a) * 2.2) * 4;
+    set(el, ease(t, a + 0.1, a + 0.5), -40 * (1 - p), 30 * (1 - p) + bob, 0.94 + 0.06 * p);
+  }
+  function win(el, t, a) {
+    const p = ease(t, a + 0.25, a + 1.0);
+    set(el, p, 0, 40 * (1 - p), 0.96 + 0.04 * p);
+  }
+
+  // ── static content builders ────────────────────────────────
+  const HEAD = (NARRATED ? "Your personal AI tutor" : "Learn with an AI mentor").split(" ");
+  if (NARRATED) $("s1sub").textContent = "for software engineers · 24/7";
+  $("s1head").innerHTML = HEAD.map((w, i) => `<span class="word" id="w${i}">${w}</span>`).join(" ");
+
+  const STEPS = NARRATED ? [
+    ["Python & APIs", "10 lessons · mastered"],
+    ["LLM APIs & prompting", "8 lessons · mastered"],
+    ["RAG & vector search", "In progress · 3 of 9"],
+    ["Agents & tool calling", "Unlocks when step 3 is passed"],
+    ["Deploying for customers", "Locked"],
+    ["Mock interview", "Locked"],
+  ] : [
+    ["Python fundamentals", "12 lessons · mastered"],
+    ["REST APIs with FastAPI", "9 lessons · mastered"],
+    ["Databases & SQL", "In progress · 4 of 10"],
+    ["Caching & queues", "Up next"],
+    ["System design", "Locked"],
+    ["Mock interview", "Locked"],
+  ];
+  const LOCK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7d9187" stroke-width="2.5" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
+  $("steps").innerHTML = STEPS.map(([t, s], i) => `
+    <div class="step" id="st${i}"><div class="node" id="nd${i}">${NARRATED && i > 2 ? LOCK : ""}</div><div><div class="t">${t}</div><div class="s mono">${s}</div></div></div>`).join("");
+  if (NARRATED) {
+    $("s3title").textContent = "Forward deployed engineer";
+    $("stepc").textContent = "STEP 3 / 14";
+    $("s6eyebrow").textContent = "Learn · Practise · Prove · 24/7";
+    $("s6l1").textContent = "Your personal AI tutor";
+  }
+
+  // ── narrated-only scenes ───────────────────────────────────
+  // Chip lights follow the narrator: offsets (s from scene start) where each
+  // track name is spoken, measured from the Piper line in timeline.js.
+  const TRACKS = ["Agentic AI", "Applied AI", "Full-stack", "Backend", "DevOps", "Solutions architect", "Forward deployed engineer"];
+  const TRACK_AT = [1.85, 3.11, 4.16, 4.9, 5.54, 6.31, 7.85];
+  const UPLOAD = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>`;
+  $("tracks").innerHTML = TRACKS.map((k) => `<div class="chip"><span class="ic"></span>${k}</div>`).join("")
+    + `<div class="chip dashed" id="upchip">${UPLOAD}Upload a job description</div>`;
+
+  const JD = [
+    ["Build ", ["LLM-powered agents"], " and ", ["RAG pipelines"], " with our customers' data."],
+    ["Ship production ", ["Python"], " services and ", ["APIs"], "."],
+    ["Deploy on ", ["Kubernetes"], " and own reliability on site."],
+    ["Lead ", ["system design"], " reviews and live ", ["customer demos"], "."],
+  ];
+  let kw = 0;
+  $("jdtext").innerHTML = JD.map((parts) => `<p>${parts.map((x) => typeof x === "string" ? x : `<span class="kwd" id="kw${kw++}">${x[0]}</span>`).join("")}</p>`).join("");
+  const SKILLS = ["LLM agents", "RAG", "Python", "APIs", "Kubernetes", "System design", "Customer demos"];
+  $("skills").innerHTML = SKILLS.map((k, i) => `<span class="skill" id="sk${i}">${k}</span>`).join("");
+
+  const OPTS = [["A", "Model training speed"], ["B", "Retrieval precision"], ["C", "Token pricing"], ["D", "GPU memory use"]];
+  $("opts").innerHTML = OPTS.map(([k, v], i) => `<div class="opt" id="op${i}"><span class="k">${k}</span>${v}<span class="mark" id="om${i}"></span></div>`).join("");
+
+  const TILES = [["Day streak", 42, ""], ["Lessons done", 68, ""], ["Quiz average", 91, "%"], ["Interview", 86, "/100"]];
+  $("tiles").innerHTML = TILES.map(([k], i) => `<div class="tile"><div class="v" id="tv${i}">0</div><div class="k">${k}</div></div>`).join("");
+  const HOURS = [1.5, 2.2, 0.8, 2.8, 2.0, 3.4, 2.6];
+  $("chart").innerHTML = HOURS.map((h, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;height:100%;justify-content:flex-end"><div id="hb${i}" style="width:100%;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,var(--secondary),var(--primary));height:0"></div><span class="mono" style="font-size:11px;color:var(--muted)">${"MTWTFSS"[i]}</span></div>`).join("");
+  const TOPICS = [["Python & APIs", 100], ["LLM APIs & prompting", 100], ["RAG & vector search", 34], ["Agents & tool calling", 0]];
+  $("topics").innerHTML = `<div class="mono" style="font-size:12px;letter-spacing:.2em;color:var(--muted);margin-bottom:12px">ROADMAP</div>` + TOPICS.map(([k], i) => `
+    <div class="metric" style="margin-bottom:14px"><div class="row" style="font-size:14px;margin-bottom:7px"><span>${k}</span><span class="mono" id="tp${i}">0%</span></div><div class="bar" style="height:8px"><i id="tb${i}" style="width:0"></i></div></div>`).join("");
+
+  const MSGS = [
+    ["them", "Your RAG notes were super clear. Thank you!"],
+    ["me", "Glad they helped! I'm on the agents module now."],
+    ["them", "Same here. Mock interview practice on Friday?"],
+  ];
+  $("msgs").innerHTML = MSGS.map(([w, m], i) => `<div class="msg ${w}" id="mg${i}">${m}</div>`).join("");
+
+  // Offset of `el` inside `box` (ignores transforms, so it is stable while animating).
+  function posIn(el, box) {
+    let x = 0, y = 0;
+    for (let n = el; n && n !== box; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+    return [x + el.offsetWidth * 0.55, y + el.offsetHeight * 0.6];
+  }
+  // A cursor that glides from `from` to the centre of `target`, presses at `click`, then fades.
+  function cursorTo(cur, box, t, from, target, t0, t1, click, hide) {
+    const [tx, ty] = posIn(target, box);
+    const mp = ease(t, t0, t1, inOut);
+    const x = from[0] + (tx - from[0]) * mp, y = from[1] + (ty - from[1]) * mp;
+    const press = t > click - 0.05 && t < click + 0.1 ? 0.85 : 1;
+    cur.style.opacity = (ease(t, t0 - 0.2, t0) * (1 - ease(t, hide, hide + 0.3))).toFixed(3);
+    cur.style.transform = `translate(${x}px, ${y}px) scale(${press})`;
+  }
+  function glowChip(el, on, strong = true) {
+    el.style.borderColor = on ? `rgba(16,224,160,${strong ? 0.75 : 0.35})` : "";
+    el.style.background = on ? `rgba(16,224,160,${strong ? 0.12 : 0.05})` : "";
+    el.style.boxShadow = on && strong ? "0 0 30px rgba(16,224,160,.22)" : "none";
+    const ic = el.querySelector(".ic");
+    if (ic) ic.style.background = on ? (strong ? "var(--primary)" : "rgba(16,224,160,.45)") : "";
+  }
+
+  const CODE = [
+    `<span class="kw">def</span> <span class="fn">order_summaries</span>(orders):`,
+    `    out = []`,
+    `    <span class="kw">for</span> order <span class="kw">in</span> orders:`,
+    `        customer = Customer.objects.get(id=order.customer_id)`,
+    `        out.append((order.id, customer.name))`,
+    `    <span class="kw">return</span> out`,
+    ``,
+    `<span class="cm"># 100 orders → 101 queries</span>`,
+  ];
+  $("code").innerHTML = CODE.map((l, i) => `<div class="ln" id="cl${i}">${i === 3 ? '<div class="hl" id="hl"></div>' : ""}<span class="n">${i + 1}</span><span style="position:relative">${l || "&nbsp;"}${i === 3 ? '<span class="squig" id="squig" style="left:19ch;width:0"></span>' : ""}</span></div>`).join("");
+
+  const METRICS = [["Problem solving", 90], ["Communication", 82], ["Code quality", 86], ["System design", 79]];
+  $("metrics").innerHTML = METRICS.map(([k], i) => `
+    <div class="metric"><div class="row"><span>${k}</span><span class="mono" id="mv${i}">0</span></div><div class="bar"><i id="mb${i}" style="width:0"></i></div></div>`).join("");
+
+  const LINES = {
+    s2: "Tell me what you're aiming for — I'll build the path.",
+    s3: NARRATED ? "Your route to the role. No skipping steps." : "Here's your route. You're on step 3 of 12.",
+    goal: "Pick a role, or show me the job you want.",
+    lesson: ["Let's learn this properly, one idea at a time.", "Not quite. Think about what retrieval returns.", "Exactly. You've earned the next lesson!"],
+    s4: "Close! But line 4 will hurt at scale.",
+    s5: "Mock interview done. Here's your debrief.",
+  };
+
+  // ── render(t) ──────────────────────────────────────────────
+  function render(t) {
+    // backdrop drift
+    $("glowA").style.transform = `translate(${180 + Math.sin(t * 0.35) * 90}px, ${-140 + Math.cos(t * 0.28) * 50}px)`;
+    $("glowB").style.transform = `translate(${660 + Math.cos(t * 0.3) * 110}px, ${260 + Math.sin(t * 0.4) * 60}px)`;
+    $("grid").style.backgroundPosition = `0 ${(t * 8) % 48}px`;
+
+    for (const [id, span] of Object.entries(SCENES)) $(id).style.opacity = sceneAlpha(t, span).toFixed(3);
+
+    // 1 · title
+    if (during(t, "s1")) {
+      set($("s1brand"), ease(t, 0.15, 0.7), 0, 14 * (1 - ease(t, 0.15, 0.7)));
+      HEAD.forEach((_, i) => {
+        const a = 0.55 + i * 0.13, p = ease(t, a, a + 0.55);
+        const el = $("w" + i);
+        set(el, p, 0, 36 * (1 - p));
+        el.style.filter = `blur(${(1 - p) * 10}px)`;
+      });
+      set($("s1sub"), ease(t, 1.5, 2.0), 0, 10 * (1 - ease(t, 1.5, 2.0)));
+      // slow push-in on the whole scene
+      $("s1").style.transform = `scale(${1 + lin(t, 0, SCENES.s1[1]) * 0.05})`;
+    }
+
+    // 2 · onboarding
+    if (during(t, "s2")) {
+      const a = SCENES.s2[0];
+      lucy($("s2lucy"), t, a);
+      win($("s2win"), t, a);
+      typeInto($("s2say"), LINES.s2, t, a + 0.45);
+      const chips = $("chips").children;
+      [...chips].forEach((c, i) => {
+        const p = ease(t, a + 0.9 + i * 0.08, a + 1.35 + i * 0.08);
+        set(c, p, 0, 12 * (1 - p));
+      });
+      // cursor glides to "Backend engineer" (2nd chip) and clicks
+      const cur = $("cursor");
+      const mp = ease(t, a + 1.5, a + 2.3, inOut);
+      const cx = 620 + (520 - 620) * mp, cy = 470 + (190 - 470) * mp;
+      const press = t > a + 2.35 && t < a + 2.5 ? 0.85 : 1;
+      cur.style.opacity = (ease(t, a + 1.3, a + 1.5) * (1 - ease(t, a + 3.3, a + 3.6))).toFixed(3);
+      cur.style.transform = `translate(${cx}px, ${cy}px) scale(${press})`;
+      const picked = t > a + 2.4;
+      const be = chips[1];
+      be.style.borderColor = picked ? "rgba(16,224,160,.75)" : "";
+      be.style.background = picked ? "rgba(16,224,160,.12)" : "";
+      be.style.boxShadow = picked ? "0 0 30px rgba(16,224,160,.22)" : "";
+      be.querySelector(".ic").style.background = picked ? "var(--primary)" : "";
+      // level bar
+      const lp = ease(t, a + 2.7, a + 3.6, inOut);
+      $("lvlbar").style.width = `${12 + lp * 56}%`;
+      $("lvl").textContent = lp < 0.45 ? "Junior" : lp < 0.95 ? "Mid-level" : "Mid → Senior";
+    }
+
+    // 3 · roadmap
+    if (during(t, "s3")) {
+      const a = SCENES.s3[0];
+      lucy($("s3lucy"), t, a);
+      win($("s3win"), t, a);
+      typeInto($("s3say"), LINES.s3, t, a + 0.45);
+      $("railfill").style.height = `${ease(t, a + 1.0, a + 2.6, inOut) * 120}px`;
+      STEPS.forEach((_, i) => {
+        const s0 = a + 0.85 + i * 0.22;
+        const p = ease(t, s0, s0 + 0.45);
+        set($("st" + i), p, 24 * (1 - p), 0);
+        const nd = $("nd" + i);
+        const doneAt = a + 1.4 + i * 0.5;
+        if (i < 2) {
+          const on = t > doneAt;
+          nd.style.background = on ? "var(--primary)" : "transparent";
+          nd.style.borderColor = on ? "var(--primary)" : "#33453b";
+          nd.textContent = on ? "✓" : "";
+        } else if (i === 2) {
+          const pulse = 0.5 + 0.5 * Math.sin((t - a) * 5);
+          const on = t > a + 2.5;
+          nd.style.borderColor = on ? "var(--primary)" : "#33453b";
+          nd.style.background = on ? "rgba(16,224,160,.18)" : "transparent";
+          nd.style.boxShadow = on ? `0 0 0 ${4 + pulse * 6}px rgba(16,224,160,${0.25 - pulse * 0.15})` : "none";
+          $("st2").querySelector(".t").style.color = on ? "var(--primary)" : "";
+        } else {
+          nd.style.opacity = 0.6;
+          $("st" + i).style.opacity = (p * 0.55).toFixed(3);
+        }
+      });
+    }
+
+    // 4 · code review
+    if (during(t, "s4")) {
+      const a = SCENES.s4[0];
+      lucy($("s4lucy"), t, a);
+      win($("s4win"), t, a);
+      typeInto($("s4say"), LINES.s4, t, a + 0.45);
+      CODE.forEach((_, i) => {
+        const p = ease(t, a + 0.7 + i * 0.1, a + 1.0 + i * 0.1);
+        set($("cl" + i), p, -10 * (1 - p), 0);
+      });
+      const hp = ease(t, a + 1.9, a + 2.2);
+      $("hl").style.opacity = hp.toFixed(3);
+      $("squig").style.width = `${ease(t, a + 2.0, a + 2.5) * 36}ch`;
+      const rp = ease(t, a + 2.5, a + 3.1, outBack);
+      set($("s4rev"), ease(t, a + 2.5, a + 2.8), 0, 36 * (1 - rp), 0.94 + 0.06 * rp);
+    }
+
+    // 5 · score
+    if (during(t, "s5")) {
+      const a = SCENES.s5[0];
+      lucy($("s5lucy"), t, a);
+      win($("s5win"), t, a);
+      typeInto($("s5say"), LINES.s5, t, a + 0.45);
+      const sp = ease(t, a + 0.9, a + 2.4, inOut);
+      $("arc").setAttribute("stroke-dashoffset", (615.75 * (1 - sp * 0.86)).toFixed(2));
+      $("score").textContent = Math.round(sp * 86);
+      METRICS.forEach(([, v], i) => {
+        const p = ease(t, a + 1.1 + i * 0.15, a + 2.2 + i * 0.15, inOut);
+        $("mb" + i).style.width = `${p * v}%`;
+        $("mv" + i).textContent = Math.round(p * v);
+      });
+      const vp = ease(t, a + 2.5, a + 2.9);
+      set($("verdict"), vp, 0, 12 * (1 - vp));
+    }
+
+    // goal picker: each track lights as the narrator says it, then "Upload a JD"
+    if (during(t, "goal")) {
+      const a = SCENES.goal[0];
+      lucy($("goallucy"), t, a);
+      win($("goalwin"), t, a);
+      typeInto($("goalsay"), LINES.goal, t, a + 0.45);
+      const chips = [...$("tracks").children];
+      chips.forEach((c, i) => {
+        const p = ease(t, a + 0.9 + i * 0.06, a + 1.3 + i * 0.06);
+        set(c, p, 0, 12 * (1 - p));
+        if (i < TRACKS.length) {
+          const at = a + TRACK_AT[i];
+          const strong = t > at && t < at + 0.95;
+          glowChip(c, t > at, strong);
+          c.style.transform += ` scale(${strong ? 1 + 0.03 * (1 - ease(t, at, at + 0.4)) : 1})`;
+        }
+      });
+      const up = $("upchip");
+      cursorTo($("cur_goal"), $("goalwin"), t, [600, 470], up, a + 8.2, a + 8.9, a + 9.15, a + 9.7);
+      if (t > a + 9.15) { up.style.background = "rgba(16,224,160,.14)"; up.style.boxShadow = "0 0 30px rgba(16,224,160,.25)"; up.style.borderStyle = "solid"; }
+      else { up.style.background = ""; up.style.boxShadow = "none"; up.style.borderStyle = ""; }
+    }
+
+    // job description → skills → roadmap
+    if (during(t, "jd")) {
+      const a = SCENES.jd[0];
+      const e = ease(t, a + 0.1, a + 0.6);
+      set($("jdeyebrow"), e, 0, 10 * (1 - e));
+      const dp = ease(t, a + 0.2, a + 0.9, outBack);
+      set($("jddoc"), ease(t, a + 0.2, a + 0.5), 0, -50 * (1 - dp), 0.95 + 0.05 * dp);
+      const sp = ease(t, a + 1.0, a + 2.6, inOut);
+      const scanY = 50 + 410 * sp;
+      $("scan").style.transform = `translateY(${scanY.toFixed(1)}px)`;
+      $("scan").style.opacity = (ease(t, a + 0.9, a + 1.1) * (1 - ease(t, a + 2.6, a + 2.9))).toFixed(3);
+      for (let i = 0; i < kw; i++) {
+        const el = $("kw" + i);
+        const hit = t > a + 1.0 && scanY + 40 > posIn(el, $("jddoc"))[1];
+        el.style.background = hit ? "rgba(16,224,160,.32)" : "transparent";
+        el.style.color = hit ? "#06402c" : "";
+        el.style.fontWeight = hit ? "700" : "";
+      }
+      set($("jdright"), ease(t, a + 1.1, a + 1.5));
+      SKILLS.forEach((_, i) => {
+        const s0 = a + 1.4 + i * 0.2, p = ease(t, s0, s0 + 0.4, outBack);
+        set($("sk" + i), ease(t, s0, s0 + 0.2), 0, 10 * (1 - p), 0.8 + 0.2 * p);
+      });
+      const rp = ease(t, a + 3.2, a + 3.8, outBack);
+      set($("jdready"), ease(t, a + 3.2, a + 3.5), 0, 30 * (1 - rp), 0.94 + 0.06 * rp);
+    }
+
+    // lesson + quiz: a wrong answer gets an honest hint, the right one unlocks the next lesson
+    if (during(t, "lesson")) {
+      const a = SCENES.lesson[0];
+      lucy($("lessonlucy"), t, a);
+      win($("lessonwin"), t, a);
+      const [l0, l1, l2] = LINES.lesson;
+      if (t < a + 2.9) typeInto($("lessonsay"), l0, t, a + 0.45);
+      else if (t < a + 4.3) typeInto($("lessonsay"), l1, t, a + 2.9);
+      else typeInto($("lessonsay"), l2, t, a + 4.3);
+      set($("lessontext"), ease(t, a + 0.6, a + 1.1));
+      const qp = ease(t, a + 1.2, a + 1.7);
+      set($("quiz"), qp, 0, 20 * (1 - qp));
+      OPTS.forEach((_, i) => { const p = ease(t, a + 1.4 + i * 0.08, a + 1.8 + i * 0.08); set($("op" + i), p, 10 * (1 - p), 0); });
+      const box = $("lessonwin"), cur = $("cur_lesson");
+      if (t < a + 3.3) cursorTo(cur, box, t, [560, 560], $("op2"), a + 2.0, a + 2.6, a + 2.7, 99);
+      else cursorTo(cur, box, t, posIn($("op2"), box), $("op1"), a + 3.4, a + 3.9, a + 4.0, a + 4.6);
+      if (t > a + 3.3 && t < a + 3.4) cur.style.opacity = "1";
+      const wrong = t > a + 2.7, right = t > a + 4.0;
+      const o2 = $("op2"), o1 = $("op1");
+      o2.style.borderColor = wrong ? "rgba(255,138,122,.7)" : "";
+      o2.style.background = wrong ? "rgba(255,138,122,.08)" : "";
+      o2.style.opacity = (Number(o2.style.opacity) * (right ? 0.6 : 1)).toFixed(3);
+      if (wrong && t < a + 3.0) o2.style.transform = `translate(${(Math.sin((t - a - 2.7) * 60) * 5 * (1 - lin(t, a + 2.7, a + 3.0))).toFixed(2)}px, 0)`;
+      $("om2").innerHTML = wrong ? `<span style="color:var(--warn)">✗</span>` : "";
+      o1.style.borderColor = right ? "rgba(16,224,160,.8)" : "";
+      o1.style.background = right ? "rgba(16,224,160,.12)" : "";
+      o1.style.boxShadow = right ? "0 0 26px rgba(16,224,160,.2)" : "none";
+      $("om1").innerHTML = right ? `<span class="green">✓</span>` : "";
+      const foot = $("quizfoot");
+      if (t > a + 4.2) { foot.innerHTML = `<span class="green">✓ Correct · Lesson 4 unlocked</span>`; foot.style.opacity = ease(t, a + 4.2, a + 4.5).toFixed(3); }
+      else if (t > a + 2.9) { foot.innerHTML = `<span style="color:var(--warn)">Not quite. Smaller chunks make each match more precise.</span>`; foot.style.opacity = ease(t, a + 2.9, a + 3.2).toFixed(3); }
+      else foot.innerHTML = "";
+    }
+
+    // progress dashboard + report download
+    if (during(t, "progress")) {
+      const a = SCENES.progress[0];
+      win($("progwin"), t, a - 0.15);
+      const cp = ease(t, a + 0.5, a + 1.6, inOut);
+      TILES.forEach(([, v, unit], i) => { $("tv" + i).innerHTML = `${Math.round(cp * v)}<span style="font-size:18px;color:var(--muted)">${unit}</span>`; });
+      HOURS.forEach((h, i) => { $("hb" + i).style.height = `${ease(t, a + 0.7 + i * 0.07, a + 1.3 + i * 0.07, outBack) * (h / 3.4) * 120}px`; });
+      TOPICS.forEach(([, v], i) => {
+        const p = ease(t, a + 0.9 + i * 0.1, a + 1.9 + i * 0.1, inOut);
+        $("tb" + i).style.width = `${p * v}%`;
+        $("tp" + i).textContent = `${Math.round(p * v)}%`;
+      });
+      const btn = $("dlbtn");
+      cursorTo($("cur_progress"), $("progwin"), t, [700, 470], btn, a + 1.7, a + 2.3, a + 2.45, a + 3.1);
+      const done = t > a + 2.45;
+      btn.textContent = done ? "✓ Report ready" : "↓ Download report";
+      btn.style.background = done ? "var(--primary)" : "";
+      btn.style.color = done ? "#04261b" : "var(--primary)";
+      const tp = ease(t, a + 2.6, a + 3.1, outBack);
+      set($("dltoast"), ease(t, a + 2.6, a + 2.85), 0, 24 * (1 - tp), 0.94 + 0.06 * tp);
+    }
+
+    // community: follow a learner, chat
+    if (during(t, "community")) {
+      const a = SCENES.community[0];
+      win($("profwin"), t, a - 0.15);
+      win($("chatwin"), t, a + 0.1);
+      const f = $("follow");
+      cursorTo($("cur_community"), $("profwin"), t, [260, 470], f, a + 1.2, a + 1.75, a + 1.9, a + 2.5);
+      const on = t > a + 1.9;
+      f.textContent = on ? "Following ✓" : "Follow";
+      f.style.background = on ? "transparent" : "var(--primary)";
+      f.style.color = on ? "var(--primary)" : "#04261b";
+      f.style.border = on ? "1px solid rgba(16,224,160,.6)" : "1px solid transparent";
+      $("fcount").textContent = on ? "213" : "212";
+      MSGS.forEach((_, i) => {
+        const s0 = a + 2.4 + i * 0.8, p = ease(t, s0, s0 + 0.45, outBack);
+        set($("mg" + i), ease(t, s0, s0 + 0.2), 0, 16 * (1 - p), 0.92 + 0.08 * p);
+      });
+    }
+
+    // 6 · outro
+    if (during(t, "s6")) {
+      const a = SCENES.s6[0];
+      const e = ease(t, a + 0.2, a + 0.7);
+      set($("s6eyebrow"), e, 0, 10 * (1 - e));
+      const l1 = ease(t, a + 0.35, a + 0.95);
+      set($("s6l1"), l1, 0, 30 * (1 - l1));
+      $("s6l1").style.filter = `blur(${(1 - l1) * 8}px)`;
+      const l2 = ease(t, a + 0.75, a + 1.35);
+      set($("s6l2"), l2, 0, 30 * (1 - l2));
+      $("s6l2").style.filter = `blur(${(1 - l2) * 8}px)`;
+      const c = ease(t, a + 1.4, a + 1.95, outBack);
+      set($("s6cta"), ease(t, a + 1.4, a + 1.7), 0, 18 * (1 - c), 0.9 + 0.1 * c);
+      set($("s6brand"), ease(t, a + 1.9, a + 2.3));
+      lucy($("s6lucy"), t, a + 1.0);
+    }
+
+    // Loop seam: fade from and to the background colour.
+    $("fade").style.opacity = Math.max(1 - lin(t, 0, 0.3), lin(t, DURATION - 0.45, DURATION)).toFixed(3);
+  }
+
+  window.__DURATION = DURATION;
+  window.__render = render;
+
+  // Live preview when opened directly (render.mjs sets ?capture=1 to drive it).
+  if (!new URLSearchParams(location.search).has("capture")) {
+    const t0 = performance.now();
+    const tick = () => { render(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(tick); };
+    document.fonts.ready.then(() => requestAnimationFrame(tick));
+  } else {
+    render(0);
+  }
+</script>
+</body>
+</html>

@@ -23,7 +23,8 @@ import { usePointerRatio, useReducedMotion } from "../../components/motion/use-m
 import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
 // Landing-specific motion content (not reused elsewhere, so it stays local).
 import { Typewriter } from "./landing/typewriter"
-import { HeroTour } from "./landing/hero-tour"
+// import { HeroTour } from "./landing/hero-tour" // Product tour temporarily hidden — see the commented block below.
+import { HeroIntroVideo } from "./landing/hero-intro-video"
 import { ProductShowcase } from "./landing/product-showcase"
 import { ToolMarquee } from "./landing/tool-marquee"
 import {
@@ -324,12 +325,29 @@ export default function LandingPage() {
           {/* The tour, not a single screenshot: Lucy walks the whole loop — onboarding,
               roadmap, mentor notes, a lesson, a quiz, a code review, and asking a
               human. It is the page's main job, so it gets the width. */}
+          {/* Narrated intro video directly under the CTAs: 60 seconds showing the full loop
+              from career track and JD upload through lessons, progress, and community.
+              Rendered from scripts/intro-video/; see hero-intro-video.tsx. */}
           <div className="relative max-w-[1060px] mx-auto px-4 sm:px-6 mt-10 sm:mt-12">
+            <Reveal>
+              <HeroIntroVideo />
+            </Reveal>
+          </div>
+        </section>
+
+        {/* Lucy's interactive tour, moved down from the hero slot when the intro video
+            took it. Visitors who want more than the video can click through every
+            surface here. */}
+        {/* TEMPORARILY HIDDEN — the Product tour is commented out, not removed.
+            To restore: uncomment this block and the `HeroTour` import at the top.
+        <section aria-label="Product tour" className="relative pb-14 sm:pb-16">
+          <div className="relative max-w-[1060px] mx-auto px-4 sm:px-6">
             <Reveal>
               <HeroTour />
             </Reveal>
           </div>
         </section>
+        */}
 
         <ToolMarquee />
 
