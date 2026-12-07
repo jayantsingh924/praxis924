@@ -2,9 +2,8 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import logging
-import re
 from uuid import UUID
-from sqlalchemy import func, false as sa_false
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Session
 from app.domains.mentor.models.chat import ChatMessage
 from app.domains.curriculum.models.content import Technology, Domain, Framework, ContentItem, ContentStatus, Exercise
@@ -14,13 +13,17 @@ from app.domains.mentor.repositories.chat_repository import chat_repository
 from app.domains.mentor.repositories.chat_audit_log_repository import chat_audit_log_repository
 from app.integrations.ai.llm_service import llm_service
 from app.prompts.chat_templates import (
-    get_role_system_prompt, get_style_prompt_fragment,
-    build_grounding_instruction, build_error_correction_instruction, LUCY_SAFETY_INSTRUCTION,
+    build_grounding_instruction, LUCY_SAFETY_INSTRUCTION,
     LUCY_SCOPE_INSTRUCTION, OFF_TOPIC_MARKER, build_mentor_observation_instruction,
 )
 from app.domains.curriculum.services.exercise_revisions import resolve_attempt_content
-from app.domains.mentor.services.lucy_graph import append_tool_instruction, run_turn, stream_turn
-from app.domains.mentor.services.lucy_tools import build_tools
+from app.engine import get_engine
+
+
+def _tutor():
+    """How Lucy teaches comes from the installed engine (see app/engine). This module
+    keeps the plumbing every engine shares: persistence, history, grounding, safety, audit."""
+    return get_engine().tutor
 
 logger = logging.getLogger("Praxis924.Lucy")
 
@@ -29,112 +32,6 @@ logger = logging.getLogger("Praxis924.Lucy")
 # (Previously described as "matches the tutor's cap" — that tutor was dead code and
 # has been removed; Lucy owns lesson-anchored tutoring.)
 _LUCY_MAX_CONTEXT_CHARS = 3000
-
-_EXPERIENCED_LEVELS = {"3-5_years", "senior"}
-VALID_STYLES = {"tech_grad", "default", "topper_socratic", "motivator"}
-
-_STRESS_MARKERS = (
-    "i don't understand", "i dont understand", "this is confusing", "i'm stuck", "im stuck",
-    "i give up", "frustrated", "frustrating", "i hate this", "this is so hard", "makes no sense",
-    "still wrong", "still not working", "not working", "why doesn't this work", "why isn't this working",
-    "ugh", "so annoying", "i'm lost", "im lost",
-)
-
-
-def _is_stressed(message_text: str) -> bool:
-    text = (message_text or "").lower()
-    if any(marker in text for marker in _STRESS_MARKERS):
-        return True
-    # Multiple "!"/"?" in a short message reads as frustration ("this is wrong again??!").
-    if len(text) < 200 and len(re.findall(r"[!?]{2,}", text)) > 0:
-        return True
-    return False
-
-
-# Learning-phase thresholds. A learner who has finished this many lessons AND is
-# answering this accurately has demonstrated proficiency, whatever they declared
-# at onboarding. Named constants, not magic numbers: retuning is a one-line edit.
-_PHASE_PROFICIENT_LESSONS = 10
-_PHASE_PROFICIENT_ACCURACY = 0.8
-
-
-def infer_learning_phase(
-    *, learning_track: str | None, completed_lessons: int, total_attempts: int, correct_attempts: int,
-) -> str | None:
-    """Pure function. Map where the learner ACTUALLY is onto a style, or None when
-    there's no usable signal (caller then falls through to experience_level).
-
-    Only two signals are strong enough to outrank a declared experience_level:
-      * brand new to their track -> examples first, however senior they say they are;
-      * demonstrably proficient  -> rule first, concise, however junior they said.
-    Everything in between returns None on purpose: a weak signal overriding the
-    learner's own declared level is worse than not firing at all.
-    """
-    if not learning_track:
-        return None  # never picked a track — nothing to infer from
-    if completed_lessons == 0:
-        return "default"
-    if completed_lessons >= _PHASE_PROFICIENT_LESSONS and total_attempts > 0:
-        if (correct_attempts / total_attempts) >= _PHASE_PROFICIENT_ACCURACY:
-            return "tech_grad"
-    return None
-
-
-def select_style(
-    experience_level: str, topper_opt_in: bool, message_text: str, style_hint: str = None,
-    learning_phase_style: str = None,
-) -> str:
-    """Pure function — no LLM call. The ONE precedence order (specs/lucy-personality):
-    stress override > explicit per-session style_hint > topper opt-in >
-    learning phase > experience-derived tier > default.
-
-    `learning_phase_style` comes from `infer_learning_phase`; the DB read that
-    feeds it happens in the caller so this stays pure and trivially testable.
-    """
-    if _is_stressed(message_text):
-        return "motivator"
-    if style_hint in VALID_STYLES:
-        return style_hint
-    if topper_opt_in:
-        return "topper_socratic"
-    if learning_phase_style in VALID_STYLES:
-        return learning_phase_style
-    if experience_level in _EXPERIENCED_LEVELS:
-        return "tech_grad"
-    return "default"
-
-
-def resolve_learning_phase_style(db: Session, user) -> str | None:
-    """Read the learner's progress signals and map them to a style (or None).
-    Two cheap COUNT aggregates — never loads attempt rows, whose answer text
-    grows with a learner's lifetime activity. Never raises: a progress-read
-    failure must degrade tone selection, not break the turn."""
-    if not getattr(user, "learning_track", None):
-        return None
-    try:
-        completed = (
-            db.query(func.count(LessonProgress.id))
-            .filter(LessonProgress.user_id == user.id, LessonProgress.completed.is_(True))
-            .scalar() or 0
-        )
-        total_attempts, correct = (
-            db.query(
-                func.count(ExerciseAttempt.id),
-                func.count(ExerciseAttempt.id).filter(ExerciseAttempt.is_correct.is_(True)),
-            )
-            .filter(ExerciseAttempt.user_id == user.id)
-            .one()
-        )
-    except Exception:  # pragma: no cover - defensive; tone is not worth a 500
-        logger.warning("learning-phase progress read failed; falling back to experience_level")
-        return None
-    return infer_learning_phase(
-        learning_track=user.learning_track,
-        completed_lessons=completed or 0,
-        total_attempts=total_attempts or 0,
-        correct_attempts=correct or 0,
-    )
-
 
 def _history_as_dicts(messages) -> list:
     return [{"sender": m.sender, "content": m.content} for m in messages]
@@ -403,7 +300,7 @@ def _resolve_grounding(db: Session, *, session, user, grounding_override: dict, 
             text, label, is_correct = result
             # No curriculum reference here: the turn is anchored to an attempt,
             # not to a lesson the learner should be sent off to read.
-            return build_error_correction_instruction(text, is_correct), label, exercise_attempt_id, []
+            return _tutor().error_correction_instruction(text, is_correct), label, exercise_attempt_id, []
 
     scope = _scope_of(session, grounding_override)
     if not any(scope.values()):
@@ -495,10 +392,8 @@ def _language_instruction(user) -> str:
 
 
 def _build_system_prompt(session, style: str, grounding_instruction: str, mentor_instruction: str = None, language_instruction: str = "") -> str:
-    parts = [
-        get_role_system_prompt(session.role), get_style_prompt_fragment(style),
-        LUCY_SAFETY_INSTRUCTION, LUCY_SCOPE_INSTRUCTION,
-    ]
+    # Safety and scope come from here, never from the engine, so every engine has them.
+    parts = [_tutor().persona_prompt(session=session, style=style), LUCY_SAFETY_INSTRUCTION, LUCY_SCOPE_INSTRUCTION]
     if grounding_instruction:
         parts.append(grounding_instruction)
     if mentor_instruction:
@@ -609,10 +504,7 @@ def send_message(
         db, session, chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
     )
 
-    style = select_style(
-        user.experience_level, user.topper_socratic_opt_in, content, session.style_hint,
-        learning_phase_style=resolve_learning_phase_style(db, user),
-    )
+    style = _tutor().choose_style(db, user=user, session=session, content=content)
     grounding_instruction, grounding_label, resolved_attempt_id, references = _resolve_grounding(
         db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
     )
@@ -624,11 +516,12 @@ def send_message(
         # Through the graph: one LLM call for the common no-tool answer, plus a
         # cycle if Lucy asks for a tool. The turn's contract is unchanged —
         # safety, audit and persistence below are exactly as before.
-        tools = build_tools(db, user)
-        messages = append_tool_instruction(
+        tutor = _tutor()
+        tools = tutor.build_tools(db, user)
+        messages = tutor.add_tool_instruction(
             llm_service.build_chat_messages(system_prompt, history, content), tools,
         )
-        ai_content, tools_used = run_turn(tools, messages)
+        ai_content, tools_used = tutor.run_turn(tools, messages)
     except Exception:
         db.rollback()
         raise
@@ -661,16 +554,13 @@ def build_stream_messages(
     `messages` already carry the tool affordance; `tools` goes straight to
     `stream_reply_tokens`. Tools are built per turn because each is bound to THIS
     learner and THIS session — they are not shareable and must not be cached
-    across requests (see lucy_tools)."""
+    across requests."""
     user_msg = chat_repository.add_message(db, session_id=session.id, sender="user", content=content)
 
     history = resolve_history(
         db, session, chat_repository.list_messages(db, session.id, exclude_message_id=user_msg.id)
     )
-    style = select_style(
-        user.experience_level, user.topper_socratic_opt_in, content, session.style_hint,
-        learning_phase_style=resolve_learning_phase_style(db, user),
-    )
+    style = _tutor().choose_style(db, user=user, session=session, content=content)
     grounding_instruction, grounding_label, resolved_attempt_id, references = _resolve_grounding(
         db, session=session, user=user, grounding_override=grounding_override, exercise_attempt_id=exercise_attempt_id,
     )
@@ -678,8 +568,9 @@ def build_stream_messages(
     mentor_instruction = build_mentor_observation_instruction(mentor_context) if mentor_context else None
     system_prompt = _build_system_prompt(session, style, grounding_instruction, mentor_instruction, _language_instruction(user))
 
-    tools = build_tools(db, user)
-    messages = append_tool_instruction(
+    tutor = _tutor()
+    tools = tutor.build_tools(db, user)
+    messages = tutor.add_tool_instruction(
         llm_service.build_chat_messages(system_prompt, history, content), tools,
     )
     return user_msg, messages, style, grounding_label, resolved_attempt_id, references, tools
@@ -696,7 +587,7 @@ def stream_reply_tokens(messages: list, tools: list = None):
     if not tools:
         yield from llm_service.stream_chat(messages)
         return
-    yield from stream_turn(tools, messages)
+    yield from _tutor().stream_turn(tools, messages)
 
 
 def persist_stream_reply(

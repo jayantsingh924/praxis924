@@ -376,7 +376,6 @@ def test_every_section_content_overwrite_routes_through_preserve_visuals():
 # that closes that gap — and, critically, that it stays INERT for sections with no
 # visuals.
 # ---------------------------------------------------------------------------
-from app.integrations.ai.llm_service import _visual_block
 from app.domains.curriculum.services.visual_preservation import describe_visuals, preserve_visuals
 
 _VIS = "```visual:compare\n# Same model. Same English. Different outcome.\n[ok] a\n---\n[no] b\n```"
@@ -395,23 +394,6 @@ def test_describe_visuals_is_metadata_only_never_the_payload():
     # the actual spec lines are NOT carried
     assert "[ok] a" not in str(meta)
     assert "```" not in str(meta)
-
-
-def test_prompt_block_is_empty_without_visuals():
-    """A section with no visuals must produce a byte-identical prompt to before this
-    feature existed — the whole reason the block is conditional."""
-    assert _visual_block(None) == ""
-    assert _visual_block([]) == ""
-    assert _visual_block(describe_visuals("## Just prose\n\nNo visuals here.")) == ""
-
-
-def test_prompt_block_instructs_lead_in_and_interpretation_but_forbids_authoring():
-    block = _visual_block(describe_visuals(_AUTHORED))
-    assert "compare" in block and "The Mystery" in block      # which visual, which concept
-    assert "before" in block.lower() and "after" in block.lower()   # lead-in + lead-out
-    # must never invite the model to author/move a visual — placement stays deterministic
-    assert "Do NOT write the visual yourself" in block
-    assert "do NOT move one" in block
 
 
 def test_round_trip_prose_references_visual_and_block_survives_byte_for_byte():

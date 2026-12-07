@@ -42,6 +42,11 @@ import app.domains.learning.workflows.streak_reminder_workflow  # noqa: F401 - r
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Load the tutoring engine now, so a wrong ENGINE_PROVIDER stops startup instead of
+    # failing the first learner request. The bundled engine is used when it is empty.
+    from app.engine import get_engine as _get_tutoring_engine
+
+    logger.info("Tutoring engine: %s", _get_tutoring_engine().name)
     if settings.SEQ_URL:
         logger.info(
             "Structured logging -> Seq at %s (level=%s)", settings.SEQ_URL, settings.SEQ_LOG_LEVEL

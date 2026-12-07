@@ -15,17 +15,7 @@ Traced every place Lucy assembles learner context / recommendations:
      (`mission_composer._in_universe`, Pass 6) entirely. An off-goal observation ("you keep
      missing Code Review") can enter Lucy's system prompt verbatim for a goal-first learner
      whose goal needs no such skill.
-  3. `lucy_tools.find_practice_exercise` (no `lesson_id` argument — the model's own fallback
-     path) — picks the learner's single most-recently-touched `LessonProgress` row, globally,
-     no scoping of any kind.
-  4. `lucy_tools.current_progress` — same unscoped "most recent lesson" fallback, PLUS reports
-     raw `learning_track` (empty/misleading for a goal-first learner) and a platform-wide
-     `lessons_completed` count (the exact "0/154 instead of 2/8 requirements" class Pass 11
-     fixed on the Dashboard, present here independently).
-  5. `lucy_tools.search_curriculum` — NOT changed. It searches the published catalogue on an
-     EXPLICIT topic the learner asked about ("what do you have on React?"); that is a lookup
-     tool, not a "what should I do next" recommendation, and goal-scoping a genuine curriculum
-     search would make Lucy unable to answer a direct question about the wider library.
+  Lucy's tools are scoped the same way; their tests live with the tutoring engine.
 
 No new goal-path calculation is introduced anywhere in this file's fixes — every scoping
 decision below reuses `current_journey.resolve()`, exactly like Dashboard/Journey/Mission
@@ -205,40 +195,3 @@ def test_mentor_observation_grounding_excludes_unattributed_observations_for_a_g
     context = build_mentor_observation_context(db_session, user)
 
     assert "General unattributed observation" not in context
-
-
-# --- 3+4. lucy_tools: no stale off-goal lesson, no platform-wide progress count -----------
-
-def test_current_progress_tool_does_not_report_an_off_goal_lesson_as_current(db_session):
-    from app.domains.mentor.services.lucy_tools import build_tools
-
-    w = _world(db_session)
-    user = _learner(db_session, track=None)
-    _touch(db_session, user, w["other_lessons"][0], NOW)
-    goal_path_service.create_from_jd(db_session, user_id=user.id, jd_text=JD_BACKEND, title="Backend")
-
-    tools = {t.name: t for t in build_tools(db_session, user)}
-    result = tools["current_progress"].func()
-
-    current = result.get("current_lesson") or {}
-    assert current.get("title") != "Effective Code Review Practices", \
-        f"an off-goal lesson must not be reported as the learner's current lesson: {result!r}"
-
-
-def test_find_practice_exercise_tool_does_not_fall_back_to_an_off_goal_lesson(db_session):
-    from app.domains.mentor.services.lucy_tools import build_tools
-
-    w = _world(db_session)
-    user = _learner(db_session, track=None)
-    ex = Exercise(lesson_id=w["other_lessons"][0].id, exercise_type=ExerciseType.mcq, question="Q?")
-    db_session.add(ex)
-    db_session.commit()
-    _touch(db_session, user, w["other_lessons"][0], NOW)
-    goal_path_service.create_from_jd(db_session, user_id=user.id, jd_text=JD_BACKEND, title="Backend")
-
-    tools = {t.name: t for t in build_tools(db_session, user)}
-    # No lesson_id argument — the model's own "just give me something to practice" path.
-    result = tools["find_practice_exercise"].func(lesson_id="")
-
-    assert result.get("id") != str(ex.id), \
-        "practice must not be pulled from a lesson outside the active goal"

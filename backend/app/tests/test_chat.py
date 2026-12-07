@@ -138,7 +138,9 @@ def test_send_message_rolls_back_on_llm_failure(client, db_session, monkeypatch)
     # The turn goes through the graph now (phase 3), not llm_service.chat_response.
     # The behaviour under test is unchanged: a failed LLM call must roll the whole
     # turn back, leaving no orphaned user message for a retry to duplicate.
-    monkeypatch.setattr(lucy_service, "run_turn", _boom)
+    from app.engine import get_engine
+
+    monkeypatch.setattr(get_engine().tutor, "run_turn", _boom)
 
     resp = client.post(
         f"/api/v1/chat/sessions/{session_id}/message",

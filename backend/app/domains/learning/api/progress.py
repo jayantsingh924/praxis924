@@ -67,11 +67,11 @@ def _with_action(db: Session, user_id, lesson_id: UUID, s) -> LessonStateOut:
     act is chosen.
     """
     from app.domains.learning.services import journey_authority as ja
-    from app.domains.learning.services import learner_state
+    from app.engine import get_engine
 
     a = ja.for_lesson(s)
     if a.act == ja.NEXT_LESSON:
-        a = ja.for_lesson(s, learner_state.resume(db, user_id))
+        a = ja.for_lesson(s, get_engine().learner.resume(db, user_id))
     return LessonStateOut(
         lesson_id=lesson_id, state=s.state, confidence=s.confidence,
         challenge_proven=s.challenge_proven, facts=s.facts,

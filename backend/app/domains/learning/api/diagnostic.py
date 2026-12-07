@@ -25,7 +25,7 @@ from app.core.exceptions import ResourceNotFoundError, ValidationError
 from app.domains.curriculum.models.content import Exercise
 from app.domains.identity.models.user import User
 from app.domains.learning.services import diagnostic_service as dx
-from app.domains.learning.services.goal_path_service import goal_path_service
+from app.engine import get_engine
 
 router = APIRouter()
 
@@ -55,12 +55,12 @@ def _item_out(exercise: Exercise) -> dict:
 
 def _plan(db: Session, user: User) -> dict:
     """Which of the goal's required skills still need assessing, and the next item to ask."""
-    goal = goal_path_service.active_for_user(db, user.id)
+    goal = get_engine().path_planner.active_for_user(db, user.id)
     if goal is None:
         return {"has_goal": False, "skills": [], "next_item": None, "complete": True}
 
     now = _now()
-    path = goal_path_service.build_path(db, goal=goal, now=now)
+    path = get_engine().path_planner.build_path(db, goal=goal, now=now)
     skills = []
     next_item = None
     for gap in path["gaps"]:

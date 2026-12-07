@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.domains.identity.models.user import User
-from app.domains.learning.services import learner_state
+from app.engine import get_engine
 
 router = APIRouter()
 
@@ -19,13 +19,13 @@ router = APIRouter()
 def get_state(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """The one composite Learning State (track, resume, scoped progress, xp, streak,
     unlocks, recommendations)."""
-    return learner_state.state(db, user)
+    return get_engine().learner.state(db, user)
 
 
 @router.get("/resume")
 def get_resume(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """The canonical Resume object — the ONLY continue/resume source for every surface."""
-    return learner_state.resume(db, user.id)
+    return get_engine().learner.resume(db, user.id)
 
 
 # ── Journey Schedule (ADR 0030 slice S2) ──────────────────────────────────────

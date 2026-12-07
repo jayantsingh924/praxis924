@@ -72,12 +72,12 @@ jobs:
             git reset --hard origin/main
 
             echo "==> Updating the private curriculum pool"
-            if [ ! -d private/.git ]; then
-              echo "ERROR: private/ is not cloned; provision praxis924-core with a read-only deploy key" >&2
+            if [ ! -d praxis924-core/.git ]; then
+              echo "ERROR: praxis924-core/ is not cloned; provision praxis924-core with a read-only deploy key" >&2
               exit 1
             fi
-            git -C private remote set-url origin git@github.com:jayantsingh924/praxis924-core.git
-            git -C private pull --ff-only
+            git -C praxis924-core remote set-url origin git@github.com:jayantsingh924/praxis924-core.git
+            git -C praxis924-core pull --ff-only
 
             echo "==> Checking volume identity before touching containers"
             chmod +x scripts/check_volume_identity.sh

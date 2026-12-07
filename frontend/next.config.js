@@ -8,8 +8,6 @@ const nextConfig = {
   // Emit a self-contained server bundle (.next/standalone) so the production
   // image ships only the files it needs — no full node_modules copy.
   output: 'standalone',
-  // Don't fail production builds on lint; CI runs lint as its own gate.
-  eslint: { ignoreDuringBuilds: true },
   // Type errors DO fail the build — a silenced typecheck let real bugs (a
   // lucide icon given an invalid `title` prop, an unsafe enum index) ship
   // unnoticed. `npm run build` is now a real correctness gate again.

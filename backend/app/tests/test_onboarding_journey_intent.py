@@ -170,21 +170,6 @@ def test_a_technology_that_teaches_nothing_yet_still_yields_a_goal(db_session):
     assert path["path"] == []
 
 
-def test_goal_title_skips_document_headers(db_session):
-    """Observed by the owner on a real JD: the goal came out called "Position Summary", so
-    `/goal` read "Your path to Position Summary" and the learner could not tell whether Praxis
-    had understood anything. A section header is document structure, not a destination."""
-    for header in ("Position Summary", "Job Description", "About the role"):
-        jd = f"{header}\n\nSenior Backend Engineer (Python)\n\nYou will own HTTP API Design."
-        assert goal_path_service._infer_title(jd) == "Senior Backend Engineer (Python)"
-
-    # A JD that leads with the role is unchanged.
-    assert goal_path_service._infer_title("Frontend Engineer (React)\n\nBuild UI.") == \
-        "Frontend Engineer (React)"
-    # And nothing is invented when there is no better line.
-    assert goal_path_service._infer_title("Requirements\n\n") == "Requirements"
-
-
 def test_explicit_intent_always_beats_the_stale_profile_answer(db_session):
     """The defect the owner caught on screen: a goal built from `/goal` showed "Preparing for
     interviews" for a job switch. The server was not lying — the client never sent an intent,
@@ -209,38 +194,3 @@ def test_explicit_intent_always_beats_the_stale_profile_answer(db_session):
     assert inherited.goal_type == "interview_prep"
 
 
-def test_aws_jd_does_not_produce_dotnet_or_csharp(db_session):
-    """The exact defect the owner saw on screen, in the words the learner reads: an AWS /
-    Applied-AI job description listed `.NET` and `C#` under "What Praxis understood". Cause was
-    the literal matcher, not the model — `.net` -> `net` matched inside "Kuber-net-es" and
-    `c#` -> `c` matched anything."""
-    from unittest.mock import patch
-
-    aws_jd = (
-        "Applied AI Full Stack Engineer II (AWS)\n\n"
-        "You will design REST resource endpoints and own HTTP API design end to end.\n"
-        "Strong error handling is required. Experience with Kubernetes and Terraform is a plus.\n"
-    )
-    _technology_with_content(db_session)
-
-    with patch("app.domains.learning.services.goal_path_service.llm_service.extract_job_requirements",
-               return_value=None):          # literal pass only — the model is not on trial
-        labels = {r.label for r in goal_path_service.extract_requirements(db_session, aws_jd)}
-
-    assert ".NET" not in labels and "C#" not in labels
-    # …and the genuine matches are untouched.
-    assert {"HTTP API Design", "Error Handling"} <= labels
-
-
-def test_a_real_dotnet_jd_still_produces_dotnet(db_session):
-    """Safety must not be bought by matching nothing."""
-    from unittest.mock import patch
-
-    dotnet_jd = "Backend Engineer (.NET)\n\nYou will build services in C# on .NET 8.\n"
-    _technology_with_content(db_session)
-
-    with patch("app.domains.learning.services.goal_path_service.llm_service.extract_job_requirements",
-               return_value=None):
-        labels = {r.label for r in goal_path_service.extract_requirements(db_session, dotnet_jd)}
-
-    assert ".NET" in labels

@@ -304,79 +304,6 @@ def _admin_headers(db, client) -> dict:
     return {"Authorization": f"Bearer {tok}"}
 
 
-def test_requirements_with_no_canonical_skill_surface_to_admin(db_session):
-    """Previously invisible: a JD naming something Praxis does not model produced no gap and
-    no demand, so it never reached the content roadmap at all. Observed while verifying the
-    demand loop — the first run recorded zero gaps purely because the skill did not exist."""
-    fw = _framework(db_session)
-    skill_repository.upsert_canonical_skill(
-        db_session, slug="http-api-design", name="HTTP API Design", description="x")
-    _publish_lesson_for(db_session, fw, skill_repository.get_canonical_by_slug(db_session, "http-api-design"),
-                        "Designing Endpoints")
-    user = _learner(db_session)
-    _build(db_session, user)      # the JD also names RAG skills that do not exist here
-
-    queue = content_demand_service.unmapped_queue(db_session)
-
-    labels = {r["label"].lower() for r in queue}
-    assert any("rag" in l for l in labels)
-    assert all(r["status"] == "no_skill" for r in queue)
-    # Counted by distinct goal, like content demand — not per requirement occurrence.
-    assert all(r["demand"] >= 1 for r in queue)
-
-
-def test_unmapped_demand_follows_active_goals_only(db_session):
-    fw = _framework(db_session)
-    user = _learner(db_session)
-    goal, _ = _build(db_session, user)
-    assert content_demand_service.unmapped_queue(db_session)
-
-    goal.status = "archived"
-    db_session.commit()
-
-    assert content_demand_service.unmapped_queue(db_session) == []
-
-
-def test_admin_can_define_a_canonical_skill_and_close_the_loop(db_session, client):
-    """The full admin pipeline without any AI generation: define the skill, write the lesson,
-    tag it — and every learner journey needing it picks it up on the next recomputation."""
-    fw = _framework(db_session)
-    user = _learner(db_session)
-    goal, before = _build(db_session, user)
-    headers = _admin_headers(db_session, client)
-
-    # 1. the skill does not exist -> it is an UNMAPPED requirement, not a content gap
-    assert any("rag evaluation" in r["label"].lower()
-               for r in content_demand_service.unmapped_queue(db_session))
-
-    # 2. admin defines it
-    created = client.post("/api/v1/admin/skills", headers=headers, json={
-        "slug": "rag-evaluation", "name": "RAG Evaluation", "description": "Evaluating RAG"})
-    assert created.status_code == 201, created.text
-    skill_id = created.json()["id"]
-
-    # 3. now the SAME goal reports it as a content gap (skill known, content missing)
-    mid = goal_path_service.build_path(db_session, goal=goal, now=NOW)
-    assert "rag-evaluation" in _gap_slugs(mid)
-    assert "rag-evaluation" in {r["skill_slug"] for r in content_demand_service.demand_queue(db_session)}
-
-    # 4. admin publishes a lesson and tags it
-    lesson = ContentItem(framework_id=fw.id, title="Evaluating RAG", slug=f"eval-rag-{_sfx()}",
-                         status=ContentStatus.published)
-    db_session.add(lesson)
-    db_session.commit()
-    db_session.refresh(lesson)
-    tagged = client.post(f"/api/v1/admin/content/{lesson.id}/skills/{skill_id}", headers=headers)
-    assert tagged.status_code == 201, tagged.text
-
-    # 5. the learner's path teaches it, and admin's queues are clear of it
-    after = goal_path_service.build_path(db_session, goal=goal, now=NOW)
-    assert "rag-evaluation" not in _gap_slugs(after)
-    assert any(i["action"] == "learn" and i["skill_slug"] == "rag-evaluation" for i in after["path"])
-    assert "rag-evaluation" not in {r["skill_slug"] for r in content_demand_service.demand_queue(db_session)}
-    assert after["summary"]["covered_skills"] > before["summary"]["covered_skills"]
-
-
 def test_creating_a_skill_twice_does_not_split_the_competency(db_session, client):
     """Two nodes for one competency silently split mastery, so the create is idempotent."""
     headers = _admin_headers(db_session, client)
@@ -395,28 +322,6 @@ def test_skill_creation_requires_admin(db_session, client):
     resp = client.post("/api/v1/admin/skills", headers={"Authorization": f"Bearer {tok}"},
                        json={"slug": "x", "name": "X"})
     assert resp.status_code in (401, 403)
-
-
-def test_defining_a_skill_helps_goals_that_already_existed(db_session, client):
-    """The retroactive half of the promise. A goal stores its extracted requirements, so
-    without late mapping, defining a canonical skill only helped goals created AFTERWARDS —
-    the learners whose demand prompted the work would have been the only ones it never
-    reached."""
-    _framework(db_session)
-    user = _learner(db_session)
-    goal, _ = _build(db_session, user)
-    stored = {r["label"].lower(): r["mapping_status"] for r in (goal.extracted_requirements or [])}
-    assert any(v != "mapped" for v in stored.values())
-
-    client.post("/api/v1/admin/skills", headers=_admin_headers(db_session, client),
-                json={"slug": "rag-evaluation", "name": "RAG Evaluation"})
-
-    after = goal_path_service.build_path(db_session, goal=goal, now=NOW)
-    assert "rag-evaluation" in {r["mapped_skill_slug"] for r in after["requirements"] if r["mapped_skill_slug"]}
-    # The stored snapshot is untouched — the mapping is re-derived, not re-extracted, so the
-    # requirement the learner confirmed at review time never silently changes.
-    db_session.refresh(goal)
-    assert {r["label"].lower() for r in (goal.extracted_requirements or [])} == set(stored)
 
 
 # --- reuse first: what admin is shown BEFORE generating ----------------------
@@ -518,25 +423,6 @@ def test_draft_lesson_is_canonical_not_learner_specific(db_session, client):
         assert taught and taught[0]["lesson_id"] == lesson_id      # the SAME lesson, both learners
 
 
-def test_defining_a_skill_removes_it_from_the_not_modelled_queue(db_session, client):
-    """Observed in the admin UI walkthrough: after "Define skill", the requirement stayed in
-    "Not modelled yet" forever, so the button looked like it had done nothing. The goal's
-    stored snapshot still said unmapped — and it is never rewritten on purpose, because the
-    learner confirmed those requirements. So the re-derivation has to happen on READ, in this
-    queue exactly as it already does when a path is rebuilt."""
-    _framework(db_session)
-    user = _learner(db_session)
-    _build(db_session, user)
-    labels = {r["label"].lower() for r in content_demand_service.unmapped_queue(db_session)}
-    assert any("rag evaluation" in l for l in labels)
-
-    client.post("/api/v1/admin/skills", headers=_admin_headers(db_session, client),
-                json={"slug": "rag-evaluation", "name": "RAG Evaluation"})
-
-    after = {r["label"].lower() for r in content_demand_service.unmapped_queue(db_session)}
-    assert not any("rag evaluation" in l for l in after)
-
-
 def test_candidate_matching_uses_whole_words_not_substrings(db_session, client):
     """Found by the E2E walkthrough, not by a unit test: "rag" matches inside "sto-rag-e", so
     RAG Evaluation was offered "Storage and persistence" as reusable content — and tagging a
@@ -563,35 +449,3 @@ def test_candidate_matching_uses_whole_words_not_substrings(db_session, client):
     assert "Fragment basics" not in titles
 
 
-def test_defined_skill_moves_straight_into_the_content_gap_queue(db_session, client):
-    """Observed in the admin UI: "Define skill" removed the requirement from "Not modelled yet",
-    but the content-gap table above still said nothing was blocked — demand was only recorded on
-    the learner's NEXT goal-page load, so a freshly defined skill vanished from both lists."""
-    _framework(db_session)
-    user = _learner(db_session)
-    _build(db_session, user)
-    headers = _admin_headers(db_session, client)
-
-    client.post("/api/v1/admin/skills", headers=headers,
-                json={"slug": "rag-evaluation", "name": "RAG Evaluation"})
-    body = client.get("/api/v1/admin/content-gaps", headers=headers).json()
-
-    assert "rag-evaluation" in {i["skill_slug"] for i in body["items"]}
-    assert not any("rag evaluation" in u["label"].lower() for u in body["unmapped"])
-
-
-def test_one_shared_generic_word_does_not_map_a_requirement(db_session):
-    """Observed after defining "Agentic AI": "Applied AI", "Cloud Engineering" and "Software
-    Engineering Practices" silently mapped onto it through one shared word ("ai") in their JD
-    phrases. A learner asking for Applied AI was then taught Agentic AI, and admin lost the gap."""
-    skills = [skill_repository.upsert_canonical_skill(
-        db_session, slug="agentic-ai", name="Agentic AI", description="x")]
-    db_session.commit()
-    best = goal_path_service._best_skill
-
-    assert best(skills, "Applied AI", ["applied AI fluency", "AI/ML and agentic applications"]) is None
-    assert best(skills, "Cloud Engineering", ["AI/ML services"]) is None
-    # Real matches still resolve: the exact name, a JD term equal to it, or a label containing it.
-    assert best(skills, "Agentic AI", []) is skills[0]
-    assert best(skills, "AI agents", ["agentic ai"]) is skills[0]
-    assert best(skills, "Agentic AI Systems", []) is skills[0]

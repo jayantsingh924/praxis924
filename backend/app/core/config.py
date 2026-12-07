@@ -109,6 +109,10 @@ class Settings(BaseSettings):
     OBS_MIN_EVIDENCE: int = 5
     OBS_HIGH_EVIDENCE: int = 15
 
+    # Tutoring engine (app/engine). Empty = the bundled open engine, app.engine.basic.
+    # A module path ("praxis924_engine") or "entrypoint:<name>" loads an installed one.
+    ENGINE_PROVIDER: str = ""
+
     # Token budget for the verbatim slice of a Lucy transcript replayed each turn.
     # Budgeted in TOKENS, not messages: a message-count cap is blown by a single
     # long code paste. Turns beyond the budget collapse into a stored summary.

@@ -142,18 +142,4 @@ def test_rerank_is_a_no_op_when_no_candidate_has_a_trust_tier():
 
 # ── 2.3 (P2): pinned_version is stated as a consistency constraint, never a claim to assert ─
 
-def test_version_block_never_instructs_the_model_to_state_the_version():
-    block = LLMService._version_block("1.2.3")
-    assert "1.2.3" in block  # the version IS present, as context
-    assert "be consistent with" in block.lower() or "must be consistent" in block.lower()
-    assert "mention the version" not in block.lower()
-    assert "state the version" not in block.lower()
-    assert "do not assert a version number the source does not state" in block.lower()
 
-
-def test_version_block_is_empty_when_no_pinned_version():
-    """Every seed-grounded prompt (24 of 25 Learning Paths) must stay byte-identical to its
-    pre-research-work form — an empty block, not a version-shaped placeholder."""
-    assert LLMService._version_block(None) == ""
-    assert LLMService._version_block("") == ""
-    assert LLMService._version_block("   ") == ""

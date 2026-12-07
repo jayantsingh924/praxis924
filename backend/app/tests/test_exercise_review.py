@@ -150,10 +150,10 @@ class _FakeLLM:
 
 
 def _review(payload, exercises=None):
-    from app.integrations.ai.llm_service import LLMService
+    from app.engine import get_engine
     fake = _FakeLLM(payload)
-    return LLMService.review_exercises(
-        fake, title="T", topic="FastAPI", lesson_content="body",
+    return get_engine().authoring(fake).review_exercises(
+        title="T", topic="FastAPI", lesson_content="body",
         exercises=exercises or [_item(), _item(question="Second?")],
     )
 

@@ -1,6 +1,6 @@
 # Praxis924 - Goal-to-Path Engine P0.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
-"""Deterministic Goal-to-Path decision layer.
+"""Goal-to-Path: goals, and the roadmap built from them.
 
 P0 guardrail: the LLM may assist extraction later, but final path selection is deterministic
 over existing Praxis primitives: skill_nodes, learner_skill_state, content_item_skills,
@@ -9,8 +9,7 @@ published lessons, and the prerequisite DAG.
 from __future__ import annotations
 
 import logging
-import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -23,32 +22,18 @@ from app.domains.learning.models.goal import GoalTarget
 from app.domains.identity.models.user import User
 from app.domains.learning.models.skill import ContentItemSkill, SkillEdge, SkillNode
 from app.domains.learning.repositories.mastery_repository import mastery_repository
-from app.domains.curriculum.services.term_matching import any_term_matches, matching_terms
-from app.integrations.ai.llm_service import llm_service
 from app.domains.learning.services import assertion_service as asrt
 
 logger = logging.getLogger("Praxis924.Goal")
 
-HIGH_MARKERS = ("strong", "expert", "deep", "production", "hands-on", "required", "must")
 
-STATIC_REQUIREMENTS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("RAG Evaluation", ("rag evaluation", "retrieval evaluation", "evaluate rag", "rag eval")),
-    ("Retrieval Augmented Generation", ("rag", "retrieval augmented generation")),
-    ("LangGraph State & Workflows", ("langgraph", "stateful workflow", "stateful workflows")),
-    ("AWS Bedrock Fundamentals", ("aws bedrock", "bedrock")),
-    ("Bedrock Knowledge Bases", ("bedrock knowledge bases", "knowledge bases for amazon bedrock")),
-    ("Bedrock Agents", ("bedrock agents", "amazon bedrock agents")),
-    ("Agentic AI", ("agentic ai", "agents", "ai agents")),
-    ("Tool Calling", ("tool calling", "function calling")),
-    ("Embeddings", ("embeddings", "semantic similarity")),
-    ("Vector Databases", ("vector database", "vector db", "pgvector", "pinecone", "weaviate")),
-    ("Guardrails", ("guardrails", "safety guardrails")),
-    ("System Design", ("system design", "architecture")),
-    (".NET", (".net", "dotnet", "c#")),
-    ("Angular", ("angular",)),
-    ("PostgreSQL", ("postgresql", "postgres")),
-)
+def _roadmap():
+    """What a goal asks for (requirement extraction, skill mapping, the goal's title) comes
+    from the installed engine. This service keeps the plumbing: goals, the roadmap response,
+    gap status and prerequisite order."""
+    from app.engine import get_engine
 
+    return get_engine().roadmap
 
 @dataclass(frozen=True)
 class Requirement:
@@ -70,20 +55,6 @@ class Requirement:
             "mapped_skill_name": self.mapped_skill_name,
             "mapping_status": self.mapping_status,
         }
-
-
-def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text.lower().replace("-", " ")).strip()
-
-
-def _slug_words(value: str) -> set[str]:
-    return {p for p in re.split(r"[^a-z0-9+#.]+", value.lower()) if p}
-
-
-def _priority(text: str, term: str) -> str:
-    idx = text.find(term.lower())
-    window = text[max(0, idx - 80): idx + len(term) + 80] if idx >= 0 else text
-    return "high" if any(marker in window for marker in HIGH_MARKERS) else "medium"
 
 
 class GoalPathService:
@@ -427,120 +398,11 @@ class GoalPathService:
         }
 
     def extract_requirements(self, db: Session, jd_text: str) -> list[Requirement]:
-        """JD -> required skills. TWO passes, and the split is the whole design.
-
-        Pass 1 is the LLM (`_llm_requirements`): it reads the JD's *language* and names the
-        skills, because a matcher reads a JD literally. Measured: a React posting saying
-        "build UI components, manage application state, handle effects" matched **0 of 6**
-        seeded React skills, since a human never writes the string `ui-state-management`.
-
-        Pass 2 is deterministic and always runs (`_literal_requirements`): a JD that does
-        name things literally must not depend on a provider being up, and its results are
-        merged in, never replaced.
-
-        **The LLM never decides the path.** It produces candidate labels + the JD phrases
-        that evidence them; `_best_skill` — plain scoring over canonical `skill_nodes` — is
-        the only thing that turns a label into a skill_id, and everything downstream (gap,
-        selection, ordering) stays deterministic. A label the mapper cannot resolve surfaces
-        as an unmapped requirement rather than inventing a skill.
-
-        Fail-open: no provider, a refusal, or malformed JSON leaves the deterministic result
-        exactly as it was before this method existed.
-        """
-        skills = db.query(SkillNode).order_by(SkillNode.slug).all()
-        matched = self._literal_requirements(jd_text, skills)
-        for candidate in self._llm_requirements(jd_text, skills):
-            # GROUNDING CHECK — the same defect class as the substring bug, one layer up.
-            # The prompt asks for "aliases FROM THE JOB DESCRIPTION", but nothing enforced
-            # that promise: the model can name a requirement (".NET", "C#") that reads as
-            # plausible for the ROLE but is not actually IN the text, and the literal pass
-            # cannot catch it because it isn't a substring bug — the label is just invented.
-            # Reproduced: an AWS/Applied-AI JD containing neither ".NET" nor "C#" got both
-            # back from this pass after the literal-matcher fix, because this loop never
-            # checked the model's own aliases against the JD. A candidate whose aliases
-            # don't actually occur in the JD (boundary-matched, same rule as the literal
-            # pass) is dropped rather than trusted — never patched by rewording the prompt,
-            # since a prompt asking a model to self-police is exactly what produced this.
-            if not any_term_matches(candidate["aliases"], jd_text):
-                logger.info(
-                    "Goal extraction: dropping ungrounded LLM candidate %r (aliases %r not "
-                    "found in JD)", candidate["label"], candidate["aliases"],
-                )
-                continue
-            skill = self._best_skill(skills, candidate["label"], candidate["aliases"])
-            key = skill.slug if skill else _norm(candidate["label"])
-            if key in matched:
-                continue      # the literal pass already found it; keep its source terms
-            req = self._requirement(candidate["label"], candidate["aliases"], _norm(jd_text), skill)
-            if candidate["priority"] == "high":
-                req = replace(req, priority="high")
-            matched[key] = req
-        return sorted(matched.values(), key=lambda r: (0 if r.mapped_skill_id else 1, r.label.lower()))
-
-    def _llm_requirements(self, jd_text: str, skills: list[SkillNode]) -> list[dict]:
-        """Candidate labels from the model, or [] on any failure. Never raises: goal creation
-        must not depend on a provider that is down or out of quota."""
-        try:
-            rows = llm_service.extract_job_requirements(
-                jd_text=jd_text, known_skills=[s.name for s in skills],
-            )
-        except Exception:                                   # noqa: BLE001 - fail open
-            logger.warning("Goal extraction: LLM pass failed; using literal matching only")
-            return []
-        return rows or []
-
-    def _literal_requirements(self, jd_text: str, skills: list[SkillNode]) -> dict:
-        """The original deterministic pass: static vocabulary + canonical skill names/slugs
-        found verbatim in the JD."""
-        text = _norm(jd_text)
-        matched: dict[str, Requirement] = {}
-
-        # BOUNDARY matching against the RAW text (see term_matching): `_norm(term) in text`
-        # turned ".net" into "net" and matched "Kuber-net-es", and "c#" into "c", which
-        # matches everything — an AWS job description came back requiring .NET and C#.
-        for label, terms in STATIC_REQUIREMENTS:
-            hit_terms = matching_terms(terms, jd_text)
-            if not hit_terms:
-                continue
-            skill = self._best_skill(skills, label, hit_terms)
-            key = skill.slug if skill else _norm(label)
-            matched[key] = self._requirement(label, hit_terms, text, skill)
-
-        for skill in skills:
-            terms = self._skill_terms(skill)
-            hit_terms = matching_terms([t for t in terms if t], jd_text)
-            if hit_terms and skill.slug not in matched:
-                matched[skill.slug] = self._requirement(skill.name, hit_terms, text, skill)
-        return matched
-
-    # Lines that are a document's structure, not its job title. Taking the first line blindly
-    # produced goals literally called "Position Summary" and "Job Description" — the learner
-    # then reads "Your path to Position Summary" and cannot tell whether Praxis understood
-    # anything at all.
-    _TITLE_NOISE = (
-        "position summary", "job description", "job summary", "about the role", "about us",
-        "role overview", "overview", "summary", "responsibilities", "requirements",
-        "qualifications", "who you are", "what you'll do", "what you will do", "the role",
-        "job title", "description", "apply now", "company description",
-    )
+        """JD -> required skills, as decided by the installed engine's roadmap policy."""
+        return _roadmap().extract_requirements(db, jd_text)
 
     def _infer_title(self, jd_text: str) -> str:
-        """The learner-facing name of the goal. Prefers the first line that reads like a ROLE.
-
-        A JD's first line is often a section header, so a header-looking line is skipped and
-        the next candidate is tried. Falls back to the first usable line rather than inventing
-        a role — guessing a job title Praxis was never told is worse than a plain label.
-        """
-        candidates = [l.strip() for l in jd_text.splitlines() if l.strip()]
-        for line in candidates[:6]:
-            bare = line.strip(" :#-*").lower()
-            if bare in self._TITLE_NOISE or len(bare) < 4:
-                continue
-            # A header is short and label-like; a role line usually names a job.
-            if 4 <= len(line) <= 120:
-                return line
-        first = candidates[0] if candidates else ""
-        return first[:120] if 4 <= len(first) else "Personalized Goal Path"
+        return _roadmap().infer_title(jd_text)
 
     def _requirements_from_goal(self, goal: GoalTarget, db: Session | None = None) -> list[Requirement]:
         """Rehydrate the goal's stored requirement snapshot.
@@ -558,7 +420,7 @@ class GoalPathService:
         for row in goal.extracted_requirements or []:
             mapped_id = row.get("mapped_skill_id")
             if not mapped_id and skills:
-                late = self._best_skill(skills, row["label"], list(row.get("source_terms") or []))
+                late = _roadmap().map_skill(skills, row["label"], list(row.get("source_terms") or []))
                 if late is not None:
                     row = {**row, "mapped_skill_id": str(late.id), "mapped_skill_slug": late.slug,
                            "mapped_skill_name": late.name, "mapping_status": "mapped"}
@@ -573,55 +435,6 @@ class GoalPathService:
                 mapping_status=row.get("mapping_status", "unmapped"),
             ))
         return out
-
-    def _requirement(self, label: str, terms: list[str], text: str, skill: SkillNode | None) -> Requirement:
-        return Requirement(
-            label=skill.name if skill else label,
-            priority=max((_priority(text, term) for term in terms), default="medium"),
-            source_terms=terms,
-            mapped_skill_id=skill.id if skill else None,
-            mapped_skill_slug=skill.slug if skill else None,
-            mapped_skill_name=skill.name if skill else None,
-            mapping_status="mapped" if skill else "unmapped",
-        )
-
-    def _best_skill(self, skills: list[SkillNode], label: str, terms: list[str]) -> SkillNode | None:
-        """The canonical skill a requirement IS, or None.
-
-        A skill qualifies only if its name equals the label or one of the JD terms, or EVERY
-        word of its name appears in the label. Overlap scoring alone was a defect: one shared
-        generic word ("ai", "engineering") was enough, so defining "Agentic AI" silently
-        mapped "Applied AI", "Cloud Engineering" and "Software Engineering Practices" onto it,
-        and the learner's path taught the wrong thing while admin's queue lost the real gap.
-        Unmapped is the honest answer when nothing qualifies — it reaches admin as a gap.
-        """
-        label_words = _slug_words(label)
-        term_words = set().union(*(_slug_words(term) for term in terms))
-        exact_targets = [_norm(label), *[_norm(t) for t in terms]]
-        best: tuple[int, SkillNode] | None = None
-        for skill in skills:
-            name_words = _slug_words(skill.name)
-            exact = _norm(skill.name) in exact_targets or _norm(skill.slug.replace("-", " ")) in exact_targets
-            if not exact and not (name_words and name_words <= label_words):
-                continue
-            words = _slug_words(skill.slug) | name_words
-            score = len(words & label_words) * 3 + len(words & term_words)
-            if _norm(skill.name) in [_norm(label), *[_norm(t) for t in terms]]:
-                score += 10
-            if score <= 0:
-                continue
-            if best is None or score > best[0]:
-                best = (score, skill)
-        return best[1] if best else None
-
-    def _skill_terms(self, skill: SkillNode) -> set[str]:
-        terms = {_norm(skill.name), _norm(skill.slug), _norm(skill.slug.replace("-", " "))}
-        for label, aliases in STATIC_REQUIREMENTS:
-            label_words = _slug_words(label)
-            skill_words = _slug_words(skill.slug) | _slug_words(skill.name)
-            if label_words & skill_words:
-                terms.update(_norm(alias) for alias in aliases)
-        return terms
 
     def _published_lessons_by_skill(self, db: Session, skill_ids: list[UUID]) -> dict[UUID, list[ContentItem]]:
         if not skill_ids:

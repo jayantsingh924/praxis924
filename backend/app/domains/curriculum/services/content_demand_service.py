@@ -133,7 +133,7 @@ def unmapped_queue(db: Session, *, limit: int = 100) -> list[dict]:
     # nothing, because the goal's STORED snapshot still said unmapped. The snapshot is
     # deliberately never rewritten (the learner confirmed those requirements), so the
     # re-derivation has to happen on read, here as well as in the path.
-    from app.domains.learning.services.goal_path_service import goal_path_service
+    from app.engine import get_engine
 
     skills = db.query(SkillNode).order_by(SkillNode.slug).all()
 
@@ -146,7 +146,7 @@ def unmapped_queue(db: Session, *, limit: int = 100) -> list[dict]:
             label = (row.get("label") or "").strip()
             if not label or label.lower() in seen_here:
                 continue
-            late = goal_path_service._best_skill(skills, label, list(row.get("source_terms") or []))
+            late = get_engine().roadmap.map_skill(skills, label, list(row.get("source_terms") or []))
             if late is not None:
                 # A canonical skill exists for it now — it is a CONTENT gap, not an unmodelled
                 # one, and belongs in the other queue. Record that demand HERE: otherwise it

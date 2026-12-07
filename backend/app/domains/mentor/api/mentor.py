@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.database import get_db
 from app.domains.identity.models.user import User
-from app.domains.mentor.services.mentor_delivery import mentor_delivery, DASHBOARD, LEARN, PROGRESS, PRACTICE
+from app.domains.mentor.services.mentor_delivery import DASHBOARD, LEARN, PROGRESS, PRACTICE
+from app.engine import get_engine
 
 router = APIRouter()
 
@@ -165,7 +166,7 @@ def mentor_timeline(
     composition over recorded events, first-time challenge solves, and readiness
     updates. Grouping is a presentation concern; the API is the pure record."""
     now = datetime.now(timezone.utc)
-    entries = mentor_delivery.get_timeline(db, user.id, now)
+    entries = get_engine().delivery.get_timeline(db, user.id, now)
     return MentorTimelineOut(
         policy_version="mentor-timeline-v1", generated_at=now,
         entries=[TimelineEntryOut(**vars(e)) for e in entries],
@@ -232,7 +233,7 @@ def list_observations(
     inspection surface: everything the engine currently believes it has observed,
     with confidence and evidence volume attached."""
     from app.domains.mentor.models.mentor_observation import MentorObservation
-    from app.domains.mentor.services import observation_engine as obs
+    obs = get_engine().observations
     from app.domains.learning.services import track_scope
 
     now = datetime.now(timezone.utc)
@@ -277,7 +278,7 @@ def dismiss_observation(
     """Learner refusal (C4): a dismissed observation never resurfaces and drops out
     of every recommendation `because` chain. Only the owner can dismiss their own."""
     from app.core.exceptions import ResourceNotFoundError
-    from app.domains.mentor.services import observation_engine as obs
+    obs = get_engine().observations
 
     if not obs.dismiss(db, user.id, observation_id):
         raise ResourceNotFoundError("Observation not found")
@@ -292,7 +293,7 @@ def get_recommendations(
     """Derived on read, never stored (ADR 0024 D4). Every recommendation carries its
     full because-chain down to attempt ids (D8) — 'based on what, exactly?' is always
     answerable from the payload."""
-    from app.domains.mentor.services import observation_engine as obs
+    obs = get_engine().observations
     from app.domains.learning.services import track_scope
 
     now = datetime.now(timezone.utc)
@@ -363,7 +364,7 @@ def get_mission(
     """Today's Mission (LJX Phase A / ADR 0025) — ONE planner, many renderers. Derived
     on read, day-pinned, no stored table (D1). Item 1 IS the Journey Authority's act,
     so this list and the dashboard's Journey card cannot disagree by construction."""
-    from app.domains.learning.services.mission_composer import mission_composer
+    mission_composer = get_engine().missions
 
     m = mission_composer.compose(db, user, datetime.now(timezone.utc))
     return MissionOut(
@@ -386,7 +387,7 @@ def skip_mission_item(
     """Decline one mission item for today — a SIGNAL, never an error (D3/P1). 'Done' has
     no endpoint on purpose: done derives from evidence (D9), it is never posted."""
     from app.core.exceptions import ResourceNotFoundError
-    from app.domains.learning.services.mission_composer import mission_composer
+    mission_composer = get_engine().missions
 
     if not mission_composer.skip_item(db, user, datetime.now(timezone.utc), item_id):
         raise ResourceNotFoundError("Mission item not found")
@@ -403,7 +404,7 @@ def get_presence(
     returns `warming_up` until content is skill-tagged."""
     if surface not in _SURFACES:
         surface = DASHBOARD
-    p = mentor_delivery.get_presence(db, user.id, surface, datetime.now(timezone.utc))
+    p = get_engine().delivery.get_presence(db, user.id, surface, datetime.now(timezone.utc))
     return MentorPresenceOut(
         surface=p.surface, lead=p.lead, warming_up=p.warming_up, greeting_seed=p.greeting_seed,
         today_focus=[PresenceItemOut(**vars(i)) for i in p.today_focus],

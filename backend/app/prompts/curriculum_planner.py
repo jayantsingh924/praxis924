@@ -1,42 +1,13 @@
-# Praxis924 — prompt spec for the domain-aware Curriculum Planner.
+# Praxis924 - prompt spec for domain-aware curriculum planning (basic engine).
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
-# WHY THIS EXISTS SEPARATELY FROM `curriculum_designer`:
-#
-# `curriculum_designer` groups its output by `learning_level` — Foundation,
-# Intermediate, Professional. That is DIFFICULTY, and organising a catalog by
-# difficulty is precisely the failure ADR-0011 identifies: it produces flat parallel
-# paths with nowhere to express "these belong to Web, those to Data". Difficulty is
-# already carried per-path by `learning_level` and per-lesson by `ContentItem.level`;
-# a second difficulty axis in the structure is duplication on the wrong axis.
-#
-# This planner organises by DOMAIN — knowledge area — and treats difficulty as an
-# attribute of each path rather than a level of the tree.
-#
-# It also proposes ONLY. Nothing it returns is written; the caller reviews, edits and
-# approves, then a separate apply step persists what survived. That separation is the
-# product promise ("AI proposes, you approve"), so it is enforced by having no write
-# path here at all rather than by wording in the UI.
+# A deliberately simple prompt for the open-source engine. The production prompt lives in
+# the private engine package. Placeholders and the JSON shape must stay as they are:
+# llm_service fills and parses them (app/tests/test_engine_contracts.py checks this).
 
 from app.prompts.base import PromptSpec
-from app.prompts.vocabulary import structural_rules
 
-_SYSTEM = """You are a Senior Curriculum Architect designing the KNOWLEDGE STRUCTURE of a technology.
-
-You are NOT writing lessons and NOT writing course content. You are deciding how the subject itself is organised, and which courses live in each part of it.
-
-""" + structural_rules() + """
-
-## Further rules
-
-- A learning path belongs to exactly ONE domain. No duplication across domains.
-- Prerequisite order holds across the whole plan: a path never precedes what it depends on (core syntax before frameworks; HTTP/REST before a web framework; ML fundamentals before deep learning).
-- Include only what the stated goal actually needs. A learner targeting one role should not be handed the whole technology.
-- When existing domains are supplied, PREFER them. Reuse an existing domain by giving its exact name and marking it existing. Only propose a new domain when the plan genuinely needs an area that is missing.
-
-Before answering, re-read every Learning Path title you produced and apply the four tests. Rename or merge anything that fails. Only then return the plan.
-
-Respond as STRICT JSON only — no markdown, no commentary."""
+_SYSTEM = """You organise a technology into domains (knowledge areas) and the learning paths inside each. Each path belongs to one domain. Respond with JSON only."""
 
 _USER_TEMPLATE = """Technology: {technology}
 Target Role: {target_role}
@@ -46,12 +17,12 @@ Learning Goal: {learning_goal}
 Target Duration: {target_duration}
 Learning Style: {learning_style}
 
-Existing domains for this technology (reuse these wherever they fit; do not rename them):
+Existing domains (reuse them where they fit):
 {existing_domains}
 
-Design the knowledge structure: the domains this goal requires, and the learning paths inside each.
+List the domains this goal needs and the learning paths in each.
 
-For each DOMAIN: name, kind, description, rationale (one sentence on why this is a distinct knowledge area), existing (true if it exactly matches one of the existing domains above, else false).
+For each DOMAIN: name, kind, description, rationale, existing (true if it is one of the existing domains above).
 For each PATH: name, description, learning_level, difficulty, duration, type, display_order, learning_outcomes (2-4 short statements).
 
 "kind" must be one of: "core", "specialization", "framework", "library", "tool".
@@ -59,7 +30,7 @@ For each PATH: name, description, learning_level, difficulty, duration, type, di
 "type" must be one of: "core_language", "framework", "library", "tool", "platform", "certification".
 "learning_level" must be one of: "Foundation", "Intermediate", "Professional".
 
-Return ONLY this JSON shape:
+Return this JSON shape:
 {{
   "technology": "{technology}",
   "domains": [
@@ -88,13 +59,9 @@ Return ONLY this JSON shape:
 
 CURRICULUM_PLANNER = PromptSpec(
     name="curriculum_planner",
-    version="6",
+    version="1.0-basic",
+    temperature=0.35,
+    max_tokens=4096,
     system_prompt=_SYSTEM,
     user_template=_USER_TEMPLATE,
-    # Lower than the roadmap designer's default: this decides structure, and structure
-    # should be reproducible enough that two runs on the same goal are comparable when
-    # an author is reviewing a proposal.
-    temperature=0.35,
-    # A full domain tree with paths inside each is a larger payload than a flat roadmap.
-    max_tokens=4096,
 )

@@ -118,6 +118,10 @@ services:
       - REDIS_URL=${REDIS_URL}
       - ENV=${ENV}
       - SECRET_KEY=${SECRET_KEY}
+      # Tutoring engine (backend/app/engine). Empty = the bundled open engine. Maintainers set
+      # ENGINE_PROVIDER=praxis924_engine to load the private engine mounted below.
+      - ENGINE_PROVIDER=${ENGINE_PROVIDER:-}
+      - PYTHONPATH=/opt/praxis924-engine
       # Auth hardening. These MUST be listed here or they are silently ignored:
       # this service enumerates its environment explicitly, so a value set in
       # .env never reaches the container unless it appears on this list. Defaults
@@ -224,10 +228,13 @@ services:
       # layer (403 before any file write is attempted, backend/app/domains/curriculum/api/admin.py) regardless
       # of filesystem permissions, so this mount being writable never lets production actually
       # write the pool; a `:ro` mount here only ever broke authoring, it never protected anything.
-      # CONTENT_POOL_DIR: ./private/content comes from the private praxis924-core repo cloned into
-      # ./private (maintainers, production). Contributors set CONTENT_POOL_DIR=./content_pool_sample
+      # CONTENT_POOL_DIR: ./praxis924-core/content comes from the private praxis924-core repo cloned into
+      # ./praxis924-core (maintainers, production). Contributors set CONTENT_POOL_DIR=./content_pool_sample
       # in .env (see .env.example).
-      - ${CONTENT_POOL_DIR:-./private/content}:/app/content_pool
+      - ${CONTENT_POOL_DIR:-./praxis924-core/content}:/app/content_pool
+      # Private engine package (praxis924-core repo, engine/). Read-only; only used when
+      # ENGINE_PROVIDER names it. Without ./praxis924-core this mounts an empty folder, which is harmless.
+      - ${ENGINE_DIR:-./praxis924-core/engine}:/opt/praxis924-engine:ro
       # Profile photo uploads — persisted across rebuilds, served at /uploads/*
       - uploads:/app/uploads
     depends_on:

@@ -20,7 +20,8 @@ from app.api.deps import get_current_user, require_entitlement
 from app.domains.identity.models.user import User
 from app.domains.mentor.schemas.chat import ChatSessionCreate, ChatSessionOut, ChatMessageCreate, ChatMessageOut
 from app.domains.mentor.repositories.chat_repository import chat_repository
-from app.domains.mentor.services import lucy_service, lucy_usage
+from app.domains.mentor.services import lucy_usage
+from app.engine import get_engine
 
 router = APIRouter()
 logger = logging.getLogger("Praxis924.Chat")
@@ -137,7 +138,7 @@ def send_chat_message(
     session = _get_owned_session_or_404(db, session_id, current_user)
     _enforce_daily_limit(current_user)
     try:
-        reply = lucy_service.send_message(
+        reply = get_engine().mentor.send_message(
             db, session=session, user=current_user, content=message_in.content,
             grounding_override=_grounding_override(message_in),
             exercise_attempt_id=message_in.exercise_attempt_id,
@@ -171,7 +172,7 @@ def stream_chat_message(
     _enforce_daily_limit(current_user)
     (
         _, messages, style, grounding_label, resolved_attempt_id, references, tools,
-    ) = lucy_service.build_stream_messages(
+    ) = get_engine().mentor.build_stream_messages(
         db, session=session, user=current_user, content=message_in.content,
         grounding_override=_grounding_override(message_in),
         exercise_attempt_id=message_in.exercise_attempt_id,
@@ -193,7 +194,7 @@ def stream_chat_message(
         try:
             yield _encode(RunStartedEvent(thread_id=str(session_id), run_id=run_id))
             yield _encode(TextMessageStartEvent(message_id=message_id, role="assistant"))
-            for tok in lucy_service.stream_reply_tokens(messages, tools):
+            for tok in get_engine().mentor.stream_reply_tokens(messages, tools):
                 acc.append(tok)
                 yield _encode(TextMessageContentEvent(message_id=message_id, delta=tok))
             yield _encode(TextMessageEndEvent(message_id=message_id))
@@ -214,7 +215,7 @@ def stream_chat_message(
                 message="Lucy could not finish this reply.", code=PROVIDER_ERROR_CODE,
             ))
         finally:
-            lucy_service.persist_stream_reply(
+            get_engine().mentor.persist_stream_reply(
                 db, session=session, user_message=message_in.content, accumulated="".join(acc),
                 style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
                 references=references,
@@ -236,7 +237,7 @@ def export_my_lucy_data(
     """GDPR self-service export: every Lucy chat_sessions/chat_messages/chat_audit_log
     row owned by the caller, as a downloadable JSON document. Scoped strictly to the
     authenticated caller — independent of full account export/deletion."""
-    data = lucy_service.export_lucy_data(db, user_id=current_user.id)
+    data = get_engine().mentor.export_lucy_data(db, user_id=current_user.id)
     return JSONResponse(
         content=data,
         headers={"Content-Disposition": "attachment; filename=lucy_data_export.json"},
@@ -251,5 +252,5 @@ def delete_my_lucy_data(
     """GDPR self-service delete: permanently removes all of the caller's own Lucy
     chat_sessions (+ cascading chat_messages) and chat_audit_log rows. Does not
     touch the caller's account or any non-Lucy data."""
-    lucy_service.delete_lucy_data(db, user_id=current_user.id)
+    get_engine().mentor.delete_lucy_data(db, user_id=current_user.id)
     return None

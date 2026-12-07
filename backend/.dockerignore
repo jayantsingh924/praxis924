@@ -20,3 +20,6 @@ __pycache__/
 
 # Tests aren't needed at runtime
 app/tests/
+
+# Local raw RAG corpora (git-ignored) — uploaded via the admin API, never baked into the image
+data_source/

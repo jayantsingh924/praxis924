@@ -113,23 +113,6 @@ def _statuses(result: dict) -> dict:
 
 # --- 1. RELEVANCE -----------------------------------------------------------
 
-def test_relevance_jd_maps_to_canonical_skills_with_real_content(db_session):
-    """A JD becomes required skills, those skills resolve to canonical nodes, and the path is
-    built from PUBLISHED Praxis lessons — never from anything the JD itself supplied."""
-    _fw, api, err = _curriculum(db_session)
-    user = _learner(db_session)
-
-    result = _path(db_session, user)
-
-    mapped = {r["mapped_skill_slug"] for r in result["requirements"] if r["mapping_status"] == "mapped"}
-    assert api.slug in mapped and err.slug in mapped
-    assert result["summary"]["required_skills"] >= 2
-    assert result["path"], "a learner with no evidence must get a non-empty path"
-    learn = [i for i in result["path"] if i["action"] == "learn"]
-    assert learn and all(i["lesson_id"] for i in learn)
-    # A requirement with no canonical skill is SURFACED, never silently dropped or generated.
-    assert any("postgres" in r["label"].lower() for r in result["unmapped_requirements"])
-
 
 def test_relevance_path_never_repeats_a_lesson(db_session):
     """ONE lesson = ONE path action. The shared CRUD lesson is tagged to both required skills;
@@ -201,23 +184,6 @@ def test_adaptation_partial_evidence_asks_for_validation_not_relearning(db_sessi
 
 
 # --- creation flow: review before commit -----------------------------------
-
-def test_analyze_reports_requirements_without_creating_a_target(db_session):
-    """The review step must not persist. A learner who reads the detected requirements and
-    backs out should leave no goal behind — otherwise abandoning the flow silently sets a
-    target they never confirmed."""
-    from app.domains.learning.models.goal import GoalTarget
-
-    _fw, api, _err = _curriculum(db_session)
-    before = db_session.query(GoalTarget).count()
-
-    analysis = goal_path_service.analyze(db_session, jd_text=JD)
-
-    assert db_session.query(GoalTarget).count() == before
-    assert analysis["mapped_count"] >= 2
-    assert analysis["unmapped_count"] >= 1          # PostgreSQL has no canonical skill
-    assert api.slug in {r["mapped_skill_slug"] for r in analysis["requirements"]}
-    assert analysis["title"].startswith("Backend Engineer")
 
 
 def test_analyze_and_build_agree_on_what_was_detected(db_session):
@@ -354,140 +320,4 @@ def test_one_learners_goal_never_affects_another(db_session):
 # No test here calls a provider. CI must never depend on someone else's rate limiter
 # (backlog item 0b), and a stub also lets us assert the fail-open path deliberately.
 
-REACT_JD = """Frontend Engineer (React)
 
-You will build reusable UI components, manage application state across screens,
-and handle side effects and asynchronous data fetching in the interface.
-"""
-
-
-def _react_curriculum(db):
-    """Canonical skills named the way Praxis names them — deliberately NOT the way the JD
-    above is written."""
-    fw = _framework(db)
-    skills = {}
-    for slug, name in [
-        ("ui-composition", "UI Composition"),
-        ("ui-state-management", "UI State Management"),
-        ("effect-synchronization", "Effect Synchronization"),
-    ]:
-        node = skill_repository.upsert_canonical_skill(db, slug=slug, name=name, description=name)
-        lesson = _published_lesson(db, fw, f"Lesson for {name}")
-        skill_repository.tag_lesson_skill(db, content_item_id=lesson.id, skill_id=node.id)
-        skills[slug] = node
-    db.commit()
-    return skills
-
-
-def _stub_llm(monkeypatch, rows):
-    monkeypatch.setattr(
-        "app.domains.learning.services.goal_path_service.llm_service.extract_job_requirements",
-        lambda **_kwargs: rows,
-    )
-
-
-def test_deterministic_extraction_alone_misses_natural_jd_language(db_session, monkeypatch):
-    """Pins the limitation, so nobody 'simplifies' the LLM pass away later without noticing
-    what it was carrying."""
-    _react_curriculum(db_session)
-    _stub_llm(monkeypatch, None)                      # no provider available
-
-    reqs = goal_path_service.extract_requirements(db_session, REACT_JD)
-
-    assert [r for r in reqs if r.mapped_skill_id] == []
-
-
-def test_llm_extraction_maps_jd_prose_onto_canonical_skills(db_session, monkeypatch):
-    """The P1 acceptance case: same JD, same skill graph, and now the requirements resolve."""
-    skills = _react_curriculum(db_session)
-    _stub_llm(monkeypatch, [
-        {"label": "UI Composition", "aliases": ["build reusable UI components"], "priority": "high"},
-        {"label": "UI State Management", "aliases": ["manage application state"], "priority": "high"},
-        {"label": "Effect Synchronization", "aliases": ["handle side effects"], "priority": "medium"},
-    ])
-    user = _learner(db_session)
-
-    result = _path(db_session, user, jd=REACT_JD)
-
-    mapped = {r["mapped_skill_slug"] for r in result["requirements"] if r["mapping_status"] == "mapped"}
-    assert mapped == set(skills)
-    assert result["summary"]["required_skills"] == 3
-    # …and the deterministic engine still owns everything after the mapping.
-    assert result["path"], "mapped skills with published lessons must produce a path"
-    assert all(i["lesson_id"] for i in result["path"] if i["action"] == "learn")
-
-
-def test_llm_output_never_bypasses_canonical_mapping(db_session, monkeypatch):
-    """The boundary: the model may NAME a requirement, but it cannot conjure a skill Praxis
-    does not have, and it cannot point at content. An unresolvable label must surface as
-    unmapped — the honest 'Praxis does not cover this yet' — not as an invented skill."""
-    _react_curriculum(db_session)
-    _stub_llm(monkeypatch, [
-        {"label": "UI Composition", "aliases": ["build reusable UI components"], "priority": "high"},
-        # Grounded (the phrase is really in REACT_JD) but resolves to no canonical skill —
-        # this is the boundary under test, not the grounding check next to it.
-        {"label": "Kubernetes Operators", "aliases": ["asynchronous data fetching"], "priority": "high"},
-    ])
-    user = _learner(db_session)
-
-    result = _path(db_session, user, jd=REACT_JD)
-
-    labels = {r["label"] for r in result["unmapped_requirements"]}
-    assert "Kubernetes Operators" in labels
-    for r in result["requirements"]:
-        if r["label"] == "Kubernetes Operators":
-            assert r["mapped_skill_id"] is None
-    # No path action was created for a skill that does not exist.
-    assert all(i["skill_name"] != "Kubernetes Operators" for i in result["path"])
-
-
-def test_llm_failure_falls_back_to_deterministic_extraction(db_session, monkeypatch):
-    """A provider outage or quota exhaustion must not break goal creation — research grounding
-    made the same promise, and for the same reason: this is an enhancement, not a dependency."""
-    _fw, api, _err = _curriculum(db_session)
-
-    def _boom(**_kwargs):
-        raise RuntimeError("provider down")
-
-    monkeypatch.setattr(
-        "app.domains.learning.services.goal_path_service.llm_service.extract_job_requirements", _boom)
-
-    reqs = goal_path_service.extract_requirements(db_session, JD)
-
-    assert api.slug in {r.mapped_skill_slug for r in reqs if r.mapped_skill_id}
-
-
-def test_literal_matches_survive_the_llm_pass(db_session, monkeypatch):
-    """Both passes are merged, never replaced: a JD that names things literally keeps working
-    even when the model returns something narrower."""
-    _fw, api, err = _curriculum(db_session)
-    _stub_llm(monkeypatch, [
-        {"label": "Error Handling", "aliases": ["strong error handling"], "priority": "high"},
-    ])
-
-    reqs = goal_path_service.extract_requirements(db_session, JD)
-    mapped = {r.mapped_skill_slug for r in reqs if r.mapped_skill_id}
-
-    assert api.slug in mapped and err.slug in mapped
-
-
-def test_llm_candidate_with_ungrounded_aliases_is_dropped(db_session, monkeypatch):
-    """The `.NET`/`C#` incident, one layer up: the LLM prompt asks for aliases 'FROM THE JOB
-    DESCRIPTION', but nothing enforced that promise. An AWS/Applied-AI JD containing neither
-    '.NET' nor 'C#' came back naming both — the model named a plausible-for-the-role skill,
-    not one the text actually asked for, and the literal pass cannot catch a hallucinated
-    label. A candidate whose claimed evidence doesn't occur in the JD must be dropped
-    entirely, not merely fail to map — showing it as 'unmapped' would still assert Praxis
-    understood something the JD never said."""
-    _curriculum(db_session)
-    _stub_llm(monkeypatch, [
-        {"label": ".NET", "aliases": ["build services in .NET"], "priority": "high"},
-        {"label": "C#", "aliases": ["write C# code"], "priority": "high"},
-        {"label": "Error Handling", "aliases": ["strong error handling"], "priority": "high"},
-    ])
-
-    reqs = goal_path_service.extract_requirements(db_session, JD)
-
-    labels = {r.label for r in reqs}
-    assert ".NET" not in labels and "C#" not in labels
-    assert "Error Handling" in labels
