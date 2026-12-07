@@ -33,6 +33,6 @@ An audit (triggered by a question about what happens to learners when admins del
 ## Impact
 
 - **Affected backend code**: `backend/app/models/content.py` (new `deleted_at` columns), a new Alembic migration, `backend/app/repositories/content_repository.py` (soft-delete/restore/purge logic, learner-query filters), `backend/app/api/v1/admin.py` (delete endpoints + new trash endpoints), `backend/app/main.py` (startup-time retention purge, mirroring the existing orphaned-indexing recovery), `backend/app/core/config.py` (`TRASH_RETENTION_DAYS`).
-- **Affected frontend code**: new `frontend/src/services/admin-service.ts` trash methods, a new `/admin/trash` page, admin delete-confirmation flows surfacing the Tier 1 422 message.
+- **Affected frontend code**: new `frontend/src/domains/curriculum/api/admin-service.ts` trash methods, a new `/admin/trash` page, admin delete-confirmation flows surfacing the Tier 1 422 message.
 - **Datasets are hard-deleted, not soft-deleted** — no learner-facing history (progress/notes/etc.) references a `DataSource` directly, so there is nothing to protect there; only the Tier 1 guard applies to `delete_datasource`.
 - **No change to cascade semantics for descendants of a hard-deleted row that survives past the retention window** — the eventual purge still uses the existing ORM/DB cascade (`cascade="all, delete-orphan"` + `ondelete="CASCADE"`), it's just deferred rather than immediate.

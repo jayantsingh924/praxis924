@@ -19,7 +19,7 @@ The Observation + Recommendation Engine (ADR 0024) went from "accepted design" t
    D8 enforced at write.
 2. **Voice Guide §7 Amendment 1** — five owner-ratified stance laws (watched-perspective,
    situated, joint next step, noticing-not-composing, licensed positive framing).
-3. **Slice 2 — Mentor Notes speak** — deterministic narrator in `lib/lucy-voice.ts`,
+3. **Slice 2 — Mentor Notes speak** — deterministic narrator in `domains/mentor/lib/lucy-voice.ts`,
    card in `lucy-mentor-home.tsx`, client in `mentor-service.ts`.
 4. **Synthesis pass** (owner review): one narrative → one insight → one action;
    evidence behind a single "based on what?"; per-skill observation merging.

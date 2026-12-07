@@ -35,15 +35,15 @@ with no preview card, and a visitor who wasn't willing to open a mail client had
 ### Key files
 
 ```
-frontend/src/lib/site.ts                    Single source of truth: SITE_URL, name, tagline,
+frontend/src/shared/lib/site.ts                    Single source of truth: SITE_URL, name, tagline,
                                             description, contact email, absoluteUrl()
 frontend/src/app/layout.tsx                 Root metadata: metadataBase, title template, OG,
                                             Twitter, robots directives, verification tags
 frontend/src/app/page.tsx                   Landing server shell + JSON-LD graphs
 frontend/src/app/_components/landing-page.tsx   The client half (hooks, accordion, ticker)
 frontend/src/app/_components/landing-faqs.ts    FAQ copy — shared by the accordion AND the JSON-LD
-frontend/src/components/marketing-shell.tsx     Shared chrome for contact/legal pages
-frontend/src/components/analytics.tsx           Plausible loader (conditional)
+frontend/src/shared/layout/marketing-shell.tsx     Shared chrome for contact/legal pages
+frontend/src/shared/layout/analytics.tsx           Plausible loader (conditional)
 ```
 
 ## 3. Why the landing page is split in two
@@ -123,7 +123,7 @@ is meaningless inside the container.
 
 ## 7. Analytics
 
-**Plausible**, loaded by `components/analytics.tsx`. Chosen over GA4 deliberately: it's cookieless and
+**Plausible**, loaded by `shared/layout/analytics.tsx`. Chosen over GA4 deliberately: it's cookieless and
 anonymous, which is what lets the site run **without a consent banner** and keeps the privacy policy's
 "no tracking cookies / no advertising trackers" claims true. GA4 would have required both a banner and
 a data-sharing disclosure.

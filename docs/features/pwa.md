@@ -24,7 +24,7 @@ OpenSpec changes (archived under `openspec/changes/archive/` once verified).
 - **Service worker** (`frontend/public/sw.js`) — hand-written, no third-party build plugin.
 - **Offline fallback page** (`frontend/public/offline.html`) — shown on failed navigation
   when there's no network.
-- **Registration** (`frontend/src/components/pwa-register.tsx`) — a `"use client"` component
+- **Registration** (`frontend/src/shared/pwa/pwa-register.tsx`) — a `"use client"` component
   mounted in `app/layout.tsx` that calls `navigator.serviceWorker.register("/sw.js")` on mount.
 - **Metadata wiring** (`app/layout.tsx`) — `manifest` link, `theme-color` viewport, and
   `appleWebApp`/apple-touch-icon via Next's `Metadata`/`Viewport` exports.

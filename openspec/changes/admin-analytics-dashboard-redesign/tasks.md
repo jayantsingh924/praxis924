@@ -1,6 +1,6 @@
 ## 1. Shared components
 
-- [x] 1.1 Add `frontend/src/app/admin/_components/preview-card.tsx` — card chrome (icon, title,
+- [x] 1.1 Add `frontend/src/domains/administration/components/analytics/preview-card.tsx` — card chrome (icon, title,
       "View all" link, empty state), children render the rows. Used four ways in Recent Activity.
 
 ## 2. Data wiring (no new backend calls beyond existing endpoints at a smaller limit)

@@ -15,7 +15,7 @@ leg: **state → language.**
 
 > **No component may author a Lucy sentence, and no screen may select her artwork.**
 > Screens express mentor state. The presence map resolves what she shows; this guide —
-> projected into `lib/lucy-voice.ts` — resolves what she says. Same lifecycle, same
+> projected into `domains/mentor/lib/lucy-voice.ts` — resolves what she says. Same lifecycle, same
 > reason: change the voice in one place, not thirty.
 
 The test this whole document serves, from the Experience Pass:
@@ -129,7 +129,7 @@ This guide is what stops the rest of the strings drifting away from it.
 Already law, restated so this document is complete on its own:
 
 - **One testable home per surface family** (ADR 0023 Article VI.4): every Lucy sentence
-  lives in `frontend/src/lib/lucy-voice.ts` (or a sibling voice module), **never inline in
+  lives in `frontend/src/domains/mentor/lib/lucy-voice.ts` (or a sibling voice module), **never inline in
   a component.** A sentence in a component is invisible to review against this guide.
 - **Deterministic** (Article VI.1): entry-journey and presence copy is never an LLM call.
   Lucy's *conversational* voice (chat) shares this register via her system prompt, but the

@@ -2,7 +2,7 @@
 
 **Status:** FROZEN. The complete mapping from a mentor state to Lucy's visual state.
 **Date:** 2026-07-30
-**Implements:** [`lucy-expression.tsx`](../../frontend/src/components/lucy-expression.tsx)
+**Implements:** [`lucy-expression.tsx`](../../frontend/src/domains/mentor/components/lucy-expression.tsx)
 
 > **Lucy is an application-level design system asset, not a feature asset.**
 > She is not Chat's property, not the Dashboard's, not Mentor OS's. Any surface that
@@ -41,7 +41,7 @@ touching instead of one table. A surface asserts a mentor state; which artwork t
 state wears is this document's decision, projected into code exactly once.
 
 **Code status (2026-07-30, evening):** the resolver **exists** —
-[`lib/lucy-presence-map.ts`](../../frontend/src/lib/lucy-presence-map.ts) projects §1
+[`domains/mentor/lib/lucy-presence-map.ts`](../../frontend/src/domains/mentor/lib/lucy-presence-map.ts) projects §1
 (`expressionFor(mentorState)`) and §2a (`settleExpression`). Both former direct call
 sites are migrated: `lucy-host.tsx` asserts `greeting` / `daily_plan`;
 `onboarding/page.tsx` asserts `greeting` (welcome beat) and `unprompted_question`
@@ -120,7 +120,7 @@ She never chains one expressive display into another — the visual analogue of 
 encouraging` or `thinking → teaching` are legitimate, but **each leg is its own
 mentor-state transition** (a new attempt arriving, an explanation starting) — never an
 expression-to-expression jump. Code: `settleExpression()` in
-[`lib/lucy-presence-map.ts`](../../frontend/src/lib/lucy-presence-map.ts).
+[`domains/mentor/lib/lucy-presence-map.ts`](../../frontend/src/domains/mentor/lib/lucy-presence-map.ts).
 
 ---
 
@@ -150,14 +150,14 @@ Handled by `LucyExpression`, not by callers:
 
 **Source art note:** the pack arrived as 922×1152 PNGs with a transparency checkerboard
 baked in as real pixels (RGB, no alpha), 13MB total. It was keyed, trimmed and converted
-to WebP — **~520KB for all eleven**. The originals in `lucy_expressions/` are source art
+to WebP — **~520KB for all eleven**. The originals in `assets/lucy-source/` are source art
 and must not be referenced by the app.
 
 **Crown ruling (owner, 2026-07-30):** the floating neon crown in the source art is **not
 part of Lucy** — it read as cartoon-mascot, and her identity is already complete without
 it: black hoodie, green Praxis logo, floppy ears, tan points. It has been removed from
 all eleven shipped WebPs (and the canvases re-trimmed, so she renders ~15% larger at the
-same pixel height). The crowned originals survive only in `lucy_expressions/` as source
+same pixel height). The crowned originals survive only in `assets/lucy-source/` as source
 art. Do not reintroduce it in future artwork.
 
 **Hoodie recolor ruling (owner, 2026-07-30):** the hoodie's green accents (trim, cuffs,

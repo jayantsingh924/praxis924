@@ -28,7 +28,7 @@
       scenario from the proposal — a learner with one login 20 days ago and zero learning
       history must get a verdict that says "learning activity", not a bare "activity" claim that
       a nearby login entry would contradict.
-- [x] 2.4 Delete `computeRating()` from `frontend/src/utils/user-activity-report.ts` once the
+- [x] 2.4 Delete `computeRating()` from `frontend/src/domains/identity/lib/user-activity-report.ts` once the
       PDF is repointed at the new endpoint (see task 5.3) — do not leave a second implementation
       behind.
 
@@ -73,7 +73,7 @@
 ## 5. Frontend — data plumbing
 
 - [x] 5.1 Add `avatar_url: string | null` to the `ManagedUser` type in
-      `frontend/src/services/admin-users-service.ts` (currently missing — this is why the field
+      `frontend/src/domains/identity/api/admin-users-service.ts` (currently missing — this is why the field
       never reaches the admin page today) and add a `LearnerReport` TS type mirroring the backend
       schema, plus an `adminUsersService.report(id): Promise<LearnerReport>` call.
 - [x] 5.2 Run `npx tsc --noEmit` after this step to confirm the new type doesn't break existing
@@ -96,7 +96,7 @@
 
 ## 7. Frontend — PDF rewrite
 
-- [x] 7.1 Rewrite `frontend/src/utils/user-activity-report.ts` to accept a fetched
+- [x] 7.1 Rewrite `frontend/src/domains/identity/lib/user-activity-report.ts` to accept a fetched
       `LearnerReport` and render every section from it — remove the independent
       `progress`/`activity` recomputation and the `computeRating()` call (deleted in task 2.4).
 - [x] 7.2 Update the PDF header to draw the real avatar image (fetched from `avatar_url`) into

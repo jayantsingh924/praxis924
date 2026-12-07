@@ -242,7 +242,7 @@ answers "where is **everything about topic Y**." Home: `docs/topics/` (one file 
 | --- | --- |
 | 🏗️ Architecture | `architecture/system-architecture.md` (auth flow), `CLAUDE.md` (auth conventions) |
 | 🧩 Backend | `app/api/v1/auth.py`, `core/security.py`, `core/passwords.py`, `services/login_guard.py`, `api/deps.py` |
-| 🎨 Frontend | `app/login`, `app/register`, `store/` (auth store), `services/auth-service.ts` |
+| 🎨 Frontend | `app/login`, `app/register`, `store/` (auth store), `domains/identity/api/auth-service.ts` |
 | 🗄️ Database | `architecture/database-design.md` → `users` (`password_changed_at`, `token_version`) |
 | 🔌 API | `architecture/api-design.md` → `/auth/*` |
 | 🧪 Tests | `test_auth.py`, `test_auth_hardening.py`, e2e `journeys/auth/*` |

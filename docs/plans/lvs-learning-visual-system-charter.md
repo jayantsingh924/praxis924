@@ -2,7 +2,7 @@
 
 > **Status update (2026-08-17): the minimum vocabulary below IS now built** — 7 kinds
 > (`flow`/`reveal`/`memory`/`bars`/`compare`/`tokens`/`spectrum`) in
-> `frontend/src/components/lesson-visuals.tsx`, with 6 already used in real hand-authored
+> `frontend/src/shared/ui/markdown/lesson-visuals.tsx`, with 6 already used in real hand-authored
 > content (`content_pool/python/genai-fundamentals`). What's still open: the AI GENERATOR has
 > never been taught these exist — `llm_service.py` only ever mentions `mermaid`. Whether to
 > change that is now a recorded, deliberately UNRESOLVED decision — see

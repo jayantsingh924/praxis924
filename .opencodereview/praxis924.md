@@ -14,7 +14,7 @@ comment is the answer — do not report the thing it explains.
 
 ## Do NOT report these — they are settled decisions
 
-**Markdown is not an XSS vector here.** `components/markdown.tsx` does not enable
+**Markdown is not an XSS vector here.** `shared/ui/markdown/markdown.tsx` does not enable
 `rehype-raw`, so react-markdown escapes HTML instead of rendering it. Never report
 rendering lesson/exercise content through it as an injection risk.
 
@@ -34,7 +34,7 @@ enum (`""` | `provisional` | `high`), never a number. There are tests that fail 
 when these payloads change shape.
 
 **There is no i18n layer.** The product is single-locale. Learner-facing copy lives in
-`frontend/src/lib/lucy-voice.ts` and is reviewed as product voice against a frozen Voice
+`frontend/src/domains/mentor/lib/lucy-voice.ts` and is reviewed as product voice against a frozen Voice
 Guide. Never suggest wrapping strings in a translation call, and never suggest rewording
 learner-facing copy for tone.
 
@@ -72,7 +72,7 @@ block fails to build. `.catch(() => {})` on those paths is the decision, not an 
   migration IS a real finding.
 - **Timestamps are timezone-aware.** `datetime.utcnow()` IS a real finding; use
   `datetime.now(timezone.utc)`.
-- **Overlays use the primitives** — `components/ui/side-panel.tsx`, `ui/modal.tsx`,
+- **Overlays use the primitives** — `shared/ui/side-panel.tsx`, `ui/modal.tsx`,
   `ui/focus-layer.tsx`. A hand-rolled `fixed inset-0` overlay IS a real finding.
 - **A scrolling flex child needs `min-h-0`.** Its absence in a `flex-col` container with
   a sticky footer IS a real finding.

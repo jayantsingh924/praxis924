@@ -14,7 +14,7 @@ must not be rebuilt:
 | `PATCH /admin/frameworks/{fw_id}/content/reorder` | exists — sets `order_index` by list position |
 | `POST /admin/frameworks/{fw_id}/content` | exists — already accepts `order_index` |
 
-The gaps are: (1) `services/admin-service.ts` has **zero** research client functions, so nothing
+The gaps are: (1) `domains/curriculum/api/admin-service.ts` has **zero** research client functions, so nothing
 above is reachable from the UI; (2) `SetupPanel.tsx` renders only `SyllabusGenerator`,
 `DataSourcesPanel`, `LessonIngestForm` — no research section; (3) the lesson outline has no Add
 Lesson affordance and no insert-between; (4) the workflow auto-picks a pack with no opt-out.
@@ -131,8 +131,8 @@ gets written off as "research doesn't help" when one rejection rule is at fault.
 
 ### D7: UI is built on the existing overlay primitives
 
-The create-lesson dialog uses `components/ui/modal.tsx`; any drawer uses
-`components/ui/side-panel.tsx`. Both bake in the `createPortal` to `document.body` that a
+The create-lesson dialog uses `shared/ui/modal.tsx`; any drawer uses
+`shared/ui/side-panel.tsx`. Both bake in the `createPortal` to `document.body` that a
 hand-rolled `fixed inset-0` lacks — and the Add Lesson trigger sits inside a sticky
 `backdrop-blur` toolbar, which establishes a containing block for fixed descendants and is precisely
 what makes a hand-rolled overlay peek from a corner.

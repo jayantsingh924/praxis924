@@ -7,7 +7,7 @@ set -euo pipefail
 BASE="http://localhost:8000/api/v1"
 EMAIL="jayantsingh924@gmail.com"
 PASS="${ADMIN_PASSWORD:?set ADMIN_PASSWORD env}"
-DATASET="data_source/datasets-vP52qFvYo0ML-alpaca-2025-07-02.json"
+DATASET="backend/data_source/datasets-vP52qFvYo0ML-alpaca-2025-07-02.json"
 
 say() { printf '\n\033[1;36m== %s ==\033[0m\n' "$*"; }
 

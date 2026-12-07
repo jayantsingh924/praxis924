@@ -65,7 +65,7 @@ another round of PDF template patches.
 - **Frontend**: `admin-users-service.ts` gains a `report()` call and a `LearnerReport` type
   (including `avatar_url`, currently missing from `ManagedUser`); `admin/users/[userId]/page.tsx`
   gains an on-screen engagement/risk display and a real avatar in the header;
-  `utils/user-activity-report.ts` is rewritten to render from the fetched `LearnerReport` instead
+  `domains/identity/lib/user-activity-report.ts` is rewritten to render from the fetched `LearnerReport` instead
   of independently calling `computeRating()`.
 - **Explicitly untouched**: the PWA streak-lapse "at risk" push-reminder feature
   (`progress_repository.list_users_with_streak_at_risk`, `streak_reminder_workflow.py`) is a

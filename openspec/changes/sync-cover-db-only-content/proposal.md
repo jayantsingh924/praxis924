@@ -71,8 +71,8 @@ break.
   a DB-only scope, for `unmanaged` not being selectable, and for `synced` going false.
 - **CI:** `app/scripts/ci_content_gate.py` calls `list_pool_scopes` and `status()` against a DB
   built *from* the pool, where union == pool. It must stay green and keep using `list_pool_scopes`.
-- **Frontend:** `src/services/admin-service.ts` (`SyncState`, `SyncCounts`),
-  `src/app/admin/_components/SyncPanel.tsx` (`STATE_META`, `changedCount`, pending count, stat
+- **Frontend:** `src/domains/curriculum/api/admin-service.ts` (`SyncState`, `SyncCounts`),
+  `src/domains/curriculum/components/admin/SyncPanel.tsx` (`STATE_META`, `changedCount`, pending count, stat
   tiles).
 - **Docs:** `docs/architecture/ccss-developer-contract.md` (the state vocabulary and what
   "additive-only" permitted here), `docs/architecture/subsystems/content-synchronization.md`,

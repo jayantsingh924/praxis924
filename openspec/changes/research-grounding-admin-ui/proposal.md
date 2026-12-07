@@ -66,8 +66,8 @@ behaviour is untouched.
 - New `ResearchPanel.tsx` (+ a `useResearch` hook alongside `useDataSources.ts`) — pack status,
   counters, build/refresh, enable/disable, build polling.
 - `LessonOutline.tsx` / `LessonRow.tsx` / `useFrameworkLessons.ts` — Add Lesson + gap insertion.
-- New create-lesson modal built on `components/ui/modal.tsx` with the grounding choice.
-- `services/admin-service.ts` — research client fns (none exist today) + `use_research` on the
+- New create-lesson modal built on `shared/ui/modal.tsx` with the grounding choice.
+- `domains/curriculum/api/admin-service.ts` — research client fns (none exist today) + `use_research` on the
   generate/fill-gaps calls.
 
 **Backend (narrow, additive)**

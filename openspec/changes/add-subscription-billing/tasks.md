@@ -40,7 +40,7 @@
 
 ## 7. Frontend
 
-- [x] 7.1 `services/subscription-service.ts` (create-subscription, get status) via `apiClient`
+- [x] 7.1 `domains/administration/api/subscription-service.ts` (create-subscription, get status) via `apiClient`
 - [x] 7.2 Replace the spike `/billing` test page with plan choice + trial countdown + status + subscribe (Razorpay Checkout for subscription)
 - [x] 7.3 Paywall interstitial component shown on a 402 `subscription_required` (links to `/billing`); trial-remaining badge in the shell
 - [x] 7.4 Gate handling in `api-client.ts` (or per-call) so a 402 routes to the paywall, distinct from 401

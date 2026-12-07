@@ -74,7 +74,7 @@
 ## 6. Frontend
 
 - [x] 6.1 Add `"unmanaged"` to `SyncState` and `unmanaged: number` to `SyncCounts` in
-      `src/services/admin-service.ts`; add `managed: boolean` to the scope-entry type. Let `tsc`
+      `src/domains/curriculum/api/admin-service.ts`; add `managed: boolean` to the scope-entry type. Let `tsc`
       point at every consumer that needs updating.
 - [x] 6.2 Add an `unmanaged` entry to `STATE_META` in `SyncPanel.tsx` — a neutral/attention tone,
       **not** the red conflict styling (it is not a conflict), with a label that reads as "outside

@@ -3,7 +3,7 @@
 set -euo pipefail
 BASE="http://localhost:8000/api/v1"
 PASS="${ADMIN_PASSWORD:?}"
-DATASET="data_source/datasets-vP52qFvYo0ML-alpaca-2025-07-02.json"
+DATASET="backend/data_source/datasets-vP52qFvYo0ML-alpaca-2025-07-02.json"
 py(){ python -c "$1"; }
 
 TOKEN=$(curl -fsS -X POST "$BASE/auth/token" -H 'Content-Type: application/json' \

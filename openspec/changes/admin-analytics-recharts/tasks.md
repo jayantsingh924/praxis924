@@ -36,7 +36,7 @@
 
 - [x] 3.1 `npm view recharts peerDependencies` confirmed React 19 support (`^19.0.0` in range);
       installed `recharts@3.10.1` pinned exactly (`--save-exact`), no peer-dep conflicts.
-- [x] 3.2 Add `frontend/src/app/admin/_components/trend-chart.tsx` — Recharts `AreaChart` under
+- [x] 3.2 Add `frontend/src/domains/administration/components/analytics/trend-chart.tsx` — Recharts `AreaChart` under
       `ResponsiveContainer`, real `XAxis`/`YAxis`, a custom dark-themed `Tooltip` (matching this
       dashboard's card styling, not Recharts' default), single-hue/no-legend (carrying forward
       `area-chart.tsx`'s measured ΔE contrast finding), a labelled empty state, and a hero total
@@ -51,7 +51,7 @@
       (active learners, completions, attempts, signups) fed by the new `/trends` endpoint and the
       range selector; drop the "Logins per day" chart card (data still exists on `/overview`, just
       not rendered here).
-- [x] 4.2 Delete `frontend/src/app/admin/_components/area-chart.tsx` (last caller replaced).
+- [x] 4.2 Delete `frontend/src/domains/administration/components/analytics/area-chart.tsx` (last caller replaced).
 
 ## 5. Verification
 

@@ -361,7 +361,7 @@ experience surfaces waits until the learner can reliably move through the core c
 > lookup infra + ONE real vertical slice (same discipline as every prior phase — prove it on one
 > real thing before scaling), then stopped, per the explicit "ship learner-visible value quickly,
 > not more architecture" instruction.
-- **Infra:** `frontend/src/lib/i18n.ts` — a plain `{key: {en, hi?}}` dictionary + `t()`/`useT()`/
+- **Infra:** `frontend/src/shared/lib/i18n.ts` — a plain `{key: {en, hi?}}` dictionary + `t()`/`useT()`/
   `useLanguage()` (reads `preferred_language` straight off the existing auth store, no separate
   "UI language" state to drift out of sync with it). Deliberately NOT a full i18n library — this
   repo has none yet and doesn't need one for a small, curated string set (per CLAUDE.md, "do NOT
@@ -562,7 +562,7 @@ experience surfaces waits until the learner can reliably move through the core c
      down to a loading skeleton is wrong. The viewer now fades the current content
      (`opacity-40`) and leaves it on screen until the new copy lands.
 - **Extracted** the inline toggle from `(dashboard)/layout.tsx` into
-  `components/language-toggle.tsx` (sliding-pill indicator via `translateX`,
+  `domains/identity/components/language-toggle.tsx` (sliding-pill indicator via `translateX`,
   `motion-reduce:transition-none`, `aria-pressed`, equal-width grid so the pill aligns).
 - **Verified:** `next build` type-checked clean; both images rebuilt and the new strings
   (`Learning language`, `translateX`) confirmed present in the served `.next` bundle.
@@ -2303,7 +2303,7 @@ experience surfaces waits until the learner can reliably move through the core c
   roadmap exactly (110 remaining tasks). No cross-track staleness observed anywhere in the chain.
 
 #### ✅ CLOSED 2026-08-04 — BUG (P0): Lesson Mobile Layout Regression
-- **Root cause:** `frontend/src/components/lucy-shell.tsx` set the `--lucy-lane` CSS variable (an
+- **Root cause:** `frontend/src/domains/mentor/components/lucy-shell.tsx` set the `--lucy-lane` CSS variable (an
   80px right-hand padding reserved for the floating "Ask Lucy" button's DESKTOP lane) unconditionally
   on every learner surface, with no viewport-width gate. On mobile this squeezed the entire lesson
   reading column (headings, prose, code blocks, tables, Discussion) into ~74% of a 375px screen,
@@ -3100,7 +3100,7 @@ existing surfaces only (D6 — UI freeze holds).
   endpoints, D8 enforced at write, tests.
 - [x] **Slice 2 — Mentor Notes speak** (2026-07-30, incl. the owner-review synthesis pass):
   the dashboard Mentor Notes card narrates the engine — deterministic narrator in
-  `lib/lucy-voice.ts` governed by the five stance laws (Voice Guide §7, Amendment 1). Owner
+  `domains/mentor/lib/lucy-voice.ts` governed by the five stance laws (Voice Guide §7, Amendment 1). Owner
   review of the first pass ruled **synthesis, not enumeration**: the card speaks ONE thought
   (narrative → single-focus insight, multi-observation skills merged into one coherent claim →
   joint next step) with one "Practice it now" CTA; ALL evidence (seeds, volume, confidence,
@@ -3481,7 +3481,7 @@ truth for the running sprint: [`product/lucy-presence-sprint1-reference.md`](pro
 **Pass audit 2026-08-03 — code-level compliance verified; owner 5-second review still the
 gate.** Pass 1 **KEEP**: the shipped Guardian IS the canonical product-wide identity (owner
 ruling 2026-08-01), and per the stop rule we ship it rather than chase three asset-less
-directions. Pass 2 compliant: `lib/lucy-motion.ts` (frozen) contains only the allowed
+directions. Pass 2 compliant: `domains/mentor/lib/lucy-motion.ts` (frozen) contains only the allowed
 vocabulary — breathe (`breatheMs`), posture, tilt, turn, gaze — with `guarding` as the
 quietest state (5600ms breath, posture 0.05, "settled stillness"); no waving/bouncing/jumping
 exists anywhere in the motion model. Pass 3 compliant by construction: the entry point shows
@@ -3507,12 +3507,12 @@ face without a voice is the support-bot avatar the original ruling named.
       Journey-Authority-derived. The entry point never composes a next-action claim of its own.
       Copy length is capped by the presence map's `maxLines` for the resolved state, not by a
       number chosen at the call site. *(Risk: Low)*
-- [x] **Greeting is a moment, not furniture** — per-LOCAL-day latch (`lib/lucy-greeting-latch.ts`)
+- [x] **Greeting is a moment, not furniture** — per-LOCAL-day latch (`domains/mentor/lib/lucy-greeting-latch.ts`)
       with one event-driven reappearance when `lead === "celebration"` (backend raises it only on
       a milestone continuity note). Auto-dismiss at 6s. Fails OPEN when localStorage is
       unavailable. *(Risk: Medium — see the untested-logic note below)*
 - [x] **Expression resolved, never chosen** — `mentorStateForLead()` added to
-      `lib/lucy-presence-map.ts` so the delivery vocabulary (`lead`) and the mentor-state
+      `domains/mentor/lib/lucy-presence-map.ts` so the delivery vocabulary (`lead`) and the mentor-state
       vocabulary meet in the map rather than in a component. Unknown leads fall to `idle`
       (`maxLines: 0`) — present and silent, never a guessed tone. *(Risk: Low)*
 - [x] **Ambient signal locked** — the amber dot stays "Lucy has something meaningful for you"

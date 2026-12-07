@@ -65,9 +65,22 @@ Praxis924/
 |   |   |   |-- globals.css
 |   |   |   |-- layout.tsx
 |   |   |   `-- page.tsx
-|   |   |-- services/                       # api-client, auth, admin, content, progress, roadmap, chat, contribution, stream (SSE)
-|   |   |-- components/                     # markdown, lucy-launcher, lesson-chapters, badges, guest-wall, instagram-share
-|   |   `-- store/                          # use-auth-store, use-ui-store (Zustand)
+|   |   |-- domains/                        # mirrors backend/app/domains (see Frontend Strategy)
+|   |   |   |-- identity/                   # auth-service, admin-users-service, guest-wall, language-toggle
+|   |   |   |-- curriculum/                 # types.ts (domain models), admin + content API, badges, domain tree UI
+|   |   |   |-- learning/                   # journey, progress, practice, goals, roadmap; exercise/journey UI
+|   |   |   |-- mentor/                     # Lucy: mentor + chat API, lucy-* components, voice, presence, store
+|   |   |   |-- community/                  # messaging, social, engagement, notifications, push, chat-dock store
+|   |   |   |-- administration/             # analytics, subscriptions, payments, contact, paywall
+|   |   |   `-- marketing/                  # frontend-only: blog, public-site content
+|   |   |       # Each domain owns api/, components/, hooks/, store/, lib/ as needed.
+|   |   `-- shared/                         # mirrors backend core/: no domain knowledge
+|   |       |-- api/                        # api-client (axios + auth/refresh), stream (SSE), errors
+|   |       |-- session/                    # use-auth-store (token + profile), onAuthCleared
+|   |       |-- store/                      # app-wide UI state: use-ui-store, use-paywall-store
+|   |       |-- ui/                         # modal, side-panel, focus-layer, markdown, code-editor, brand-logo
+|   |       |-- motion/  pwa/  layout/      # animation primitives, PWA, public site chrome
+|   |       `-- lib/                        # i18n, site config, date helpers
 |   |-- Dockerfile
 |   |-- package.json
 |   |-- tailwind.config.js
@@ -105,7 +118,34 @@ tables still come from `create_all` on startup. See `CLAUDE.md`.
 
 ## Frontend Strategy
 
-The frontend uses Next.js App Router with route groups for authenticated dashboard screens. Current structure keeps API concerns in `src/services` and auth state in Zustand.
+The frontend uses Next.js App Router with route groups for authenticated dashboard screens, and
+follows the **same domain architecture as the backend**:
+
+- `src/app/` is the route tree only (Next.js requires it). Pages and layouts compose domain
+  components; they do not own reusable logic. A component used by a single route may stay
+  colocated in that route's `_components/`; once a second route needs it, it moves into a domain.
+- `src/domains/<domain>/` uses the backend's domain names: `identity`, `curriculum`, `learning`,
+  `mentor`, `community` and `administration`. A frontend API client lives in the domain that owns its
+  backend router. For example, `adminService` calls `curriculum/api/admin.py`, so it lives in
+  `domains/curriculum/api/`, and `admin-users-service` lives in `identity`. Each domain uses
+  `api/` (typed endpoint clients), `components/`, `hooks/`, `store/` (Zustand) and `lib/` (pure logic)
+  as needed. Shared domain models live in `types.ts` (e.g. `domains/curriculum/types.ts`).
+  `marketing/` is the one frontend-only domain (public site, blog).
+- `src/shared/` is the equivalent of backend `core/`: the API client and session, UI primitives,
+  motion, PWA, site chrome, i18n. **It must never import a domain or `src/app`.** When shared code
+  needs a domain behaviour, invert the dependency. For example, `clearAuth()` runs listeners that
+  domain stores register with `onAuthCleared()`.
+- Domains may import `shared/` and other domains, but never `src/app`.
+
+**Import style:** use relative imports inside one domain (or one `shared/` folder) and the `@/`
+alias for anything else (`@/domains/learning/api/progress-service`, `@/shared/ui/modal`). Domain
+folders have no `index.ts` barrels, because barrels across domains create runtime import cycles
+(identity ↔ community) and weaken tree-shaking in client bundles.
+
+**Enforcement:** `frontend/eslint.config.mjs` fails `npm run lint` if a file in `shared/` imports a domain
+or `src/app`, or if a file in a domain imports `src/app`. `tailwind.config.js` scans `src/app`,
+`src/domains` and `src/shared`. If you add a new source root, add it there too, or its classes are
+purged from production CSS.
 
 Important frontend routes:
 
@@ -122,7 +162,7 @@ Important frontend routes:
 - `/admin` (+ `/admin/technologies/[techId]`, `/admin/frameworks/[fwId]`, `/admin/content/[contentId]`, `/admin/contributions`)
 
 The frontend API base URL comes from `process.env.NEXT_PUBLIC_API_URL` in
-`src/services/api-client.ts`, defaulting to `http://localhost:8000/api/v1` when unset.
+`src/shared/api/api-client.ts`, defaulting to `http://localhost:8000/api/v1` when unset.
 
 ## Environment Variables
 

@@ -125,7 +125,7 @@ bridge network and are exposed through a reverse proxy (TLS, rate limits, and se
               ▼                                ▼
    ┌────────────────────┐          ┌─────────────────────┐
    │  praxis924_frontend │          │   praxis924_backend  │
-   │  Next.js 15 (3000)  │          │   FastAPI (8000)     │
+   │  Next.js 16 (3000)  │          │   FastAPI (8000)     │
    └────────────────────┘          └──────────┬──────────┘
                                               │
                        ┌──────────────────────┼──────────────────────┐
@@ -222,7 +222,7 @@ subsystems, each with its own model:
 | **Code execution** | Wandbox / Piston sandbox (`CODE_RUNNER_PROVIDER`) |
 | **Auth** | JWT (python-jose) + bcrypt/passlib, email verification, brute-force throttling |
 | **Payments** | Razorpay Subscriptions (shipped behind a flag, off by default) |
-| **Frontend** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Zustand, Axios, TanStack Query, Monaco editor, react-markdown, mermaid, dnd-kit |
+| **Frontend** | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Zustand, Axios, TanStack Query, Monaco editor, react-markdown, mermaid, dnd-kit |
 | **PWA** | Web app manifest + service worker + push (VAPID) |
 | **Testing** | pytest (backend unit, contract, and live-stack integration), Playwright (frontend e2e) |
 | **Infra** | Docker Compose (db / redis / backend / frontend), reverse proxy, GitHub Actions CI/CD, GHCR image registry |
@@ -318,10 +318,13 @@ migrations/      Alembic environment + versioned schema alterations
 frontend/src/
   app/(dashboard)/   learner: dashboard, learn/*, roadmap, chat (Lucy), messages, progress
   app/admin/         admin console: technologies → domain tree → frameworks → content/[id]
-  services/          api-client, *-service.ts (content, progress, roadmap, chat, stream, ...)
-  components/        markdown renderer, chat-dock (DMs), badges, ui primitives
+  domains/           identity, curriculum, learning, mentor, community, administration
+                     (mirror the backend domains; each owns api/, components/, hooks/, store/, lib/)
+                     + marketing (frontend-only: public site, blog)
+  shared/            api client, session, ui primitives, motion, pwa, site chrome, i18n
 content_pool_sample/  MIT sample curriculum for local dev and CI (production pool is private)
 docs/              architecture/ decisions/ product/ features/ plans/ ops/ — see docs/README.md
+assets/lucy-source/  original Lucy artwork (source for frontend/public/lucy/; not covered by the MIT license)
 ```
 
 ---
@@ -331,7 +334,7 @@ docs/              architecture/ decisions/ product/ features/ plans/ ops/ — s
 Praxis924's curriculum is the canonical, portably serializable store (ADR 0015): the database is a
 projection of the content-pool folder, and the folder is a faithful, lossless, slug-keyed JSON
 representation of every lesson. The production pool lives in a private repository that maintainers
-clone into `./private` (its `content/` folder is the pool); everyone else uses the sample pool by setting
+clone into `./praxis924-core` (its `content/` folder is the pool); everyone else uses the sample pool by setting
 `CONTENT_POOL_DIR=./content_pool_sample` in `.env` (the default in `.env.example`).
 
 ```text

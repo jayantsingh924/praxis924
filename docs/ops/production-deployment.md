@@ -8,7 +8,7 @@ Operational guide for running Praxis924 in production. Complements
 
 ```
                 ┌──────────────┐
-   Browser ───► │  frontend    │  Next.js 15 (standalone server)  :3000
+   Browser ───► │  frontend    │  Next.js 16 (standalone server)  :3000
                 │  (non-root)  │
                 └──────┬───────┘
                        │  NEXT_PUBLIC_API_URL
@@ -73,7 +73,7 @@ for `db` + `redis` to be **healthy**; `frontend` waits for `backend` to be
   domain you must pass it as a **build ARG** when building the frontend image (e.g.
   `--build-arg NEXT_PUBLIC_API_URL=https://api.example.com/api/v1`), or the deployed
   frontend will ship pointing at localhost.
-- **Datasets:** raw RAG corpora are git-ignored (`data_source/*`). `content_pool/` has
+- **Datasets:** raw RAG corpora are git-ignored (`backend/data_source/*`). `content_pool/` has
   not completed a rights review; do not publish or reuse its curriculum until the
   rights holder and license are confirmed. It must be excluded from any public release meanwhile.
 

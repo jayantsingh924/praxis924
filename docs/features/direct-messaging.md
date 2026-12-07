@@ -72,7 +72,7 @@ bell useless once a conversation got going; this split was made in
 
 - **`/messages`** — the inbox: conversation list, people search, follow/unfollow, and a lite
   social profile in a `SidePanel`.
-- **`components/chat-dock.tsx`** — a floating, Messenger-style dock mounted in **both** the
+- **`domains/community/components/chat-dock.tsx`** — a floating, Messenger-style dock mounted in **both** the
   dashboard and admin layouts. It survives navigation and **owns the single app-wide socket**, so
   there is exactly one connection per tab no matter where the user is.
 - **`MessagesNavBadge`** — aggregate unread, fed by the single-query `/messaging/unread-count`.

@@ -239,7 +239,7 @@ competing with it, so it gets real discovery time.
 - **R2 — The calendar lives on this surface, NOT on Progress.** *"Calendar **time
   navigation** hai. Progress **performance** hai."* Note this reverses the LJX Phase D
   ruling that the calendar is an evidence viewer, not an action surface — deliberately.
-  `components/learning-calendar.tsx` still exists (currently imported by the roadmap page
+  `domains/learning/components/learning-calendar.tsx` still exists (currently imported by the roadmap page
   but never rendered — a dead import to clean up), so v3 does not start from scratch.
 - **R3 — Progress numbers: none in the hero, bars in the explorer.** A per-path bar is
   **navigation metadata**, not motivation, so it does not violate single-home IA (rule A2)

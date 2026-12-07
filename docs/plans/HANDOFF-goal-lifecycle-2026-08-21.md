@@ -700,7 +700,7 @@ all three mapped buckets (not just "learn"). **Passed on the first run** — the
 classification contract was already correct; the gap was entirely in `/journey` reading the
 wrong source.
 
-**Fix — new `GoalJourneyPath` component** (`frontend/src/components/goal-journey-path.tsx`),
+**Fix — new `GoalJourneyPath` component** (`frontend/src/domains/learning/components/goal-journey-path.tsx`),
 wired into `journey/page.tsx` as a THIRD render branch (deliberately separate from the
 existing capped Fold 1/Fold 2, which stand untouched for `KIND_LEGACY` learners — "don't
 break the existing green journey" was explicit): when `current_journey.kind === "goal"`, the
@@ -1312,8 +1312,8 @@ backend/app/tests/test_onboarding_reset.py
 backend/app/tests/test_roadmap_no_autogenerate.py
 backend/app/tests/test_learner_initialization_pipeline.py   (contract updated deliberately)
 frontend/src/app/(dashboard)/goal/page.tsx
-frontend/src/services/goal-path-service.ts
-frontend/src/services/auth-service.ts
+frontend/src/domains/learning/api/goal-path-service.ts
+frontend/src/domains/identity/api/auth-service.ts
 frontend/src/app/(dashboard)/profile/page.tsx
 frontend/src/app/(dashboard)/layout.tsx          (My Goal nav)
 ```
@@ -1328,7 +1328,7 @@ backend/app/tests/test_journey_authority_goal_first.py
 backend/app/tests/test_learner_state.py          (frozen-contract pin updated deliberately)
 frontend/src/app/(dashboard)/journey/page.tsx
 frontend/src/app/(dashboard)/dashboard/page.tsx  (start_track suppressed for a goal journey)
-frontend/src/services/learner-service.ts
+frontend/src/domains/learning/api/learner-service.ts
 ```
 
 **3 — content coverage + canonical skill + admin workflow**
@@ -1353,7 +1353,7 @@ backend/app/repositories/progress_repository.py
 backend/app/main.py                              (model imports)
 backend/migrations/versions/e5f7a9c2b4d8_attempt_source_marker.py
 backend/app/tests/test_diagnostic_evidence_contract.py
-frontend/src/components/diagnostic-panel.tsx
+frontend/src/domains/learning/components/diagnostic-panel.tsx
 ```
 
 **5 — documentation**
@@ -1369,7 +1369,7 @@ CLAUDE.md                                        (stale test.db trap)
 Also in group 1/3 from an earlier slice in the same session: the admin dashboard framing work
 (`backend/app/api/v1/admin.py` dashboard summary, `backend/app/schemas/content.py`,
 `backend/app/tests/test_dashboard_needs_attention.py`, `frontend/src/app/admin/dashboard/page.tsx`,
-`frontend/src/app/admin/content/page.tsx`, `frontend/src/services/admin-dashboard-service.ts`,
+`frontend/src/app/admin/content/page.tsx`, `frontend/src/domains/curriculum/api/admin-dashboard-service.ts`,
 `frontend/src/app/admin/content/[contentId]/*`).
 
 ## MUST NOT be committed with this work
@@ -1388,8 +1388,8 @@ frontend/src/app/(dashboard)/{learn/lessons/[lessonId],progress}/page.tsx
 frontend/src/app/onboarding/page.tsx
 frontend/src/app/admin/users/page.tsx
 frontend/src/components/{markdown,exercise-item}.tsx
-frontend/src/services/content-service.ts
-frontend/src/store/use-auth-store.ts
+frontend/src/domains/curriculum/api/content-service.ts
+frontend/src/shared/session/use-auth-store.ts
 docs/project-plan.md
 
 # Found untracked (2026-08-25 re-check before commit) — same other-session i18n/translation
@@ -1403,8 +1403,8 @@ backend/app/tests/test_learner_language.py
 backend/app/tests/test_translation_workflow.py
 backend/app/tests/test_publish_pool_autosync.py         (content_pool sync, not this work)
 frontend/src/app/admin/content/[contentId]/_components/TranslationPanel.tsx
-frontend/src/components/language-toggle.tsx
-frontend/src/lib/i18n.ts
+frontend/src/domains/identity/components/language-toggle.tsx
+frontend/src/shared/lib/i18n.ts
 ```
 
 ## Known limitations

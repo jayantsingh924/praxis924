@@ -71,8 +71,8 @@ flowchart TD
 
 | Transport | Client | Used by | Gotcha |
 | --- | --- | --- | --- |
-| **AG-UI / SSE** | `services/agui-stream.ts` | Lucy | Errors are *coded*: 429 `lucy_daily_limit_exceeded` before the run, `RUN_ERROR` mid-run. Branch on the code. |
-| **Plain SSE** | `services/stream.ts` | explain-code only | Discards `res.status` — a quota 429 is indistinguishable from a crash. Legacy; migrate when its backend moves. |
+| **AG-UI / SSE** | `domains/mentor/api/agui-stream.ts` | Lucy | Errors are *coded*: 429 `lucy_daily_limit_exceeded` before the run, `RUN_ERROR` mid-run. Branch on the code. |
+| **Plain SSE** | `shared/api/stream.ts` | explain-code only | Discards `res.status` — a quota 429 is indistinguishable from a crash. Legacy; migrate when its backend moves. |
 | **WebSocket** | `/api/v1/messaging/ws` | Direct messaging | Prod nginx needs an `Upgrade` block; the Next dev server does **not** proxy the upgrade. [features/direct-messaging.md](features/direct-messaging.md) |
 
 ---

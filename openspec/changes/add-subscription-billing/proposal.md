@@ -60,6 +60,6 @@ backups is a liability, not a milestone. The proposal ships; the *enablement* wa
 - **Config / infra:** `RAZORPAY_PLAN_ID_MONTHLY/YEARLY`, `RAZORPAY_WEBHOOK_SECRET`,
   `SUBSCRIPTION_TRIAL_DAYS`, `SUBSCRIPTION_ENFORCED`; all added to the `docker-compose.yml` backend env
   allowlist (a value in `.env` never reaches the container otherwise); nginx must pass the webhook path.
-- **Frontend:** new `services/subscription-service.ts`, a real `/billing` page, paywall UI, trial badge.
+- **Frontend:** new `domains/administration/api/subscription-service.ts`, a real `/billing` page, paywall UI, trial badge.
 - **Dependencies:** none new (the `razorpay` SDK is already installed for the spike).
 - **Sequencing:** Phase 3; enablement gated behind beta + Gate 3. Ships disabled.

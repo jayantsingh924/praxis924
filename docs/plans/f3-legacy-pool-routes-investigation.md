@@ -127,7 +127,7 @@ startup caller too, not just the four HTTP routes.
   response)
 - `backend/app/main.py:105-109` — `SEED_POOL_DIR` startup seeding call site (decide whether it
   keeps using the legacy importer or is also deprecated/documented as legacy-only)
-- `frontend/src/services/admin-service.ts:710-723` — `exportPool`/`importPool`/`scanPool`/
+- `frontend/src/domains/curriculum/api/admin-service.ts:710-723` — `exportPool`/`importPool`/`scanPool`/
   `importPoolDir` client methods
 - `frontend/src/app/admin/page.tsx` — Export/Import buttons, scan-driven pending-content state
   (`scan`, `refreshScan`, `handleImportDir`, `handleImportPool`, `handleExportPool`) and their UI

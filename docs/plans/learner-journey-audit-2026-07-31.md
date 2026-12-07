@@ -21,7 +21,7 @@ causes *deeper* than the symptom; the counts: **4 critical, 7 high, 6 medium, 3 
 ### C1. Answered quiz state is NEVER persisted or restored — the "reset" is real, and it's a backend gap
 The owner's #5 ("maine complete kiya tha… reset?!") confirmed, with a deeper cause than UI:
 - `ExerciseItem` keeps every bit of answer state in component-local `useState` — nothing
-  hydrates prior answers (`components/exercise-item.tsx:78-89`).
+  hydrates prior answers (`domains/learning/components/exercise-item.tsx:78-89`).
 - **The API cannot return attempts even if the UI wanted them**: `progress-service.ts:50-73`
   has only `recordAttempt` (POST); `backend/app/api/v1/progress.py:84-102` has **no GET**
   for exercise attempts. (Challenges DO have `listAttempts` — the asymmetry proves the gap.)
@@ -52,7 +52,7 @@ where learning happens.
 - The AI Result panel contains **zero links or buttons**
   (`app/practice/[lessonId]/page.tsx:821-851`). `verdictNext()` renders *"Next: carry this
   into the following lesson while it's fresh."* as **plain text** (`:846`,
-  `lib/lucy-voice.ts:225-231`) — the mentor prescribes an action and the interface offers
+  `domains/mentor/lib/lucy-voice.ts:225-231`) — the mentor prescribes an action and the interface offers
   no way to perform it. Exits require finding the header back-arrow or tab-switching.
 - The challenge LIST also ends without an onward block (`:628-664`); the quiz tab got one
   (`:557-593`, added because it "previously dead-ended") — the same fix never reached the

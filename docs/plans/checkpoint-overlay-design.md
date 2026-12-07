@@ -34,7 +34,7 @@ Full-viewport, opaque (not a dim-and-peek), rendered through the existing `creat
 primitive so no `backdrop-blur` ancestor can trap it (CLAUDE.md's overlay rule). It is
 NOT the `<Modal>` component: a modal reads as an interruption of the page; this reads as
 a *place you stepped into*.
-**Reuses:** `components/ui/side-panel.tsx`'s portal + scroll-lock + Escape mechanics —
+**Reuses:** `shared/ui/side-panel.tsx`'s portal + scroll-lock + Escape mechanics —
 new component, same load-bearing skeleton, so the 17-times-shipped layout bug can't recur.
 
 ### D2 — Scroll position is sacred
@@ -94,7 +94,7 @@ covers it rather than dodging it.
    this before we move on."); the system owns the question. Her voice never appears
    inside the question.
 
-**Built:** `components/checkpoint-overlay.tsx` + inline trigger in the lesson viewer;
+**Built:** `domains/learning/components/checkpoint-overlay.tsx` + inline trigger in the lesson viewer;
 copy in `CHECKPOINT` (lucy-voice). Verified: focus layer is topmost over sidebar/header/
 content (probed with `elementFromPoint`), scroll preserved, lesson still painted behind.
 

@@ -130,24 +130,24 @@ and creates a framework via `technology_id`. `admin/page.tsx:160` uses it throug
 
 | File | Change | Size |
 |---|---|---|
-| `services/admin-service.ts` | **Add** `Domain` interface + 11 API fns; **fix** `Framework` type (`technology_id` → `domain_id`/`domain_name`/`technology_name`) | +~120 lines |
+| `domains/curriculum/api/admin-service.ts` | **Add** `Domain` interface + 11 API fns; **fix** `Framework` type (`technology_id` → `domain_id`/`domain_name`/`technology_name`) | +~120 lines |
 | `admin/technologies/[techId]/page.tsx` | **Core rewrite.** Flat framework list → expandable Domain tree with frameworks as leaves | 1252 lines — the big one |
 | `admin/frameworks/[fwId]/_components/FrameworkHeader.tsx` | Breadcrumb `Tech / Path` → `Tech / Domain / … / Path`; fixes F2 | ~15 lines |
 | `admin/frameworks/[fwId]/page.tsx` | Pass domain context to header | small |
 | `admin/page.tsx` | Technologies list; `createFramework` flow (D3) | ~40 lines |
 | `admin/contributions/page.tsx` | Uses `contentService.listFrameworks(techSlug)` for filters — flat; low priority | ~10 lines |
 | **New** `admin/technologies/[techId]/_components/DomainTree.tsx` | Tree + expand/collapse + DnD | new, ~250 lines |
-| **New** `admin/_components/DomainBreadcrumb.tsx` | Shared breadcrumb | new, ~40 lines |
+| **New** `admin/_components/DomainBreadcrumb.tsx` (now `frontend/src/domains/curriculum/components/admin/DomainBreadcrumb.tsx`) | Shared breadcrumb | new, ~40 lines |
 
 ### Learner / shared surface
 
 | File | Change | Blocked? |
 |---|---|---|
-| `services/content-service.ts` | `listFrameworks(techSlug)` → domain-aware | **Yes — D2** |
+| `domains/curriculum/api/content-service.ts` | `listFrameworks(techSlug)` → domain-aware | **Yes — D2** |
 | `learn/page.tsx` | Technology grid → optionally domain-grouped | Yes — D2 |
 | `learn/technologies/[techSlug]/page.tsx` | Currently groups frameworks by `learning_level` (Foundation/Intermediate/Professional); would group by Domain instead | Yes — D2 |
 | `learn/frameworks/[fwId]/page.tsx` | Breadcrumb needs domain path | Yes — D2 |
-| `chat/page.tsx` + `services/chat-service.ts` | `curriculumScope: { lesson_id, framework_id, technology_id }` — Lucy's scope object still technology-shaped | Partly (D4) |
+| `chat/page.tsx` + `domains/mentor/api/chat-service.ts` | `curriculumScope: { lesson_id, framework_id, technology_id }` — Lucy's scope object still technology-shaped | Partly (D4) |
 
 **Note:** `learn/technologies/[techSlug]/page.tsx` is only 93 lines and renders a `techSlug.replace(/-/g," ")`
 heading — it never fetches the Technology record. Cheap to rewrite once endpoints exist.

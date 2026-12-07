@@ -37,7 +37,7 @@ So this lands in a **future dogfood cycle** — after Lucy Presence ships — no
 re-opened Journey epic. Whoever picks it up implements a straight spine; they do not
 re-open whether the curve could be tuned.
 
-Where it lives: the `useRail()` hook in `frontend/src/components/journey-story.tsx`
+Where it lives: the `useRail()` hook in `frontend/src/domains/learning/components/journey-story.tsx`
 measures real dot positions and draws a bezier through them. A straight spine makes the
 measurement itself mostly unnecessary — the dots already sit on one x-axis. Expect this to
 *delete* code, not add it.
@@ -124,7 +124,7 @@ And inside the surface itself, v2 added the layer whose absence caused the regre
 before            after
 Backend           Backend
    ↓                 ↓
-  UI              Editorial      ← src/lib/journey-editorial.ts
+  UI              Editorial      ← src/domains/learning/lib/journey-editorial.ts
                      ↓
                     UI
 ```

@@ -217,14 +217,14 @@ CLAUDE.local.md
 
 # Large RAG datasets — never commit raw corpora (multi-MB). Keep the folder,
 # ignore its contents. Curriculum lives in content_pool/ instead.
-data_source/*
-!data_source/.gitkeep
+backend/data_source/*
+!backend/data_source/.gitkeep
 
 # Production curriculum (and later the engine and internal docs) lives in a private repo,
-# praxis924-core, cloned into ./private.
+# praxis924-core, cloned into ./praxis924-core.
 # It is excluded from the MIT license, so it is never committed here. The open-source repo ships
 # content_pool_sample/ instead (set CONTENT_POOL_DIR=./content_pool_sample in .env).
-/private/
+/praxis924-core/
 /content_pool/
 
 # Local database backups and dumps

@@ -91,7 +91,7 @@ page bottom" **unconditionally** and becomes primary only when the primary act i
 
 ## D5 — One vocabulary, in the voice module
 
-Each act has exactly one canonical label and one register, in `lib/lucy-voice.ts`. Screens
+Each act has exactly one canonical label and one register, in `domains/mentor/lib/lucy-voice.ts`. Screens
 render `JOURNEY_ACTS[act]` — **no screen writes its own CTA copy.** This is the same rule the
 Step-1 walkthrough already forced after finding five vocabularies for one state (W2); the CTA
 is where it would grow back.

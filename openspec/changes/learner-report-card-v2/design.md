@@ -9,7 +9,7 @@ to render next to each other:
 2. The admin dashboard (`admin/users/[userId]/page.tsx`) renders raw tiles from those three
    payloads directly — no grade, no avatar, `last_active` shown verbatim (attempts/completions
    only, login excluded).
-3. The PDF (`utils/user-activity-report.ts`) fetches the *same* three payloads a second time and
+3. The PDF (`domains/identity/lib/user-activity-report.ts`) fetches the *same* three payloads a second time and
    runs its own derivation on top: `computeRating()` blends `progress.last_active` with
    `activity.totals.last_login_at` into a single "days since activity" figure that feeds both the
    grade and the "Recent activity"/"No activity in N days" copy — a blend the dashboard's own
@@ -159,7 +159,7 @@ copy has nowhere to reappear — both the dashboard and PDF format from the same
    independently verifiable (no dependency on the new endpoint).
 3. Repoint the admin learner-detail dashboard to also fetch `/report` and render the on-screen
    engagement/risk section from it.
-4. Rewrite `utils/user-activity-report.ts` to consume the fetched `LearnerReport` instead of
+4. Rewrite `domains/identity/lib/user-activity-report.ts` to consume the fetched `LearnerReport` instead of
    calling `computeRating()` on raw `progress`/`activity` payloads; delete `computeRating()`.
 5. No feature flag needed — this is an admin-only, low-traffic surface with no external/learner-
    facing contract change; rollback is a plain revert of the four steps above (steps 1–2 are

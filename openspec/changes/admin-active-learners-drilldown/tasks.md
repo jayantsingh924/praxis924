@@ -47,7 +47,7 @@
 
 ## 4. Frontend — active-learners list page
 
-- [x] 4.1 Add `activeLearners(params)` to `frontend/src/services/admin-analytics-service.ts`
+- [x] 4.1 Add `activeLearners(params)` to `frontend/src/domains/administration/api/admin-analytics-service.ts`
       (or wherever the existing `overview()` call lives) + matching TS types
       (`ActiveLearnerRow`, `ActiveLearnersResponse`, reusing `LearnerReportPerson`-style field
       names where they overlap, per design.md's "reuse existing DTO field names" convention).

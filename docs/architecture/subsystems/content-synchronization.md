@@ -63,7 +63,7 @@ History                sync_runs + GET /admin/sync/history  observational, appen
 - Backend: `domains/curriculum/services/content_serialization.py`, `content_hash.py`,
   `content_sync.py`; routes in `domains/curriculum/api/admin.py` (`/admin/sync/*`);
   model `SyncRun` in `domains/curriculum/models/content.py`; flag `CONTENT_AUTHORING_ENV`.
-- Frontend: `app/admin/_components/SyncPanel.tsx` (pure renderer) + `services/admin-service.ts` (`sync*`).
+- Frontend: `domains/curriculum/components/admin/SyncPanel.tsx` (pure renderer) + `domains/curriculum/api/admin-service.ts` (`sync*`).
 - Tests: `app/tests/test_content_sync.py` (states, schema-freeze, selective apply, verify, authoring guard, history).
 
 ## v2 (future ADR, not patches to v1)

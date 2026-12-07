@@ -21,8 +21,12 @@ Check specifically:
   per prompt, so respect `MAX_SOURCE_CHARS`. Generation failures should raise `LLMUnavailableError`
   (leave the lesson re-runnable), not persist placeholder content.
 - **Secrets:** no API keys/passwords committed; only `.env` (git-ignored) holds them.
-- **Frontend:** client components for interactivity; API via `services/*-service.ts`/`apiClient`;
-  relative imports; match existing dark-theme Tailwind tokens; keep proprietary file headers.
+- **Frontend:** client components for interactivity. Code is domain-based, mirroring the backend:
+  `src/domains/<domain>/{api,components,hooks,store,lib}` with API clients in
+  `domains/<domain>/api/*-service.ts` over `shared/api/api-client`. `src/shared/` must never import
+  a domain or `src/app`, and domains must never import `src/app` (ESLint enforces both). Use
+  relative imports inside a domain and the `@/` alias across domains/shared. Match the existing
+  dark-theme Tailwind tokens and keep the proprietary file headers.
 - **Correctness:** auth/role checks, error handling, async/background-task DB sessions (own session
   per task), input validation, and any obvious bug.
 

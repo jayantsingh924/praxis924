@@ -21,7 +21,7 @@ post-beta. This spike is allowed ahead of that only because it is inert and prod
 - Backend: `core/config.py` (`RAZORPAY_KEY_ID/SECRET`, `payments_spike_enabled`),
   `schemas/payment.py`, `services/payments_razorpay.py`, `api/v1/payments.py`, router in `api/v1/__init__.py`,
   `razorpay` in `pyproject.toml`.
-- Frontend: `services/payment-service.ts`, `app/(dashboard)/billing/page.tsx` (test page).
+- Frontend: `domains/administration/api/payment-service.ts`, `app/(dashboard)/billing/page.tsx` (test page).
 - Infra: `docker-compose.yml` backend env allowlist (`RAZORPAY_*` — required or the key never reaches
   the container), `.env.example` placeholders.
 

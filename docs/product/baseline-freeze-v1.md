@@ -39,7 +39,7 @@ and what was consciously deferred — the day new-curriculum work became routine
 - Hierarchy plan **Item 3**: optional `javascript-fundamentals` slug tidy.
 - `standardize-db-schema` OpenSpec change (enums→strings, JSON→JSONB, naming) — open.
 - ~32 env-dependent Lucy/review test failures in local (non-Docker) runs; CI is green.
-- Explain-code still on legacy ad-hoc SSE (`services/stream.ts`) — migrate when its backend moves.
+- Explain-code still on legacy ad-hoc SSE (`shared/api/stream.ts`) — migrate when its backend moves.
 - Pydantic class-based `config` deprecation warnings across schemas (V3 removal horizon).
 
 ## Known operational risks (accepted at freeze — §4 of project-plan is the tracker)

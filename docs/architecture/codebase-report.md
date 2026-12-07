@@ -84,7 +84,7 @@ Praxis924 is a containerized full-stack web application:
 Browser / PWA
     |
     v
-Next.js 15 App Router frontend
+Next.js 16 App Router frontend
     |
     | REST, SSE, WebSocket
     v
@@ -110,7 +110,7 @@ FastAPI backend under /api/v1
 
 | Layer | Implementation | Responsibility |
 | --- | --- | --- |
-| Frontend | `frontend/src/app`, Next.js 15, React 19, Tailwind | Learner UI, admin console, auth shell, PWA registration, API calls, streaming UI, WebSocket messaging. |
+| Frontend | `frontend/src/app`, Next.js 16, React 19, Tailwind | Learner UI, admin console, auth shell, PWA registration, API calls, streaming UI, WebSocket messaging. |
 | Backend API | `backend/app/api/v1`, FastAPI | Authenticated REST/SSE/WebSocket API grouped by product module. |
 | Backend domain services | `backend/app/services` | AI orchestration, generation, data-source indexing, messaging, push, code execution, achievements, progress workflows. |
 | Persistence | `backend/app/models`, `backend/app/repositories`, Postgres | Relational data, vector embeddings, progress, content, messaging, audit logs. |
@@ -202,10 +202,10 @@ Docker Compose:
 | Hugging Face embeddings | RAG embeddings | Feature extraction for `ContentChunk.embedding`. | `embeddings.py` | OpenAI embeddings, local sentence-transformers. |
 | Wandbox/Piston | Code execution | Remote sandbox for Python execution. | `code_runner.py` | Judge0, custom sandbox, Docker firecracker. |
 | PyWebPush | Push notifications | Web Push delivery. | `push_service.py`, `push.py` | Firebase Cloud Messaging. |
-| Next.js 15 | Frontend | App Router, server/build pipeline, standalone output. | `frontend/src/app`, `next.config.js` | Vite SPA, Remix. |
+| Next.js 16 | Frontend | App Router, server/build pipeline, standalone output. | `frontend/src/app`, `next.config.js` | Vite SPA, Remix. |
 | React 19 | UI | Component rendering. | `frontend/package.json` | React 18, Vue, Svelte. |
 | Tailwind CSS | Styling | Utility CSS with custom design tokens. | `globals.css`, `tailwind.config.js` | CSS modules, Chakra, MUI. |
-| Zustand | Client state | Lightweight auth/UI/chat dock stores. | `frontend/src/store/*` | Redux Toolkit, Jotai. |
+| Zustand | Client state | Lightweight auth/UI/chat dock stores. | `frontend/src/shared/session`, `frontend/src/shared/store`, `frontend/src/domains/*/store` | Redux Toolkit, Jotai. |
 | Axios | API client | REST calls with auth/refresh interceptors. | `api-client.ts` | Fetch wrapper, React Query mutations. |
 | React Query | Data fetching | Installed; usage appears limited/not central. | `@tanstack/react-query` | SWR, custom hooks. |
 | Monaco Editor | Code UI | Coding challenge editor. | `code-editor.tsx` | CodeMirror. |
@@ -229,16 +229,15 @@ Docker Compose:
 | `/backend/app/tests` | Backend pytest suite. | `test_auth.py`, `test_lucy_*`, `test_messaging.py` | Validates major backend behavior. |
 | `/frontend` | Next.js frontend. | `package.json`, `next.config.js`, `Dockerfile`, `src/app` | Calls backend REST/SSE/WebSocket APIs. |
 | `/frontend/src/app` | App Router pages/layouts. | `(dashboard)/*`, `admin/*`, `login`, `register`, `practice` | Defines learner/admin/public routes. |
-| `/frontend/src/services` | API client layer. | `api-client.ts`, `admin-service.ts`, `content-service.ts`, `chat-service.ts` | Centralizes endpoint usage and frontend DTOs. |
-| `/frontend/src/components` | Shared UI and feature components. | `chat-dock.tsx`, `notification-bell.tsx`, `markdown.tsx` | Used by layouts/pages. |
-| `/frontend/src/store` | Zustand stores. | `use-auth-store.ts`, `use-ui-store.ts`, `use-chat-dock-store.ts` | Client auth/session/UI state. |
+| `/frontend/src/domains/<domain>` | Domain modules that mirror `backend/app/domains` (identity, curriculum, learning, mentor, community, administration; plus frontend-only marketing). | `api/*-service.ts`, `components/`, `hooks/`, `store/`, `lib/`, `curriculum/types.ts` | Each feature's API client, UI, state and logic live in one place. |
+| `/frontend/src/shared` | Cross-cutting code with no domain knowledge (the backend `core/` equivalent). | `api/api-client.ts`, `session/use-auth-store.ts`, `ui/modal.tsx`, `ui/markdown/markdown.tsx` | Used by every domain. Must not import domains (enforced by ESLint). |
 | `/frontend/public` | Static PWA assets. | `manifest.json`, `sw.js`, icons, `offline.html` | Used by root layout PWA registration. |
 | `/docs` | Product, architecture, ops, features, decisions. | `docs/ops/production-deployment.md`, `docs/architecture/*` | Prior documentation and runbooks. |
 | `/openspec` | Specs and change proposals. | `specs/*`, `changes/*` | Product/architecture design history. |
 | `/infra/terraform` | AWS infra skeleton. | `main.tf`, `variables.tf`, `user_data.sh` | EC2/EBS/S3 backup deployment plan. |
 | `/scripts` | Ops scripts. | `db-backup.sh`, `db-restore.sh`, `check_migration_drift.sh` | Database maintenance and migration checks. |
 | `/content_pool` | Portable curriculum export/import area. | `README.md` | Can seed backend via `SEED_POOL_DIR`. |
-| `/data_source` | Local raw data source placeholder. | `.gitkeep` | Raw corpora are intentionally not committed. |
+| `/backend/data_source` | Local raw data source placeholder (git-ignored, excluded from the backend image). | `.gitkeep` | Raw corpora are intentionally not committed. |
 
 ## 5. Backend Deep Dive
 
@@ -380,7 +379,7 @@ failover. That anti-pattern is now banned outright and CI enforces it — see
 
 ### Frontend Architecture
 
-The frontend is a Next.js 15 App Router application. Most pages are client components that call typed service modules under `frontend/src/services`.
+The frontend is a Next.js 16 App Router application. Most pages are client components that call typed service modules under `frontend/src/domains/<domain>/api` (shared HTTP plumbing in `frontend/src/shared/api`). See `folder-structure-and-strategy.md` → Frontend Strategy for the layering rules.
 
 High-level layout:
 

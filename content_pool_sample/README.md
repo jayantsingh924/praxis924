@@ -9,7 +9,7 @@ content sync and CI all run without the production curriculum.
   one path with two lessons. Each lesson has the four required sections and
   five multiple-choice exercises.
 - **Production curriculum:** kept in a separate private repository. Maintainers
-  clone it into `./private`, which this repo ignores.
+  clone it into `./praxis924-core`, which this repo ignores.
 
 ## Use it
 

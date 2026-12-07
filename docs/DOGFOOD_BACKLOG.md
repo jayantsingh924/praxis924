@@ -347,7 +347,7 @@ Reading the code first is what kept this from becoming a rebuild:
 > *"It must never infer skill or mastery."*
 
 Not an ADR 0026 violation: a count the learner can verify on the same screen is an
-observation, not an inference. **Shipped `6f8bb3f`** — `lib/journey-facts.ts`, with the
+observation, not an inference. **Shipped `6f8bb3f`** — `domains/learning/lib/journey-facts.ts`, with the
 forbidden vocabulary as data + a guard the render filters through.
 
 **R6 — Greeting and Mentor Notes are NOT merged. ADR 0026 stands.** Differentiate them
@@ -543,7 +543,7 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
 - [x] **D9 — The Progress card shows numbers with no interpretation.** — DONE `121dbad`
   *Observation:* "3/9 · Level 3 · 800 XP" means nothing to a learner.
   *Wanted:* "One-third complete · 6 lessons remaining · building consistency."
-  *Shipped:* `lib/progress-meaning.ts` → **"One-third of Python Basics complete — 6 lessons
+  *Shipped:* `domains/learning/lib/progress-meaning.ts` → **"One-third of Python Basics complete — 6 lessons
   remaining."** Restates only what the tiles show, so it cannot contradict them. Plain
   fractions only on exact multiples; otherwise a percentage. **"building consistency" was
   deliberately NOT included** — a streak claim is encouragement, not a restatement, and on a
@@ -558,7 +558,7 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   **EVIDENCE (2026-08-07):** grep for `from=` / `returnTo=` / `return_to=` / `backTo=` across
   `frontend/src` returned **zero occurrences**. Context flowed INTO Lucy from every entry point
   (`?lesson_id=`, `&exercise_attempt_id=`) and nothing carried the learner back.
-  **DONE — `b54f8b7`.** `lib/lucy-return.ts` (pure resolver, closed `lesson|practice`
+  **DONE — `b54f8b7`.** `domains/mentor/lib/lucy-return.ts` (pure resolver, closed `lesson|practice`
   vocabulary), origin captured before `router.replace` strips the query, control rendered in the
   existing grounding banner, four entry points updated.
   *Design note worth keeping:* the label is honest about its source. "Return to lesson" is only
@@ -724,14 +724,14 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   - **Surface:** [`app/practice/[lessonId]/page.tsx`](../frontend/src/app/practice/[lessonId]/page.tsx),
     `tab === "quiz"` → `practiceExercises.map(...)` inside `space-y-4`. Every question renders at
     once in one scroller. Confirmed.
-  - **Per-question state lives in [`ExerciseItem`](../frontend/src/components/exercise-item.tsx)**,
+  - **Per-question state lives in [`ExerciseItem`](../frontend/src/domains/learning/components/exercise-item.tsx)**,
     not the page: `picked` / `typed` / `revealed` / `recorded` / `shuffledOptions`. The page owns
     only the list. **There is no quiz-level cursor anywhere** — that is the one genuinely new
     piece of state D22 needs.
   - **One-question-at-a-time ALREADY EXISTS — twice**, on a shared, owner-approved, FROZEN
-    primitive [`ui/focus-layer.tsx`](../frontend/src/components/ui/focus-layer.tsx):
-    [`CheckpointOverlay`](../frontend/src/components/checkpoint-overlay.tsx) (Quick Check, renders
-    `1 of 2` + one `ExerciseItem`) and [`FinishLayer`](../frontend/src/components/finish-layer.tsx)
+    primitive [`ui/focus-layer.tsx`](../frontend/src/shared/ui/focus-layer.tsx):
+    [`CheckpointOverlay`](../frontend/src/domains/learning/components/checkpoint-overlay.tsx) (Quick Check, renders
+    `1 of 2` + one `ExerciseItem`) and [`FinishLayer`](../frontend/src/domains/learning/components/finish-layer.tsx)
     (the review walk — `cursor`, `advance()`, `x of y`, Next/Last footer). **D22 must reuse this,
     not hand-roll a third.** CLAUDE.md: hand-rolled overlays shipped the same layout bug ~17×.
   - **Backend: ZERO change.** Attempts are per-exercise POSTs; the lesson returns all exercises in
@@ -775,8 +775,8 @@ skill metadata. **Do not modify Lucy to compensate for missing evidence.**"*
   | File | Change |
   |---|---|
   | `app/practice/[lessonId]/page.tsx` | list → stepper: `cursor` + `goPrev`/`goNext`, an END panel at `cursor === length`, finish trigger moved off `handleRecorded` onto the final Next |
-  | `components/exercise-item.tsx` | **additive only** — optional `stagger` prop; answer/feedback behaviour untouched |
-  | `lib/lucy-voice.ts` | new `QUIZ_NAV` register (position / prev / next / last / end-panel copy) |
+  | `domains/learning/components/exercise-item.tsx` | **additive only** — optional `stagger` prop; answer/feedback behaviour untouched |
+  | `domains/mentor/lib/lucy-voice.ts` | new `QUIZ_NAV` register (position / prev / next / last / end-panel copy) |
   | backend | **none** |
 
   Ruling implemented as a **latch, not a re-check**: `crossedRef` records the ladder crossing at

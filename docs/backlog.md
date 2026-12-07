@@ -179,7 +179,7 @@ every API response blocked by CORS. The POST succeeded server-side (HTTP 200, va
 credentials), the browser discarded it, and the screen said the password was wrong. Two full
 suite runs were spent chasing a credential problem that did not exist.
 
-This is the **same defect class `CLAUDE.md` already calls out** for `services/stream.ts`
+This is the **same defect class `CLAUDE.md` already calls out** for `shared/api/stream.ts`
 discarding `res.status` — where quota exhaustion (429) renders identically to a crash. One
 message for many causes is a diagnosability bug, not a copy choice.
 
@@ -435,7 +435,7 @@ Already **done & verified** this cycle (see the change's `tasks.md` for detail):
 ### 2. Direct messaging (real-time DMs)
 **OpenSpec:** [`openspec/changes/archive/2026-07-18-add-direct-messaging/`](../openspec/changes/archive/2026-07-18-add-direct-messaging/) — **shipped & archived** (2026-07-18). Spec: [`openspec/specs/direct-messaging/spec.md`](../openspec/specs/direct-messaging/spec.md); feature doc: [`docs/features/direct-messaging.md`](features/direct-messaging.md).
 **Status:** Shipped. Backend verified (REST 9/9 + live WebSocket 4/4 through the Redis backplane); nginx WS block committed; pytest suite in place; frontend builds & type-checks clean. Tables `conversations`/`conversation_participants`/`messages` live. **What remains below is follow-up work, not delivery work.**
-**UI:** `/messages` is the inbox list; threads open in a **floating ChatDock** (`components/chat-dock.tsx`, mounted in the dashboard layout) that persists across navigation and owns the single app-wide WebSocket — Messenger/Instagram-style "chat while you work".
+**UI:** `/messages` is the inbox list; threads open in a **floating ChatDock** (`domains/community/components/chat-dock.tsx`, mounted in the dashboard layout) that persists across navigation and owns the single app-wide WebSocket — Messenger/Instagram-style "chat while you work".
 **Audit follow-ups — DEFERRED (from the 2026-07-14 audit; the High/impactful ones were fixed):**
 - **DM dedup race** (Medium): concurrent "start chat" between the same two users can create two 1-on-1 conversations — no DB-level uniqueness. Fix = a deterministic ordered-pair `dm_key` column + unique index (schema change).
 - **Multi-tab room eviction** (Medium): `ws_manager._rooms` is keyed by user_id, not per-socket — closing one tab evicts a second tab's live typing/presence for the same conversation. Fix = per-(user, socket) room refcount.
@@ -638,7 +638,7 @@ a PG enum).
 any of the options below without that decision first.
 
 **Current finding.** The Lesson Visual System's renderer is real and already
-production-capable: `frontend/src/components/lesson-visuals.tsx` implements **7 visual kinds**
+production-capable: `frontend/src/shared/ui/markdown/lesson-visuals.tsx` implements **7 visual kinds**
 (`flow`, `reveal`, `memory`, `bars`, `compare`, `tokens`, `spectrum` — the file's own header
 comment is stale and lists only 6), each with a line-based DSL that degrades to a legible plain
 fallback for any renderer that doesn't recognize it. **6 of the 7 kinds already appear in real,

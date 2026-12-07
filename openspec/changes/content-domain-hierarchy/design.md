@@ -565,7 +565,7 @@ prompts `curriculum_designer.py`, `learning_path_designer.py`, `syllabus_designe
 **Frontend:** `admin/technologies/[techId]/page.tsx` (framework CRUD + curriculum + reorder),
 `admin/frameworks/[fwId]/_components/FrameworkHeader.tsx` (breadcrumb),
 `(dashboard)/learn/technologies/[techSlug]/page.tsx` (learner two-level browse),
-`services/admin-service.ts` + `services/content-service.ts` (types + `listFrameworks`/`createFramework`/
+`domains/curriculum/api/admin-service.ts` + `domains/curriculum/api/content-service.ts` (types + `listFrameworks`/`createFramework`/
 `reorderFrameworks` + new Domain CRUD), `(dashboard)/contribute/page.tsx` (cascading dropdown),
 `admin/page.tsx` + `admin/trash/page.tsx` (taxonomy/trash kinds, pool scan display).
 

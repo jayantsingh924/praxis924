@@ -37,7 +37,7 @@ green in the same run set).
 
 ## Lucy tone consistency (ADR 0023 pass)
 
-All learner-facing Lucy copy lives in `frontend/src/lib/lucy-voice.ts` (Article VI.4 —
+All learner-facing Lucy copy lives in `frontend/src/domains/mentor/lib/lucy-voice.ts` (Article VI.4 —
 single home, verified by import sweep). Reviewed against the Constitution: every line is
 evidence-derived or curriculum-derived; failure copy carries no guilt ("No evidence
 moves on a miss…"); absence is honest (warming-up frames, "based on N measured skills");
