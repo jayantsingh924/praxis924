@@ -454,7 +454,7 @@ export default function RoadmapPage() {
  *  build a track roadmap. */
 function GoalJourneyEmpty() {
   return (
-    <div className="rounded-2xl border border-[#3a4a40]/25 bg-[#18221d]/40 p-8 text-center space-y-3">
+    <div className="rounded-2xl border border-outline-variant/25 bg-surface-container-low/40 p-8 text-center space-y-3">
       <p className="text-on-surface font-medium">Your goal is set — there is nothing to walk yet.</p>
       <p className="text-sm text-on-surface-variant max-w-md mx-auto">
         Praxis has your destination, but none of the skills it needs have published lessons yet.

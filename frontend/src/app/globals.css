@@ -684,7 +684,8 @@
    that knowingly animates layout — it is a single absolutely-positioned element
    with no in-flow siblings, so the reflow is confined to it and never touches
    the tab row. The alternative (translateX + scaleX on a fixed-width pill)
-   distorts, because the tab labels differ in width. */
+   distorts, because the tab labels differ in width.
+
    All four box properties are transitioned, not just left/width: this rail is a
    horizontal strip on phones and a vertical column at `lg`, so the indicator has
    to travel on whichever axis the layout is currently using. Measuring and
