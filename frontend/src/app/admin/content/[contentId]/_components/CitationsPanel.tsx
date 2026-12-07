@@ -6,7 +6,7 @@
 
 import { useState } from "react"
 import { Quote, ChevronDown } from "lucide-react"
-import { Citation } from "../../../../../services/admin-service"
+import { Citation } from "@/domains/curriculum/types"
 
 const METHOD_STYLES: Record<string, string> = {
   vector: "text-emerald-300 bg-emerald-500/15",

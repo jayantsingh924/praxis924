@@ -2,7 +2,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { useReducedMotion } from "../../../components/motion/use-motion"
+import { useReducedMotion } from "@/shared/motion/use-motion"
 
 type TypewriterProps = {
   /** Rotating phrases. The FIRST one is what crawlers and no-JS visitors read. */

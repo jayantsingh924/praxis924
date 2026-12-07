@@ -14,9 +14,11 @@
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { CheckCircle2, ExternalLink, Loader2, Plus, Tag } from "lucide-react"
-import { SidePanel } from "../../../components/ui/side-panel"
-import { adminService, extractError, Framework, Technology } from "../../../services/admin-service"
-import { apiClient } from "../../../services/api-client"
+import { SidePanel } from "@/shared/ui/side-panel"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { Framework, Technology } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
+import { apiClient } from "@/shared/api/api-client"
 
 interface LessonRow { id: string; title: string; status: string; framework_id: string }
 interface SkillContent {

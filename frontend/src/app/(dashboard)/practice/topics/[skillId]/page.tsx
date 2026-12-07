@@ -10,10 +10,10 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { ArrowLeft, CheckCircle2, ChevronRight, Circle, HelpCircle, Loader2 } from "lucide-react"
-import { practiceService, PracticeTopic } from "../../../../../services/practice-service"
-import { framingLine, rungBadge, whyLines } from "../../../../../lib/practice-framing"
-import { useAuthStore } from "../../../../../store/use-auth-store"
-import { GuestWall } from "../../../../../components/guest-wall"
+import { practiceService, PracticeTopic } from "@/domains/learning/api/practice-service"
+import { framingLine, rungBadge, whyLines } from "@/domains/learning/lib/practice-framing"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { GuestWall } from "@/domains/identity/components/guest-wall"
 
 const DIFF_CLASSES: Record<string, string> = {
   Easy: "text-primary",

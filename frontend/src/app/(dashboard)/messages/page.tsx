@@ -13,14 +13,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { MessageCircle, PenSquare, Search, Send, Users } from "lucide-react"
 
-import { useAuthStore } from "../../../store/use-auth-store"
-import { useChatDockStore } from "../../../store/use-chat-dock-store"
-import { useUIStore } from "../../../store/use-ui-store"
-import { ChatAvatar, timeAgo } from "../../../components/chat-avatar"
-import { PersonRow } from "../../../components/person-row"
-import { ConversationThread } from "../../../components/conversation-thread"
-import { socialService, type PublicUser } from "../../../services/social-service"
-import { messagingService, type Conversation, type Participant } from "../../../services/messaging-service"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { useChatDockStore } from "@/domains/community/store/use-chat-dock-store"
+import { useUIStore } from "@/shared/store/use-ui-store"
+import { ChatAvatar, timeAgo } from "@/shared/ui/chat-avatar"
+import { PersonRow } from "@/domains/community/components/person-row"
+import { ConversationThread } from "@/domains/community/components/conversation-thread"
+import { socialService, type PublicUser } from "@/domains/community/api/social-service"
+import { messagingService, type Conversation, type Participant } from "@/domains/community/api/messaging-service"
 
 type Tab = "chats" | "people"
 

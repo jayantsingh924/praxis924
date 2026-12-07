@@ -15,7 +15,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { LucyExpression, LucyExpressionName } from "@/components/lucy-expression"
+import { LucyExpression, LucyExpressionName } from "@/domains/mentor/components/lucy-expression"
 import { BookOpen, Code, Play, Shield, ArrowRight, CheckCircle2 } from "lucide-react"
 
 export type MentorStanceName = "present" | "observing" | "guiding" | "reflecting" | "encouraging" | "celebrating"

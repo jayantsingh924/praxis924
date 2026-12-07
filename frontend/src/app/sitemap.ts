@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import type { MetadataRoute } from "next"
-import { absoluteUrl } from "../lib/site"
+import { absoluteUrl } from "@/shared/lib/site"
 
 // Computed per request, never prerendered. This is load-bearing: the API is not
 // reachable from the Docker build network, so a statically prerendered sitemap

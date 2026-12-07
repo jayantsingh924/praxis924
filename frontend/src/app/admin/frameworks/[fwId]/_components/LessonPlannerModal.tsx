@@ -10,11 +10,10 @@
 
 import { useState } from "react"
 import { Loader2, Sparkles, Trash2, Undo2 } from "lucide-react"
-import {
-  adminService, extractError,
-  type ApplyLessonPlanResult, type PlannedLesson,
-} from "../../../../../services/admin-service"
-import { Modal } from "../../../../../components/ui/modal"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { type ApplyLessonPlanResult, type PlannedLesson } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
+import { Modal } from "@/shared/ui/modal"
 
 type Step = "goal" | "review" | "done"
 

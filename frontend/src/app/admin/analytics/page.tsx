@@ -20,13 +20,13 @@ import {
 import {
   adminAnalyticsService, AnalyticsOverview, TrendsResponse,
   RecentCompletionRow, RecentAttemptRow,
-} from "../../../services/admin-analytics-service"
-import { extractError } from "../../../services/admin-service"
-import { TrendChart } from "../_components/trend-chart"
-import { RangeSelector, TrendRangeDays } from "../_components/range-selector"
-import { PreviewCard } from "../_components/preview-card"
-import { AttemptCard } from "../_components/attempt-card"
-import { parseUtc } from "../../../utils/date"
+} from "@/domains/administration/api/admin-analytics-service"
+import { extractError } from "@/shared/api/errors"
+import { TrendChart } from "@/domains/administration/components/analytics/trend-chart"
+import { RangeSelector, TrendRangeDays } from "@/domains/administration/components/analytics/range-selector"
+import { PreviewCard } from "@/domains/administration/components/analytics/preview-card"
+import { AttemptCard } from "@/domains/identity/components/admin/attempt-card"
+import { parseUtc } from "@/shared/lib/date"
 
 // Chart mark colour — one hue, and single-series charts only.
 //

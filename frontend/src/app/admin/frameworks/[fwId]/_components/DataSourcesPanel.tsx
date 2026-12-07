@@ -6,8 +6,8 @@
 
 import { useRef, useState } from "react"
 import { Upload, Loader2, Database, Trash2, CheckCircle2, AlertCircle, Info } from "lucide-react"
-import { Modal } from "../../../../../components/ui/modal"
-import { DataSource } from "../../../../../services/admin-service"
+import { Modal } from "@/shared/ui/modal"
+import { DataSource } from "@/domains/curriculum/types"
 
 export function DataSourcesPanel({
   dataSources,

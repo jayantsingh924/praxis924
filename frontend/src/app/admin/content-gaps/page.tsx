@@ -12,9 +12,9 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { AlertTriangle, Loader2, RefreshCw, Users } from "lucide-react"
-import { apiClient } from "../../../services/api-client"
-import { extractError } from "../../../services/admin-service"
-import { parseUtc } from "../../../utils/date"
+import { apiClient } from "@/shared/api/api-client"
+import { extractError } from "@/shared/api/errors"
+import { parseUtc } from "@/shared/lib/date"
 import { SkillContentPanel } from "./skill-content-panel"
 
 interface UnmappedRequirement {

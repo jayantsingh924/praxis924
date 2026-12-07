@@ -6,11 +6,9 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { AlertTriangle, BrainCircuit, Loader2, ShieldAlert } from "lucide-react"
-import {
-  adminService,
-  extractError,
-  type ResearchControlState,
-} from "../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { type ResearchControlState } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 
 /**
  * The product on/off switch for research-augmented authoring.

@@ -21,11 +21,11 @@ import {
   Loader2, Target, CheckCircle2, ShieldQuestion, GraduationCap, AlertTriangle, ArrowRight,
   Sparkles, RefreshCw, Briefcase, Award, Wrench, MessageSquareText,
 } from "lucide-react"
-import { useAuthStore } from "../../../store/use-auth-store"
-import { GuestWall } from "../../../components/guest-wall"
-import { extractError } from "../../../services/admin-service"
-import { goalPathService, GoalPath, GoalPathItem, GoalAnalysis } from "../../../services/goal-path-service"
-import { DiagnosticPanel } from "../../../components/diagnostic-panel"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { GuestWall } from "@/domains/identity/components/guest-wall"
+import { extractError } from "@/shared/api/errors"
+import { goalPathService, GoalPath, GoalPathItem, GoalAnalysis } from "@/domains/learning/api/goal-path-service"
+import { DiagnosticPanel } from "@/domains/learning/components/diagnostic-panel"
 
 /** The learner's own words for why they are here. Showing the raw enum ("Interview Prep" on a
  *  job-switch goal) reads as Praxis having misunderstood them. */

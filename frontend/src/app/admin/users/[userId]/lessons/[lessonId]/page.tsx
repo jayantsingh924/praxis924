@@ -17,10 +17,10 @@ import {
 } from "lucide-react"
 import {
   adminUsersService, AttemptRecord, ManagedUser, UserActivity, UserProgress,
-} from "../../../../../../services/admin-users-service"
-import { extractError } from "../../../../../../services/admin-service"
-import { AttemptCard } from "../../../../_components/attempt-card"
-import { formatDuration, parseUtc } from "../../../../../../utils/date"
+} from "@/domains/identity/api/admin-users-service"
+import { extractError } from "@/shared/api/errors"
+import { AttemptCard } from "@/domains/identity/components/admin/attempt-card"
+import { formatDuration, parseUtc } from "@/shared/lib/date"
 
 export default function AdminLearnerLessonPage() {
   const params = useParams<{ userId: string; lessonId: string }>()

@@ -11,7 +11,7 @@
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
-import { LucyExpression, LucyExpressionName } from "@/components/lucy-expression"
+import { LucyExpression, LucyExpressionName } from "@/domains/mentor/components/lucy-expression"
 import { HeartPulse, Check, ArrowRight, ShieldCheck, Pause, Play, Sparkles } from "lucide-react"
 
 export default function PresenceStudio() {

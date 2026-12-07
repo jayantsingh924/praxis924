@@ -11,17 +11,17 @@ import {
   User as UserIcon, Camera, Loader2, CheckCircle2, ShieldCheck, ShieldAlert,
   RotateCcw, Mail, Trophy, NotebookPen, Bookmark, KeyRound, ChevronRight,
 } from "lucide-react"
-import { useAuthStore } from "../../../store/use-auth-store"
-import { useChatDockStore } from "../../../store/use-chat-dock-store"
-import { authService } from "../../../services/auth-service"
-import { contentService } from "../../../services/content-service"
-import { GOAL_LABELS, EXPERIENCE_CHOICES, COMMITMENT_CHOICES } from "../../../lib/learner-facts"
-import { GuestWall } from "../../../components/guest-wall"
-import { socialService, FollowCounts, PublicUser } from "../../../services/social-service"
-import { extractError } from "../../../services/admin-service"
-import { FollowListModal } from "../../../components/follow-list-modal"
-import { Modal } from "../../../components/ui/modal"
-import { PushNotificationToggle } from "../../../components/push-notification-toggle"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { useChatDockStore } from "@/domains/community/store/use-chat-dock-store"
+import { authService } from "@/domains/identity/api/auth-service"
+import { contentService } from "@/domains/curriculum/api/content-service"
+import { GOAL_LABELS, EXPERIENCE_CHOICES, COMMITMENT_CHOICES } from "@/domains/learning/lib/learner-facts"
+import { GuestWall } from "@/domains/identity/components/guest-wall"
+import { socialService, FollowCounts, PublicUser } from "@/domains/community/api/social-service"
+import { extractError } from "@/shared/api/errors"
+import { FollowListModal } from "@/domains/community/components/follow-list-modal"
+import { Modal } from "@/shared/ui/modal"
+import { PushNotificationToggle } from "@/domains/community/components/push-notification-toggle"
 
 type ModalKind = "followers" | "following" | null
 

@@ -6,11 +6,11 @@
 
 import { useEffect, useState } from "react"
 import { CheckCircle2, XCircle, Loader2, Eye, EyeOff, ChevronDown, AlertCircle } from "lucide-react"
-import { contributionService, ContributionDetailOut } from "../../../services/contribution-service"
+import { contributionService, ContributionDetailOut } from "@/domains/community/api/contribution-service"
 // Admin surface → admin endpoints only: the learner listing now hides technologies with no
 // published lessons, which would wrongly hide valid unpublished approval targets here.
-import { adminService } from "../../../services/admin-service"
-import type { Technology, Framework } from "../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import type { Technology, Framework } from "@/domains/curriculum/types"
 
 const STATUS_TABS = ["pending", "approved", "rejected", "all"] as const
 type StatusTab = (typeof STATUS_TABS)[number]

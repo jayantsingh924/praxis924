@@ -6,7 +6,7 @@
 
 import { useState } from "react"
 import { History, CheckCircle2, XCircle, Clock, Loader2 } from "lucide-react"
-import { GenerationRun } from "../../../../../services/admin-service"
+import { GenerationRun } from "@/domains/curriculum/types"
 
 const RUN_STATUS: Record<string, { cls: string; Icon: typeof CheckCircle2; spin?: boolean }> = {
   queued: { cls: "text-slate-300 bg-slate-500/15", Icon: Clock },

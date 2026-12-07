@@ -15,7 +15,7 @@ import Link from "next/link"
 import { BookOpen, ChevronRight, Clock3, FolderTree, Loader2, Swords } from "lucide-react"
 import {
   contentService, ProjDomainTree, ProjDomain, ProjPath, ProjDomainNode, ProjPathSummary, Crumb,
-} from "../../../../../services/content-service"
+} from "@/domains/curriculum/api/content-service"
 
 type View =
   | { kind: "tree"; data: ProjDomainTree }

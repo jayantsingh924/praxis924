@@ -13,17 +13,17 @@ import {
   MessageCircle, Trash2, MoreHorizontal, X, User, CreditCard, Settings,
   LayoutDashboard,
 } from "lucide-react"
-import { useAuthStore } from "../../store/use-auth-store"
-import { authService } from "../../services/auth-service"
-import { activityService } from "../../services/activity-service"
-import { BrandLogo } from "../../components/brand-logo"
-import { NotificationBell } from "../../components/notification-bell"
-import { MessagingLiveProvider } from "../../components/messaging-live-provider"
-import { MessageToaster } from "../../components/message-toaster"
-import { MessagesNavBadge } from "../../components/messages-nav-badge"
-import { ProfileSidePanel } from "../../components/profile-side-panel"
-import { ChatDock } from "../../components/chat-dock"
-import { BetaBanner } from "../../components/beta-banner"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { authService } from "@/domains/identity/api/auth-service"
+import { activityService } from "@/domains/community/api/activity-service"
+import { BrandLogo } from "@/shared/ui/brand-logo"
+import { NotificationBell } from "@/domains/community/components/notification-bell"
+import { MessagingLiveProvider } from "@/domains/community/components/messaging-live-provider"
+import { MessageToaster } from "@/domains/community/components/message-toaster"
+import { MessagesNavBadge } from "@/domains/community/components/messages-nav-badge"
+import { ProfileSidePanel } from "@/domains/community/components/profile-side-panel"
+import { ChatDock } from "@/domains/community/components/chat-dock"
+import { BetaBanner } from "@/shared/layout/beta-banner"
 
 const NAV_ITEMS = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },

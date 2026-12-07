@@ -11,7 +11,7 @@
  * widens the Journey back into a curriculum browser.
  */
 import { test, expect } from "@playwright/test"
-import { splitJourney, PAST_CAP, FUTURE_CAP, type JourneyStop } from "../src/lib/journey-editorial"
+import { splitJourney, PAST_CAP, FUTURE_CAP, type JourneyStop } from "../src/domains/learning/lib/journey-editorial"
 
 const stop = (name: string, completed: boolean): JourneyStop => ({
   path: name.toLowerCase().replace(/\s+/g, "-"), name, done: completed ? 6 : 0, total: 6, completed,

@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react"
 import { X, Wand2, ArrowRight, Check, Loader2 } from "lucide-react"
-import { ContentSummary } from "../../../../../services/admin-service"
+import { ContentSummary } from "@/domains/curriculum/types"
 
 export function ArrangePreviewModal({
   open,

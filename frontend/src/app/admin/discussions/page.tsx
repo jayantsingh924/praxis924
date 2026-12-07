@@ -15,7 +15,8 @@
 
 import { useEffect, useState } from "react"
 import { Loader2, MessageCircle, Flag, EyeOff, Eye, Trash2 } from "lucide-react"
-import { adminService, ReportedCommentOut } from "../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { ReportedCommentOut } from "@/domains/curriculum/types"
 
 type Tab = "reported" | "recent"
 

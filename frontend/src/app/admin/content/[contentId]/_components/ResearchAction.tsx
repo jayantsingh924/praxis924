@@ -6,7 +6,7 @@
 
 import Link from "next/link"
 import { BrainCircuit, Loader2, ArrowRight, ShieldAlert, CheckCircle2, RefreshCw } from "lucide-react"
-import { FrameworkResearch } from "../../../../../services/admin-service"
+import { FrameworkResearch } from "@/domains/curriculum/types"
 import {
   resolveResearchState,
   unavailableReason,

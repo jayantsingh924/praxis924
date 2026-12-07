@@ -14,13 +14,13 @@ import {
 } from "lucide-react"
 import {
   adminUsersService, AttemptRecord, ManagedUser, UserProgress, UserActivity, LearnerReport,
-} from "../../../../services/admin-users-service"
-import { extractError } from "../../../../services/admin-service"
-import { downloadUserActivityReport } from "../../../../utils/user-activity-report"
-// formatDuration moved to utils/date.ts — it was copy-pasted here and in the PDF
+} from "@/domains/identity/api/admin-users-service"
+import { extractError } from "@/shared/api/errors"
+import { downloadUserActivityReport } from "@/domains/identity/lib/user-activity-report"
+// formatDuration moved to shared/lib/date.ts — it was copy-pasted here and in the PDF
 // report builder, and both now share one definition.
-import { formatDuration, parseUtc } from "../../../../utils/date"
-import { AttemptCard } from "../../_components/attempt-card"
+import { formatDuration, parseUtc } from "@/shared/lib/date"
+import { AttemptCard } from "@/domains/identity/components/admin/attempt-card"
 
 /** How many recent attempts the learner page previews before you drill into a lesson. */
 const ATTEMPT_PREVIEW = 15

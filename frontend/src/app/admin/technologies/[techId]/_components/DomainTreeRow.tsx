@@ -5,7 +5,7 @@
 "use client"
 
 import { ChevronDown, ChevronRight, CornerLeftUp, Edit, FolderPlus, Layers, Plus, Trash2 } from "lucide-react"
-import type { Domain, DomainNode, Framework } from "../../../../../services/admin-service"
+import type { Domain, DomainNode, Framework } from "@/domains/curriculum/types"
 
 // Indentation per tree level. Tighter under `sm` so a deep tree still fits a 375px
 // phone; the guide rail keeps the nesting legible at either size.

@@ -12,11 +12,11 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { ArrowLeft, Loader2 } from "lucide-react"
-import { AttemptCard } from "../../_components/attempt-card"
+import { AttemptCard } from "@/domains/identity/components/admin/attempt-card"
 import {
   adminAnalyticsService, RecentAttemptRow,
-} from "../../../../services/admin-analytics-service"
-import { extractError } from "../../../../services/admin-service"
+} from "@/domains/administration/api/admin-analytics-service"
+import { extractError } from "@/shared/api/errors"
 
 const PAGE_SIZE = 30
 

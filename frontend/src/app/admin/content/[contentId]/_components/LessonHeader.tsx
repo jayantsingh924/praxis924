@@ -17,10 +17,10 @@ import {
   ArrowLeft, Sparkles, Send, Trash2, Loader2, RefreshCw, Wand2, Pencil, Check, X, Square,
   MoreHorizontal, Eye,
 } from "lucide-react"
-import { LessonDetail, LessonLevel } from "../../../../../services/admin-service"
-import { StatusBadge, GroundingBadge } from "../../../../../components/badges"
+import { LessonDetail, LessonLevel } from "@/domains/curriculum/types"
+import { StatusBadge, GroundingBadge } from "@/domains/curriculum/components/badges"
 import type { LessonBusy } from "../_hooks/useLesson"
-import { regenerateLessonWarning } from "../../../_lib/regenerate-confirm"
+import { regenerateLessonWarning } from "@/domains/curriculum/lib/regenerate-confirm"
 
 const inputCls =
   "h-10 w-full bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-3 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
@@ -92,7 +92,7 @@ export function LessonHeader({
   }
 
   // Regenerate replaces authoring work (section prose + exercise wording),
-  // never learner history — see _lib/regenerate-confirm.ts for why the copy
+  // never learner history — see domains/curriculum/lib/regenerate-confirm.ts for why the copy
   // lives there rather than inline: three call sites reach this same endpoint.
   const handleGenerate = () => {
     const warning = regenerateLessonWarning(lesson)

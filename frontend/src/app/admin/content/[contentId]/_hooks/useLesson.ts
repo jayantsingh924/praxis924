@@ -5,9 +5,8 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { adminService } from "@/domains/curriculum/api/admin-service"
 import {
-  adminService,
-  extractError,
   ExerciseInput,
   LessonDetail,
   GenerationRun,
@@ -16,7 +15,8 @@ import {
   LessonRevision,
   FrameworkResearch,
   ReviewRunStatus,
-} from "../../../../../services/admin-service"
+} from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 
 export type LessonBusy =
   | null | "generate" | "research" | "fill" | "publish" | "delete" | "revise" | "review" | "cancel"

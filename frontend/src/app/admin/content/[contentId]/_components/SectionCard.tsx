@@ -6,8 +6,8 @@
 
 import { useState } from "react"
 import { ChevronDown, Pencil, Check, X, Loader2, Wand2 } from "lucide-react"
-import { LessonSection, SECTION_LABELS } from "../../../../../services/admin-service"
-import { Markdown } from "../../../../../components/markdown"
+import { LessonSection, SECTION_LABELS } from "@/domains/curriculum/types"
+import { Markdown } from "@/shared/ui/markdown/markdown"
 
 /** Strip a leading markdown heading that just repeats the section label
  * (the generator often emits "## Main Explanation" inside the body). */

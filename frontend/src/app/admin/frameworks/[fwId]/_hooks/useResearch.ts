@@ -5,12 +5,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import {
-  adminService,
-  extractError,
-  FrameworkResearch,
-  ResearchRun,
-} from "../../../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { FrameworkResearch, ResearchRun } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 import {
   ResearchVerdict,
   resolveResearchState,

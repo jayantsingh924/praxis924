@@ -28,7 +28,7 @@ self.addEventListener("message", (event) => {
 })
 
 // ── Offline exercise-attempt queue replay ──────────────────────────────────
-// Mirrors the object store shape written by src/services/offline-queue.ts.
+// Mirrors the object store shape written by src/domains/learning/api/offline-queue.ts.
 // Duplicated in plain JS here (not imported) since this file isn't bundled.
 const OFFLINE_DB_NAME = "praxis924-offline"
 const OFFLINE_STORE_NAME = "exercise-attempts"

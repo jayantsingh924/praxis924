@@ -7,8 +7,8 @@
 import Link from "next/link"
 
 import { SlidersHorizontal, Database } from "lucide-react"
-import { ContentSummary, Domain, Framework } from "../../../../../services/admin-service"
-import { DomainBreadcrumb } from "../../../_components/DomainBreadcrumb"
+import { ContentSummary, Domain, Framework } from "@/domains/curriculum/types"
+import { DomainBreadcrumb } from "@/domains/curriculum/components/admin/DomainBreadcrumb"
 
 export interface LessonStats {
   total: number

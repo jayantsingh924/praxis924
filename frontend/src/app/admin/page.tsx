@@ -7,10 +7,12 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Plus, ChevronRight, Boxes, Edit, Trash2, X, GitBranch } from "lucide-react"
-import { defaultDomainId } from "./_components/DomainPicker"
-import SyncPanel from "./_components/SyncPanel"
-import { Modal } from "../../components/ui/modal"
-import { adminService, extractError, Technology, TaxonomyClassifyResult } from "../../services/admin-service"
+import { defaultDomainId } from "@/domains/curriculum/components/admin/DomainPicker"
+import SyncPanel from "@/domains/curriculum/components/admin/SyncPanel"
+import { Modal } from "@/shared/ui/modal"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { Technology, TaxonomyClassifyResult } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 
 export default function AdminTechnologiesPage() {
   const router = useRouter()

@@ -6,10 +6,10 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowRight, Target, BookOpen, HeartHandshake, GitBranch, Mail } from "lucide-react"
-import { PublicShell } from "../../components/public-shell"
-import { SITE_NAME, CONTACT_EMAIL } from "../../lib/site"
+import { PublicShell } from "@/shared/layout/public-shell"
+import { SITE_NAME, CONTACT_EMAIL } from "@/shared/lib/site"
 // Shared with the landing page's Builders section and the Organization JSON-LD.
-import { BUILDERS } from "../../lib/team"
+import { BUILDERS } from "@/domains/marketing/lib/team"
 
 export const metadata: Metadata = {
   title: "About — Praxis924",

@@ -15,9 +15,9 @@ import {
 } from "lucide-react"
 import {
   adminAnalyticsService, ActiveLearnerRow,
-} from "../../../../services/admin-analytics-service"
-import { extractError } from "../../../../services/admin-service"
-import { parseUtc } from "../../../../utils/date"
+} from "@/domains/administration/api/admin-analytics-service"
+import { extractError } from "@/shared/api/errors"
+import { parseUtc } from "@/shared/lib/date"
 
 const PAGE_SIZE = 25
 const WINDOW_DAYS = 7

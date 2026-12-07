@@ -10,8 +10,8 @@
 import type { Metadata } from "next"
 import LandingPage from "./_components/landing-page"
 import { FAQS } from "./_components/landing-faqs"
-import { SITE_URL, SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION, CONTACT_EMAIL, absoluteUrl } from "../lib/site"
-import { BUILDERS } from "../lib/team"
+import { SITE_URL, SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION, CONTACT_EMAIL, absoluteUrl } from "@/shared/lib/site"
+import { BUILDERS } from "@/domains/marketing/lib/team"
 
 export const metadata: Metadata = {
   // The root layout's title template appends the brand to child titles; the
@@ -40,7 +40,7 @@ const jsonLd = {
       email: CONTACT_EMAIL,
       // `founder` stays ONE person — it is a factual claim about who started the
       // project, not a credit line. `member` is the credit line, and it reads the
-      // same array the visible Builders section renders (lib/team.ts): naming a
+      // same array the visible Builders section renders (domains/marketing/lib/team.ts): naming a
       // person here who does not appear on the page is exactly the structured-data
       // mismatch that earns a manual action.
       founder: { "@type": "Person", name: "Jayant Singh" },

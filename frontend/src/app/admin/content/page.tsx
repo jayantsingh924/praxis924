@@ -17,11 +17,10 @@ import Link from "next/link"
 import {
   AlertCircle, CheckCircle2, ChevronRight, Clock, FileText, Loader2, RotateCw, Search,
 } from "lucide-react"
-import {
-  adminService, extractError,
-  ContentListItem, ContentStatus, GenerationStatus,
-} from "../../../services/admin-service"
-import { parseUtc } from "../../../utils/date"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { ContentListItem, ContentStatus, GenerationStatus } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
+import { parseUtc } from "@/shared/lib/date"
 
 const PAGE_SIZE = 50
 

@@ -7,10 +7,10 @@
 import { Suspense, useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react"
-import { useAuthStore } from "../../store/use-auth-store"
-import { authService } from "../../services/auth-service"
-import { AuroraBackdrop } from "../../components/site-chrome"
-import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { authService } from "@/domains/identity/api/auth-service"
+import { AuroraBackdrop } from "@/shared/layout/site-chrome"
+import { useGlassSpotlight } from "@/shared/motion/use-glass-spotlight"
 
 function VerifyEmailInner() {
   useGlassSpotlight()

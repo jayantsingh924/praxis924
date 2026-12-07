@@ -11,10 +11,14 @@ import {
   type DragEndEvent, type DragOverEvent, type DragStartEvent,
 } from "@dnd-kit/core"
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable"
+import { adminService } from "@/domains/curriculum/api/admin-service"
 import {
-  adminService, buildDomainTree, extractError,
-  type Domain, type DomainNode, type Framework,
-} from "../../../../../services/admin-service"
+  buildDomainTree,
+  type Domain,
+  type DomainNode,
+  type Framework,
+} from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 
 /** Drag ids are namespaced so a domain and a framework can never collide. */
 export const dragId = (kind: "domain" | "framework", id: string) => `${kind}:${id}`

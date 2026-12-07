@@ -5,9 +5,9 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { Mail, MessageSquare, BookOpen, Clock } from "lucide-react"
-import { MarketingShell } from "../../components/marketing-shell"
+import { MarketingShell } from "@/shared/layout/marketing-shell"
 import { ContactForm } from "./_components/contact-form"
-import { CONTACT_EMAIL, SITE_NAME, absoluteUrl } from "../../lib/site"
+import { CONTACT_EMAIL, SITE_NAME, absoluteUrl } from "@/shared/lib/site"
 
 const DESCRIPTION =
   "Report a bug, flag a wrong lesson, ask about using Praxis924 with a team, or tell us what's missing. Every message is read by a person."

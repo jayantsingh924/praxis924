@@ -13,14 +13,14 @@ import { useDataSources } from "./_hooks/useDataSources"
 import { useResearch } from "./_hooks/useResearch"
 import { unavailableReason } from "./_lib/research-state"
 import { FrameworkHeader, computeStats } from "./_components/FrameworkHeader"
-import { useDomainTrail } from "../../_hooks/useDomainTrail"
+import { useDomainTrail } from "@/domains/curriculum/hooks/useDomainTrail"
 import { LessonToolbar, matchesFilters, LevelFilter, StatusFilter } from "./_components/LessonToolbar"
 import { LessonOutline } from "./_components/LessonOutline"
 import { ArrangePreviewModal } from "./_components/ArrangePreviewModal"
 import { FeedbackRestructureModal } from "./_components/FeedbackRestructureModal"
 import { LessonPlannerModal } from "./_components/LessonPlannerModal"
-import { ArrangeResult } from "../../../../services/admin-service"
-import { regenerateBulkWarning } from "../../_lib/regenerate-confirm"
+import { ArrangeResult } from "@/domains/curriculum/types"
+import { regenerateBulkWarning } from "@/domains/curriculum/lib/regenerate-confirm"
 
 export default function AdminContentListPage() {
   const params = useParams()

@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Pause, Play, Volume2, VolumeX } from "lucide-react"
-import { useReducedMotion } from "../../../components/motion/use-motion"
+import { useReducedMotion } from "@/shared/motion/use-motion"
 
 /**
  * The hero's intro video — the narrated cut (~60 s, voiceover + ducked music):

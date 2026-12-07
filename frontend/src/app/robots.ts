@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import type { MetadataRoute } from "next"
-import { SITE_URL, absoluteUrl } from "../lib/site"
+import { SITE_URL, absoluteUrl } from "@/shared/lib/site"
 
 export default function robots(): MetadataRoute.Robots {
   // A non-production origin (a preview deploy, a staging box) must never be

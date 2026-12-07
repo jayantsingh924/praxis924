@@ -5,7 +5,7 @@
 "use client"
 
 import { Search, Sparkles, Send, Trash2, X, Loader2, Wand2, ClipboardCheck, ListPlus, BrainCircuit } from "lucide-react"
-import { ContentSummary } from "../../../../../services/admin-service"
+import { ContentSummary } from "@/domains/curriculum/types"
 
 export type LevelFilter = "all" | "basic" | "intermediate" | "advanced"
 export type StatusFilter = "all" | "pending" | "generating" | "generated" | "failed" | "published" | "draft"

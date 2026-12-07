@@ -6,7 +6,8 @@
 
 import { useEffect, useState } from "react"
 import { ChevronDown, Flag } from "lucide-react"
-import { adminService, IssueReportOut } from "../../../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { IssueReportOut } from "@/domains/curriculum/types"
 
 const REASON_LABELS: Record<string, string> = {
   incorrect: "Incorrect",

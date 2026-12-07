@@ -9,8 +9,8 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { LucyExpression } from "@/components/lucy-expression"
-import { LucyFace } from "@/components/lucy-face"
+import { LucyExpression } from "@/domains/mentor/components/lucy-expression"
+import { LucyFace } from "@/domains/mentor/components/lucy-face"
 import { Shield, BookOpen, HeartPulse, Check, ArrowRight } from "lucide-react"
 
 export default function StaticGuardianStudio() {

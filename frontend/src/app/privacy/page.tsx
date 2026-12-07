@@ -11,8 +11,8 @@
  */
 import type { Metadata } from "next"
 import Link from "next/link"
-import { MarketingShell, LegalSection } from "../../components/marketing-shell"
-import { CONTACT_EMAIL, SITE_NAME, absoluteUrl } from "../../lib/site"
+import { MarketingShell, LegalSection } from "@/shared/layout/marketing-shell"
+import { CONTACT_EMAIL, SITE_NAME, absoluteUrl } from "@/shared/lib/site"
 
 const DESCRIPTION = `How ${SITE_NAME} collects, uses, stores, and shares your data — including what gets sent to AI providers.`
 

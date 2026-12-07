@@ -7,8 +7,8 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Loader2, NotebookPen } from "lucide-react"
-import { engagementService, LessonNoteWithLesson } from "../../../services/engagement-service"
-import { SECTION_LABELS } from "../../../services/admin-service"
+import { engagementService, LessonNoteWithLesson } from "@/domains/community/api/engagement-service"
+import { SECTION_LABELS } from "@/domains/curriculum/types"
 
 export default function MyNotesPage() {
   const [notes, setNotes] = useState<LessonNoteWithLesson[]>([])

@@ -12,9 +12,9 @@ import Link from "next/link"
 import { ArrowLeft, BookOpenCheck, Loader2, User as UserIcon } from "lucide-react"
 import {
   adminAnalyticsService, RecentCompletionRow,
-} from "../../../../services/admin-analytics-service"
-import { extractError } from "../../../../services/admin-service"
-import { parseUtc } from "../../../../utils/date"
+} from "@/domains/administration/api/admin-analytics-service"
+import { extractError } from "@/shared/api/errors"
+import { parseUtc } from "@/shared/lib/date"
 
 const PAGE_SIZE = 30
 

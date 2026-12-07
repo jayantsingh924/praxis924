@@ -4,7 +4,7 @@
  *
  * public/lucy/face.webp is GENERATED, not drawn. It is a crop of public/lucy/neutral.webp,
  * which stays the single source of truth for what she looks like — so this does not violate
- * the "NO NEW ARTWORK" rule in components/lucy-expression.tsx. If the expression pack is
+ * the "NO NEW ARTWORK" rule in domains/mentor/components/lucy-expression.tsx. If the expression pack is
  * ever redrawn, re-run this instead of hand-editing the face:
  *
  *     node frontend/scripts/make-lucy-face.mjs

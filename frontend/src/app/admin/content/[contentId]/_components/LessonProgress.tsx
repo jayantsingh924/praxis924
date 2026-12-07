@@ -9,7 +9,7 @@
 "use client"
 
 import { CheckCircle2, Circle, AlertTriangle, Send } from "lucide-react"
-import { LessonDetail, LessonReviewRun } from "../../../../../services/admin-service"
+import { LessonDetail, LessonReviewRun } from "@/domains/curriculum/types"
 
 function Row({ state, label }: { state: "ok" | "warn" | "todo"; label: string }) {
   const Icon = state === "warn" ? AlertTriangle : state === "ok" ? CheckCircle2 : Circle

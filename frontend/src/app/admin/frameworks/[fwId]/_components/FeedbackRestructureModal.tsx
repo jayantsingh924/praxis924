@@ -8,9 +8,9 @@
 
 import { useEffect, useState } from "react"
 import { X, ClipboardCheck, Loader2, Wand2, Plus, Pencil, Minus, AlertTriangle } from "lucide-react"
-import {
-  adminService, extractError, RestructureProposal, RestructurePlanItem,
-} from "../../../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { RestructureProposal, RestructurePlanItem } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 
 const ACTION_STYLES: Record<string, { label: string; cls: string }> = {
   keep: { label: "KEEP", cls: "text-on-surface-variant bg-[#233029]" },

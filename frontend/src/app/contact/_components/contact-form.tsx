@@ -6,8 +6,8 @@
 
 import { useEffect, useState } from "react"
 import { Send, CheckCircle2, AlertCircle, Loader2 } from "lucide-react"
-import { contactService, type ContactTopic } from "../../../services/contact-service"
-import { useAuthStore } from "../../../store/use-auth-store"
+import { contactService, type ContactTopic } from "@/domains/administration/api/contact-service"
+import { useAuthStore } from "@/shared/session/use-auth-store"
 
 const TOPICS: { value: ContactTopic; label: string; hint: string }[] = [
   { value: "general", label: "General question", hint: "Anything that doesn't fit the other boxes." },

@@ -7,20 +7,20 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { useAuthStore } from "../../store/use-auth-store"
-import { BlogPreview } from "../../components/blog-preview"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { BlogPreview } from "@/domains/marketing/components/blog-preview"
 import { FAQS } from "./landing-faqs"
-// Shared with /about and the Organization JSON-LD — see the note in lib/team.ts.
-import { BUILDERS } from "../../lib/team"
+// Shared with /about and the Organization JSON-LD — see the note in domains/marketing/lib/team.ts.
+import { BUILDERS } from "@/domains/marketing/lib/team"
 // Shared public chrome — the header, footer and ambient backdrop this page uses
 // are the SAME components /about, /blog, /contact and the legal pages use. This
 // page used to own bespoke copies of all three; that is what let them drift.
-import { SiteHeader, SiteFooter, AuroraBackdrop } from "../../components/site-chrome"
+import { SiteHeader, SiteFooter, AuroraBackdrop } from "@/shared/layout/site-chrome"
 // Shared motion layer — dependency-free; see globals.css for the CSS half.
-import { Reveal } from "../../components/motion/reveal"
-import { CutReveal } from "../../components/motion/cut-reveal"
-import { usePointerRatio, useReducedMotion } from "../../components/motion/use-motion"
-import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
+import { Reveal } from "@/shared/motion/reveal"
+import { CutReveal } from "@/shared/motion/cut-reveal"
+import { usePointerRatio, useReducedMotion } from "@/shared/motion/use-motion"
+import { useGlassSpotlight } from "@/shared/motion/use-glass-spotlight"
 // Landing-specific motion content (not reused elsewhere, so it stays local).
 import { Typewriter } from "./landing/typewriter"
 // import { HeroTour } from "./landing/hero-tour" // Product tour temporarily hidden — see the commented block below.
@@ -124,7 +124,7 @@ const HERO_PHRASES = [
   "builds your path.",
 ] as const
 
-// NB the nav model lives in components/site-chrome.tsx, not here — it is shared
+// NB the nav model lives in shared/layout/site-chrome.tsx, not here — it is shared
 // with every other public page, and its in-page anchor (#platform) is rewritten to
 // `/#platform` automatically when that header renders anywhere other than this page.
 
@@ -237,7 +237,7 @@ export default function LandingPage() {
       </div>
 
       {/* ── Header ────────────────────────────────────────────────
-          Shared with every other public page (components/site-chrome.tsx).
+          Shared with every other public page (shared/layout/site-chrome.tsx).
           It owns its own auth-aware CTA, mobile sheet and scroll-progress bar. */}
       <SiteHeader />
 
@@ -434,7 +434,7 @@ export default function LandingPage() {
             Sits directly after the build journal on purpose: the journal is the
             page's claim to being built in the open, and the obvious next
             question is "by whom". Names only — no per-person email, and no
-            invented split of responsibilities (see lib/team.ts).
+            invented split of responsibilities (see domains/marketing/lib/team.ts).
 
             Narrow container (880px, same as the FAQ) rather than the 1280px the
             feature grids use: two cards stretched across full width read as a
@@ -553,7 +553,7 @@ export default function LandingPage() {
       </main>
 
       {/* ── Footer ────────────────────────────────────────────────
-          Shared with every other public page (components/site-chrome.tsx). */}
+          Shared with every other public page (shared/layout/site-chrome.tsx). */}
       <SiteFooter />
 
       {/* ── Mobile sticky CTA ───────────────────────────────────────

@@ -3,8 +3,8 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Pause, Play } from "lucide-react"
-import { useInView, useReducedMotion } from "../../../components/motion/use-motion"
-import { LucyExpression, type LucyExpressionName } from "../../../components/lucy-expression"
+import { useInView, useReducedMotion } from "@/shared/motion/use-motion"
+import { LucyExpression, type LucyExpressionName } from "@/domains/mentor/components/lucy-expression"
 import {
   CodeMock,
   CommunityMock,

@@ -8,10 +8,10 @@ import { Suspense, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, CheckCircle2, XCircle } from "lucide-react"
-import { authService } from "../../services/auth-service"
-import { BrandLogo } from "../../components/brand-logo"
-import { AuroraBackdrop } from "../../components/site-chrome"
-import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
+import { authService } from "@/domains/identity/api/auth-service"
+import { BrandLogo } from "@/shared/ui/brand-logo"
+import { AuroraBackdrop } from "@/shared/layout/site-chrome"
+import { useGlassSpotlight } from "@/shared/motion/use-glass-spotlight"
 
 function ResetPasswordInner() {
   useGlassSpotlight()

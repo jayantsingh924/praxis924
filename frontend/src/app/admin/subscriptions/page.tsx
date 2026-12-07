@@ -15,7 +15,7 @@ import {
   adminSubscriptionService,
   type AdminSubscriptionsResponse,
   type AdminPayment,
-} from "../../../services/admin-subscription-service"
+} from "@/domains/administration/api/admin-subscription-service"
 
 const STATUS_STYLES: Record<string, string> = {
   active: "bg-emerald-500/10 text-emerald-300 border-emerald-500/20",

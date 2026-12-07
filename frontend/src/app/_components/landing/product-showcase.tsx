@@ -13,9 +13,9 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react"
-import { useInView, useIsoLayoutEffect, useReducedMotion } from "../../../components/motion/use-motion"
-import { TiltPanel } from "../../../components/motion/tilt-panel"
-import { CutReveal } from "../../../components/motion/cut-reveal"
+import { useInView, useIsoLayoutEffect, useReducedMotion } from "@/shared/motion/use-motion"
+import { TiltPanel } from "@/shared/motion/tilt-panel"
+import { CutReveal } from "@/shared/motion/cut-reveal"
 import {
   ChatMock,
   CodeMock,

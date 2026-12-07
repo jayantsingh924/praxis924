@@ -6,7 +6,7 @@
 
 import { DndContext, DragOverlay, pointerWithin, rectIntersection, type CollisionDetection } from "@dnd-kit/core"
 import { ChevronsDownUp, ChevronsUpDown, FolderPlus, Library } from "lucide-react"
-import type { Domain, DomainNode, Framework } from "../../../../../services/admin-service"
+import type { Domain, DomainNode, Framework } from "@/domains/curriculum/types"
 import { DomainRow, FrameworkRow, type DomainRowCallbacks, type FrameworkRowCallbacks } from "./DomainTreeRow"
 import { DraggableRow } from "./DraggableRow"
 import { useDomainTreeState } from "./use-domain-tree-state"

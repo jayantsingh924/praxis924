@@ -10,15 +10,15 @@ import {
   Loader2, CheckCircle2, Target, Flame, CalendarDays, BookOpen,
   Trophy, ArrowRight,
 } from "lucide-react"
-import { progressService, ProgressSummary, Achievement, ReviewItem } from "../../../services/progress-service"
-import { learnerService, LearnerState } from "../../../services/learner-service"
-import { useAuthStore } from "../../../store/use-auth-store"
-import { GuestWall } from "../../../components/guest-wall"
-import { AchievementGrid } from "../../../components/achievement-badge"
-import { LucyNarrative, LucyReadinessCard, useMentorHome } from "../../../components/lucy-mentor-home"
-import { LucyCompactCard } from "../../../components/lucy-compact-card"
-import { LucyTimeline } from "../../../components/lucy-timeline"
-import { useT } from "../../../lib/i18n"
+import { progressService, ProgressSummary, Achievement, ReviewItem } from "@/domains/learning/api/progress-service"
+import { learnerService, LearnerState } from "@/domains/learning/api/learner-service"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { GuestWall } from "@/domains/identity/components/guest-wall"
+import { AchievementGrid } from "@/domains/learning/components/achievement-badge"
+import { LucyNarrative, LucyReadinessCard, useMentorHome } from "@/domains/mentor/components/lucy-mentor-home"
+import { LucyCompactCard } from "@/domains/mentor/components/lucy-compact-card"
+import { LucyTimeline } from "@/domains/mentor/components/lucy-timeline"
+import { useT } from "@/shared/lib/i18n"
 
 
 export default function ProgressPage() {
@@ -107,7 +107,7 @@ export default function ProgressPage() {
   // Motivational line — the one genuinely prose/motivational string on this
   // page, and Phase 4's first real slice: everything else here (labels,
   // "Progress", stat names) stays English in both languages per the
-  // Hinglish-not-Hindi contract (see lib/i18n.ts).
+  // Hinglish-not-Hindi contract (see shared/lib/i18n.ts).
   const motivation = noActivity
     ? t("progress.motivation.noActivity")
     : s.streak_days >= 3

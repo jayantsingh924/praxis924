@@ -6,7 +6,7 @@
 
 import { useEffect } from "react"
 import { X } from "lucide-react"
-import { DataSource, Framework } from "../../../../../services/admin-service"
+import { DataSource, Framework } from "@/domains/curriculum/types"
 import { SyllabusGenerator } from "./SyllabusGenerator"
 import { DataSourcesPanel } from "./DataSourcesPanel"
 import { LessonIngestForm } from "./LessonIngestForm"

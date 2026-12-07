@@ -11,10 +11,10 @@ import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, KeyRound, Loader2, CheckCircle2, Circle, Eye, EyeOff, XCircle } from "lucide-react"
-import { useAuthStore } from "../../../store/use-auth-store"
-import { authService } from "../../../services/auth-service"
-import { extractError } from "../../../services/admin-service"
-import { GuestWall } from "../../../components/guest-wall"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { authService } from "@/domains/identity/api/auth-service"
+import { extractError } from "@/shared/api/errors"
+import { GuestWall } from "@/domains/identity/components/guest-wall"
 
 // Mirrors backend/app/core/passwords.py's policy (MIN_LENGTH + letter/number rule) so
 // the field can show live feedback instead of waiting for a 422 round trip. The

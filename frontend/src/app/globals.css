@@ -179,7 +179,7 @@
  * decoration; almost invisible; no bounce, no scale, no cursor following, no
  * idle loops. If the owner review rejects it, delete this block and every
  * `motion-*` class usage (lucy-host, lucy-mentor-home, lucy-learning-map,
- * lib/motion-experiment.ts) — nothing else depends on them. If it passes, THIS
+ * domains/mentor/lib/motion-experiment.ts) — nothing else depends on them. If it passes, THIS
  * becomes the seed of the product's motion language.
  * Deliberately gentler than `rise` (6px vs 14px, slower curve): the intent is
  * "the page composes itself calmly", not "elements arrive". */
@@ -240,7 +240,7 @@
 }
 
 /* ---------------------------------------------------------------------------
- * Lucy's body register (components/lucy-body.tsx)
+ * Lucy's body register (domains/mentor/components/lucy-body.tsx)
  *
  * V-1: presence is carried by small-amplitude, CONTINUOUS motion that evidences an
  * ongoing internal process — not by expressive animation. A5's evidence is that
@@ -385,7 +385,7 @@
    Public-site motion layer (2026-08-10)
 
    Shared by EVERY public surface — landing, about, blog, contact and the
-   legal pages — through components/site-chrome.tsx and components/motion/*.
+   legal pages — through shared/layout/site-chrome.tsx and components/motion/*.
    It started as a landing-only layer; it was widened deliberately, because
    the landing page having a motion language the rest of the site did not was
    the single biggest reason /about read as a different product.

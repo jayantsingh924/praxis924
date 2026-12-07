@@ -7,7 +7,7 @@
  * is asserted, not assumed.
  */
 import { test, expect } from "@playwright/test"
-import { buildExplorer, explorerTotals, remainingWeeks } from "../src/lib/journey-explorer-model"
+import { buildExplorer, explorerTotals, remainingWeeks } from "../src/domains/learning/lib/journey-explorer-model"
 
 const week = (slug: string, id: string, status: string, n: number, doneCount = 0) => ({
   id, title: slug, path_slug: slug, status,

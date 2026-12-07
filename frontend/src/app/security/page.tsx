@@ -11,8 +11,8 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ShieldCheck, KeyRound, Lock, Bug, AlertTriangle } from "lucide-react"
-import { MarketingShell, LegalSection } from "../../components/marketing-shell"
-import { CONTACT_EMAIL, SITE_NAME, absoluteUrl } from "../../lib/site"
+import { MarketingShell, LegalSection } from "@/shared/layout/marketing-shell"
+import { CONTACT_EMAIL, SITE_NAME, absoluteUrl } from "@/shared/lib/site"
 
 const DESCRIPTION = `How ${SITE_NAME} protects your account and data, what we don't yet do, and how to report a vulnerability.`
 

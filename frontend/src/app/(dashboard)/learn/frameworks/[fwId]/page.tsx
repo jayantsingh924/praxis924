@@ -12,7 +12,7 @@
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
-import { contentService } from "../../../../../services/content-service"
+import { contentService } from "@/domains/curriculum/api/content-service"
 
 export default function LegacyFrameworkRedirect() {
   const router = useRouter()

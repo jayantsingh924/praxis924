@@ -2,27 +2,27 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
-import { useAuthStore } from "../../../store/use-auth-store"
-import { roadmapService, RoadmapWeek as Week } from "../../../services/roadmap-service"
-import { learnerService, LearnerState, LearnerPlan } from "../../../services/learner-service"
-import { authService } from "../../../services/auth-service"
-import { contentService } from "../../../services/content-service"
-import { Technology } from "../../../services/admin-service"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { roadmapService, RoadmapWeek as Week } from "@/domains/learning/api/roadmap-service"
+import { learnerService, LearnerState, LearnerPlan } from "@/domains/learning/api/learner-service"
+import { authService } from "@/domains/identity/api/auth-service"
+import { contentService } from "@/domains/curriculum/api/content-service"
+import { Technology } from "@/domains/curriculum/types"
 import {
   // Loader2: the `mounted` hydration gate (PR #8).
   CheckCircle2, Loader2, ArrowRight, X, Target, Wrench, Repeat, Award, Map, RefreshCw,
 } from "lucide-react"
-import { GuestWall } from "../../../components/guest-wall"
-import { JourneyStory } from "../../../components/journey-story"
-import { GoalJourneyPath } from "../../../components/goal-journey-path"
-import { goalPathService, GoalPath } from "../../../services/goal-path-service"
-import { mentorService, Mission } from "../../../services/mentor-service"
-import { LearningCalendar } from "../../../components/learning-calendar"
-import { JourneyExplorer } from "../../../components/journey-explorer"
-import { ExplorerSkeleton, ExplorerEmpty, ExplorerError, StoryUnavailable } from "../../../components/journey-states"
+import { GuestWall } from "@/domains/identity/components/guest-wall"
+import { JourneyStory } from "@/domains/learning/components/journey-story"
+import { GoalJourneyPath } from "@/domains/learning/components/goal-journey-path"
+import { goalPathService, GoalPath } from "@/domains/learning/api/goal-path-service"
+import { mentorService, Mission } from "@/domains/mentor/api/mentor-service"
+import { LearningCalendar } from "@/domains/learning/components/learning-calendar"
+import { JourneyExplorer } from "@/domains/learning/components/journey-explorer"
+import { ExplorerSkeleton, ExplorerEmpty, ExplorerError, StoryUnavailable } from "@/domains/learning/components/journey-states"
 import Link from "next/link"
-import { buildExplorer, explorerTotals, remainingWeeks, PathNode } from "../../../lib/journey-explorer-model"
-import { CalendarDay } from "../../../services/progress-service"
+import { buildExplorer, explorerTotals, remainingWeeks, PathNode } from "@/domains/learning/lib/journey-explorer-model"
+import { CalendarDay } from "@/domains/learning/api/progress-service"
 
 const GOALS = [
   { id: "interview_prep", title: "Interview Prep", icon: Target },
@@ -443,7 +443,7 @@ export default function RoadmapPage() {
       )}
 
       {/* The floating "Ask Lucy" button used to live here — it is now mounted
-          app-wide in the dashboard layout (components/lucy-launcher.tsx), so
+          app-wide in the dashboard layout (domains/mentor/components/lucy-launcher.tsx), so
           keeping a copy here would render two overlapping buttons. */}
     </div>
   )

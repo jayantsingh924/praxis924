@@ -5,7 +5,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { DomainNode } from "../../../../../services/admin-service"
+import type { DomainNode } from "@/domains/curriculum/types"
 
 const STORAGE_PREFIX = "admin.domainTree.expanded"
 

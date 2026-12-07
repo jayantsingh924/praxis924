@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react"
 import { useParams } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft, Sparkles, Send, Award, Loader2 } from "lucide-react"
-import { contentService, TutorMessage } from "../../../../../../services/content-service"
+import { contentService, TutorMessage } from "@/domains/curriculum/api/content-service"
 
 const LEVELS = ["basic", "intermediate", "advanced"] as const
 

@@ -14,11 +14,16 @@ import {
   ShieldCheck, Loader2, AlertTriangle, Lightbulb, CheckCircle2, History,
   ChevronDown, ChevronRight, Wand2, Check, X, RotateCw,
 } from "lucide-react"
+import { adminService } from "@/domains/curriculum/api/admin-service"
 import {
-  adminService, extractError, LessonDetail, LessonSection, LessonReviewRun,
-  ReviewRunStatus, SECTION_LABELS,
-} from "../../../../../services/admin-service"
-import { SidePanel } from "../../../../../components/ui/side-panel"
+  LessonDetail,
+  LessonSection,
+  LessonReviewRun,
+  ReviewRunStatus,
+  SECTION_LABELS,
+} from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
+import { SidePanel } from "@/shared/ui/side-panel"
 
 type Badge = { label: string; cls: string }
 

@@ -7,8 +7,8 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Bookmark, ChevronRight, Loader2 } from "lucide-react"
-import { engagementService } from "../../../services/engagement-service"
-import type { ContentSummary } from "../../../services/admin-service"
+import { engagementService } from "@/domains/community/api/engagement-service"
+import type { ContentSummary } from "@/domains/curriculum/types"
 
 const LEVEL_STYLES: Record<string, string> = {
   basic: "text-emerald-300 bg-emerald-500/10",

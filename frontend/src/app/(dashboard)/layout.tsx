@@ -18,23 +18,23 @@ import {
   MessageCircle,
   KeyRound,
 } from "lucide-react"
-import { useAuthStore } from "../../store/use-auth-store"
-import { useUIStore } from "../../store/use-ui-store"
-import { activityService } from "../../services/activity-service"
-import { authService } from "../../services/auth-service"
-import { NotificationBell } from "../../components/notification-bell"
-import { BrandLogo } from "../../components/brand-logo"
-import { TrackReselectModal } from "../../components/track-reselect-modal"
-import { MessagingLiveProvider } from "../../components/messaging-live-provider"
-import { MessageToaster } from "../../components/message-toaster"
-import { MessagesNavBadge, useUnreadCount } from "../../components/messages-nav-badge"
-import { ProfileSidePanel } from "../../components/profile-side-panel"
-import { ChatDock } from "../../components/chat-dock"
-import { LucyLauncher } from "../../components/lucy-launcher"
-import { PaywallModal } from "../../components/paywall-modal"
-import { TrialBadge } from "../../components/trial-badge"
-import { BetaBanner } from "../../components/beta-banner"
-import { LanguageToggle } from "../../components/language-toggle"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { useUIStore } from "@/shared/store/use-ui-store"
+import { activityService } from "@/domains/community/api/activity-service"
+import { authService } from "@/domains/identity/api/auth-service"
+import { NotificationBell } from "@/domains/community/components/notification-bell"
+import { BrandLogo } from "@/shared/ui/brand-logo"
+import { TrackReselectModal } from "@/domains/learning/components/track-reselect-modal"
+import { MessagingLiveProvider } from "@/domains/community/components/messaging-live-provider"
+import { MessageToaster } from "@/domains/community/components/message-toaster"
+import { MessagesNavBadge, useUnreadCount } from "@/domains/community/components/messages-nav-badge"
+import { ProfileSidePanel } from "@/domains/community/components/profile-side-panel"
+import { ChatDock } from "@/domains/community/components/chat-dock"
+import { LucyLauncher } from "@/domains/mentor/components/lucy-launcher"
+import { PaywallModal } from "@/domains/administration/components/paywall-modal"
+import { TrialBadge } from "@/domains/administration/components/trial-badge"
+import { BetaBanner } from "@/shared/layout/beta-banner"
+import { LanguageToggle } from "@/domains/identity/components/language-toggle"
 
 // How often to ping the backend while a tab is visible. Kept short enough that
 // "last active" / time-spent tracking stays reasonably accurate.
@@ -444,7 +444,7 @@ export default function DashboardLayout({
       {/* Lucy, reachable from every page. Hides itself on /chat. */}
       <LucyLauncher />
       {/* NOTE: Lucy's body register is deliberately NOT mounted here. It lives in the
-          ROOT layout (components/lucy-shell.tsx) so she survives crossing route groups
+          ROOT layout (domains/mentor/components/lucy-shell.tsx) so she survives crossing route groups
           — /practice/* sits outside (dashboard), and a mount here made her vanish
           exactly where struggle begins (TR-1, TR-5, R3, A1). Do not re-add it. */}
       {/* App-wide paywall — opens on a 402 subscription_required (inert when the

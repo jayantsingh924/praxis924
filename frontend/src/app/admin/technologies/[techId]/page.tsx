@@ -8,13 +8,19 @@ import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Plus, ArrowLeft, Edit, Trash2, X, ArrowUp, ArrowDown, Move } from "lucide-react"
+import { adminService } from "@/domains/curriculum/api/admin-service"
 import {
-  adminService, extractError, buildDomainTree,
-  Framework, Technology, CurriculumPathDraft, Domain, DomainNode,
-} from "../../../../services/admin-service"
-import { Modal } from "../../../../components/ui/modal"
+  buildDomainTree,
+  Framework,
+  Technology,
+  CurriculumPathDraft,
+  Domain,
+  DomainNode,
+} from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
+import { Modal } from "@/shared/ui/modal"
 import { DomainTree, groupFrameworksByDomain, orphanFrameworks } from "./_components/DomainTree"
-import { DomainPicker, defaultDomainId } from "../../_components/DomainPicker"
+import { DomainPicker, defaultDomainId } from "@/domains/curriculum/components/admin/DomainPicker"
 import { CurriculumPlannerModal } from "./_components/CurriculumPlannerModal"
 import { useDomainDnd } from "./_components/use-domain-dnd"
 import { useDomainTreeState } from "./_components/use-domain-tree-state"

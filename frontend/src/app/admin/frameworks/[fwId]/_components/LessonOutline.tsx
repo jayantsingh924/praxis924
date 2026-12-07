@@ -6,7 +6,7 @@
 
 import { useState } from "react"
 import { GripVertical, Plus, X, Check, BrainCircuit } from "lucide-react"
-import { ContentSummary, LessonLevel } from "../../../../../services/admin-service"
+import { ContentSummary, LessonLevel } from "@/domains/curriculum/types"
 import { LessonRow } from "./LessonRow"
 
 export function LessonOutline({

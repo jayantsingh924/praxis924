@@ -6,7 +6,7 @@
 
 import { useState } from "react"
 import { Loader2, RefreshCw, Info, BookOpen } from "lucide-react"
-import { Modal } from "../../../../../components/ui/modal"
+import { Modal } from "@/shared/ui/modal"
 import { UseResearch } from "../_hooks/useResearch"
 import { unavailableReason } from "../_lib/research-state"
 

@@ -7,10 +7,10 @@ import Link from "next/link"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { ArrowLeft, ArrowRight, Clock } from "lucide-react"
-import { PublicShell } from "../../../components/public-shell"
-import { BlogShareButton } from "../../../components/blog-share-button"
-import { Markdown } from "../../../components/markdown"
-import { BLOG_POSTS, getPost, adjacentPosts } from "../../../data/blog-posts"
+import { PublicShell } from "@/shared/layout/public-shell"
+import { BlogShareButton } from "@/domains/marketing/components/blog-share-button"
+import { Markdown } from "@/shared/ui/markdown/markdown"
+import { BLOG_POSTS, getPost, adjacentPosts } from "@/domains/marketing/data/blog-posts"
 
 export function generateStaticParams() {
   return BLOG_POSTS.map((p) => ({ slug: p.slug }))

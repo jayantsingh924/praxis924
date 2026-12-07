@@ -12,7 +12,7 @@
 "use client"
 
 import { AlertTriangle } from "lucide-react"
-import { LessonProvenance } from "../../../../../services/admin-service"
+import { LessonProvenance } from "@/domains/curriculum/types"
 
 export function GroundingPanel({ prov }: { prov: LessonProvenance | null }) {
   if (!prov) return null

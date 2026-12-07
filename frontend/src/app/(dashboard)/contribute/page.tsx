@@ -6,9 +6,9 @@
 
 import { useEffect, useState } from "react"
 import { PenLine, Send, Loader2, CheckCircle2, AlertCircle, ChevronDown } from "lucide-react"
-import { contributionService, ContributionOut } from "../../../services/contribution-service"
-import { contentService } from "../../../services/content-service"
-import type { Technology } from "../../../services/admin-service"
+import { contributionService, ContributionOut } from "@/domains/community/api/contribution-service"
+import { contentService } from "@/domains/curriculum/api/content-service"
+import type { Technology } from "@/domains/curriculum/types"
 
 const LEVELS = ["basic", "intermediate", "advanced"]
 

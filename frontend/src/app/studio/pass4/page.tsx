@@ -10,7 +10,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { LucyExpression, type LucyExpressionName } from "@/components/lucy-expression"
+import { LucyExpression, type LucyExpressionName } from "@/domains/mentor/components/lucy-expression"
 import { LayoutDashboard, BookOpen, Dumbbell, MessageCircle, ArrowLeft } from "lucide-react"
 
 type Surface = "dashboard" | "lesson" | "practice" | "chat"

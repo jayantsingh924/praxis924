@@ -26,22 +26,22 @@
 
 import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { LucyExpression } from "../../components/lucy-expression"
-import { BetaBanner } from "../../components/beta-banner"
-import { expressionFor } from "../../lib/lucy-presence-map"
-import { useAuthStore } from "../../store/use-auth-store"
-import { authService } from "../../services/auth-service"
-import { goalPathService } from "../../services/goal-path-service"
-import { contentService } from "../../services/content-service"
-import { roadmapService } from "../../services/roadmap-service"
-import { Technology } from "../../services/admin-service"
+import { LucyExpression } from "@/domains/mentor/components/lucy-expression"
+import { BetaBanner } from "@/shared/layout/beta-banner"
+import { expressionFor } from "@/domains/mentor/lib/lucy-presence-map"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { authService } from "@/domains/identity/api/auth-service"
+import { goalPathService } from "@/domains/learning/api/goal-path-service"
+import { contentService } from "@/domains/curriculum/api/content-service"
+import { roadmapService } from "@/domains/learning/api/roadmap-service"
+import { Technology } from "@/domains/curriculum/types"
 import {
   Target, Wrench, Repeat, Award, ArrowRight, ArrowLeft, CheckCircle2, Loader2, Sparkles, RotateCcw,
 } from "lucide-react"
 import {
   LUCY_WELCOME, LUCY_ONBOARDING, LUCY_ACK_GOAL, lucyAckTrack, LUCY_COMPLETION,
   LUCY_COMMITMENT, ONBOARDING_PENDING,
-} from "../../lib/lucy-voice"
+} from "@/domains/mentor/lib/lucy-voice"
 
 /**
  * FOUR questions since 2026-08-02, not three.

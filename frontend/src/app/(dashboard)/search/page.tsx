@@ -7,9 +7,9 @@
 import { Suspense, useState, useEffect, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Search, Loader2, BookOpen, ChevronRight, AlertCircle, ArrowLeft, Home } from "lucide-react"
-import { contentService } from "../../../services/content-service"
-import { useUIStore } from "../../../store/use-ui-store"
-import type { SearchResult } from "../../../services/content-service"
+import { contentService } from "@/domains/curriculum/api/content-service"
+import { useUIStore } from "@/shared/store/use-ui-store"
+import type { SearchResult } from "@/domains/curriculum/api/content-service"
 
 const LEVEL_COLORS: Record<string, string> = {
   basic: "bg-emerald-500/10 text-emerald-300",

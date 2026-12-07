@@ -6,7 +6,9 @@
 
 import { useState } from "react"
 import { RotateCw, ChevronDown, ChevronUp, Loader2, Code2 } from "lucide-react"
-import { adminService, extractError, ChallengeSummary, ChallengeFull } from "../../../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { ChallengeSummary, ChallengeFull } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 
 const DIFFICULTY_STYLES: Record<string, string> = {
   Easy: "bg-emerald-500/10 text-emerald-300",

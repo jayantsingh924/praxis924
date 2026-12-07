@@ -11,11 +11,10 @@
 
 import { useState } from "react"
 import { Loader2, Sparkles, Trash2, Undo2 } from "lucide-react"
-import {
-  adminService, extractError,
-  type ApplyPlanResult, type PlannedDomain,
-} from "../../../../../services/admin-service"
-import { Modal } from "../../../../../components/ui/modal"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { type ApplyPlanResult, type PlannedDomain } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
+import { Modal } from "@/shared/ui/modal"
 
 const EXAMPLE_ROLES = [
   "AI Engineer", "Backend Developer", "Embedded Engineer",

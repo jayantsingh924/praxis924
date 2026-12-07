@@ -7,9 +7,9 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
 import { ChevronRight, Sparkles, RefreshCw, Send, Trash2, Loader2, BrainCircuit, PenLine } from "lucide-react"
-import { ContentSummary } from "../../../../../services/admin-service"
-import { GenBadge, StatusBadge } from "../../../../../components/badges"
-import { regenerateLessonWarning } from "../../../_lib/regenerate-confirm"
+import { ContentSummary } from "@/domains/curriculum/types"
+import { GenBadge, StatusBadge } from "@/domains/curriculum/components/badges"
+import { regenerateLessonWarning } from "@/domains/curriculum/lib/regenerate-confirm"
 
 export function LessonRow({
   item,

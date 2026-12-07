@@ -10,12 +10,12 @@
 
 import { useEffect, useState } from "react"
 import { CheckCircle2, Clock, Info, Loader2, Sparkles } from "lucide-react"
-import { useAuthStore } from "../../../store/use-auth-store"
+import { useAuthStore } from "@/shared/session/use-auth-store"
 import {
   subscriptionService,
   type Plan,
   type SubscriptionStatus,
-} from "../../../services/subscription-service"
+} from "@/domains/administration/api/subscription-service"
 
 const PLANS: { id: Plan; label: string; blurb: string }[] = [
   { id: "monthly", label: "Monthly", blurb: "Billed every month. Cancel anytime." },

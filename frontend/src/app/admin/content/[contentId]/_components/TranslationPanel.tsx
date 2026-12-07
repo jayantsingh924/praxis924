@@ -13,7 +13,8 @@
 
 import { useState } from "react"
 import { Languages, Loader2, RefreshCw, Send, AlertTriangle, CheckCircle2 } from "lucide-react"
-import { adminService, TranslationReview } from "../../../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { TranslationReview } from "@/domains/curriculum/types"
 
 const LANGUAGE = "hi" // only Hindi exists today; additive to add more later
 

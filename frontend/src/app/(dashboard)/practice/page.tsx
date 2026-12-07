@@ -10,11 +10,11 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Loader2, Dumbbell, ChevronRight, HelpCircle, CheckCircle2 } from "lucide-react"
-import { practiceService, PracticeSkill } from "../../../services/practice-service"
-import { EXPLORE_HEADER, framingLine, rungBadge, whyLines } from "../../../lib/practice-framing"
-import { useAuthStore } from "../../../store/use-auth-store"
-import { GuestWall } from "../../../components/guest-wall"
-import { LucyCompactCard } from "../../../components/lucy-compact-card"
+import { practiceService, PracticeSkill } from "@/domains/learning/api/practice-service"
+import { EXPLORE_HEADER, framingLine, rungBadge, whyLines } from "@/domains/learning/lib/practice-framing"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { GuestWall } from "@/domains/identity/components/guest-wall"
+import { LucyCompactCard } from "@/domains/mentor/components/lucy-compact-card"
 
 const TONE_CLASSES: Record<string, string> = {
   neutral: "bg-surface-container text-on-surface-variant",

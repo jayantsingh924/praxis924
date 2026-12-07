@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 
-import { FrameworkResearch, ResearchPack } from "../../../../../services/admin-service"
+import { FrameworkResearch, ResearchPack } from "@/domains/curriculum/types"
 
 /**
  * The six states a Learning Path's research can be in, in the order they are resolved.

@@ -6,7 +6,7 @@
 
 import { useState } from "react"
 import { Pencil, Trash2, Check, X, Plus, ChevronUp, ChevronDown, Loader2, Wand2 } from "lucide-react"
-import { Exercise, ExerciseInput, ExerciseType } from "../../../../../services/admin-service"
+import { Exercise, ExerciseInput, ExerciseType } from "@/domains/curriculum/types"
 
 const EX_LABELS: Record<string, string> = {
   mcq: "MCQ",

@@ -6,7 +6,9 @@
 
 import { useEffect, useState } from "react"
 import { Loader2, Trash2, RotateCcw, AlertTriangle } from "lucide-react"
-import { adminService, TrashItem, extractError } from "../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { TrashItem } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 
 const KIND_LABELS: Record<string, string> = {
   technology: "Technology",

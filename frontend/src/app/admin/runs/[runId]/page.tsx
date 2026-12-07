@@ -12,9 +12,9 @@ import {
   Database, Zap, FileText, ChevronRight, Copy, AlertTriangle,
   ExternalLink,
 } from "lucide-react"
-import { adminDashboardService, GenerationRunOut } from "../../../../services/admin-dashboard-service"
-import { extractError } from "../../../../services/admin-service"
-import { parseUtc } from "../../../../utils/date"
+import { adminDashboardService, GenerationRunOut } from "@/domains/curriculum/api/admin-dashboard-service"
+import { extractError } from "@/shared/api/errors"
+import { parseUtc } from "@/shared/lib/date"
 
 const STATUS_CONFIG = {
   queued: { label: "Queued", icon: Clock, bg: "bg-amber-500/10", text: "text-amber-300", border: "border-amber-500/20" },

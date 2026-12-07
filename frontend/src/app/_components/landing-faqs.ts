@@ -6,7 +6,7 @@
  * JSON-LD from the same array the accordion renders. Google penalises structured
  * data that doesn't match the visible page, so these must never be two lists.
  */
-import { BUILDERS } from "../../lib/team"
+import { BUILDERS } from "@/domains/marketing/lib/team"
 
 export type Faq = { q: string; a: string }
 
@@ -37,7 +37,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: "Who builds Praxis924?",
-    // Names come from lib/team.ts rather than being typed again here: this answer
+    // Names come from domains/marketing/lib/team.ts rather than being typed again here: this answer
     // is also emitted as FAQPage JSON-LD, so a stale name would ship as
     // structured data contradicting the Builders section on the same page.
     a:

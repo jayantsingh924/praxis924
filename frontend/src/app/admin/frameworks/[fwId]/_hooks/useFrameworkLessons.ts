@@ -5,13 +5,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import {
-  adminService,
-  extractError,
-  ArrangeResult,
-  ContentSummary,
-  Framework,
-} from "../../../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { ArrangeResult, ContentSummary, Framework } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 
 // Flat course outline: order is driven purely by order_index (created_at breaks ties).
 const sortLessons = (arr: ContentSummary[]) =>

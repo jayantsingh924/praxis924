@@ -4,12 +4,12 @@ import React, { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
-import { authService } from "../../services/auth-service"
-import { useAuthStore } from "../../store/use-auth-store"
-import { BrandLogo } from "../../components/brand-logo"
-import { BetaBanner } from "../../components/beta-banner"
-import { AuroraBackdrop } from "../../components/site-chrome"
-import { useGlassSpotlight } from "../../components/motion/use-glass-spotlight"
+import { authService } from "@/domains/identity/api/auth-service"
+import { useAuthStore } from "@/shared/session/use-auth-store"
+import { BrandLogo } from "@/shared/ui/brand-logo"
+import { BetaBanner } from "@/shared/layout/beta-banner"
+import { AuroraBackdrop } from "@/shared/layout/site-chrome"
+import { useGlassSpotlight } from "@/shared/motion/use-glass-spotlight"
 
 export default function RegisterPage() {
   const router = useRouter()

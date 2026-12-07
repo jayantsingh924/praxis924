@@ -7,7 +7,9 @@
 import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Upload, ClipboardPaste, FileJson, FilePlus2 } from "lucide-react"
-import { adminService, extractError, LessonLevel } from "../../../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { LessonLevel } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 
 const inputCls =
   "h-11 bg-[#0f1714] border border-[#3a4a40]/30 rounded-lg px-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"

@@ -4,12 +4,12 @@
  */
 import "./globals.css"
 import type { Metadata, Viewport } from "next"
-import { PwaRegister } from "../components/pwa-register"
-import { PwaUpdateBanner } from "../components/pwa-update-banner"
-import { OfflineQueueSync } from "../components/offline-queue-sync"
-import { Analytics } from "../components/analytics"
-import { LucyShell } from "../components/lucy-shell"
-import { SITE_URL, SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION, CONTACT_EMAIL } from "../lib/site"
+import { PwaRegister } from "@/shared/pwa/pwa-register"
+import { PwaUpdateBanner } from "@/shared/pwa/pwa-update-banner"
+import { OfflineQueueSync } from "@/domains/learning/components/offline-queue-sync"
+import { Analytics } from "@/shared/layout/analytics"
+import { LucyShell } from "@/domains/mentor/components/lucy-shell"
+import { SITE_URL, SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION, CONTACT_EMAIL } from "@/shared/lib/site"
 
 export const metadata: Metadata = {
   // Required for OG/Twitter images and canonical URLs: without it Next emits

@@ -27,9 +27,9 @@ import {
   History, RotateCcw, ChevronDown, ChevronRight, Loader2, GitCompare, Send, Trash2, Eye,
   BrainCircuit,
 } from "lucide-react"
-import {
-  adminService, extractError, LessonRevision, LessonRevisionDetail, LessonSection,
-} from "../../../../../services/admin-service"
+import { adminService } from "@/domains/curriculum/api/admin-service"
+import { LessonRevision, LessonRevisionDetail, LessonSection } from "@/domains/curriculum/types"
+import { extractError } from "@/shared/api/errors"
 
 const REASON_LABEL: Record<string, string> = {
   ai_draft: "AI draft", regenerate: "Replaced by AI", fill_gaps: "Gaps filled by AI",

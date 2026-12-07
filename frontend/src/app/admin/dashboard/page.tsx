@@ -11,9 +11,9 @@ import {
   Database, Zap, ShieldCheck, TrendingUp, RotateCcw, ChevronRight,
   RefreshCw, ExternalLink, AlertCircle, Circle, HelpCircle,
 } from "lucide-react"
-import { adminDashboardService, AdminDashboardSummary, GenerationQueue, ContentQuality, ContentCounts, GenerationRunOut, LessonReviewRunOut } from "../../../services/admin-dashboard-service"
-import { extractError } from "../../../services/admin-service"
-import { parseUtc } from "../../../utils/date"
+import { adminDashboardService, AdminDashboardSummary, GenerationQueue, ContentQuality, ContentCounts, GenerationRunOut, LessonReviewRunOut } from "@/domains/curriculum/api/admin-dashboard-service"
+import { extractError } from "@/shared/api/errors"
+import { parseUtc } from "@/shared/lib/date"
 
 // `fill` is a real CSS colour for the inline `backgroundColor` on the queue progress
 // bars. It exists because the bars were painted with `cfg.text.replace("text-", "")`,

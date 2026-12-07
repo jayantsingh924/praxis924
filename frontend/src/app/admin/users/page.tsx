@@ -11,9 +11,9 @@ import {
 } from "lucide-react"
 import {
   adminUsersService, ManagedUser, UserRole, UserStats,
-} from "../../../services/admin-users-service"
-import { extractError } from "../../../services/admin-service"
-import { useAuthStore } from "../../../store/use-auth-store"
+} from "@/domains/identity/api/admin-users-service"
+import { extractError } from "@/shared/api/errors"
+import { useAuthStore } from "@/shared/session/use-auth-store"
 
 const PAGE_SIZE = 25
 
