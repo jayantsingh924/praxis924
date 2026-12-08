@@ -1,234 +1,175 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { FormEvent, useEffect, useState } from "react"
+import { ArrowRight, BadgeCheck, Loader2, MessageSquareText, Send, Target } from "lucide-react"
+import { extractError } from "@/shared/api/errors"
+import { InterviewSession, interviewService } from "@/domains/learning/api/interview-service"
 
 export default function MockInterviewPage() {
-  const [seconds, setSeconds] = useState(765) // 12:45
-  const [responseText, setResponseText] = useState("")
-  const [questions, setQuestions] = useState([
-    { id: 1, title: "Introduction & Background", status: "completed", rating: "Strong Response" },
-    { id: 2, title: "Handling legacy code migration", status: "completed", rating: "Comprehensive" },
-    { id: 3, title: "Scalability bottlenecks", status: "warning", rating: "Needs detail on Caching" },
-    { id: 4, title: "Team technical conflict resolution", status: "active", rating: "In Progress" }
-  ])
+  const [sessions, setSessions] = useState<InterviewSession[]>([])
+  const [session, setSession] = useState<InterviewSession | null>(null)
+  const [answer, setAnswer] = useState("")
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setSeconds(prev => prev + 1)
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [])
-
-  const formatTime = (totalSeconds: number) => {
-    const mins = Math.floor(totalSeconds / 60)
-    const secs = totalSeconds % 60
-    return `${mins}:${secs.toString().padStart(2, "0")}`
+  const refreshSessions = async () => {
+    try {
+      setSessions(await interviewService.list())
+    } catch (err) {
+      setError(extractError(err, "Could not load interview history"))
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!responseText.trim()) return
-    alert("Response submitted successfully! AI is analyzing...")
-    setResponseText("")
+  useEffect(() => { void refreshSessions() }, [])
+
+  const start = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await interviewService.start()
+      setSession(result.session)
+      setAnswer("")
+      await refreshSessions()
+    } catch (err) {
+      setError(extractError(err, "Could not start the interview"))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!session || !answer.trim()) return
+    setBusy(true)
+    setError(null)
+    try {
+      const result = await interviewService.answer(session.id, answer.trim())
+      setSession(result.session)
+      setAnswer("")
+      await refreshSessions()
+    } catch (err) {
+      setError(extractError(err, "Could not submit your answer"))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const openSession = async (id: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      setSession(await interviewService.get(id))
+      setAnswer("")
+    } catch (err) {
+      setError(extractError(err, "Could not open this interview"))
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6 h-[calc(100vh-140px)] overflow-hidden -mx-4 -my-4 md:-mx-6 md:-my-6 bg-[#0f1714]">
-      {/* Central Interview Canvas */}
-      <section className="flex-1 flex flex-col p-6 gap-6 overflow-y-auto">
-        {/* Video / Interviewer view */}
-        <div className="flex-1 min-h-[350px] relative rounded-2xl overflow-hidden glass-panel border border-[#3a4a40]/20 bg-[#18221d]/50 group">
-          <img
-            className="w-full h-full object-cover opacity-85"
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuA1AyZKLQmLm15AqqiPNfoqVleVEAxOh4hbIelHjyRTJ1DwdBiiAs1Okbjs4Jd5nLb-KRlfILI34Nxda4CfmFGn_Ps8juPqW5DBm2cO0s3H1lWyW719ht-WBtyIJWUK0Sx8r5D54eTmvu-ir05NWHsQlJ0I6_LrMgbyn25yrnP321VR7Ss3L2O_PiYXjEQdm66k3J5i5iwR_2IcDAcAwlrdVttAhUuGbzkrIDpbWTk-6hnUGO3ifjREBBiFQeS31Ofk2OrzYxlQFo3z"
-            alt="Sarah, AI Interviewer"
-          />
-          {/* Overlay Elements */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0f1714]/80 via-transparent to-transparent" />
-          <div className="absolute top-4 left-4 flex items-center gap-2 px-3 py-1.5 bg-[#0f1714]/60 backdrop-blur-md rounded-full border border-white/10">
-            <span className="material-symbols-outlined text-primary text-sm">videocam</span>
-            <span className="text-xs font-medium tracking-tight text-white">AI INTERVIEWER: SARAH</span>
-          </div>
-
-          <div className="absolute bottom-6 left-6 right-6">
-            <div className="glass-panel p-5 rounded-xl border-l-4 border-l-primary max-w-2xl bg-[#0f1714]/75">
-              <p className="text-primary text-xs font-bold uppercase tracking-widest mb-1">Question 4 of 10</p>
-              <h2 className="text-lg md:text-xl font-bold leading-snug text-white">
-                "Can you describe a time when you had to resolve a significant technical conflict within your engineering team?"
-              </h2>
-            </div>
-          </div>
-
-          {/* Self View Mini — anchored top-right (not bottom-right) so it never
-              overlaps the question box, which spans the full card width on mobile */}
-          <div className="absolute top-4 right-4 w-20 h-14 sm:w-32 sm:h-24 rounded-lg overflow-hidden border-2 border-primary/40 shadow-2xl">
-            <img
-              className="w-full h-full object-cover"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDYkv1rEEcXWb6LP57hIojmcxJTGw6NaDujUNM6KYJ7hfTvjmM97txT0RMTAKtjnl783hcTE_Yqwc7heLLNbLsCQEQrQl17xqeReRzEvaiL_vwd5LMwFO8QrkjTfC875NMoQB8TjDFyJ2iGl0arZGpXDKQAhykEDixscnYUu8jAA3EhqpFyJBhtQPy-QGuRDD-Tux6qyM-5bYrrebfJ9uWMAseAM-TwByuZ2X8SmOaDJrX4YZlPxw1kxRt9gVHVfyC0cf4oDrWnWTzI"
-              alt="Self View"
-            />
-            <div className="absolute top-2 right-2 flex gap-1">
-              <div className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
-            </div>
-          </div>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Practice room</p>
+          <h1 className="mt-1 text-2xl font-bold text-on-surface">Mock interview</h1>
+          <p className="mt-1 max-w-2xl text-sm text-on-surface-variant">
+            Practice against your active goal. Each session is saved so you can revisit its answers and feedback.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={start}
+          disabled={busy}
+          className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary transition hover:opacity-90 disabled:opacity-50"
+        >
+          {busy && !session ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+          Start goal interview
+        </button>
+      </header>
 
-        {/* Input / Response Area — stacks vertically below sm: the fixed
-            h-44 row plus a pr-44/absolute button overlay left almost no
-            typable width once the w-40 voice panel sat alongside it on a
-            phone screen. */}
-        <div className="h-auto sm:h-44 shrink-0 flex flex-col sm:flex-row gap-3 sm:gap-4">
-          <form onSubmit={handleSubmit} className="flex-grow relative flex flex-col">
-            <textarea
-              className="flex-1 min-h-[120px] bg-[#18221d] border border-[#3a4a40]/20 rounded-xl p-5 pr-4 sm:pr-44 text-sm text-[#eaf2ed] focus:ring-2 focus:ring-primary/40 focus:border-primary outline-none transition-all resize-none"
-              placeholder="Type your response or click the microphone to speak..."
-              value={responseText}
-              onChange={(e) => setResponseText(e.target.value)}
-            />
-            {/* Below sm: normal flow under the textarea (room to breathe);
-                at sm+: overlaid bottom-right like before, since there's
-                enough width for both the text and the buttons. */}
-            <div className="static sm:absolute sm:bottom-4 sm:right-4 mt-2 sm:mt-0 flex justify-end gap-2 sm:gap-stack-sm">
-              <button
-                type="button"
-                className="w-10 h-10 rounded-full glass-card hover:bg-slate-800 flex items-center justify-center transition-all border border-[#3a4a40]/30"
-              >
-                <span className="material-symbols-outlined text-[#eaf2ed]">attachment</span>
-              </button>
-              <button
-                type="submit"
-                className="bg-primary text-[#04261b] px-6 py-2 rounded-lg font-bold hover:bg-[#5eead4] transition-all flex items-center gap-2"
-              >
-                <span>Submit</span>
-                <span className="material-symbols-outlined text-sm">send</span>
-              </button>
-            </div>
-          </form>
-          <div className="w-full sm:w-40 h-20 sm:h-auto flex flex-col">
-            <button
-              onClick={() => alert("Recording started. Talk now...")}
-              className="flex-grow flex flex-col items-center justify-center gap-2 bg-[#115e4a]/10 border-2 border-dashed border-secondary/40 rounded-xl hover:bg-[#115e4a]/20 transition-all group"
-            >
-              <div className="w-12 h-12 rounded-full bg-secondary-container flex items-center justify-center group-hover:scale-110 transition-transform">
-                <span className="material-symbols-outlined text-[#10e0a0]">mic</span>
+      {error && <div role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{error}</div>}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <section className="min-w-0 rounded-2xl border border-outline-variant/20 bg-surface-container-low p-4 sm:p-6">
+          {session ? (
+            <>
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant/15 pb-4">
+                <div>
+                  <h2 className="font-semibold text-on-surface">{session.subject}</h2>
+                  {session.focus_skill && <p className="mt-1 flex items-center gap-1.5 text-xs text-primary"><Target className="h-3.5 w-3.5" /> Focus: {session.focus_skill}</p>}
+                </div>
+                <span className="text-xs text-on-surface-variant">{session.answered_questions}/{session.total_questions} answered</span>
               </div>
-              <span className="text-xs font-bold uppercase text-secondary">Voice Input</span>
-            </button>
-          </div>
-        </div>
-      </section>
 
-      {/* Right Sidebar (AI Insights & History) */}
-      <aside className="w-full lg:w-96 bg-[#0a100d] border-l border-[#3a4a40]/10 p-6 overflow-y-auto shrink-0 flex flex-col justify-between h-full">
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h3 className="font-title-md font-bold flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary">auto_awesome</span>
-              Live AI Insights
-            </h3>
-            <div className="flex items-center gap-1.5 text-xs text-on-surface-variant font-code-label">
-              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-              <span>TIMER: {formatTime(seconds)}</span>
-            </div>
-          </div>
-
-          {/* AI Feedback Blocks */}
-          <div className="space-y-4">
-            <div className="bg-primary/5 border-l-4 border-primary p-4 rounded-r-xl">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="material-symbols-outlined text-primary text-sm">psychology</span>
-                <span className="text-xs font-bold text-indigo-200 uppercase tracking-wider">Pacing Analysis</span>
-              </div>
-              <p className="text-xs text-[#eaf2ed] leading-relaxed">
-                Your speech rate is optimal (140 wpm). Maintain this cadence for the behavioral questions.
-              </p>
-            </div>
-            <div className="bg-tertiary-container/10 border-l-4 border-tertiary p-4 rounded-r-xl bg-surface-container-high/40">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="material-symbols-outlined text-tertiary text-sm">lightbulb</span>
-                <span className="text-xs font-bold text-tertiary uppercase tracking-wider">STAR Method Tip</span>
-              </div>
-              <p className="text-xs text-[#eaf2ed] leading-relaxed">
-                You've covered the <strong className="text-primary font-semibold">Situation</strong> and{" "}
-                <strong className="text-primary font-semibold">Task</strong>. Ensure you explicitly state the specific{" "}
-                <strong className="text-primary font-semibold">Actions</strong> you took next.
-              </p>
-            </div>
-
-            <div className="p-4 rounded-xl border border-[#3a4a40]/20 bg-[#18221d]">
-              <p className="text-xs font-bold text-on-surface-variant uppercase mb-4">Question History</p>
-              <div className="space-y-4">
-                {questions.map((q) => (
-                  <div key={q.id} className="flex gap-3">
-                    <div
-                      className={`mt-1 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
-                        q.status === "completed"
-                          ? "bg-green-500/20 text-green-400"
-                          : q.status === "warning"
-                          ? "bg-yellow-500/20 text-yellow-400"
-                          : "bg-primary/20 text-primary"
-                      }`}
-                    >
-                      <span className="material-symbols-outlined text-[12px]">
-                        {q.status === "completed" ? "check" : q.status === "warning" ? "warning" : "pending"}
-                      </span>
-                    </div>
-                    <div className="text-xs">
-                      <p className="text-on-surface-variant font-medium line-clamp-1">{q.title}</p>
-                      <p
-                        className={`font-bold mt-0.5 ${
-                          q.status === "completed"
-                            ? "text-primary"
-                            : q.status === "warning"
-                            ? "text-tertiary"
-                            : "text-[#eaf2ed]"
-                        }`}
-                      >
-                        {q.rating}
-                      </p>
+              <div className="max-h-[55vh] space-y-4 overflow-y-auto pr-1">
+                {session.history.map((message, index) => (
+                  <div key={`${session.id}-${index}`} className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}>
+                    <div className={`max-w-[90%] whitespace-pre-wrap rounded-xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "bg-primary/15 text-on-surface" : "border border-outline-variant/15 bg-surface-container-high text-on-surface"}`}>
+                      {message.content}
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
-          </div>
-        </div>
 
-        {/* Metric Score */}
-        <div className="p-5 rounded-2xl glass-card border border-primary/10 relative overflow-hidden mt-6">
-          <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-primary/10 blur-3xl rounded-full" />
-          <h4 className="text-xs font-bold mb-4">Live Performance metrics</h4>
-          <div className="space-y-4">
-            <div>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-on-surface-variant uppercase">Clarity</span>
-                <span className="text-primary font-bold">88%</span>
-              </div>
-              <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                <div className="h-full bg-primary rounded-full" style={{ width: "88%" }} />
-              </div>
+              {session.status === "in_progress" ? (
+                <form onSubmit={submit} className="mt-5 space-y-3 border-t border-outline-variant/15 pt-4">
+                  <label htmlFor="interview-answer" className="sr-only">Your answer</label>
+                  <textarea
+                    id="interview-answer"
+                    value={answer}
+                    onChange={(event) => setAnswer(event.target.value)}
+                    maxLength={8000}
+                    rows={4}
+                    placeholder="Type your answer…"
+                    className="w-full resize-y rounded-xl border border-outline-variant/25 bg-surface-container-high px-4 py-3 text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  />
+                  <div className="flex justify-end">
+                    <button type="submit" disabled={busy || !answer.trim()} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold text-on-primary disabled:opacity-50">
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Submit answer
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-4">
+                  <div className="flex items-center gap-2 font-semibold text-primary"><BadgeCheck className="h-5 w-5" /> Interview report · {session.score ?? "—"}/100</div>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-on-surface-variant">{session.feedback || "No feedback was saved for this session."}</p>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex min-h-64 flex-col items-center justify-center text-center">
+              <MessageSquareText className="h-9 w-9 text-primary/80" />
+              <h2 className="mt-3 font-semibold text-on-surface">Your interview starts from your goal</h2>
+              <p className="mt-1 max-w-sm text-sm text-on-surface-variant">Praxis will choose a focus skill from your active goal and keep the full transcript and score here.</p>
             </div>
-            <div>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-on-surface-variant uppercase">Technical Depth</span>
-                <span className="text-primary font-bold">74%</span>
-              </div>
-              <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                <div className="h-full bg-primary rounded-full" style={{ width: "74%" }} />
-              </div>
-            </div>
-            <div>
-              <div className="flex justify-between text-[11px] mb-1">
-                <span className="text-on-surface-variant uppercase">Confidence</span>
-                <span className="text-primary font-bold">92%</span>
-              </div>
-              <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                <div className="h-full bg-primary rounded-full" style={{ width: "92%" }} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </aside>
+          )}
+        </section>
+
+        <aside className="rounded-2xl border border-outline-variant/20 bg-surface-container-low p-4">
+          <h2 className="text-sm font-bold text-on-surface">Past sessions</h2>
+          {loading ? (
+            <Loader2 className="mt-4 h-4 w-4 animate-spin text-primary" />
+          ) : sessions.length ? (
+            <ul className="mt-3 space-y-2">
+              {sessions.map((item) => (
+                <li key={item.id}>
+                  <button type="button" onClick={() => openSession(item.id)} className={`w-full rounded-lg border px-3 py-2.5 text-left transition ${session?.id === item.id ? "border-primary/40 bg-primary/5" : "border-outline-variant/15 hover:bg-surface-container-high"}`}>
+                    <span className="block truncate text-sm font-medium text-on-surface">{item.subject}</span>
+                    <span className="mt-1 flex justify-between gap-2 text-[11px] text-on-surface-variant">
+                      <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                      <span>{item.status === "completed" ? `${item.score ?? "—"}/100` : `${item.answered_questions}/${item.total_questions}`}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mt-3 text-xs text-on-surface-variant">No saved interviews yet.</p>}
+        </aside>
+      </div>
     </div>
   )
 }

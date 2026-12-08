@@ -30,6 +30,11 @@ class BasicRoadmapPolicy:
         first = next((line.strip() for line in jd_text.splitlines() if line.strip()), "")
         return first[:120] if len(first) >= 4 else "Personalized Goal Path"
 
+    def suggest_related_roles(self, jd_text: str, title: str | None = None) -> list[str]:
+        # The bundled no-LLM policy stays deterministic; role discovery is supplied by
+        # the production policy when an LLM-backed engine is configured.
+        return []
+
     def extract_requirements(self, db: Session, jd_text: str) -> list[Requirement]:
         out = []
         for skill in db.query(SkillNode).order_by(SkillNode.slug).all():

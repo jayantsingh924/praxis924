@@ -80,6 +80,7 @@ function PathRow({ item, index }: { item: GoalPathItem; index?: number }) {
       <span className={`text-[10px] font-bold px-2 py-0.5 rounded border shrink-0 ${cfg.cls}`}>
         {cfg.label}
       </span>
+      {item.week_number && <span className="text-[10px] font-semibold text-on-surface-variant shrink-0">Week {item.week_number}</span>}
       {item.lesson_id && <ArrowRight className="w-4 h-4 text-on-surface-variant/50 shrink-0 mt-1" />}
     </div>
   )
@@ -109,6 +110,9 @@ export default function GoalPathPage() {
   // nothing is persisted until the learner confirms from that step.
   const [step, setStep] = useState<"idle" | "paste" | "review">("idle")
   const [review, setReview] = useState<GoalAnalysis | null>(null)
+  const [targetTitle, setTargetTitle] = useState("")
+  const [targetWeeks, setTargetWeeks] = useState(16)
+  const [gapDrafts, setGapDrafts] = useState<Record<string, string>>({})
   // The learner CONFIRMS why they are here, on the review step. Defaulting silently to their
   // old onboarding answer is what produced "Preparing for interviews" on a job-switch goal.
   const [intent, setIntent] = useState<string>("")
@@ -144,6 +148,7 @@ export default function GoalPathPage() {
     setError(null)
     try {
       setReview(await goalPathService.analyze(jd.trim()))
+      setTargetTitle("")
       setIntent((prev) => prev || path?.goal_type || "job_switch")
       setStep("review")
     } catch (err) {
@@ -157,7 +162,7 @@ export default function GoalPathPage() {
     setSubmitting(true)
     setError(null)
     try {
-      setPath(await goalPathService.createFromJd(jd.trim(), review?.title, intent))
+      setPath(await goalPathService.createFromJd(jd.trim(), targetTitle || review?.title, intent, targetWeeks))
       setStep("idle")
       setReview(null)
       setJd("")
@@ -165,6 +170,17 @@ export default function GoalPathPage() {
       setError(extractError(err, "Could not build a path from that job description"))
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const requestGapDraft = async (skillId: string | null) => {
+    if (!path || !skillId) return
+    setGapDrafts((current) => ({ ...current, [skillId]: "starting" }))
+    try {
+      const result = await goalPathService.generateGapDraft(path.goal_id, skillId)
+      setGapDrafts((current) => ({ ...current, [skillId]: result.status }))
+    } catch (err) {
+      setGapDrafts((current) => ({ ...current, [skillId]: `error:${extractError(err, "Could not request a lesson draft")}` }))
     }
   }
 
@@ -341,6 +357,33 @@ export default function GoalPathPage() {
               </span>
             ))}
           </div>
+          {review.related_roles.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] text-on-surface-variant">Related roles you may also mean</p>
+              <div className="flex flex-wrap gap-1.5">
+                {[review.title, ...review.related_roles].map((role) => {
+                  const selected = (targetTitle || review.title) === role
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() => setTargetTitle(role === review.title ? "" : role)}
+                      className={`text-[11px] px-2.5 py-1 rounded-lg border transition-colors ${
+                        selected
+                          ? "border-primary text-primary bg-primary/10"
+                          : "border-[#3a4a40]/30 text-on-surface-variant hover:text-on-surface"
+                      }`}
+                    >
+                      {role}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-[10px] text-on-surface-variant/80">
+                Role suggestions change the path title only; skill requirements remain grounded in the JD you pasted.
+              </p>
+            </div>
+          )}
           {review.unmapped_count > 0 && (
             <p className="text-[11px] text-on-surface-variant">
               {review.unmapped_count} requirement{review.unmapped_count === 1 ? "" : "s"} greyed out —
@@ -367,6 +410,29 @@ export default function GoalPathPage() {
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <p className="text-[11px] text-on-surface-variant">Target timeline</p>
+            <div className="flex flex-wrap gap-1.5">
+              {[12, 16, 24].map((weeks) => (
+                <button
+                  key={weeks}
+                  type="button"
+                  onClick={() => setTargetWeeks(weeks)}
+                  className={`text-[11px] px-2.5 py-1 rounded-lg border transition-colors ${
+                    targetWeeks === weeks
+                      ? "border-primary text-primary bg-primary/10"
+                      : "border-[#3a4a40]/30 text-on-surface-variant hover:text-on-surface"
+                  }`}
+                >
+                  {weeks / 4} months
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-on-surface-variant/80">
+              Praxis estimates a weekly pace from your time commitment and remaining actions; this is a plan, not a guarantee.
+            </p>
+          </div>
+
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={confirm}
@@ -388,6 +454,19 @@ export default function GoalPathPage() {
 
       {path && s && step === "idle" && (
         <>
+          {path.schedule && (
+            <section className="rounded-xl border border-primary/20 bg-primary/[0.04] p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-on-surface">Your time-boxed plan</h2>
+                <span className={`text-xs font-semibold ${path.schedule.state === "at_risk" || path.schedule.state === "blocked_by_content" ? "text-amber-300" : "text-emerald-300"}`}>
+                  {path.schedule.state === "complete" ? "Goal plan complete" : path.schedule.state === "blocked_by_content" ? "Waiting for missing lesson content" : path.schedule.state === "at_risk" ? "At risk for target date" : "On track for target date"}
+                </span>
+              </div>
+              <p className="text-xs text-on-surface-variant">
+                Target {new Date(path.schedule.target_date).toLocaleDateString()} · about {path.schedule.remaining_actions} actions left · estimated {path.schedule.estimated_weeks_remaining} week{path.schedule.estimated_weeks_remaining === 1 ? "" : "s"} at {path.schedule.weekly_capacity} actions/week.
+              </p>
+            </section>
+          )}
           {/* WHAT PRAXIS UNDERSTOOD — first, because it is the answer to the question a
               learner actually has after submitting a JD: "did it get me?" Everything below is
               only trustworthy if this is right. */}
@@ -532,11 +611,23 @@ export default function GoalPathPage() {
               </summary>
               <div className="px-3 pb-3 space-y-2">
                 {gapItems.map((i) => (
-                  <p key={i.id} className="text-[12px] text-on-surface-variant">
+                  <div key={i.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3a4a40]/15 p-2.5">
+                    <p className="text-[12px] text-on-surface-variant">
                     <span className="text-on-surface">{i.skill_name}</span> — required by your goal, no
                     published lesson tagged to it yet.
-                  </p>
+                    </p>
+                    <div className="flex items-center gap-2">
+                      {gapDrafts[i.skill_id || ""]?.startsWith("error:") && <span role="alert" className="text-[11px] text-red-300">{gapDrafts[i.skill_id || ""].slice(6)}</span>}
+                      <button type="button" disabled={!i.skill_id || ["starting", "generating"].includes(gapDrafts[i.skill_id || ""] || "")}
+                        onClick={() => requestGapDraft(i.skill_id)}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-primary/25 px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-primary/10 disabled:opacity-50">
+                        {gapDrafts[i.skill_id || ""] === "generating" || gapDrafts[i.skill_id || ""] === "starting" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+                        {gapDrafts[i.skill_id || ""] === "generating" ? "Draft generating" : gapDrafts[i.skill_id || ""] === "generated" ? "Draft ready for review" : "Request lesson draft"}
+                      </button>
+                    </div>
+                  </div>
                 ))}
+                {gapItems.length > 0 && <p className="text-[10px] text-on-surface-variant">Requested lessons stay unpublished until reviewed and approved.</p>}
                 {path.unmapped_requirements.map((r) => (
                   <p key={r.label} className="text-[12px] text-on-surface-variant">
                     <span className="text-on-surface">{r.label}</span> — mentioned in the job description;

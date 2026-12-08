@@ -245,6 +245,15 @@ docker compose down                 # stop (keep data)   |  down -v = reset DB
   (placeholders, no real LLM calls).
 - Backend deps changed → `docker compose up -d --build backend`. Frontend changed →
   `docker compose up -d --build frontend`.
+- After pulling changes that update both apps or their dependencies, rebuild and restart both images:
+
+  ```bash
+  docker compose build backend frontend
+  docker compose up -d backend frontend
+  docker compose ps
+  ```
+
+  For a single step, `docker compose up -d --build backend frontend` also builds and starts both.
 
 ### Schema changes
 

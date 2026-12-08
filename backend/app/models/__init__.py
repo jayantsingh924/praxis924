@@ -16,6 +16,7 @@ from app.domains.learning.models import (
     achievement,
     challenge,
     goal,
+    interview,
     learner_daily_plan,
     learner_readiness,
     learner_state,

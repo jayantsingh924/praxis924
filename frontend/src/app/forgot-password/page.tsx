@@ -2,7 +2,7 @@
 
 import React, { useState } from "react"
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Mail } from "lucide-react"
 import { authService } from "@/domains/identity/api/auth-service"
 import { BrandLogo } from "@/shared/ui/brand-logo"
 import { AuroraBackdrop } from "@/shared/layout/site-chrome"
@@ -74,9 +74,7 @@ export default function ForgotPasswordPage() {
                     WORK EMAIL
                   </label>
                   <div className="relative group">
-                    <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors">
-                      mail
-                    </span>
+                    <Mail aria-hidden="true" className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-outline transition-colors group-focus-within:text-primary" />
                     <input
                       className="w-full h-12 bg-surface-container-low border border-outline-variant/30 rounded-lg pl-12 pr-4 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all font-body-base text-body-base"
                       id="email"

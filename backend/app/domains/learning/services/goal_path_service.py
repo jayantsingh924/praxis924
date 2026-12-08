@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
 from sqlalchemy import func
@@ -60,7 +60,7 @@ class Requirement:
 class GoalPathService:
     def create_from_jd(
         self, db: Session, *, user_id: UUID, jd_text: str, title: str | None,
-        goal_type: str | None = None,
+        goal_type: str | None = None, target_weeks: int | None = None,
     ) -> GoalTarget:
         """Set the learner's active goal. ARCHIVES any previous one — this is "Change Goal",
         never "add a second goal": one learner -> one active goal -> one active journey.
@@ -86,6 +86,7 @@ class GoalPathService:
             source_type="jd",
             source_text=jd_text,
             status="active",
+            target_date=(datetime.now(timezone.utc).date() + timedelta(weeks=target_weeks)) if target_weeks else None,
             extracted_requirements=[r.as_dict() for r in requirements],
         )
         db.add(goal)
@@ -374,10 +375,12 @@ class GoalPathService:
             "removed_lessons": removed_lessons,
             "action_count": len(path),
         }
+        schedule = self._schedule(db, goal, path, skipped, now)
         return {
             "goal_id": str(goal.id),
             "title": goal.title,
             "goal_type": goal.goal_type,
+            "schedule": schedule,
             "summary": summary,
             "requirements": [r.as_dict() for r in requirements],
             "gaps": gaps,
@@ -387,11 +390,77 @@ class GoalPathService:
             "proof": "Path is recomputed from current learner evidence; new evidence can change the next actions.",
         }
 
+    @staticmethod
+    def _schedule(db: Session, goal: GoalTarget, path: list[dict], skipped: list[dict], now: datetime) -> dict | None:
+        if not goal.target_date:
+            return None
+        user = db.query(User).filter(User.id == goal.user_id).first()
+        commitment = (getattr(user, "weekly_commitment", None) or "4_6_hrs").strip()
+        # A lesson-sized action is budgeted at roughly one hour; cap the plan at the
+        # established five-lessons-per-week curriculum limit.
+        weekly_capacity = {"2_3_hrs": 2, "4_6_hrs": 4, "7_10_hrs": 5, "10_plus_hrs": 5}.get(commitment, 4)
+        from app.domains.learning.models.progress import LessonProgress
+
+        lesson_ids = [item["lesson_id"] for item in path if item.get("lesson_id")]
+        completed_ids = set()
+        if lesson_ids:
+            completed_ids = {
+                str(row.lesson_id)
+                for row in db.query(LessonProgress.lesson_id).filter(
+                    LessonProgress.user_id == goal.user_id,
+                    LessonProgress.lesson_id.in_(lesson_ids),
+                    LessonProgress.completed.is_(True),
+                ).all()
+            }
+        for item in path:
+            if item.get("lesson_id") and item["lesson_id"] in completed_ids:
+                item["status"] = "completed"
+        scheduled_index = 0
+        for item in path:
+            if item.get("status") == "completed":
+                item["week_number"] = None
+                continue
+            scheduled_index += 1
+            item["week_number"] = (scheduled_index - 1) // weekly_capacity + 1
+        total_actions = len(path) + len(skipped)
+        completed_actions = len(skipped) + sum(1 for item in path if item.get("status") == "completed")
+        remaining_actions = max(0, total_actions - completed_actions)
+        estimated_weeks = (remaining_actions + weekly_capacity - 1) // weekly_capacity
+        today = now.date()
+        days_left = max(0, (goal.target_date - today).days)
+        weeks_remaining = (days_left + 6) // 7
+        duration_days = max(1, (goal.target_date - goal.created_at.date()).days)
+        projected_finish = today + timedelta(weeks=estimated_weeks)
+        if remaining_actions == 0:
+            state = "complete"
+        elif any(item.get("action") == "content_gap" for item in path):
+            state = "blocked_by_content"
+        elif projected_finish <= goal.target_date:
+            state = "on_track"
+        else:
+            state = "at_risk"
+        # Keep the total duration in the response anchored to the user's chosen target,
+        # not a generic four-week estimate.
+        total_weeks = max(1, (duration_days + 6) // 7)
+        return {
+            "target_date": goal.target_date,
+            "total_weeks": total_weeks,
+            "weeks_remaining": weeks_remaining,
+            "weekly_capacity": weekly_capacity,
+            "total_actions": total_actions,
+            "completed_actions": completed_actions,
+            "remaining_actions": remaining_actions,
+            "estimated_weeks_remaining": estimated_weeks,
+            "projected_finish_date": projected_finish,
+            "state": state,
+        }
+
     def analyze(self, db: Session, *, jd_text: str, title: str | None = None) -> dict:
         """Requirements only — nothing is persisted. Backs the creation flow's review step."""
         rows = [r.as_dict() for r in self.extract_requirements(db, jd_text)]
         return {
             "title": title or self._infer_title(jd_text),
+            "related_roles": _roadmap().suggest_related_roles(jd_text, title),
             "requirements": rows,
             "mapped_count": sum(1 for r in rows if r["mapping_status"] == "mapped"),
             "unmapped_count": sum(1 for r in rows if r["mapping_status"] != "mapped"),

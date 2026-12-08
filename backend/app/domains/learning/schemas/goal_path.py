@@ -1,5 +1,6 @@
 # Praxis924 - Goal-to-Path P0 schemas.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
+from datetime import date
 from typing import Optional
 from uuid import UUID
 
@@ -13,6 +14,7 @@ class GoalPathFromJDRequest(BaseModel):
     # job_switch | certification. Omitted = fall back to the learner's stored onboarding
     # answer, so a goal set from the JD box still inherits the outcome they declared.
     goal_type: Optional[str] = Field(default=None, max_length=40)
+    target_weeks: Optional[int] = Field(default=None, ge=12, le=24)
 
 
 class GoalRequirementOut(BaseModel):
@@ -49,6 +51,20 @@ class GoalPathItemOut(BaseModel):
     lesson_title: Optional[str] = None
     reason: str
     status: str = "pending"
+    week_number: Optional[int] = None
+
+
+class GoalScheduleOut(BaseModel):
+    target_date: date
+    total_weeks: int
+    weeks_remaining: int
+    weekly_capacity: int
+    total_actions: int
+    completed_actions: int
+    remaining_actions: int
+    estimated_weeks_remaining: int
+    projected_finish_date: date
+    state: str
 
 
 class GoalPathSummaryOut(BaseModel):
@@ -76,6 +92,7 @@ class GoalAnalysisOut(BaseModel):
     than discovering them underneath a path that is already built.
     """
     title: str
+    related_roles: list[str] = Field(default_factory=list)
     requirements: list[GoalRequirementOut]
     mapped_count: int
     unmapped_count: int
@@ -85,6 +102,7 @@ class GoalPathOut(BaseModel):
     goal_id: UUID
     title: str
     goal_type: Optional[str] = None
+    schedule: Optional[GoalScheduleOut] = None
     summary: GoalPathSummaryOut
     requirements: list[GoalRequirementOut]
     gaps: list[GoalSkillGapOut]

@@ -47,6 +47,7 @@ export interface GoalPathItem {
   lesson_title: string | null
   reason: string
   status: string
+  week_number?: number | null
 }
 
 export interface GoalPathSummary {
@@ -67,12 +68,26 @@ export interface GoalPathSummary {
   action_count: number
 }
 
+export interface GoalSchedule {
+  target_date: string
+  total_weeks: number
+  weeks_remaining: number
+  weekly_capacity: number
+  total_actions: number
+  completed_actions: number
+  remaining_actions: number
+  estimated_weeks_remaining: number
+  projected_finish_date: string
+  state: "complete" | "blocked_by_content" | "on_track" | "at_risk"
+}
+
 export interface GoalPath {
   goal_id: string
   title: string
   /** Why the learner is here, carried from onboarding: interview_prep | skill_enhancement |
    *  job_switch | certification. */
   goal_type: string | null
+  schedule: GoalSchedule | null
   summary: GoalPathSummary
   requirements: GoalRequirement[]
   gaps: GoalSkillGap[]
@@ -85,6 +100,7 @@ export interface GoalPath {
 /** Result of reading a JD WITHOUT creating a target — backs the review step. */
 export interface GoalAnalysis {
   title: string
+  related_roles: string[]
   requirements: GoalRequirement[]
   mapped_count: number
   unmapped_count: number
@@ -116,7 +132,7 @@ export const goalPathService = {
   },
 
   /** Create a target from pasted JD text and return the freshly computed path. */
-  async createFromJd(jdText: string, title?: string, goalType?: string): Promise<GoalPath> {
+  async createFromJd(jdText: string, title?: string, goalType?: string, targetWeeks?: number): Promise<GoalPath> {
     const { data } = await apiClient.post<GoalPath>("/goal-path/jd", {
       jd_text: jdText,
       title: title || undefined,
@@ -124,6 +140,7 @@ export const goalPathService = {
       // back to `user.goal` — their old onboarding answer — so a learner setting a job-switch
       // goal from this page silently got "Preparing for interviews" from months ago.
       goal_type: goalType || undefined,
+      target_weeks: targetWeeks,
     })
     return data
   },
@@ -132,6 +149,11 @@ export const goalPathService = {
    *  recomputation is what makes the path adapt, so this is never cached client-side. */
   async current(): Promise<GoalPath> {
     const { data } = await apiClient.get<GoalPath>("/goal-path/current")
+    return data
+  },
+
+  async generateGapDraft(goalId: string, skillId: string): Promise<{ lesson_id: string; title: string; status: string; review_status: string; published: boolean }> {
+    const { data } = await apiClient.post(`/goal-path/${goalId}/content-gaps/${skillId}/generate`)
     return data
   },
 }

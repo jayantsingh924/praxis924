@@ -10,7 +10,7 @@ second progress or learner-state system.
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import Column, Date, DateTime, ForeignKey, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.core.database import Base
@@ -41,6 +41,9 @@ class GoalTarget(Base):
     # archives the old one rather than deleting it, so the target a learner worked toward
     # survives as history.
     status = Column(String(16), nullable=False, default="active", server_default="active", index=True)
+    # Optional learner-selected target date. Existing goals stay untimed; newly created
+    # JD goals can opt into a 12/16/24-week plan without changing the evidence model.
+    target_date = Column(Date, nullable=True)
     source_text = Column(Text, nullable=False)
     extracted_requirements = Column(JSONColumn, nullable=False, default=list)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())

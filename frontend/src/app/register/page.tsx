@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, ArrowRight, LoaderCircle, LockKeyhole, Sparkles } from "lucide-react"
 import { authService } from "@/domains/identity/api/auth-service"
 import { useAuthStore } from "@/shared/session/use-auth-store"
 import { BrandLogo } from "@/shared/ui/brand-logo"
@@ -161,7 +161,7 @@ export default function RegisterPage() {
                 </div>
 
                 <div className="p-4 rounded-lg bg-primary/5 border-l-4 border-primary/40 flex gap-3 items-start">
-                  <span className="material-symbols-outlined text-primary">auto_awesome</span>
+                  <Sparkles aria-hidden="true" className="h-5 w-5 shrink-0 text-primary" />
                   <p className="font-body-sm text-on-surface-variant">
                     <strong className="text-primary">Next:</strong> a quick onboarding will tailor your roadmap to your goal, track, and timeline.
                   </p>
@@ -174,13 +174,13 @@ export default function RegisterPage() {
                   >
                     {loading ? (
                       <>
-                        <span className="material-symbols-outlined animate-spin">settings</span>
+                        <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />
                         <span>Creating account…</span>
                       </>
                     ) : (
                       <>
                         <span>Create account &amp; continue</span>
-                        <span className="material-symbols-outlined group-hover:translate-x-1 transition-transform">arrow_forward</span>
+                        <ArrowRight aria-hidden="true" className="h-5 w-5 transition-transform group-hover:translate-x-1" />
                       </>
                     )}
                   </button>
@@ -192,7 +192,7 @@ export default function RegisterPage() {
 
               <div className="bg-surface-container-highest/20 px-stack-lg py-4 flex items-center justify-center">
                 <div className="flex items-center gap-2 text-on-surface-variant opacity-60">
-                  <span className="material-symbols-outlined text-[16px]">lock</span>
+                  <LockKeyhole aria-hidden="true" className="h-4 w-4" />
                   <span className="font-code-label text-[11px] uppercase tracking-tighter">Secure &amp; encrypted</span>
                 </div>
               </div>
