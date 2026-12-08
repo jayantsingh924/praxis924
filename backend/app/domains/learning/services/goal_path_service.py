@@ -9,6 +9,8 @@ published lessons, and the prerequisite DAG.
 from __future__ import annotations
 
 import logging
+import html
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
@@ -25,6 +27,13 @@ from app.domains.learning.repositories.mastery_repository import mastery_reposit
 from app.domains.learning.services import assertion_service as asrt
 
 logger = logging.getLogger("Praxis924.Goal")
+
+
+def _normalize_job_description(text: str) -> str:
+    """Decode copied HTML entities and remove escaped line-wrap markers before analysis."""
+    text = html.unescape(text or "")
+    text = re.sub(r"\\\s*\r?\n", "\n", text)
+    return text.strip()
 
 
 def _roadmap():
@@ -69,6 +78,7 @@ class GoalPathService:
         target, so the outcome the learner stated stops being just a copy-tuning flag.
         Defaults to the learner's stored onboarding answer when the caller does not pass one.
         """
+        jd_text = _normalize_job_description(jd_text)
         requirements = self.extract_requirements(db, jd_text)
         if goal_type is None:
             user = db.query(User).filter(User.id == user_id).first()
@@ -360,6 +370,7 @@ class GoalPathService:
                 db, user_id=goal.user_id, goal_id=goal.id, skill_ids=gap_skill_ids)
 
         summary = {
+            "catalog_skills": db.query(SkillNode.id).count(),
             "required_skills": len(mapped),
             # Coverage, stated plainly: a goal's outcome picture must show ALL required
             # skills, with the uncovered ones named — never quietly shortened to what Praxis
@@ -457,6 +468,7 @@ class GoalPathService:
 
     def analyze(self, db: Session, *, jd_text: str, title: str | None = None) -> dict:
         """Requirements only — nothing is persisted. Backs the creation flow's review step."""
+        jd_text = _normalize_job_description(jd_text)
         rows = [r.as_dict() for r in self.extract_requirements(db, jd_text)]
         return {
             "title": title or self._infer_title(jd_text),

@@ -68,6 +68,7 @@ class GoalScheduleOut(BaseModel):
 
 
 class GoalPathSummaryOut(BaseModel):
+    catalog_skills: int = 0
     required_skills: int
     # Required skills Praxis has published, tagged content for. `required_skills -
     # covered_skills == content_gaps` always holds; the learner sees the whole outcome.

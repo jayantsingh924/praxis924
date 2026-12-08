@@ -51,6 +51,7 @@ export interface GoalPathItem {
 }
 
 export interface GoalPathSummary {
+  catalog_skills: number
   required_skills: number
   /** Required skills Praxis has published, tagged content for.
    *  `required_skills - covered_skills === content_gaps` always holds. */

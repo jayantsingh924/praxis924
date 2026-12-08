@@ -203,6 +203,8 @@ export default function GoalPathPage() {
   }
 
   const s = path?.summary
+  const unmatchedRequirements = path?.unmapped_requirements.length ?? 0
+  const hasNoCatalogMatch = Boolean(path && s && path.requirements.length > 0 && s.required_skills === 0)
   const learnItems = path?.path.filter((i) => i.action !== "content_gap") ?? []
   const gapItems = path?.path.filter((i) => i.action === "content_gap") ?? []
 
@@ -454,6 +456,27 @@ export default function GoalPathPage() {
 
       {path && s && step === "idle" && (
         <>
+          {unmatchedRequirements > 0 && (
+            <section className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-4 space-y-3">
+              <div>
+                <h2 className="text-sm font-bold text-on-surface">Your goal is saved. Here&apos;s what happens next.</h2>
+                <p className="mt-1 text-sm text-on-surface-variant">
+                  {hasNoCatalogMatch
+                    ? `Praxis found ${path.requirements.length} requirements in this role, but none matched a skill in the current learning catalog. There is no personalized lesson path to start yet.`
+                    : `Praxis matched ${s.required_skills} of ${path.requirements.length} role requirements to skills. Start with the available steps below; the unmatched requirements are listed here and are not part of your study path yet.`}
+                </p>
+                {s.catalog_skills === 0 && (
+                  <p className="mt-2 text-xs text-amber-200">
+                    The learning catalog isn&apos;t set up in this environment yet. Adding another job description won&apos;t fix this; <Link href="/contact" className="font-semibold underline underline-offset-2">contact Praxis support</Link> so the catalog can be enabled.
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {hasNoCatalogMatch && <Link href="/learn" className="inline-flex h-9 items-center rounded-lg bg-primary-container px-3 text-xs font-bold text-on-primary-container hover:bg-primary">Browse available lessons</Link>}
+                <button type="button" onClick={() => setStep("paste")} className="inline-flex h-9 items-center rounded-lg border border-[#3a4a40]/35 px-3 text-xs font-semibold text-on-surface hover:bg-[#1d2a23]">Edit this goal</button>
+              </div>
+            </section>
+          )}
           {path.schedule && (
             <section className="rounded-xl border border-primary/20 bg-primary/[0.04] p-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -486,9 +509,9 @@ export default function GoalPathPage() {
             </dl>
             <div>
               <p className="text-[11px] text-on-surface-variant mb-1.5">
-                {s.required_skills} skill{s.required_skills === 1 ? "" : "s"} required ·{" "}
-                {s.covered_skills} Praxis can teach ·{" "}
-                {s.content_gaps + path.unmapped_requirements.length} not covered yet
+                {path.requirements.length} role requirement{path.requirements.length === 1 ? "" : "s"} detected ·{" "}
+                {s.required_skills} matched to Praxis skills ·{" "}
+                {unmatchedRequirements} need a skill match · {s.content_gaps} need lesson content
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {path.gaps.map((g) => (
@@ -504,7 +527,11 @@ export default function GoalPathPage() {
               </div>
             </div>
             <p className="text-[11px] text-on-surface-variant">
-              This is your path — chosen from lessons Praxis already has, arranged around this goal.
+              {path.path.length > 0
+                ? "Your next steps are based on this role and what you have already demonstrated."
+                : hasNoCatalogMatch
+                  ? "No study steps can be recommended until these requirements match the learning catalog."
+                  : "Your current evidence already covers the mapped skills in this goal."}
             </p>
           </section>
 
@@ -600,14 +627,10 @@ export default function GoalPathPage() {
           {/* Honesty surfaces: a requirement Praxis cannot teach is stated plainly rather than
               filled with generic content. These are content-roadmap signals, not failures. */}
           {(gapItems.length > 0 || path.unmapped_requirements.length > 0) && (
-            <details className="rounded-xl border border-[#3a4a40]/20 bg-[#18221d]/40">
-              {/* COLLAPSED. Honest, but not the learner's problem to solve: 15-20 rows of
-                  "we don't teach this" drowned the four things they actually came to read.
-                  It stays one click away because hiding it entirely would overstate coverage. */}
+            <details open={path.unmapped_requirements.length > 0} className="rounded-xl border border-[#3a4a40]/20 bg-[#18221d]/40">
+              {/* Keep unmatched requirements visible: these can explain why there is no next step. */}
               <summary className="cursor-pointer select-none px-3 py-2.5 text-sm text-on-surface-variant hover:text-on-surface">
-                {gapItems.length + path.unmapped_requirements.length} requirement
-                {gapItems.length + path.unmapped_requirements.length === 1 ? "" : "s"} Praxis
-                doesn&apos;t cover yet
+                {gapItems.length + path.unmapped_requirements.length} requirement{gapItems.length + path.unmapped_requirements.length === 1 ? "" : "s"} need coverage
               </summary>
               <div className="px-3 pb-3 space-y-2">
                 {gapItems.map((i) => (
@@ -630,8 +653,7 @@ export default function GoalPathPage() {
                 {gapItems.length > 0 && <p className="text-[10px] text-on-surface-variant">Requested lessons stay unpublished until reviewed and approved.</p>}
                 {path.unmapped_requirements.map((r) => (
                   <p key={r.label} className="text-[12px] text-on-surface-variant">
-                    <span className="text-on-surface">{r.label}</span> — mentioned in the job description;
-                    Praxis has no skill for it yet.
+                    <span className="text-on-surface font-medium">{r.label}</span> — detected in your job description, but not matched to a Praxis skill yet.
                   </p>
                 ))}
               </div>
