@@ -354,6 +354,14 @@ export default function AdminTechnologiesPage() {
                   {!t.is_active && (
                     <span className="text-[10px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded shrink-0">inactive</span>
                   )}
+                  {t.needs_roadmap && (t.path_count ?? 0) > 0 && (
+                    <span
+                      title="Content exists but no curriculum has been planned around it. Open it and use Plan Curriculum."
+                      className="text-[10px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded shrink-0"
+                    >
+                      Roadmap not planned
+                    </span>
+                  )}
                 </div>
                 {/* What actually lives here. `undefined` means the route didn't compute
                     counts — show nothing rather than a misleading zero. */}

@@ -449,3 +449,180 @@ def test_candidate_matching_uses_whole_words_not_substrings(db_session, client):
     assert "Fragment basics" not in titles
 
 
+
+
+# --- reuse first, at the size of a path or a whole technology --------------------
+
+def _tech_with_paths(db, tech_name: str, paths: dict[str, list[tuple[str, ContentStatus]]]):
+    s = _sfx()
+    t = Technology(name=tech_name, slug=f"t-{s}")
+    db.add(t)
+    db.commit()
+    d = Domain(technology_id=t.id, name="Core", slug=f"core-{s}", kind="core")
+    db.add(d)
+    db.commit()
+    lessons = []
+    for i, (path_name, rows) in enumerate(paths.items()):
+        fw = Framework(domain_id=d.id, name=path_name, slug=f"p{i}-{s}")
+        db.add(fw)
+        db.commit()
+        for title, status in rows:
+            lesson = ContentItem(framework_id=fw.id, title=title, slug=f"l-{_sfx()}", status=status)
+            db.add(lesson)
+            lessons.append(lesson)
+        db.commit()
+    return t, lessons
+
+
+def test_skill_content_offers_a_whole_technology_that_teaches_the_skill(db_session, client):
+    """Found on a live console: `.NET` sat in Content Gaps as Missing while a published `.NET`
+    technology with 6 lessons existed, untagged — and the only fix on offer was tagging lesson
+    by lesson. A language-sized skill must be closable at the size of what teaches it."""
+    s = _sfx()
+    tech, _ = _tech_with_paths(db_session, f"Zeta{s}", {
+        "Web APIs": [("Your first controller", ContentStatus.published),
+                     ("Routing", ContentStatus.published)],
+        "Data": [("Entity basics", ContentStatus.draft)],
+    })
+    skill = skill_repository.upsert_canonical_skill(db_session, slug=f"zeta{s}", name=f"Zeta{s}", description="x")
+    db_session.commit()
+
+    body = client.get(f"/api/v1/admin/skills/{skill.id}/content",
+                      headers=_admin_headers(db_session, client)).json()
+
+    offered = {(c["kind"], c["id"]): c for c in body["collections"]}
+    tech_row = offered[("technology", str(tech.id))]
+    assert (tech_row["lesson_count"], tech_row["published_count"], tech_row["untagged_count"]) == (3, 2, 3)
+    # Its paths are not offered a second time underneath it.
+    assert not [c for c in body["collections"] if c["kind"] == "path" and c["technology"] == tech.name]
+    assert body["recommended_action"] == "tag_existing"
+
+
+def test_tagging_a_whole_technology_closes_the_gap_once_and_is_idempotent(db_session, client):
+    s = _sfx()
+    tech, lessons = _tech_with_paths(db_session, f"Zeta{s}", {
+        "Web APIs": [("Your first controller", ContentStatus.published)],
+        "Data": [("Entity basics", ContentStatus.draft)],
+    })
+    skill = skill_repository.upsert_canonical_skill(db_session, slug=f"zeta{s}", name=f"Zeta{s}", description="x")
+    db_session.commit()
+    headers = _admin_headers(db_session, client)
+
+    first = client.post(f"/api/v1/admin/skills/{skill.id}/tag-collection", headers=headers,
+                        json={"technology_id": str(tech.id)})
+    second = client.post(f"/api/v1/admin/skills/{skill.id}/tag-collection", headers=headers,
+                         json={"technology_id": str(tech.id)})
+
+    assert first.status_code == 200, first.text
+    assert first.json()["tagged"] == 2 and first.json()["published_now_serving"] == 1
+    assert second.json()["tagged"] == 0 and second.json()["already_tagged"] == 2
+    body = client.get(f"/api/v1/admin/skills/{skill.id}/content", headers=headers).json()
+    assert body["recommended_action"] == "already_covered"
+    assert body["collections"] == []          # nothing left to tag
+    assert len(body["drafts"]) == 1           # the draft is tagged too, live once published
+
+
+def test_one_word_path_names_are_not_offered_for_every_skill_containing_them(db_session, client):
+    """A path called "Fundamentals" must not be offered for every "... Fundamentals" skill;
+    a multi-word path name inside the skill name ("AWS Bedrock" in "AWS Bedrock
+    Fundamentals") is a real match."""
+    s = _sfx()
+    _tech_with_paths(db_session, f"Other{s}", {
+        "Fundamentals": [("Intro", ContentStatus.published)],
+        f"Quark{s} Bedrock": [("Bedrock intro", ContentStatus.published)],
+    })
+    skill = skill_repository.upsert_canonical_skill(
+        db_session, slug=f"quark{s}-bedrock-fundamentals", name=f"Quark{s} Bedrock Fundamentals", description="x")
+    db_session.commit()
+
+    body = client.get(f"/api/v1/admin/skills/{skill.id}/content",
+                      headers=_admin_headers(db_session, client)).json()
+
+    names = {c["name"] for c in body["collections"] if c["kind"] == "path"}
+    assert f"Quark{s} Bedrock" in names
+    assert "Fundamentals" not in names
+
+
+def test_tag_collection_needs_exactly_one_target(db_session, client):
+    skill = skill_repository.upsert_canonical_skill(db_session, slug=f"x{_sfx()}", name="X", description="x")
+    db_session.commit()
+    resp = client.post(f"/api/v1/admin/skills/{skill.id}/tag-collection",
+                       headers=_admin_headers(db_session, client), json={})
+    assert resp.status_code in (400, 422)
+
+
+def test_skill_content_previews_what_a_reuse_would_add(db_session, client):
+    """An admin deciding "does this already teach the skill?" needs to see where a candidate
+    lives, what it covers and why it was suggested, and what a whole collection holds,
+    without leaving the panel."""
+    s = _sfx()
+    _tech_with_paths(db_session, f"Qux{s}", {
+        "Error handling": [(f"Plover{s} exceptions", ContentStatus.published)],
+    })
+    _tech_with_paths(db_session, f"Plover{s}", {
+        "Basics": [(f"Lesson {i}", ContentStatus.published) for i in range(7)],
+    })
+    skill = skill_repository.upsert_canonical_skill(
+        db_session, slug=f"plover{s}", name=f"Plover{s}", description="x")
+    db_session.commit()
+
+    body = client.get(f"/api/v1/admin/skills/{skill.id}/content",
+                      headers=_admin_headers(db_session, client)).json()
+
+    cand = next(c for c in body["candidates"] if c["title"] == f"Plover{s} exceptions")
+    assert cand["path"] == "Error handling" and cand["technology"] == f"Qux{s}"
+    assert cand["matched"] == [f"plover{s}"]
+    tech = next(c for c in body["collections"] if c["kind"] == "technology")
+    assert len(tech["sample"]) == 5 and tech["lesson_count"] == 7
+
+
+def test_draft_lesson_can_create_its_technology_and_path(db_session, client):
+    """Nothing teaches the skill and no fitting path exists: one call creates the technology,
+    the path and the tagged draft, instead of a detour through the curriculum console."""
+    s = _sfx()
+    skill = skill_repository.upsert_canonical_skill(
+        db_session, slug=f"wren{s}", name=f"Wren{s}", description="x")
+    db_session.commit()
+    headers = _admin_headers(db_session, client)
+
+    resp = client.post(f"/api/v1/admin/skills/{skill.id}/draft-lesson", headers=headers,
+                       json={"new_technology_name": f"Wren{s}", "new_path_name": "Foundations"})
+
+    assert resp.status_code == 201, resp.text
+    tech = db_session.query(Technology).filter(Technology.name == f"Wren{s}").one()
+    fw = db_session.query(Framework).filter(Framework.id == uuid.UUID(resp.json()["framework_id"])).one()
+    assert fw.name == "Foundations" and fw.domain.technology_id == tech.id
+    body = client.get(f"/api/v1/admin/skills/{skill.id}/content", headers=headers).json()
+    assert resp.json()["lesson_id"] in {d["id"] for d in body["drafts"]}
+
+    # Same names again (any case) reuse what now exists rather than creating twins.
+    again = client.post(f"/api/v1/admin/skills/{skill.id}/draft-lesson", headers=headers,
+                        json={"new_technology_name": f"wren{s}".upper(), "new_path_name": "foundations"})
+    assert again.status_code == 201, again.text
+    assert again.json()["framework_id"] == str(fw.id)
+    assert db_session.query(Technology).filter(Technology.name.ilike(f"wren{s}")).count() == 1
+
+
+def test_draft_lesson_new_path_in_an_existing_technology(db_session, client):
+    s = _sfx()
+    tech, _ = _tech_with_paths(db_session, f"Kite{s}", {"Basics": []})
+    skill = skill_repository.upsert_canonical_skill(
+        db_session, slug=f"kite-agents{s}", name=f"Kite agents {s}", description="x")
+    db_session.commit()
+    headers = _admin_headers(db_session, client)
+
+    resp = client.post(f"/api/v1/admin/skills/{skill.id}/draft-lesson", headers=headers,
+                       json={"technology_id": str(tech.id), "new_path_name": "Agents"})
+
+    assert resp.status_code == 201, resp.text
+    fw = db_session.query(Framework).filter(Framework.id == uuid.UUID(resp.json()["framework_id"])).one()
+    assert fw.name == "Agents" and fw.domain.technology_id == tech.id
+
+
+def test_draft_lesson_needs_a_path(db_session, client):
+    skill = skill_repository.upsert_canonical_skill(
+        db_session, slug=f"nopath{_sfx()}", name="No path", description="x")
+    db_session.commit()
+    resp = client.post(f"/api/v1/admin/skills/{skill.id}/draft-lesson",
+                       headers=_admin_headers(db_session, client), json={"new_technology_name": "X"})
+    assert resp.status_code in (400, 422)

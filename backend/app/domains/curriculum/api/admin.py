@@ -6,6 +6,7 @@ import json
 import re
 from uuid import UUID
 from fastapi import APIRouter, Depends, UploadFile, File, Form, BackgroundTasks, HTTPException, Query, status
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -17,10 +18,11 @@ from app.api.deps import require_admin
 from app.domains.identity.models.user import User
 from app.domains.curriculum.models.content import ContentStatus, GenerationStatus, DataSource, DataSourceStatus, ContentItem, GenerationRun, GenerationRunStatus, LessonReviewRun, LessonCitation, CurriculumPlanRun, Framework, Domain, Technology
 from app.domains.curriculum.repositories.content_repository import content_repository
-from app.domains.curriculum.services.term_matching import any_term_matches
+from app.domains.curriculum.services.term_matching import any_term_matches, matching_terms
 from app.domains.curriculum.services.lesson_review import compute_review, ReviewUnavailableError
 from app.domains.curriculum.services.content_ingestion import ingest_source
 from app.integrations.ai.llm_service import llm_service
+from app.integrations.observability import tracing
 from app.domains.curriculum.services.curriculum_validators import lesson_count_warning, validate_lesson_plan
 from app.domains.curriculum.services.content_generation import create_syllabus, LLMUnavailableError, revise_section_content, preview_section_revision, revise_exercise_content, propose_syllabus_restructure, apply_syllabus_restructure
 # Research packs (Group 6). Imported here rather than inside the handlers so a
@@ -30,7 +32,7 @@ from app.domains.curriculum.services.research_providers import ProviderError
 from app.domains.curriculum.repositories.research_repository import research_repository
 from app.domains.curriculum.services.research_control import research_state, research_state_for_framework, set_platform_setting, REASON_KILL_SWITCH, REASON_ACTIVE
 from app.domains.curriculum.schemas.research import FrameworkResearchOut, ResearchPackOut, ResearchRunOut, ResearchTriggerRequest
-from app.domains.curriculum.schemas.content import TechnologyCreate, TechnologyUpdate, TechnologyOut, DomainCreate, DomainUpdate, DomainOut, DomainMoveRequest, DomainReorderRequest, FrameworkMoveRequest, FrameworkCreate, FrameworkUpdate, FrameworkOut, ContentCreate, ContentUpdate, ContentOut, ContentSummaryOut, LessonDetailOut, SyllabusRequest, DataSourceOut, GenerationRunOut, ReorderRequest, ArrangeResponse, SectionUpdate, LessonSectionOut, ExerciseCreate, ExerciseUpdate, ExerciseOut, ExerciseReorderRequest, ReviseRequest, SectionRevisionPreviewOut, RestructureRequest, RestructureProposal, RestructureApplyRequest, RestructureResult, ChallengeSummaryOut, ChallengeOut, FrameworkMetadataRequest, FrameworkMetadataDraft, CurriculumRequest, CurriculumDraftResponse, CurriculumGapsRequest, CurriculumGapsResponse, LessonReviewRunOut, ReviewRunStatusUpdate, TaxonomyClassifyRequest, TaxonomyClassifyResponse, LessonProvenanceOut, LessonGroundingPackOut, ResearchStateOut, ResearchSettingUpdate, BatchGenerateRequest, BatchGenerateResult, CurriculumPlanResponse, ApplyCurriculumPlanRequest, ApplyCurriculumPlanResponse, CurriculumPlanRequest, LessonPlanRequest, LessonPlanResponse, ApplyLessonPlanRequest, ApplyLessonPlanResponse, AdminDashboardSummary, TranslationReviewOut, TranslationGenerateResult, TranslationPublishResult, TranslationSectionUpdate, TranslationExerciseUpdate
+from app.domains.curriculum.schemas.content import TechnologyCreate, TechnologyUpdate, TechnologyOut, DomainCreate, DomainUpdate, DomainOut, DomainMoveRequest, DomainReorderRequest, FrameworkMoveRequest, FrameworkCreate, FrameworkUpdate, FrameworkOut, ContentCreate, ContentUpdate, ContentOut, ContentSummaryOut, LessonDetailOut, SyllabusRequest, DataSourceOut, GenerationRunOut, ReorderRequest, ArrangeResponse, SectionUpdate, LessonSectionOut, ExerciseCreate, ExerciseUpdate, ExerciseOut, ExerciseReorderRequest, ReviseRequest, SectionRevisionPreviewOut, RestructureRequest, RestructureProposal, RestructureApplyRequest, RestructureResult, ChallengeSummaryOut, ChallengeOut, FrameworkMetadataRequest, FrameworkMetadataDraft, CurriculumRequest, CurriculumDraftResponse, CurriculumGapsRequest, CurriculumGapsResponse, LessonReviewRunOut, ReviewRunStatusUpdate, TaxonomyClassifyRequest, TaxonomyClassifyResponse, LessonProvenanceOut, LessonGroundingPackOut, ResearchStateOut, ResearchSettingUpdate, BatchGenerateRequest, BatchGenerateResult, CurriculumPlanResponse, ApplyCurriculumPlanRequest, ApplyCurriculumPlanResponse, CurriculumPlanRequest, LessonPlanRequest, LessonPlanResponse, ApplyLessonPlanRequest, ApplyLessonPlanResponse, SkillBuildPlanRequest, SkillBuildPlanResponse, SkillBuildApplyRequest, SkillBuildApplyResponse, AdminDashboardSummary, TranslationReviewOut, TranslationGenerateResult, TranslationPublishResult, TranslationSectionUpdate, TranslationExerciseUpdate
 from app.domains.curriculum.services import translation_service
 from app.domains.curriculum.services.content_localization import SUPPORTED_LANGUAGES
 from app.domains.community.schemas.engagement import IssueReportOut, IssueReportStatusUpdate
@@ -248,7 +250,13 @@ def admin_content_gaps(
     # covers, so the content queue read after it already includes that skill.
     unmapped = content_demand_service.unmapped_queue(db, limit=limit)
     items = content_demand_service.demand_queue(db, limit=limit)
-    return {"items": items, "total": len(items), "unmapped": unmapped}
+    # fix-first-learner-onboarding 3.3: published lessons no goal can ever reach, because they
+    # carry no skill. A third queue with its own action: tag them.
+    from app.domains.learning.services.skill_coverage import report as coverage_report
+    cov = coverage_report(db)
+    return {"items": items, "total": len(items), "unmapped": unmapped,
+            "untagged_lessons": cov.untagged[:limit], "untagged_total": len(cov.untagged),
+            "uncovered_skills": cov.uncovered}
 
 
 @router.post("/skills", status_code=status.HTTP_201_CREATED)
@@ -324,10 +332,25 @@ def admin_skill_content(
     )
     tagged_ids = {l.id for l in tagged}
 
-    def _row(lesson):
+    # Where each lesson lives, in one query, so a row can say "Python › Error handling".
+    homes = {
+        fw_id: (fw_name, tech_name)
+        for fw_id, fw_name, tech_name in db.query(Framework.id, Framework.name, Technology.name)
+        .join(Domain, Domain.id == Framework.domain_id)
+        .join(Technology, Technology.id == Domain.technology_id)
+        .all()
+    }
+
+    def _row(lesson, matched=None):
+        path, technology = homes.get(lesson.framework_id, (None, None))
+        summary = (lesson.summary or "").strip()
         return {"id": str(lesson.id), "title": lesson.title,
                 "status": getattr(lesson.status, "value", str(lesson.status)),
-                "framework_id": str(lesson.framework_id)}
+                "generation_status": getattr(lesson.generation_status, "value", str(lesson.generation_status)),
+                "framework_id": str(lesson.framework_id),
+                "path": path, "technology": technology,
+                "summary": summary[:280] + ("…" if len(summary) > 280 else ""),
+                "matched": matched or []}
 
     # Word overlap, deliberately simple and deterministic: this is a shortlist for a human to
     # judge, not a ranking anyone acts on automatically. An LLM here would spend quota to
@@ -350,23 +373,54 @@ def admin_skill_content(
             # Same shared matcher the JD extractor uses — this is where the substring bug
             # was first found ("rag" inside "storage"), and sharing it is what stops a third
             # subsystem inventing its own unsafe version.
-            if any_term_matches(words, f"{lesson.title} {lesson.topic or ''}"):
-                candidates.append(_row(lesson))
+            matched = matching_terms(words, f"{lesson.title} {lesson.topic or ''}")
+            if matched:
+                candidates.append(_row(lesson, sorted(matched)))
+
+    # Whole technologies / paths that teach this skill (see skill_collections): a skill the
+    # size of a language is closed by tagging its path or technology, not lesson by lesson.
+    from app.domains.curriculum.services.skill_collections import matching_collections
+    collections = matching_collections(db, skill, tagged_ids)
 
     return {
         "skill": {"id": str(skill.id), "slug": skill.slug, "name": skill.name},
         "published": [_row(l) for l in tagged if l.status == ContentStatus.published],
         "drafts": [_row(l) for l in tagged if l.status != ContentStatus.published],
         "candidates": candidates[:20],
+        "collections": collections,
         # The admin-facing verdict, so the UI does not re-derive the same judgement:
         # "generate" is only recommended when nothing reusable exists.
         "recommended_action": (
             "already_covered" if any(l.status == ContentStatus.published for l in tagged)
             else "publish_draft" if tagged
-            else "tag_existing" if candidates
+            else "tag_existing" if candidates or any(c["published_count"] for c in collections)
             else "generate"
         ),
     }
+
+
+@router.post("/skills/{skill_id}/tag-collection")
+def admin_tag_skill_collection(
+    skill_id: UUID, payload: dict, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """Tag EVERY lesson of one technology or one learning path to a skill, in one action.
+
+    Body: `{"technology_id": ...}` or `{"framework_id": ...}`. Same effect as tagging each
+    lesson by hand: every learner journey needing the skill picks the published ones up on its
+    next recomputation, and the skill leaves Content Gaps on its own."""
+    from app.domains.curriculum.services.skill_collections import tag_collection
+
+    def _uuid(key: str):
+        value = payload.get(key)
+        if not value:
+            return None
+        try:
+            return UUID(str(value))
+        except ValueError:
+            raise ValidationError(f"{key} must be a UUID")
+
+    return tag_collection(db, skill_id=skill_id, technology_id=_uuid("technology_id"),
+                          framework_id=_uuid("framework_id"))
 
 
 @router.post("/skills/{skill_id}/draft-lesson", status_code=status.HTTP_201_CREATED)
@@ -391,12 +445,24 @@ def admin_draft_lesson_for_skill(
     skill = db.query(SkillNode).filter(SkillNode.id == skill_id).first()
     if skill is None:
         raise ResourceNotFoundError("Skill not found")
-    fw_id = payload.get("framework_id")
-    if not fw_id:
-        raise ValidationError("framework_id is required — canonical content still lives in a learning path")
-    fw = content_repository.get_framework(db, UUID(str(fw_id)))
-    if not fw:
-        raise ResourceNotFoundError("Framework not found")
+    from app.domains.curriculum.services.skill_collections import ensure_learning_path
+    from app.domains.curriculum.services.plan_existing_paths import needs_roadmap
+
+    def _uuid(key: str):
+        value = payload.get(key)
+        if not value:
+            return None
+        try:
+            return UUID(str(value))
+        except ValueError:
+            raise ValidationError(f"{key} must be a UUID")
+
+    # Canonical content still lives in a learning path: an existing one, or one created here
+    # (optionally in a new technology) so the admin need not leave Content Gaps first.
+    fw = ensure_learning_path(
+        db, framework_id=_uuid("framework_id"), technology_id=_uuid("technology_id"),
+        technology_name=payload.get("new_technology_name"), path_name=payload.get("new_path_name"),
+    )
 
     from app.domains.learning.repositories.skill_repository import skill_repository
 
@@ -415,7 +481,116 @@ def admin_draft_lesson_for_skill(
     skill_repository.tag_lesson_skill(db, content_item_id=lesson.id, skill_id=skill.id)
     db.commit()
     return {"lesson_id": str(lesson.id), "title": lesson.title, "skill_id": str(skill.id),
-            "status": getattr(lesson.status, "value", str(lesson.status))}
+            "status": getattr(lesson.status, "value", str(lesson.status)),
+            "framework_id": str(fw.id), "path": fw.name,
+            # So the panel can point at the roadmap when the lesson landed somewhere
+            # with no structure around it (e.g. a technology created just now).
+            "technology_id": str(fw.domain.technology_id), "technology": fw.domain.technology.name,
+            "needs_roadmap": needs_roadmap(db, [fw.domain.technology_id]).get(fw.domain.technology_id, False)}
+
+
+def _skill_or_404(db: Session, skill_id: UUID):
+    from app.domains.learning.models.skill import SkillNode
+
+    skill = db.query(SkillNode).filter(SkillNode.id == skill_id).first()
+    if skill is None:
+        raise ResourceNotFoundError("Skill not found")
+    return skill
+
+
+@router.post("/skills/{skill_id}/plan-build", response_model=SkillBuildPlanResponse)
+@tracing.traced("plan-skill-build", content=tracing.AUTHORING, input=lambda skill_id, payload, **k: {"skill_id": str(skill_id), **payload.model_dump(mode="json")})
+def admin_plan_skill_build(
+    skill_id: UUID, payload: SkillBuildPlanRequest, db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Propose the lessons a skill needs, in the path the admin chose. **Creates nothing** —
+    not the lessons, and not a new technology or path either; those only appear on apply.
+
+    The same lesson planner the curriculum console uses, told which COMPETENCY the lessons
+    serve and which neighbouring paths already exist, so it plans for the skill rather than
+    for a bare path title and does not re-teach what a sibling covers."""
+    from app.domains.curriculum.services.skill_collections import preview_learning_path
+
+    skill = _skill_or_404(db, skill_id)
+    target = preview_learning_path(
+        db, framework_id=payload.framework_id, technology_id=payload.technology_id,
+        technology_name=payload.new_technology_name, path_name=payload.new_path_name,
+    )
+    fw, tech, domain = target["framework"], target["technology"], target["domain"]
+
+    if domain is not None:
+        siblings = [f.name for f in content_repository.list_frameworks_for_domain(db, domain.id) if f.id != fw.id]
+    elif tech is not None:
+        siblings = [f.name for f in content_repository.list_frameworks(db, tech.id)]
+    else:
+        siblings = []
+    existing_titles = [c.title for c in content_repository.list_content(db, fw.id)] if fw else []
+
+    focus = (
+        f"Every lesson exists to teach the competency \"{skill.name}\""
+        + (f" ({skill.description.strip()})" if (skill.description or "").strip() else "")
+        + ". Cover what a learner needs to be genuinely capable at it, in prerequisite order, "
+        "and nothing that belongs to the sibling paths."
+        + (f" Lessons already in this path (do not repeat them): {'; '.join(existing_titles)}."
+           if existing_titles else "")
+    )
+    lessons = llm_service.plan_lessons(
+        technology=target["technology_name"],
+        domain=domain.name if domain is not None else "",
+        path=target["path_name"],
+        description=(fw.description if fw is not None and fw.description else f"Lessons for the {skill.name} skill"),
+        outcome=(fw.learning_outcome or "") if fw is not None else "",
+        level=(fw.learning_level.value if fw is not None and fw.learning_level else ""),
+        notes=" ".join(x for x in (focus, (payload.notes or "").strip()) if x),
+        siblings=siblings,
+    )
+    if not lessons:
+        raise HTTPException(
+            status_code=503,
+            detail="The AI provider could not plan lessons (network/quota). Nothing was created.",
+        )
+    validate_lesson_plan(lessons, target["path_name"])
+    taken = {t.strip().lower() for t in existing_titles}
+    for lesson in lessons:
+        if lesson["title"].strip().lower() in taken:
+            lesson["review_flag"] = "This path already has a lesson with this title — it will be skipped."
+    return SkillBuildPlanResponse(
+        technology=target["technology_name"], path=target["path_name"],
+        new_technology=tech is None, new_path=fw is None,
+        lessons=lessons, count_warning=lesson_count_warning(len(lessons)),
+        existing_lessons=existing_titles,
+    )
+
+
+@router.post("/skills/{skill_id}/apply-build", response_model=SkillBuildApplyResponse)
+def admin_apply_skill_build(
+    skill_id: UUID, payload: SkillBuildApplyRequest, db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Create the APPROVED lessons as drafts in the chosen path (creating the technology /
+    path if the admin named new ones) and tag every one to the skill. Generation is a
+    separate call (`/content/generate-batch` with the returned ids), and publishing stays an
+    explicit act — so the gap closes only when reviewed lessons go live."""
+    from app.domains.curriculum.services.plan_existing_paths import needs_roadmap
+    from app.domains.curriculum.services.skill_collections import ensure_learning_path
+    from app.domains.learning.repositories.skill_repository import skill_repository
+
+    skill = _skill_or_404(db, skill_id)
+    fw = ensure_learning_path(
+        db, framework_id=payload.framework_id, technology_id=payload.technology_id,
+        technology_name=payload.new_technology_name, path_name=payload.new_path_name,
+    )
+    created, skipped = _create_planned_lessons(db, fw, payload.lessons)
+    for item in created:
+        skill_repository.tag_lesson_skill(db, content_item_id=item.id, skill_id=skill.id)
+    db.commit()
+    tech = fw.domain.technology
+    return SkillBuildApplyResponse(
+        framework_id=fw.id, technology_id=tech.id, technology=tech.name, path=fw.name,
+        lesson_ids=[item.id for item in created], skipped=skipped,
+        needs_roadmap=needs_roadmap(db, [tech.id]).get(tech.id, False),
+    )
 
 
 # ============================== Admin Dashboard ===========================
@@ -565,6 +740,8 @@ def admin_dashboard_summary(db: Session = Depends(get_db), _: User = Depends(req
         )
     for run in (*recent_generation_runs, *recent_review_runs):
         run.lesson_title = titles.get(run.lesson_id)
+    for run in recent_generation_runs:
+        run.trace_id = tracing.trace_id_for(run.id)
 
     return {
         "generation_queue": generation_queue,
@@ -659,13 +836,17 @@ def list_technologies(db: Session = Depends(get_db), _: User = Depends(require_a
     """Technologies with what lives under each (paths + lessons), so the console can
     show a card's size. Counts come from ONE grouped query for the whole list, not
     one per card."""
+    from app.domains.curriculum.services.plan_existing_paths import needs_roadmap
+
     techs = content_repository.list_technologies(db)
     counts = content_repository.technology_content_counts(db)
+    roadmap = needs_roadmap(db, [t.id for t in techs])
     out = []
     for t in techs:
         paths, lessons = counts.get(t.id, (0, 0))
         row = TechnologyOut.model_validate(t)
         row.path_count, row.lesson_count = paths, lessons
+        row.needs_roadmap = roadmap.get(t.id)
         out.append(row)
     return out
 
@@ -711,10 +892,14 @@ def classify_technology(
 
 @router.get("/technologies/{tech_id}", response_model=TechnologyOut)
 def get_technology(tech_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+    from app.domains.curriculum.services.plan_existing_paths import needs_roadmap
+
     tech = content_repository.get_technology(db, tech_id)
     if not tech:
         raise ResourceNotFoundError("Technology not found")
-    return tech
+    row = TechnologyOut.model_validate(tech)
+    row.needs_roadmap = needs_roadmap(db, [tech.id]).get(tech.id)
+    return row
 
 
 @router.patch("/technologies/{tech_id}", response_model=TechnologyOut)
@@ -743,6 +928,7 @@ def delete_technology(tech_id: UUID, db: Session = Depends(get_db), _: User = De
 
 
 @router.post("/technologies/{tech_id}/generate-curriculum", response_model=CurriculumDraftResponse)
+@tracing.traced("generate-curriculum-roadmap", content=tracing.AUTHORING, input=lambda tech_id, payload, **k: {"tech_id": str(tech_id), **payload.model_dump(mode="json")})
 def generate_curriculum(
     tech_id: UUID,
     payload: CurriculumRequest,
@@ -814,6 +1000,7 @@ PLANNER_VERSION = "6"   # v2: content-vocabulary rules embedded (five-lesson/cap
 
 
 @router.post("/technologies/{tech_id}/plan-curriculum", response_model=CurriculumPlanResponse)
+@tracing.traced("plan-curriculum", content=tracing.AUTHORING, input=lambda tech_id, payload, **k: {"tech_id": str(tech_id), **payload.model_dump(mode="json")})
 def plan_curriculum(
     tech_id: UUID,
     payload: CurriculumPlanRequest,
@@ -831,9 +1018,13 @@ def plan_curriculum(
     if not tech:
         raise ResourceNotFoundError("Technology not found")
 
+    from app.domains.curriculum.services import plan_existing_paths
+
+    current_paths = plan_existing_paths.existing_paths(db, tech_id)
     existing = [
         {
             "name": d.name,
+            "paths": [p for p in current_paths if p["domain"] == d.name],
             "kind": d.kind,
             # Per-domain sizing heuristic from docs/architecture/domain-design-rules.md.
             # SCAFFOLDING: this map is Python-specific and hardcoded because the ranges
@@ -856,6 +1047,8 @@ def plan_curriculum(
         learning_style=payload.learning_style or "",
         existing_domains=existing,
     )
+    # The guarantee behind the prompt: existing paths are placed, never duplicated or lost.
+    plan_existing_paths.reconcile(domains, current_paths, technology=tech.name)
 
     # Record the proposal before anyone edits it. This row is the only place the
     # AI's unedited judgement survives — once the author starts deleting paths in
@@ -871,7 +1064,7 @@ def plan_curriculum(
             "current_experience": payload.current_experience,
             "learning_style": payload.learning_style,
         },
-        proposal=domains,
+        proposal=jsonable_encoder(domains),
         status="proposed",
         created_by=admin.id,
     )
@@ -885,6 +1078,8 @@ def plan_curriculum(
         run_id=run.id,
         planner_version=PLANNER_VERSION,
         existing_domains=[d["name"] for d in existing],
+        existing_paths=[{"name": p["name"], "domain": p["domain"], "lesson_count": p["lesson_count"]}
+                        for p in current_paths],
     )
 
 
@@ -907,12 +1102,22 @@ def apply_curriculum_plan(
     if not tech:
         raise ResourceNotFoundError("Technology not found")
 
+    from app.domains.curriculum.services.plan_existing_paths import norm
+
     by_name = {
         d.name.strip().lower(): d
         for d in content_repository.list_all_domains(db, tech_id)
     }
-    domains_created = domains_reused = paths_created = 0
+    # The technology's current paths: by id (what the review marked as existing) and by
+    # name (so a path re-proposed under its own name is MOVED, never created twice).
+    tech_paths = {
+        fw.id: fw for fw in db.query(Framework).join(Domain, Domain.id == Framework.domain_id)
+        .filter(Domain.technology_id == tech_id, Framework.deleted_at.is_(None)).all()
+    }
+    paths_by_name = {norm(fw.name): fw for fw in tech_paths.values()}
+    domains_created = domains_reused = paths_created = paths_moved = paths_kept = 0
     skipped: list[str] = []
+    handled: set = set()
 
     for planned in payload.domains:
         if not planned.paths:
@@ -940,16 +1145,50 @@ def apply_curriculum_plan(
             continue
 
         for path in planned.paths:
-            data = path.model_dump(exclude_none=True)
+            if path.existing_id is not None:
+                fw = tech_paths.get(path.existing_id)
+                if fw is None:
+                    skipped.append(f"{path.name}: not a learning path of {tech.name}")
+                    continue
+            else:
+                fw = paths_by_name.get(norm(path.name))
+            if fw is not None:
+                if fw.id in handled:
+                    continue
+                handled.add(fw.id)
+                if fw.domain_id == domain.id:
+                    paths_kept += 1
+                else:
+                    content_repository.move_framework(db, fw, new_domain=domain)
+                    paths_moved += 1
+                continue
+            data = path.model_dump(exclude_none=True,
+                                   exclude={"review_flag", "existing_id", "lesson_count", "current_domain"})
             if not data.get("name"):
                 continue
-            content_repository.create_framework_under_domain(db, domain=domain, data=data)
+            fw = content_repository.create_framework_under_domain(db, domain=domain, data=data)
+            paths_by_name[norm(fw.name)] = fw
+            handled.add(fw.id)
             paths_created += 1
+
+    # The default "Core" domain is a compatibility home, not a knowledge area. Once the
+    # plan has moved everything out of it, it is noise in the tree (and comes back on
+    # demand if a technology-scoped create ever needs it).
+    domains_removed = 0
+    for d in content_repository.list_all_domains(db, tech_id):
+        if (d.slug == "core" and not content_repository._domain_has_frameworks(db, d.id)
+                and not content_repository._domain_has_children(db, d.id)
+                and (paths_moved or paths_created)):
+            content_repository.soft_delete_domain(db, d)
+            domains_removed += 1
 
     result = ApplyCurriculumPlanResponse(
         domains_created=domains_created,
         domains_reused=domains_reused,
         paths_created=paths_created,
+        paths_moved=paths_moved,
+        paths_kept=paths_kept,
+        domains_removed=domains_removed,
         skipped=skipped,
     )
 
@@ -1361,6 +1600,7 @@ def generate_syllabus(
 
 
 @router.post("/frameworks/{fw_id}/plan-lessons", response_model=LessonPlanResponse)
+@tracing.traced("plan-lessons", content=tracing.AUTHORING, input=lambda fw_id, payload, **k: {"fw_id": str(fw_id), **payload.model_dump(mode="json")})
 def plan_lessons(
     fw_id: UUID,
     payload: LessonPlanRequest,
@@ -1420,32 +1660,21 @@ def plan_lessons(
     )
 
 
-@router.post("/frameworks/{fw_id}/apply-lesson-plan", response_model=ApplyLessonPlanResponse)
-def apply_lesson_plan(
-    fw_id: UUID,
-    payload: ApplyLessonPlanRequest,
-    db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
-):
-    """Create the APPROVED lessons as drafts. Content generation happens separately.
-
-    Order follows the approved list, so dropping a lesson during review closes the gap
-    rather than leaving a hole."""
-    fw = content_repository.get_framework(db, fw_id)
-    if not fw:
-        raise ResourceNotFoundError("Learning path not found")
-
+def _create_planned_lessons(db: Session, fw, lessons) -> tuple[list, list[str]]:
+    """Create approved planned lessons as pending drafts in `fw`, in the approved order.
+    A title the path already has is skipped (reported), never duplicated. Shared by the
+    per-path lesson planner and the skill build, so both seed generation identically."""
     existing = {
         (c.title or "").strip().lower()
-        for c in content_repository.list_content(db, fw_id)
+        for c in content_repository.list_content(db, fw.id)
     }
-    created, skipped = 0, []
-    for idx, lesson in enumerate(payload.lessons):
+    created, skipped = [], []
+    for idx, lesson in enumerate(lessons):
         title = lesson.title.strip()
         if title.lower() in existing:
             skipped.append(f"{title}: a lesson with this title already exists")
             continue
-        content_repository.create_content(
+        item = content_repository.create_content(
             db,
             framework_id=fw.id,
             data={
@@ -1469,9 +1698,27 @@ def apply_lesson_plan(
             },
         )
         existing.add(title.lower())
-        created += 1
+        created.append(item)
 
-    return ApplyLessonPlanResponse(lessons_created=created, skipped=skipped)
+    return created, skipped
+
+
+@router.post("/frameworks/{fw_id}/apply-lesson-plan", response_model=ApplyLessonPlanResponse)
+def apply_lesson_plan(
+    fw_id: UUID,
+    payload: ApplyLessonPlanRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    """Create the APPROVED lessons as drafts. Content generation happens separately.
+
+    Order follows the approved list, so dropping a lesson during review closes the gap
+    rather than leaving a hole."""
+    fw = content_repository.get_framework(db, fw_id)
+    if not fw:
+        raise ResourceNotFoundError("Learning path not found")
+    created, skipped = _create_planned_lessons(db, fw, payload.lessons)
+    return ApplyLessonPlanResponse(lessons_created=len(created), skipped=skipped)
 
 
 @router.post("/frameworks/{fw_id}/generate-all", status_code=status.HTTP_202_ACCEPTED)
@@ -1502,7 +1749,7 @@ def generate_all(
             ContentItem.deleted_at.is_(None),
             ContentItem.generation_status.in_([GenerationStatus.pending, GenerationStatus.failed]),
         )
-        .order_by(ContentItem.order_index)
+        .order_by(ContentItem.order_index, ContentItem.slug)
         .all()
     )
     enqueued = 0
@@ -2105,6 +2352,20 @@ def trigger_review_run(
     return review_repository.save(db, lesson_id=content_id, generation_run_id=None, result=result)
 
 
+_UNTAGGED_WARNING = ("This lesson has no skill tag, so no learner goal can reach it. "
+                     "Tag it to a skill; until then it is listed in Content Gaps.")
+
+
+def _with_publish_warnings(db, item) -> ContentOut:
+    """Publishing is never blocked by a missing tag (the lesson is still useful in the library),
+    but the author is told at the moment it matters (fix-first-learner-onboarding 3.3)."""
+    from app.domains.learning.services.skill_coverage import is_untagged
+    out = ContentOut.model_validate(item)
+    if is_untagged(db, item.id):
+        out.warnings = [_UNTAGGED_WARNING]
+    return out
+
+
 @router.post("/content/{content_id}/publish", response_model=ContentOut)
 def publish_content(content_id: UUID, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     """Publish a generated lesson so learners can access it.
@@ -2119,7 +2380,7 @@ def publish_content(content_id: UUID, db: Session = Depends(get_db), admin: User
         raise ValidationError("Generate the lesson before publishing")
     published = content_repository.update_content(db, item, {"status": ContentStatus.published})
     _auto_sync_published_lesson(db, content_id, admin)
-    return published
+    return _with_publish_warnings(db, published)
 
 
 # ---------------------------- Lesson revisions ----------------------------
@@ -2194,7 +2455,7 @@ def publish_lesson_draft(
     except ValueError as e:
         raise ResourceNotFoundError(str(e))
     _auto_sync_published_lesson(db, content_id, admin)
-    return content_repository.get_content(db, content_id)
+    return _with_publish_warnings(db, content_repository.get_content(db, content_id))
 
 
 @router.delete("/content/{content_id}/revisions/{revision_id}/draft", status_code=status.HTTP_204_NO_CONTENT)

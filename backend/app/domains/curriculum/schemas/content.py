@@ -41,6 +41,12 @@ class TechnologyOut(TechnologyBase):
     # by this route (a single-technology read doesn't pay for the counts).
     path_count: Optional[int] = None
     lesson_count: Optional[int] = None
+    # True when the technology has content but no planned structure yet (one path, or
+    # everything in the default "Core" domain) — see plan_existing_paths.needs_roadmap.
+    needs_roadmap: Optional[bool] = None
+    # Learner listing (fix-first-learner-onboarding D10): published, live lessons under this
+    # technology. The onboarding picker shows it so a learner knows what a track holds.
+    published_lesson_count: Optional[int] = None
 
     class Config:
         from_attributes = True
@@ -226,6 +232,17 @@ class PlannedPath(CurriculumPathDraft):
     API — every "0 flagged" reading was measuring nothing. An undeclared field is not a
     field."""
     review_flag: Optional[str] = None
+    # Set when this IS a learning path the technology already has (with lessons in it):
+    # apply moves it into this domain instead of creating a twin. See plan_existing_paths.
+    existing_id: Optional[UUID] = None
+    lesson_count: int = 0
+    current_domain: Optional[str] = None
+
+
+class ExistingPathOut(BaseModel):
+    name: str
+    domain: str
+    lesson_count: int = 0
 
 
 class PlannedDomain(BaseModel):
@@ -254,6 +271,8 @@ class CurriculumPlanResponse(BaseModel):
     # What the technology already has, echoed back so the review screen can show
     # the author what will be reused without a second request.
     existing_domains: list[str] = []
+    # Learning paths the technology already has; every one appears in `domains`.
+    existing_paths: list[ExistingPathOut] = []
 
 
 class CurriculumPlanRequest(CurriculumRequest):
@@ -286,6 +305,11 @@ class ApplyCurriculumPlanResponse(BaseModel):
     domains_created: int
     domains_reused: int
     paths_created: int
+    # Existing paths moved into their planned domain / already in it.
+    paths_moved: int = 0
+    paths_kept: int = 0
+    # Default "Core" domains left empty by the moves, and removed.
+    domains_removed: int = 0
     skipped: list[str] = []
 
 
@@ -332,6 +356,46 @@ class ApplyLessonPlanRequest(BaseModel):
 class ApplyLessonPlanResponse(BaseModel):
     lessons_created: int
     skipped: list[str] = []
+
+
+class SkillBuildTarget(BaseModel):
+    """Where a skill's new lessons go: an existing path, a new path in an existing
+    technology, or a new path in a new technology (see skill_collections)."""
+    framework_id: Optional[UUID] = None
+    technology_id: Optional[UUID] = None
+    new_technology_name: Optional[str] = None
+    new_path_name: Optional[str] = None
+
+
+class SkillBuildPlanRequest(SkillBuildTarget):
+    notes: Optional[str] = None
+
+
+class SkillBuildPlanResponse(BaseModel):
+    """Proposed lessons for one skill. Nothing has been created."""
+    technology: str
+    path: str
+    new_technology: bool
+    new_path: bool
+    lessons: list[PlannedLesson]
+    count_warning: Optional[str] = None
+    # Titles already in the target path — shown so the author sees what exists.
+    existing_lessons: list[str] = []
+
+
+class SkillBuildApplyRequest(SkillBuildTarget):
+    lessons: list[PlannedLesson] = Field(..., min_length=1)
+
+
+class SkillBuildApplyResponse(BaseModel):
+    framework_id: UUID
+    technology_id: UUID
+    technology: str
+    path: str
+    # Created AND tagged to the skill, in order — hand straight to generate-batch.
+    lesson_ids: list[UUID] = []
+    skipped: list[str] = []
+    needs_roadmap: bool = False
 
 
 class CurriculumGapsRequest(BaseModel):
@@ -452,6 +516,8 @@ class ContentOut(ContentSummaryOut):
     optimized_content: Optional[str] = None
     generation_error: Optional[str] = None
     created_by: Optional[UUID] = None
+    # Non-blocking notes from a publish, e.g. "untagged" (fix-first-learner-onboarding 3.3).
+    warnings: list[str] = []
 
 
 # ----------------------------- Sections -------------------------------
@@ -853,6 +919,9 @@ class GenerationRunOut(BaseModel):
     # Populated by the caller (one bulk title lookup); every other producer leaves it None,
     # which is why it is optional rather than a required join.
     lesson_title: Optional[str] = None
+    # Langfuse trace id of this run (seeded by the run id; see tracing.trace_id_for). Set
+    # by the dashboard endpoint only, and None whenever tracing is off.
+    trace_id: Optional[str] = None
 
     class Config:
         from_attributes = True

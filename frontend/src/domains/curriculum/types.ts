@@ -41,6 +41,10 @@ export interface Technology {
   // single-technology reads leave them undefined — treat undefined as "unknown", not 0.
   path_count?: number | null
   lesson_count?: number | null
+  /** Has content but no planned structure yet (one path, or all in the default "Core"). */
+  needs_roadmap?: boolean | null
+  /** Learner list only: published, live lessons under this technology (D10). */
+  published_lesson_count?: number | null
 }
 
 // One of DOMAIN_KINDS (backend `models/content.py`) — a validated string, not a PG enum.
@@ -174,6 +178,11 @@ export interface PlannedPath extends CurriculumPathDraft {
   name?: string | null
   /** Automated review finding — e.g. a title that reads as a lesson, not a path. */
   review_flag?: string | null
+  /** Set when this IS a path the technology already has: apply moves it, never duplicates it. */
+  existing_id?: string | null
+  lesson_count?: number
+  /** The domain the existing path sits in today. */
+  current_domain?: string | null
 }
 
 export interface PlannedDomain {
@@ -196,12 +205,17 @@ export interface CurriculumPlan {
   planner_version: string
   /** Domains the technology already has — shown so reuse is visible before planning. */
   existing_domains: string[]
+  /** Paths the technology already has; every one appears somewhere in `domains`. */
+  existing_paths?: { name: string; domain: string; lesson_count: number }[]
 }
 
 export interface ApplyPlanResult {
   domains_created: number
   domains_reused: number
   paths_created: number
+  paths_moved?: number
+  paths_kept?: number
+  domains_removed?: number
   skipped: string[]
 }
 

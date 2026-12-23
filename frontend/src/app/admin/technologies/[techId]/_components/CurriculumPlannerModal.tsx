@@ -10,9 +10,9 @@
 "use client"
 
 import { useState } from "react"
-import { Loader2, Sparkles, Trash2, Undo2 } from "lucide-react"
+import { Lock, Loader2, Sparkles, Trash2, Undo2 } from "lucide-react"
 import { adminService } from "@/domains/curriculum/api/admin-service"
-import { type ApplyPlanResult, type PlannedDomain } from "@/domains/curriculum/types"
+import { type ApplyPlanResult, type CurriculumPlan, type PlannedDomain } from "@/domains/curriculum/types"
 import { extractError } from "@/shared/api/errors"
 import { Modal } from "@/shared/ui/modal"
 
@@ -32,6 +32,7 @@ export function CurriculumPlannerModal({
   techId,
   technologyName,
   currentDomains,
+  initialIntent = "",
   onClose,
   onApplied,
 }: {
@@ -40,12 +41,14 @@ export function CurriculumPlannerModal({
   /** Names of the domains this technology already has, shown BEFORE planning so the
       author can see what will be reused rather than learning it from the result. */
   currentDomains: string[]
+  /** Pre-filled intent, e.g. from a Content Gaps link. */
+  initialIntent?: string
   onClose: () => void
   onApplied: () => void
 }) {
   const [step, setStep] = useState<Step>("goal")
   // The one real input: what should this curriculum achieve?
-  const [intent, setIntent] = useState("")
+  const [intent, setIntent] = useState(initialIntent)
   const [showHints, setShowHints] = useState(false)
   const [targetRole, setTargetRole] = useState("")
   const [targetAudience, setTargetAudience] = useState("")
@@ -58,8 +61,9 @@ export function CurriculumPlannerModal({
   const [domains, setDomains] = useState<PlannedDomain[]>([])
   const [dropped, setDropped] = useState<Set<string>>(new Set())
   const [result, setResult] = useState<ApplyPlanResult | null>(null)
+  const [existingPaths, setExistingPaths] = useState<NonNullable<CurriculumPlan["existing_paths"]>>([])
 
-  const keyOf = (d: number, p?: number) => (p === undefined ? `d${d}` : `d${d}p${p}`)
+  const keyOf = (d: number, p?: number | string) => (p === undefined ? `d${d}` : `d${d}p:${p}`)
   const isDropped = (k: string) => dropped.has(k)
   const toggleDropped = (k: string) =>
     setDropped((prev) => {
@@ -69,23 +73,37 @@ export function CurriculumPlannerModal({
       return next
     })
 
-  /** What will actually be sent — dropped items are simply absent from the request. */
+  /** What will actually be sent — dropped items are simply absent from the request.
+      Existing paths hold lessons, so they can be moved but never dropped. */
   const approved = (): PlannedDomain[] =>
     domains
       .map((d, di) => ({
         ...d,
-        paths: d.paths.filter((_, pi) => !isDropped(keyOf(di, pi))),
+        paths: d.paths.filter((p, pi) => p.existing_id || (!isDropped(keyOf(di)) && !isDropped(keyOf(di, p.name ?? pi)))),
       }))
-      .filter((d, di) => !isDropped(keyOf(di)) && d.paths.length > 0)
+      .filter((d) => d.paths.length > 0)
 
   const totals = () => {
     const a = approved()
+    const all = a.flatMap((d) => d.paths.map((p) => ({ p, d })))
     return {
       domains: a.length,
       newDomains: a.filter((d) => !d.existing).length,
-      paths: a.reduce((n, d) => n + d.paths.length, 0),
+      paths: all.filter(({ p }) => !p.existing_id).length,
+      moved: all.filter(({ p, d }) => p.existing_id && p.current_domain !== d.name).length,
     }
   }
+
+  /** Move an existing path to another proposed domain (the planner may have guessed wrong). */
+  const moveExisting = (fromDi: number, pi: number, toDi: number) =>
+    setDomains((prev) => {
+      const next = prev.map((d) => ({ ...d, paths: [...d.paths] }))
+      const [path] = next[fromDi].paths.splice(pi, 1)
+      next[toDi].paths.push({ ...path, review_flag: null })
+      return next
+    })
+
+  const holdsExisting = (d: PlannedDomain) => d.paths.some((p) => p.existing_id)
 
   const handlePlan = async () => {
     if (!intent.trim()) {
@@ -104,6 +122,7 @@ export function CurriculumPlannerModal({
       setDomains(plan.domains ?? [])
       setRunId(plan.run_id)
       setExistingDomains(plan.existing_domains ?? [])
+      setExistingPaths(plan.existing_paths ?? [])
       setDropped(new Set())
       setStep("review")
     } catch (err) {
@@ -142,7 +161,8 @@ export function CurriculumPlannerModal({
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <p className="text-xs text-on-surface-variant">
               {t.domains} domain{t.domains === 1 ? "" : "s"} ({t.newDomains} new) ·{" "}
-              {t.paths} learning path{t.paths === 1 ? "" : "s"} will be created
+              {t.paths} new learning path{t.paths === 1 ? "" : "s"}
+              {t.moved > 0 && <> · {t.moved} existing moved</>}
             </p>
             <div className="flex items-center gap-2">
               <button
@@ -153,10 +173,10 @@ export function CurriculumPlannerModal({
               </button>
               <button
                 onClick={handleApply}
-                disabled={applying || t.paths === 0}
+                disabled={applying || (t.paths === 0 && t.moved === 0)}
                 className="px-4 py-2 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary disabled:opacity-40 transition-colors"
               >
-                {applying ? "Creating…" : `Approve & create ${t.paths}`}
+                {applying ? "Applying…" : t.paths > 0 ? `Approve & create ${t.paths}` : "Approve"}
               </button>
             </div>
           </div>
@@ -201,6 +221,9 @@ export function CurriculumPlannerModal({
 
           {existingDomains.length > 0 && (
             <div className="text-xs text-on-surface-variant">
+              <span className="block mb-1.5 text-on-surface-variant/80">
+                Existing learning paths keep their lessons — the plan places them, it never recreates them.
+              </span>
               <span className="uppercase tracking-wider">Existing domains</span>
               <div className="flex flex-wrap gap-1.5 mt-1.5">
                 {existingDomains.map((d) => (
@@ -328,6 +351,14 @@ export function CurriculumPlannerModal({
             Review the proposal. Remove anything you do not want —{" "}
             <strong className="text-on-surface">only what remains is created.</strong>
           </p>
+          {existingPaths.length > 0 && (
+            <p className="text-xs text-on-surface-variant rounded-lg border border-[#3a4a40]/40 bg-[#0f1714] px-3 py-2">
+              <Lock className="inline w-3 h-3 mr-1 -mt-0.5" />
+              {existingPaths.length} existing path{existingPaths.length === 1 ? "" : "s"} with lessons{" "}
+              {existingPaths.length === 1 ? "is" : "are"} marked <span className="text-emerald-300">Existing</span>.
+              They can move to another domain but can&apos;t be removed.
+            </p>
+          )}
 
           {domains.length === 0 && (
             <p className="text-sm text-on-surface-variant italic py-6 text-center">
@@ -375,9 +406,10 @@ export function CurriculumPlannerModal({
                   </div>
                   <button
                     onClick={() => toggleDropped(keyOf(di))}
-                    title={domainDropped ? "Keep this domain" : "Drop this domain"}
+                    disabled={holdsExisting(d) && !domainDropped}
+                    title={holdsExisting(d) ? "Holds an existing path — move it first" : domainDropped ? "Keep this domain" : "Drop this domain"}
                     aria-label={`${domainDropped ? "Keep" : "Drop"} domain ${d.name}`}
-                    className="shrink-0 p-1 text-on-surface-variant hover:text-red-400 transition-colors"
+                    className="shrink-0 p-1 text-on-surface-variant hover:text-red-400 disabled:opacity-30 disabled:hover:text-on-surface-variant transition-colors"
                   >
                     {domainDropped ? <Undo2 className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
                   </button>
@@ -385,7 +417,44 @@ export function CurriculumPlannerModal({
 
                 <div className="mt-2 space-y-1">
                   {d.paths.map((p, pi) => {
-                    const pathDropped = domainDropped || isDropped(keyOf(di, pi))
+                    if (p.existing_id) {
+                      const moves = p.current_domain && p.current_domain !== d.name
+                      return (
+                        <div
+                          key={`existing-${p.existing_id}`}
+                          data-planned-path={p.name ?? ""}
+                          data-existing-path=""
+                          className="flex items-center gap-2 rounded-lg px-2 py-1.5 border border-emerald-400/20 bg-emerald-400/[0.04]"
+                        >
+                          <span className="min-w-0 flex-1 text-sm text-on-surface">
+                            <span className="truncate">{p.name}</span>
+                            <span className="block text-[11px] text-emerald-300/90 mt-0.5">
+                              Existing · {p.lesson_count ?? 0} lesson{p.lesson_count === 1 ? "" : "s"}
+                              {moves ? ` · moves here from ${p.current_domain}` : " · stays here"}
+                            </span>
+                            {p.review_flag && (
+                              <span className="block text-[11px] text-amber-300 mt-0.5">⚠ {p.review_flag}</span>
+                            )}
+                          </span>
+                          {domains.length > 1 && (
+                            <select
+                              value={di}
+                              onChange={(e) => moveExisting(di, pi, Number(e.target.value))}
+                              aria-label={`Domain for ${p.name}`}
+                              className="shrink-0 max-w-[10rem] bg-[#0f1714] border border-[#3a4a40]/40 rounded px-1.5 py-1 text-[11px] text-on-surface-variant"
+                            >
+                              {domains.map((od, odi) => (
+                                <option key={`${od.name}-${odi}`} value={odi} disabled={isDropped(keyOf(odi))}>
+                                  {od.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <Lock className="w-3.5 h-3.5 shrink-0 text-on-surface-variant" aria-label="Existing path — cannot be removed" />
+                        </div>
+                      )
+                    }
+                    const pathDropped = domainDropped || isDropped(keyOf(di, p.name ?? pi))
                     return (
                       <div
                         key={`${p.name}-${pi}`}
@@ -411,13 +480,13 @@ export function CurriculumPlannerModal({
                           </span>
                         )}
                         <button
-                          onClick={() => toggleDropped(keyOf(di, pi))}
+                          onClick={() => toggleDropped(keyOf(di, p.name ?? pi))}
                           disabled={domainDropped}
-                          title={isDropped(keyOf(di, pi)) ? "Keep this path" : "Drop this path"}
-                          aria-label={`${isDropped(keyOf(di, pi)) ? "Keep" : "Drop"} path ${p.name}`}
+                          title={isDropped(keyOf(di, p.name ?? pi)) ? "Keep this path" : "Drop this path"}
+                          aria-label={`${isDropped(keyOf(di, p.name ?? pi)) ? "Keep" : "Drop"} path ${p.name}`}
                           className="shrink-0 p-1 text-on-surface-variant hover:text-red-400 disabled:opacity-30 transition-colors"
                         >
-                          {isDropped(keyOf(di, pi)) ? <Undo2 className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
+                          {isDropped(keyOf(di, p.name ?? pi)) ? <Undo2 className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
                         </button>
                       </div>
                     )
@@ -438,6 +507,14 @@ export function CurriculumPlannerModal({
             {result.domains_created + result.domains_reused === 1 ? "" : "s"} (
             {result.domains_created} new, {result.domains_reused} reused).
           </p>
+          {((result.paths_moved ?? 0) > 0 || (result.domains_removed ?? 0) > 0) && (
+            <p className="text-sm text-emerald-300">
+              {(result.paths_moved ?? 0) > 0 && (
+                <>Moved {result.paths_moved} existing path{result.paths_moved === 1 ? "" : "s"} into place — lessons and learner progress unchanged. </>
+              )}
+              {(result.domains_removed ?? 0) > 0 && <>Removed the empty default domain.</>}
+            </p>
+          )}
           {result.skipped.length > 0 && (
             <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 p-3 text-sm text-amber-300">
               <p className="font-semibold">Skipped:</p>

@@ -5,7 +5,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { Plus, ArrowLeft, Edit, Trash2, X, ArrowUp, ArrowDown, Move } from "lucide-react"
 import { adminService } from "@/domains/curriculum/api/admin-service"
@@ -119,7 +119,10 @@ export default function AdminFrameworksPage() {
 
   // AI curriculum generation states
   const [showCurriculumModal, setShowCurriculumModal] = useState(false)
-  const [showPlanner, setShowPlanner] = useState(false)
+  // `?plan=1&intent=…` (linked from Content Gaps) opens the planner pre-filled.
+  const searchParams = useSearchParams()
+  const [showPlanner, setShowPlanner] = useState(searchParams.get("plan") === "1")
+  const plannerIntent = searchParams.get("intent") ?? ""
   const [targetRole, setTargetRole] = useState("")
   const [experienceLevel, setExperienceLevel] = useState("")
   const [targetDuration, setTargetDuration] = useState("")
@@ -633,6 +636,25 @@ export default function AdminFrameworksPage() {
         </div>
       </div>
 
+      {tech?.needs_roadmap && items.length > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/[0.07] px-4 py-3">
+          <div className="flex-1 min-w-[16rem]">
+            <p className="text-sm font-semibold text-amber-200">{tech.name} has no roadmap yet</p>
+            <p className="text-[12px] text-amber-200/80">
+              {items.length === 1 ? "Its only learning path stands alone" : "Its learning paths aren't organised into domains"}
+              {" "}— learners can't see where it fits. Plan the curriculum: existing paths keep their
+              lessons and move into the right domain.
+            </p>
+          </div>
+          <button
+            onClick={() => setShowPlanner(true)}
+            className="h-9 px-3.5 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-all"
+          >
+            ✨ Plan {tech.name} roadmap
+          </button>
+        </div>
+      )}
+
       <form
         onSubmit={handleCreate}
         id="create-learning-path"
@@ -821,7 +843,11 @@ export default function AdminFrameworksPage() {
           techId={techId}
           technologyName={tech?.name ?? "this technology"}
           currentDomains={domains.filter((d) => !d.parent_domain_id).map((d) => d.name)}
-          onClose={() => setShowPlanner(false)}
+          initialIntent={plannerIntent}
+          onClose={() => {
+            setShowPlanner(false)
+            if (searchParams.get("plan")) router.replace(`/admin/technologies/${techId}`)
+          }}
           onApplied={load}
         />
       )}
