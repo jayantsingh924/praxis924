@@ -17,10 +17,12 @@ rights review.
 
 ## Development
 
-- Backend: from `backend/`, install dependencies with `uv sync --dev` and run
-  tests with `uv run pytest -q`.
-- Frontend: from `frontend/`, run `npm install`, `npm run lint`, and
-  `npm run build`.
+- From the repo root: `make setup` installs backend and frontend dependencies,
+  `make up` starts the app, and `make check` runs lint, backend tests, the
+  content gate and the frontend build (~2.5 min). Run `make` for every command,
+  or see [docs/getting-started/commands.md](../docs/getting-started/commands.md).
+- Without make: backend `uv sync --dev` and `uv run pytest -q` from `backend/`;
+  frontend `npm install`, `npm run lint` and `npm run build` from `frontend/`.
 - Keep changes focused and follow the existing Python and TypeScript patterns.
 - For curriculum changes, confirm you have the rights to contribute the material
   and discuss its license with a maintainer before submitting it. Validate the
@@ -28,6 +30,8 @@ rights review.
 
 ## Pull requests
 
+- Run `make verify` before opening the PR: CI's checks plus integration and
+  browser tests ([testing guide](../docs/getting-started/testing.md)).
 - Describe the problem and the change, link related issues, and note what you
   verified.
 - Update documentation when behavior or setup changes.

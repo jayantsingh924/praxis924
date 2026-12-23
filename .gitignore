@@ -248,6 +248,12 @@ override.tf.json
 
 # SQLite database files
 backend/test.db
+backend/test-gw*.db
+backend/ci_gate.db
+.verify-logs/
+
+# Local Langfuse trace dumps: real trace content + the project key
+langfuse_log*.txt
 praxis924.pem
 
 # Local UI-verification screenshots (owner pipeline step 3) — review artifacts, not source.

@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -5,7 +7,12 @@ from sqlalchemy.orm import sessionmaker
 from app.main import app
 from app.core.database import Base, get_db
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///./test.db"
+# Under `pytest -n auto` (pytest-xdist) each worker gets its own SQLite file
+# (test-gw0.db, test-gw1.db, ...) so parallel workers never write to the same
+# database. A plain `pytest` run keeps using test.db.
+_WORKER = os.environ.get("PYTEST_XDIST_WORKER")
+_DB_FILE = f"test-{_WORKER}.db" if _WORKER else "test.db"
+SQLALCHEMY_DATABASE_URL = f"sqlite:///./{_DB_FILE}"
 
 engine = create_engine(
     SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
@@ -17,6 +24,12 @@ def setup_db():
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+    if _WORKER:  # worker files are throwaway; remove them so they don't pile up
+        engine.dispose()
+        try:
+            os.remove(_DB_FILE)
+        except OSError:
+            pass
 
 @pytest.fixture(autouse=True)
 def _reset_login_guard():

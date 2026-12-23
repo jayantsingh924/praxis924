@@ -5,7 +5,7 @@
 >
 > Want the guided, sequential version (clone → first PR)? → **[Developer Handbook](handbook.md)**
 >
-> **Last reviewed:** 2026-07-24
+> **Last reviewed:** 2026-12-20
 
 ---
 
@@ -17,7 +17,7 @@ sections with a review loop, plus ten exercises — optionally **grounded** in a
 RAG. Learners browse published lessons, practise exercises, get an AI-graded coding challenge, ask
 **Lucy** (an AI Teacher that grounds itself in the lesson you opened it from), run mock interviews,
 and have their progress tracked. The curriculum is also a portable **content pool** — a git-friendly
-folder of Markdown + JSON — so it can be shared and grown across instances.
+folder of JSON files — so it can be shared and grown across instances.
 
 ---
 
@@ -39,15 +39,15 @@ Then keep [Where should I look?](../where-to-look.md) open in a tab — it route
 Docker is the source of truth:
 
 ```bash
-cp .env.example .env        # then fill in keys
-docker compose up -d --build
+make setup    # creates .env, installs deps — then fill in keys
+make up       # build + start everything
 # Frontend http://localhost:3000 · API http://localhost:8000 · Swagger /docs
-docker compose logs -f backend
+make logs     # live backend logs
 ```
 
 Day-to-day development usually runs backend/frontend **natively** with only `db` + `redis` in
-Docker — it avoids an image rebuild on every change. Both modes, and the trap where they collide on
-ports 8000/3000, see [Contributing](../../.github/CONTRIBUTING.md) and [Local development](../../README.md#local-development).
+Docker — `make dev` — which avoids an image rebuild on every change. If the two modes collide on
+ports 8000/3000, `make kill` / `make down`. Every command: [Everyday commands](commands.md).
 
 **No LLM keys?** Everything still runs — generation falls back to deterministic placeholder content.
 That is a feature, not a broken install.
@@ -58,16 +58,23 @@ That is a feature, not a broken install.
 
 ```
 backend/app/
-  api/v1/        thin routers
-  services/      the logic lives here (llm_service, lucy_service, generation_workflow, …)
-  repositories/  all DB access
-  models/        SQLAlchemy models — new ones must be imported in main.py
+  domains/<domain>/   one folder per area: identity, curriculum, learning, mentor, community, administration
+    api/              thin routers
+    services/         the logic lives here
+    repositories/     DB access
+    models/           SQLAlchemy models — register new ones in app/models/__init__.py
+  api/v1/             only wires the domain routers together
+  engine/             the open-source "basic" engine: prompts, authoring, Lucy's tutor
+  integrations/       LLM providers (ai/), Langfuse tracing (observability/)
+  core/               config, database, prompt registry, shared helpers
+  tests/              pytest
 frontend/src/
-  app/(dashboard)/   learner shell      app/admin/   admin console
-  services/          API clients        components/  UI
-content_pool_sample/ MIT sample curriculum (the production pool is a private repo)
-docs/                you are here
-openspec/            proposals for work not yet landed
+  app/                routes: (dashboard)/ learner shell · admin/ admin console
+  domains/<domain>/   API clients, components and hooks per area
+  shared/             UI kit, API client, session, layout
+content_pool_sample/  MIT sample curriculum (the production pool is the private praxis924-core repo)
+docs/                 you are here
+openspec/             proposals for work not yet landed
 ```
 
 Full tour: [architecture/folder-structure-and-strategy.md](../architecture/folder-structure-and-strategy.md)
@@ -80,8 +87,8 @@ Enough to keep you out of trouble on day one. The full list is in the
 [Handbook](handbook.md#the-ten-gotchas-that-will-bite-you).
 
 1. **`docker compose down -v` wipes the database.** Dev only. Never on the server.
-2. **Pushing *anything* to `main` redeploys production** — including a docs-only commit. CD is gated
-   on the branch, not on what changed.
+2. **Deploying ships everything on `main`.** Deploy is a manual workflow, but it deploys whatever
+   `main` holds at that moment, including other people's merged work.
 3. **New tables are auto-created; altering an existing table needs Alembic.** Letting both own the
    same table has already broken one deploy.
 4. **Quota errors are the normal failure mode, not bugs.** Free tiers run out; the provider chain
