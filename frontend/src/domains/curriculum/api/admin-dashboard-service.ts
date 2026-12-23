@@ -19,6 +19,8 @@ export interface GenerationRunOut {
   finished_at: string | null
   /** Denormalised by the dashboard endpoint for the activity feed; null elsewhere. */
   lesson_title: string | null
+  /** Langfuse trace id of this run (dashboard endpoint only); null when tracing is off. */
+  trace_id?: string | null
 }
 
 export interface LessonReviewRunOut {
@@ -92,9 +94,55 @@ export interface AdminDashboardSummary {
   recent_review_runs: LessonReviewRunOut[]
 }
 
+/** One trace name (a feature: lesson generation, Lucy chat, a planner). */
+export interface AiUsageFeature {
+  name: string
+  cost: number
+  calls: number
+  tokens: number
+  runs: number
+  avg_seconds: number | null
+}
+
+export interface AiUsagePrompt {
+  name: string
+  version: number | string | null
+  cost: number
+  calls: number
+  avg_seconds: number
+}
+
+/** Read from Langfuse by the backend. `enabled: false` = tracing not configured;
+ *  `error` set = Langfuse did not answer (the rest of the dashboard is unaffected). */
+export interface AiUsage {
+  enabled: boolean
+  error: string | null
+  days: number
+  totals?: { cost: number; calls: number; tokens: number; runs: number }
+  /** avg_review_score: the automatic review's overall score (0-10), over `reviewed` lessons. */
+  lessons?: {
+    runs: number
+    avg_cost: number | null
+    avg_seconds: number | null
+    avg_review_score?: number | null
+    reviewed?: number
+  }
+  features?: AiUsageFeature[]
+  prompts?: AiUsagePrompt[]
+  /** Langfuse prompts whose served version differs from the code in prompts.py. */
+  prompt_drift?: string[]
+  /** The Langfuse environment counted (e.g. development, production). */
+  environment?: string
+  trace_url_base?: string | null
+  generated_at?: string
+}
+
 export const adminDashboardService = {
   summary: (): Promise<AdminDashboardSummary> =>
     apiClient.get("/admin/dashboard/summary").then((r) => r.data),
+
+  aiUsage: (days: number): Promise<AiUsage> =>
+    apiClient.get("/admin/analytics/ai-usage", { params: { days } }).then((r) => r.data),
 
   getGenerationRun: (runId: string): Promise<GenerationRunOut> =>
     apiClient.get(`/admin/runs/${runId}`).then((r) => r.data),

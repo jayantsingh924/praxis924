@@ -253,3 +253,13 @@ def trends_route(
         "attempts_by_day": metrics.attempts_by_day(db, days=days),
         "signups_by_day": metrics.signups_by_day(db, days=days),
     }
+
+
+@router.get("/ai-usage")
+def ai_usage(days: int = Query(7, ge=1, le=90), _: User = Depends(require_admin)):
+    """AI cost, calls, run time and top prompts for the last `days` days, read from
+    Langfuse (cached 5 minutes). `enabled: false` when tracing is not configured, and an
+    `error` string, not an HTTP error, when Langfuse does not answer."""
+    from app.integrations.observability.usage import ai_usage as read_usage
+
+    return read_usage(days)

@@ -11,7 +11,8 @@ import {
   Database, Zap, ShieldCheck, TrendingUp, RotateCcw, ChevronRight,
   RefreshCw, ExternalLink, AlertCircle, Circle, HelpCircle,
 } from "lucide-react"
-import { adminDashboardService, AdminDashboardSummary, GenerationQueue, ContentQuality, ContentCounts, GenerationRunOut, LessonReviewRunOut } from "@/domains/curriculum/api/admin-dashboard-service"
+import { adminDashboardService, AdminDashboardSummary, AiUsage, GenerationQueue, ContentQuality, ContentCounts, GenerationRunOut, LessonReviewRunOut } from "@/domains/curriculum/api/admin-dashboard-service"
+import { AiUsagePanel } from "./_components/AiUsagePanel"
 import { extractError } from "@/shared/api/errors"
 import { parseUtc } from "@/shared/lib/date"
 
@@ -124,17 +125,20 @@ function timeAgo(iso: string | null): string {
 /** One row of the merged activity feed. LESSON TITLE leads, not the run type: an admin
  *  scans this asking "which lesson changed?", and the old row led with "Generation" over a
  *  truncated UUID, which answered neither. */
-function ActivityRow({ item }: { item: ActivityItem }) {
+function ActivityRow({ item, traceUrlBase }: { item: ActivityItem; traceUrlBase: string | null }) {
   const cfg = item.type === "generation"
     ? STATUS_COLORS[item.status as keyof typeof STATUS_COLORS] || STATUS_COLORS.queued
     : REVIEW_STATUS_COLORS[item.status as keyof typeof REVIEW_STATUS_COLORS] || REVIEW_STATUS_COLORS.open
   const Icon = cfg.icon
   const verb = item.type === "generation" ? "Generation" : "Quality review"
 
+  const traceUrl = item.traceId && traceUrlBase ? `${traceUrlBase}${item.traceId}` : null
+
   return (
+    <div className="flex items-center gap-1">
     <Link
       href={`/admin/content/${item.lessonId}`}
-      className="flex items-center gap-3 py-2 hover:bg-[#1d2a23] rounded-lg px-2 -mx-2 transition-colors group"
+      className="flex-1 min-w-0 flex items-center gap-3 py-2 hover:bg-[#1d2a23] rounded-lg px-2 -mx-2 transition-colors group"
     >
       <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${cfg.bg} ${cfg.border} shrink-0`}>
         <Icon className={`w-4 h-4 ${cfg.text}`} />
@@ -159,6 +163,23 @@ function ActivityRow({ item }: { item: ActivityItem }) {
       </div>
       <ChevronRight className="w-4 h-4 text-on-surface-variant group-hover:text-primary transition-colors shrink-0" />
     </Link>
+    {/* A sibling, not inside the Link: an anchor cannot nest in another anchor. Runs from
+        before trace ids were seeded open a "not found" page in Langfuse. */}
+    {traceUrl ? (
+      <a
+        href={traceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Open this run's trace in Langfuse"
+        aria-label="Open this run's trace in Langfuse"
+        className="p-2 rounded-lg text-on-surface-variant hover:text-primary hover:bg-[#1d2a23] transition-colors shrink-0"
+      >
+        <ExternalLink className="w-3.5 h-3.5" />
+      </a>
+    ) : (
+      <span className="w-[30px] shrink-0" aria-hidden />
+    )}
+    </div>
   )
 }
 
@@ -175,6 +196,8 @@ type ActivityItem = {
   status: string
   error: string | null
   at: string | null
+  /** Generation runs only: the run's Langfuse trace id. */
+  traceId: string | null
 }
 
 function buildActivity(
@@ -184,10 +207,12 @@ function buildActivity(
     ...gen.map((r) => ({
       key: `g-${r.id}`, type: "generation" as const, lessonId: r.lesson_id,
       title: r.lesson_title, status: r.status, error: r.error, at: r.queued_at,
+      traceId: r.trace_id ?? null,
     })),
     ...reviews.map((r) => ({
       key: `r-${r.id}`, type: "review" as const, lessonId: r.lesson_id,
       title: r.lesson_title, status: r.status, error: null, at: r.created_at,
+      traceId: null,
     })),
   ]
   // Undated rows sink rather than jumping to the top on a null-vs-date comparison.
@@ -211,6 +236,27 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  // AI usage loads on its own: it comes from Langfuse, which is slower than our database
+  // and may be down, and neither should hold up the rest of the dashboard.
+  const [usage, setUsage] = useState<AiUsage | null>(null)
+  const [usageLoading, setUsageLoading] = useState(true)
+  const [usageDays, setUsageDays] = useState(7)
+
+  // Bumped by Refresh to re-read usage for the same range.
+  const [usageReload, setUsageReload] = useState(0)
+
+  // setState only in the promise callbacks, and a stale answer (the range changed while
+  // it was in flight) is dropped rather than overwriting the newer one.
+  useEffect(() => {
+    let stale = false
+    adminDashboardService.aiUsage(usageDays)
+      .then((result) => { if (!stale) setUsage(result) })
+      .catch((err) => {
+        if (!stale) setUsage({ enabled: true, error: extractError(err, "Could not load AI usage"), days: usageDays })
+      })
+      .finally(() => { if (!stale) setUsageLoading(false) })
+    return () => { stale = true }
+  }, [usageDays, usageReload])
 
   const load = async () => {
     try {
@@ -232,6 +278,14 @@ export default function AdminDashboardPage() {
   const handleRefresh = () => {
     setRefreshing(true)
     load()
+    setUsageLoading(true)
+    setUsageReload((n) => n + 1)
+  }
+
+  const changeUsageDays = (days: number) => {
+    if (days === usageDays) return
+    setUsageLoading(true)
+    setUsageDays(days)
   }
 
   if (loading) {
@@ -375,6 +429,10 @@ export default function AdminDashboardPage() {
         )}
       </div>
 
+      {/* ===== AI USAGE — cost, speed and prompts from Langfuse. After the generation card
+           because it answers that card's follow-up: what did all that generation cost? ===== */}
+      <AiUsagePanel usage={usage} loading={usageLoading} days={usageDays} onDaysChange={changeUsageDays} />
+
       {/* ===== RECENT ACTIVITY — ONE chronological feed. Two side-by-side lists made the
            reader interleave "what happened lately" by eye, and each row led with the run
            type over a truncated lesson UUID. ===== */}
@@ -397,7 +455,9 @@ export default function AdminDashboardPage() {
           </p>
         ) : (
           <div className="divide-y divide-[#3a4a40]/10">
-            {activity.map((item) => <ActivityRow key={item.key} item={item} />)}
+            {activity.map((item) => (
+              <ActivityRow key={item.key} item={item} traceUrlBase={usage?.trace_url_base ?? null} />
+            ))}
           </div>
         )}
       </div>
