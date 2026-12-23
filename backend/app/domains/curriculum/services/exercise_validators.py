@@ -18,6 +18,8 @@
 # retries and can starve a slot to empty, which is worse than the flaw it catches.
 
 import ast
+import builtins
+import keyword
 import re
 
 from app.domains.curriculum.models.content import ExerciseType
@@ -721,6 +723,51 @@ def _anchor_tokens(text) -> set:
     return found
 
 
+# Plain names in the lesson's own code (2026-12-20). `_anchor_tokens` only counts names
+# with a dot, underscore or inner capital, so in simple code nothing the learner actually
+# reads qualifies: a dictionary-comprehension lesson yielded only the syntax placeholders
+# `key_expression`/`value_expression`, and "What does `squares = {x: x**2 ...}` print?",
+# built on the lesson's own `squares`, was rejected (12 attempts across 4 slots). For the
+# code pool only, a plain name now counts when it appears in CODE in the question or answer
+# (a fenced block or a backtick span) AND in the lesson's code. Prose words never count, so
+# "What does the continue statement do?" still cannot anchor itself.
+_PLAIN_NAME = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]{3,}\b")
+_CODE_STRINGS_AND_COMMENTS = re.compile(
+    r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|#[^\n]*|//[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`'
+)
+_QUESTION_CODE = re.compile(r"```(?:\w+)?\n?(.*?)```|`([^`\n]+)`", re.S)
+# Keywords and built-ins name the language, not the lesson's example. JavaScript/TypeScript
+# words are listed by hand because they are not Python keywords.
+_NOT_AN_EXAMPLE_NAME = frozenset(
+    w.lower() for w in (
+        *keyword.kwlist, *dir(builtins),
+        "const", "function", "return", "console", "async", "await", "this", "null",
+        "undefined", "typeof", "export", "import", "default", "class", "extends", "let",
+        "var", "true", "false", "string", "number", "boolean", "void", "public", "private",
+        "static", "interface", "type", "self", "main", "args", "kwargs",
+    )
+)
+
+
+def _code_names(code, *, exclude: frozenset = frozenset()) -> set:
+    """Plain names (4+ chars) used in `code`, without string/comment text, keywords,
+    built-ins, or anything in `exclude` (the lesson title's own words)."""
+    bare = _CODE_STRINGS_AND_COMMENTS.sub(" ", str(code or ""))
+    return {
+        name for name in _PLAIN_NAME.findall(bare)
+        if name.lower() not in _NOT_AN_EXAMPLE_NAME and name.lower() not in exclude
+    }
+
+
+def _title_words(topic) -> frozenset:
+    return frozenset(w.lower() for w in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", str(topic or "")))
+
+
+def _code_in(text) -> str:
+    """Only the code in a question or answer: fenced blocks and backtick spans."""
+    return "\n".join(a or b for a, b in _QUESTION_CODE.findall(str(text or "")))
+
+
 # Fenced markdown code blocks — ```python ... ``` or bare ``` ... ``` — the ONLY thing
 # `extract_lesson_code_blocks` pulls out of a lesson section; everything else (the
 # surrounding prose) is discarded on purpose, see that function's docstring.
@@ -821,6 +868,10 @@ def validate_question_anchoring(item: dict, evidence: str, *, label: str = "",
     # simpler test and the one that matches what anchoring actually means.
     low = combined_text.lower()
     anchored = any(tok in combined_text or tok.lower() in low for tok in item_tokens)
+    if not anchored and code_text.strip():
+        exclude = _title_words(topic)
+        anchored = bool(_code_names(_code_in(question + "\n" + answer), exclude=exclude)
+                        & _code_names(code_text, exclude=exclude))
     # If neither pool offers a token beyond the lesson's own vocabulary, there is nothing to
     # anchor to and the gate must not fire — same fail-open spirit as empty evidence.
     if combined_tokens and not anchored:
@@ -849,6 +900,10 @@ def evidence_anchor_candidates(evidence: str, *, topic: str = "", limit: int = 1
     free = _anchor_tokens(topic)
     combined = "\n\n".join(s for s in (str(evidence or ""), str(lesson_code_evidence or "")) if s.strip())
     tokens = _anchor_tokens(combined) - free
+    # The plain names the gate also accepts from the lesson's code (see _code_names), so the
+    # model is shown `squares`, not only syntax placeholders like `key_expression`.
+    if str(lesson_code_evidence or "").strip():
+        tokens |= _code_names(lesson_code_evidence, exclude=_title_words(topic))
     return sorted(tokens, key=lambda t: (-len(t), t))[:limit]
 
 

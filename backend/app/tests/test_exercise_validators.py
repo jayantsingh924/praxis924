@@ -860,3 +860,54 @@ def test_docs_hostname_the_lesson_actually_taught_is_accepted():
     ]:
         item = {"question": question, "answer": "docs.python"}
         assert find_reference_defect(item, content) is None
+
+
+# --- Plain names from the lesson's own code (2026-12-20) -------------------------------
+# What the workflow passes: the lesson's fenced blocks, already extracted (no fences).
+DICT_COMP_CODE = (
+    "# {key_expression: value_expression for item in iterable}\n"
+    "squares = {x: x**2 for x in range(5)}\n"
+    "print(squares)  # shows the squares\n"
+)
+DICT_TOPIC = "Python dictionary comprehensions basics Python dictionary comprehensions"
+
+
+def test_plain_name_from_lesson_code_anchors_a_code_question():
+    """The measured false reject: the question reuses the lesson's own `squares`."""
+    item = {"question": "What does this print?\n```python\nsquares = {x: x**2 for x in range(3)}\nprint(squares)\n```",
+            "answer": "{0: 0, 1: 1, 2: 4}"}
+    assert is_anchored_exercise_item(item, "", topic=DICT_TOPIC, lesson_code_evidence=DICT_COMP_CODE)
+
+
+def test_plain_name_in_prose_does_not_anchor():
+    """Only code in the question counts; the word in a sentence is not the lesson's code."""
+    item = {"question": "What are squares used for in mathematics?", "answer": "Areas"}
+    assert not is_anchored_exercise_item(item, "", topic=DICT_TOPIC, lesson_code_evidence=DICT_COMP_CODE)
+
+
+def test_new_code_with_only_keywords_and_builtins_does_not_anchor():
+    """Fresh code sharing only `print`/`range`/`for` with the lesson is not the lesson's code."""
+    item = {"question": "What does this print?\n```python\ncubes = {n: n**3 for n in range(3)}\nprint(cubes)\n```",
+            "answer": "{0: 0, 1: 1, 2: 8}"}
+    assert not is_anchored_exercise_item(item, "", topic=DICT_TOPIC, lesson_code_evidence=DICT_COMP_CODE)
+
+
+def test_plain_names_skip_comments_strings_keywords_builtins_and_title_words():
+    from app.domains.curriculum.services.exercise_validators import _code_names, _title_words
+    code = "# remember the mapping\ngreeting = 'hello mapping'\nfor word in words:\n    print(len(greeting))\n"
+    assert _code_names(code, exclude=_title_words("Python words")) == {"greeting", "word"}
+
+
+def test_plain_names_never_relax_the_research_evidence_pool():
+    """Without lesson code (every non-code angle), plain names do nothing: unchanged gate."""
+    item = {"question": "What does this print?\n```python\nsquares = [1]\n```", "answer": "[1]"}
+    findings = validate_question_anchoring(item, DICT_COMP_CODE, topic=DICT_TOPIC, lesson_code_evidence="")
+    assert any(f["validator"] == "exercise_evidence_anchor" for f in findings)
+
+
+def test_candidates_show_the_lesson_codes_plain_names():
+    from app.domains.curriculum.services.exercise_validators import evidence_anchor_candidates
+    hints = evidence_anchor_candidates("", topic=DICT_TOPIC, lesson_code_evidence=DICT_COMP_CODE)
+    assert "squares" in hints
+    assert "print" not in hints and "range" not in hints
+    assert "dictionary" not in hints
