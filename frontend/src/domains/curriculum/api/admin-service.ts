@@ -397,7 +397,8 @@ export const adminService = {
     apiClient.delete(`/admin/content/${id}`).then(() => undefined),
   optimizeContent: (id: string): Promise<ContentItem> =>
     apiClient.post(`/admin/content/${id}/optimize`).then((r) => r.data),
-  publishContent: (id: string): Promise<ContentItem> =>
+  /** `warnings` is non-blocking, e.g. the lesson has no skill tag (fix-first-learner-onboarding 3.3). */
+  publishContent: (id: string): Promise<ContentItem & { warnings?: string[] }> =>
     apiClient.post(`/admin/content/${id}/publish`).then((r) => r.data),
 
   // ---------------- Coding challenges (persist-once, admin regenerate) ----------------

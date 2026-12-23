@@ -66,6 +66,8 @@ export function useLesson(contentId: string) {
   const [draftRevision, setDraftRevision] = useState<LessonRevision | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // Non-blocking notes from the server, e.g. "published, but no skill tag" (3.3).
+  const [publishNotice, setPublishNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState<LessonBusy>(null)
   // D3: distinct from `busy === "cancel"` (which only covers the API call itself, a fast DB
   // write). Cancellation is COOPERATIVE — the workflow only notices between step boundaries —
@@ -277,7 +279,8 @@ export function useLesson(contentId: string) {
     setBusy("publish")
     setError(null)
     try {
-      await adminService.publishContent(contentId)
+      const res = await adminService.publishContent(contentId)
+      setPublishNotice(res.warnings?.[0] ?? null)
       await load()
     } catch (err) {
       setError(extractError(err, "Publish failed"))
@@ -469,6 +472,7 @@ export function useLesson(contentId: string) {
     researchError,
     loading,
     error,
+    publishNotice,
     busy,
     cancelRequested,
     generationPhase,

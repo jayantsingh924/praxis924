@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { AlertTriangle, Loader2, RefreshCw, Users } from "lucide-react"
+import Link from "next/link"
 import { apiClient } from "@/shared/api/api-client"
 import { extractError } from "@/shared/api/errors"
 import { parseUtc } from "@/shared/lib/date"
@@ -22,6 +23,15 @@ interface UnmappedRequirement {
   demand: number
   learners: number
   status: string
+}
+
+/** A published lesson no goal can reach: it has no skill tag (fix-first-learner-onboarding 3.3). */
+interface UntaggedLesson {
+  id: string
+  slug: string
+  title: string | null
+  path: string
+  technology: string
 }
 
 interface ContentGap {
@@ -37,6 +47,8 @@ interface ContentGap {
 export default function AdminContentGapsPage() {
   const [items, setItems] = useState<ContentGap[]>([])
   const [unmapped, setUnmapped] = useState<UnmappedRequirement[]>([])
+  const [untagged, setUntagged] = useState<UntaggedLesson[]>([])
+  const [untaggedTotal, setUntaggedTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [openSkill, setOpenSkill] = useState<{ id: string; name: string } | null>(null)
@@ -45,10 +57,14 @@ export default function AdminContentGapsPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const { data } = await apiClient.get<{ items: ContentGap[]; unmapped: UnmappedRequirement[] }>(
-        "/admin/content-gaps")
+      const { data } = await apiClient.get<{
+        items: ContentGap[]; unmapped: UnmappedRequirement[]
+        untagged_lessons?: UntaggedLesson[]; untagged_total?: number
+      }>("/admin/content-gaps")
       setItems(data.items)
       setUnmapped(data.unmapped ?? [])
+      setUntagged(data.untagged_lessons ?? [])
+      setUntaggedTotal(data.untagged_total ?? 0)
       setError(null)
     } catch (err) {
       setError(extractError(err, "Failed to load content gaps"))
@@ -176,6 +192,28 @@ export default function AdminContentGapsPage() {
           <p className="text-[11px] text-on-surface-variant">
             Define a canonical skill for these before writing content — until the skill exists,
             learner demand for it cannot be recorded at all.
+          </p>
+        </section>
+      )}
+
+      {/* A third queue with its own action: these lessons are published, but no goal can reach
+          them because they carry no skill. Tag them (lesson page, or the taxonomy's covers:). */}
+      {untagged.length > 0 && (
+        <section className="space-y-2" data-testid="untagged-lessons">
+          <h2 className="text-sm font-bold text-on-surface">
+            Untagged lessons <span className="font-normal text-on-surface-variant">· published, but no goal can reach them ({untaggedTotal})</span>
+          </h2>
+          <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10 overflow-hidden">
+            {untagged.map((l) => (
+              <Link key={l.id} href={`/admin/content/${l.id}`}
+                className="flex items-center gap-3 px-4 py-2.5 bg-[#18221d]/40 hover:bg-[#1d2a23] transition-colors">
+                <span className="flex-1 min-w-0 text-sm text-on-surface truncate">{l.title || l.slug}</span>
+                <span className="text-[11px] text-on-surface-variant truncate">{l.technology} / {l.path}</span>
+              </Link>
+            ))}
+          </div>
+          <p className="text-[11px] text-on-surface-variant">
+            Tag each to a skill. Until then a learner&apos;s goal never includes it, however relevant it is.
           </p>
         </section>
       )}

@@ -148,6 +148,11 @@ export default function AdminContentListPage() {
       {error && (
         <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>
       )}
+      {lessons.publishNotice && (
+        <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 p-3 text-sm text-amber-200" data-testid="publish-notice">
+          {lessons.publishNotice}
+        </div>
+      )}
       {notice && (
         <div
           data-testid="setup-notice"

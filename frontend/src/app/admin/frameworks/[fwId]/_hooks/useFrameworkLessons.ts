@@ -18,6 +18,8 @@ export interface UseFrameworkLessons {
   items: ContentSummary[]
   loading: boolean
   error: string | null
+  /** Non-blocking note from the last publish, e.g. "no skill tag" (fix-first-learner-onboarding 3.3). */
+  publishNotice: string | null
   bulkActive: boolean
   busyIds: Set<string>
   setError: (e: string | null) => void
@@ -49,6 +51,7 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
   const [items, setItems] = useState<ContentSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [publishNotice, setPublishNotice] = useState<string | null>(null)   // 3.3
   const [bulkActive, setBulkActive] = useState(false)
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set())
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -167,7 +170,8 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
       setError(null)
       markBusy(id, true)
       try {
-        await adminService.publishContent(id)
+        const res = await adminService.publishContent(id)
+        setPublishNotice(res.warnings?.[0] ?? null)
         await loadContent()
       } catch (err) {
         setError(extractError(err, "Publish failed"))
@@ -360,6 +364,7 @@ export function useFrameworkLessons(fwId: string): UseFrameworkLessons {
     items,
     loading,
     error,
+    publishNotice,
     bulkActive,
     busyIds,
     setError,

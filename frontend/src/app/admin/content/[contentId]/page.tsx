@@ -47,7 +47,7 @@ export default function AdminLessonDetailPage() {
   const lessonState = useLesson(contentId)
   const {
     lesson, runs, reviewRuns, provenance, draftRevision, research, researchError, loading, error, busy,
-    cancelRequested, completionNotice,
+    cancelRequested, completionNotice, publishNotice,
   } = lessonState
   const [showSource, setShowSource] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
@@ -131,6 +131,11 @@ export default function AdminLessonDetailPage() {
           <CompletionToast notice={completionNotice} onDismiss={lessonState.dismissCompletionNotice} />
         )}
         {error && <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>}
+        {publishNotice && (
+          <div className="rounded-lg bg-amber-500/10 border border-amber-500/25 p-3 text-sm text-amber-200" data-testid="publish-notice">
+            {publishNotice}
+          </div>
+        )}
         {notice && (
           <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-sm text-emerald-200 flex items-center justify-between gap-3">
             <span>{notice}</span>
