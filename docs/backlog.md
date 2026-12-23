@@ -773,6 +773,32 @@ Risk: Medium (deletes learner-adjacent content history; needs the policy agreed 
 
 ---
 
+### 13. Coding Mentor — editor-aware Lucy, hint ladder, behaviour tests, voice — *future, not scheduled*
+
+**Status: On hold (owner, 2026-12-18: polish the existing product first). Each item later gets its own OpenSpec change + owner review.** Added 2026-12-17
+after reviewing an external reference project ("Ducky", a LiveKit voice coding mentor). We adopt
+**ideas only**: its mentor prompt, notes and scenarios are unlicensed, so do not copy them.
+**Full design note:** [`plans/coding-mentor-future-work.md`](plans/coding-mentor-future-work.md).
+
+**The gap:** Lucy never sees a coding challenge. Challenge Runs/Submits live in `ChallengeAttempt`,
+but Lucy's error-correction context only loads quiz `ExerciseAttempt`s, and the practice page sends
+the learner out to `/chat` with lesson grounding only.
+
+| # | Item | Effort | Risk | Order |
+|---|---|---|---|---|
+| C1 | **Editor-aware Lucy**: ask Lucy inside the practice page; send code + cursor + last run as per-turn context (not persisted, fenced, caller-scoped, still one LLM call) | M | Medium | 1st, with C2 |
+| C2 | **No-spoiler hint ladder for challenges**: question → concept → pseudocode → max one line; refuse the full solution under pressure | S | Medium | with C1 |
+| C3 | **Lucy behaviour suite**: simulated-learner scenarios + LLM judge, `pytest -m behaviour`, never gates CI | M | Low | can start now |
+| C4 | **Lucy acts in the editor**: highlight a line, one-line ghost suggestion (Monaco inline completion) via AG-UI events | M | Medium | after C1–C3 |
+| C5 | **Voice mode for Mock Interview**: needs an owner decision + ADR on stack, cost and privacy first | L | High | last |
+| C6 | **Per-challenge private mentor notes** (insight, pitfalls, hint rungs, optimal), server-side only | M | Medium | with/after C2 |
+
+**Not adopted:** a browser Web Worker test runner (our sandbox is stronger), and a proactive idle
+nudge (conflicts with "notices, never pesters"; only a non-interrupting "stuck? want a hint?"
+affordance may be evaluated, as an owner decision).
+
+---
+
 ## Done (recent, for reference — prune when archived)
 
 - **Admin dashboard generation framing + `needs_attention`** (2026-08-17) — the dashboard's "Generation Queue" card was showing **lifetime `generation_runs` counts** as if they were queue depth, so "Failed 30/116" made a healthy platform look broken. A failed *run* is not a failed *lesson*: attempts 1–3 dying before attempt 4 succeeds leaves 3 failed rows behind a perfectly good lesson. Card renamed to **Content Generation**; `generation_queue` gained `active` (queued+generating = actually in flight) and `needs_attention` (**lessons** still at `generation_status = failed`, counted once each); the red banner now fires only on `needs_attention` and deep-links to `/admin/content?generation_status=failed`, otherwise a quiet "N failed runs in history — all retried successfully." Content Library rows label both dimensions (`AI Queued` + `Content Draft`) since generation state and publication state are independent. Covered by [`test_dashboard_needs_attention.py`](../backend/app/tests/test_dashboard_needs_attention.py) (5 tests, incl. rescued-by-retry and many-failed-runs-one-lesson). Second pass same day closed the dashboard's **information architecture**, not just the generation wording: a Published / AI Drafts / Needs Review hero row now leads (content is the product; generation runs are an implementation detail), the two side-by-side run lists merged into ONE chronological **Recent Activity** feed carrying lesson *titles* instead of truncated UUIDs, and the duplicated Pending Review / Generating cards were dropped. New `content_counts.ai_drafts` = `generated AND draft` — the raw `draft` count was wider and would have claimed a review queue that included lessons with nothing generated yet. A third pass found the SAME runs-vs-lessons bug in the review pipeline: `Needs Review` counted open review RUNS (86) while `Never Reviewed` counted LESSONS (403), so the buckets never summed to the 435 lessons shown elsewhere on the page. All four `content_quality` buckets are now lesson-scoped with explicit precedence (open > failed > resolved), partition the catalogue exactly, and the card states its denominator. Recent Activity capped at 5 with one row per lesson (newest event wins) and an exact timestamp on hover; Content Library tabs say **AI Generated / AI Failed** so lesson state cannot be read as run state. **The boundary this dashboard now holds everywhere: runs are operational history, lessons are product state** — violating it is what produced both misleading metrics. 9 tests. Deliberately **not** done: a lesson-level research status column (research truth stays with the resolver's `no_pack`/`pack_not_ready` reasons and the pack's own state — a second representation would drift).

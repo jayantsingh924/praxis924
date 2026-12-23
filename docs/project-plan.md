@@ -14,7 +14,7 @@
 > **finish** a tracked item, update its checkbox + status **here** before ending the session. If a
 > gate's scope changes, edit the gate. This file is only useful if it is trusted — keep it current.
 
-**Last reconciled:** 2026-12-03
+**Last reconciled:** 2026-12-17
 
 ---
 
@@ -3810,6 +3810,19 @@ Not built yet; do **not** start these before beta. Full tables in [`project-stat
 - **Vision (not scheduled):** [`vision/praxis-knowledge-platform.md`](vision/praxis-knowledge-platform.md)
   (2026-08-05, per GDDD Q7) — knowledge-platform pillars, Vision Only / Not Approved for
   engineering; enters co-founder review + OpenSpec if ever pursued (2027–2028 horizon).
+
+- [ ] **Coding Mentor: editor-aware Lucy, hint ladder, behaviour tests, voice (added 2026-12-17).**
+  **On hold (owner, 2026-12-18): polish the existing product first; do not start these yet.**
+  Ideas adopted from an external reference project (a LiveKit voice coding mentor); ideas only,
+  no copied prompts or content. Design note: [`plans/coding-mentor-future-work.md`](plans/coding-mentor-future-work.md);
+  backlog row: [`backlog.md` §13](backlog.md). Order:
+  - [ ] **C3** Lucy behaviour suite (simulated learners, LLM judge, not a CI gate). Can start now.
+  - [ ] **C1 + C2** Lucy sees the learner's challenge code (per-turn, fenced, caller-scoped,
+    one LLM call) **with** a no-spoiler hint ladder. Highest value; one OpenSpec change.
+  - [ ] **C6** per-challenge private mentor notes (server-side only; needs a schema change).
+  - [ ] **C4** Lucy highlights a line or suggests one line in the editor.
+  - [ ] **C5** voice mode for Mock Interview. **Blocked on an owner decision + ADR** (stack, cost, privacy).
+  - Explicitly **not** adopted: a client-side test runner, and a proactive idle nudge (conflicts with the Lucy laws).
 
 - **Phase 2:** `framework_review_runs`, `learning_objectives`, `lesson_versions` (editorial history/rollback), prompt registry, `notification_preferences`, better search ranking.
 - **Phase 3 (SaaS):** `organizations`/`memberships`/`roles` (multi-tenancy), `plans`/`subscriptions`/`invoices` (billing), cohorts/assignments, recommendation + experimentation events, analytics warehouse export.

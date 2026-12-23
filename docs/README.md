@@ -89,7 +89,7 @@ ADRs [0010](decisions/0010-exercise-identity-slot-key-vs-uuid.md)–[0015](decis
 [plans/learner-intelligence-mentor-engine-design.md](plans/learner-intelligence-mentor-engine-design.md) 🧊 ·
 [plans/knowledge-system.md](plans/knowledge-system.md) 🧊 ·
 [plans/aws-scaling-and-cost-model.md](plans/aws-scaling-and-cost-model.md) ·
-[plans/aws-scaling-and-cost-model.md](plans/aws-scaling-and-cost-model.md) · [backlog.md](backlog.md)
+[plans/coding-mentor-future-work.md](plans/coding-mentor-future-work.md) · [backlog.md](backlog.md)
 
 > 🧊 = **design frozen**: the blueprint is complete, implementation is deliberately deferred, and it
 > blocks nothing. All frozen designs are indexed in the
