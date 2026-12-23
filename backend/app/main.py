@@ -45,6 +45,10 @@ async def lifespan(app: FastAPI):
     # Load the tutoring engine now, so a wrong ENGINE_PROVIDER stops startup instead of
     # failing the first learner request. The bundled engine is used when it is empty.
     from app.engine import get_engine as _get_tutoring_engine
+    from app.core.startup_checks import check_smtp
+
+    # First, before any DB work: a production deploy without mail must not come up.
+    check_smtp(settings)
 
     logger.info("Tutoring engine: %s", _get_tutoring_engine().name)
     if settings.SEQ_URL:
@@ -90,6 +94,10 @@ async def lifespan(app: FastAPI):
         except Exception as exc:  # pragma: no cover
             db.rollback()
             logger.warning("Content-pool seeding skipped: %s", exc)
+    # fix-first-learner-onboarding 3.2: one line saying how much of the curriculum carries
+    # skills. An empty skill graph (audit F2) used to boot silently.
+    from app.domains.learning.services.skill_coverage import log_summary
+    log_summary(db)
     # Dataset indexing is NOT a DBOS workflow and its uploaded bytes aren't persisted,
     # so an interrupted index can't resume — mark any left "indexing" as failed with a
     # re-upload hint rather than leaving a stuck spinner. (Lesson generation no longer
@@ -154,6 +162,13 @@ async def lifespan(app: FastAPI):
     except Exception as exc:  # pragma: no cover
         logger.warning("Messaging WS subscriber not started: %s", exc)
 
+    # Warn when a Langfuse prompt differs from the code. In a thread: it fetches every
+    # prompt (3 s timeout each) and must never delay startup.
+    if settings.LANGFUSE_PROMPTS_ENABLED:
+        import threading
+        from app.core.prompt_registry import log_drift
+        threading.Thread(target=log_drift, name="prompt-drift-check", daemon=True).start()
+
     yield
 
     # Graceful shutdown: stop the WS subscriber, then DBOS.
@@ -166,6 +181,9 @@ async def lifespan(app: FastAPI):
         DBOS.destroy()
     except Exception as exc:  # pragma: no cover
         logger.warning("DBOS shutdown skipped: %s", exc)
+    # Flush buffered Langfuse spans (no-op when tracing is off).
+    from app.integrations.observability import tracing
+    tracing.shutdown()
     # Last: drain the Seq queue so a clean shutdown doesn't discard the final
     # events — which are exactly the ones explaining why we shut down.
     shutdown_logging()

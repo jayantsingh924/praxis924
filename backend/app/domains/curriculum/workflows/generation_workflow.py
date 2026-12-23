@@ -21,6 +21,7 @@ from sqlalchemy import func
 
 from app.domains.curriculum.models.content import ContentItem, LessonSection, Exercise, GenerationRun, LessonCitation, SectionType, ExerciseType, GenerationStatus, GenerationRunStatus, DataSource, DataSourceStatus
 from app.integrations.ai.llm_service import llm_service
+from app.integrations.observability import tracing
 from app.domains.curriculum.services.datasource_service import retrieve_chunks, framework_has_data
 from app.domains.curriculum.services.content_generation import SECTION_PLAN, SCORE_THRESHOLD, MAX_IMPROVE_ROUNDS, MAX_SOURCE_CHARS, LLMUnavailableError, ExerciseCardinalityError, _build_source, is_valid_exercise_item, _parse_exclusions
 from app.domains.curriculum.services.exercise_planner import exercise_planner, CODE_GROUNDED_ANGLES
@@ -1146,6 +1147,7 @@ def _review_lesson_step(content_id: str, run_id: str) -> None:
             "Lesson %s reviewed: overall=%s findings=%s",
             content_id, result["overall_score"], result["finding_count"],
         )
+        _send_review_scores(run_id, result)
     except Exception as exc:  # noqa: BLE001 - review must never fail generation
         logger.exception("Lesson review failed for %s (non-fatal): %s", content_id, exc)
         try:
@@ -1181,8 +1183,69 @@ def _notify_failure_step(content_id: str, error: str) -> None:
         db.close()
 
 
+def _run_seed(content_id: str, run_id: str, *_a, **_k) -> str:
+    """The trace id seed for a run's workflow: its run id, so the admin dashboard can
+    link a GenerationRun row straight to its Langfuse trace."""
+    return str(run_id)
+
+
+# The automatic review's scores (0-10), sent to the run's Langfuse trace so quality sits
+# next to cost and can be filtered and charted there.
+REVIEW_SCORE_FIELDS = {
+    "lesson_review_overall": "overall_score",
+    "lesson_review_accuracy": "accuracy_score",
+    "lesson_review_pedagogy": "pedagogy_score",
+    "lesson_review_completeness": "completeness_score",
+    "lesson_review_beginner": "beginner_score",
+}
+
+
+def _send_review_scores(run_id: str, result: dict) -> None:
+    comment = f"{result.get('finding_count', 0)} finding(s), {result.get('error_count', 0)} error(s)"
+    for name, field in REVIEW_SCORE_FIELDS.items():
+        if result.get(field) is not None:
+            tracing.score_trace(run_id, name, result[field],
+                                comment=comment if name == "lesson_review_overall" else None)
+
+
+def _trace_outcome(_result, content_id: str, run_id: str, *_a, **_k) -> dict:
+    """What a generate, fill-gaps or revise run produced, as the Langfuse trace output: a few counts
+    and scores read back from the database, never lesson text. Only called while
+    tracing is on (see tracing.traced)."""
+    from app.domains.curriculum.models.content import LessonReviewRun
+
+    db = SessionLocal()
+    try:
+        lesson = db.query(ContentItem).filter(ContentItem.id == UUID(content_id)).first()
+        if not lesson:
+            return {"status": "lesson deleted"}
+        run = db.query(GenerationRun).filter(GenerationRun.id == UUID(run_id)).first()
+        scores = [s for (s,) in db.query(LessonSection.score)
+                  .filter(LessonSection.lesson_id == lesson.id)
+                  .order_by(LessonSection.order_index)]
+        review = (db.query(LessonReviewRun)
+                  .filter(LessonReviewRun.generation_run_id == UUID(run_id)).first())
+        status = lesson.generation_status
+        return {
+            "status": getattr(status, "value", status),
+            "error": lesson.generation_error,
+            "run_status": getattr(run.status, "value", run.status) if run else None,
+            "sections": len(scores),
+            "section_scores": scores,
+            "exercises": db.query(Exercise).filter(Exercise.lesson_id == lesson.id).count(),
+            "citations": db.query(LessonCitation).filter(LessonCitation.lesson_id == lesson.id).count(),
+            "review_score": review.overall_score if review else None,
+            "review_findings": review.finding_count if review else None,
+        }
+    finally:
+        db.close()
+
+
 # ============================== Workflow ==============================
 @DBOS.workflow()
+@tracing.traced("generate-lesson", content=tracing.AUTHORING,
+                input=lambda content_id, run_id, *a, **k: {"content_id": content_id, "run_id": run_id},
+                output=_trace_outcome, trace_seed=_run_seed)
 def generate_lesson_workflow(content_id: str, run_id: str, run_review: bool = True,
                              sections_only: bool = False) -> None:
     """Durable end-to-end generation. Each step is checkpointed; on restart the
@@ -1530,6 +1593,9 @@ def _finish_fill_gaps_step(content_id: str, run_id: str, sections_added: list, e
 
 
 @DBOS.workflow()
+@tracing.traced("fill-lesson-gaps", content=tracing.AUTHORING,
+                input=lambda content_id, run_id, *a, **k: {"content_id": content_id, "run_id": run_id},
+                output=_trace_outcome, trace_seed=_run_seed)
 def fill_gaps_workflow(content_id: str, run_id: str, run_review: bool = True) -> None:
     """Durable, token-frugal regenerate: only the missing/empty sections and
     exercise kinds. Existing content is never touched. `run_review=True`
@@ -1687,6 +1753,10 @@ def _finish_revise_step(content_id: str, run_id: str, revised: list, failed: lis
 
 
 @DBOS.workflow()
+@tracing.traced("revise-lesson", content=tracing.AUTHORING,
+                input=lambda content_id, run_id, instruction, *a, **k: {
+                    "content_id": content_id, "run_id": run_id, "instruction": instruction},
+                output=_trace_outcome, trace_seed=_run_seed)
 def revise_lesson_workflow(content_id: str, run_id: str, instruction: str) -> None:
     """AI-revise every non-empty section with one instruction. Partial-failure
     friendly: sections revised before a provider outage are kept."""

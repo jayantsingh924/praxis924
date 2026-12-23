@@ -22,9 +22,14 @@ from app.domains.mentor.schemas.chat import ChatSessionCreate, ChatSessionOut, C
 from app.domains.mentor.repositories.chat_repository import chat_repository
 from app.domains.mentor.services import lucy_usage
 from app.engine import get_engine
+from app.integrations.observability import tracing
 
 router = APIRouter()
 logger = logging.getLogger("Praxis924.Chat")
+
+# Langfuse root name for one Lucy turn (stable: dashboards and evaluators target it).
+# One trace per turn, grouped into a Langfuse session per chat session.
+TURN_TRACE = "lucy-chat-turn"
 
 # Machine-readable codes on RunErrorEvent. The client MUST be able to tell these
 # apart: before AG-UI, stream.ts discarded the HTTP status and rendered quota
@@ -138,11 +143,16 @@ def send_chat_message(
     session = _get_owned_session_or_404(db, session_id, current_user)
     _enforce_daily_limit(current_user)
     try:
-        reply = get_engine().mentor.send_message(
-            db, session=session, user=current_user, content=message_in.content,
-            grounding_override=_grounding_override(message_in),
-            exercise_attempt_id=message_in.exercise_attempt_id,
-        )
+        with tracing.trace(
+            TURN_TRACE, content=tracing.LEARNER, input=message_in.content,
+            user_id=current_user.id, session_id=session_id, metadata={"mode": "blocking"},
+        ) as turn:
+            reply = get_engine().mentor.send_message(
+                db, session=session, user=current_user, content=message_in.content,
+                grounding_override=_grounding_override(message_in),
+                exercise_attempt_id=message_in.exercise_attempt_id,
+            )
+            turn.update(output=getattr(reply, "content", None))
     except Exception:
         # A failed turn must not burn quota — count only a turn that produced a reply.
         raise HTTPException(status_code=503, detail="The AI service is unavailable right now. Please try again.")
@@ -170,13 +180,25 @@ def stream_chat_message(
     # Enforced BEFORE build_stream_messages, which commits the user turn — a
     # refused turn must leave no trace in the transcript.
     _enforce_daily_limit(current_user)
-    (
-        _, messages, style, grounding_label, resolved_attempt_id, references, tools,
-    ) = get_engine().mentor.build_stream_messages(
-        db, session=session, user=current_user, content=message_in.content,
-        grounding_override=_grounding_override(message_in),
-        exercise_attempt_id=message_in.exercise_attempt_id,
+    # Started here, not inside gen(): history summarisation and style choice can
+    # call the LLM while the prompt is built, and they belong to this turn. The
+    # handle is re-activated around each streamed step (see tracing.py header).
+    turn = tracing.start_trace(
+        TURN_TRACE, content=tracing.LEARNER, input=message_in.content,
+        user_id=current_user.id, session_id=session_id, metadata={"mode": "stream"},
     )
+    try:
+        with turn.activate():
+            (
+                _, messages, style, grounding_label, resolved_attempt_id, references, tools,
+            ) = get_engine().mentor.build_stream_messages(
+                db, session=session, user=current_user, content=message_in.content,
+                grounding_override=_grounding_override(message_in),
+                exercise_attempt_id=message_in.exercise_attempt_id,
+            )
+    except BaseException as exc:
+        turn.end(level="ERROR", status_message=f"{type(exc).__name__}: {exc}")
+        raise
 
     run_id, message_id = str(uuid4()), str(uuid4())
     # Read the id BEFORE streaming: persist_stream_reply calls db.rollback(),
@@ -191,10 +213,11 @@ def stream_chat_message(
         # mid-stream must not lose the partial AI turn — the user message is
         # already committed, and a missing AI turn corrupts the transcript.
         acc = []
+        failure = None
         try:
             yield _encode(RunStartedEvent(thread_id=str(session_id), run_id=run_id))
             yield _encode(TextMessageStartEvent(message_id=message_id, role="assistant"))
-            for tok in get_engine().mentor.stream_reply_tokens(messages, tools):
+            for tok in tracing.iterate_within(turn, get_engine().mentor.stream_reply_tokens(messages, tools)):
                 acc.append(tok)
                 yield _encode(TextMessageContentEvent(message_id=message_id, delta=tok))
             yield _encode(TextMessageEndEvent(message_id=message_id))
@@ -211,10 +234,17 @@ def stream_chat_message(
             yield _encode(RunFinishedEvent(thread_id=str(session_id), run_id=run_id))
         except Exception as exc:  # provider died mid-stream
             logger.warning("Lucy stream failed mid-run: %s", exc)
+            failure = f"{type(exc).__name__}: {exc}"
             yield _encode(RunErrorEvent(
                 message="Lucy could not finish this reply.", code=PROVIDER_ERROR_CODE,
             ))
         finally:
+            # First, so a failing persist cannot leave the trace open.
+            turn.end(
+                output="".join(acc),
+                metadata={"style": style, "grounding_source": grounding_label},
+                **({"level": "ERROR", "status_message": failure} if failure else {}),
+            )
             get_engine().mentor.persist_stream_reply(
                 db, session=session, user_message=message_in.content, accumulated="".join(acc),
                 style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
@@ -238,6 +268,8 @@ def export_my_lucy_data(
     row owned by the caller, as a downloadable JSON document. Scoped strictly to the
     authenticated caller — independent of full account export/deletion."""
     data = get_engine().mentor.export_lucy_data(db, user_id=current_user.id)
+    # D9: the onboarding draft (a pasted JD) is learner content too.
+    data = {**data, "onboarding_progress": current_user.onboarding_progress or {}}
     return JSONResponse(
         content=data,
         headers={"Content-Disposition": "attachment; filename=lucy_data_export.json"},
@@ -251,6 +283,13 @@ def delete_my_lucy_data(
 ):
     """GDPR self-service delete: permanently removes all of the caller's own Lucy
     chat_sessions (+ cascading chat_messages) and chat_audit_log rows. Does not
-    touch the caller's account or any non-Lucy data."""
+    touch the caller's account or any non-Lucy data. Also deletes the caller's
+    Langfuse traces (chat turns and code explanations, the only traces tagged with a
+    learner), in the background."""
     get_engine().mentor.delete_lucy_data(db, user_id=current_user.id)
+    tracing.delete_user_traces(current_user.id)
+    # D9: the onboarding draft is learner-written text; delete it with the rest.
+    if current_user.onboarding_progress and current_user.onboarding_progress.get("target_text_draft"):
+        current_user.onboarding_progress = {**current_user.onboarding_progress, "target_text_draft": ""}
+        db.commit()
     return None

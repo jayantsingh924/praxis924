@@ -102,3 +102,16 @@ def test_admin_user_stats_reports_online_now(client, db_session):
     # active (account-enabled) is unrelated to presence — all three are enabled.
     assert body["active"] == 3
     assert body["online_now"] != body["active"]
+
+
+def test_admin_delete_user_also_deletes_their_langfuse_traces(client, db_session, monkeypatch):
+    from app.integrations.observability import tracing
+
+    deleted = []
+    monkeypatch.setattr(tracing, "delete_user_traces", deleted.append)
+    _make_user(db_session, email="admin-del@domain.com", role=UserRole.admin, full_name="Admin Del")
+    learner = _make_user(db_session, email="gone@domain.com")
+    learner_id = learner.id
+    resp = client.delete(f"/api/v1/admin/users/{learner_id}", headers=_login_headers(client, "admin-del@domain.com"))
+    assert resp.status_code == 204
+    assert deleted == [learner_id]

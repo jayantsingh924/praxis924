@@ -23,6 +23,7 @@ from app.domains.administration.services.analytics_metrics_service import curren
 from app.domains.identity.schemas.user import AdminUserCreate, AdminUserUpdate, AdminUserOut, UserListResponse, UserStats
 from app.domains.learning.schemas.learner_report import LearnerReport
 from app.integrations.email.email_service import send_reengagement_email
+from app.integrations.observability import tracing
 
 router = APIRouter()
 
@@ -444,7 +445,7 @@ def delete_user(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin),
 ):
-    """Permanently delete an account."""
+    """Permanently delete an account, and (in the background) its Langfuse traces."""
     user = user_repository.get(db, user_id)
     if not user:
         raise ResourceNotFoundError("User not found")
@@ -455,3 +456,4 @@ def delete_user(
         if remaining <= 1:
             raise ValidationError("Cannot delete the last active admin")
     user_repository.delete_user(db, user)
+    tracing.delete_user_traces(user_id)

@@ -79,15 +79,18 @@ class LLMServiceRunnable(Runnable[Any, BaseMessage]):
     LangChain/LangGraph wherever a chat model would go.
     """
 
-    def __init__(self, *, temperature: float = 0.7, max_tokens: int = 2048):
+    def __init__(self, *, temperature: float = 0.7, max_tokens: int = 2048, feature: str = "chat"):
         self.temperature = temperature
         self.max_tokens = max_tokens
+        # The Langfuse generation name for calls made through this runnable.
+        self.feature = feature
 
     def bind(self, **kwargs: Any) -> "LLMServiceRunnable":
         """Return a copy with overridden call settings (LangChain's convention)."""
         return LLMServiceRunnable(
             temperature=kwargs.get("temperature", self.temperature),
             max_tokens=kwargs.get("max_tokens", self.max_tokens),
+            feature=kwargs.get("feature", self.feature),
         )
 
     def invoke(
@@ -106,6 +109,7 @@ class LLMServiceRunnable(Runnable[Any, BaseMessage]):
             messages,
             temperature=kwargs.get("temperature", self.temperature),
             max_tokens=kwargs.get("max_tokens", self.max_tokens),
+            feature=kwargs.get("feature", self.feature),
         )
         if not out:
             # Providers ARE configured but the whole chain produced nothing —
@@ -121,6 +125,7 @@ class LLMServiceRunnable(Runnable[Any, BaseMessage]):
             messages,
             temperature=kwargs.get("temperature", self.temperature),
             max_tokens=kwargs.get("max_tokens", self.max_tokens),
+            feature=kwargs.get("feature", self.feature),
         ):
             if chunk:
                 yield AIMessageChunk(content=chunk)

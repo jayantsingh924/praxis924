@@ -82,3 +82,14 @@ def test_unauthenticated_requests_are_rejected(client):
 
     delete_resp = client.delete("/api/v1/chat/me/data")
     assert delete_resp.status_code in (401, 403)
+
+
+def test_delete_also_deletes_the_learners_langfuse_traces(client, monkeypatch):
+    from app.integrations.observability import tracing
+
+    deleted = []
+    monkeypatch.setattr(tracing, "delete_user_traces", deleted.append)
+    headers = _register_and_login(client, "drtraces@domain.com")
+    me = client.get("/api/v1/users/me", headers=headers).json()
+    assert client.delete("/api/v1/chat/me/data", headers=headers).status_code == 204
+    assert [str(u) for u in deleted] == [me["id"]]
