@@ -10,7 +10,7 @@ Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. All Rights Reserved.
 |------|-------------------------|-------------------------------|
 | Users, technologies, frameworks, **all lessons (incl. drafts)**, sections, exercises, progress, contributions, **pgvector embeddings** | **Postgres** — in Docker volume `pgdata` | ❌ **NO** (volume is outside the folder) |
 | `.env` (secrets, API keys, admin creds) | project folder | ✅ yes |
-| `content_pool/` (published lessons as Markdown + quiz YAML) | project folder | ✅ yes — but **published only**, partial |
+| Content pool (canonical curriculum JSON) | private `praxis924-core/content` checkout inside the project folder (gitignored; mounted via `CONTENT_POOL_DIR`) | ✅ yes if you copy the folder (or re-clone `praxis924-core`) — but it is curriculum only, not learner data |
 | Redis cache, DBOS workflow state | Docker volumes | ❌ no — and **not needed** (rebuilt automatically) |
 
 **Key point:** copying only the project folder loses the entire database. You must migrate the DB with a dump.
@@ -29,7 +29,8 @@ These are all regenerated automatically (by `docker compose up -d --build`, `npm
 | `.git/` | Only skip if you don't need commit history on the new machine — otherwise keep it. |
 
 **Do NOT skip:** `.env` (secrets — git-ignored, so a plain `git clone` won't bring it either),
-`content_pool/`, and everything under `backend/app/` and `frontend/src/` (actual source).
+`praxis924-core/` (private engine + curriculum checkout, also git-ignored — or re-clone it on the new
+machine), and everything under `backend/app/` and `frontend/src/` (actual source).
 
 Quick copy that excludes all of the above (rsync, run from the project root):
 ```bash
@@ -46,7 +47,7 @@ rsync -av --progress \
 docker compose up -d            # stack must be running
 bash scripts/db-backup.sh       # writes backups/praxis924_<timestamp>.sql.gz  (+ backups/latest.sql.gz)
 ```
-Then copy the **whole project folder** (it now includes `.env`, `content_pool/`, and `backups/`) to the new machine.
+Then copy the **whole project folder** (it now includes `.env`, `praxis924-core/`, and `backups/`) to the new machine.
 
 **On the NEW machine**
 ```bash
@@ -61,5 +62,5 @@ Open http://localhost:3000 — everything (courses, all lessons incl. drafts, us
 - The dump captures the `vector` (pgvector) extension and embedding columns, so RAG/embeddings restore intact.
 - The **DBOS system DB** (`praxis924_dbos_sys`) is workflow bookkeeping and is recreated automatically — no need to migrate it.
 - `.env` carries secrets — move it securely (or re-enter keys on the new machine). If `ADMIN_EMAIL`/`ADMIN_PASSWORD` differ on the new machine, the restored admin user (from the dump) still works with its original password.
-- **Alternative (portable content only):** `content_pool/` can be re-imported on any instance via the admin **Import pool** button, `SEED_POOL_DIR=/app/content_pool`, or `app.scripts.import_pool`. This moves *published* lessons only — use it for sharing content, not as a full backup.
+- **Alternative (portable content only):** the canonical JSON pool (`praxis924-core/content`, mounted at `/app/content_pool`) can be loaded into any instance via admin content sync (`POST /api/v1/admin/sync/pull`) or `app.scripts.import_content_pool` — see [content-pool.md](../features/content-pool.md). This moves curriculum only — use it for sharing content, not as a full backup.
 - Run `scripts/db-backup.sh` periodically; keep `backups/` with the project.

@@ -80,7 +80,7 @@ Response `200`:
 }
 ```
 
-Note: Refresh tokens are generated, but `/auth/refresh` is not implemented yet.
+Refresh: `POST /auth/refresh` with `{ "refresh_token": "..." }` exchanges a valid refresh token for a fresh access/refresh pair (same response shape as login).
 
 ## Users
 
@@ -127,7 +127,7 @@ Response `200`: updated user profile.
 
 ## Chat
 
-Chat endpoints create persistent user-owned sessions and store both user and AI messages. AI responses are generated through the provider-priority `llm_service` (Groq → NVIDIA → Gemini → Hugging Face) using role-specific system prompts.
+Chat endpoints create persistent user-owned sessions and store both user and AI messages. AI responses are generated through the provider-priority `llm_service` (OpenAI → OpenRouter → Groq → NVIDIA → Gemini → Hugging Face; the paid OpenAI/OpenRouter tiers are skipped in production unless `ALLOW_PAID_PROVIDERS=true`) using role-specific system prompts.
 
 ### Create Chat Session
 
@@ -216,7 +216,7 @@ Response `200`:
 
 ## Roadmap
 
-Roadmaps are stored as JSON text in the current user record. The backend generates them through the provider-priority `llm_service` (Groq → NVIDIA → Gemini → Hugging Face) and falls back to built-in templates if generation or parsing fails.
+Roadmaps are stored as JSON text in the current user record. The backend generates them through the provider-priority `llm_service` (OpenAI → OpenRouter → Groq → NVIDIA → Gemini → Hugging Face) and falls back to built-in templates if generation or parsing fails.
 
 ### Get Current Roadmap
 
@@ -273,8 +273,8 @@ Response `200`: full updated roadmap array.
 ## Learner Content (`/content`)
 
 The browse endpoints use **optional auth** — guests can read the full published curriculum
-without logging in (a token, if present, is accepted but not required). Only the AI tutor,
-coding challenge/grade, and code-explanation endpoints **require login**.
+without logging in (a token, if present, is accepted but not required). Only the coding
+challenge, code-run, and code-explanation endpoints **require login**.
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
@@ -283,14 +283,16 @@ coding challenge/grade, and code-explanation endpoints **require login**.
 | GET | `/content/technologies/{tech_slug}/frameworks` | Optional | Frameworks under a technology |
 | GET | `/content/frameworks/{fw_id}/items` | Optional | Published lessons in a framework |
 | GET | `/content/items/{content_id}` | Optional | Full lesson (sections + exercises + citations) |
-| POST | `/content/items/{content_id}/tutor` | Required | Ask the lesson-anchored, RAG-grounded tutor → `{ answer }` |
-| POST | `/content/items/{content_id}/tutor/stream` | Required | Same, streamed as Server-Sent Events (`data: {"t": "<token>"}` … `data: [DONE]`) |
-| GET | `/content/items/{content_id}/challenge` | Required | Generate a coding challenge `{ title, description, starting_code }` |
-| POST | `/content/items/{content_id}/grade` | Required | AI-grade a submission `{ challenge, code }` → `{ passed, feedback }` |
+| GET | `/content/items/{content_id}/challenges` | Required | List the lesson's coding challenges |
+| GET | `/content/items/{content_id}/challenges/{challenge_id}` | Required | One coding challenge |
+| POST | `/content/items/{content_id}/challenges/{challenge_id}/grade` | Required | Grade a submission for that challenge |
+| GET | `/content/items/{content_id}/challenges/{challenge_id}/attempts` | Required | The learner's past attempts |
+| POST | `/content/run-code` | Required (entitled) | Run Python in the isolated Piston sandbox → stdout/stderr/exit code |
 | POST | `/content/explain-code` | Required | Stream an AI explanation of a code snippet `{ code, language? }` as SSE |
 
-Tutor request: `{ "query": "...", "history": [{ "role": "user"|"assistant", "content": "..." }] }`.
-The tutor runs through a LangChain LCEL chain grounded in the lesson's own sections.
+There is no separate lesson-tutor endpoint: lesson Q&A goes through Lucy, the AI mentor
+(`/chat/sessions/{id}/message[/stream]` with a `lesson_id` context, plus `/mentor/*`;
+code in `backend/app/domains/mentor/`).
 
 ## Interview (`/interview`, auth required)
 
@@ -333,7 +335,7 @@ Thin CRUD + generation surface. Full schemas in `/docs`.
 | Ordering | `PATCH /admin/frameworks/{id}/content/reorder`, `POST /admin/frameworks/{id}/content/arrange` (AI) |
 | Generation | `POST /admin/frameworks/{id}/syllabus`, **`POST /admin/frameworks/{id}/generate-all`** (`202 Accepted`, durably enqueues a workflow per lesson), **`POST /admin/content/{id}/generate`** (`202 Accepted`, durable DBOS workflow; poll `GET /admin/content/{id}`), `POST /admin/content/{id}/optimize`, **`POST /admin/content/{id}/fill-gaps`** (token-frugal: only missing parts), `POST /admin/content/{id}/publish` |
 | Sections/Exercises | `PATCH /admin/content/sections/{id}`, `POST /admin/content/{id}/exercises`, `PATCH/DELETE /admin/content/exercises/{id}`, `PATCH /admin/content/{id}/exercises/reorder` |
-| Content pool | **`GET /admin/pool/export`** (zip), **`POST /admin/pool/import`** (upload zip), **`GET /admin/pool/scan`** (inspect on-disk `content_pool/`: new vs already-imported), **`POST /admin/pool/import-dir`** (import the on-disk folder), **`POST /admin/pool/optimize-all`** (background batch-optimize draft lessons) — see `docs/features/content-pool.md` |
+| Content pool | Sync with the canonical JSON pool: **`GET /admin/sync/status`**, **`GET /admin/sync/diff`**, **`GET /admin/sync/capabilities`**, **`GET /admin/sync/history`**, **`POST /admin/sync/pull`** (pool → DB), **`POST /admin/sync/push`** (DB → pool; authoring environments only). **`POST /admin/pool/optimize-all`** (background batch-optimize draft lessons). The legacy `GET /admin/pool/export`, `POST /admin/pool/import`, `GET /admin/pool/scan` and `POST /admin/pool/import-dir` routes are deprecated and always refuse — see `docs/features/content-pool.md` |
 
 Note: `generate-all` and `content/{id}/generate` return **`202 Accepted`** because generation runs
 asynchronously as durable DBOS workflows; clients poll the lesson's `generation_status` for progress.
@@ -414,10 +416,8 @@ Common statuses:
 
 ## Planned But Not Implemented
 
-- `POST /auth/refresh` (the frontend `apiClient` calls it on 401, but the backend route
-  does not exist yet — refresh tokens are issued at login but cannot be exchanged).
 - Normalized roadmap/task tables (roadmaps are still JSON in `users.roadmap_data`).
 
 > Note: previously-planned **practice session**, **resume analysis**, and standalone
 > **coding-submission** APIs were superseded — interview practice is `/interview/turn`,
-> coding practice is the per-lesson `challenge`/`grade` endpoints, and analytics is `/progress/*`.
+> coding practice is the per-lesson `challenges` endpoints, and analytics is `/progress/*`.

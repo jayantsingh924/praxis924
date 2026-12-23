@@ -18,10 +18,10 @@ blindly.
 | System | What it stores | Where |
 | --- | --- | --- |
 | **PostgreSQL 16 + pgvector** | All relational app data — users, curriculum, RAG chunks/embeddings, chat, progress, engagement, social/gamification, challenges. The one system of record. | Docker Compose service `db`, image `pgvector/pgvector:pg16` |
-| **Redis** | LLM response cache only (`backend/app/integrations/ai/llm_service.py`, keyed on a hash of messages/temperature/max_tokens, 1h TTL) — a pure optimization that degrades to "always call the provider" if Redis is unreachable. **Not** used by DBOS: durable-workflow state lives entirely in Postgres (see `docs/decisions/0007-redis-llm-response-cache.md`, which corrects an earlier wrong assumption in ADR 0004). | Docker Compose service `redis` |
+| **Redis** | Short-lived, rebuildable state only — **never a system of record**. Five uses: **LLM response cache** (`integrations/ai/llm_service.py`, key = hash of messages/temperature/max_tokens, 1h TTL); **messaging pub/sub + room presence** (`community/services/messaging_events.py` publishes, `ws_manager.py` subscribes and fans events out to every backend worker's WebSockets); **login and sign-up throttling** (`identity/services/login_guard.py`, `auth:fail:*` / `auth:register:*` counters over a rolling window); **Lucy daily usage limits** (`mentor/services/lucy_usage.py`, `lucy:usage:<user>:<day>`). Every use **fails open**: if Redis is down, LLM calls skip the cache, throttles and limits switch off, and real-time messaging stops pushing (messages are still stored in Postgres). **Not** used by DBOS: durable-workflow state lives entirely in Postgres (see `docs/decisions/0007-redis-llm-response-cache.md`, which corrects an earlier wrong assumption in ADR 0004). | Docker Compose service `redis` |
 | **pgvector extension (inside Postgres)** | Embedding vectors for RAG retrieval — `content_chunks.embedding`, a `Vector(EMBED_DIM)` column, `EMBED_DIM=384`. Not a separate vector DB service. | `content_chunks` table, extension created in `main.py` lifespan before `create_all` |
-| **`content_pool/` folder** | Git-friendly **export** of published lessons (Markdown + quiz YAML) for sharing/versioning curriculum outside the DB. Round-trips via `backend/app/domains/curriculum/services/pool_service.py` / `app.scripts.{export,import,validate}_pool`. Not a live datastore the app reads from at request time. | Repo folder `content_pool/`, see `docs/features/content-pool.md` |
-| SQLite (tests only) | In-memory fixture DB for pytest unit tests. Never used outside `backend/app/tests/`. | pytest fixtures |
+| **Content pool (JSON folder)** | Canonical, git-friendly curriculum store (`<tech>/<domain>/{manifest,learning-paths,lessons,sections,exercises}.json`) that round-trips with the DB via `app.scripts.export_content_pool` / `app.scripts.import_content_pool` ([ADR 0015](../decisions/0015-content-pool-is-the-canonical-faithful-curriculum-store.md)). Not a live datastore the app reads from at request time. | `${CONTENT_POOL_DIR}` mounted at `/app/content_pool` — the private `praxis924-core/content` checkout, or the public `content_pool_sample/`; see `docs/features/content-pool.md` |
+| SQLite (tests only) | File-based fixture DB for pytest unit tests (`test.db`, or one `test-gwN.db` per worker under pytest-xdist). Never used outside `backend/app/tests/`. | `backend/app/tests/conftest.py` |
 
 Everything below this line is **PostgreSQL**.
 
@@ -51,7 +51,7 @@ models must follow these so the schema stays consistent and this doc stays match
 
 ## How schema changes ship (read this before adding/altering a column)
 
-Hybrid model — see `CLAUDE.md` for the authoritative rule:
+Hybrid model — see [ADR 0002](../decisions/0002-hybrid-schema-migrations.md) for the authoritative rule:
 
 - **New tables**: just define the SQLAlchemy model and import it in `backend/app/models/__init__.py`
   (which `main.py` imports) — `Base.metadata.create_all` creates it on startup. No migration needed.
@@ -65,25 +65,14 @@ Hybrid model — see `CLAUDE.md` for the authoritative rule:
   imported there is invisible to both `create_all` and Alembic autogenerate — this has bitten this
   repo before, hence the docstring warning left in that file.
 
-### Current migration chain (linear, oldest → newest, no branches)
+### Migration chain
 
-| Revision | Change |
-| --- | --- |
-| `0001_baseline` | Anchors Alembic version for the pre-existing DB (built by `create_all` historically); no schema ops. |
-| `0002_onboarding_fields` | `users`: add `goal`, `learning_track`, `focus_areas`, `target_timeline_weeks`, `onboarding_completed`. |
-| `0003_profile_fields` | `users`: add `phone`, `avatar_url`, `email_verified`. |
-| `0004_session_active_seconds` | `user_sessions`: add `active_seconds` (fixes idle-time-inflated session duration). |
-| `21f22c449dde_add_framework_learning_outcome` | `frameworks`: add `learning_outcome`. |
-| `4a889f7db305_add_kind_and_result_summary_to_` | `generation_runs`: add `kind` (backfilled `"generate"`), `result_summary`. |
-| `f15f408f53b3_add_learning_level_and_display_order_to_` | `frameworks`: add enum `learninglevel`, columns `learning_level`, `display_order` (backfilled from `order_index`). |
-| `d37023784f11_add_difficulty_path_type_duration_icon_` | `frameworks`: add enums `difficultylevel`/`learningpathtype`, columns `difficulty`, `path_type`, `estimated_duration`, `icon`. |
-| `8d8600dd087f_add_index_on_chat_messages_session_id_` | `chat_messages`: composite index `ix_chat_messages_session_id_created_at` on `(session_id, created_at)`. |
-| `512ce3417249_add_deleted_at_to_technologies_` | `technologies`, `frameworks`, `content_items`: add soft-delete `deleted_at` (nullable, indexed; NULL = live). |
-| `03b87f6437fd_add_lucy_style_hint_columns_and_` | `users`: add `topper_socratic_opt_in`. `chat_sessions`: add `style_hint`, `technology_id`, `framework_id`, `lesson_id` (Lucy curriculum grounding). `chat_messages`: add `style_used`, `grounding_source`. |
-| `7ab87f45753a_add_exercise_attempt_id_to_chat_messages` | `chat_messages`: add `exercise_attempt_id` (FK→`exercise_attempts`, SET NULL) for Lucy error-correction grounding. |
-| `545db093ed12_add_content_items_glossary_column` | `content_items`: add `glossary`. |
-| `b1c2d3e4f5a6_add_missing_fk_indexes` | Add B-tree indexes on `chat_sessions.user_id`, `notifications.actor_id`, `lesson_contributions.reviewer_id`, `content_items.created_by`, `lesson_citations.chunk_id`, `lesson_citations.data_source_id`. |
-| `c2d3e4f5a6b7_timezone_aware_timestamps` **(head)** | All timestamp columns → `timestamptz` (existing naive values read as UTC); `created_at`/`updated_at` and other defaulted timestamps get a DB-side `server_default now()`. Replaces the deprecated Python-side `datetime.utcnow` default. |
+The revisions live in [`backend/migrations/versions/`](../../backend/migrations/versions/) —
+about 50 of them, starting at `0001_baseline` (anchors the pre-existing `create_all` schema; no
+schema ops). They are not listed here because a hand-kept table drifts on every merge: read the
+files, or run `docker compose exec backend alembic history` / `alembic heads`. The rule for when a
+migration is needed is above; recovering an unstamped or drifted DB is
+[SRE playbook Play 5](../ops/sre-troubleshooting-playbook.md).
 
 ## Full ERD
 

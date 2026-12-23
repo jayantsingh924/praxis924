@@ -6,13 +6,13 @@ default error when there's no connectivity, queues exercise answers submitted wh
 prompts before silently updating an open tab, and can send Web Push notifications (new
 follower, achievement unlocked, streak reminder). This document covers what shipped, how it's
 built, and why — for the full formal spec/decision record of each piece see the linked
-OpenSpec changes (archived under `openspec/changes/archive/` once verified).
+OpenSpec changes (all archived under `openspec/changes/archive/`).
 
 ---
 
 ## What's shipped
 
-### Core installability (`openspec/changes/add-pwa-support/`)
+### Core installability (`openspec/changes/archive/2026-07-17-add-pwa-support/`)
 - **Web app manifest** (`frontend/public/manifest.json`) — name, icons, `display: standalone`,
   `start_url: /dashboard`, theme colors, plus `shortcuts` (Roadmap/Ask Lucy/Mock Interview —
   see below).
@@ -29,21 +29,21 @@ OpenSpec changes (archived under `openspec/changes/archive/` once verified).
 - **Metadata wiring** (`app/layout.tsx`) — `manifest` link, `theme-color` viewport, and
   `appleWebApp`/apple-touch-icon via Next's `Metadata`/`Viewport` exports.
 
-### Install experience (`openspec/changes/improve-pwa-install-experience/`)
+### Install experience (`openspec/changes/archive/2026-07-17-improve-pwa-install-experience/`)
 - Manifest `shortcuts` for Roadmap, Ask Lucy, and Mock Interview (long-press/right-click the
   installed icon).
 - A custom "Install Praxis924" banner (`install-prompt-banner.tsx` + `use-install-prompt.ts`)
   that captures `beforeinstallprompt`, shown on the dashboard, with a 14-day dismiss cooldown
   stored in `localStorage`.
 
-### Update lifecycle (`openspec/changes/add-pwa-update-notification/`)
+### Update lifecycle (`openspec/changes/archive/2026-07-17-add-pwa-update-notification/`)
 - The service worker no longer calls `skipWaiting()` on install — a new version sits in the
   `waiting` state until the page tells it to take over.
 - `use-sw-update.ts` detects a waiting worker; `pwa-update-banner.tsx` (mounted in the root
   layout) shows "A new version of Praxis924 is available — Refresh", which posts
   `{ type: "SKIP_WAITING" }` and reloads once the new worker takes control.
 
-### Offline exercise-attempt queue (`openspec/changes/add-pwa-offline-write-queue/`)
+### Offline exercise-attempt queue (`openspec/changes/archive/2026-07-17-add-pwa-offline-write-queue/`)
 - `offline-queue.ts` — an IndexedDB-backed queue. When `POST /exercises/{id}/attempt` fails
   with no server `response` (a real network failure, not a 4xx/5xx), the attempt is queued
   instead of erroring out.
@@ -55,7 +55,7 @@ OpenSpec changes (archived under `openspec/changes/archive/` once verified).
 - Deliberately **out of scope**: the AI-graded coding challenge isn't queued — it needs a live
   LLM grading call and can't be meaningfully answered offline.
 
-### Web Push notifications (`openspec/changes/add-pwa-push-notifications/`)
+### Web Push notifications (`openspec/changes/archive/2026-07-17-add-pwa-push-notifications/`)
 - Backend: `push_subscriptions` table (one row per browser/device), `VAPID_*` settings,
   `push_service.send_to_user()` (via `pywebpush`) — silently logs instead of sending when
   `VAPID_PRIVATE_KEY` is unset, same dev-fallback pattern as SMTP/LLM providers. Deletes a

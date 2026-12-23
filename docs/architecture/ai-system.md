@@ -2,12 +2,14 @@
 
 Canonical reference for everything AI/LLM in this codebase: providers, prompt lifecycle,
 the generation/review pipeline, RAG, embeddings, cost, and what's planned but not yet built.
-Read this instead of hunting across CLAUDE.md / ADRs / status docs for AI-specific detail.
+Read this instead of hunting across ADRs / status docs for AI-specific detail.
 
-> The provider chain is **Groq → NVIDIA → Gemini → HF**
-> (`backend/app/integrations/ai/llm_service.py`).
-> CLAUDE.md and ADR-0003 used to omit NVIDIA; both were corrected on 2026-07-18, so all four
-> now agree with the code. If you find a doc still claiming a three-provider chain, the code wins.
+> **Last reviewed:** 2026-12-20
+>
+> The provider chain is **OpenAI → OpenRouter → Groq → NVIDIA → Gemini → HF**
+> (`backend/app/integrations/ai/llm_service.py`). OpenAI and OpenRouter cost money and are skipped
+> in production unless `ALLOW_PAID_PROVIDERS=true`, so production in practice runs
+> **Groq → NVIDIA → Gemini → HF**. If a doc disagrees, the code wins.
 
 ## 1. Providers & failover
 
@@ -17,13 +19,18 @@ rather than hard-depending on one provider.
 
 | Provider | Model (default, overridable via settings) | Cooldown on failure |
 |---|---|---|
-| Groq | `llama-3.3-70b-versatile` | 300s |
-| NVIDIA | `meta/llama-3.1-8b-instruct` | 120s |
+| OpenAI *(paid)* | `gpt-4o-mini` | 60s |
+| OpenRouter *(paid)* | `meta-llama/llama-3.3-70b-instruct` | 120s |
+| Groq | `meta-llama/llama-4-scout-17b-16e-instruct` | 300s |
+| NVIDIA | `meta/llama-3.3-70b-instruct` | 120s |
 | Gemini | `gemini-2.0-flash` | 60s |
-| Hugging Face | `Qwen/Qwen2.5-72B-Instruct` | none (last resort, no daily quota) |
+| Hugging Face | `Qwen/Qwen2.5-72B-Instruct` | 60s (last resort, no daily quota) |
 
-- `_chat()` builds `full_chain = [preferred_provider] + others`, skips any provider currently in
-  cooldown, tries each in order until one returns non-empty output (`llm_service.py:401-440`).
+Defaults are in `backend/app/core/config.py` (`*_MODEL`); cooldowns in `LLMService._DEFAULT_COOLDOWN`.
+
+- `_chat()` builds `full_chain = [preferred_provider] + others`, drops paid providers when they
+  aren't allowed, skips any provider currently in cooldown, and tries each in order until one
+  returns non-empty output (`LLMService._chat`).
   Cooldown backs off up to `_MAX_COOLDOWN = 900s` on repeated failure.
 - Startup picks the *preferred* provider by priority (first configured API key wins); failover
   still walks the rest of the chain per-call. No key configured anywhere → deterministic
@@ -31,22 +38,23 @@ rather than hard-depending on one provider.
 - **Embeddings always use Hugging Face**, independent of whichever provider is preferred for
   chat — see §4.
 - **Response cache:** Redis, key = SHA-256(`messages`, `temperature`, `max_tokens`), TTL 3600s
-  (`_CACHE_TTL_SECONDS`, `llm_service.py:72`). Pure optimization — fails open if Redis is down.
+  (`LLMService._CACHE_TTL_SECONDS`). Pure optimization — fails open if Redis is down.
   Rationale + rejected alternatives: ADR-0007.
 - Why this shape at all (vs. round-robin, vs. single-provider): ADR-0003.
 
 ## 2. Generation pipeline & review loop
 
 `backend/app/domains/curriculum/workflows/generation_workflow.py`, run as a **DBOS durable workflow** (survives
-crashes/restarts mid-pipeline without corrupting state — ADR-0004) — see CLAUDE.md's "Lesson
-generation" flow for the full step order (grounded source → 4 sections → exercises → persist).
+crashes/restarts mid-pipeline without corrupting state — ADR-0004). Step order: grounded source →
+4 sections → exercises → persist. Each run is a `generate-lesson` trace when Langfuse is on
+([langfuse.md](langfuse.md)).
 
-Review loop constants (`backend/app/domains/curriculum/services/content_generation.py:34-40`):
+Review loop constants (`backend/app/domains/curriculum/services/content_generation.py`):
 - `SCORE_THRESHOLD = 7`
 - `MAX_IMPROVE_ROUNDS = 2`
 - `MAX_SOURCE_CHARS = 3000` (grounded source cap — re-sent every prompt, controls TPM burn)
 
-Loop (`generation_workflow.py:296-299`, mirrored in `fill_gaps_workflow:523-526`): generate →
+Loop (`generation_workflow.py`, mirrored in the fill-gaps workflow): generate →
 score → while `score < SCORE_THRESHOLD and rounds < MAX_IMPROVE_ROUNDS`: improve, re-score.
 No dedicated `ReviewRun`/`LessonReviewRun` model exists yet — score + rounds live inline on
 `LessonSection`. A persisted per-attempt review-run table is **planned, not built** (tracked in
@@ -67,8 +75,8 @@ when). Two responsibilities:
   capability × learning objective so each generated exercise maps to a distinct objective
   instead of clustering on whichever objective the LLM favors.
 
-Wired into both the main generation workflow (`generation_workflow.py:316-338`: extract metadata
-→ validate → plan → generate per slot) and `fill_gaps` (`:377-399`).
+Wired into both the main generation workflow (`generation_workflow.py`: extract metadata
+→ validate → plan → generate per slot) and the fill-gaps workflow.
 
 ## 4. RAG & embeddings
 
@@ -87,17 +95,20 @@ Wired into both the main generation workflow (`generation_workflow.py:316-338`: 
 - `search_lessons()` layers the same idea for the learner-facing search bar: ILIKE text search +
   vector search over chunks, mapped back to parent lessons.
 
-## 5. Prompt inventory & cost
+## 5. Prompts, tracing & cost
 
-The full prompt-by-prompt table (function → file → used by → status) and the per-feature cost/
-call-shape table (providers used → calls per action → token shape → caching → cost risk) live in
-`../project-status.md` (§6 "AI Prompt Inventory", §7 "AI Cost / Call Shape Analysis") — they change
-often enough (new prompts, new features) that duplicating them here would just rot. Two standing
-gaps worth knowing about without opening that file:
-- **Prompt versions are not stored on generation runs** — if a prompt changes, there's no record
-  of which version produced a given lesson's content.
-- **No global AI cost accounting dashboard** exists; cost risk today is a qualitative table, not
-  metered spend.
+- **Prompts** — all prompt text lives in `prompts.py` files (plain data, enforced by tests) and is
+  used through `PromptSpec`s from the `prompts_langfuse.py` beside each one. Langfuse can serve a
+  newer labelled version without a deploy; the code text is always the fallback.
+  → **[prompts.md](prompts.md)**
+- **Tracing & cost** — with Langfuse keys set, every lesson generation, admin planning call, Lucy
+  turn and code explanation is a trace, and every LLM call a generation carrying model, tokens,
+  failover attempt and prompt name/version. Learner content is redacted. The admin dashboard's
+  **AI usage** panel shows metered cost per feature, per lesson and per prompt from Langfuse.
+  → **[langfuse.md](langfuse.md)**
+
+Both are off by default and the app runs the same without them. The older qualitative per-feature
+cost table is in `../project-status.md` §7.
 
 ## 6. Taxonomy
 
@@ -106,20 +117,25 @@ Taxonomy is curriculum-owned: the `TaxonomyEntry` model is in
 `backend/app/domains/curriculum/services/taxonomy_service.py`. The admin classifier route is in
 `backend/app/domains/curriculum/api/admin.py`; startup seeds the taxonomy idempotently.
 
-## 7. Future: LangGraph
+## 7. LangGraph & LangChain
 
-Not adopted. `ADR-0006` ("tutor bypasses LLMService") is the closest existing decision record
-touching multi-step/agentic LLM orchestration in this repo, though it's about the now-removed
-standalone tutor, not a LangGraph evaluation. If/when a genuinely multi-step *agentic* (not just
-review-loop) flow is proposed, write a new ADR rather than retrofitting one of the existing ones —
-don't treat this section as that ADR.
+Adopted under [ADR 0009](../decisions/0009-langgraph-over-a-runnable-never-native-providers.md):
+LangGraph/LangChain code talks to LLMs only through `LLMServiceRunnable`
+(`backend/app/integrations/ai/llm_runnable.py`), which wraps `llm_service` — so failover, caching
+and tracing still apply. Native LangChain provider classes are banned and a test enforces it.
+
+Lucy's tutor graph lives in the private engine (`praxis924-core`, `praxis924_engine/tutor/graph.py`);
+the open-source basic engine's tutor has no graph and calls `llm_service` directly.
 
 ## See also
 
 - `docs/decisions/0001-postgres-pgvector-for-rag.md`
-- `docs/decisions/0003-llm-provider-priority-and-failover.md` (chain is stale — see correction above)
+- `docs/decisions/0003-llm-provider-priority-and-failover.md` (the rationale; the current chain is in §1)
 - `docs/decisions/0004-dbos-durable-generation-workflow.md`
 - `docs/decisions/0006-tutor-bypasses-llmservice.md`
 - `docs/decisions/0007-redis-llm-response-cache.md`
-- [`../project-status.md`](../project-status.md) — prompt inventory, cost analysis, current sprint scope
+- `docs/decisions/0009-langgraph-over-a-runnable-never-native-providers.md`
+- [`prompts.md`](prompts.md) — where prompts live, how to change them, Langfuse overrides
+- [`langfuse.md`](langfuse.md) — tracing, redaction, the AI usage panel
+- [`../project-status.md`](../project-status.md) — qualitative cost analysis, current sprint scope
 - [`codebase-report.md`](codebase-report.md) — where AI fits in the overall system

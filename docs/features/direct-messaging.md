@@ -40,7 +40,7 @@ via `?token=<JWT>` on connect (browsers can't set headers on a WS handshake). An
 closes with `1008` instead of accepting the socket.
 
 This is the platform's **only** two-way channel. Lucy uses AG-UI over SSE and explain-code uses
-plain SSE — three transports, deliberately distinct; see CLAUDE.md before adding a fourth.
+plain SSE — three transports, deliberately distinct; see [system-map.md §3](../system-map.md) before adding a fourth.
 
 ### Redis pub/sub backplane
 

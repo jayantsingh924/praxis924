@@ -78,7 +78,7 @@ Lucy delivery             mentor_delivery.get_presence                assembles 
         │
 Presence API               GET /mentor/presence                       learner from JWT only, never a param (L2)
         │
-Frontend                   lucy-presence.tsx + lucy-launcher.tsx      one lead-driven card; clickable focus →
+Frontend                   lucy-host.tsx + lucy-launcher.tsx          one lead-driven card; clickable focus →
                                                                        /learn/lessons/{id}; ambient floating dot
 ```
 
@@ -122,8 +122,10 @@ Reference taxonomy (`Building REST APIs with FastAPI`, 5 canonical skills):
   `skill_repository.py`) live under `domains/learning/`. Mentor services (`mentor_events.py`,
   `restraint_gate.py`, `mentor_delivery.py`), the route `domains/mentor/api/mentor.py`
   (`GET /mentor/presence`), and Mentor OS event models live under `domains/mentor/`.
-- **Frontend**: `components/lucy-presence.tsx` (the card, mounted on `/dashboard`), `lucy-launcher.tsx`
-  (app-wide floating presence indicator), `domains/mentor/api/mentor-service.ts` + `use-mentor-presence.ts`.
+- **Frontend** (under `frontend/src/domains/mentor/`): `components/lucy-host.tsx` (the presence card, mounted on
+  `/dashboard`), `components/lucy-compact-card.tsx` (compact card on `/learn`, `/practice`, `/progress`),
+  `components/lucy-launcher.tsx` (app-wide floating presence indicator), `lib/lucy-presence-map.ts`
+  (mentor state → expression), `api/mentor-service.ts` + `hooks/use-mentor-presence.ts`.
 - **Onboarding a new curriculum**: `app/scripts/seed_rest_api_skills.py` is the reference seed to model a
   new one on — see the [onboarding runbook](../../ops/mentor-os-curriculum-onboarding.md).
 - **Rollout**: `app/scripts/backfill_mastery_state.py` — idempotent, replay-only backfill of

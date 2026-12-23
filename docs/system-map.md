@@ -6,7 +6,7 @@
 > **This map holds links, not facts.** When a component's behaviour changes, update *its* doc — this
 > page only changes when a **box appears, disappears, or is rewired**.
 >
-> **Last reviewed:** 2026-07-24 · Companion: [Where should I look?](where-to-look.md)
+> **Last reviewed:** 2026-12-20 · Companion: [Where should I look?](where-to-look.md)
 
 ---
 
@@ -14,8 +14,8 @@
 
 ```mermaid
 flowchart LR
-  U["👤 Learner / Admin"] --> FE["Next.js 15 frontend :3000<br/>App Router · React 19 · Zustand<br/>📄 architecture/system-architecture"]
-  FE -->|"REST · AG-UI SSE · WebSocket"| BE["FastAPI backend :8000<br/>routers → services → repositories<br/>📄 architecture/api-design"]
+  U["👤 Learner / Admin"] --> FE["Next.js 16 frontend :3000<br/>App Router · React 19 · Zustand<br/>📄 architecture/system-architecture"]
+  FE -->|"REST · AG-UI SSE · WebSocket"| BE["FastAPI backend :8000<br/>domains/*: api → services → repositories<br/>📄 architecture/api-design"]
 
   BE --> DB[("PostgreSQL 16 + pgvector<br/>content · progress · chat · messaging<br/>📄 architecture/database-design")]
   BE --> RD[("Redis<br/>LLM response cache · login throttle<br/>Lucy daily usage · WS pub/sub")]
@@ -26,13 +26,16 @@ flowchart LR
 
   BE --> MAIL["SMTP (best-effort)<br/>verification · contact · digests"]
   BE --> PUSH["Web Push / PWA<br/>📄 features/pwa"]
+  BE --> ENG["Engine (ENGINE_PROVIDER)<br/>basic = open source · praxis924-core = private<br/>prompts · authoring · Lucy tutor"]
+  BE -.->|"opt-in: keys set"| LF["Langfuse<br/>LLM traces · cost · prompt versions<br/>📄 architecture/langfuse"]
+  BE -.->|"opt-in: profile observability"| SEQ["Seq<br/>structured logs<br/>📄 ops/seq-structured-logging"]
 
-  CP[("content_pool/<br/>canonical curriculum<br/>📄 ADR 0015")] -->|"import_content_pool"| DB
+  CP[("Content pool (JSON)<br/>praxis924-core/content · or content_pool_sample/<br/>📄 ADR 0015")] -->|"import_content_pool"| DB
 
   classDef store fill:#10e0a0,stroke:#04261b,color:#04261b;
   classDef ext fill:#1f2937,stroke:#4b5563,color:#e5e7eb;
   class DB,RD,CP store;
-  class LLM,EMB,MAIL,PUSH ext;
+  class LLM,EMB,MAIL,PUSH,LF,SEQ ext;
 ```
 
 **One thing to internalise:** everything that talks to an LLM goes through `LLMService._chat` — that
@@ -46,15 +49,18 @@ classes are **banned** outside `llm_service.py` and CI fails the build if one ap
 
 | Box | What it is | Read this |
 | --- | --- | --- |
-| **Frontend :3000** | Next.js 15 App Router. Learner shell + admin console. | [system-architecture.md](architecture/system-architecture.md), [folder-structure-and-strategy.md](architecture/folder-structure-and-strategy.md) |
-| **Backend :8000** | FastAPI. Thin routers → `services/` → `repositories/`. | [api-design.md](architecture/api-design.md), [architecture-design.md](architecture/architecture-design.md) |
+| **Frontend :3000** | Next.js 16 App Router. Learner shell + admin console. | [system-architecture.md](architecture/system-architecture.md), [folder-structure-and-strategy.md](architecture/folder-structure-and-strategy.md) |
+| **Backend :8000** | FastAPI, organised by domain: `backend/app/domains/<domain>/` with thin `api/` routers → `services/` → `repositories/`. | [api-design.md](architecture/api-design.md), [architecture-design.md](architecture/architecture-design.md) |
 | **PostgreSQL + pgvector** | All durable state, plus RAG vectors. Hybrid schema: `create_all` for new tables, Alembic for alters. | [database-design.md](architecture/database-design.md), [ADR 0002](decisions/0002-hybrid-schema-migrations.md), [ops/migration.md](ops/migration.md) |
 | **Redis** | LLM response cache, login throttle, Lucy daily counters, WebSocket pub/sub backplane. Every use is a **cache, not a system of record**. | [ADR 0007](decisions/0007-redis-llm-response-cache.md) |
 | **LLM providers** | Failover chain behind one singleton. **Production runs the free tiers only: Groq → NVIDIA → Gemini → HF.** The paid providers (OpenAI, OpenRouter) sit in front of that chain **for local curriculum generation only** — they are blocked outright when `ENV=production` unless `ALLOW_PAID_PROVIDERS=true` (default `false`). This is the runtime half of [ADR 0014](decisions/0014-local-generates-production-receives-frozen-layers.md): local generates, production only receives frozen layers. | [ai-system.md](architecture/ai-system.md), [ADR 0003](decisions/0003-llm-provider-priority-and-failover.md) |
 | **Embeddings** | Always Hugging Face, independent of the generation provider. | [ADR 0001](decisions/0001-postgres-pgvector-for-rag.md) |
 | **DBOS** | Durable per-lesson generation workflow. Runs in-process; state in Postgres, **not** a separate container. | [ADR 0004](decisions/0004-dbos-durable-generation-workflow.md) |
-| **content_pool/** | The canonical, faithful curriculum store. The DB is a *projection* of it. | [ADR 0015](decisions/0015-content-pool-is-the-canonical-faithful-curriculum-store.md), [features/content-pool.md](features/content-pool.md) |
+| **Content pool** | The canonical, faithful curriculum store (JSON). The DB is a *projection* of it. Mounted from `CONTENT_POOL_DIR`: the private `praxis924-core/content` checkout for maintainers, `content_pool_sample/` for contributors. | [ADR 0015](decisions/0015-content-pool-is-the-canonical-faithful-curriculum-store.md), [features/content-pool.md](features/content-pool.md) |
 | **Web Push / PWA** | Service worker, offline queue, push subscriptions. | [features/pwa.md](features/pwa.md) |
+| **Engine** | The swappable "brain": prompts, lesson authoring, Lucy's tutor. `ENGINE_PROVIDER` empty = the open-source basic engine in `backend/app/engine/basic/`; set = the private `praxis924-core` engine. | [architecture/prompts.md](architecture/prompts.md) |
+| **Langfuse** *(opt-in)* | Every LLM call traced with model, tokens, cost and prompt version; prompt overrides. Off unless both keys are set. | [architecture/langfuse.md](architecture/langfuse.md) |
+| **Seq** *(opt-in)* | Structured application logs. Docker profile `observability`; not started by default. | [ops/seq-structured-logging.md](ops/seq-structured-logging.md) |
 
 ---
 
@@ -81,7 +87,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  GH["GitHub main"] -->|"CI green"| CD["Deploy workflow (SSH)"]
+  GH["GitHub main"] -->|"CI green: images → GHCR"| CD["Deploy workflow (SSH)<br/>run manually"]
   CD --> EC2["Ubuntu EC2 (single box)"]
   EC2 --> NG["host Nginx + Let's Encrypt<br/>📄 ops/nginx/praxis924.conf"]
   NG --> DC["docker compose: db · redis · backend · frontend"]
@@ -99,8 +105,9 @@ Three layers that are easy to conflate — infra (manual AWS console today; `inf
 > [project-plan.md §5.13](project-plan.md). Read [ops/ec2-server-inventory.md](ops/ec2-server-inventory.md)
 > before touching production.
 
-> ⚠️ **CD is gated on the branch, not on what changed** — a docs-only commit pushed to `main`
-> redeploys production. Tags are the exception (no workflow triggers on them).
+> **Deploy is manual.** A push to `main` runs CI and publishes new images to GHCR, but production
+> only changes when someone runs the Deploy workflow (`workflow_dispatch`). Whatever is on `main` at
+> that moment is what ships — including anything merged since the last deploy.
 
 Detail: [ops/production-deployment.md](ops/production-deployment.md) ·
 [plans/aws-ec2-deployment-plan.md](plans/aws-ec2-deployment-plan.md) ·

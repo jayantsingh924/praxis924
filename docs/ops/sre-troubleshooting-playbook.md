@@ -108,7 +108,7 @@ This playbook provides operational recovery guidelines for the Praxis924 product
   alembic_version row (unstamped)`, blocking the deploy before `alembic upgrade head` runs.
 - Manually running `alembic upgrade head` crashes with `psycopg.errors.DuplicateColumn` or
   `UndefinedTable` — a sign the database's real schema and its Alembic version stamp disagree.
-- Root cause: Praxis924 uses a hybrid schema strategy (see CLAUDE.md) — new **tables** are
+- Root cause: Praxis924 uses a hybrid schema strategy (see [ADR 0002](../decisions/0002-hybrid-schema-migrations.md)) — new **tables** are
   created by `Base.metadata.create_all()` on startup, while **altering** an existing table needs
   an Alembic migration. A database that was ever built fresh via `create_all()` alone (e.g. a
   brand-new dev environment, or a restore that skipped `alembic stamp`) can end up with the

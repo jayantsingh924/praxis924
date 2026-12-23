@@ -25,7 +25,8 @@ Operational guide for running Praxis924 in production. Complements
                          └─────────┘
 ```
 
-All four services are defined in [docker-compose.yml](../docker-compose.yml). The
+These four services are defined in [docker-compose.yml](../../docker-compose.yml), along with a
+fifth, `seq` (structured-log viewer), that only starts under the `observability` profile. The
 DBOS system database is a *separate database on the same Postgres server*.
 
 ## Container hardening (applied)
@@ -66,28 +67,65 @@ for `db` + `redis` to be **healthy**; `frontend` waits for `backend` to be
   ```
 - **CORS:** set `BACKEND_CORS_ORIGINS` to your real frontend origin(s) in prod —
   do not ship the localhost defaults.
-- **⚠️ `NEXT_PUBLIC_API_URL` is build-time, not runtime.** Like all `NEXT_PUBLIC_*`
-  vars it is **baked into the frontend image at build** (`next build`). Setting it
-  only in `.env`/the container environment at runtime has **no effect** — the bundle
-  was already compiled with the default `http://localhost:8000/api/v1`. For a real
-  domain you must pass it as a **build ARG** when building the frontend image (e.g.
-  `--build-arg NEXT_PUBLIC_API_URL=https://api.example.com/api/v1`), or the deployed
-  frontend will ship pointing at localhost.
-- **Datasets:** raw RAG corpora are git-ignored (`backend/data_source/*`). `content_pool/` has
-  not completed a rights review; do not publish or reuse its curriculum until the
-  rights holder and license are confirmed. It must be excluded from any public release meanwhile.
+- **⚠️ `NEXT_PUBLIC_*` is build-time, not runtime.** These values are **baked into the
+  frontend image** when CI builds it (`ci.yml` build args, from repository variables).
+  Setting them in the server's `.env` has **no effect**. `NEXT_PUBLIC_API_URL` defaults to
+  the relative `/api/v1`, which Next proxies to the backend on any domain — leave it unless
+  the API is served from a different origin. `NEXT_PUBLIC_SITE_URL` must be the real
+  `https://` origin or the site ships a `Disallow: /` robots.txt; CI refuses to build without it.
+- **Datasets:** raw RAG corpora are git-ignored (`backend/data_source/*`). The production
+  curriculum is not in this repo: it lives in the private `praxis924-core` repository, cloned on the
+  host at `./praxis924-core` and mounted into the backend via `CONTENT_POOL_DIR`
+  (default `./praxis924-core/content`). Keep it out of any public release; the public repo ships only
+  the MIT sample `content_pool_sample/`.
 
 ## Deploy
 
+Production never builds images. **CI builds them, the Deploy workflow pulls them.**
+
+1. A push to `main` runs CI ([`ci.yml`](../../.github/workflows/ci.yml)). When the backend and
+   frontend jobs pass, CI builds both images and pushes them to GHCR as `:latest`
+   (`ghcr.io/jayantsingh924/praxis924-backend`, `…-frontend`). The frontend's `NEXT_PUBLIC_*`
+   values are baked in here, from repository variables — not from the server's `.env`.
+2. A maintainer runs **Deploy** ([`deploy.yml`](../../.github/workflows/deploy.yml)) by hand
+   (`workflow_dispatch`, `main` only, `production` environment). Nothing deploys on push or merge.
+3. Deploy SSHes to the host and, in order:
+   1. backs up the database (`scripts/db-backup.sh`, best-effort);
+   2. resets the checkout to `origin/main` — never hand-edit tracked files on the server;
+   3. pulls the private curriculum (`praxis924-core`, fast-forward only; deploy fails if it isn't cloned);
+   4. checks the data volumes are the expected ones (`scripts/check_volume_identity.sh`);
+   5. logs in to GHCR and runs `docker compose pull` with
+      `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml` — the prod override swaps `build:`
+      for the GHCR images and sends logs to CloudWatch;
+   6. recreates the containers (`docker compose up -d --remove-orphans`) and prunes old images;
+   7. waits for backend `/health`, runs the migration preflight
+      (`python -m app.scripts.preflight_migration_check`), then `alembic upgrade head`;
+   8. waits for the frontend, then warns if `robots.txt` says `Disallow: /` (an image built without
+      `NEXT_PUBLIC_SITE_URL`) and checks host nginx still has the messaging WebSocket block.
+
+> ⚠️ **Wait for CI to finish before you deploy.** The host's code is reset to the newest `main`, but
+> the images are whatever `:latest` CI last pushed. Deploying while CI is still running ships the
+> new code with the previous images.
+
+> ⚠️ **Deploy ships everything on `main`**, including work merged since the last deploy.
+
+**Check after a deploy** (on the host):
+
 ```bash
-cp .env.example .env          # fill SECRET_KEY, DB creds, provider keys, ENV=production
-docker compose up -d --build
-docker compose ps             # all services should report (healthy)
+sudo COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml docker compose ps   # all (healthy)
+curl -fsS localhost:8000/health        # git_commit should be the commit you meant to ship
 curl -fsS localhost:8000/health/ready
 ```
 
-Schema changes: new *tables* auto-create on startup; *altering* existing tables
-uses Alembic (`alembic upgrade head`). See [Contributing](../../.github/CONTRIBUTING.md) for development workflow.
+**First-time setup of a new host** (one-off, before the first Deploy): clone this repo and
+`praxis924-core`, create `.env` from `.env.example` (`SECRET_KEY`, DB credentials, provider keys,
+`ENV=production`), and install the host nginx config from
+[ops/nginx/praxis924.conf](nginx/praxis924.conf). Details:
+[plans/aws-ec2-deployment-plan.md](../plans/aws-ec2-deployment-plan.md).
+
+Schema changes: new *tables* auto-create on startup; *altering* existing tables uses Alembic
+([ADR 0002](../decisions/0002-hybrid-schema-migrations.md)). The deploy runs `alembic upgrade head`
+for you.
 
 ## Deploying a migration that touches learner data
 
@@ -106,10 +144,11 @@ FROM exercise_attempts;
 
 **Deploy**
 
+Run the **Deploy** workflow (see [Deploy](#deploy)) once CI has pushed the image that carries the
+new revision — it runs `alembic upgrade head` itself. Then confirm on the host:
+
 ```bash
-docker compose up -d --build backend      # the image must carry the new revision
-docker compose exec backend alembic upgrade head
-docker compose exec backend alembic current
+sudo COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml docker compose exec backend alembic current
 ```
 
 **Verify the constraint actually changed** — `alembic current` only proves the

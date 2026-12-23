@@ -13,8 +13,10 @@ community contributions, a portable content pool (export/import), and health pro
 - PostgreSQL + **pgvector** through `psycopg`
 - **DBOS** — durable workflows for the lesson-generation pipeline
 - Redis
-- **Multi-provider AI**: generation via **Groq → NVIDIA → Gemini → Hugging Face**
-  (first configured key wins); **embeddings always via Hugging Face** (for RAG)
+- **Multi-provider AI**: generation via **OpenAI → OpenRouter → Groq → NVIDIA → Gemini →
+  Hugging Face** (first configured key wins; the paid OpenAI/OpenRouter are skipped in
+  production unless `ALLOW_PAID_PROVIDERS=true`); **embeddings always via Hugging Face** (for RAG)
+- Optional **Langfuse** LLM tracing and prompt management ([docs/architecture/langfuse.md](../docs/architecture/langfuse.md))
 - JWT auth (`python-jose`), password hashing (`passlib` + `bcrypt`)
 - Package manager **uv**; pytest for tests
 
@@ -24,7 +26,8 @@ community contributions, a portable content pool (export/import), and health pro
 backend/
 |-- app/
 |   |-- api/             shared dependencies + versioned router composition
-|   |-- core/            config, database, security, logging, middleware, exceptions
+|   |-- core/            config, database, security, logging, middleware, exceptions,
+|   |                    prompt registry
 |   |-- domains/
 |   |   |-- identity/    auth, users, and user administration
 |   |   |-- curriculum/  content, taxonomy, RAG, generation, research, content pool
@@ -34,14 +37,14 @@ backend/
 |   |   `-- administration/ analytics, subscriptions, payments, contact, settings
 |   |       # Domains colocate api/, models/, repositories/, schemas/, services/.
 |   |       # Curriculum and learning also own their DBOS workflows.
-|   |-- integrations/    reusable AI, embeddings, email, and payment adapters
+|   |-- engine/          open-source "basic" engine (prompts, authoring, tutor) + loader
+|   |-- integrations/    reusable AI, embeddings, email, payment adapters, Langfuse tracing
 |   |-- models/          explicit registry of every domain model for Alembic/create_all
-|   |-- prompts/         shared prompt templates
 |   |-- scripts/         backend CLI utilities
 |   |-- seed_data/       bundled seed datasets
 |   `-- tests/           pytest (unit + integration marker)
 |-- app/main.py          application composition root and workflow registration
-|-- migrations/          Alembic env + versions (0001_baseline)
+|-- migrations/          Alembic env + versions
 |-- alembic.ini
 |-- Dockerfile
 |-- main.py              compatibility entry point
@@ -74,11 +77,12 @@ AI providers (all OPTIONAL — with no key the app uses deterministic placeholde
 content; embeddings still need `HF_TOKEN` for real RAG):
 
 ```bash
-GROQ_API_KEY=...        # highest priority
-GROQ_MODEL=llama-3.3-70b-versatile
-GEMINI_API_KEY=...      # optional — second priority
+GROQ_API_KEY=...        # first free-tier provider (after the paid OpenAI/OpenRouter, if set)
+GROQ_MODEL=meta-llama/llama-4-scout-17b-16e-instruct
+NVIDIA_API_KEY=...      # optional — next in the chain
+GEMINI_API_KEY=...      # optional — after NVIDIA
 GEMINI_MODEL=gemini-2.0-flash
-HF_TOKEN=...            # third priority for generation; always used for embeddings
+HF_TOKEN=...            # last resort for generation; always used for embeddings
 HF_MODEL=Qwen/Qwen2.5-72B-Instruct
 EMBED_MODEL=sentence-transformers/all-MiniLM-L6-v2
 ```
@@ -92,7 +96,7 @@ Other optional: `ENV` (`production` triggers SECRET_KEY fail-fast),
 From the repository root (Docker is the source of truth):
 
 ```bash
-docker compose up -d --build backend
+make up          # or: docker compose up -d --build backend
 ```
 
 The API is available at:
@@ -103,53 +107,40 @@ The API is available at:
 - Swagger UI: `http://localhost:8000/docs`  ·  ReDoc: `/redoc`
 - OpenAPI JSON: `http://localhost:8000/api/v1/openapi.json`
 
-For local backend-only development (use a local DB URL — the Compose hostname
-`db` only resolves inside the Compose network):
+For local hot-reload development, `make dev` from the repo root keeps Postgres and
+Redis in Docker and runs uvicorn here with `--reload`, pointing the root `.env`'s
+Docker hostnames (`db`, `redis`) at `localhost`. By hand:
 
 ```bash
 cd backend
-uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uv run uvicorn app.main:app --reload --port 8000   # needs DATABASE_URL/REDIS_URL on localhost
 ```
 
 ## Test
 
 ```bash
-cd backend
-uv run pytest -q          # unit; integration tests (marker: integration) need the live stack
+make test                 # from the repo root: unit tests, in parallel (-n auto)
+cd backend && uv run pytest -q -m integration   # needs the live stack + ADMIN_PASSWORD
 ```
 
-## Implemented routes
+Full guide: [docs/getting-started/testing.md](../docs/getting-started/testing.md).
 
-All routes are mounted under `/api/v1`.
+## API routes
 
-- **Auth** — `POST /auth/register`, `POST /auth/token`
-- **Users** — `GET /users/me`, `PATCH /users/me`
-- **Content (learner)** — `GET /content/search`, `GET /content/technologies`,
-  `GET /content/technologies/{slug}/frameworks`, `GET /content/frameworks/{id}/items`,
-  `GET /content/items/{id}`, `POST /content/items/{id}/tutor` (+ `/tutor/stream`),
-  `GET /content/items/{id}/challenge`, `POST /content/items/{id}/grade`,
-  `POST /content/explain-code`
-- **Admin (content mgmt)** — technology/framework/content CRUD, datasource upload,
-  syllabus design, `POST /admin/content/{id}/generate`,
-  `POST /admin/frameworks/{id}/generate-all`, `POST /admin/content/{id}/fill-gaps`,
-  `POST /admin/content/{id}/optimize`, `POST /admin/content/{id}/publish`,
-  section/exercise editing + reorder, `GET /admin/content/{id}/runs`
-- **Admin (content pool)** — `GET /admin/pool/export`, `POST /admin/pool/import`,
-  `GET /admin/pool/scan`, `POST /admin/pool/import-dir`, `POST /admin/pool/optimize-all`
-- **Chat** — `POST /chat/sessions`, `GET /chat/sessions`,
-  `GET /chat/sessions/{id}`, `DELETE /chat/sessions/{id}`,
-  `POST /chat/sessions/{id}/message` (+ `/message/stream`)
-- **Roadmap** — `GET /roadmap`, `POST /roadmap/generate`, `PATCH /roadmap/task/{id}`
-- **Interview** — `POST /interview/turn`
-- **Progress** — `GET /progress/summary`, `GET /progress/lessons/completed`,
-  `GET /progress/lessons/{id}`, `POST /progress/lessons/{id}/complete`,
-  `POST /progress/lessons/{id}/challenge-passed`,
-  `POST /progress/exercises/{id}/attempt`, `GET /progress/review-queue`,
-  `POST /progress/lessons/{id}/review`
-- **Contributions** — `POST /contributions`, `GET /contributions/my`,
-  `GET /contributions/admin`, `GET /contributions/admin/{id}`,
-  `POST /contributions/admin/{id}/approve`, `POST /contributions/admin/{id}/reject`
-- **Health** — `GET /health`, `GET /health/ready`
+All routes are mounted under `/api/v1`. The complete, always-current list is the
+running Swagger UI at `http://localhost:8000/docs`; design notes are in
+[docs/architecture/api-design.md](../docs/architecture/api-design.md). Routers are
+composed in `app/api/v1/__init__.py`:
+
+| Area | Prefixes |
+| --- | --- |
+| Identity | `/auth`, `/users`, `/admin/users` |
+| Curriculum | `/content`, `/admin` (content, pool, generation, planning) |
+| Learning | `/progress`, `/learner`, `/practice`, `/goal-path`, `/diagnostic`, `/roadmap`, `/interview` |
+| Mentor (Lucy) | `/chat`, `/mentor` |
+| Community | `/messaging`, `/social`, `/notifications`, `/engagement`, `/activity`, `/contributions`, `/push` |
+| Administration | `/admin/analytics`, `/admin/subscriptions`, `/payments`, `/contact` |
+| Health | `GET /health`, `GET /health/ready` (outside `/api/v1`) |
 
 ## Author & License
 

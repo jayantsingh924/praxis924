@@ -15,7 +15,8 @@ headings are reading lists that point into the existing folders.
 ## 📖 Read it as a book (01 → 10)
 
 ### 01 · Getting Started
-**[getting-started/](getting-started/README.md)** — orientation · **[Developer Handbook](getting-started/handbook.md)** — clone → first PR
+**[getting-started/](getting-started/README.md)** — orientation · **[Developer Handbook](getting-started/handbook.md)** — clone → first PR ·
+**[Everyday commands](getting-started/commands.md)** — every `make` target
 [`README.md`](../README.md) (run it) · [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md) (conventions + contribution guide) ·
 [system-map.md](system-map.md) · [architecture/folder-structure-and-strategy.md](architecture/folder-structure-and-strategy.md)
 
@@ -41,9 +42,11 @@ enters, who owns it, what survives the pool (measured 2026-08-13)
 
 ### 04 · Development
 [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md) — the contribution guide · [openspec-guide.md](openspec-guide.md) — propose before coding ·
-[decisions/README.md](decisions/README.md) — all 30 ADRs · [ops/migration.md](ops/migration.md) — schema changes ·
+[decisions/README.md](decisions/README.md) — all 33 ADRs · [ops/migration.md](ops/migration.md) — schema changes ·
 
 ### 05 · Testing
+**[getting-started/testing.md](getting-started/testing.md)** — run the tests: `make check` / `make verify`, what each check covers ·
+[ops/testing-policy.md](ops/testing-policy.md) — how much to verify, when (binding) ·
 [plans/e2e-automation-testing-system.md](plans/e2e-automation-testing-system.md) 🧊 — the frozen E2E blueprint ·
 [project-plan.md §5.14](project-plan.md) — what is and isn't covered today
 
@@ -63,6 +66,8 @@ enters, who owns it, what survives the pool (measured 2026-08-13)
 
 ### 08 · AI
 [architecture/ai-system.md](architecture/ai-system.md) — the canonical AI reference ·
+[architecture/prompts.md](architecture/prompts.md) — where prompts live, how to change them ·
+[architecture/langfuse.md](architecture/langfuse.md) — LLM tracing, cost, the AI usage panel ·
 [ADR 0003](decisions/0003-llm-provider-priority-and-failover.md) provider failover ·
 [ADR 0004](decisions/0004-dbos-durable-generation-workflow.md) DBOS generation ·
 [ADR 0007](decisions/0007-redis-llm-response-cache.md) response cache ·
@@ -83,6 +88,7 @@ ADRs [0010](decisions/0010-exercise-identity-slot-key-vs-uuid.md)–[0015](decis
 [product/mentor-engine-vision.md](product/mentor-engine-vision.md) 🧊 ·
 [plans/learner-intelligence-mentor-engine-design.md](plans/learner-intelligence-mentor-engine-design.md) 🧊 ·
 [plans/knowledge-system.md](plans/knowledge-system.md) 🧊 ·
+[plans/aws-scaling-and-cost-model.md](plans/aws-scaling-and-cost-model.md) ·
 [plans/aws-scaling-and-cost-model.md](plans/aws-scaling-and-cost-model.md) · [backlog.md](backlog.md)
 
 > 🧊 = **design frozen**: the blueprint is complete, implementation is deliberately deferred, and it
@@ -105,7 +111,7 @@ folder whose question it answers:
 | [`plans/`](plans/) | "What's the plan for a specific piece of work?" — point-in-time implementation/infra plans. Once executed, a plan is a historical record, not a source of truth. | Point-in-time — don't "keep current", supersede it |
 | [`ops/`](ops/) | "How do I run/operate/fix this in production?" — runbooks, playbook, migration notes, the committed Nginx config. | Living — update after every incident |
 | [`postmortems/`](postmortems/) | "What went wrong, and what did we change because of it?" | Frozen — a postmortem records a moment |
-| [`getting-started/`](getting-started/) | "I'm new — where do I begin?" — orientation and the Developer Handbook. | Living |
+| [`getting-started/`](getting-started/) | "I'm new — where do I begin?" / "How do I run X?" — orientation, the Developer Handbook, everyday commands, the testing guide. | Living |
 
 **Rule of thumb:** repo root = the handful of documents about the project *as a whole*
 (`README.md`, `CLAUDE.md`, `CHANGELOG.md`). `docs/` = everything organized by kind.

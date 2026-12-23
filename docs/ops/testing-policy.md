@@ -16,15 +16,17 @@ step 5 is a hard stop:
    you are hitting Docker and not a stray native dev server on the same port.)
 4. Fix everything found locally.
 5. **Owner's local approval.** Only then push to `main`.
-6. Wait for CI/CD.
+6. Wait for CI, then a maintainer manually dispatches **Deploy** (`.github/workflows/deploy.yml`).
 7. Verify the production deployment (bundle/endpoint probe — a green deploy is not proof).
 
 > **"Production is for final confirmation, not the first review."**
 
 Approval is **per change**; an earlier approval never carries to the next one. This
 REVERSED an earlier same-day "deploy first, review on the server" instruction — this
-section is the current rule. Note that *any* push to `main` redeploys production (CD is
-gated on the branch, not on what changed), so a docs-only push is a production event too.
+section is the current rule. Note that a push to `main` does **not** deploy by itself —
+Deploy is `workflow_dispatch` only — but every push to `main` runs CI and publishes new
+images to GHCR, and the next dispatched deploy ships whatever `main` holds, docs-only
+commits included. Treat a push to `main` as production-bound.
 
 ### Shared checkouts are banned for production-bound work (owner, 2026-08-06)
 
@@ -102,6 +104,9 @@ cd backend && uv run pytest -q                                  # full suite
 cd frontend && npm run test:e2e:full                            # desktop + mobile
 ```
 
+`make verify` scripts this (rebuild with `GIT_COMMIT`/`EXPECTED_GIT_COMMIT` set, full pytest,
+integration, migration check, Playwright); see [testing.md](../getting-started/testing.md).
+
 Both e2e tiers (`:fast`, `:slice`, `:full`) belong here for the same reason: without
 `EXPECTED_GIT_COMMIT` set to the commit you actually rebuilt, they refuse to run.
 
@@ -130,7 +135,7 @@ for permission.
 
 ## Playwright tiers
 
-The 26 scenarios are not one unit. Tiers are wired as npm scripts so a tier is one command:
+The Playwright specs are not one unit. Tiers are wired as npm scripts so a tier is one command:
 
 | Tier | Script | Contents |
 |---|---|---|
@@ -164,10 +169,15 @@ docker compose stop frontend           # free port 3000
 cd frontend && npm run dev             # hot reload, no rebuild
 ```
 
+`make dev` is the scripted variant: it keeps `db` + `redis` in Docker and runs **both** backend
+and frontend natively with hot reload ([commands.md](../getting-started/commands.md)).
+
 Rebuild the image at the **slice boundary**, when the owner wants to verify at
 `127.0.0.1:3000`. That reconciles this policy with the owner's standing preference to verify
 through Docker — the preference is about *what he looks at*, not about how many times the
-image is rebuilt on the way there. See `CLAUDE.md` for the native-dev port-shadowing trap.
+image is rebuilt on the way there. Mind the native-dev port-shadowing trap: a stray native dev
+server can answer on `localhost:3000` instead of Docker — verify at `127.0.0.1:3000` (step 3 of
+the deployment gate) and free the ports with `make kill`.
 
 ### Verify the rebuild actually took
 

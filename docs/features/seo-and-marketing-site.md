@@ -138,7 +138,7 @@ almost certainly needs a consent banner for EU visitors.
 
 ## 8. Contact form
 
-Learner-facing form at `/contact` → `POST /api/v1/contact` (`backend/app/api/v1/contact.py`).
+Learner-facing form at `/contact` → `POST /api/v1/contact` (`backend/app/domains/administration/api/contact.py`).
 Unauthenticated, which drives every design decision:
 
 - **Persist first, email second.** The DB row is the durable record; SMTP is best-effort (and a no-op
@@ -191,11 +191,11 @@ The chain, in order: **repo variable → `ci.yml` build-args → `frontend/Docke
 bundle**. Adding a new `NEXT_PUBLIC_*` means touching **all** of `.env.example`, `docker-compose.yml`,
 `frontend/Dockerfile`, and `ci.yml` — miss `ci.yml` and it works locally and is empty in production.
 
-## 11. Gotcha: `.gitignore` and `frontend/src/lib/`
+## 11. Gotcha: `.gitignore` and `lib/` directories
 
 The Python-template `lib/` rule in `.gitignore` was unanchored, so it matched **any** directory named
-`lib` at any depth — including `frontend/src/lib/`, which holds `site.ts` that every SEO surface
-imports. It would have been dropped from the commit: **builds locally, breaks in CI.**
+`lib` at any depth — including the frontend's `lib/` folder holding `site.ts` (now
+`frontend/src/shared/lib/site.ts`), which every SEO surface imports. It would have been dropped from the commit: **builds locally, breaks in CI.**
 
 Fixed by anchoring to `/lib/`. If you add a source directory whose name collides with a build-artifact
 convention (`lib`, `build`, `dist`, `var`, `share`), run `git check-ignore -v <path>` before trusting
@@ -239,4 +239,3 @@ Summary:
 - [docs/ops/ci-cd-ghcr-offloading.md](../ops/ci-cd-ghcr-offloading.md) — why prod pulls instead of builds
 - [docs/ops/nginx/praxis924.conf](../ops/nginx/praxis924.conf) — host-managed nginx (where the www
   redirect would go)
-- `CLAUDE.md` → "Gotchas / conventions" — the condensed version of §5, §6, and §8
