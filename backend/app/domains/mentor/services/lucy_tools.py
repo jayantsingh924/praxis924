@@ -13,7 +13,7 @@
 # turning prompt injection into cross-learner data access. The tools physically
 # cannot read another learner's rows because they never receive an identity to
 # read by. (Lucy already folds attacker-controlled text into her prompt; the
-# fencing in chat_templates.py mitigates that, it does not make it safe to trust.)
+# fencing in app/core/prompt_safety.py mitigates that, it does not make it safe to trust.)
 #
 # Everything here is READ-ONLY: no tool creates, updates or deletes anything.
 

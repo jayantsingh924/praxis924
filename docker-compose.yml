@@ -111,6 +111,10 @@ services:
     dns:
       - 8.8.8.8
       - 1.1.1.1
+    # Lets the backend reach services on the host (e.g. a self-hosted Langfuse at
+    # http://host.docker.internal:3100). Built in on Docker Desktop; needed on Linux.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8000:8000"
     environment:
@@ -132,8 +136,10 @@ services:
       - LOGIN_MAX_FAILURES_PER_IP=${LOGIN_MAX_FAILURES_PER_IP:-50}
       - LOGIN_FAILURE_WINDOW_MINUTES=${LOGIN_FAILURE_WINDOW_MINUTES:-15}
       - REGISTER_MAX_PER_IP=${REGISTER_MAX_PER_IP:-20}
+      - ONBOARDING_MIN_TRACK_LESSONS=${ONBOARDING_MIN_TRACK_LESSONS:-5}
       - REGISTER_WINDOW_MINUTES=${REGISTER_WINDOW_MINUTES:-60}
       - REQUIRE_VERIFIED_EMAIL_FOR_LOGIN=${REQUIRE_VERIFIED_EMAIL_FOR_LOGIN:-false}
+      - JOURNEY_GOAL_AUTHORITY=${JOURNEY_GOAL_AUTHORITY:-true}
       - ENABLE_API_DOCS=${ENABLE_API_DOCS:-true}
       # CCSS (ADR 0016): is THIS box the authoring machine? It decides whether the
       # admin may push DB → Pool (`can_push`) and what the console's environment
@@ -152,6 +158,18 @@ services:
       - SEQ_URL=${SEQ_URL:-}
       - SEQ_API_KEY=${SEQ_API_KEY:-}
       - SEQ_LOG_LEVEL=${SEQ_LOG_LEVEL:-INFO}
+      # Langfuse LLM tracing. Both keys empty (the default) = tracing off, no SDK
+      # started. Like Seq it fails open: no depends_on, a down Langfuse costs
+      # traces, never requests. Learner content is redacted unless the capture flag
+      # is set, and that flag is ignored in production (config.py).
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY:-}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY:-}
+      - LANGFUSE_BASE_URL=${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}
+      - LANGFUSE_SAMPLE_RATE=${LANGFUSE_SAMPLE_RATE:-1.0}
+      - LANGFUSE_CAPTURE_LEARNER_CONTENT=${LANGFUSE_CAPTURE_LEARNER_CONTENT:-false}
+      - LANGFUSE_PROMPTS_ENABLED=${LANGFUSE_PROMPTS_ENABLED:-false}
+      - LANGFUSE_PROMPT_LABEL=${LANGFUSE_PROMPT_LABEL:-production}
+      - LANGFUSE_PROMPT_CACHE_SECONDS=${LANGFUSE_PROMPT_CACHE_SECONDS:-300}
       # DBOS durable workflow engine (self-hosted; system DB on the same Postgres server)
       - DBOS_SYSTEM_DATABASE_URL=${DBOS_SYSTEM_DATABASE_URL}
       - DBOS_CONDUCTOR_KEY=${DBOS_CONDUCTOR_KEY}
@@ -169,6 +187,31 @@ services:
       - HF_TOKEN=${HF_TOKEN}
       - HF_MODEL=${HF_MODEL:-Qwen/Qwen2.5-72B-Instruct}
       - EMBED_MODEL=${EMBED_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      # LLM safety, Lucy limits and engine tuning. These were in config.py (and some in
+      # .env.example) but NOT listed here, so a value in .env silently never reached the
+      # container: DISABLE_LLM in particular was an incident kill switch that could not
+      # be flipped. Every default equals config.py, so omitting a key changes nothing.
+      - BACKEND_CORS_ORIGINS=${BACKEND_CORS_ORIGINS:-["http://localhost:3000","http://127.0.0.1:3000"]}
+      - ALLOW_PAID_PROVIDERS=${ALLOW_PAID_PROVIDERS:-false}
+      - DISABLE_LLM=${DISABLE_LLM:-false}
+      - LUCY_PER_MINUTE_LIMIT=${LUCY_PER_MINUTE_LIMIT:-10}
+      - LUCY_DAILY_TURN_LIMIT=${LUCY_DAILY_TURN_LIMIT:-50}
+      - LUCY_HISTORY_TOKEN_BUDGET=${LUCY_HISTORY_TOKEN_BUDGET:-1500}
+      - LUCY_MAX_LLM_CALLS_PER_TURN=${LUCY_MAX_LLM_CALLS_PER_TURN:-4}
+      - OBS_MIN_EVIDENCE=${OBS_MIN_EVIDENCE:-5}
+      - OBS_HIGH_EVIDENCE=${OBS_HIGH_EVIDENCE:-15}
+      - REVIEW_LLM_PROVIDER=${REVIEW_LLM_PROVIDER:-}
+      - EXERCISE_AUDIT_AUTOREGENERATE=${EXERCISE_AUDIT_AUTOREGENERATE:-false}
+      - CODE_RUNNER_PROVIDER=${CODE_RUNNER_PROVIDER:-wandbox}
+      - CODE_RUNNER_URL=${CODE_RUNNER_URL:-https://wandbox.org}
+      - CODE_RUNNER_TIMEOUT=${CODE_RUNNER_TIMEOUT:-15}
+      - CODE_RUNNER_BUSY_RETRIES=${CODE_RUNNER_BUSY_RETRIES:-2}
+      - TRASH_RETENTION_DAYS=${TRASH_RETENTION_DAYS:-30}
+      - NOTIFICATION_RETENTION_DAYS=${NOTIFICATION_RETENTION_DAYS:-60}
+      - MAX_INDEX_CHUNKS=${MAX_INDEX_CHUNKS:-500}
+      - MAX_AVATAR_BYTES=${MAX_AVATAR_BYTES:-2097152}
+      # UPLOAD_DIR is deliberately NOT forwarded: the uploads volume is mounted at
+      # /app/uploads, and pointing the app elsewhere would write avatars outside it.
       # Research-Augmented Generation. These MUST be enumerated here — compose forwards
       # only the variables it names, so a key sitting in .env reaches the container only
       # if it is listed. Without these lines `RESEARCH_ENABLED` reads as unset and
@@ -200,6 +243,8 @@ services:
       - SMTP_PASSWORD=${SMTP_PASSWORD:-}
       - SMTP_FROM_EMAIL=${SMTP_FROM_EMAIL:-no-reply@praxis924.local}
       - SMTP_USE_TLS=${SMTP_USE_TLS:-true}
+      # Production refuses to start without SMTP_HOST unless this is false (fix-first-learner-onboarding D12).
+      - REQUIRE_SMTP_IN_PRODUCTION=${REQUIRE_SMTP_IN_PRODUCTION:-true}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
       # Web Push (profile: PWA push notifications). Unset = dev fallback (logged, not sent).
       # This allowlist is the only bridge from .env into the container — a key set in
@@ -221,6 +266,9 @@ services:
       - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET:-}
       - SUBSCRIPTION_TRIAL_DAYS=${SUBSCRIPTION_TRIAL_DAYS:-7}
       - SUBSCRIPTION_ENFORCED=${SUBSCRIPTION_ENFORCED:-false}
+      - SUBSCRIPTION_ALLOW_PRODUCTION=${SUBSCRIPTION_ALLOW_PRODUCTION:-false}
+      - SUBSCRIPTION_PRICE_MONTHLY_DISPLAY=${SUBSCRIPTION_PRICE_MONTHLY_DISPLAY:-}
+      - SUBSCRIPTION_PRICE_YEARLY_DISPLAY=${SUBSCRIPTION_PRICE_YEARLY_DISPLAY:-}
     volumes:
       # Read-write: SEED_POOL_DIR reads from this mount, and an authoring environment's
       # POST /admin/sync/push (CCSS, ADR 0016) needs to WRITE local pool JSON files here.

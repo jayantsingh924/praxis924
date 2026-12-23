@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     # needs to make enumerating a list of addresses impractical (that takes
     # thousands of probes), not to police a classroom signing up together.
     REGISTER_MAX_PER_IP: int = 20
+    # Onboarding offers a technology as a track only when it has at least this many
+    # published lessons (fix-first-learner-onboarding D10). Below it, a learner's journey
+    # would end almost at once (AWS had 1 lesson in the audit).
+    ONBOARDING_MIN_TRACK_LESSONS: int = 5
     REGISTER_WINDOW_MINUTES: int = 60
 
     # Require a verified email before a new account can sign in. Accounts that
@@ -61,6 +65,11 @@ class Settings(BaseSettings):
     # links are only logged, so nobody who registers can ever sign in. Keep it
     # False until SMTP is confirmed working in the target environment.
     REQUIRE_VERIFIED_EMAIL_FOR_LOGIN: bool = False
+
+    # Journey authority (fix-first-learner-onboarding, D4): with an active goal, the
+    # learner's next step comes from the goal path, and the roadmap is a projection of it.
+    # Off restores the old track walk. This is the rollback switch.
+    JOURNEY_GOAL_AUTHORITY: bool = True
 
     # Expose /docs, /redoc and openapi.json. Forced off in production by the
     # validator below — the schema maps every admin route for an attacker.
@@ -84,6 +93,32 @@ class Settings(BaseSettings):
     # Ship at a higher level than the console when logs get noisy or disk is
     # tight — e.g. SEQ_LOG_LEVEL=WARNING keeps INFO in stdout only.
     SEQ_LOG_LEVEL: str = "INFO"
+
+    # ── Observability: Langfuse LLM tracing (integrations/observability/tracing.py) ──
+    # Off unless BOTH keys are set — same opt-in pattern as Seq. With keys, every
+    # LLM call becomes a Langfuse generation (model, latency, tokens, failover).
+    LANGFUSE_PUBLIC_KEY: str = ""
+    LANGFUSE_SECRET_KEY: str = ""
+    # Self-hosted Langfuse, e.g. http://host.docker.internal:3100 from inside compose.
+    LANGFUSE_BASE_URL: str = "https://cloud.langfuse.com"
+    # 0.0–1.0; lower it if trace volume (or ClickHouse disk) becomes a concern.
+    LANGFUSE_SAMPLE_RATE: float = 1.0
+    # Learner content (Lucy chats, code a learner asks about) is REDACTED in traces
+    # by default: Langfuse is a store outside export_lucy_data/delete_lucy_data, the
+    # same GDPR reason Lucy's graph has no checkpointer. Traces still carry model,
+    # latency, tokens and message lengths. Flip on only for local debugging.
+    LANGFUSE_CAPTURE_LEARNER_CONTENT: bool = False
+    # ── Langfuse prompt management (app/core/prompt_registry.py) ──
+    # Off by default: every prompt comes from the prompts.py files. When on (and the keys
+    # above are set), prompts with this label in Langfuse override the code text;
+    # the code text stays the fallback. Push the code prompts first with
+    # `python -m app.scripts.generate_prompts_langfuse`.
+    LANGFUSE_PROMPTS_ENABLED: bool = False
+    LANGFUSE_PROMPT_LABEL: str = "production"
+    # How long a fetched prompt is reused before Langfuse is asked again, and how
+    # long the code text is used after a failed fetch (so an outage never adds a
+    # timeout to every LLM call).
+    LANGFUSE_PROMPT_CACHE_SECONDS: int = 300
 
     # Databases
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgrespassword123@db:5432/praxis924"
@@ -282,6 +317,11 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM_EMAIL: str = "no-reply@praxis924.local"
     SMTP_USE_TLS: bool = True
+    # fix-first-learner-onboarding D12 (audit F12): in production, refuse to start without
+    # SMTP_HOST. Without it no verification or reset mail is ever sent, and with
+    # REQUIRE_VERIFIED_EMAIL_FOR_LOGIN on, nobody new can sign in. Set false only for a
+    # deliberate mail-less production; startup then logs a warning instead.
+    REQUIRE_SMTP_IN_PRODUCTION: bool = True
     # Base URL used to build links inside emails (e.g. email verification).
     FRONTEND_URL: str = "http://localhost:3000"
 
@@ -360,6 +400,17 @@ class Settings(BaseSettings):
         accidental key — the guardrail from the spike plan lives here, not in a
         flag someone has to remember to flip off."""
         return bool(self.RAZORPAY_KEY_ID and self.RAZORPAY_KEY_SECRET) and not self.is_production
+
+    @property
+    def langfuse_enabled(self) -> bool:
+        return bool(self.LANGFUSE_PUBLIC_KEY and self.LANGFUSE_SECRET_KEY)
+
+    @property
+    def langfuse_capture_learner_content(self) -> bool:
+        """Raw learner text in traces is a local-debugging aid only: forced off in
+        production, so a stray flag in a prod .env cannot start copying learner
+        conversations into a store that GDPR export/delete does not reach."""
+        return self.LANGFUSE_CAPTURE_LEARNER_CONTENT and not self.is_production
 
     @property
     def subscription_billing_enabled(self) -> bool:

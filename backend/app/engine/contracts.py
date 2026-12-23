@@ -18,7 +18,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.prompts.base import PromptSpec
+from app.core.prompt_registry import PromptSpec
 
 
 @runtime_checkable
@@ -59,7 +59,7 @@ class TutorPolicy(Protocol):
 
     Safety and scope instructions are added by lucy_service, never by the tutor, so
     every engine gets the same guardrails. Any text the tutor builds from learner or
-    curriculum content must be wrapped with `app.prompts.chat_templates.fence_untrusted`."""
+    curriculum content must be wrapped with `app.core.prompt_safety.fence_untrusted`."""
 
     def choose_style(self, db: Session, *, user, session, content: str) -> str: ...
 

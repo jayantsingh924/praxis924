@@ -19,6 +19,8 @@ from app.domains.curriculum.models.content import ContentStatus
 from app.domains.curriculum.repositories.content_repository import content_repository
 from app.domains.learning.repositories.challenge_repository import challenge_repository
 from app.integrations.ai.llm_service import llm_service
+from app.integrations.observability import tracing
+from app.domains.curriculum.prompts_langfuse import CODE_EXPLAINER
 from app.domains.curriculum.services.datasource_service import search_lessons as _search_lessons
 from app.domains.learning.services import challenge_service
 from app.domains.curriculum.services import content_localization
@@ -62,12 +64,40 @@ def search(q: str = "", db: Session = Depends(get_db), _=Depends(get_optional_us
 # and mock interviews still require authentication.
 
 @router.get("/technologies", response_model=list[TechnologyOut])
-def list_technologies(db: Session = Depends(get_db), _=Depends(get_optional_user)):
-    # Learners never see an empty technology: active AND ≥1 published lesson beneath it.
-    # Admin listings (admin.py) are unfiltered — that's where unreleased tracks live.
-    return content_repository.list_technologies(
-        db, active_only=True, with_published_content=True
+def list_technologies(
+    eligible_for: Optional[str] = None,
+    db: Session = Depends(get_db),
+    _=Depends(get_optional_user),
+):
+    """Learners never see an empty technology: active AND ≥1 published lesson beneath it.
+    Admin listings (admin.py) are unfiltered — that's where unreleased tracks live.
+
+    `?eligible_for=onboarding` (fix-first-learner-onboarding D10): only technologies with at
+    least `ONBOARDING_MIN_TRACK_LESSONS` published lessons. The audit found AWS offered as a
+    track with ONE lesson; a learner who picked it had a journey that ended on day one. The
+    rule lives here, server-side, so no client re-derives it.
+    """
+    from sqlalchemy import func as _f
+    from app.core.config import settings
+    from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework
+
+    techs = content_repository.list_technologies(db, active_only=True, with_published_content=True)
+    counts = dict(
+        db.query(Domain.technology_id, _f.count(ContentItem.id))
+        .join(Framework, Framework.domain_id == Domain.id)
+        .join(ContentItem, ContentItem.framework_id == Framework.id)
+        .filter(ContentItem.status == ContentStatus.published, ContentItem.deleted_at.is_(None),
+                Framework.deleted_at.is_(None), Domain.deleted_at.is_(None))
+        .group_by(Domain.technology_id).all()
     )
+    out = []
+    for t in techs:
+        row = TechnologyOut.model_validate(t)
+        row.published_lesson_count = counts.get(t.id, 0)
+        out.append(row)
+    if eligible_for == "onboarding":
+        out = [r for r in out if (r.published_lesson_count or 0) >= settings.ONBOARDING_MIN_TRACK_LESSONS]
+    return out
 
 
 # NOTE: the transitional flat `GET /technologies/{tech_slug}/frameworks` (a technology-wide
@@ -271,16 +301,25 @@ def run_code(
 @router.post("/explain-code")
 def explain_code(
     payload: ExplainCodeRequest,
-    _: User = Depends(require_entitlement),
+    user: User = Depends(require_entitlement),
 ):
     """Stream a concise AI explanation for any code snippet (language-aware)."""
     lang_label = payload.language if payload.language and payload.language not in ("text", "code") else "code"
-    system_prompt = (
-        "You are a concise code explanation assistant. "
-        "Explain what the code does, why each key part matters, and any important gotchas. "
-        "Use simple language suitable for a developer learning this topic. "
-        "Use Markdown with inline code for identifiers. Keep it under 150 words."
+    messages = CODE_EXPLAINER.messages(language=lang_label, code=payload.code)
+    # The snippet is the learner's own text: a LEARNER trace, redacted by default.
+    trace = tracing.start_trace(
+        "explain-code", content=tracing.LEARNER, input=payload.code,
+        user_id=user.id, metadata={"language": lang_label},
     )
-    user_message = f"Explain this {lang_label} code:\n\n```{lang_label}\n{payload.code}\n```"
-    messages = llm_service.build_chat_messages(system_prompt, [], user_message)
-    return StreamingResponse(_sse(llm_service.stream_chat(messages)), media_type="text/event-stream")
+
+    def explanation():
+        parts = []
+        try:
+            stream = llm_service.stream_chat(messages, feature="generate-code-explanation")
+            for chunk in tracing.iterate_within(trace, stream):
+                parts.append(chunk)
+                yield chunk
+        finally:
+            trace.end(output="".join(parts))
+
+    return StreamingResponse(_sse(explanation()), media_type="text/event-stream")

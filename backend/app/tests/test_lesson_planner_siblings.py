@@ -6,7 +6,7 @@
 # These tests pin the one thing that would otherwise be invisible: that the names actually
 # reach the rendered prompt.
 
-from app.prompts.lesson_planner import LESSON_PLANNER
+from app.engine.basic.prompts_langfuse import LESSON_PLANNER
 from app.integrations.ai.llm_service import LLMService
 
 

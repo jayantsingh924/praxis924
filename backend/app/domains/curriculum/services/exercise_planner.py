@@ -36,54 +36,8 @@ COGNITIVE_ANGLES: List[str] = [
 # code-grounded until someone decides otherwise.
 CODE_GROUNDED_ANGLES: set = {"predict_output", "trace_execution", "spot_the_bug"}
 
-# 2026-08-17 follow-up fix: reviewing a real diversity-fix batch before publish found
-# ~1/3 of exercises on these three angles said "the following code snippet" and then
-# never showed one — the angle asked the model to reason ABOUT code without a hard
-# requirement that the code be embedded, and the model complied with the FORMAT while
-# dropping the code. `_EMBED_CODE_REMINDER` is appended to each affected angle's own
-# instruction (not a separate prompt block) so it reads as part of THAT instruction,
-# not a generic rule easy to skim past. `exercise_validators.references_uncontained_code`
-# is the deterministic backstop — this reminder reduces how often that gate has to
-# reject and retry a slot, it is not the only line of defense.
-_EMBED_CODE_REMINDER = (
-    " You MUST paste the actual code as a fenced ```python code block directly inside "
-    "the question text itself — never write \"the following code\" or \"this snippet\" "
-    "without literally including it right there."
-)
-
-ANGLE_INSTRUCTIONS: Dict[str, str] = {
-    "predict_output": (
-        "Show a short code snippet using this lesson's own concepts and ask what it "
-        "prints, returns, or evaluates to." + _EMBED_CODE_REMINDER
-    ),
-    "spot_the_bug": (
-        "Show a short snippet with a subtle, realistic mistake related to this lesson's "
-        "topic and ask what is wrong with it or which part causes the problem." + _EMBED_CODE_REMINDER
-    ),
-    "choose_correct_usage": (
-        "Give several short snippets and ask which one correctly achieves a stated "
-        "behavior (the others should be plausible-looking misuses, not silly distractors)."
-    ),
-    "complete_the_code": (
-        "Describe a behavior and ask which option correctly completes or fills a gap in "
-        "a snippet to achieve it."
-    ),
-    "compare_behavior": (
-        "Give two similar snippets and ask how their behavior or output differs." + _EMBED_CODE_REMINDER
-    ),
-    "trace_execution": (
-        "Ask the learner to trace execution step by step — e.g. what a variable holds, "
-        "or what runs next, at a specific point in a snippet." + _EMBED_CODE_REMINDER
-    ),
-    "reasoning_why": (
-        "Ask WHY a construct behaves a certain way or WHEN to prefer one approach over "
-        "another, grounded in this lesson's own examples — not a bare definition."
-    ),
-    "edge_case": (
-        "Ask about a boundary or edge case specific to this lesson's topic (e.g. empty "
-        "input, zero iterations, no match found)."
-    ),
-}
+# Question-style instructions per cognitive angle live with the other prompts.
+from app.domains.curriculum.prompts import ANGLE_INSTRUCTIONS  # noqa: E402,F401
 
 
 class LessonMetadata(BaseModel):

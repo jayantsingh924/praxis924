@@ -8,7 +8,8 @@
 # providers this codebase documents as TPM/quota-fragile, to defend against the
 # lowest-severity failure here.
 
-from app.prompts.chat_templates import LUCY_SCOPE_INSTRUCTION, OFF_TOPIC_MARKER
+from app.domains.mentor.prompts import LUCY_SCOPE_INSTRUCTION
+from app.domains.mentor.prompts_langfuse import OFF_TOPIC_MARKER
 from app.domains.mentor.services.lucy_service import _CRISIS_FALLBACK_REPLY, classify_safety, safety_fallback_for
 
 

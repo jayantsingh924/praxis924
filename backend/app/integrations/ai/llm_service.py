@@ -3,16 +3,19 @@
 
 import hashlib
 import logging
+from contextvars import ContextVar
 import time
+from datetime import datetime, timezone
 import urllib.request
 import urllib.error
 import json
 import re
 import redis
 from app.core.config import settings
+from app.integrations.observability import tracing
 from app.domains.curriculum.models.content import DOMAIN_KINDS, DifficultyLevel, LearningPathType, LearningLevel
 from app.domains.curriculum.services.curriculum_validators import validate_plan
-from app.domains.curriculum.services.exercise_planner import ANGLE_INSTRUCTIONS
+from app.domains.curriculum.prompts import ANGLE_INSTRUCTIONS
 
 logger = logging.getLogger("Praxis924.LLM")
 
@@ -32,6 +35,43 @@ _MAX_RETRIES = 2
 _REQUEST_TIMEOUT = 90
 # Client errors that won't resolve by retrying (auth, billing, missing model).
 _NON_RETRYABLE_STATUS = {400, 401, 402, 403, 404}
+
+# Token usage of the provider response that just answered, for the Langfuse
+# generation (model + tokens = automatic cost). A ContextVar, not an attribute:
+# the singleton serves concurrent requests on many threads.
+_last_usage: ContextVar = ContextVar("praxis924_llm_last_usage", default=None)
+
+
+def _usage_details(usage) -> dict:
+    """OpenAI-shaped usage ({prompt_tokens, completion_tokens}) -> Langfuse usage_details."""
+    if not isinstance(usage, dict):
+        return {}
+    details = {"input": usage.get("prompt_tokens"), "output": usage.get("completion_tokens")}
+    return {k: int(v) for k, v in details.items() if isinstance(v, (int, float))}
+
+
+def _prompt_trace(messages: list, feature: str):
+    """Trace metadata for one LLM call, plus the Langfuse prompt client to link the
+    generation to (None when the code text was used or no prompt matched). Matching
+    runs only when tracing is on, so it costs nothing otherwise."""
+    meta = {"feature": feature}
+    if tracing.get_client() is None:
+        return meta, None
+    from app.core.prompt_registry import find_prompt
+
+    link = find_prompt(messages)
+    if link is None:
+        return meta, None
+    meta["prompt_name"] = link.name
+    meta["prompt_version"] = link.version
+    return meta, link.langfuse_prompt
+
+
+def _note_usage(usage) -> None:
+    """Record the usage of a non-streamed response for the current _chat attempt."""
+    details = _usage_details(usage)
+    if details:
+        _last_usage.set(details)
 
 
 def _strip_echoed_context_header(text: str) -> str:
@@ -251,6 +291,7 @@ class LLMService:
             try:
                 with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as response:
                     res_data = json.loads(response.read().decode("utf-8"))
+                    _note_usage(res_data.get("usage"))
                     return res_data["choices"][0]["message"]["content"]
             except urllib.error.HTTPError as e:
                 if e.code in _NON_RETRYABLE_STATUS:
@@ -315,6 +356,7 @@ class LLMService:
                         logger.error("OpenAI returned no choices: %s", str(res_data.get("error"))[:300])
                         self._set_cooldown("openai")
                         return None
+                    _note_usage(res_data.get("usage"))
                     return res_data["choices"][0]["message"]["content"]
             except urllib.error.HTTPError as e:
                 detail = ""
@@ -383,6 +425,7 @@ class LLMService:
                         logger.error("OpenRouter returned no choices: %s", str(res_data.get("error"))[:300])
                         self._set_cooldown("openrouter")
                         return None
+                    _note_usage(res_data.get("usage"))
                     return res_data["choices"][0]["message"]["content"]
             except urllib.error.HTTPError as e:
                 detail = ""
@@ -434,6 +477,7 @@ class LLMService:
             try:
                 with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as response:
                     res_data = json.loads(response.read().decode("utf-8"))
+                    _note_usage(res_data.get("usage"))
                     return res_data["choices"][0]["message"]["content"]
             except urllib.error.HTTPError as e:
                 detail = ""
@@ -490,6 +534,7 @@ class LLMService:
             try:
                 with urllib.request.urlopen(req, timeout=_REQUEST_TIMEOUT) as response:
                     res_data = json.loads(response.read().decode("utf-8"))
+                    _note_usage(res_data.get("usage"))
                     return res_data["choices"][0]["message"]["content"]
             except urllib.error.HTTPError as e:
                 detail = ""
@@ -558,6 +603,10 @@ class LLMService:
                 system_instruction=system, temperature=temperature, max_output_tokens=max_tokens,
             )
             resp = self.gemini.models.generate_content(model=self.gemini_model, contents=contents, config=cfg)
+            um = getattr(resp, "usage_metadata", None)
+            if um is not None:
+                _note_usage({"prompt_tokens": getattr(um, "prompt_token_count", None),
+                             "completion_tokens": getattr(um, "candidates_token_count", None)})
             return resp.text
         except Exception as e:
             logger.error("Gemini generation error: %s", e)
@@ -566,7 +615,7 @@ class LLMService:
             return None
 
     def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048, use_cache: bool = True,
-              feature: str = "chat"):
+              feature: str = "chat", prompt_version: str | None = None):
         """Route a chat completion to the active provider, then fail over down the
         priority chain (Groq -> NVIDIA -> Gemini -> HF) when it produces nothing —
         e.g. a quota-exhausted primary no longer takes the whole platform down.
@@ -580,12 +629,21 @@ class LLMService:
         reuse: exercise generation asks several slots the same prompt on purpose (via
         round-robin objectives), so caching would hand every slot the same question —
         and a cached empty/invalid item would defeat the per-slot retry. The cache is
-        right for section (re)generation; wrong for exercises."""
+        right for section (re)generation; wrong for exercises.
+
+        Tracing: each provider ATTEMPT is its own Langfuse generation named after
+        `feature` (stable, so evaluators/dashboards can target it), with the model,
+        tokens and a WARNING level when it produced nothing — the failover chain is
+        visible in the trace instead of buried in log lines."""
         models = {
             "openai": self.openai_model, "openrouter": self.or_model, "groq": self.groq_model,
             "nvidia": self.nvidia_model, "gemini": self.gemini_model, "hf": self.hf_model,
         }
         start = time.monotonic()
+        model_parameters = {"temperature": temperature, "max_tokens": max_tokens}
+        trace_meta, prompt_link = _prompt_trace(messages, feature)
+        if prompt_version:
+            trace_meta["prompt_version"] = str(prompt_version)
 
         def _obs(provider, status, out, cache_hit):
             # One lightweight structured line per LLM request — feature/provider/model/
@@ -618,6 +676,11 @@ class LLMService:
             cached = self._get_cached(cache_key)
             if cached:
                 _obs(self.provider, "cache_hit", cached, True)
+                # A span, not a generation: no model ran, so it must not count as
+                # a model call or carry cost.
+                tracing.start_child(
+                    feature, input=messages, metadata={**trace_meta, "cache_hit": True},
+                ).end(output=cached)
                 return cached
 
         full_chain = [self.provider] + [p for p in ("openai", "openrouter", "groq", "nvidia", "gemini", "hf") if p != self.provider]
@@ -630,28 +693,40 @@ class LLMService:
         elif len(chain) < len(full_chain):
             skipped = [name for name in full_chain if name not in chain]
             logger.info("LLM chain skipping providers in cooldown: %s", ", ".join(skipped))
-        for name in chain:
-            result = queries[name](messages, temperature=temperature, max_tokens=max_tokens)
+        for attempt, name in enumerate(chain, 1):
+            gen = tracing.start_generation(
+                feature, model=models.get(name) or self.model_name, input=messages,
+                model_parameters=model_parameters, prompt=prompt_link,
+                metadata={**trace_meta, "provider": name, "attempt": attempt, "failover": name != self.provider},
+            )
+            _last_usage.set(None)
+            try:
+                result = queries[name](messages, temperature=temperature, max_tokens=max_tokens)
+            except BaseException as exc:
+                gen.end(level="ERROR", status_message=f"{type(exc).__name__}: {exc}")
+                raise
             if result:
                 if name != self.provider:
                     logger.warning("LLM failover: %s answered after %s produced nothing.", name, self.provider)
                 if cache_key is not None:
                     self._set_cached(cache_key, result)
                 _obs(name, "success", result, False)
+                gen.end(output=result, usage_details=_last_usage.get())
                 return result
+            gen.end(level="WARNING", status_message=f"{name} produced nothing; failing over")
         _obs("-", "all_failed", None, False)
         logger.error("All LLM providers failed (chain tried: %s).", ", ".join(chain))
         return None
 
     def _run_llm(self, system_prompt: str, user_message: str, *, temperature: float = 0.5, max_tokens: int = 2048,
-                 use_cache: bool = True, feature: str = "chat"):
+                 use_cache: bool = True, feature: str = "chat", prompt_version: str | None = None):
         """Run a single-turn completion. Returns text or None."""
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_message},
         ]
         return self._chat(messages, temperature=temperature, max_tokens=max_tokens, use_cache=use_cache,
-                          feature=feature)
+                          feature=feature, prompt_version=prompt_version)
 
     def _authoring(self):
         """Lesson-authoring prompts come from the installed engine (see app/engine). The
@@ -666,7 +741,7 @@ class LLMService:
         trail needed before any real usage-metrics/tracing system exists."""
         user = spec.render_user(**template_kwargs)
         out = self._run_llm(spec.system_prompt, user, temperature=spec.temperature, max_tokens=spec.max_tokens,
-                            feature=spec.name)
+                            feature=spec.name, prompt_version=getattr(spec, "version", None))
         logger.info(
             "LLM prompt=%s version=%s provider=%s output_chars=%s",
             spec.name, spec.version, self.provider, len(out) if out else 0,
@@ -769,20 +844,12 @@ class LLMService:
         """
         if not self.available:
             return None
-        system = (
-            "You compress tutoring conversations. Produce a terse, factual summary of what the "
-            "learner asked and what was explained, preserving concrete facts (topics, code, "
-            "decisions, unresolved questions). No preamble, no commentary, no markdown headings."
-        )
-        prior = f"Summary of even earlier turns:\n{previous_summary}\n\n" if previous_summary else ""
-        user = (
-            f"{prior}Conversation turns to compress:\n{transcript}\n\n"
-            "Return only the summary text, under 150 words."
-        )
-        out = self._chat(
-            [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            temperature=0.1, max_tokens=400,
-        )
+        from app.domains.mentor.prompts import CONVERSATION_SUMMARIZER_PRIOR as PRIOR_SUMMARY
+        from app.domains.mentor.prompts_langfuse import CONVERSATION_SUMMARIZER as spec
+
+        prior = PRIOR_SUMMARY.format(previous_summary=previous_summary) if previous_summary else ""
+        out = self._chat(spec.messages(prior=prior, transcript=transcript),
+                         temperature=spec.temperature, max_tokens=spec.max_tokens)
         text = (out or "").strip()
         return text or None
 
@@ -795,9 +862,48 @@ class LLMService:
         messages.append({"role": "user", "content": user_message})
         return messages
 
-    def stream_chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+    def stream_chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048,
+                    feature: str = "stream-chat"):
         """Yield assistant text chunks for the active provider. Each provider self-heals:
-        if streaming fails or yields nothing, it falls back to a single non-streamed chunk."""
+        if streaming fails or yields nothing, it falls back to a single non-streamed chunk.
+
+        Traced as ONE generation over the whole stream (time-to-first-token included).
+        A fallback `_chat` shows up nested under it. A client disconnect still ends
+        the generation, with whatever had streamed so far."""
+        if settings.DISABLE_LLM or not self.available:
+            yield from self._stream_chat_impl(messages, temperature=temperature, max_tokens=max_tokens)
+            return
+        trace_meta, prompt_link = _prompt_trace(messages, feature)
+        gen = tracing.start_generation(
+            feature, model=self.model_name, input=messages,
+            model_parameters={"temperature": temperature, "max_tokens": max_tokens}, prompt=prompt_link,
+            metadata={**trace_meta, "provider": self.provider, "streamed": True},
+        )
+        parts = []
+        # Filled by the provider stream from its final usage chunk. A plain dict
+        # passed down, not the _last_usage ContextVar: under Starlette each
+        # streamed step runs in a fresh context, so a ContextVar would not survive.
+        usage: dict = {}
+        try:
+            stream = self._stream_chat_impl(messages, temperature=temperature, max_tokens=max_tokens, usage=usage)
+            for chunk in tracing.iterate_within(gen, stream):
+                if chunk and not parts:
+                    gen.update(completion_start_time=datetime.now(timezone.utc))
+                parts.append(chunk)
+                yield chunk
+        except GeneratorExit:
+            gen.end(output="".join(parts) or None, level="WARNING", status_message="client stopped reading the stream")
+            raise
+        except BaseException as exc:
+            gen.end(output="".join(parts) or None, level="ERROR", status_message=f"{type(exc).__name__}: {exc}")
+            raise
+        out = "".join(parts)
+        if out:
+            gen.end(output=out, usage_details=usage or None)
+        else:
+            gen.end(level="WARNING", status_message="stream produced nothing")
+
+    def _stream_chat_impl(self, messages: list, *, temperature: float, max_tokens: int, usage: dict | None = None):
         if settings.DISABLE_LLM:
             yield "Lucy is taking a short break due to heavy demand. Please try again in a few minutes."
             return
@@ -810,7 +916,7 @@ class LLMService:
                 "Content-Type": "application/json",
                 "Accept": "text/event-stream",
             }
-            yield from self._stream_openai("https://api.openai.com/v1/chat/completions", headers, messages, temperature, max_tokens)
+            yield from self._stream_openai("https://api.openai.com/v1/chat/completions", headers, messages, temperature, max_tokens, usage=usage)
         elif self.provider == "openrouter":
             headers = {
                 "Authorization": f"Bearer {self.or_key}",
@@ -819,14 +925,14 @@ class LLMService:
                 "X-Title": "Praxis924",
                 "Accept": "text/event-stream",
             }
-            yield from self._stream_openai("https://openrouter.ai/api/v1/chat/completions", headers, messages, temperature, max_tokens)
+            yield from self._stream_openai("https://openrouter.ai/api/v1/chat/completions", headers, messages, temperature, max_tokens, usage=usage)
         elif self.provider == "nvidia":
             headers = {
                 "Authorization": f"Bearer {self.nvidia_key}",
                 "Content-Type": "application/json",
                 "Accept": "text/event-stream",
             }
-            yield from self._stream_openai("https://integrate.api.nvidia.com/v1/chat/completions", headers, messages, temperature, max_tokens)
+            yield from self._stream_openai("https://integrate.api.nvidia.com/v1/chat/completions", headers, messages, temperature, max_tokens, usage=usage)
         elif self.provider == "groq":
             headers = {
                 "Authorization": f"Bearer {self.groq_key}",
@@ -834,22 +940,29 @@ class LLMService:
                 "User-Agent": "Mozilla/5.0 (compatible; Praxis924/1.0; +https://praxis924.local)",
                 "Accept": "text/event-stream",
             }
-            yield from self._stream_openai("https://api.groq.com/openai/v1/chat/completions", headers, messages, temperature, max_tokens)
+            yield from self._stream_openai("https://api.groq.com/openai/v1/chat/completions", headers, messages, temperature, max_tokens, usage=usage)
         elif self.provider == "hf":
             headers = {"Authorization": f"Bearer {self.hf_token}", "Content-Type": "application/json"}
+            # No usage request here: HF's router fronts many backends and not all
+            # accept stream_options.
             yield from self._stream_openai("https://router.huggingface.co/v1/chat/completions", headers, messages, temperature, max_tokens)
         elif self.provider == "gemini":
-            yield from self._stream_gemini(messages, temperature, max_tokens)
+            yield from self._stream_gemini(messages, temperature, max_tokens, usage=usage)
         else:
             out = self._chat(messages, temperature=temperature, max_tokens=max_tokens)
             if out:
                 yield out
 
-    def _stream_openai(self, url: str, headers: dict, messages: list, temperature: float, max_tokens: int):
+    def _stream_openai(self, url: str, headers: dict, messages: list, temperature: float, max_tokens: int,
+                       usage: dict | None = None):
         payload = {
             "model": self.model_name, "messages": messages,
             "temperature": temperature, "max_tokens": max_tokens, "stream": True,
         }
+        if usage is not None:
+            # Ask for a final usage chunk (tokens -> cost in Langfuse). If a provider
+            # rejected it, got_any stays False and the _chat fallback below answers.
+            payload["stream_options"] = {"include_usage": True}
         body = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
         got_any = False
@@ -863,7 +976,13 @@ class LLMService:
                     if data == "[DONE]":
                         break
                     try:
-                        delta = json.loads(data)["choices"][0].get("delta", {}).get("content")
+                        event = json.loads(data)
+                    except Exception:
+                        continue
+                    if usage is not None and event.get("usage"):
+                        usage.update(_usage_details(event["usage"]))
+                    try:
+                        delta = event["choices"][0].get("delta", {}).get("content")
                     except Exception:
                         delta = None
                     if delta:
@@ -876,7 +995,7 @@ class LLMService:
             if out:
                 yield out
 
-    def _stream_gemini(self, messages: list, temperature: float, max_tokens: int):
+    def _stream_gemini(self, messages: list, temperature: float, max_tokens: int, usage: dict | None = None):
         from google.genai import types
         system = None
         contents = []
@@ -892,6 +1011,10 @@ class LLMService:
                 system_instruction=system, temperature=temperature, max_output_tokens=max_tokens,
             )
             for chunk in self.gemini.models.generate_content_stream(model=self.model_name, contents=contents, config=cfg):
+                um = getattr(chunk, "usage_metadata", None)
+                if usage is not None and um is not None:
+                    usage.update(_usage_details({"prompt_tokens": getattr(um, "prompt_token_count", None),
+                                                 "completion_tokens": getattr(um, "candidates_token_count", None)}))
                 if getattr(chunk, "text", None):
                     got_any = True
                     yield chunk.text
@@ -1288,7 +1411,11 @@ class LLMService:
             # Worded as guidance at the point of use too, so the range cannot read as an
             # instruction even if the model skims the rules section above.
             if rng:
-                return f"{line} — typically around {rng} learning paths (guidance, not a quota)"
+                line = f"{line} — typically around {rng} learning paths (guidance, not a quota)"
+            # Existing paths hold real lessons: the plan must place them, not re-propose them.
+            if d.get("paths"):
+                from app.domains.curriculum.services.plan_existing_paths import render_existing
+                line = f"{line}\n{render_existing(str(d.get('name')), d['paths'])}"
             return line
 
         rendered_existing = (

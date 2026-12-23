@@ -180,11 +180,11 @@ Legend: `Done` = implemented; `Partial` = implemented but incomplete or not full
 
 | Prompt / AI function | File | Used by | Status |
 | --- | --- | --- | --- |
-| Lucy role system prompts | `backend/app/prompts/chat_templates.py` | `lucy_service.py` | Active |
-| Lucy style prompts | `backend/app/prompts/chat_templates.py` | `lucy_service.py` | Active |
-| Lucy grounding instruction | `backend/app/prompts/chat_templates.py` | `lucy_service.py` | Active |
-| Lucy error-correction instruction | `backend/app/prompts/chat_templates.py` | `lucy_service.py` | Active |
-| Lucy safety instruction | `backend/app/prompts/chat_templates.py` | `lucy_service.py` | Active |
+| Lucy role system prompts | private engine `tutor/prompts.py` (basic: `backend/app/engine/basic/prompts.py`) | `lucy_service.py` via the engine | Active |
+| Lucy style prompts | private engine `tutor/prompts.py` | `lucy_service.py` via the engine | Active |
+| Lucy grounding instruction | `backend/app/domains/mentor/prompts.py` | `lucy_service.py` | Active |
+| Lucy error-correction instruction | private engine `tutor/prompts.py` (basic: `backend/app/engine/basic/prompts.py`) | `lucy_service.py` via the engine | Active |
+| Lucy safety instruction | `backend/app/domains/mentor/prompts.py` | `lucy_service.py` | Active |
 | ~~Lesson tutor system prompt~~ | ~~`backend/app/services/tutor_chain.py`~~ | — | Removed (file deleted; was unreferenced) |
 | Section generation prompt | `backend/app/services/llm_service.py::generate_section` | DBOS generation | Active |
 | Section scoring prompt | `backend/app/services/llm_service.py::score_section` | DBOS generation | Active |
@@ -194,12 +194,12 @@ Legend: `Done` = implemented; `Partial` = implemented but incomplete or not full
 | Lesson metadata extraction | `backend/app/services/llm_service.py::extract_lesson_metadata` | Exercise planner | Active |
 | Exercise generation prompt | `backend/app/services/llm_service.py::generate_exercises` | DBOS generation | Active, MCQ-only planner upstream |
 | Glossary generation prompt | `backend/app/services/llm_service.py::generate_glossary` | DBOS generation | Active, best-effort |
-| Syllabus designer | `backend/app/prompts/syllabus_designer.py` | `generate_syllabus` | Active |
+| Syllabus designer | `backend/app/engine/basic/prompts.py` (production: private engine `prompts/prompts.py`) | `generate_syllabus` | Active |
 | Framework metadata prompt | `backend/app/services/llm_service.py::generate_framework_metadata` | Admin framework metadata | Active |
-| Curriculum designer | `backend/app/prompts/curriculum_designer.py` | Curriculum generation | Active |
-| Learning path designer | `backend/app/prompts/learning_path_designer.py` | Learning path metadata | Imported/available |
-| Curriculum gap reviewer | `backend/app/prompts/curriculum_gap_reviewer.py` | Curriculum gap review | Active |
-| Curriculum granularity reviewer | `backend/app/prompts/curriculum_granularity_reviewer.py` | Curriculum review | Active |
+| Curriculum designer | `backend/app/engine/basic/prompts.py` (production: private engine `prompts/prompts.py`) | Curriculum generation | Active |
+| Learning path designer | `backend/app/engine/basic/prompts.py` (production: private engine `prompts/prompts.py`) | Learning path metadata | Imported/available |
+| Curriculum gap reviewer | `backend/app/engine/basic/prompts.py` (production: private engine `prompts/prompts.py`) | Curriculum gap review | Active |
+| Curriculum granularity reviewer | `backend/app/engine/basic/prompts.py` (production: private engine `prompts/prompts.py`) | Curriculum review | Active |
 | Lesson arranger | `backend/app/services/llm_service.py::arrange_lessons` | Admin arrange | Active |
 | Syllabus restructure prompt | `backend/app/services/llm_service.py::restructure_syllabus` | Admin restructure | Active |
 | Challenge list prompt | `backend/app/services/llm_service.py::generate_challenge_list` | Challenge generation | Active |

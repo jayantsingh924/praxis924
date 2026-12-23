@@ -12,9 +12,9 @@ from app.core.config import settings
 from app.domains.mentor.repositories.chat_repository import chat_repository
 from app.domains.mentor.repositories.chat_audit_log_repository import chat_audit_log_repository
 from app.integrations.ai.llm_service import llm_service
-from app.prompts.chat_templates import (
-    build_grounding_instruction, LUCY_SAFETY_INSTRUCTION,
-    LUCY_SCOPE_INSTRUCTION, OFF_TOPIC_MARKER, build_mentor_observation_instruction,
+from app.domains.mentor.prompts import LUCY_HINDI_INSTRUCTION, LUCY_SAFETY_INSTRUCTION, LUCY_SCOPE_INSTRUCTION
+from app.domains.mentor.prompts_langfuse import (
+    OFF_TOPIC_MARKER, build_grounding_instruction, build_mentor_observation_instruction,
 )
 from app.domains.curriculum.services.exercise_revisions import resolve_attempt_content
 from app.engine import get_engine
@@ -221,7 +221,7 @@ def build_grounding_context(db: Session, session, override: dict = None) -> tupl
             lessons = (
                 db.query(ContentItem)
                 .filter(ContentItem.framework_id == framework_id, ContentItem.status == ContentStatus.published)
-                .order_by(ContentItem.order_index)
+                .order_by(ContentItem.order_index, ContentItem.slug)
                 .all()
             )
             text = f"Curriculum topics in {framework.name}: " + ", ".join(l.title for l in lessons)
@@ -362,32 +362,11 @@ def build_mentor_observation_context(db: Session, user) -> str:
 # style) — this only tells the model WHICH LANGUAGE to say it in. English is the
 # baseline and gets no extra instruction (byte-identical prompt, same reasoning
 # as the research evidence blocks being conditional on evidence being present).
-#
-# 🔒 LOCKED (owner correction, 2026-08-21): "Hindi mode" is Hinglish, NOT formal/
-# pure Hindi localization. The default register is natural Hinglish — English
-# sentence skeleton and vocabulary with Hindi mixed in for the explanation, not
-# Devanagari prose with English words dropped in. Devanagari is fine when it's
-# genuinely how a Hindi-speaking engineer would say it, never the DEFAULT mode.
-# This is the same rule content_localization.py's translation prompts follow —
-# keep the two in sync if either changes.
-_LUCY_HINDI_INSTRUCTION = (
-    "Respond in natural, conversational Hinglish — Hindi and English mixed the "
-    "way a Hindi-speaking developer actually talks, not formal or literary "
-    "Hindi and not a wall of Devanagari. Example register: 'Dependency "
-    "Injection ka simple matlab hai ki class apni dependencies khud create "
-    "nahi karti, balki unhe bahar se receive karti hai.' Keep ALL technical "
-    "terminology, framework/API names, and common product/UI words in "
-    "English exactly as an engineer would say them (e.g. FastAPI, Dependency "
-    "Injection, JWT, API, class, function, async/await, endpoint, HTTP, "
-    "GET/POST, Submit, Next, Continue, Review) — never translate these into "
-    "Hindi. Do not use overly formal, literary, or heavily Devanagari-only "
-    "Hindi."
-)
 
 
 def _language_instruction(user) -> str:
     if getattr(user, "preferred_language", "en") == "hi":
-        return _LUCY_HINDI_INSTRUCTION
+        return LUCY_HINDI_INSTRUCTION
     return ""
 
 

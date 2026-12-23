@@ -1,7 +1,8 @@
 # What is a Learning Path? — the content vocabulary
 
 **Status:** ✅ APPROVED 2026-07-22 — the single source of truth for content vocabulary.
-The rules below are embedded in `backend/app/prompts/vocabulary.py` and imported by every
+The rules below are embedded in the private engine's `praxis924_engine/prompts/prompts.py`
+(the open-source copy is in `backend/app/engine/basic/prompts.py`) and used by every
 prompt that proposes structure, so this document and the prompts cannot drift.
 **Applies to:** the planner prompt, the syllabus generator, every human author, and
 every future technology

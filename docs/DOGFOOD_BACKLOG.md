@@ -322,7 +322,7 @@ content. The ruling must answer, explicitly:
 **Why (7) is load-bearing:** Lucy deliberately has **no LangGraph checkpointer** so learner
 conversation content cannot live outside `export_lucy_data` / `delete_lucy_data`. An admin
 screen reading `recent_mistakes` becomes a **new consumer of learner data** and would re-open
-exactly the GDPR hole that decision closed. See `services/lucy_graph.py` and CLAUDE.md.
+exactly the GDPR hole that decision closed. See the engine tutor's `run_turn` and CLAUDE.md.
 
 ### Verified state behind C1 (2026-08-08) — do not re-derive this
 

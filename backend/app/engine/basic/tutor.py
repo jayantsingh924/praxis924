@@ -7,15 +7,21 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from app.prompts.chat_templates import build_error_correction_instruction
+from app.core.prompt_safety import fence_untrusted
+from app.engine.basic.prompts import (
+    ERROR_CORRECTION_CORRECT,
+    ERROR_CORRECTION_WRONG,
+    LEARNER_ROLE,
+    PERSONA,
+)
+
+def build_error_correction_instruction(context: str, is_correct: bool) -> str:
+    """The basic engine's error-correction instruction. The production engine has its
+    own teaching method; whichever is used, the attempt must stay inside the fence."""
+    return (ERROR_CORRECTION_CORRECT if is_correct else ERROR_CORRECTION_WRONG) + fence_untrusted(context)
+
 
 STYLES = {"tech_grad", "default", "topper_socratic", "motivator"}
-
-PERSONA = (
-    "You are Lucy, a patient and honest tutor for software engineers. Explain clearly, "
-    "use a short example where it helps, and check the learner's understanding with a "
-    "question at the end. Be kind, but never pretend a wrong answer is right."
-)
 
 
 class BasicTutor:
@@ -27,7 +33,7 @@ class BasicTutor:
 
     def persona_prompt(self, *, session, style: str) -> str:
         role = getattr(session, "role", None)
-        return PERSONA + (f" The learner is working towards: {role}." if role else "")
+        return PERSONA + (LEARNER_ROLE.format(role=role) if role else "")
 
     def error_correction_instruction(self, context: str, is_correct: bool) -> str:
         return build_error_correction_instruction(context, is_correct)
@@ -41,9 +47,10 @@ class BasicTutor:
     def run_turn(self, tools: list, messages: list) -> tuple:
         from app.integrations.ai.llm_runnable import llm_runnable
 
-        return llm_runnable.invoke(messages).content, []
+        # `feature` names the Langfuse generation; same name as the private engine's.
+        return llm_runnable.invoke(messages, feature="generate-lucy-reply").content, []
 
     def stream_turn(self, tools: list, messages: list):
         from app.integrations.ai.llm_service import llm_service
 
-        return llm_service.stream_chat(messages)
+        return llm_service.stream_chat(messages, feature="generate-lucy-reply")

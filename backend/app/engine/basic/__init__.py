@@ -12,7 +12,7 @@ from __future__ import annotations
 import importlib
 from functools import cached_property
 
-from app.engine.basic.prompts import ModulePromptProvider
+from app.engine.basic.prompts_langfuse import ModulePromptProvider
 
 
 def _load(module: str, attr: str | None = None):

@@ -84,7 +84,7 @@ the app and CI run without it.
   challenge, kept out of the reading view on purpose.
 - **Coding challenge** — per-lesson challenge graded live by AI (correctness, complexity, style).
 - **Mock interview** — progressive Q&A scoped to a framework, with a `/100` scorecard.
-- **Lucy** — the AI mentor chat. A LangGraph agent with read-only tools, streamed over **AG-UI**;
+- **Lucy** — the AI mentor chat, streamed over **AG-UI** (with the production engine, a LangGraph agent with read-only tools);
   opened from a lesson she is grounded in it, and citations are backend-derived, never
   model-invented.
 - **Mentor OS** — a canonical skill graph with per-skill mastery derived from real attempts
@@ -192,7 +192,8 @@ subsystems, each with its own model:
   advisory LLM review**, with human final authority.
 
 ### 4. Lucy + Mentor OS (the learner model)
-- **Lucy** (`domains/mentor/services/lucy_graph.py`) — a LangGraph agent with **4 read-only tools**
+- **Lucy** (`domains/mentor/services/lucy_service.py`, turn run by the engine tutor). The open-source basic engine answers with one
+  LLM call per turn and no tools. The production engine (private `praxis924-core`) runs a LangGraph agent with **4 read-only tools**
   (`search_curriculum`, `recent_mistakes`, `find_practice_exercise`, `current_progress`), tool
   calls as marker+JSON (works identically across all four providers), one LLM call per turn
   (answer **or** tool), a hard call budget, bounded token-budgeted history with a persisted summary,
@@ -232,12 +233,16 @@ subsystems, each with its own model:
 ## Quickstart
 
 ```bash
-cp .env.example .env        # then fill keys (see Configuration)
-docker compose up -d --build
+make setup     # creates .env, installs deps — then fill in .env (see Configuration)
+make up        # build + start everything
 # Frontend  http://localhost:3000   |  API  http://localhost:8000/docs
-docker compose logs -f backend      # live logs
-docker compose down                 # stop (keep data)   |  down -v = reset DB
+make logs      # live backend logs
+make down      # stop (keeps data)   |   make reset = wipe the DB and start fresh
 ```
+
+Run `make` to list every command. Full guide, including Windows setup:
+**[docs/getting-started/commands.md](docs/getting-started/commands.md)**. No `make`? Every target is
+a plain `docker compose` / `uv` / `npm` command — read the [`Makefile`](Makefile).
 
 - **Login** — a seeded admin is created on startup from `ADMIN_EMAIL` / `ADMIN_PASSWORD` and
   redirected to `/admin`.
@@ -275,15 +280,12 @@ Docker is the source of truth for anything shipped/tested end-to-end, but day-to
 backend/frontend natively with only `db` + `redis` in Docker:
 
 ```bash
-docker compose up -d db redis          # keep these two in Docker
-docker compose stop backend frontend   # free ports 8000/3000
-
-cd backend && uv run uvicorn app.main:app --reload --port 8000    # hot-reload
-cd frontend && npm run dev                                        # next dev, port 3000
+make dev       # db + redis in Docker; backend (uvicorn --reload) + frontend (next dev) locally
 ```
 
-Requires `backend/.env` (hostnames pointed at `localhost` instead of `db`/`redis`) and
-`frontend/.env.local` with `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`.
+`make dev` reuses the root `.env` and swaps the Docker hostnames (`db`, `redis`) for `localhost`, so
+no separate `backend/.env` is needed. The frontend calls `http://localhost:8000/api/v1` on its own
+when served from `localhost`. If a stray dev server holds a port, `make kill` frees 3000/8000.
 
 ---
 
@@ -298,6 +300,7 @@ All configuration is environment-driven (`.env`; git-ignored). Key settings:
 | `ALLOW_PAID_PROVIDERS` | Permit OpenAI/OpenRouter in production (default `False`) |
 | `REVIEW_LLM_PROVIDER` | Force a specific provider for the independent lesson-quality review |
 | `HF_TOKEN`, `EMBED_MODEL`, `EMBED_DIM` | RAG embeddings (Hugging Face) |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_PROMPTS_ENABLED` | Optional LLM tracing, cost dashboard and prompt overrides ([docs/architecture/langfuse.md](docs/architecture/langfuse.md)) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Seeded admin account on startup |
 | `CODE_RUNNER_PROVIDER` | `wandbox` (default) or `piston` (self-hosted) for the challenge sandbox |
 | `SEQ_URL`, `SEQ_ADMIN_PASSWORD_HASH`, `SEQ_REQUIRE_INGESTION_AUTH` | Structured logging sink (Seq) |
@@ -313,17 +316,17 @@ See `backend/app/core/config.py` for the full, documented settings model.
 ```
 backend/app/
   api/           shared dependencies + versioned router composition
-  core/          configuration, database, security, logging, middleware, exceptions
+  core/          configuration, database, security, logging, middleware, exceptions, prompt registry
   domains/       identity, curriculum, learning, mentor, community, administration
                  (each owns its api/, models/, repositories/, schemas/, services/)
-  integrations/  reusable AI, embeddings, email, and payment-provider adapters
+  engine/        the open-source "basic" engine (prompts, authoring, Lucy tutor) + the ENGINE_PROVIDER loader
+  integrations/  reusable AI, embeddings, email, payment adapters, Langfuse tracing (observability/)
   models/        explicit registry of every domain model for Alembic/create_all
-  prompts/       shared prompt templates
   scripts/       export_pool, import_pool, validate_pool, regen helpers
   seed_data/     bundled seed datasets
   tests/         pytest (unit + live-stack integration)
   main.py        application composition + DBOS workflow registration
-migrations/      Alembic environment + versioned schema alterations
+backend/migrations/  Alembic environment + versioned schema alterations
 frontend/src/
   app/(dashboard)/   learner: dashboard, learn/*, roadmap, chat (Lucy), messages, progress
   app/admin/         admin console: technologies → domain tree → frameworks → content/[id]
@@ -364,10 +367,16 @@ See [docs/features/content-pool.md](docs/features/content-pool.md).
 
 ## Testing
 
-- **Backend** — `cd backend && uv run pytest -q` (unit and contract tests, including exercise
-  identity and LLM-runnable AST checks; live-stack integration is behind the `integration` marker).
-- **Frontend** — `cd frontend && npm run test:e2e` (Playwright, desktop + mobile 375px specs for the
-  learner journey, admin console, and production acceptance). `next build` type-checks.
+- **`make check`** (~2.5 min, no Docker) — frontend lint + build, backend tests, content gate. Run it
+  while you work.
+- **`make verify`** (~40 min) — everything above plus the migration-drift check, live-stack
+  integration tests and the Playwright suite. Run it once before a PR.
+- **Backend** — `make test` (pytest in parallel; live-stack integration is behind the
+  `integration` marker).
+- **Frontend** — `make test-e2e` (Playwright, desktop + mobile 375px specs for the learner journey,
+  admin console, and production acceptance). `next build` type-checks.
+
+What each check covers and how to read a failure: [docs/getting-started/testing.md](docs/getting-started/testing.md).
 - **CI** (`ci.yml`) — backend pytest + migration-drift check; frontend lint + build (with
   `NEXT_PUBLIC_SITE_URL` validation); pushes images to GHCR.
 
@@ -397,7 +406,8 @@ The canonical work tracker (what is done, next, left) is
 [`docs/project-plan.md`](docs/project-plan.md). The full index lives in
 [docs/README.md](docs/README.md):
 
-- **Architecture** — system / DB / API design, content model, learner projection
+- **Getting started** — [everyday `make` commands](docs/getting-started/commands.md), [testing guide](docs/getting-started/testing.md), developer handbook
+- **Architecture** — system / DB / API design, content model, learner projection, [AI system](docs/architecture/ai-system.md), [prompts](docs/architecture/prompts.md), [Langfuse](docs/architecture/langfuse.md)
 - **Decisions** — 30+ ADRs (RAG, DBOS, exercise identity, content pool, Mentor OS, …)
 - **Ops** — runbooks: production deployment, SRE troubleshooting playbook, structured logging
 - **Product** — PRD, SRS, experience manifesto, journey audits

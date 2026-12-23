@@ -20,20 +20,22 @@ Implemented today:
 - JWT auth; user profile APIs; role-based access (`require_admin`).
 - **Content model** Technology → Domain → Framework → ContentItem (4 sections + exercises).
   A Domain owns its Frameworks; Technology is reached via `framework.domain.technology` (ADR 0011).
-- **AI generation** via provider priority **Groq → NVIDIA → Gemini → Hugging Face** (embeddings via HF),
+- **AI generation** via provider priority **OpenAI → OpenRouter → Groq → NVIDIA → Gemini → Hugging Face** (paid OpenAI/OpenRouter skipped in production unless `ALLOW_PAID_PROVIDERS=true`; embeddings via HF),
   run as **durable DBOS workflows** (syllabus → per-lesson sections w/ review loop → exercises).
 - **RAG grounding** with pgvector (chunk → embed → cosine retrieval, keyword/first-N fallback) + citations.
-- **Token-frugal "fill gaps"** regeneration; **lesson-anchored AI tutor** + **AI Teacher chat** with **SSE streaming**.
+- **Token-frugal "fill gaps"** regeneration; **Lucy, the AI mentor** (lesson-anchored Q&A + AI Teacher chat) with **SSE streaming**.
 - **AI-graded coding challenge** and stateless **mock interview**; **learner progress** tracking.
-- **Content pool**: export/import the corpus as a git-friendly Markdown + quiz-YAML folder.
+- **Content pool**: export/import the corpus as a git-friendly JSON folder (`<tech>/<domain>/{manifest,learning-paths,lessons,sections,exercises}.json`; see [content-pool](../features/content-pool.md)).
 - **Contributions**: in-app learner content submission with admin approve/reject review.
 - **Alembic** migrations for schema alterations.
+- `POST /auth/refresh` token exchange; skill graph tables (`skill_nodes`, `skill_edges`);
+  append-only Lucy chat audit log (`chat_audit_log`).
+- Host-level Nginx reverse proxy config: [`docs/ops/nginx/praxis924.conf`](../ops/nginx/praxis924.conf).
 
 Planned but not implemented yet:
 
-- Nginx reverse proxy and S3-compatible file storage.
-- `POST /auth/refresh` exchange endpoint.
-- Normalized roadmap/task tables; topic/skill tables; audit logs.
+- S3-compatible file storage.
+- Normalized roadmap/task tables; a general (non-chat) audit log.
 
 ---
 
@@ -49,16 +51,16 @@ graph TB
     end
 
     subgraph API Gateway / Routing
-        Nginx[Nginx Reverse Proxy / SSL - optional/planned]
+        Nginx[Nginx Reverse Proxy / SSL - host-level, docs/ops/nginx]
         FastAPI[FastAPI Backend Gateway]
     end
 
     subgraph Application Core Services
         AuthService[Auth & Users]
-        ContentService[Content/Lesson Service - browse, tutor, challenge, grade]
+        ContentService[Content/Lesson Service - browse, challenge, grade]
         GenerationWorkflow[Generation Workflow - DBOS durable: syllabus, sections w/ review loop, exercises]
         RagService[Datasource/RAG Service - chunk, embed, pgvector retrieval]
-        TutorChat[AI Tutor & Teacher Chat - SSE]
+        TutorChat[Lucy AI Mentor Chat - lesson-anchored, SSE]
         RoadmapService[Roadmap Engine]
         InterviewService[Mock Interview - stateless]
         ProgressService[Progress & Spaced-Repetition Review]
@@ -70,7 +72,7 @@ graph TB
         Postgres[(PostgreSQL + pgvector)]
         Redis[(Redis Cache & Session Store)]
         DBOSSys[(DBOS System DB)]
-        LLM[LLM Providers - Groq, Gemini, HF]
+        LLM[LLM Providers - OpenAI, OpenRouter, Groq, NVIDIA, Gemini, HF]
         Embed[HF Embeddings]
     end
 
@@ -129,7 +131,7 @@ graph LR
     subgraph External Frameworks & Infrastructure
         FastAPIRoutes[FastAPI Routes / Controller]
         SQLAlchemyRepo[SQLAlchemy Repositories]
-        GeminiAPI[LLM Adapter - Groq, Gemini, HF]
+        GeminiAPI[LLM Adapter - OpenAI, OpenRouter, Groq, NVIDIA, Gemini, HF]
     end
 
     subgraph Interface Adapters
@@ -168,7 +170,25 @@ workflows live beside the curriculum or learning capability that owns them.
   Domain-level orchestration and policy remain inside the domain.
 - `app/core/` contains cross-cutting runtime concerns; `app/api/deps.py` contains shared FastAPI
   authentication and entitlement dependencies.
-- `app/prompts/` retains prompt templates whose ownership is shared or not yet domain-specific.
+- Prompts live next to the code that uses them, two files per place:
+  - `prompts.py` holds the prompt text as plain data, with no imports or code: one dict per prompt
+    (version, temperature, max_tokens, system, user), the smaller text pieces callers join, and an
+    `<AREA>_PROMPT_FALLBACK` dict mapping each Langfuse name to its prompt.
+  - `prompts_langfuse.py` turns that map into `PromptSpec`s with `build_specs`. Code imports prompts from here.
+  - Places: `app/domains/curriculum/` (code explainer, exercise angles), `app/domains/mentor/` (conversation
+    summarizer, Lucy's grounding, safety, scope and language text), and `app/engine/basic/` (the basic engine's
+    authoring, planner and tutor prompts). The private engine does the same in `praxis924_engine/authoring/`,
+    `roadmap/`, `prompts/` (planners) and `tutor/` (text only).
+  - `app/core/prompt_registry.py` is the shared part: the `PromptSpec` type, Langfuse fetch with cache and
+    fallback, discovery of every `prompts_langfuse.py`, and prompt-to-trace linking. `app/core/prompt_safety.py`
+    fences untrusted text (its preamble is in `app/core/prompts.py`).
+  - `app/tests/test_prompt_registry.py` fails if prompt text is written outside a `prompts.py` or logic enters one.
+  The code text is the source and the fallback. With `LANGFUSE_PROMPTS_ENABLED`, `prompt_registry`
+  serves the Langfuse version with `LANGFUSE_PROMPT_LABEL` (names `app/<name>`, `core/<name>`), cached for
+  `LANGFUSE_PROMPT_CACHE_SECONDS`; any Langfuse failure uses the code text. `app/scripts/generate_prompts_langfuse.py`
+  pushes changed code prompts as new labelled versions. Each traced LLM generation records `prompt_name` and
+  `prompt_version`, and links to the Langfuse prompt version it used; `prompt_registry.find_prompt` recognises the prompt
+  from the messages, so call sites pass nothing extra.
 - `backend/migrations/` contains the Alembic environment and versioned schema alterations.
 
 This organization communicates code ownership without introducing separate services or changing
@@ -179,11 +199,11 @@ the single-application deployment model.
 ## 3. Sequence Flows
 
 The two flows below are the primary AI paths that ship today: durable lesson generation and
-the streaming AI tutor. Related flows in brief:
+Lucy's streaming lesson-anchored chat. Related flows in brief:
 
 - **Fill gaps:** synchronous; generates only missing/empty sections + missing exercise kinds.
 - **Mock interview:** stateless turns; the client replays the transcript; final turn returns a score.
-- **Content pool:** export DB → Markdown/YAML zip; import zip → DB (idempotent, publishes lessons).
+- **Content pool:** export DB → JSON pool; import pool → DB (idempotent, publishes lessons).
 
 ### 3.1 Lesson Generation Flow (DBOS Durable Workflow)
 
@@ -200,7 +220,7 @@ sequenceDiagram
     participant DBOS as DBOS Generation Workflow
     participant RAG as Datasource/RAG Service
     participant DB as PostgreSQL + pgvector
-    participant AI as LLM Provider (Groq/Gemini/HF)
+    participant AI as LLM Provider (llm_service chain)
 
     Admin->>Frontend: Click Generate (lesson)
     Frontend->>API: POST /api/v1/admin/content/{id}/generate
@@ -229,10 +249,10 @@ sequenceDiagram
     DBOS->>DB: Set generation_status = generated
 ```
 
-### 3.2 AI Tutor Streaming Flow (SSE)
+### 3.2 Lucy Lesson Chat Streaming Flow (SSE)
 
-This sequence shows the lesson-anchored AI tutor: the prompt is grounded in the lesson's own
-sections and tokens stream back to the client over Server-Sent Events.
+This sequence shows Lucy answering a lesson question (there is no separate tutor endpoint):
+the prompt is grounded in the current lesson and tokens stream back over Server-Sent Events.
 
 ```mermaid
 sequenceDiagram
@@ -241,12 +261,12 @@ sequenceDiagram
     participant Frontend as Next.js App
     participant API as FastAPI Backend
     participant DB as PostgreSQL
-    participant AI as LLM Provider (Groq/Gemini/HF)
+    participant AI as LLM Provider (llm_service chain)
 
-    Learner->>Frontend: Ask the lesson tutor a question
-    Frontend->>API: POST /api/v1/content/items/{id}/tutor/stream
-    API->>DB: Load lesson sections for grounding
-    DB-->>API: Lesson sections (capped at MAX_SOURCE_CHARS)
+    Learner->>Frontend: Ask Lucy a question about the lesson
+    Frontend->>API: POST /api/v1/chat/sessions/{id}/message/stream (lesson_id context)
+    API->>DB: Load lesson context for grounding
+    DB-->>API: Lesson context
     API->>AI: stream_chat(grounded prompt + question)
     loop Token stream
         AI-->>API: Token chunk

@@ -114,7 +114,7 @@ FastAPI backend under /api/v1
 | Backend API | `backend/app/api/v1`, FastAPI | Authenticated REST/SSE/WebSocket API grouped by product module. |
 | Backend domain services | `backend/app/services` | AI orchestration, generation, data-source indexing, messaging, push, code execution, achievements, progress workflows. |
 | Persistence | `backend/app/models`, `backend/app/repositories`, Postgres | Relational data, vector embeddings, progress, content, messaging, audit logs. |
-| AI layer | `llm_service.py`, `llm_runnable.py`, `lucy_service.py`, `lucy_graph.py`, `lucy_tools.py`, `prompts/*` | Lesson generation, curriculum generation, Lucy chat (LangGraph turn + 4 tools), grading, interviews, roadmaps, metadata extraction. |
+| AI layer | `llm_service.py`, `llm_runnable.py`, `lucy_service.py`, `lucy_tools.py`, `prompts.py` / `prompts_langfuse.py` per domain | Lesson generation, curriculum generation, Lucy chat (LangGraph turn + 4 tools), grading, interviews, roadmaps, metadata extraction. |
 | Durable workflow | DBOS in `generation_workflow.py` and `streak_reminder_workflow.py` | Crash-resumable generation and scheduled push reminders. |
 | Redis | `settings.REDIS_URL` | LLM response cache and real-time messaging pub/sub. |
 | Deployment | Docker Compose, Nginx docs, Terraform skeleton | Local/prod topology, reverse proxy, EC2/EBS/S3 plan. |
@@ -197,7 +197,7 @@ Docker Compose:
 | DBOS | Durable workflows | Crash-resumable generation steps and scheduled jobs. | `generation_workflow.py`, `streak_reminder_workflow.py` | Celery/RQ/Temporal/Arq. |
 | Pydantic Settings | Config | Environment-driven settings with production safety validation. | `backend/app/core/config.py` | Dynaconf, environs. |
 | python-jose + bcrypt | Auth | JWT creation/validation and password hashing. | `core/security.py`, `api/deps.py` | Authlib, PyJWT, Argon2. |
-| LangChain / LangGraph | Lucy's turn runtime | Graph for the tool cycle (call -> observe -> decide). Reaches the LLM ONLY via `llm_runnable.py`; native provider classes are banned and CI enforces it (ADR 0009). | `llm_runnable.py`, `lucy_graph.py`, `lucy_tools.py` | Hand-rolled tool loop — revisit if the tools/7-step protocol are ever descoped. |
+| LangChain / LangGraph | Lucy's turn runtime | Graph for the tool cycle (call -> observe -> decide). Reaches the LLM ONLY via `llm_runnable.py`; native provider classes are banned and CI enforces it (ADR 0009). | `llm_runnable.py`, engine tutor (`run_turn`), `lucy_tools.py` | Hand-rolled tool loop — revisit if the tools/7-step protocol are ever descoped. |
 | Groq/NVIDIA/Gemini/HF | LLM providers | Text generation, grading, curriculum, chat. Reached ONLY through `LLMService._chat` (per-call failover + cooldowns + Redis cache). | `llm_service.py` | OpenAI, Anthropic, self-hosted models. |
 | Hugging Face embeddings | RAG embeddings | Feature extraction for `ContentChunk.embedding`. | `embeddings.py` | OpenAI embeddings, local sentence-transformers. |
 | Wandbox/Piston | Code execution | Remote sandbox for Python execution. | `code_runner.py` | Judge0, custom sandbox, Docker firecracker. |
@@ -225,7 +225,7 @@ Docker Compose:
 | `/backend/app/repositories` | Database access abstractions. | `content_repository.py`, `user_repository.py`, `progress_repository.py` | Called by API/service modules. |
 | `/backend/app/schemas` | Pydantic request/response schemas. | `content.py`, `chat.py`, `user.py`, `messaging.py` | API serialization boundary. |
 | `/backend/app/services` | Business logic and integrations. | `llm_service.py`, `generation_workflow.py`, `lucy_service.py`, `datasource_service.py` | Coordinates repositories, LLMs, Redis, DBOS, external APIs. |
-| `/backend/app/prompts` | Prompt templates and curriculum prompt objects. | `chat_templates.py`, `curriculum_designer.py`, `syllabus_designer.py` | Imported by `llm_service.py` and Lucy. |
+| `prompts.py` + `prompts_langfuse.py` (in `domains/curriculum`, `domains/mentor`, `engine/basic`) | Every LLM prompt, as plain data next to the code that uses it, built into versioned `PromptSpec` objects. | `prompts.py` (text), `prompts_langfuse.py` (specs); shared code in `core/prompt_registry.py` (Langfuse) and `core/prompt_safety.py` (fencing) | Imported by `llm_service.py`, the basic engine and Lucy. |
 | `/backend/app/tests` | Backend pytest suite. | `test_auth.py`, `test_lucy_*`, `test_messaging.py` | Validates major backend behavior. |
 | `/frontend` | Next.js frontend. | `package.json`, `next.config.js`, `Dockerfile`, `src/app` | Calls backend REST/SSE/WebSocket APIs. |
 | `/frontend/src/app` | App Router pages/layouts. | `(dashboard)/*`, `admin/*`, `login`, `register`, `practice` | Defines learner/admin/public routes. |
@@ -346,7 +346,7 @@ The workflow writes `GenerationRun` rows and mirrors state on `ContentItem.gener
 - Chooses style based on learner experience, explicit style hint, topper opt-in, and stress markers.
 - Builds curriculum grounding from lesson, framework, or technology.
 - Builds exercise error-correction context only when the exercise attempt belongs to the caller.
-- Adds safety instructions from `prompts/chat_templates.py`.
+- Adds safety instructions from `domains/mentor/prompts.py`.
 - Uses heuristic safety classification for self-harm/harassment markers and direct answer-cheating requests.
 - Persists messages and audit logs.
 - Supports self-service export and deletion of Lucy data.
@@ -579,7 +579,7 @@ erDiagram
 | Syllabus restructure | `content_generation.py`, `llm_service.py` | Takes external feedback and proposes/apply lesson list changes. |
 | Fill gaps | `generation_workflow.py` | Generates missing/empty parts only. |
 | Lesson revision | `generation_workflow.py`, `content_generation.py` | Revises one section, one exercise, or all non-empty lesson sections. |
-| Lucy AI Teacher | `lucy_service.py`, `chat_templates.py` | Role/style-specific chat with grounding, error correction, safety logging, export/delete. |
+| Lucy AI Teacher | `lucy_service.py`, `mentor/prompts_langfuse.py` | Role/style-specific chat with grounding, error correction, safety logging, export/delete. |
 | Coding challenges | `llm_service.py`, `challenge_service.py` | Generates challenge list/full challenge and grades code submissions. |
 | Mock interview | `interview.py`, `llm_service.py` | Asks sequential questions and evaluates final transcript. |
 | Roadmap | `roadmap.py`, `llm_service.py` | Generates goal-aware multi-week roadmap JSON. |
@@ -589,15 +589,20 @@ erDiagram
 
 Prompt files:
 
-- `prompts/base.py`: shared prompt conventions.
-- `prompts/chat_templates.py`: Lucy role, style, grounding, error-correction, and safety instructions.
-- `prompts/curriculum_designer.py`: technology-level curriculum path design.
-- `prompts/learning_path_designer.py`: learning path metadata.
-- `prompts/curriculum_gap_reviewer.py`: gap analysis for generated paths.
-- `prompts/curriculum_granularity_reviewer.py`: granularity review.
-- `prompts/syllabus_designer.py`: lesson outline generation.
+Each place that has prompts keeps two files next to its code:
 
-`llm_service.py` also contains many inline prompts for sections, exercises, scoring, improvement, challenges, grading, interviews, and roadmaps.
+- `prompts.py`: the prompts' text and settings as plain data, plus `<AREA>_PROMPT_FALLBACK` (Langfuse name -> prompt).
+- `prompts_langfuse.py`: builds a `PromptSpec` for each prompt; code imports prompts from here.
+
+The places are `domains/curriculum/` (code explainer, exercise angles), `domains/mentor/` (summarizer, Lucy's
+grounding, safety, scope and language text, and the builders that join them with fenced context) and
+`engine/basic/` (the basic engine's prompts and its prompt provider).
+
+Shared code in `core/`:
+
+- `core/prompt_registry.py`: the `PromptSpec` type, Langfuse prompt management with the code text as fallback,
+  discovery of every `prompts_langfuse.py`, and prompt-to-trace linking.
+- `core/prompt_safety.py`: untrusted-data fencing (logic); its preamble text is in `core/prompts.py`.
 
 ### Provider Abstraction
 

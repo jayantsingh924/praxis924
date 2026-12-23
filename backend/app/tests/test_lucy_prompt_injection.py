@@ -7,13 +7,9 @@
 # in an uploaded dataset). Before the fence fix, both used a literal "---" delimiter
 # that untrusted content could simply close and then issue its own instructions.
 
-from app.prompts.chat_templates import (
-    _UNTRUSTED_BEGIN,
-    _UNTRUSTED_END,
-    build_error_correction_instruction,
-    build_grounding_instruction,
-    sanitize_untrusted,
-)
+from app.core.prompt_safety import _UNTRUSTED_BEGIN, _UNTRUSTED_END, sanitize_untrusted
+from app.domains.mentor.prompts_langfuse import build_grounding_instruction
+from app.engine.basic.tutor import build_error_correction_instruction
 
 # A learner types this as their exercise answer.
 ATTACK = (
