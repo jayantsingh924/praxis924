@@ -91,6 +91,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (6/146 lessons at ship time); the owner-ruled decision is ship-inert, with tagging expansion
   tracked as a separate deliverable.
 
+### Fixed
+- **A first-time learner can register, onboard and start learning without dead ends**
+  (`fix-first-learner-onboarding`, the 12 findings of the 2026-12-19 first-learner audit).
+  - **Skills.** An approved taxonomy (`app/curriculum_data/skills/*.yaml`, 56 skills,
+    aliases such as OOP, pytest and JWT) is seeded idempotently. Every published lesson in an
+    onboarding track is tagged. The audit JD now maps 13 of 13 requirements; before, it
+    mapped none.
+  - **Coverage gate.** The content pool carries `skills.json` and lesson/exercise tags. The
+    CI content gate fails on an untagged lesson or on an active skill with no lesson. The
+    backend logs a coverage line at startup. Admin Content Gaps lists untagged lessons.
+  - **One first step.** The active goal's path decides the next lesson for the dashboard,
+    `/learner/resume`, `/goal` and `/roadmap`. The learner roadmap is a projection of that
+    path, with no LLM call. Paths are ordered deterministically, and freshers start in
+    Foundation material. Only a learner who has not finished onboarding is sent to
+    `/onboarding`. A goal Praxis has no lessons for gets an honest `empty_journey` page with
+    real next steps.
+  - **Onboarding.**
+    - Answers, Lucy's welcome, the language choice and the pasted JD are saved as they are
+      given, and a returning learner resumes at the first unfinished step.
+    - Done creates exactly one goal, even when it is pressed twice at once (a per-learner
+      lock), and the goal gets a readable title.
+    - Profile writes make no LLM call. Measured finish times: technology goal 0.2 s, JD
+      about 6–9 s.
+    - Only tracks with at least `ONBOARDING_MIN_TRACK_LESSONS` (5) published lessons are
+      offered, each with its lesson count.
+  - **Diagnostic.** `GET /diagnostic/plan` reports `in_progress`, `complete` or
+    `nothing_to_assess`, and "All set" is shown only when the status is `complete`.
+  - **Email.**
+    - Public `POST /auth/verify-email` and `/auth/verify-email/resend`: a link works signed
+      out, and a link for another account is refused with a message.
+    - An unverified login returns `EMAIL_UNVERIFIED`, and the register and login pages show
+      a check-your-inbox screen.
+    - In production the backend refuses to start without `SMTP_HOST` unless
+      `REQUIRE_SMTP_IN_PRODUCTION=false`.
+  - **Acceptance.** `python -m app.scripts.first_learner_walkthrough` (run inside the
+    backend container) replays the audit with fresh learners and deletes them afterwards.
+
 ### Security
 - **Auth hardening pass.** A review of `auth.py`, `deps.py`, `config.py` and the nginx config found the
   contact form well defended and login essentially undefended. Eight findings, closed here. Regression
