@@ -1,31 +1,27 @@
 /*
- * Praxis924 — the learner-facing Goal Path (Goal Engine P0, first UI slice).
+ * Praxis924 — the learner-facing Goal page.
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
- * This page has ONE job: make it obvious that the path was computed for THIS learner's goal
- * and THIS learner's evidence — not generated as a course. So the two things that lead the
- * page are the removed-lessons line and the gap breakdown, not a lesson list; a lesson list
- * on its own is indistinguishable from any curriculum page and proves nothing.
+ * Owns the goal's STATE and the two-step creation flow (paste a JD -> review what Praxis read).
+ * The active goal itself is rendered by `goal-overview` in three parts: the one next step,
+ * what the role needs, and what Praxis doesn't teach yet. See that file for why the page was
+ * reshaped (a new learner could not tell what to do next).
  *
  * It renders exactly what `/goal-path/*` returns. No gap is computed here, nothing is
- * re-sorted, nothing is filtered: Mentor OS decides, the UI explains (ADR 0020's boundary).
- * Deliberately NOT on /journey — that surface is track-first and 393 lines deep, and folding
- * a goal-first decision surface into it would mean rewriting it. See the plan's open question
- * about which surface ultimately owns this.
+ * re-sorted: Mentor OS decides, the UI explains (ADR 0020's boundary).
  */
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import Link from "next/link"
-import {
-  Loader2, Target, CheckCircle2, ShieldQuestion, GraduationCap, AlertTriangle, ArrowRight,
-  Sparkles, RefreshCw, Briefcase, Award, Wrench, MessageSquareText,
-} from "lucide-react"
+import { Loader2, Target, ArrowRight, Sparkles, Briefcase, Award, Wrench, MessageSquareText } from "lucide-react"
 import { useAuthStore } from "@/shared/session/use-auth-store"
 import { GuestWall } from "@/domains/identity/components/guest-wall"
 import { extractError } from "@/shared/api/errors"
-import { goalPathService, GoalPath, GoalPathItem, GoalAnalysis } from "@/domains/learning/api/goal-path-service"
+import { goalPathService, GoalPath, GoalAnalysis } from "@/domains/learning/api/goal-path-service"
 import { DiagnosticPanel } from "@/domains/learning/components/diagnostic-panel"
+import {
+  GoalHeader, NextStepCard, RoleSkills, PlanList, NotOnPraxis,
+} from "@/domains/learning/components/goal-overview"
 
 /** The learner's own words for why they are here. Showing the raw enum ("Interview Prep" on a
  *  job-switch goal) reads as Praxis having misunderstood them. */
@@ -34,63 +30,6 @@ const INTENT_LABEL: Record<string, string> = {
   interview_prep: "Preparing for interviews",
   skill_enhancement: "Getting stronger in a technology",
   certification: "Preparing for a certification",
-}
-
-const ACTION_STYLES: Record<string, { label: string; cls: string; icon: typeof GraduationCap }> = {
-  learn: { label: "Learn", cls: "text-sky-300 bg-sky-500/10 border-sky-500/20", icon: GraduationCap },
-  validate: { label: "Validate", cls: "text-amber-300 bg-amber-500/10 border-amber-500/20", icon: ShieldQuestion },
-  content_gap: { label: "Not covered yet", cls: "text-slate-300 bg-slate-500/10 border-slate-500/20", icon: AlertTriangle },
-  skip: { label: "Skipped", cls: "text-emerald-300 bg-emerald-500/10 border-emerald-500/20", icon: CheckCircle2 },
-}
-
-function StatTile({ value, label, sub, tone }: {
-  value: number
-  label: string
-  sub: string
-  tone: "good" | "warn" | "info"
-}) {
-  const cls = tone === "good" ? "text-emerald-300" : tone === "warn" ? "text-amber-300" : "text-sky-300"
-  return (
-    <div className="rounded-xl border border-[#3a4a40]/25 bg-[#18221d] p-4">
-      <div className={`text-2xl font-bold ${cls}`}>{value}</div>
-      <div className="text-sm text-on-surface mt-0.5">{label}</div>
-      <div className="text-[11px] text-on-surface-variant mt-0.5">{sub}</div>
-    </div>
-  )
-}
-
-function PathRow({ item, index }: { item: GoalPathItem; index?: number }) {
-  const cfg = ACTION_STYLES[item.action] || ACTION_STYLES.learn
-  const Icon = cfg.icon
-  // Only a real lesson is clickable; a content gap has nothing to open, and linking it
-  // somewhere plausible would be worse than saying plainly that Praxis has no lesson yet.
-  const body = (
-    <div className="flex items-start gap-3 px-3 py-2.5">
-      {index != null && (
-        <span className="text-xs font-mono text-on-surface-variant/60 w-5 shrink-0 mt-1">{index + 1}</span>
-      )}
-      <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${cfg.cls}`}>
-        <Icon className="w-4 h-4" />
-      </div>
-      {/* min-w-0 is what lets the title truncate instead of widening the row. */}
-      <div className="flex-1 min-w-0">
-        <div className="text-sm text-on-surface font-medium">{item.title}</div>
-        <div className="text-[11px] text-on-surface-variant mt-0.5">{item.reason}</div>
-      </div>
-      <span className={`text-[10px] font-bold px-2 py-0.5 rounded border shrink-0 ${cfg.cls}`}>
-        {cfg.label}
-      </span>
-      {item.week_number && <span className="text-[10px] font-semibold text-on-surface-variant shrink-0">Week {item.week_number}</span>}
-      {item.lesson_id && <ArrowRight className="w-4 h-4 text-on-surface-variant/50 shrink-0 mt-1" />}
-    </div>
-  )
-  return item.lesson_id ? (
-    <Link href={`/learn/lessons/${item.lesson_id}`} className="block hover:bg-[#1d2a23] transition-colors">
-      {body}
-    </Link>
-  ) : (
-    <div>{body}</div>
-  )
 }
 
 export default function GoalPathPage() {
@@ -112,10 +51,12 @@ export default function GoalPathPage() {
   const [review, setReview] = useState<GoalAnalysis | null>(null)
   const [targetTitle, setTargetTitle] = useState("")
   const [targetWeeks, setTargetWeeks] = useState(16)
-  const [gapDrafts, setGapDrafts] = useState<Record<string, string>>({})
   // The learner CONFIRMS why they are here, on the review step. Defaulting silently to their
   // old onboarding answer is what produced "Preparing for interviews" on a job-switch goal.
   const [intent, setIntent] = useState<string>("")
+  // Whether the skill check has a question to ask. `null` until the panel has loaded, so the
+  // fallback next-step card never flashes before the check replaces it.
+  const [checkPending, setCheckPending] = useState<boolean | null>(null)
 
   /** `silent` refreshes the path WITHOUT flipping the page to its spinner.
    *
@@ -173,17 +114,6 @@ export default function GoalPathPage() {
     }
   }
 
-  const requestGapDraft = async (skillId: string | null) => {
-    if (!path || !skillId) return
-    setGapDrafts((current) => ({ ...current, [skillId]: "starting" }))
-    try {
-      const result = await goalPathService.generateGapDraft(path.goal_id, skillId)
-      setGapDrafts((current) => ({ ...current, [skillId]: result.status }))
-    } catch (err) {
-      setGapDrafts((current) => ({ ...current, [skillId]: `error:${extractError(err, "Could not request a lesson draft")}` }))
-    }
-  }
-
   if (!mounted || (token && loading)) {
     return <div className="flex justify-center py-24"><Loader2 className="w-7 h-7 text-primary animate-spin" /></div>
   }
@@ -202,51 +132,35 @@ export default function GoalPathPage() {
     )
   }
 
-  const s = path?.summary
-  const unmatchedRequirements = path?.unmapped_requirements.length ?? 0
-  const hasNoCatalogMatch = Boolean(path && s && path.requirements.length > 0 && s.required_skills === 0)
   const learnItems = path?.path.filter((i) => i.action !== "content_gap") ?? []
-  const gapItems = path?.path.filter((i) => i.action === "content_gap") ?? []
+  const waiting = path?.path.filter((i) => i.action === "content_gap") ?? []
+  const waitingIds = new Set(waiting.map((i) => i.skill_id).filter((id): id is string => Boolean(id)))
+  // Must-have skills are named first: the card shows three names, so they should be the ones
+  // that matter most for the role.
+  const mustHave = new Set(path?.gaps.filter((g) => g.priority === "high").map((g) => g.skill_id) ?? [])
+  const waitingNames = Array.from(new Set(
+    [...waiting]
+      .sort((a, b) => Number(mustHave.has(b.skill_id || "")) - Number(mustHave.has(a.skill_id || "")))
+      .map((i) => i.skill_name)
+      .filter((n): n is string => Boolean(n)),
+  ))
+  const showOverview = Boolean(path && step === "idle")
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-on-surface flex items-center gap-2">
-            <Target className="w-6 h-6 text-primary" />
-            {path ? `Your path to ${path.title}` : "Your path to a goal"}
-          </h1>
-          <p className="text-on-surface-variant text-sm mt-1">
-            Built from your goal and your current evidence — recalculated every time you prove a skill.
-          </p>
-          {path?.goal_type && (
-            <p className="text-[11px] text-on-surface-variant mt-0.5">
-              {INTENT_LABEL[path.goal_type] || path.goal_type.replace(/_/g, " ")}
-            </p>
-          )}
-        </div>
-        {path && (
-          <div className="flex items-center gap-2">
-            <button
-              // NEVER `onClick={load}`: the MouseEvent lands in `silent` and is truthy, so the
-              // explicit Recalculate button would silently stop showing its spinner.
-              onClick={() => load()}
-              className="h-9 px-3 inline-flex items-center gap-2 rounded-lg border border-[#3a4a40]/30 text-sm text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all"
-            >
-              <RefreshCw className="w-3.5 h-3.5" /> Recalculate
-            </button>
-            {/* "Change goal", never "New goal": one learner -> one active goal -> one active
-                journey. "New" implies a second concurrent journey, which is exactly the model
-                Mentor OS cannot keep coherent. */}
-            <button
-              onClick={() => setStep(step === "idle" ? "paste" : "idle")}
-              className="h-9 px-3.5 rounded-lg bg-primary-container text-on-primary-container text-sm font-bold hover:bg-primary transition-colors"
-            >
-              Change goal
-            </button>
-          </div>
-        )}
-      </div>
+      {path && showOverview ? (
+        <GoalHeader
+          path={path}
+          intentLabel={path.goal_type ? INTENT_LABEL[path.goal_type] || path.goal_type.replace(/_/g, " ") : null}
+          onRecalculate={() => load()}
+          onChangeGoal={() => setStep("paste")}
+        />
+      ) : (
+        <h1 className="text-2xl font-bold text-on-surface flex items-center gap-2">
+          <Target className="w-6 h-6 text-primary" />
+          {path ? "Change your goal" : "Your goal"}
+        </h1>
+      )}
 
       {error && (
         <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400">{error}</div>
@@ -454,213 +368,25 @@ export default function GoalPathPage() {
         </div>
       )}
 
-      {path && s && step === "idle" && (
+      {path && showOverview && (
         <>
-          {unmatchedRequirements > 0 && (
-            <section className="rounded-xl border border-amber-400/25 bg-amber-400/[0.06] p-4 space-y-3">
-              <div>
-                <h2 className="text-sm font-bold text-on-surface">Your goal is saved. Here&apos;s what happens next.</h2>
-                <p className="mt-1 text-sm text-on-surface-variant">
-                  {hasNoCatalogMatch
-                    ? `Praxis found ${path.requirements.length} requirements in this role, but none matched a skill in the current learning catalog. There is no personalized lesson path to start yet.`
-                    : `Praxis matched ${s.required_skills} of ${path.requirements.length} role requirements to skills. Start with the available steps below; the unmatched requirements are listed here and are not part of your study path yet.`}
-                </p>
-                {s.catalog_skills === 0 && (
-                  <p className="mt-2 text-xs text-amber-200">
-                    The learning catalog isn&apos;t set up in this environment yet. Adding another job description won&apos;t fix this; <Link href="/contact" className="font-semibold underline underline-offset-2">contact Praxis support</Link> so the catalog can be enabled.
-                  </p>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {hasNoCatalogMatch && <Link href="/learn" className="inline-flex h-9 items-center rounded-lg bg-primary-container px-3 text-xs font-bold text-on-primary-container hover:bg-primary">Browse available lessons</Link>}
-                <button type="button" onClick={() => setStep("paste")} className="inline-flex h-9 items-center rounded-lg border border-[#3a4a40]/35 px-3 text-xs font-semibold text-on-surface hover:bg-[#1d2a23]">Edit this goal</button>
-              </div>
-            </section>
-          )}
-          {path.schedule && (
-            <section className="rounded-xl border border-primary/20 bg-primary/[0.04] p-4 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-on-surface">Your time-boxed plan</h2>
-                <span className={`text-xs font-semibold ${path.schedule.state === "at_risk" || path.schedule.state === "blocked_by_content" ? "text-amber-300" : "text-emerald-300"}`}>
-                  {path.schedule.state === "complete" ? "Goal plan complete" : path.schedule.state === "blocked_by_content" ? "Waiting for missing lesson content" : path.schedule.state === "at_risk" ? "At risk for target date" : "On track for target date"}
-                </span>
-              </div>
-              <p className="text-xs text-on-surface-variant">
-                Target {new Date(path.schedule.target_date).toLocaleDateString()} · about {path.schedule.remaining_actions} actions left · estimated {path.schedule.estimated_weeks_remaining} week{path.schedule.estimated_weeks_remaining === 1 ? "" : "s"} at {path.schedule.weekly_capacity} actions/week.
-              </p>
-            </section>
-          )}
-          {/* WHAT PRAXIS UNDERSTOOD — first, because it is the answer to the question a
-              learner actually has after submitting a JD: "did it get me?" Everything below is
-              only trustworthy if this is right. */}
-          <section className="rounded-xl border border-[#3a4a40]/25 bg-[#18221d] p-4 space-y-3">
-            <h2 className="text-sm font-bold text-on-surface">What Praxis understood</h2>
-            <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-2 text-[12px]">
-              <div>
-                <dt className="text-on-surface-variant">Your target</dt>
-                <dd className="text-on-surface font-medium">{path.title}</dd>
-              </div>
-              <div>
-                <dt className="text-on-surface-variant">Why you&apos;re here</dt>
-                <dd className="text-on-surface font-medium">
-                  {INTENT_LABEL[path.goal_type || ""] || "Reaching a goal"}
-                </dd>
-              </div>
-            </dl>
-            <div>
-              <p className="text-[11px] text-on-surface-variant mb-1.5">
-                {path.requirements.length} role requirement{path.requirements.length === 1 ? "" : "s"} detected ·{" "}
-                {s.required_skills} matched to Praxis skills ·{" "}
-                {unmatchedRequirements} need a skill match · {s.content_gaps} need lesson content
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {path.gaps.map((g) => (
-                  <span key={g.skill_id}
-                    className="text-[11px] px-2 py-0.5 rounded border border-emerald-500/25 text-emerald-300 bg-emerald-500/[0.06]">
-                    {g.skill_name}
-                  </span>
-                ))}
-                {/* Uncovered requirements are NOT chipped here: the count line above already
-                    states how many there are, and the collapsed disclosure below names them.
-                    Listing them a third time inline is what turned this section into the data
-                    dump it was meant to replace. */}
-              </div>
-            </div>
-            <p className="text-[11px] text-on-surface-variant">
-              {path.path.length > 0
-                ? "Your next steps are based on this role and what you have already demonstrated."
-                : hasNoCatalogMatch
-                  ? "No study steps can be recommended until these requirements match the learning catalog."
-                  : "Your current evidence already covers the mapped skills in this goal."}
-            </p>
+          <section aria-label="Your next step" className="space-y-2">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant">Your next step</h2>
+            {/* The skill check renders itself when it has something to ask; otherwise the
+                next-step card does. Never both: one page, one primary action. */}
+            {/* Stays mounted once it has reported, so the "All set" it shows after the last
+                answer is not unmounted by the path refresh that answer triggers. */}
+            {(path.summary.needs_assessment > 0 || checkPending !== null) && (
+              <DiagnosticPanel onAssessed={refreshQuietly} onPending={setCheckPending} showIdleStatus />
+            )}
+            {(path.summary.needs_assessment === 0 || checkPending === false) && (
+              <NextStepCard path={path} firstLesson={learnItems.find((i) => i.lesson_id) ?? null} waitingSkills={waitingNames} />
+            )}
           </section>
 
-          {/* THE PROOF LINE. Everything else on this page is a curriculum list; this is the
-              only sentence that says the path was shaped by the learner's own evidence. */}
-          {s.removed_lessons > 0 && (
-            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4 flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm text-on-surface font-medium">
-                  We removed {s.removed_lessons} lesson{s.removed_lessons > 1 ? "s" : ""} because your
-                  evidence already shows you know {s.already_strong === 1 ? "that skill" : "those skills"}.
-                </p>
-                <p className="text-[11px] text-on-surface-variant mt-0.5">
-                  Prove more skills and this path shrinks again.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* "Needs assessment" is NOT "needs learning". Praxis has no evidence for these
-              skills, and saying a learner needs 8 lessons on the strength of zero data is a
-              claim it cannot support. The tile states whose gap it is: ours, not theirs. */}
-          {/* WHAT PRAXIS DOESN'T KNOW YET + the single next action. This is the PRIMARY call
-              to action while anything is unassessed — it renders first and most prominently.
-              It no longer hides "Start here" below it (STEP 14 correction, 2026-09-10):
-              an all-or-nothing gate on `needs_assessment === 0` made an independently
-              teachable, published lesson (a real "learn" item with a real lesson_id)
-              invisible for as long as ANY OTHER required skill stayed unassessed — and for a
-              skill whose lessons carry no exercise-level `skill_id` tag, that is PERMANENT,
-              not a passing state (a genuine content-authoring gap, tracked separately, not
-              fixed by this page). Two distinct questions were being conflated: "what does
-              Praxis not know about me yet" (the gate's honest job) and "what can I actually
-              go learn right now" (a fact the gate has no business hiding). DiagnosticPanel
-              stays the PRIMARY suggested action; "Start here" below is AVAILABLE learning —
-              not a second competing primary, just no longer a hidden one. */}
-          {s.needs_assessment > 0 && <DiagnosticPanel onAssessed={refreshQuietly} />}
-
-          {/* Per-skill honesty. A count alone still lets a learner assume the worst about
-              themselves; naming the skills AND saying whose gap it is (ours) does not. */}
-          {s.needs_assessment > 0 && (
-            <section className="rounded-xl border border-[#3a4a40]/25 bg-[#18221d]/40 p-3 space-y-2">
-              <h3 className="text-sm font-bold text-on-surface">
-                We haven&apos;t assessed {s.needs_assessment === 1 ? "1 skill" : `${s.needs_assessment} skills`} yet
-              </h3>
-              <p className="text-[11px] text-on-surface-variant">
-                That is a gap in what Praxis knows about you — not a judgement about what you can do.
-                The plan below is a starting point until you show us.
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {path.gaps.filter((g) => g.status === "needs_assessment").map((g) => (
-                  <span
-                    key={g.skill_id}
-                    className="text-[11px] px-2 py-0.5 rounded border border-[#3a4a40]/30 text-on-surface-variant"
-                  >
-                    {g.skill_name}
-                  </span>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Available learning — UNCONDITIONAL now (see the note above DiagnosticPanel).
-              Only rendered when there is something real to show: an empty `learnItems` can
-              mean either "fully proven" (already said by the removed-lessons line above,
-              nothing more to add) or "nothing mapped is teachable yet while other skills are
-              still unassessed" — asserting "your evidence already covers everything" would be
-              FALSE in the second case, so this section simply says nothing rather than risk
-              a dishonest claim. The honest picture in that state already comes from
-              DiagnosticPanel + the "haven't assessed" chips + the "not covered yet" details. */}
-          {learnItems.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="text-lg font-bold text-on-surface">
-              Start here <span className="text-sm font-normal text-on-surface-variant">· {learnItems.length} actions</span>
-            </h2>
-            <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10 overflow-hidden bg-[#18221d]/60">
-              {learnItems.map((i, idx) => <PathRow key={i.id} item={i} index={idx} />)}
-            </div>
-          </section>
-          )}
-
-          {path.skipped.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-lg font-bold text-on-surface">
-                Skipped <span className="text-sm font-normal text-on-surface-variant">· you already proved these</span>
-              </h2>
-              <div className="rounded-xl border border-[#3a4a40]/20 divide-y divide-[#3a4a40]/10 overflow-hidden bg-[#18221d]/60">
-                {path.skipped.map((i) => <PathRow key={i.id} item={i} />)}
-              </div>
-            </section>
-          )}
-
-          {/* Honesty surfaces: a requirement Praxis cannot teach is stated plainly rather than
-              filled with generic content. These are content-roadmap signals, not failures. */}
-          {(gapItems.length > 0 || path.unmapped_requirements.length > 0) && (
-            <details open={path.unmapped_requirements.length > 0} className="rounded-xl border border-[#3a4a40]/20 bg-[#18221d]/40">
-              {/* Keep unmatched requirements visible: these can explain why there is no next step. */}
-              <summary className="cursor-pointer select-none px-3 py-2.5 text-sm text-on-surface-variant hover:text-on-surface">
-                {gapItems.length + path.unmapped_requirements.length} requirement{gapItems.length + path.unmapped_requirements.length === 1 ? "" : "s"} need coverage
-              </summary>
-              <div className="px-3 pb-3 space-y-2">
-                {gapItems.map((i) => (
-                  <div key={i.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#3a4a40]/15 p-2.5">
-                    <p className="text-[12px] text-on-surface-variant">
-                    <span className="text-on-surface">{i.skill_name}</span> — required by your goal, no
-                    published lesson tagged to it yet.
-                    </p>
-                    <div className="flex items-center gap-2">
-                      {gapDrafts[i.skill_id || ""]?.startsWith("error:") && <span role="alert" className="text-[11px] text-red-300">{gapDrafts[i.skill_id || ""].slice(6)}</span>}
-                      <button type="button" disabled={!i.skill_id || ["starting", "generating"].includes(gapDrafts[i.skill_id || ""] || "")}
-                        onClick={() => requestGapDraft(i.skill_id)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-primary/25 px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-primary/10 disabled:opacity-50">
-                        {gapDrafts[i.skill_id || ""] === "generating" || gapDrafts[i.skill_id || ""] === "starting" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
-                        {gapDrafts[i.skill_id || ""] === "generating" ? "Draft generating" : gapDrafts[i.skill_id || ""] === "generated" ? "Draft ready for review" : "Request lesson draft"}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-                {gapItems.length > 0 && <p className="text-[10px] text-on-surface-variant">Requested lessons stay unpublished until reviewed and approved.</p>}
-                {path.unmapped_requirements.map((r) => (
-                  <p key={r.label} className="text-[12px] text-on-surface-variant">
-                    <span className="text-on-surface font-medium">{r.label}</span> — detected in your job description, but not matched to a Praxis skill yet.
-                  </p>
-                ))}
-              </div>
-            </details>
-          )}
-
-          <p className="text-[11px] text-on-surface-variant">{path.proof}</p>
+          <RoleSkills path={path} waitingIds={waitingIds} />
+          <PlanList items={learnItems} skipped={path.skipped} />
+          <NotOnPraxis requirements={path.unmapped_requirements} />
         </>
       )}
     </div>

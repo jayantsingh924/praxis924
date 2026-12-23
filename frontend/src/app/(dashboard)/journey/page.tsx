@@ -258,7 +258,10 @@ export default function RoadmapPage() {
         </div>
       )}
 
-      <p className="text-[11px] tracking-[0.24em] uppercase text-on-surface-variant/70 mb-12">Your journey</p>
+      {/* A goal journey carries its own heading (goal-journey-path.tsx). */}
+      {!goalFirst && (
+        <p className="text-[11px] tracking-[0.24em] uppercase text-on-surface-variant/70 mb-12">Your journey</p>
+      )}
 
       {stateFailed ? (
         <StoryUnavailable onRetry={loadStory} />
@@ -362,6 +365,16 @@ export default function RoadmapPage() {
 
       {/* Utility, deliberately last and quiet — these manage the journey, they are
           not part of reading it. */}
+      {/* For a goal learner these two are the LEGACY track-roadmap flow: pressing them builds
+          a roadmap that is not their goal's journey (see GoalJourneyEmpty below). The goal is
+          changed from /goal instead. */}
+      {goalFirst ? (
+        <div className="mt-16 pt-6 border-t border-outline-variant/15">
+          <Link href="/goal" className="text-xs text-on-surface-variant/70 hover:text-on-surface transition-colors">
+            Change goal
+          </Link>
+        </div>
+      ) : (
       <div className="mt-20 pt-6 border-t border-outline-variant/15 flex items-center gap-5">
         <button
           className="inline-flex items-center gap-2 text-xs text-on-surface-variant/70 hover:text-on-surface transition-colors disabled:opacity-40"
@@ -377,6 +390,7 @@ export default function RoadmapPage() {
           Customize
         </button>
       </div>
+      )}
 
       {/* Customize-path modal */}
       {showModal && (

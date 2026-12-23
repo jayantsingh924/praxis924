@@ -5,43 +5,42 @@
  * WHY THIS EXISTS (owner ruling, 2026-08-27): the capped, editorial `/journey` story
  * (`journey-story.tsx`) and the "whole road" explorer both read from
  * `learner_state.journey` / `/roadmap` — a GENERIC curriculum projection. For a learner
- * with an active goal, that is the wrong source: the backend's `GET /goal-path/current`
- * already computes the JD/target's COMPLETE requirement set (proven / teachable / content
- * gap / unmapped), and the Journey must render THAT contract exhaustively, not a
- * re-derived, capped slice of something else. Measured: a Deloitte-shaped JD produced a
- * clean-looking but silently narrowed journey — `.NET`/`Agentic AI`/`C#` with no visible
- * trace that most of the JD's competencies had no canonical skill yet.
+ * with an active goal, that is the wrong source: `GET /goal-path/current` already computes
+ * the target's COMPLETE requirement set, and the Journey renders THAT exhaustively.
+ * "Exhaustive rendering is not wrong on THIS screen" (owner) — nothing the target needs may
+ * go missing, so every skill and every not-yet-taught requirement stays visible.
  *
- * "Exhaustive rendering is not wrong on THIS screen" (owner) — the capped past/future
- * philosophy in `journey-story.tsx` stays exactly as-is for a learner with no goal; this
- * component is a deliberate, separate exception for the one surface where the whole
- * target must be visible, scrollable, start to end.
+ * PLAIN WORDS (2026-12-09): the first version spoke in engine terms ("content gap", "admin
+ * content queue", "canonical skill", "teachable now") and repeated one long sentence under
+ * every waiting skill. A new learner could not tell what to do. Each skill now carries a
+ * short status, the "lessons are coming" promise is said ONCE, and a goal with no lesson at
+ * all opens with the same "your lessons aren't ready yet" card the dashboard shows.
  *
- * ORDERING, without a backend change: `goalPath.gaps` is written by
- * `goal_path_service.build_path()` inside ONE loop over the canonical skill order, one
- * entry per required (mapped) skill, before that skill is branched into skip/validate/
- * content_gap/learn — so its order IS the canonical order. This component walks `gaps`
- * and looks up each skill's actual outcome from `path`/`skipped` by `skill_slug`, rather
- * than re-deriving an order of its own (a second ordering is exactly how two surfaces
- * drift apart).
+ * ORDERING, without a backend change: `goalPath.gaps` is written in the canonical skill
+ * order, so this component walks `gaps` and looks up each skill's outcome from
+ * `path`/`skipped` by `skill_slug` rather than inventing an order of its own.
  */
+import type { ReactNode } from "react"
 import Link from "next/link"
-import { CheckCircle2, Clock, HelpCircle, PlayCircle } from "lucide-react"
+import { ArrowRight, CheckCircle2, Clock, HelpCircle, PlayCircle, CircleDashed } from "lucide-react"
 import { GoalPath } from "../api/goal-path-service"
+import { LessonsNotReady } from "./lessons-not-ready"
+import { NotOnPraxis } from "./goal-overview"
 
 const GOAL_TYPE_LABEL: Record<string, string> = {
-  interview_prep: "Your interview preparation",
-  job_switch: "Your job-switch preparation",
-  certification: "Your certification preparation",
-  skill_enhancement: "Your learning path",
+  interview_prep: "Preparing for interviews",
+  job_switch: "Moving into a new role",
+  certification: "Preparing for a certification",
+  skill_enhancement: "Getting stronger in a technology",
 }
+
+const dot = "absolute -left-[29px] top-1 w-4 h-4 rounded-full flex items-center justify-center"
 
 export function GoalJourneyPath({ goalPath }: { goalPath: GoalPath }) {
   const { summary, gaps, path, skipped, unmapped_requirements: unmapped, title, goal_type } = goalPath
 
   const learnBySkill = new Map<string, typeof path>()
   const contentGapBySkill = new Map<string, (typeof path)[number]>()
-  const validateBySkill = new Map<string, (typeof path)[number]>()
   for (const item of path) {
     const slug = item.skill_slug || ""
     if (item.action === "learn") {
@@ -50,143 +49,142 @@ export function GoalJourneyPath({ goalPath }: { goalPath: GoalPath }) {
       learnBySkill.set(slug, list)
     } else if (item.action === "content_gap") {
       contentGapBySkill.set(slug, item)
-    } else if (item.action === "validate") {
-      validateBySkill.set(slug, item)
     }
   }
-  const skippedBySkill = new Map(skipped.map((s) => [s.skill_slug || "", s]))
+
+  const waiting = gaps.filter((g) => g.status !== "already_strong" && contentGapBySkill.has(g.skill_slug))
+  const ready = gaps.filter((g) => (learnBySkill.get(g.skill_slug)?.length ?? 0) > 0)
+  // Nothing to study at all: every skill still to do is waiting for lessons.
+  const nothingReady = waiting.length > 0 && path.every((i) => i.action === "content_gap")
+  const waitingNames = [...waiting]
+    .sort((a, b) => Number(b.priority === "high") - Number(a.priority === "high"))
+    .map((g) => g.skill_name)
+
+  const counts = [
+    `${summary.required_skills} skill${summary.required_skills === 1 ? "" : "s"} on Praxis`,
+    summary.already_strong > 0 && `${summary.already_strong} already proven`,
+    ready.length > 0 && `${ready.length} ready to learn`,
+    waiting.length > 0 && `${waiting.length} with lessons coming soon`,
+  ].filter(Boolean) as string[]
 
   return (
     <div className="space-y-8" data-testid="goal-journey-path">
-      {/* Header — what this journey IS, in the learner's own words, not a data dump. */}
       <div>
-        <p className="text-[11px] tracking-[0.24em] uppercase text-on-surface-variant/70 mb-2">
-          {GOAL_TYPE_LABEL[goal_type || ""] || "Your preparation path"}
-        </p>
+        <p className="text-[11px] tracking-[0.24em] uppercase text-on-surface-variant/70 mb-2">Your journey</p>
         <h1 className="font-narrative text-[clamp(26px,5vw,34px)] font-normal text-on-surface m-0">{title}</h1>
         <p className="text-sm text-on-surface-variant/80 mt-2 max-w-[60ch]">
-          Praxis analysed this target against your existing evidence and curriculum — this is
-          the complete requirement set, not just what already has lessons.
+          {GOAL_TYPE_LABEL[goal_type || ""] ? `${GOAL_TYPE_LABEL[goal_type || ""]}. ` : ""}
+          Every skill this role needs, in the order you&apos;ll learn them.
         </p>
-        <div className="flex flex-wrap gap-x-6 gap-y-1.5 mt-4 text-[13px] text-on-surface-variant">
-          <span>{summary.required_skills} requirements</span>
-          <span className="text-on-surface-variant/50">·</span>
-          <span>{summary.already_strong} already proven</span>
-          <span className="text-on-surface-variant/50">·</span>
-          <span>{summary.covered_skills} teachable now</span>
-          <span className="text-on-surface-variant/50">·</span>
-          <span>{summary.content_gaps} content gap{summary.content_gaps === 1 ? "" : "s"}</span>
-          {unmapped.length > 0 && (
-            <>
-              <span className="text-on-surface-variant/50">·</span>
-              <span>{unmapped.length} not mapped yet</span>
-            </>
-          )}
-        </div>
+        <p className="mt-3 text-[13px] text-on-surface-variant flex flex-wrap gap-x-2 gap-y-1">
+          {counts.map((c, i) => (
+            <span key={c}>{i > 0 && <span aria-hidden className="mr-2 text-on-surface-variant/50">·</span>}{c}</span>
+          ))}
+        </p>
       </div>
 
-      {/* The complete path — deliberately NOT capped. This screen's whole point is that
-          nothing required by the target is allowed to go missing. */}
-      <div className="relative pl-6 border-l border-outline-variant/20 space-y-7">
+      {nothingReady && (
+        <LessonsNotReady skills={waitingNames} />
+      )}
+
+      {/* The complete path — deliberately NOT capped. */}
+      <div className="relative pl-6 border-l border-outline-variant/20 space-y-6">
         {gaps.map((g) => {
           const slug = g.skill_slug
+          const optional = g.priority !== "high" && (
+            <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant/60">Nice to have</span>
+          )
           if (g.status === "already_strong") {
-            const skip = skippedBySkill.get(slug)
             return (
-              <div key={slug} className="relative">
-                <span className="absolute -left-[29px] top-0.5 w-4 h-4 rounded-full bg-progress-done flex items-center justify-center">
-                  <CheckCircle2 className="w-3 h-3 text-on-progress-done" />
-                </span>
-                <p className="font-narrative text-[17px] text-on-surface m-0">{g.skill_name}</p>
-                <p className="text-[13px] text-on-surface-variant/70 mt-0.5">
-                  Already proven — {skip?.reason || "existing evidence already supports this, no re-teaching needed."}
-                </p>
-              </div>
+              <Row key={slug} icon={<span className={`${dot} bg-progress-done`}><CheckCircle2 className="w-3 h-3 text-on-progress-done" /></span>}
+                name={g.skill_name} tag={optional}
+                status={<StatusText tone="done">Already proven — you can skip it</StatusText>} />
+            )
+          }
+          if (contentGapBySkill.has(slug)) {
+            return (
+              <Row key={slug} icon={<span className={`${dot} border border-dashed border-amber-400/60 bg-surface`}><Clock className="w-3 h-3 text-amber-300" /></span>}
+                name={g.skill_name} tag={optional} muted
+                status={<StatusText tone="waiting">Lessons coming soon</StatusText>} />
             )
           }
           if (g.status === "needs_validation") {
-            const item = validateBySkill.get(slug)
             return (
-              <div key={slug} className="relative">
-                <span className="absolute -left-[29px] top-0.5 w-4 h-4 rounded-full bg-amber-500/20 border border-amber-400/50 flex items-center justify-center">
-                  <HelpCircle className="w-3 h-3 text-amber-400" />
-                </span>
-                <p className="font-narrative text-[17px] text-on-surface m-0">{g.skill_name}</p>
-                <p className="text-[13px] text-on-surface-variant/70 mt-0.5">
-                  {item?.reason || "Some evidence exists — validate before learning more."}
-                </p>
-              </div>
-            )
-          }
-          const gapItem = contentGapBySkill.get(slug)
-          if (gapItem) {
-            return (
-              <div key={slug} className="relative">
-                <span className="absolute -left-[29px] top-0.5 w-4 h-4 rounded-full border border-dashed border-on-surface-variant/40 bg-surface flex items-center justify-center">
-                  <Clock className="w-3 h-3 text-on-surface-variant/60" />
-                </span>
-                <p className="font-narrative text-[17px] text-on-surface/85 m-0">{g.skill_name}</p>
-                <p className="text-[13px] text-on-surface-variant/60 italic mt-0.5">
-                  Content gap — Praxis needs a lesson for this. It has been added to the admin
-                  content queue; once published, it will appear here automatically — no need to
-                  redo onboarding.
-                </p>
-              </div>
+              <Row key={slug} icon={<span className={`${dot} bg-amber-500/20 border border-amber-400/50`}><HelpCircle className="w-3 h-3 text-amber-400" /></span>}
+                name={g.skill_name} tag={optional}
+                status={<StatusText>Almost there — a little practice will confirm it</StatusText>} />
             )
           }
           const lessons = learnBySkill.get(slug) ?? []
           return (
-            <div key={slug} className="relative">
-              <span className="absolute -left-[29px] top-0.5 w-4 h-4 rounded-full bg-primary/15 border border-primary/50 flex items-center justify-center">
-                <PlayCircle className="w-3 h-3 text-primary" />
-              </span>
-              <p className="font-narrative text-[17px] text-on-surface m-0">{g.skill_name}</p>
-              {lessons.length > 0 ? (
-                <>
-                  <p className="text-[12px] text-on-surface-variant/60 mt-0.5">
-                    {lessons.length} lesson{lessons.length === 1 ? "" : "s"} available
-                  </p>
-                  <ul className="mt-1.5 space-y-1">
-                    {lessons.map((l) => (
-                      <li key={l.id}>
-                        <Link href={l.lesson_id ? `/learn/lessons/${l.lesson_id}` : "/learn"}
-                              className="text-[14px] text-on-surface-variant hover:text-primary transition-colors">
-                          {l.lesson_title || l.title}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : (
-                <p className="text-[13px] text-on-surface-variant/70 mt-0.5">{g.reason}</p>
+            <Row key={slug} icon={<span className={`${dot} bg-primary/15 border border-primary/50`}>
+              {lessons.length ? <PlayCircle className="w-3 h-3 text-primary" /> : <CircleDashed className="w-3 h-3 text-primary" />}
+            </span>}
+              name={g.skill_name} tag={optional}
+              status={<StatusText>
+                {lessons.length
+                  ? `${lessons.length} lesson${lessons.length === 1 ? "" : "s"} ready`
+                  : g.status === "needs_assessment" ? "Not checked yet" : "Coming up"}
+              </StatusText>}>
+              {lessons.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {lessons.map((l) => (
+                    <li key={l.id}>
+                      <Link href={l.lesson_id ? `/learn/lessons/${l.lesson_id}` : "/learn"}
+                            className="group inline-flex items-center gap-1.5 text-[14px] text-on-surface-variant hover:text-primary transition-colors">
+                        {l.lesson_title || l.title}
+                        <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               )}
-            </div>
+            </Row>
           )
         })}
-
-        {/* Unmapped — no canonical skill exists yet. Visible, never silently dropped. */}
-        {unmapped.length > 0 && (
-          <div className="relative">
-            <span className="absolute -left-[29px] top-0.5 w-4 h-4 rounded-full border border-dashed border-on-surface-variant/25 bg-surface" />
-            <p className="font-narrative text-[15px] text-on-surface-variant/70 m-0">
-              {unmapped.length} requirement{unmapped.length === 1 ? "" : "s"} Praxis doesn't have a canonical skill for yet
-            </p>
-            <ul className="mt-1.5 flex flex-wrap gap-1.5">
-              {unmapped.map((r) => (
-                <li key={r.label} className="text-[12px] px-2 py-0.5 rounded-full border border-outline-variant/40 text-on-surface-variant/70">
-                  {r.label}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
 
-      <p className="text-[12px] text-on-surface-variant/45 pt-2">
-        End of your current preparation path. Proving a skill removes unneeded teaching from
-        it; newly published lessons enter it automatically — this page always reflects the
-        latest state, no rebuild needed.
+      {/* Said once, not under every waiting skill. */}
+      {waiting.length > 0 && !nothingReady && (
+        <p className="text-[13px] text-amber-200/80">
+          Skills marked &ldquo;Lessons coming soon&rdquo; fill in by themselves once their lessons are
+          published — nothing you need to redo.
+        </p>
+      )}
+
+      <NotOnPraxis requirements={unmapped} defaultOpen />
+
+      <p className="text-[12px] text-on-surface-variant/50">
+        Your journey updates by itself as you learn and as new lessons are published.
+        {skipped.length > 0 && ` We skipped ${skipped.length} lesson${skipped.length === 1 ? "" : "s"} you already know.`}
       </p>
     </div>
+  )
+}
+
+function Row({ icon, name, tag, status, muted, children }: {
+  icon: ReactNode
+  name: string
+  tag?: ReactNode
+  status: ReactNode
+  muted?: boolean
+  children?: ReactNode
+}) {
+  return (
+    <div className="relative">
+      {icon}
+      <p className={`font-narrative text-[17px] m-0 ${muted ? "text-on-surface/80" : "text-on-surface"}`}>
+        <span>{name}</span>{tag}
+      </p>
+      {status}
+      {children}
+    </div>
+  )
+}
+
+function StatusText({ children, tone }: { children: ReactNode; tone?: "done" | "waiting" }) {
+  const cls = tone === "done" ? "text-emerald-300/90" : tone === "waiting" ? "text-amber-300/90" : "text-on-surface-variant/75"
+  return (
+    <p className={`text-[13px] mt-0.5 ${cls}`}>{children}</p>
   )
 }

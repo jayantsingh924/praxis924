@@ -38,12 +38,12 @@ import {
   Swords,
   AlertTriangle,
   RotateCw,
-  Clock,
 } from "lucide-react"
 import { useAuthStore } from "@/shared/session/use-auth-store"
 import { progressService } from "@/domains/learning/api/progress-service"
 import { learnerService, LearnerState } from "@/domains/learning/api/learner-service"
 import { mentorService, Mission } from "@/domains/mentor/api/mentor-service"
+import { goalPathService } from "@/domains/learning/api/goal-path-service"
 import { continueBecause, JOURNEY_ACTS, LESSON_STATE_LABELS, RESUME, resumeWhere } from "@/domains/mentor/lib/lucy-voice"
 import { progressMeaning } from "@/domains/learning/lib/progress-meaning"
 import { isInLesson, mark, DASHBOARD_PRIMARY, dashboardPrimaryHref, JourneyAct } from "@/domains/learning/api/journey-service"
@@ -53,6 +53,7 @@ import { LucyHost } from "@/domains/mentor/components/lucy-host"
 import { LucyMentorHome } from "@/domains/mentor/components/lucy-mentor-home"
 import { MissionLine } from "@/domains/learning/components/mission-today"
 import { DiagnosticPanel } from "@/domains/learning/components/diagnostic-panel"
+import { LessonsNotReady } from "@/domains/learning/components/lessons-not-ready"
 import { LucyTimeline } from "@/domains/mentor/components/lucy-timeline"
 import { DASHBOARD_ZERO } from "@/domains/mentor/lib/lucy-voice"
 
@@ -225,6 +226,34 @@ export default function DashboardPage() {
     return () => { cancelled = true }
   }, [lstate, goalFirst, coreReload])
   const goalItem1 = goalFirst && !assessmentPending ? mission?.items[0] ?? null : null
+  // NOTHING TO DO YET. `mission_composer` only puts a content gap first when the goal has no
+  // lesson and nothing to validate, i.e. the learner cannot act on this page at all. That has
+  // to read as plainly as possible: "Today's mission · 1 item" next to a "Content coming
+  // soon" card read as a task, and "the admin content queue" was our word, not theirs. The
+  // goal path is read once here only to name EVERY waiting skill (must-have first), not just
+  // the first one the mission happened to pick.
+  const nothingToDoYet = goalItem1?.act === "content_gap"
+  // D5 (2026-12-20): onboarding is done but there is no lesson to offer. The Authority says
+  // so directly now (it used to say `start_track`, which looped the learner through
+  // /onboarding). Rendered with the same "waiting for lessons" card as a content gap.
+  const emptyJourney = act === "empty_journey" && !goalItem1?.lesson_id
+  const [waitingSkills, setWaitingSkills] = useState<string[]>([])
+  useEffect(() => {
+    if (!nothingToDoYet && !emptyJourney) { setWaitingSkills([]); return }
+    let cancelled = false
+    goalPathService.current()
+      .then((gp) => {
+        if (cancelled) return
+        const must = new Set(gp.gaps.filter((g) => g.priority === "high").map((g) => g.skill_id))
+        const names = gp.path
+          .filter((i) => i.action === "content_gap" && i.skill_name)
+          .sort((a, b) => Number(must.has(b.skill_id || "")) - Number(must.has(a.skill_id || "")))
+          .map((i) => i.skill_name as string)
+        setWaitingSkills(Array.from(new Set(names)))
+      })
+      .catch(() => { if (!cancelled) setWaitingSkills([]) })
+    return () => { cancelled = true }
+  }, [nothingToDoYet, emptyJourney, coreReload])
   // `progress[0]` is PATH-scoped — whichever legacy track path the learner most recently
   // touched, same authority as the "Continue Learning" card above and the same defect class:
   // reproduced in the browser (2026-08-27) as "BUILDING REST APIS WITH FASTAPI · 1/7" in both
@@ -297,11 +326,15 @@ export default function DashboardPage() {
       {!coreLoading && lstate && (
         <DiagnosticPanel onAssessed={loadCore} onPending={setAssessmentPending} />
       )}
-      {!coreLoading && lstate && !assessmentPending && <MissionLine />}
+      {!coreLoading && lstate && !assessmentPending && !nothingToDoYet && !emptyJourney && <MissionLine />}
       {/* 3. Continue Learning — still the SOLE primary CTA, now answering "where was I?"
           after Lucy has answered "why today?" (owner D-UX-02). */}
       {coreLoading ? (
         <Skeleton className="h-[140px]" />
+      ) : lstate && emptyJourney && !(goalFirst && goalItem1) ? (
+        <section data-testid="todays-journey" className="animate-rise">
+          <LessonsNotReady journeyPrimary act="empty_journey" skills={waitingSkills} />
+        </section>
       ) : lstate && card === "caught_up" ? (
         <section
           className="rounded-xl border border-primary/30 bg-primary/5 p-4 animate-rise"
@@ -391,7 +424,11 @@ export default function DashboardPage() {
         // evidence, no lesson to open yet), or a content gap (nothing to open, ever, until
         // published — honest "still being built", never a dead link).
         <section
-          className="rounded-xl border border-primary/30 bg-primary/5 p-4 animate-rise"
+          // The content-gap card frames itself in amber (blocked, not "go"); the other two
+          // shapes keep the green "this is your next action" frame.
+          className={goalItem1.act === "content_gap" && !goalItem1.lesson_id
+            ? "animate-rise"
+            : "rounded-xl border border-primary/30 bg-primary/5 p-4 animate-rise"}
           data-testid="todays-journey"
         >
           {goalItem1.lesson_id ? (
@@ -409,17 +446,7 @@ export default function DashboardPage() {
               </div>
             </>
           ) : goalItem1.act === "content_gap" ? (
-            <div data-journey-primary="" data-journey-act="content_gap">
-              <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" /> Content coming soon
-              </p>
-              <h3 className="font-bold text-on-surface text-title-md">{goalItem1.title}</h3>
-              <p className="mt-1 text-sm text-on-surface-variant">
-                Praxis doesn&apos;t have a lesson for this yet — it&apos;s in the admin content
-                queue. This updates automatically once it&apos;s published; no need to redo
-                anything.
-              </p>
-            </div>
+            <LessonsNotReady journeyPrimary skills={waitingSkills.length ? waitingSkills : [goalItem1.title]} />
           ) : (
             <>
               <p className="text-xs uppercase tracking-wider text-on-surface-variant mb-1.5">Validate your evidence</p>
@@ -447,7 +474,9 @@ export default function DashboardPage() {
           each answering "how am I progressing?" differently). */}
       {!coreLoading && lstate && (
         (goalProgress?.completed ?? positionProgress?.completed ?? 0) === 0 && lstate.xp.xp === 0 && lstate.streak.days === 0 ? (
-          <p className="text-sm text-on-surface-variant px-1">{DASHBOARD_ZERO.line}</p>
+          // The "start learning" zero line contradicts the card above when there is no
+          // lesson to start, so the zero line stays quiet in that state.
+          nothingToDoYet || emptyJourney ? null : <p className="text-sm text-on-surface-variant px-1">{DASHBOARD_ZERO.line}</p>
         ) : (
           <section className="grid grid-cols-1 sm:grid-cols-3 gap-px rounded-xl border border-[#3a4a40]/20 bg-[#3a4a40]/20 overflow-hidden">
             <Stat

@@ -90,6 +90,14 @@ export const ONBOARDING_PENDING = {
   retry: "Try building it again",
   // The escape: a failed roadmap must not trap them in onboarding.
   skip: "Go to dashboard",
+  // Named stages while the journey is built (fix-first-learner-onboarding 6.5). Each names
+  // the step in progress, so a 10-second wait reads as work, not as a frozen screen.
+  stageSaving: "Saving your answers…",
+  stageReadingJd: "Reading your job description…",
+  stageReadingSyllabus: "Reading your syllabus…",
+  stageMatching: "Matching it to lessons…",
+  stageTrack: (track: string) => `Finding your ${track} lessons…`,
+  stageLayout: "Laying out your path…",
 } as const
 
 /** Q4 — weekly commitment (R5). Bands, not hours: a learner knows the shape of their
@@ -319,7 +327,9 @@ export const LUCY_HOST = {
  * (The credo line — "Nothing here is guessed…" — was deleted in the same ruling, R4:
  * the product demonstrates its philosophy through the UI; it does not recite it.) */
 export const DASHBOARD_ZERO = {
-  line: "No evidence yet. It starts with your first lesson.",
+  // No "evidence" (engine word) and no "first lesson": a goal can exist before any lesson
+  // for it is published, and then that promise points at something that isn't there.
+  line: "Your progress will show up here once you start learning.",
   // The learner has an account but no track yet. Deliberately an INVITATION, not a
   // warning: onboarding rulings R1/R2 make this a supported state, so the copy must not
   // treat it as something the learner got wrong. It also promises nothing about a
@@ -342,10 +352,11 @@ export const DASHBOARD_ZERO = {
  * own freeze reopens for exactly one reason: it states something untrue. This did. */
 export const MENTOR_NOTES = {
   heading: "Mentor notes",
-  empty: "No evidence yet. I'll begin finding patterns after your first lesson.",
+  // Plain words, and true even when no lesson is published yet (see DASHBOARD_ZERO.line).
+  empty: "Nothing to note yet. Once you start learning, I'll tell you what's going well and what needs more work.",
   // Owner's wording (2026-08-05) — more conversational than the first draft, same truth.
   emptyActive:
-    "I can already see your progress. I'll start pointing out patterns as I gather more evidence for each skill.",
+    "I can already see your progress. As you practise more, I'll start telling you what's going well and what needs more work.",
   /** Law 4 disclosure affordance — "based on what, exactly?" is always one tap away. */
   basis: "based on what?",
   basisClose: "okay",
@@ -619,6 +630,7 @@ export const RESUME = {
 export const JOURNEY_ACTS: Record<JourneyAct, { kicker: string; cta: string }> = {
   read_lesson: { kicker: "Up next", cta: "Start the lesson" },
   finish_reading: { kicker: "Where you left off", cta: "Let's continue" },
+  take_checkpoint: { kicker: "Quick check before the quiz", cta: "Take the check" },
   // The line that could not be said before: Resume's finest word was "continue_lesson",
   // so a learner who had finished reading was told to continue reading.
   take_quiz: { kicker: "Your checkpoint is waiting", cta: "Take the Quick Check" },
@@ -629,6 +641,7 @@ export const JOURNEY_ACTS: Record<JourneyAct, { kicker: string; cta: string }> =
   review_due: { kicker: "Review is due", cta: "Start the review" },
   start_track: { kicker: "Start your track", cta: "Begin" },
   all_caught_up: { kicker: "All caught up", cta: "Continue your learning" },
+  empty_journey: { kicker: "Waiting for lessons", cta: "See your goal" },
 }
 
 /** Where the learner stopped, from the ladder's own facts. Empty string = nothing

@@ -18,14 +18,21 @@ import { diagnosticService, DiagnosticPlan } from "../api/goal-path-service"
 import { extractError } from "@/shared/api/errors"
 import { mark } from "../api/journey-service"
 
-export function DiagnosticPanel({ onAssessed, onPending }: {
+export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false }: {
   onAssessed: () => void
+  /** When there is nothing to ask, say why (the /goal page) instead of rendering nothing
+   *  (the dashboard, which has its own next step and no room for a status note). */
+  showIdleStatus?: boolean
   /** Reports whether anything is still waiting to be assessed, so a host surface can decide
    *  what to show INSTEAD (the dashboard hides Today's Mission while this is true). The panel
    *  stays the single owner of that question — no caller re-derives it. */
   onPending?: (pending: boolean) => void
 }) {
   const [plan, setPlan] = useState<DiagnosticPlan | null>(null)
+  // Report "pending" only once the plan has actually loaded. Reporting `false` on the first
+  // render (plan still null) made /goal flash its fallback next-step card before this panel
+  // replaced it.
+  const [loaded, setLoaded] = useState(false)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,13 +45,15 @@ export function DiagnosticPanel({ onAssessed, onPending }: {
       setPlan(await diagnosticService.plan())
     } catch {
       setPlan(null)      // silent: this is an offer, never an error the learner must handle
+    } finally {
+      setLoaded(true)
     }
   }, [])
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
-    onPending?.(Boolean(plan?.has_goal && plan?.next_item))
-  }, [plan, onPending])
+    if (loaded) onPending?.(plan?.status === "in_progress")
+  }, [loaded, plan, onPending])
 
   const answer = async (choice: string) => {
     if (!plan?.next_item) return
@@ -69,8 +78,41 @@ export function DiagnosticPanel({ onAssessed, onPending }: {
     }
   }
 
-  // Nothing to assess (no goal, or every required skill already has evidence).
-  if (!plan?.has_goal || !plan.next_item) return null
+  if (!plan?.has_goal) return null
+  const unassessable = plan.unassessable ?? []
+  const uncheckedNote = unassessable.length > 0 && (
+    <p className="text-[12px] text-on-surface-variant" data-testid="diagnostic-unassessable">
+      Praxis can&apos;t check {nameList(unassessable)} yet, so {unassessable.length === 1 ? "it stays" : "they stay"} on
+      your plan. Practice will show what you already know.
+    </p>
+  )
+
+  // D11: switch on the server's status. "All set" is said ONLY for a real finish; an empty
+  // check (nothing Praxis could ask) used to read as done too (audit F4).
+  if (plan.status === "complete") {
+    // Celebrate only the finish the learner just made here; a returning learner needs no card.
+    if (!lastResult) return null
+    return (
+      <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4 space-y-1.5" data-testid="diagnostic-complete">
+        <p className="text-sm font-bold text-on-surface inline-flex items-center gap-1.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-300" /> All set
+        </p>
+        <p className="text-[12px] text-on-surface-variant">
+          Praxis checked {plan.assessed_count === 1 ? "1 skill" : `${plan.assessed_count ?? 0} skills`} and updated your plan.
+        </p>
+        {uncheckedNote}
+      </div>
+    )
+  }
+  if (plan.status === "nothing_to_assess" || !plan.next_item) {
+    if (!showIdleStatus || unassessable.length === 0) return null
+    return (
+      <div className="rounded-xl border border-[#3a4a40]/30 bg-[#18221d] p-4 space-y-1" data-testid="diagnostic-nothing-to-assess">
+        <p className="text-sm font-bold text-on-surface">No skill check yet</p>
+        {uncheckedNote}
+      </div>
+    )
+  }
 
   const item = plan.next_item
   const remaining = plan.remaining_count ?? 0
@@ -82,20 +124,19 @@ export function DiagnosticPanel({ onAssessed, onPending }: {
 
   if (!open) {
     return (
-      <div className="rounded-xl border border-sky-500/25 bg-sky-500/[0.06] p-4 flex flex-wrap items-center gap-3">
-        <Sparkles className="w-5 h-5 text-sky-300 shrink-0" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm text-on-surface font-medium">
+      <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-br from-sky-500/[0.09] to-transparent p-5 flex flex-wrap items-center gap-4">
+        <div className="hidden sm:flex w-11 h-11 rounded-xl bg-sky-500/15 text-sky-300 items-center justify-center shrink-0">
+          <Sparkles className="w-5 h-5" />
+        </div>
+        <div className="flex-1 min-w-[14rem]">
+          <p className="text-base text-on-surface font-bold">Take a quick skill check</p>
+          {/* The sentence this whole feature exists for: not knowing yet is a fact about
+              PRAXIS, not about the learner. Said in plain words — "evidence" was engine jargon. */}
+          <p className="text-sm text-on-surface-variant mt-0.5">
             {pendingNames.length
-              ? `Praxis doesn't have enough evidence for ${pendingNames.join(", ")} yet.`
-              : `We haven't assessed ${remaining === 1 ? "1 skill" : `${remaining} skills`} for this goal yet.`}
-          </p>
-          {/* The sentence this whole feature exists for. Absence of evidence is a fact about
-              PRAXIS, not about the learner, and saying so is what separates this from a course
-              generator that assumes everyone starts at zero. */}
-          <p className="text-[11px] text-on-surface-variant mt-0.5">
-            That doesn&apos;t mean you don&apos;t know {remaining === 1 ? "it" : "them"} — it means Praxis has no
-            evidence yet. Let&apos;s check, and anything you can already do drops off your path.
+              ? `A few questions on ${pendingNames.join(", ")}${remaining > pendingNames.length ? " and more" : ""}.`
+              : `A few questions on ${remaining === 1 ? "1 skill" : `${remaining} skills`} in your goal.`}{" "}
+            It&apos;s not a test — anything you already know drops off your plan.
           </p>
         </div>
         {/* D4 (dashboard-ia-runtime.spec.ts): "exactly one primary CTA" is measured by
@@ -107,10 +148,10 @@ export function DiagnosticPanel({ onAssessed, onPending }: {
             for this alone is a bigger contract change than this fix warrants. */}
         <button
           onClick={() => setOpen(true)}
-          className="h-9 px-3.5 rounded-lg bg-sky-500/20 text-sky-100 text-sm font-bold hover:bg-sky-500/30 transition-colors shrink-0"
+          className="h-10 px-4 rounded-lg bg-sky-500/25 text-sky-50 text-sm font-bold hover:bg-sky-500/35 transition-colors shrink-0"
           {...mark(true)}
         >
-          Start
+          Start check
         </button>
       </div>
     )
@@ -147,13 +188,12 @@ export function DiagnosticPanel({ onAssessed, onPending }: {
         }`}>
           <p className="text-[12px] text-on-surface">
             {lastResult.correct
-              ? `Nice — that counts as evidence for ${lastResult.skillName}.`
-              : `Noted. Praxis now has evidence that ${lastResult.skillName} is worth spending time on.`}
+              ? `Nice — that counts toward ${lastResult.skillName}.`
+              : `Noted — ${lastResult.skillName} stays on your plan.`}
           </p>
           {lastResult.assessed && (
             <p className="text-[11px] text-on-surface-variant mt-1">
-              {lastResult.skillName} is no longer unassessed — your path has been recalculated
-              from what you just showed.
+              {lastResult.skillName} is checked — your plan has been updated.
             </p>
           )}
         </div>
@@ -189,9 +229,16 @@ export function DiagnosticPanel({ onAssessed, onPending }: {
             </span>
           ) : null}
           {plan.assessed_count && remaining ? " · " : ""}
-          {remaining ? `${remaining} still to go` : "All set"}
+          {remaining ? `${remaining} still to go` : null}
         </span>
       </div>
     </div>
   )
+}
+
+/** "A", "A and B", "A, B and 2 more" — a short list a learner can read in one go. */
+function nameList(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? ""
+  if (names.length <= 3) return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`
 }
