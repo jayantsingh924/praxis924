@@ -19,6 +19,7 @@
 export type JourneyAct =
   | "read_lesson"
   | "finish_reading"
+  | "take_checkpoint"
   | "take_quiz"
   | "review_answers"
   | "continue_practice"
@@ -27,6 +28,8 @@ export type JourneyAct =
   | "review_due"
   | "start_track"
   | "all_caught_up"
+  /** Onboarding is done but the goal has no lesson Praxis can teach yet (D5, 2026-12-20). */
+  | "empty_journey"
 
 /** Rule certainty (A2) — NOT model confidence, and deliberately not named `confidence`,
  *  which already means mastery-evidence strength on `LessonState`. */
@@ -92,7 +95,7 @@ export function mark(on: boolean, act?: JourneyAct): Record<string, string> {
  * the failure mode this whole arc exists to retire.
  */
 const IN_LESSON: readonly JourneyAct[] = [
-  "read_lesson", "finish_reading", "take_quiz", "review_answers", "continue_practice",
+  "read_lesson", "finish_reading", "take_checkpoint", "take_quiz", "review_answers", "continue_practice",
 ]
 
 export function isInLesson(action: NextAction | null | undefined): boolean {
@@ -112,12 +115,13 @@ export function isInLesson(action: NextAction | null | undefined): boolean {
  * `null`: nothing at all where the primary action belongs. A runtime test would have
  * caught that one act; the compiler catches the next one too.
  */
-export type DashboardCard = "continue" | "caught_up" | "start_track"
+export type DashboardCard = "continue" | "caught_up" | "start_track" | "empty_journey"
 
 export const DASHBOARD_CARD: Record<JourneyAct, DashboardCard> = {
   // Acts that point at a lesson — the Continue card.
   read_lesson: "continue",
   finish_reading: "continue",
+  take_checkpoint: "continue",
   take_quiz: "continue",
   review_answers: "continue",
   continue_practice: "continue",
@@ -128,6 +132,9 @@ export const DASHBOARD_CARD: Record<JourneyAct, DashboardCard> = {
   start_track: "start_track",
   // Terminal: nothing due. It still gets a card; silence would read as breakage.
   all_caught_up: "caught_up",
+  // Ready, but the goal has no lesson yet. NOT "caught up" (nothing was finished) and NOT
+  // `start_track` (that sent ready learners back to onboarding, which sent them back here).
+  empty_journey: "empty_journey",
 }
 
 /**
@@ -135,13 +142,15 @@ export const DASHBOARD_CARD: Record<JourneyAct, DashboardCard> = {
  *
  * `href` is the deterministic destination (no random library explore):
  *   lesson → /learn/lessons/{id} · practice → /practice/{id}
- *   onboarding → /onboarding · roadmap → /roadmap
+ *   onboarding → /onboarding · roadmap → /roadmap · goal → /goal
+ * Only `start_track` may go to /onboarding: onboarding is the place to finish onboarding,
+ * never a fallback for "nothing to offer" (that loop is F1 of the 2026-12-20 audit).
  * Terminal `all_caught_up` → Roadmap (structural home), never `/learn`.
  * `next_path` / `review_due` are separate acts on the continue card — Authority
  * already prefers them over `all_caught_up`, so the caught-up card only fires when
  * nothing is due.
  */
-export type DashboardPrimaryHref = "lesson" | "practice" | "onboarding" | "roadmap"
+export type DashboardPrimaryHref = "lesson" | "practice" | "onboarding" | "roadmap" | "goal"
 
 export type DashboardPrimary = {
   card: DashboardCard
@@ -152,6 +161,8 @@ export type DashboardPrimary = {
 export const DASHBOARD_PRIMARY: Record<JourneyAct, DashboardPrimary> = {
   read_lesson: { card: "continue", primary: true, href: "lesson" },
   finish_reading: { card: "continue", primary: true, href: "lesson" },
+  // The checkpoint lives on the lesson page, between reading and the quiz (R9).
+  take_checkpoint: { card: "continue", primary: true, href: "lesson" },
   take_quiz: { card: "continue", primary: true, href: "practice" },
   review_answers: { card: "continue", primary: true, href: "practice" },
   continue_practice: { card: "continue", primary: true, href: "practice" },
@@ -160,6 +171,7 @@ export const DASHBOARD_PRIMARY: Record<JourneyAct, DashboardPrimary> = {
   review_due: { card: "continue", primary: true, href: "lesson" },
   start_track: { card: "start_track", primary: true, href: "onboarding" },
   all_caught_up: { card: "caught_up", primary: true, href: "roadmap" },
+  empty_journey: { card: "empty_journey", primary: true, href: "goal" },
 }
 
 /** Resolve the single primary href for an act. Lesson-scoped acts need `lessonId`. */
@@ -169,6 +181,8 @@ export function dashboardPrimaryHref(act: JourneyAct, lessonId: string | null | 
       return "/onboarding"
     case "roadmap":
       return "/journey"
+    case "goal":
+      return "/goal"
     case "practice":
       return lessonId ? `/practice/${lessonId}` : "/journey"
     case "lesson":

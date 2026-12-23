@@ -68,11 +68,17 @@ NEXT_PATH = "next_path"
 REVIEW_DUE = "review_due"
 START_TRACK = "start_track"
 ALL_CAUGHT_UP = "all_caught_up"
+# fix-first-learner-onboarding D5 (approved 2026-12-20): a learner who finished onboarding
+# but whose goal has no lesson Praxis can teach yet. Before this act existed such a learner
+# got `start_track`, the dashboard sent them back to /onboarding, and onboarding sent them
+# straight back: a loop with no way out. `start_track` now means "onboarding is not done",
+# and nothing else.
+EMPTY_JOURNEY = "empty_journey"
 
 ACTS = (
     READ_LESSON, FINISH_READING, TAKE_CHECKPOINT, TAKE_QUIZ, REVIEW_ANSWERS,
     CONTINUE_PRACTICE,
-    NEXT_LESSON, NEXT_PATH, REVIEW_DUE, START_TRACK, ALL_CAUGHT_UP,
+    NEXT_LESSON, NEXT_PATH, REVIEW_DUE, START_TRACK, ALL_CAUGHT_UP, EMPTY_JOURNEY,
 )
 
 # ── Reason codes (A1) — closed. CODES, never sentences: the Authority says WHAT and
@@ -91,12 +97,14 @@ PATH_COMPLETE = "PATH_COMPLETE"
 REVIEW_SCHEDULED = "REVIEW_SCHEDULED"
 NO_TRACK_STARTED = "NO_TRACK_STARTED"
 NOTHING_DUE = "NOTHING_DUE"
+NO_LESSONS_FOR_GOAL = "NO_LESSONS_FOR_GOAL"
 
 REASON_CODES = (
     LESSON_NOT_OPENED, READING_NOT_FINISHED, CHECKPOINT_UNATTEMPTED, QUIZ_UNATTEMPTED,
     WRONG_ANSWERS_UNREVIEWED,
     PRACTICE_NOT_STARTED, PRACTICE_NOT_MASTERED, MASTERY_EVIDENCE_UNAVAILABLE,
     LESSON_MASTERED, PATH_COMPLETE, REVIEW_SCHEDULED, NO_TRACK_STARTED, NOTHING_DUE,
+    NO_LESSONS_FOR_GOAL,
 )
 
 # ── Certainty (A2) — RULE certainty, never model confidence.
@@ -188,12 +196,21 @@ def _from_ladder(state: ladder.LessonState, next_lesson_id: Optional[str]) -> Ne
     return NextAction(NEXT_LESSON, next_lesson_id, LESSON_MASTERED, CERTAIN)
 
 
-def _from_resume(resume: dict, review_due: bool) -> NextAction:
-    """Journey-level fallback: no lesson is in progress, so Resume decides where next."""
+def _from_resume(resume: dict, review_due: bool, onboarding_ready: bool = False) -> NextAction:
+    """Journey-level fallback: no lesson is in progress, so Resume decides where next.
+
+    `onboarding_ready` arrives already resolved by the caller (D1: no database here).
+    """
     reason = (resume or {}).get("resume_reason")
     lid = _resume_lesson_id(resume)
 
+    if reason == "empty_journey":
+        return NextAction(EMPTY_JOURNEY, None, NO_LESSONS_FOR_GOAL, CERTAIN)
     if reason == "track_start":
+        # `start_track` sends the learner to /onboarding. That is only right while
+        # onboarding is unfinished; for a ready learner it is the loop D5 removes.
+        if onboarding_ready:
+            return NextAction(EMPTY_JOURNEY, None, NO_LESSONS_FOR_GOAL, CERTAIN)
         return NextAction(START_TRACK, lid, NO_TRACK_STARTED, CERTAIN)
     if reason == "next_in_path":
         return NextAction(NEXT_LESSON, lid, PATH_COMPLETE, CERTAIN)
@@ -228,6 +245,7 @@ def for_journey(
     resume: dict,
     current: Optional[ladder.LessonState] = None,
     review_due: bool = False,
+    onboarding_ready: bool = False,
 ) -> NextAction:
     """GLOBAL call — "what next, anywhere".
 
@@ -242,4 +260,4 @@ def for_journey(
         if review_due:
             return NextAction(action.act, action.lesson_id, action.reason_code, COMPETING)
         return action
-    return _from_resume(resume, review_due)
+    return _from_resume(resume, review_due, onboarding_ready)

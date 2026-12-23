@@ -21,12 +21,22 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    Column, String, Text, Integer, DateTime, ForeignKey, UniqueConstraint, Index, func, text,
+    JSON, Column, String, Text, Integer, DateTime, ForeignKey, UniqueConstraint, Index, func, text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
+
+# JSONB on Postgres, plain JSON on SQLite (unit tests) — same pattern as PlatformSetting.
+_JSON = JSON().with_variant(JSONB(), "postgresql")
+
+# `skill_nodes.status`. `planned` = a real, mappable competency Praxis has no lessons for yet:
+# a JD asking for it shows an honest "not on Praxis yet" and reaches admin Content Gaps,
+# and the coverage gate does not count it as a missing tag (OpenSpec fix-first-learner-onboarding).
+SKILL_ACTIVE = "active"
+SKILL_PLANNED = "planned"
+SKILL_STATUSES = (SKILL_ACTIVE, SKILL_PLANNED)
 
 
 class SkillNode(Base):
@@ -75,6 +85,12 @@ class SkillNode(Base):
     # 'ai' | 'admin'. Admin-authored nodes are NEVER overwritten by regeneration
     # (ADR 0018 §6, mirrors slot_key IS NULL admin-authored exercises, ADR 0010).
     source = Column(String(20), nullable=False, default="ai", server_default="ai")
+    # Other words a JD or syllabus uses for this competency ("OOP", "pytest", "JWT"). The
+    # requirement matcher treats each like the name. Loaded from curriculum_data/skills.
+    aliases = Column(_JSON, nullable=True)
+    status = Column(String(20), nullable=False, default=SKILL_ACTIVE, server_default=SKILL_ACTIVE)
+    # foundation | intermediate | professional — ordering hint for a fresher's path.
+    level = Column(String(20), nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), onupdate=lambda: datetime.now(timezone.utc))
 

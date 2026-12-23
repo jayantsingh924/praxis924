@@ -50,6 +50,21 @@ def _unique_slug(db: Session, model, base: str, *, filters: dict = None) -> str:
         candidate = f"{base}-{n}"
 
 
+def _free_order(db, siblings_query, column, wanted) -> int:
+    """`wanted` if no live sibling already has it, else max + 1.
+
+    fix-first-learner-onboarding D6: siblings must never tie on order, or "what comes
+    first" is decided by row order. Callers often pass the schema default 0, so a clash
+    means "append", never "silently share position 0".
+    """
+    from sqlalchemy import func
+
+    if wanted is not None and not siblings_query.filter(column == wanted).first():
+        return wanted
+    top = siblings_query.with_entities(func.max(column)).scalar()
+    return 0 if top is None else top + 1
+
+
 class ContentRepository:
     # --------------------------- Technology ---------------------------
     def list_technologies(
@@ -254,7 +269,7 @@ class ContentRepository:
             q = q.filter(Domain.parent_domain_id == parent_domain_id)
         if active_only:
             q = q.filter(Domain.is_active.is_(True))
-        return q.order_by(Domain.order_index, Domain.name).all()
+        return q.order_by(Domain.order_index, Domain.name, Domain.slug).all()
 
     def list_all_domains(self, db: Session, tech_id: UUID) -> List[Domain]:
         """Every live domain of a technology, flat (D1: technology_id is on every
@@ -262,7 +277,7 @@ class ContentRepository:
         return (
             db.query(Domain)
             .filter(Domain.technology_id == tech_id, Domain.deleted_at.is_(None))
-            .order_by(Domain.order_index, Domain.name)
+            .order_by(Domain.order_index, Domain.name, Domain.slug)
             .all()
         )
 
@@ -312,6 +327,11 @@ class ContentRepository:
 
         slug = data.get("slug") or data.get("name")
         data["slug"] = self._unique_domain_slug(db, technology_id, parent_domain_id, slug)
+        sib = db.query(Domain).filter(Domain.technology_id == technology_id,
+                                      Domain.deleted_at.is_(None))
+        sib = sib.filter(Domain.parent_domain_id.is_(None)) if parent_domain_id is None \
+            else sib.filter(Domain.parent_domain_id == parent_domain_id)
+        data["order_index"] = _free_order(db, sib, Domain.order_index, data.get("order_index"))
         obj = Domain(technology_id=technology_id, parent_domain_id=parent_domain_id, **data)
         db.add(obj)
         db.commit()
@@ -537,6 +557,10 @@ class ContentRepository:
             ).scalar()
             data["display_order"] = (max_order or 0) + 1
 
+        data["order_index"] = _free_order(
+            db, db.query(Framework).filter(Framework.domain_id == domain.id,
+                                           Framework.deleted_at.is_(None)),
+            Framework.order_index, data.get("order_index"))
         obj = Framework(domain_id=domain.id, **data)
         db.add(obj)
         db.commit()
@@ -625,9 +649,13 @@ class ContentRepository:
         )
 
         level_counters: dict = {}
-        for item in ordered_items + leftovers:
+        for position, item in enumerate(ordered_items + leftovers):
             level_counters[item.learning_level] = level_counters.get(item.learning_level, 0) + 1
             item.display_order = level_counters[item.learning_level]
+            # D6 (2026-12-20): learner surfaces order paths by `order_index`. Keep it in step
+            # with the admin's order, or the two drift apart again (the audit found seven
+            # Python paths tied at 0 while display_order held the real order).
+            item.order_index = position
 
         db.commit()
         return self.list_frameworks(db, tech_id)
@@ -639,7 +667,7 @@ class ContentRepository:
         q = db.query(ContentItem).filter(ContentItem.framework_id == fw_id, ContentItem.deleted_at.is_(None))
         if status is not None:
             q = q.filter(ContentItem.status == status)
-        items = q.order_by(ContentItem.order_index, ContentItem.title).all()
+        items = q.order_by(ContentItem.order_index, ContentItem.title, ContentItem.slug).all()
         self.annotate_research_and_draft(db, items)
         return items
 
@@ -694,6 +722,10 @@ class ContentRepository:
     def create_content(self, db: Session, *, framework_id: UUID, data: dict) -> ContentItem:
         slug = data.get("slug") or data.get("title")
         data["slug"] = _unique_slug(db, ContentItem, slug, filters={"framework_id": framework_id})
+        data["order_index"] = _free_order(
+            db, db.query(ContentItem).filter(ContentItem.framework_id == framework_id,
+                                             ContentItem.deleted_at.is_(None)),
+            ContentItem.order_index, data.get("order_index"))
         obj = ContentItem(framework_id=framework_id, **data)
         db.add(obj)
         db.commit()

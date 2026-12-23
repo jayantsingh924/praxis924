@@ -11,6 +11,7 @@ import { BrandLogo } from "@/shared/ui/brand-logo"
 import { BetaBanner } from "@/shared/layout/beta-banner"
 import { AuroraBackdrop } from "@/shared/layout/site-chrome"
 import { useGlassSpotlight } from "@/shared/motion/use-glass-spotlight"
+import { CheckInbox } from "@/domains/identity/components/check-inbox"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -23,6 +24,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 9.2: password right, email not confirmed yet → offer the inbox screen with resend.
+  const [unverified, setUnverified] = useState(false)
 
   // Already logged in ON ARRIVAL? Skip the form and go into the app. Only for a
   // PRE-EXISTING session — captured once at mount — so a fresh login via the form
@@ -69,6 +72,10 @@ export default function LoginPage() {
         router.push("/dashboard")
       }
     } catch (err: any) {
+      if (err.response?.status === 401 && err.response?.data?.error?.code === "EMAIL_UNVERIFIED") {
+        setUnverified(true)
+        return
+      }
       let errorMsg = "Invalid login credentials."
       if (err.response?.data?.error?.message) {
         errorMsg = err.response.data.error.message
@@ -142,6 +149,9 @@ export default function LoginPage() {
             </div>
           )}
 
+          {unverified ? (
+            <CheckInbox email={email} onBack={() => setUnverified(false)} backLabel="Back to sign in" showSignInLink={false} />
+          ) : (
           <form className="space-y-stack-md" onSubmit={handleSubmit}>
             {/* Email Field */}
             <div className="space-y-unit">
@@ -205,6 +215,7 @@ export default function LoginPage() {
               </button>
             </div>
           </form>
+          )}
 
           <footer className="mt-stack-lg text-center">
             <p className="font-body-sm text-body-sm text-on-surface-variant">

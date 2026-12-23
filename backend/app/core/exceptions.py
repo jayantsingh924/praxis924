@@ -16,6 +16,13 @@ class AuthenticationError(AppException):
     def __init__(self, message: str = "Invalid credentials or token expired"):
         super().__init__("UNAUTHORIZED", message, status_code=401)
 
+class EmailUnverifiedError(AppException):
+    """401 with its own code, so a client can offer "check your inbox / resend" instead of
+    showing a generic sign-in failure (fix-first-learner-onboarding D12, audit F11). Raised
+    only AFTER the password matched, so the code reveals nothing to someone without it."""
+    def __init__(self, message: str = "Please verify your email address before signing in. Check your inbox for the link."):
+        super().__init__("EMAIL_UNVERIFIED", message, status_code=401)
+
 class AuthorizationError(AppException):
     def __init__(self, message: str = "You do not have permission to perform this action"):
         super().__init__("FORBIDDEN", message, status_code=403)

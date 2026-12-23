@@ -14,6 +14,7 @@ import json
 
 from app.domains.curriculum.models.content import Exercise, LessonSection
 from app.domains.curriculum.services.content_generation import _parse_exclusions
+from app.domains.curriculum.services.pool_skills import exercise_skill_slug, lesson_skill_slugs
 
 
 def parse_options(raw):
@@ -51,6 +52,10 @@ def serialize_db_lesson(db, lesson) -> tuple[dict, list, list]:
         "objective": objective_from_raw(lesson.raw_content),
         "exclusions": _parse_exclusions(lesson.raw_content or ""),
         "order_index": lesson.order_index,
+        # fix-first-learner-onboarding 2.1: the pool carries the lesson's canonical skill tags.
+        # Deliberately NOT in content_hash._LESSON_FIELDS: tags are metadata, and hashing them
+        # would show every untagged pool lesson as drifted content.
+        "skills": lesson_skill_slugs(db, lesson.id),
     }
     secs = db.query(LessonSection).filter(
         LessonSection.lesson_id == lesson.id
@@ -66,5 +71,7 @@ def serialize_db_lesson(db, lesson) -> tuple[dict, list, list]:
         "slot_key": e.slot_key, "exercise_type": e.exercise_type.value,
         "order_index": e.order_index, "question": e.question,
         "options": parse_options(e.options), "answer": e.answer, "solution": e.solution,
+        # The skill this exercise measures (what the diagnostic asks about). Not hashed either.
+        "skill": exercise_skill_slug(db, e.skill_id),
     } for e in exs]
     return lesson_dict, sections, exercises

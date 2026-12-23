@@ -1,0 +1,94 @@
+{
+  "_note": "Recorded LLM extraction (dev stack, 2026-12-23) of a sample Python certification syllabus written for this fixture. Mapping fields stripped. fix-first-learner-onboarding 3.4.",
+  "kind": "certification",
+  "text": "Python Associate Developer Certification - Exam Syllabus\nSection 1: Python fundamentals - data types, variables, operators, control flow, loops, functions and scope.\nSection 2: Object-oriented programming - classes, objects, inheritance, polymorphism, encapsulation.\nSection 3: Exceptions - try/except/finally, raising and defining custom exceptions.\nSection 4: Modules and packages - imports, pip, virtual environments.\nSection 5: File handling - reading and writing text and CSV files, context managers.\nSection 6: Type hints and code quality - annotations, linting, PEP 8.\nSection 7: Testing - unit tests with pytest, fixtures, assertions.\nSection 8: Working with databases - SQL basics and SQLAlchemy ORM.\nSection 9: Debugging - reading tracebacks, using a debugger.",
+  "requirements": [
+    {
+      "label": "Code Quality",
+      "priority": "medium",
+      "source_terms": [
+        "code quality"
+      ]
+    },
+    {
+      "label": "Debugging",
+      "priority": "medium",
+      "source_terms": [
+        "debugging"
+      ]
+    },
+    {
+      "label": "Exception Handling",
+      "priority": "high",
+      "source_terms": [
+        "custom exceptions",
+        "exceptions"
+      ]
+    },
+    {
+      "label": "File Handling",
+      "priority": "high",
+      "source_terms": [
+        "file handling"
+      ]
+    },
+    {
+      "label": "Object-Oriented Programming",
+      "priority": "high",
+      "source_terms": [
+        "classes",
+        "objects",
+        "inheritance",
+        "polymorphism"
+      ]
+    },
+    {
+      "label": "Package Management",
+      "priority": "medium",
+      "source_terms": [
+        "pip",
+        "modules and packages",
+        "virtual environments"
+      ]
+    },
+    {
+      "label": "Python",
+      "priority": "high",
+      "source_terms": [
+        "python fundamentals",
+        "python"
+      ]
+    },
+    {
+      "label": "SQL",
+      "priority": "medium",
+      "source_terms": [
+        "sql"
+      ]
+    },
+    {
+      "label": "SQLAlchemy",
+      "priority": "medium",
+      "source_terms": [
+        "sqlalchemy",
+        "orm"
+      ]
+    },
+    {
+      "label": "Testing",
+      "priority": "high",
+      "source_terms": [
+        "testing",
+        "pytest",
+        "unit tests"
+      ]
+    },
+    {
+      "label": "Type Hints",
+      "priority": "medium",
+      "source_terms": [
+        "type hints"
+      ]
+    }
+  ]
+}

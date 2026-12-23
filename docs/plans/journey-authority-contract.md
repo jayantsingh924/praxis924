@@ -65,6 +65,14 @@ third model gets in.
 | `practise` | `reviewed`, not yet `practiced` | → practiced |
 | `next_lesson` | this lesson has nothing left to earn | (moves on) |
 | `next_path` · `review_due` · `start_track` · `all_caught_up` | today's `resume_reason` values, unchanged | (moves on) |
+| `empty_journey` | ready learner whose goal path has no lesson action (`NO_LESSONS_FOR_GOAL`) | → `/goal` |
+
+> **Amended 2026-12-23 (fix-first-learner-onboarding, D3–D5).** `start_track` is emitted
+> only while onboarding is not `ready`, and it is the only act that routes to `/onboarding`.
+> A ready learner with no lesson to start gets `empty_journey`: the goal page lists what is
+> "not on Praxis yet" and offers at least one working next step, never "all caught up".
+> With `JOURNEY_GOAL_AUTHORITY` on, the next act comes from the first pending action of the
+> active goal's path, and the legacy roadmap is a projection of that path.
 
 **Not acts:** anything to do with mastery (`mastered` is earned from skill evidence, not from
 a thing a learner can be told to do — C8), and the coding challenge (see OQ-1).

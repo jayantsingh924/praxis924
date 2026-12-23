@@ -32,3 +32,19 @@ DATABASE_URL=sqlite:///./ci_gate.db python -m app.scripts.ci_content_gate ../con
 
 The layout is the canonical JSON format (schema v2):
 `<technology>/<domain>/{manifest,learning-paths,lessons,sections,exercises}.json`.
+
+## Skills
+
+The pool carries the skill graph, so an instance built from it can map goals to lessons:
+
+- `<technology>/skills.json` lists the skills the technology's lessons use, with their
+  prerequisites (`{"schema_version": 1, "skills": [...], "edges": [...]}`).
+- Each lesson in `lessons.json` has `"skills": ["slug", ...]`, and each exercise in
+  `exercises.json` has `"skill": "slug"` (or `null` when it measures more than one skill).
+
+Import creates the skills an instance lacks and adds the tags. It never renames an existing
+skill, removes a tag or clears an exercise's skill. A slug that `skills.json` does not define is
+reported as `unknown_skills` and skipped; the import still succeeds. `validate_pool` and the
+content gate fail on an undefined slug or a prerequisite cycle.
+
+The sample's two lessons and their exercises are tagged `python` (core Python).

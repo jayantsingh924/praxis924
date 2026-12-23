@@ -18,19 +18,19 @@ def _published_lessons(db, fw_id):
             .filter(ContentItem.framework_id == fw_id,
                     ContentItem.status == ContentStatus.published,
                     ContentItem.deleted_at.is_(None))
-            .order_by(ContentItem.order_index).all())
+            .order_by(ContentItem.order_index, ContentItem.slug).all())
 
 
 def _paths_of(db, domain_id):
     return (db.query(Framework)
             .filter(Framework.domain_id == domain_id, Framework.deleted_at.is_(None))
-            .order_by(Framework.order_index).all())
+            .order_by(Framework.order_index, Framework.slug).all())
 
 
 def _children_of(db, domain_id):
     return (db.query(Domain)
             .filter(Domain.parent_domain_id == domain_id, Domain.deleted_at.is_(None))
-            .order_by(Domain.order_index).all())
+            .order_by(Domain.order_index, Domain.slug).all())
 
 
 def _lesson_count(db, domain) -> int:
@@ -118,7 +118,7 @@ def domain_tree(db: Session, tech_slug: str, user_id=None) -> dict | None:
     tops = (db.query(Domain)
             .filter(Domain.technology_id == tech.id, Domain.parent_domain_id.is_(None),
                     Domain.deleted_at.is_(None))
-            .order_by(Domain.order_index).all())
+            .order_by(Domain.order_index, Domain.slug).all())
     nodes = [n for n in (_node(db, d, completed) for d in tops) if n]
     return {"technology": {"slug": tech.slug, "name": tech.name, "icon": tech.icon},
             "domains": nodes,

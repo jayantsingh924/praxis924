@@ -13,7 +13,8 @@
           "bool"
         ],
         "answer": "float",
-        "solution": "4.5 has a fractional part, so Python stores it as a float."
+        "solution": "4.5 has a fractional part, so Python stores it as a float.",
+        "skill": "python"
       },
       {
         "slot_key": "mcq.std.01",
@@ -27,7 +28,8 @@
           "A TypeError"
         ],
         "answer": "50",
-        "solution": "int(\"42\") converts the text to the number 42, and 42 + 8 is the number 50."
+        "solution": "int(\"42\") converts the text to the number 42, and 42 + 8 is the number 50.",
+        "skill": "python"
       },
       {
         "slot_key": "mcq.std.02",
@@ -41,7 +43,8 @@
           "\"Total: \" - 50"
         ],
         "answer": "\"Total: \" + str(50)",
-        "solution": "A str can only be joined with another str, so the number is converted with str() first."
+        "solution": "A str can only be joined with another str, so the number is converted with str() first.",
+        "skill": "python"
       },
       {
         "slot_key": "mcq.std.03",
@@ -55,7 +58,8 @@
           "range()"
         ],
         "answer": "type()",
-        "solution": "type(value) returns the value's class, for example <class 'int'>."
+        "solution": "type(value) returns the value's class, for example <class 'int'>.",
+        "skill": "python"
       },
       {
         "slot_key": "mcq.std.04",
@@ -69,7 +73,8 @@
           "It returns 4.5"
         ],
         "answer": "It raises a ValueError",
-        "solution": "int() only accepts text that looks like a whole number; use float(\"4.5\") for decimals."
+        "solution": "int() only accepts text that looks like a whole number; use float(\"4.5\") for decimals.",
+        "skill": "python"
       }
     ],
     "lists-and-loops": [
@@ -85,7 +90,8 @@
           "An IndexError"
         ],
         "answer": "72",
-        "solution": "List indexes start at zero, so index 0 is the first item, 72."
+        "solution": "List indexes start at zero, so index 0 is the first item, 72.",
+        "skill": "python"
       },
       {
         "slot_key": "mcq.std.01",
@@ -99,7 +105,8 @@
           "64"
         ],
         "answer": "4",
-        "solution": "len() counts the items in the list, and there are four of them."
+        "solution": "len() counts the items in the list, and there are four of them.",
+        "skill": "python"
       },
       {
         "slot_key": "mcq.std.02",
@@ -113,7 +120,8 @@
           "insert_end()"
         ],
         "answer": "append()",
-        "solution": "list.append(value) adds value as the new last item."
+        "solution": "list.append(value) adds value as the new last item.",
+        "skill": "python"
       },
       {
         "slot_key": "mcq.std.03",
@@ -127,7 +135,8 @@
           "Forever"
         ],
         "answer": "Three times",
-        "solution": "A for loop runs its body once per item, and the list has three items."
+        "solution": "A for loop runs its body once per item, and the list has three items.",
+        "skill": "python"
       },
       {
         "slot_key": "mcq.std.04",
@@ -141,7 +150,8 @@
           "reversed()"
         ],
         "answer": "enumerate()",
-        "solution": "enumerate(items) yields (index, item) pairs, so you get the position and the value together."
+        "solution": "enumerate(items) yields (index, item) pairs, so you get the position and the value together.",
+        "skill": "python"
       }
     ]
   }

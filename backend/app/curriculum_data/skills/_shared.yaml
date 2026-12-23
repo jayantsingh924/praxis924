@@ -1,0 +1,270 @@
+# Technology-independent canonical skills. Approved by the product owner 2026-12-20.
+# See README.md for the naming rule and entry format.
+version: 1
+status: approved
+
+skills:
+  # ---------------------------------------------------------------- APIs & web
+  # JD-vocabulary umbrella: "REST API development" in a JD lands here.
+  - slug: rest-api
+    name: REST API
+    description: Design and build HTTP/REST APIs — resources, methods, status codes, routing, CRUD.
+    level: foundation
+    status: active
+    aliases: [restful api, rest apis, restful, http api, web api, api development, crud api]
+    prerequisites: []
+    covers:
+      - path: getting-started-with-fastapi
+      - path: building-rest-apis-with-fastapi
+      - path: getting-started-with-aspnet-core-web-api
+      - lesson: best-practices-and-code-review/api-design-and-evolution-strategies
+
+  # RATIFIED (ADR 0022; owner-locked in seed_rest_api_skills.py). Slug, name, edges and the
+  # lesson mapping below MUST equal that script — test_skill_taxonomy_yaml enforces it. Only
+  # aliases/level/description-free metadata are added here; exercises are tagged by that script.
+  - slug: input-modeling
+    name: Input Modeling
+    ratified: ADR-0022
+    description: Model and validate an incoming request payload into typed, checked data.
+    level: foundation
+    status: active
+    aliases: [pydantic, input validation, data validation, request validation, model binding, dtos, schema validation]
+    prerequisites: []
+    covers:
+      - lesson: building-rest-apis-with-fastapi/request-bodies-with-pydantic
+      - lesson: building-rest-apis-with-fastapi/validation-response-models-error-handling
+      - lesson: getting-started-with-aspnet-core-web-api/dtos-model-binding
+
+  - slug: http-api-design
+    name: HTTP API Design
+    ratified: ADR-0022
+    description: "HTTP semantics: methods, status codes, idempotency, resource semantics."
+    level: foundation
+    status: active
+    aliases: [http, http methods, status codes, http status codes]
+    prerequisites: [input-modeling]
+    covers:
+      - lesson: building-rest-apis-with-fastapi/creating-resources-post
+      - lesson: building-rest-apis-with-fastapi/updating-resources-put-patch
+      - lesson: building-rest-apis-with-fastapi/deleting-resources-delete
+      - lesson: getting-started-with-aspnet-core-web-api/action-results-status-codes
+
+  - slug: response-modeling
+    name: Response Modeling
+    ratified: ADR-0022
+    description: Shape and control the response representation.
+    level: foundation
+    status: active
+    aliases: [response models, response schemas, api serialization]
+    prerequisites: [http-api-design]
+    covers:
+      - lesson: building-rest-apis-with-fastapi/validation-response-models-error-handling
+      - lesson: getting-started-with-fastapi/returning-data-response-basics-and-status-codes
+
+  - slug: error-handling
+    name: Error Handling
+    ratified: ADR-0022
+    description: Signal failure conditions with correct, predictable semantics.
+    level: intermediate
+    status: active
+    aliases: [api error handling, error responses, error management]
+    prerequisites: [response-modeling]
+    covers:
+      - lesson: building-rest-apis-with-fastapi/validation-response-models-error-handling
+      - lesson: advanced-fastapi-production-patterns/error-handling-logging
+
+  - slug: rest-resource-design
+    name: REST Resource Design
+    ratified: ADR-0022
+    description: Design a coherent REST resource API end to end.
+    level: intermediate
+    status: active
+    aliases: [resource design, rest design, api design]
+    prerequisites: [error-handling]
+    covers:
+      - lesson: building-rest-apis-with-fastapi/updating-resources-put-patch
+      - lesson: building-rest-apis-with-fastapi/deleting-resources-delete
+      - lesson: building-rest-apis-with-fastapi/complete-crud-api-review
+
+  - slug: authentication
+    name: Authentication
+    description: Verify who a user is and control what they may access — password hashing, tokens, protected routes, ownership.
+    level: intermediate
+    status: active
+    aliases: [jwt, oauth, oauth2, authorization, auth, password hashing, access control]
+    prerequisites: [rest-api]
+    covers:
+      - path: securing-the-task-api-with-jwt-authentication
+      - lesson: relationships-and-ownership/scoping-reads-to-the-owner
+      - lesson: relationships-and-ownership/scoping-writes
+      - lesson: relationships-and-ownership/the-owned-task-api
+      - lesson: testing-the-task-api/testing-authentication
+
+  # ---------------------------------------------------------------- data
+  - slug: sql
+    name: SQL
+    description: Store and query data in relational databases — tables, reads, writes, transactions.
+    level: foundation
+    status: active
+    aliases: [relational databases, relational database, rdbms, sqlite, sql databases]
+    prerequisites: []
+    covers:
+      - lesson: file-input-output-and-persistence/introduction-to-sqlite-databases
+      - lesson: persistence-with-postgresql-and-sqlalchemy/why-persistence-setting-up-postgresql
+      - lesson: persistence-with-postgresql-and-sqlalchemy/reading-from-the-database
+      - lesson: persistence-with-postgresql-and-sqlalchemy/writing-to-the-database
+
+  - slug: postgresql
+    name: PostgreSQL
+    description: Run and use PostgreSQL as an application database.
+    level: foundation
+    status: active
+    aliases: [postgres]
+    prerequisites: [sql]
+    covers:
+      - lesson: persistence-with-postgresql-and-sqlalchemy/why-persistence-setting-up-postgresql
+      - lesson: persistence-with-postgresql-and-sqlalchemy/complete-persistent-task-api
+
+  - slug: database-migrations
+    name: Database Migrations
+    description: Evolve a production schema safely with versioned migrations and rollbacks.
+    level: intermediate
+    status: active
+    aliases: [alembic, schema migrations, database migration, flyway, ef migrations]
+    prerequisites: [sql]
+    covers:
+      - path: database-evolution-with-alembic
+      - lesson: relationships-and-ownership/evolving-the-schema
+
+  # ---------------------------------------------------------------- engineering practice
+  - slug: testing
+    name: Testing
+    description: Write automated tests — unit, integration, fixtures, test databases.
+    level: intermediate
+    status: active
+    aliases: [unit testing, unit tests, pytest, test automation, tdd, integration testing]
+    prerequisites: []
+    covers:
+      - path: testing-the-task-api
+
+  - slug: code-quality
+    name: Code Quality
+    description: Keep code maintainable — code review, architecture principles, refactoring, documentation.
+    level: professional
+    status: active
+    aliases: [code review, code reviews, clean code, refactoring, technical debt]
+    prerequisites: []
+    covers:
+      - lesson: best-practices-and-code-review/effective-code-review-practices
+      - lesson: best-practices-and-code-review/architectural-principles-for-maintainable-python
+      - lesson: best-practices-and-code-review/managing-technical-debt-and-safe-refactoring
+      - lesson: best-practices-and-code-review/documentation-as-code-and-architecture-decision-records
+      - lesson: object-oriented-programming/composition-over-inheritance
+
+  - slug: ci-cd
+    name: CI/CD
+    description: Automate builds, checks and deployment with pipelines and quality gates.
+    level: professional
+    status: active
+    aliases: [continuous integration, continuous delivery, github actions, ci pipelines, quality gates]
+    prerequisites: [testing]
+    covers:
+      - lesson: best-practices-and-code-review/automated-quality-gates-in-ci-cd
+
+  - slug: application-security
+    name: Application Security
+    description: Build software that resists attack — hardening, secure defaults, dependency hygiene.
+    level: professional
+    status: active
+    aliases: [secure coding, owasp, security hardening, application security]
+    prerequisites: []
+    covers:
+      - lesson: best-practices-and-code-review/security-hardening-and-dependency-management
+      - lesson: securing-the-task-api-with-jwt-authentication/why-authentication-password-hashing-the-user-model
+
+  # ---------------------------------------------------------------- planned (no lessons yet)
+  # Common JD asks. `planned` keeps them mappable, so a learner sees an honest
+  # "not on Praxis yet" and admin Content Gaps sees the demand, instead of the requirement
+  # silently vanishing. The coverage gate ignores zero-lesson skills only when planned.
+  - slug: git
+    name: Git
+    description: Version control with Git — commits, branches, merges, pull requests.
+    level: foundation
+    status: planned
+    aliases: [version control, github, gitlab]
+    prerequisites: []
+    covers: []
+
+  - slug: docker
+    name: Docker
+    description: Package and run applications in containers.
+    level: intermediate
+    status: planned
+    aliases: [containers, containerization, docker compose]
+    prerequisites: []
+    covers: []
+
+  - slug: data-structures-and-algorithms
+    name: Data Structures and Algorithms
+    description: Core data structures, algorithmic problem solving, complexity — the coding-interview staple.
+    level: intermediate
+    status: planned
+    aliases: [dsa, algorithms, data structures, leetcode, coding interviews]
+    prerequisites: []
+    covers: []
+
+  - slug: async-programming
+    name: Async Programming
+    description: Concurrency with async/await, event loops and non-blocking I/O.
+    level: intermediate
+    status: planned
+    aliases: [asyncio, async/await, asynchronous programming, concurrency]
+    prerequisites: []
+    covers: []
+
+  - slug: redis
+    name: Redis
+    description: In-memory data store for caching, queues and rate limiting.
+    level: intermediate
+    status: planned
+    aliases: [redis cache]
+    prerequisites: []
+    covers: []
+
+  - slug: system-design
+    name: System Design
+    description: Design scalable systems — components, trade-offs, data flow.
+    level: professional
+    status: planned
+    aliases: [architecture, distributed systems, scalability]
+    prerequisites: []
+    covers: []
+
+  - slug: retrieval-augmented-generation
+    name: Retrieval Augmented Generation
+    description: Ground LLM answers in retrieved documents.
+    level: intermediate
+    status: planned
+    aliases: [rag]
+    prerequisites: [llm-fundamentals]
+    covers: []
+
+  # Pre-existing nodes (source: ai) kept so no learner evidence or demand event is orphaned.
+  # OWNER: keep, rename, or merge? (see README "Changes from the earlier seeds")
+  - slug: collaboration
+    name: Collaboration
+    description: Working effectively in a team — communication, reviews, agile practice.
+    level: foundation
+    status: planned
+    aliases: [teamwork, agile, scrum]
+    prerequisites: []
+    covers: []
+
+  - slug: cloud-engineering
+    name: Cloud Engineering
+    description: Build and operate applications on cloud platforms.
+    level: intermediate
+    status: planned
+    aliases: [cloud computing]
+    prerequisites: []
+    covers: []

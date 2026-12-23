@@ -41,7 +41,7 @@ def export(tech_slug: str, domain_slug: str, out_root: str = "/app/content_pool"
 
         frameworks = db.query(Framework).filter(
             Framework.domain_id == domain.id, Framework.deleted_at.is_(None)
-        ).order_by(Framework.order_index).all()
+        ).order_by(Framework.order_index, Framework.slug).all()
 
         paths, lessons_by_path, sections_by_lesson, exercises_by_lesson = [], {}, {}, {}
         n_lessons = n_sections = n_exercises = 0
@@ -57,7 +57,7 @@ def export(tech_slug: str, domain_slug: str, out_root: str = "/app/content_pool"
             })
             items = db.query(ContentItem).filter(
                 ContentItem.framework_id == fw.id, ContentItem.deleted_at.is_(None)
-            ).order_by(ContentItem.order_index).all()
+            ).order_by(ContentItem.order_index, ContentItem.slug).all()
 
             lessons_by_path[fw.slug] = []
             sections_by_lesson[fw.slug] = {}   # v2: nested by path -> lesson (see SCHEMA_VERSION note)
@@ -91,9 +91,17 @@ def export(tech_slug: str, domain_slug: str, out_root: str = "/app/content_pool"
             "exercises.json": exercises_by_lesson,
         }
         for name, data in files.items():
-            with open(os.path.join(out_dir, name), "w", encoding="utf-8") as fh:
+            with open(os.path.join(out_dir, name), "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(data, fh, indent=2, ensure_ascii=False)
-        print(f"exported to {out_dir}: {manifest['counts']}")
+        # fix-first-learner-onboarding 2.1: the skills this domain uses (and their
+        # prerequisites) go to the technology's skills.json, merged with other domains'.
+        used = {slug for ls in lessons_by_path.values() for ld in ls for slug in ld.get("skills") or []}
+        used |= {e["skill"] for by_lesson in exercises_by_lesson.values()
+                 for exs in by_lesson.values() for e in exs if e.get("skill")}
+        if used:
+            from app.domains.curriculum.services.pool_skills import write_skills_file
+            write_skills_file(db, os.path.join(out_root, tech_slug), used)
+        print(f"exported to {out_dir}: {manifest['counts']}, skills used: {len(used)}")
         return manifest
     finally:
         db.close()

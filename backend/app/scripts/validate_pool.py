@@ -3,7 +3,9 @@
 #
 #     python -m app.scripts.validate_pool content_pool
 #
-# Checks lesson Markdown front-matter + section headings, and quiz YAML schema.
+# Checks lesson Markdown front-matter + section headings, and quiz YAML schema. For a canonical
+# JSON v2 pool (<tech>/<domain>/manifest.json) it checks each technology's skills.json and that
+# every lesson/exercise skill tag is defined there (fix-first-learner-onboarding 2.3).
 # Exits non-zero if any file is malformed (suitable for CI / pre-PR).
 
 import glob
@@ -69,6 +71,13 @@ def main():
         except Exception as e:  # noqa: BLE001
             print(f"[ERROR] {q}: {e}")
             errors += 1
+
+    if glob.glob(os.path.join(root, "*", "*", "manifest.json")):
+        from app.domains.curriculum.services.pool_skills import validate_pool as validate_skills
+        for problem in validate_skills(root):
+            print(f"[ERROR] {problem}")
+            errors += 1
+        checked += len(glob.glob(os.path.join(root, "*", "skills.json")))
 
     print(f"Checked {checked} file(s), {errors} error(s).")
     sys.exit(1 if errors else 0)

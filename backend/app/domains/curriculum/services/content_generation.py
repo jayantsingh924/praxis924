@@ -660,7 +660,7 @@ def generate_all_pending(framework_id: UUID) -> None:
                 ContentItem.framework_id == framework_id,
                 ContentItem.generation_status.in_([GenerationStatus.pending, GenerationStatus.failed]),
             )
-            .order_by(ContentItem.order_index)
+            .order_by(ContentItem.order_index, ContentItem.slug)
             .all()
         )
         ids = [l.id for l in lessons]

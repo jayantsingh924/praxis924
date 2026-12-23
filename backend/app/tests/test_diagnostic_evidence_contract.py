@@ -330,7 +330,10 @@ def test_learner_without_a_goal_has_nothing_to_assess(db_session, client):
     _world(db_session)
     user = _learner(db_session)
     plan = client.get("/api/v1/diagnostic/plan", headers=_headers(client, user)).json()
-    assert plan["has_goal"] is False and plan["complete"] is True
+    # fix-first-learner-onboarding D11 (2026-12-21): this used to assert `complete is True`.
+    # Nothing was checked, so it is not complete; the status names the real situation.
+    assert plan["has_goal"] is False and plan["complete"] is False
+    assert plan["status"] == "nothing_to_assess"
 
 
 def test_answering_correctly_assesses_the_skill_and_shrinks_the_plan(db_session, client):

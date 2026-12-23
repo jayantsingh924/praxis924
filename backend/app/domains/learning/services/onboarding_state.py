@@ -113,19 +113,41 @@ def has_roadmap(user: User) -> bool:
     return isinstance(weeks, list) and len(weeks) > 0
 
 
-def derive(db: Session, user: User) -> dict:
-    """The one derivation. Same facts, same state.
+def _journey_built(db: Session, user: User) -> bool:
+    """Has onboarding's promised journey actually arrived?
 
-    `db` is accepted but unused today — the roadmap lives on the user row. It stays in the
-    signature because moving the roadmap to its own table is a live possibility, and a
-    caller that already passes a session will not need to change.
+    fix-first-learner-onboarding D5 (approved 2026-12-20): with goal authority on, the
+    journey IS the goal path, which is computed from the active goal on every read. So an
+    active goal means the journey exists, even when it has no lesson yet (that learner
+    gets the honest empty journey, not onboarding again). A learner who never had a goal
+    predates the goal lifecycle and keeps the old test: a saved roadmap.
+
+    The legacy roadmap is not part of readiness for goal learners any more. Its LLM
+    fallback is gone, so a JD learner with no lesson would otherwise never become ready.
     """
+    from app.core.config import settings
+
+    if not settings.JOURNEY_GOAL_AUTHORITY or db is None:
+        return has_roadmap(user)
+    from app.domains.learning.models.goal import GoalTarget
+
+    goals = db.query(GoalTarget.status).filter(GoalTarget.user_id == user.id).all()
+    if any(status == "active" for (status,) in goals):
+        return True
+    if goals:
+        # They archived their goal (Redo onboarding). No journey until a new one is set.
+        return False
+    return has_roadmap(user)
+
+
+def derive(db: Session, user: User) -> dict:
+    """The one derivation. Same facts, same state."""
     done = collected(user)
     if not done:
         state = NOT_STARTED
     elif len(done) < len(required_facts(user)):
         state = IN_PROGRESS
-    elif has_roadmap(user):
+    elif _journey_built(db, user):
         state = READY
     else:
         state = AWAITING_ROADMAP

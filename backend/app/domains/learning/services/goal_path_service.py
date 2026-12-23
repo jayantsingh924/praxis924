@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import func
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 
 from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
@@ -43,6 +43,42 @@ def _roadmap():
     from app.engine import get_engine
 
     return get_engine().roadmap
+
+_TITLE_MAX = 80
+
+
+def _serialize_goal_writes(db: Session, user_id: UUID) -> None:
+    """Make one learner's goal writes take turns until this transaction ends.
+
+    fix-first-learner-onboarding 10.2: two Done requests that arrive together both read
+    "no goal yet" before either commits, and the learner ends up with two active goals. The
+    "same intent returns the same goal" check above is only safe when the requests run one
+    after the other. A transaction-scoped advisory lock keyed on the learner does that: the
+    second request waits for the first to commit, then finds its goal. A row lock on `users`
+    would also block the learner's other profile writes for the whole JD extraction. Only
+    PostgreSQL has advisory locks; SQLite runs one writer at a time anyway.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": f"goal-intent:{user_id}"})
+
+
+def readable_title(text: str) -> str:
+    """A goal title a learner can read at a glance: at most 80 characters.
+
+    D8: the audit's JD learner got a goal named after a whole first paragraph. Keep the line if
+    it is short enough; else its first sentence; then cut at a word boundary, never mid-word.
+    """
+    line = re.sub(r"\s+", " ", (text or "").strip())
+    if len(line) <= _TITLE_MAX:
+        return line
+    sentence = re.split(r"(?<=[.!?])\s|\s[-|\u2013\u2014]\s", line, maxsplit=1)[0].strip()
+    if len(sentence) <= _TITLE_MAX:
+        return sentence.rstrip(" .")
+    head = sentence[:_TITLE_MAX]           # room for the ellipsis after the cut below
+    cut = head.rsplit(" ", 1)[0] if " " in head else head[:-1]
+    return cut.rstrip(" ,;:-") + "\u2026"
+
 
 @dataclass(frozen=True)
 class Requirement:
@@ -91,7 +127,7 @@ class GoalPathService:
             previous.status = "archived"
         goal = GoalTarget(
             user_id=user_id,
-            title=(title or self._infer_title(jd_text)),
+            title=(title or readable_title(self._infer_title(jd_text))),
             goal_type=goal_type,
             source_type="jd",
             source_text=jd_text,
@@ -164,6 +200,19 @@ class GoalPathService:
         goal, one active journey.
         """
         source_type = self.INTENT_SOURCE.get(goal_type, "jd")
+        _serialize_goal_writes(db, user_id)
+        # D8 (fix-first-learner-onboarding, approved 2026-12-20): the SAME intent returns the
+        # goal it already made. A double-clicked Done, a retry after a slow response, or a
+        # second tab used to archive the goal and extract the JD again (another LLM call,
+        # another ~10 s). A different intent still replaces the goal, as before.
+        existing = self.active_for_user(db, user_id)
+        if existing is not None and existing.goal_type == goal_type:
+            if source_type == "technology" and technology_slug and \
+                    existing.source_text == f"technology:{technology_slug.lower().strip()}":
+                return existing
+            if source_type != "technology" and source_text and existing.source_text == \
+                    _normalize_job_description(source_text):
+                return existing
         if source_type == "technology":
             if not technology_slug:
                 raise ValidationError("technology is required for a skill-enhancement goal")
@@ -264,8 +313,31 @@ class GoalPathService:
         mapped = [r for r in requirements if r.mapped_skill_id]
         skill_ids = [r.mapped_skill_id for r in mapped if r.mapped_skill_id]
         views = mastery_repository.get_state_views(db, goal.user_id, skill_ids, now)
-        lessons_by_skill = self._published_lessons_by_skill(db, skill_ids)
-        order = self._skill_order(db, skill_ids)
+        # D6 (fix-first-learner-onboarding, approved 2026-12-20): ordering is deterministic
+        # and curriculum-shaped. A fresher gets Foundation material first; a technology goal
+        # follows the curriculum's own order; a JD goal keeps the JD's order. Prerequisite
+        # edges always win.
+        learner = db.query(User).filter(User.id == goal.user_id).first()
+        fresher = getattr(getattr(learner, "experience_level", None), "value",
+                          getattr(learner, "experience_level", None)) == "fresher"
+        prefer_tech = None
+        if goal.source_type == "technology" and (goal.source_text or "").startswith("technology:"):
+            prefer_tech = goal.source_text.split(":", 1)[1].strip().lower() or None
+        elif getattr(learner, "learning_track", None):
+            prefer_tech = learner.learning_track.strip().lower()
+        lessons_by_skill, lesson_keys = self._published_lessons_by_skill(
+            db, skill_ids, fresher=fresher, prefer_tech=prefer_tech)
+        index: dict = {}
+        for i, sid in enumerate(skill_ids):
+            index.setdefault(sid, i)       # two requirements can map to one skill
+        curriculum_first = fresher or goal.source_type == "technology"
+
+        def priority(sid):
+            keys = [lesson_keys[lesson.id] for lesson in lessons_by_skill.get(sid, [])]
+            first = min(keys) if keys else (9,)
+            return (first, index[sid]) if curriculum_first else (index[sid],)
+
+        order = self._skill_order(db, skill_ids, priority)
 
         gaps: list[dict] = []
         gap_skill_ids: list = []
@@ -281,6 +353,10 @@ class GoalPathService:
         # which keeps the order deterministic: skills are already walked in prerequisite order,
         # so the lesson lands under the earliest skill that needs it.
         emitted_lessons: set[UUID] = set()
+        # Content gaps go AFTER everything the learner can act on: the audit's JD path opened
+        # with three "no lesson yet" items before the first lesson. They stay in the path (the
+        # outcome picture must name every required skill), just not in front.
+        gap_items: list[dict] = []
         for skill_id in order:
             req = req_by_skill[skill_id]
             view = views[skill_id]
@@ -327,7 +403,7 @@ class GoalPathService:
             if not lessons:
                 content_gaps += 1
                 gap_skill_ids.append(skill_id)
-                path.append(self._item(
+                gap_items.append(self._item(
                     action="content_gap",
                     title=f"Content gap: {skill_name}",
                     skill_id=skill_id,
@@ -358,6 +434,8 @@ class GoalPathService:
                         else f"{skill_name} is a current gap for this goal."
                     ),
                 ))
+
+        path.extend(gap_items)
 
         # SUPPLY/DEMAND BRIDGE. A required skill Praxis cannot teach is recorded once per
         # (learner, goal, skill) so the admin content roadmap is driven by measured learner
@@ -517,48 +595,129 @@ class GoalPathService:
             ))
         return out
 
-    def _published_lessons_by_skill(self, db: Session, skill_ids: list[UUID]) -> dict[UUID, list[ContentItem]]:
+    _LEVEL_RANK = {"Foundation": 0, "Intermediate": 1, "Professional": 2}
+
+    def _published_lessons_by_skill(
+        self, db: Session, skill_ids: list[UUID], *, fresher: bool = False,
+        prefer_tech: str | None = None,
+    ) -> tuple[dict[UUID, list[ContentItem]], dict[UUID, tuple]]:
+        """Published lessons per skill, in CURRICULUM order, plus each lesson's sort key.
+
+        The key is the lesson's place in the curriculum tree: technology, top domain, sub
+        domain, learning path, lesson, with `slug` breaking every tie. It used to be the
+        lesson's `order_index` alone, which interleaved paths ("Conditional Logic", lesson 0
+        of one path, landed before "Getting Started with Python", lesson 0 of another).
+        For a fresher the path's learning level comes first, so Foundation material leads.
+
+        ONE technology per skill: shared skills (REST, testing, ...) have lessons in several
+        technologies, and a Python learner was being sent to an ASP.NET lesson first because
+        "dotnet" sorts before "python". A skill is learned in the learner's technology: the
+        technology goal's own, else their track, else the technology that teaches the most of
+        the required skills. Another technology's lessons are used only for a skill the
+        preferred one does not teach.
+        """
         if not skill_ids:
-            return {}
+            return {}, {}
+        from sqlalchemy.orm import aliased
+
+        Parent = aliased(Domain)
         rows = (
-            db.query(ContentItemSkill.skill_id, ContentItem)
+            db.query(ContentItemSkill.skill_id, ContentItem, Framework, Domain, Parent, Technology.slug)
             .join(ContentItem, ContentItem.id == ContentItemSkill.content_item_id)
+            .join(Framework, Framework.id == ContentItem.framework_id)
+            .join(Domain, Domain.id == Framework.domain_id)
+            .join(Technology, Technology.id == Domain.technology_id)
+            .outerjoin(Parent, Parent.id == Domain.parent_domain_id)
             .filter(
                 ContentItemSkill.skill_id.in_(skill_ids),
                 ContentItem.status == ContentStatus.published,
                 ContentItem.deleted_at.is_(None),
             )
-            .order_by(ContentItem.order_index, ContentItem.title)
             .all()
         )
+        if prefer_tech is None and rows:
+            teaches: dict[str, set] = {}
+            for skill_id, *_rest, tech_slug in rows:
+                teaches.setdefault((tech_slug or "").lower(), set()).add(skill_id)
+            prefer_tech = min(teaches, key=lambda t: (-len(teaches[t]), t))
+        in_preferred = {skill_id for skill_id, *_rest, tech_slug in rows
+                        if (tech_slug or "").lower() == prefer_tech}
+        keys: dict[UUID, tuple] = {}
         out: dict[UUID, list[ContentItem]] = {}
-        for skill_id, lesson in rows:
+        for skill_id, lesson, fw, leaf, parent, tech_slug in rows:
+            here = (tech_slug or "").lower() == prefer_tech
+            if skill_id in in_preferred and not here:
+                continue
+            top = parent or leaf
+            canon = (
+                0 if here else 1, tech_slug or "",
+                top.order_index or 0, top.slug or "",
+                (leaf.order_index or 0) if parent else -1, (leaf.slug or "") if parent else "",
+                fw.order_index or 0, fw.slug or "",
+                lesson.order_index or 0, lesson.slug or "",
+            )
+            # Leading int, so keys always compare (a skill with no lesson sorts as (9,)).
+            level = getattr(fw.learning_level, "value", fw.learning_level)
+            canon = ((self._LEVEL_RANK.get(level, 8) if fresher else 0),) + canon
+            keys[lesson.id] = canon
             out.setdefault(skill_id, []).append(lesson)
-        return out
+        for lessons in out.values():
+            lessons.sort(key=lambda lesson: keys[lesson.id])
+        return out, keys
 
-    def _skill_order(self, db: Session, skill_ids: list[UUID]) -> list[UUID]:
-        ids = set(skill_ids)
-        prereqs = {
-            row.skill_id: row.prerequisite_id
-            for row in db.query(SkillEdge).filter(SkillEdge.skill_id.in_(skill_ids)).all()
-            if row.prerequisite_id in ids
-        }
+    def _skill_order(self, db: Session, skill_ids: list[UUID], priority=None) -> list[UUID]:
+        """Required skills in prerequisite order; `priority` breaks ties among ready skills.
+
+        Every prerequisite counts, including ones reached THROUGH a skill the goal does not
+        require (A needs B needs C, goal requires A and C: C still comes first). The old
+        version kept one prerequisite per skill and only direct edges. A cycle (the
+        repository refuses them, but data can be old) never drops a skill: the rest are
+        appended in priority order.
+        """
+        import heapq
+
+        ids = list(dict.fromkeys(skill_ids))
+        required = set(ids)
+        index = {sid: i for i, sid in enumerate(ids)}
+        key = priority or (lambda sid: (index[sid],))
+
+        graph: dict[UUID, set[UUID]] = {}
+        for row in db.query(SkillEdge.skill_id, SkillEdge.prerequisite_id).all():
+            graph.setdefault(row.skill_id, set()).add(row.prerequisite_id)
+
+        def required_prereqs(sid: UUID) -> set[UUID]:
+            seen: set[UUID] = set()
+            stack = list(graph.get(sid, ()))
+            found: set[UUID] = set()
+            while stack:
+                cur = stack.pop()
+                if cur in seen or cur == sid:
+                    continue
+                seen.add(cur)
+                if cur in required:
+                    found.add(cur)
+                stack.extend(graph.get(cur, ()))
+            return found
+
+        needs = {sid: required_prereqs(sid) for sid in ids}
+        dependents: dict[UUID, list[UUID]] = {sid: [] for sid in ids}
+        for sid, pre in needs.items():
+            for p in pre:
+                dependents[p].append(sid)
+        remaining = {sid: len(needs[sid]) for sid in ids}
+        heap = [(key(sid), index[sid], sid) for sid in ids if remaining[sid] == 0]
+        heapq.heapify(heap)
         ordered: list[UUID] = []
-        visiting: set[UUID] = set()
-        visited: set[UUID] = set()
-
-        def visit(sid: UUID) -> None:
-            if sid in visited or sid in visiting:
-                return
-            visiting.add(sid)
-            if sid in prereqs:
-                visit(prereqs[sid])
-            visiting.remove(sid)
-            visited.add(sid)
+        while heap:
+            _, _, sid = heapq.heappop(heap)
             ordered.append(sid)
-
-        for sid in skill_ids:
-            visit(sid)
+            for d in dependents[sid]:
+                remaining[d] -= 1
+                if remaining[d] == 0:
+                    heapq.heappush(heap, (key(d), index[d], d))
+        if len(ordered) < len(ids):
+            done = set(ordered)
+            ordered += sorted((sid for sid in ids if sid not in done), key=lambda sid: (key(sid), index[sid]))
         return ordered
 
     def _gap_status(self, view) -> tuple[str, str]:

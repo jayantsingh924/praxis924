@@ -1,0 +1,175 @@
+# JavaScript / React canonical skills. Approved by the product owner 2026-12-20.
+# Keeps the ratified React Skill Graph V1 nodes as-is and adds JD-vocabulary umbrellas.
+version: 1
+status: approved
+technology: javascript
+onboarding_eligible: true      # 30 published lessons
+
+skills:
+  - slug: javascript
+    name: JavaScript
+    description: Core JavaScript — values, expressions, control flow, functions, objects and arrays.
+    level: foundation
+    status: active
+    aliases: [js, es6, ecmascript, vanilla javascript, vanilla js]
+    prerequisites: []
+    covers:
+      - path: javascript-basics
+      - lesson: working-with-data/objects
+      - lesson: working-with-data/arrays
+      - lesson: working-with-data/evolving-playgroundjs   # the javascript-basics one is covered by its path
+
+  - slug: functional-programming
+    name: Functional Programming
+    description: Transform data with higher-order functions — iterate, map, filter, reduce, compose.
+    level: foundation
+    status: active
+    aliases: [higher order functions, map filter reduce, array methods]
+    prerequisites: [javascript]
+    covers:
+      - lesson: working-with-data/iterating-data
+      - lesson: working-with-data/transforming-data
+      - lesson: working-with-data/combining-functions-and-data
+
+  - slug: react
+    name: React
+    description: Build user interfaces with React.
+    level: foundation
+    status: active
+    aliases: [react.js, reactjs, react js]
+    prerequisites: [javascript]
+    covers:
+      - path: components-and-rendering
+      - path: state-forms-and-lifting-state
+      - path: effects-and-data-fetching
+
+  # RATIFIED React Skill Graph V1 (ADR 0022; owner-approved 2026-07-27, seed_react_skills.py).
+  # Slugs, names, edges and the lesson mapping MUST equal that script (test_skill_taxonomy_yaml).
+  # JD words ("hooks", "forms", "state management") reach them through aliases. The only addition
+  # is ui-composition's prerequisite on the new `javascript` node, so freshers meet JS first.
+  - slug: ui-composition
+    name: UI Composition
+    ratified: ADR-0022
+    description: Decompose an interface into reusable components and compose them, passing data down explicit interfaces.
+    level: foundation
+    status: active
+    aliases: [react components, jsx, props, component composition, component based architecture]
+    prerequisites: [javascript]
+    covers:
+      - lesson: components-and-rendering/your-first-component
+      - lesson: components-and-rendering/props
+      - lesson: components-and-rendering/component-composition
+      - lesson: components-and-rendering/evolving-component-tree
+
+  - slug: declarative-rendering
+    name: Declarative Rendering
+    ratified: ADR-0022
+    description: "Render UI as a function of data: lists with stable identity, conditional and derived output."
+    level: foundation
+    status: active
+    aliases: [conditional rendering, rendering lists, list rendering]
+    prerequisites: [ui-composition]
+    covers:
+      - lesson: components-and-rendering/rendering-lists
+      - lesson: components-and-rendering/evolving-component-tree
+      - lesson: state-forms-and-lifting-state/conditional-derived-rendering
+
+  - slug: ui-state-management
+    name: UI State Management
+    ratified: ADR-0022
+    description: "Own mutable UI state in the right place: local state, updates, lifting shared state to a single source of truth."
+    level: foundation
+    status: active
+    aliases: [state management, react state, usestate, lifting state up]
+    prerequisites: [ui-composition]
+    covers:
+      - lesson: components-and-rendering/state
+      - lesson: state-forms-and-lifting-state/state-that-changes
+      - lesson: state-forms-and-lifting-state/lifting-state-up
+      - lesson: state-forms-and-lifting-state/the-interactive-component-tree
+
+  - slug: form-input-handling
+    name: Form Input Handling
+    ratified: ADR-0022
+    description: Capture user input through form elements into state and validate/submit it predictably.
+    level: foundation
+    status: active
+    aliases: [forms, form handling, controlled inputs, form validation]
+    prerequisites: [ui-state-management]
+    covers:
+      - lesson: state-forms-and-lifting-state/controlled-inputs
+      - lesson: state-forms-and-lifting-state/building-a-form
+      - lesson: state-forms-and-lifting-state/the-interactive-component-tree
+
+  - slug: effect-synchronization
+    name: Effect Synchronization
+    ratified: ADR-0022
+    description: "Synchronize a component with systems outside the render cycle: effect lifecycle, honest dependencies, cleanup."
+    level: intermediate
+    status: active
+    aliases: [react hooks, hooks, useeffect, side effects]
+    prerequisites: [ui-state-management]
+    covers:
+      - lesson: effects-and-data-fetching/what-effects-are-for
+      - lesson: effects-and-data-fetching/the-dependency-array
+      - lesson: effects-and-data-fetching/cleanup
+      - lesson: effects-and-data-fetching/the-connected-component-tree
+
+  - slug: async-ui-integration
+    name: Async UI Integration
+    ratified: ADR-0022
+    description: Integrate remote/async data into UI with mutually exclusive loading/error/success states.
+    level: intermediate
+    status: active
+    aliases: [api integration, data fetching, fetch api, axios, consuming apis]
+    prerequisites: [effect-synchronization]
+    covers:
+      - lesson: effects-and-data-fetching/fetching-data
+      - lesson: effects-and-data-fetching/loading-error-states
+      - lesson: effects-and-data-fetching/the-connected-component-tree
+
+  # ---------------------------------------------------------------- planned (no lessons yet)
+  - slug: typescript
+    name: TypeScript
+    description: Typed JavaScript.
+    level: intermediate
+    status: planned
+    aliases: [typescript]
+    prerequisites: [javascript]
+    covers: []
+
+  - slug: nodejs
+    name: Node.js
+    description: Server-side JavaScript runtime.
+    level: intermediate
+    status: planned
+    aliases: [nodejs, node js, express.js, expressjs]
+    prerequisites: [javascript]
+    covers: []
+
+  - slug: html-css
+    name: HTML and CSS
+    description: Page structure and styling for the web.
+    level: foundation
+    status: planned
+    aliases: [html, css, html5, css3, responsive design]
+    prerequisites: []
+    covers: []
+
+  - slug: nextjs
+    name: Next.js
+    description: React framework for server rendering and routing.
+    level: intermediate
+    status: planned
+    aliases: [next js, nextjs]
+    prerequisites: [react]
+    covers: []
+
+  - slug: angular                          # pre-existing node, slug kept
+    name: Angular
+    description: Google's TypeScript UI framework.
+    level: intermediate
+    status: planned
+    aliases: [angularjs]
+    prerequisites: [typescript]
+    covers: []

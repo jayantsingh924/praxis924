@@ -1,0 +1,44 @@
+# AWS canonical skills. Approved by the product owner 2026-12-20.
+version: 1
+status: approved
+technology: aws
+onboarding_eligible: false     # 1 published lesson — below the default threshold (5); design Q2
+
+skills:
+  - slug: aws-bedrock-fundamentals         # pre-existing node, slug kept
+    name: AWS Bedrock Fundamentals
+    description: Call foundation models through Amazon Bedrock.
+    level: foundation
+    status: active
+    aliases: [aws bedrock, bedrock, amazon bedrock]
+    prerequisites: [llm-fundamentals]
+    covers:
+      - path: aws-bedrock
+
+  # ---------------------------------------------------------------- planned (no lessons yet)
+  - slug: aws
+    name: AWS
+    description: Core Amazon Web Services — IAM, compute, storage, networking.
+    level: foundation
+    status: planned
+    aliases: [amazon web services, ec2, amazon s3, aws lambda]
+    prerequisites: []
+    covers: []
+
+  - slug: bedrock-knowledge-bases
+    name: Bedrock Knowledge Bases
+    description: Managed RAG over your documents with Amazon Bedrock.
+    level: intermediate
+    status: planned
+    aliases: [knowledge bases for amazon bedrock]
+    prerequisites: [aws-bedrock-fundamentals, retrieval-augmented-generation]
+    covers: []
+
+  - slug: bedrock-agents
+    name: Bedrock Agents
+    description: Build tool-using agents on Amazon Bedrock.
+    level: intermediate
+    status: planned
+    aliases: [amazon bedrock agents]
+    prerequisites: [aws-bedrock-fundamentals, agentic-ai]
+    covers: []

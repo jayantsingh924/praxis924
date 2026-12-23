@@ -437,7 +437,7 @@ def search_lessons(db: Session, query: str, k: int = 20):
                 ContentItem.summary.ilike(f"%{query}%"),
             ),
         )
-        .order_by(ContentItem.order_index)
+        .order_by(ContentItem.order_index, ContentItem.slug)
         .limit(k)
         .all()
     )
@@ -466,7 +466,7 @@ def search_lessons(db: Session, query: str, k: int = 20):
                     ContentItem.framework_id.in_(fw_ids),
                     ~ContentItem.id.in_(seen_ids) if seen_ids else True,
                 )
-                .order_by(ContentItem.order_index)
+                .order_by(ContentItem.order_index, ContentItem.slug)
                 .limit(k)
                 .all()
             )

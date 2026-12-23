@@ -182,6 +182,41 @@ def register_retry_after_seconds() -> int:
     return max(1, settings.REGISTER_WINDOW_MINUTES) * 60
 
 
+# ── Public email-verify and resend (fix-first-learner-onboarding D12) ─────────
+# Both are reachable signed out, so both are metered per IP. Same budget and window as
+# registration: a verify link is opened once or twice, never dozens of times an hour.
+
+_VERIFY_PREFIX = "auth:verify:"
+
+
+def _verify_key(ip: str) -> str:
+    return f"{_VERIFY_PREFIX}{ip}"
+
+
+def is_verify_throttled(ip: Optional[str]) -> bool:
+    client = _redis()
+    if client is None or not ip or settings.REGISTER_MAX_PER_IP <= 0:
+        return False
+    if _count(client, _verify_key(ip)) >= settings.REGISTER_MAX_PER_IP:
+        logger.warning("Email verify throttled for ip=%s", ip)
+        return True
+    return False
+
+
+def record_verify_attempt(ip: Optional[str]) -> None:
+    client = _redis()
+    if client is None or not ip:
+        return
+    window = max(1, settings.REGISTER_WINDOW_MINUTES) * 60
+    try:
+        pipe = client.pipeline()
+        pipe.incr(_verify_key(ip))
+        pipe.expire(_verify_key(ip), window, nx=True)
+        pipe.execute()
+    except Exception as exc:  # pragma: no cover - fail-open
+        logger.warning("Could not record verify attempt for %s: %s", ip, exc)
+
+
 # ── Live "is this my current password?" check (change-password form) ──────────
 # The profile's change-password page checks the Current-password field against
 # the account WHILE the learner is still typing, so a typo is flagged before they
@@ -247,7 +282,7 @@ def reset_all() -> None:
     if client is None:
         return
     try:
-        for pattern in (f"{_KEY_PREFIX}*", f"{_REGISTER_PREFIX}*", f"{_PWCHECK_PREFIX}*"):
+        for pattern in (f"{_KEY_PREFIX}*", f"{_REGISTER_PREFIX}*", f"{_PWCHECK_PREFIX}*", f"{_VERIFY_PREFIX}*"):
             keys = list(client.scan_iter(match=pattern, count=500))
             if keys:
                 client.delete(*keys)

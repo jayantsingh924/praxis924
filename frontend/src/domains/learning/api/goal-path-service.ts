@@ -173,10 +173,18 @@ export interface DiagnosticPlan {
   goal_title?: string
   skills: { skill_id: string; skill_name: string; assessed: boolean; items_available: number; reason: string | null }[]
   next_item: DiagnosticItem | null
+  /** fix-first-learner-onboarding D11. `nothing_to_assess` = Praxis had nothing it could ask,
+   *  which is NOT the same as `complete`. Switch on this, not on `complete`. */
+  status: DiagnosticStatus
+  /** True only when `status === "complete"`; kept for older callers. */
   complete: boolean
   assessed_count?: number
   remaining_count?: number
+  /** Required skills Praxis has no questions for yet, by name. */
+  unassessable?: string[]
 }
+
+export type DiagnosticStatus = "in_progress" | "complete" | "nothing_to_assess"
 
 export const diagnosticService = {
   /** Recomputed server-side on every call — there is no stored session to resume. */

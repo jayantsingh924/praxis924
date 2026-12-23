@@ -44,6 +44,19 @@ export const authService = {
     return response.data
   },
 
+  /** Public: the signed token is the proof, no session needed (fix-first-learner-onboarding
+   *  D12). Signed in as another account → 409 `VERIFY_OTHER_ACCOUNT`, nothing changes. */
+  async verifyEmail(token: string): Promise<{ email_verified: boolean; user_id: string }> {
+    const response = await apiClient.post("/auth/verify-email", { token })
+    return response.data
+  },
+
+  /** Public resend for a learner who cannot sign in yet. Same reply for every address. */
+  async resendVerification(email: string) {
+    const response = await apiClient.post("/auth/verify-email/resend", { email })
+    return response.data
+  },
+
   async confirmEmailVerification(token: string) {
     const response = await apiClient.post("/users/me/email/verify/confirm", { token })
     return response.data

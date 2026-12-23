@@ -10,7 +10,6 @@ from app.core.security import create_email_verify_token, verify_password
 from app.core.exceptions import AuthenticationError, RateLimitedError, ValidationError
 from app.api.deps import get_current_user
 from app.domains.curriculum.models.content import Technology
-from app.domains.learning.api.roadmap import _build_and_save_roadmap
 from app.domains.identity.models.user import User
 from app.domains.identity.repositories.user_repository import user_repository
 from app.domains.identity.schemas.user import UserOut, UserUpdate, EmailVerifyConfirm, ChangePasswordRequest, VerifyCurrentPasswordRequest
@@ -75,6 +74,12 @@ def update_my_profile(
     # Never a column — popped unconditionally so the setattr loop below can't see it.
     current_password = update_data.pop("current_password", None)
 
+    # D9: merge, never replace. The onboarding page writes one key at a time (welcome, then
+    # language, then the draft); replacing the object would drop the keys written earlier.
+    progress_patch = update_data.pop("onboarding_progress", None)
+    if progress_patch:
+        current_user.onboarding_progress = {**(current_user.onboarding_progress or {}), **progress_patch}
+
     new_email = update_data.pop("email", None)
     email_changed = new_email is not None and new_email != current_user.email
     old_email = current_user.email
@@ -110,17 +115,22 @@ def update_my_profile(
 
     for key, value in update_data.items():
         setattr(current_user, key, value)
+    # fix-first-learner-onboarding D7 (approved 2026-12-20): a profile write does no LLM
+    # work. This PATCH used to rebuild the roadmap with an LLM fallback (~20 s in the audit).
+    # A learner who has (or had) a goal: the track change only clears the stale roadmap, and
+    # `GET /roadmap` projects the goal path on read. A learner who never had a goal keeps the
+    # track rebuild, which is now DB-only (no LLM): their readiness and their Profile track
+    # switch still depend on a saved track roadmap. Only AFTER onboarding, though: during
+    # onboarding that roadmap made a learner `ready` before they pressed Done and before any
+    # goal existed (walkthrough 10.2). Onboarding's own Done creates the goal instead.
+    from app.domains.learning.api.roadmap import _build_and_save_roadmap, _ever_had_goal
+
+    if track_changed:
+        current_user.roadmap_data = None
     db.add(current_user)
     db.commit()
     db.refresh(current_user)
-
-    # Changing track REBUILDS the roadmap here, at the moment of the explicit act. It used
-    # to just null the column and leave `GET /roadmap` to regenerate on the next read — but
-    # a read that generates cannot express "this learner has no roadmap", which is exactly
-    # the state onboarding reset needs to hold. With the read now pure, clearing alone would
-    # strand a learner who switched track from Profile (that page never calls
-    # /roadmap/generate; only the track-reselect modal and onboarding do).
-    if track_changed:
+    if track_changed and current_user.onboarding_completed and not _ever_had_goal(current_user, db):
         _build_and_save_roadmap(current_user, db)
         db.refresh(current_user)
 
@@ -165,6 +175,11 @@ def reset_onboarding(db: Session = Depends(get_db), current_user: User = Depends
     # Derived artefacts of the old answers — stale the moment the answers are gone.
     current_user.roadmap_data = None
     current_user.onboarding_completed = False
+    # D9: the old target draft belongs to the old answers. Welcome and language stay seen:
+    # a learner redoing onboarding has met Lucy and chosen a language already.
+    if current_user.onboarding_progress:
+        current_user.onboarding_progress = {
+            **current_user.onboarding_progress, "target_text_draft": ""}
     # NOT NULL at the DB level, so it takes the registration placeholder rather than None.
     current_user.target_role = ""
 

@@ -93,6 +93,8 @@ function pageTitleSegments(pathname: string | null): string[] {
   return clean.map((s) => RENAMES[s] ?? s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()))
 }
 
+const MOBILE_TITLES: Record<string, string> = { Dashboard: "Home" }
+
 export default function DashboardLayout({
   children
 }: {
@@ -323,13 +325,15 @@ export default function DashboardLayout({
                 the room — without it, a long breadcrumb (e.g. a nested technology/
                 framework/lesson title) pushed the header past 375px on mobile. */}
             <h2 className="font-headline-lg text-title-md text-on-surface truncate min-w-0 max-w-[45vw] sm:max-w-[60vw]">
-              <span className="md:hidden">{pageTitleSegments(pathname).at(-1)}</span>
+              {/* The phone header uses the bottom nav's own names ("Home"), which also fit
+                  at 320px next to the language toggle ("Dash…" before). */}
+              <span className="md:hidden">{MOBILE_TITLES[pageTitleSegments(pathname).at(-1) ?? ""] ?? pageTitleSegments(pathname).at(-1)}</span>
               <span className="hidden md:inline">{pageTitleSegments(pathname).join(" › ")}</span>
             </h2>
           </div>
           {/* mounted-gated: renders nothing until after hydration so the
               server's guest-only first paint always matches the client's. */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {mounted && (user ? (
               <>
                 {/* Desktop only: on a phone the bottom nav's Messages slot carries

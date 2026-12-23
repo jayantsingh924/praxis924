@@ -31,6 +31,30 @@ class PoolFormatError(Exception):
     otherwise have crashed."""
 
 
+_FUNDAMENTALS_SLUGS = ("fundamentals", "core", "basics")
+
+
+def _renumber_top_domains(db, tech) -> None:
+    """Number a technology's top-level domains 0..n-1, fundamentals first (D6).
+
+    Runs only when the import CREATES a domain, so an admin's reorder is never undone.
+    Same rule as migration d5f2a9c7e1b3: a fresh instance must not start Python at FastAPI
+    just because its folder sorts first.
+    """
+    siblings = (db.query(Domain)
+                .filter(Domain.technology_id == tech.id, Domain.parent_domain_id.is_(None),
+                        Domain.deleted_at.is_(None)).all())
+    fundamentals = set(_FUNDAMENTALS_SLUGS) | {f"{tech.slug}-fundamentals", f"{tech.slug}-basics"}
+
+    def key(d):
+        return (0 if d.slug in fundamentals else 1, d.order_index or 0,
+                d.created_at.isoformat() if d.created_at else "", d.slug)
+
+    for pos, d in enumerate(sorted(siblings, key=key)):
+        d.order_index = pos
+    db.flush()
+
+
 def _load(pool_dir: str, name: str):
     path = os.path.join(pool_dir, name)
     try:
@@ -79,6 +103,15 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
     content_status = ContentStatus(status)
     counts = {"technologies": 0, "domains": 0, "frameworks": 0, "lessons": 0, "sections": 0, "exercises": 0}
 
+    # fix-first-learner-onboarding 2.2: the technology's skills.json (one level up) first, so
+    # the lesson and exercise tags below resolve. Missing file = an older pool; nothing to do.
+    from app.domains.curriculum.services import pool_skills
+    try:
+        counts.update(pool_skills.import_skills_file(db, os.path.dirname(os.path.normpath(pool_dir))))
+    except (json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise PoolFormatError(f"invalid {pool_skills.SKILLS_FILE} next to {pool_dir}: {exc}") from exc
+    tagger = pool_skills.Tagger(db)
+
     try:
         # 1. Technology (by slug)
         tm = manifest["technology"]
@@ -96,12 +129,23 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
         domain = db.query(Domain).filter(Domain.slug == dm["slug"], Domain.technology_id == tech.id).first()
     except KeyError as exc:
         raise PoolFormatError(f"manifest.json is missing required key {exc}") from exc
+    new_domain = domain is None
     if not domain:
         domain = Domain(slug=dm["slug"], technology_id=tech.id, parent_domain_id=None)
         db.add(domain); counts["domains"] += 1
     domain.name = dm["name"]; domain.kind = dm.get("kind"); domain.description = dm.get("description") or ""
     domain.technology_id = tech.id; domain.deleted_at = None; domain.is_active = True
     db.flush()
+    if new_domain:
+        _renumber_top_domains(db, tech)
+
+    # fix-first-learner-onboarding D6: siblings never tie on order. The pool can (the Python
+    # fundamentals paths all say order_index 0, and two agentic-ai lessons share 0), so the
+    # stored order is the RANK by (pool order_index, display_order, position in the file).
+    # The file position is the authoring order, the same order the D6 migration used.
+    from app.domains.curriculum.services.content_order import pool_ranks
+
+    path_rank = {p.get("slug"): r for p, r in zip(paths, pool_ranks(paths, "display_order"))}
 
     for p in paths:
         try:
@@ -120,13 +164,15 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
             fw.learning_level = LearningLevel(p["learning_level"]) if p.get("learning_level") else None
             fw.difficulty = p.get("difficulty"); fw.path_type = p.get("path_type")
             fw.estimated_duration = p.get("estimated_duration")
-            fw.order_index = p.get("order_index") or 0; fw.display_order = p.get("display_order") or 0
+            fw.order_index = path_rank[path_slug]; fw.display_order = p.get("display_order") or 0
             fw.icon = p.get("icon"); fw.domain_id = domain.id; fw.deleted_at = None; fw.is_active = True
             db.flush()
         except KeyError as exc:
             raise PoolFormatError(f"learning-paths.json entry {path_slug!r} is missing key {exc}") from exc
 
-        for lesson in lessons_by_path.get(path_slug, []):
+        path_lessons = lessons_by_path.get(path_slug, [])
+        lesson_rank = {id(lesson): r for lesson, r in zip(path_lessons, pool_ranks(path_lessons))}
+        for lesson in path_lessons:
             lesson_slug = lesson.get("slug", "<missing slug>")
             try:
                 if only_lessons is not None and (path_slug, lesson["slug"]) not in only_lessons:
@@ -140,7 +186,7 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
                     item = ContentItem(slug=lesson["slug"], framework_id=fw.id); db.add(item); counts["lessons"] += 1
                 item.title = lesson["title"]; item.topic = lesson.get("topic") or ""
                 item.level = LessonLevel(lesson["level"]) if lesson.get("level") else LessonLevel.basic
-                item.order_index = lesson.get("order_index") or 0
+                item.order_index = lesson_rank[id(lesson)]
                 item.content_format = "text"
                 item.raw_content = _raw_content(p["name"], lesson)
                 # CCSS Developer Contract §5: sync moves CONTENT, never publication state. A NEW
@@ -152,6 +198,7 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
                 item.generation_error = None
                 item.framework_id = fw.id; item.deleted_at = None
                 db.flush()
+                tagger.tag_lesson(item, lesson.get("skills"), f"{path_slug}/{lesson['slug']}")
 
                 # 5. Sections (by lesson + section_type)
                 # A pull overwrites whatever the DB had — including edits made in the admin
@@ -186,6 +233,7 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
                     ex.answer = e.get("answer")
                     ex.solution = e.get("solution")
                     ex.order_index = e.get("order_index") or 0
+                    tagger.tag_exercise(ex, e.get("skill"), f"{path_slug}/{lesson['slug']}/{e['slot_key']}")
                 db.flush()
             except KeyError as exc:
                 raise PoolFormatError(
@@ -193,6 +241,7 @@ def import_content_pool(db, pool_dir: str, *, status: str = "published", only_le
                 ) from exc
 
     db.commit()
+    counts.update(tagger.report())
     return counts
 
 

@@ -192,7 +192,7 @@ def main() -> int:
             query = query.filter(ContentItem.framework_id == UUID(args.framework))
         else:
             query = query.filter(ContentItem.id == UUID(args.lesson))
-        lessons = query.order_by(ContentItem.order_index).all()
+        lessons = query.order_by(ContentItem.order_index, ContentItem.slug).all()
         if not lessons:
             logger.error("No lessons found for that scope.")
             return 1

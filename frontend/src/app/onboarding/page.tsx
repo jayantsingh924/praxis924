@@ -33,7 +33,6 @@ import { useAuthStore } from "@/shared/session/use-auth-store"
 import { authService } from "@/domains/identity/api/auth-service"
 import { goalPathService } from "@/domains/learning/api/goal-path-service"
 import { contentService } from "@/domains/curriculum/api/content-service"
-import { roadmapService } from "@/domains/learning/api/roadmap-service"
 import { Technology } from "@/domains/curriculum/types"
 import {
   Target, Wrench, Repeat, Award, ArrowRight, ArrowLeft, CheckCircle2, Loader2, Sparkles, RotateCcw,
@@ -42,6 +41,7 @@ import {
   LUCY_WELCOME, LUCY_ONBOARDING, LUCY_ACK_GOAL, lucyAckTrack, LUCY_COMPLETION,
   LUCY_COMMITMENT, ONBOARDING_PENDING,
 } from "@/domains/mentor/lib/lucy-voice"
+import { NEEDS_TARGET_TEXT, NEEDS_TRACK, lastStepFor, resumeStep, stepsFor } from "./onboarding-steps"
 
 /**
  * FOUR questions since 2026-08-02, not three.
@@ -55,30 +55,8 @@ import {
  *
  * Freeze the philosophy, not the number.
  */
-// Step 5 exists only for the intents that need a target document: a JD (interview / job
-// switch) or an exam syllabus (certification). "Skill Enhancement" already answered its
-// question at the track step — its requirements come from that technology's content graph,
-// so asking it for a job description would mean inventing one.
-const TOTAL_STEPS = 5
-const NEEDS_TARGET_TEXT = new Set(["interview_prep", "job_switch", "certification"])
-// Step 2 ("which track?") is the destination question ONLY for a technology-learning
-// goal — for a role/exam goal the destination is the JD/target text (step 5), and Mentor
-// OS derives which technologies it involves FROM that text. Forcing a technology-picker
-// on every intent contradicted the product's own next screen ("paste the JD, Praxis
-// decides") — same two-mode split as `onboarding_state.required_facts` on the backend.
-const NEEDS_TRACK = new Set(["skill_enhancement"])
-
 /** R5 — bands, not hours. The Roadmap Service derives an estimate from the band; the
  *  learner never states a completion date they could not possibly know. */
-/** Which question owns each required fact — used to RESUME at the first unanswered one.
- *  Keyed by the server's fact names so the two cannot drift apart silently. */
-const STEP_OF_FACT = {
-  goal: 1,
-  learning_track: 2,
-  experience_level: 3,
-  weekly_commitment: 4,
-} as const
-
 const COMMITMENT = [
   { value: "2_3_hrs", label: "2–3 hrs", sub: "a week" },
   { value: "4_6_hrs", label: "4–6 hrs", sub: "a week" },
@@ -110,7 +88,7 @@ export default function OnboardingPage() {
   // Lucy's welcome beat (ADR 0023 / S1-3): a skippable step 0 rendered before the questions.
   const [metLucy, setMetLucy] = useState(false)
   // Language choice (English/Hindi feature) — deliberately NOT one of the four
-  // required facts (STEP_OF_FACT/TOTAL_STEPS below): it's presentation-only, so
+  // required facts (STEP_OF_FACT in ./onboarding-steps): it's presentation-only, so
   // it never blocks resume/completion and never gets a progress dot. Shown once
   // per onboarding pass, right after Lucy's welcome.
   const [languageConfirmed, setLanguageConfirmed] = useState(false)
@@ -147,11 +125,55 @@ export default function OnboardingPage() {
     if (user.weekly_commitment) setCommitment(user.weekly_commitment)
     if (user.target_companies) setSkills(user.target_companies.split(",").map((s) => s.trim()).filter(Boolean))
     if (user.preferred_language) setLanguage(user.preferred_language)
+    // D9: screens already passed stay passed across a refresh.
+    if (user.onboarding_progress?.welcome_seen) setMetLucy(true)
+    if (user.onboarding_progress?.language_confirmed) setLanguageConfirmed(true)
   }, [user])
 
+  // D9: restore the target draft ONCE, on arrival. Re-applying it on every profile update
+  // would overwrite what the learner is typing with the last saved copy. Read it from the
+  // server, not the store: on a refresh the store first holds the copy persisted before the
+  // draft was saved, and restoring from that once left the field empty (walkthrough 10.3).
+  const draftRestored = useRef(false)
   useEffect(() => {
-    contentService.listTechnologies().then(setTechnologies).catch(() => {})
+    if (draftRestored.current || !token) return
+    draftRestored.current = true
+    authService.getProfile().then((fresh) => {
+      const draft = fresh.onboarding_progress?.target_text_draft
+      if (draft) setTargetText((cur) => cur || draft)
+    }).catch(() => {})
+  }, [token])
+
+  useEffect(() => {
+    // D10: only tracks with enough published lessons; the server owns the threshold.
+    contentService.listTechnologies({ eligibleFor: "onboarding" }).then(setTechnologies).catch(() => {})
   }, [])
+
+  // D9: save the pasted JD/syllabus as a draft, so a refresh or a closed tab loses nothing.
+  // Silent: a failed draft save must not show an error on a screen the learner is typing in.
+  const DRAFT_MIN = 40
+  const DRAFT_MAX = 20000
+  const lastSavedDraft = useRef<string | null>(null)
+  const saveDraft = async (text: string) => {
+    const t = text.slice(0, DRAFT_MAX)
+    if (t.trim().length < DRAFT_MIN || t === lastSavedDraft.current) return
+    lastSavedDraft.current = t
+    try {
+      await authService.updateProfile({ onboarding_progress: { target_text_draft: t } })
+    } catch {
+      lastSavedDraft.current = null
+    }
+  }
+  useEffect(() => {
+    if (step !== 5) return
+    const id = setTimeout(() => { void saveDraft(targetText) }, 1500)
+    return () => clearTimeout(id)
+  }, [targetText, step])
+
+  // 7.4: this learner's own steps. A technology goal ends at commitment (4); a role or exam
+  // goal asks for the target text (5); only a technology goal asks for a track (2).
+  const mySteps = stepsFor(goal)
+  const lastStep = lastStepFor(goal)
 
   const trackName = technologies.find((t) => t.slug === track)?.name || track
 
@@ -221,9 +243,12 @@ export default function OnboardingPage() {
     // knowledge first happens to be actionable.
     resumedRef.current = true
     const { state, missing } = user.onboarding_state
-    if (state === "not_started" || state === "ready") return
-    const firstMissing = STEP_OF_FACT[missing[0] as keyof typeof STEP_OF_FACT]
-    if (firstMissing) setStep(firstMissing)
+    // 7.3: a learner whose journey is already built has nothing to do here. Profile's
+    // "redo onboarding" resets the state to not_started first, so that path never lands here.
+    if (state === "ready") { router.replace("/goal"); return }
+    if (state === "not_started") return
+    const target = resumeStep(state, missing, user.goal ?? "")
+    if (target) setStep(target)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.onboarding_state?.state])
 
@@ -250,6 +275,11 @@ export default function OnboardingPage() {
         source_text: NEEDS_TARGET_TEXT.has(goal) ? targetText.trim() : undefined,
         technology_slug: NEEDS_TARGET_TEXT.has(goal) ? undefined : track,
       })
+      // D9: the draft did its job once the goal holds the text. Clearing it is best-effort.
+      if (NEEDS_TARGET_TEXT.has(goal)) {
+        lastSavedDraft.current = ""
+        authService.updateProfile({ onboarding_progress: { target_text_draft: "" } }).catch(() => {})
+      }
     } catch (err) {
       // Non-fatal: the profile is saved and the learner is not trapped. They can set the
       // goal from /goal, and the honest message says so.
@@ -257,27 +287,58 @@ export default function OnboardingPage() {
     }
   }
 
+  // 6.5: which step of the build is running, named for the learner. The intent call is ONE
+  // request, so the second label follows a short timer — it names the work the server does
+  // after reading (matching to lessons), never a result it has not returned.
+  const [stage, setStage] = useState<string | null>(null)
+  const stageTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (stageTimer.current) clearTimeout(stageTimer.current) }, [])
+  const startBuildStages = () => {
+    const first = goal === "certification" ? ONBOARDING_PENDING.stageReadingSyllabus
+      : NEEDS_TARGET_TEXT.has(goal) ? ONBOARDING_PENDING.stageReadingJd
+        : ONBOARDING_PENDING.stageTrack(trackName || "track")
+    const second = NEEDS_TARGET_TEXT.has(goal) ? ONBOARDING_PENDING.stageMatching : ONBOARDING_PENDING.stageLayout
+    setStage(first)
+    if (stageTimer.current) clearTimeout(stageTimer.current)
+    stageTimer.current = setTimeout(() => setStage(second), NEEDS_TARGET_TEXT.has(goal) ? 4000 : 1500)
+  }
+
+  // ONE build at a time. A double-clicked Done used to send two intents (two LLM reads of
+  // the JD). `loading` disables the button, but state updates are async; a ref is not.
+  const inFlight = useRef(false)
+
   const buildRoadmap = async () => {
+    if (inFlight.current) return
+    inFlight.current = true
     setRoadmapFailed(false)
     setLoading(true)
+    startBuildStages()
     try {
+      // D7: the journey IS the goal path, so finishing is one intent call. The roadmap is
+      // projected from it on demand; there is nothing else to generate.
       await buildJourney()
-      await roadmapService.generate()
       // Re-read rather than assume: `ready` is the SERVER's verdict on whether the
-      // artifact exists, and a 200 from generate() is not the same claim.
+      // journey exists, and a 200 from the intent call is not the same claim.
       const fresh = await authService.getProfile()
       setUser(fresh, useAuthStore.getState().authEpoch)
       if (fresh?.onboarding_state?.state !== "ready") setRoadmapFailed(true)
     } catch {
       setRoadmapFailed(true)
     } finally {
+      if (stageTimer.current) clearTimeout(stageTimer.current)
+      setStage(null)
       setLoading(false)
+      inFlight.current = false
     }
   }
 
+  const finishing = useRef(false)
   const finish = async () => {
+    if (inFlight.current || finishing.current) return
+    finishing.current = true
     setLoading(true)
     setError(null)
+    setStage(ONBOARDING_PENDING.stageSaving)
     const epoch = useAuthStore.getState().authEpoch
     try {
       const updated = await authService.updateProfile({
@@ -304,8 +365,10 @@ export default function OnboardingPage() {
     } catch (err) {
       console.error(err)
       setError("Failed to save your profile. Please try again.")
+      setStage(null)
     } finally {
       setLoading(false)
+      finishing.current = false
     }
   }
 
@@ -316,7 +379,7 @@ export default function OnboardingPage() {
     // Skip the target-document step entirely for a technology journey rather than showing an
     // empty screen the learner has to click past.
     if (step === 4 && !NEEDS_TARGET_TEXT.has(goal)) return finish()
-    return step < TOTAL_STEPS ? setStep(step + 1) : finish()
+    return step < lastStep ? setStep(step + 1) : finish()
   }
   const prev = () => {
     if (!(step > 1)) return
@@ -358,7 +421,10 @@ export default function OnboardingPage() {
                   <div className="flex items-center justify-center sm:justify-start gap-8 pt-3 flex-wrap">
                     {/* bg-primary again: the hoodie was recolored to the brand green
                         (owner ruling), so her palette and the app's are now one. */}
-                    <button type="button" onClick={() => setMetLucy(true)}
+                    <button type="button" onClick={() => {
+                      setMetLucy(true)
+                      void persist({ onboarding_progress: { welcome_seen: true } })
+                    }}
                       className="bg-primary text-[#04261b] px-5 py-2.5 rounded-lg font-bold hover:opacity-90 active:scale-95 transition-all flex items-center gap-2">
                       {LUCY_WELCOME.cta} <ArrowRight className="w-4 h-4" />
                     </button>
@@ -395,7 +461,8 @@ export default function OnboardingPage() {
                     <button key={opt.value} type="button"
                       onClick={async () => {
                         setLanguage(opt.value)
-                        await persist({ preferred_language: opt.value })
+                        await persist({ preferred_language: opt.value,
+                                        onboarding_progress: { language_confirmed: true } })
                         setLanguageConfirmed(true)
                       }}
                       className={`px-8 py-4 rounded-xl border text-lg font-semibold transition-all lift ${language === opt.value ? "border-primary bg-primary/10 text-primary" : "border-outline-variant hover:border-primary/50 bg-surface-container-lowest text-on-surface"}`}>
@@ -413,10 +480,11 @@ export default function OnboardingPage() {
                 <span className="font-code-label text-xs uppercase tracking-wider text-on-surface-variant/70">
                   Getting to know you
                 </span>
-                <div className="flex gap-1.5">
-                  {[1, 2, 3, 4].map((i) => (
-                    <span key={i}
-                      className={`w-1.5 h-1.5 rounded-full transition-colors ${i <= step ? "bg-primary" : "bg-surface-container-high"}`} />
+                <div className="flex gap-1.5" data-testid="onboarding-dots">
+                  {/* 7.4: one dot per step THIS learner will see; the current one is wider. */}
+                  {mySteps.map((s) => (
+                    <span key={s} data-current={s === step ? "" : undefined}
+                      className={`h-1.5 rounded-full transition-all ${s === step ? "w-4 bg-primary" : s < step ? "w-1.5 bg-primary" : "w-1.5 bg-surface-container-high"}`} />
                   ))}
                 </div>
               </div>
@@ -472,6 +540,11 @@ export default function OnboardingPage() {
                               <Sparkles className={`w-5 h-5 mb-2 ${track === t.slug ? "text-primary" : "text-on-surface-variant"}`} />
                               <span className="font-title-md text-on-surface font-semibold">{t.name}</span>
                               {t.description && <span className="font-body-sm text-on-surface-variant mt-0.5 line-clamp-2">{t.description}</span>}
+                              {typeof t.published_lesson_count === "number" && (
+                                <span className="font-body-sm text-on-surface-variant/80 mt-1" data-testid="track-lesson-count">
+                                  {t.published_lesson_count} lessons
+                                </span>
+                              )}
                             </button>
                           ))}
                         </div>
@@ -521,6 +594,8 @@ export default function OnboardingPage() {
                       <textarea
                         value={targetText}
                         onChange={(e) => setTargetText(e.target.value)}
+                        onBlur={() => { void saveDraft(targetText) }}
+                        maxLength={DRAFT_MAX}
                         rows={9}
                         placeholder={goal === "certification"
                           ? "Paste the certification syllabus or exam objectives…"
@@ -571,9 +646,9 @@ export default function OnboardingPage() {
                         <><Loader2 className="w-4 h-4 animate-spin" />
                           {/* Name what is actually happening. "Building…" over a JD submission
                               tells the learner nothing about whether Praxis understood them. */}
-                          {NEEDS_TARGET_TEXT.has(goal) ? "Understanding your role…" : "Building your path…"}
+                          {stage ?? (NEEDS_TARGET_TEXT.has(goal) ? ONBOARDING_PENDING.stageReadingJd : ONBOARDING_PENDING.stageLayout)}
                         </>
-                      ) : step === TOTAL_STEPS ? (
+                      ) : step === lastStep ? (
                         <>Done <CheckCircle2 className="w-4 h-4" /></>
                       ) : (
                         <>Continue <ArrowRight className="w-4 h-4" /></>
@@ -655,6 +730,12 @@ export default function OnboardingPage() {
                   <h2 className="font-display-lg text-headline-lg text-on-surface mb-2">
                     {ONBOARDING_PENDING.buildingTitle}
                   </h2>
+                  {stage && (
+                    <p className="font-semibold text-primary mb-2" role="status" aria-live="polite"
+                       data-testid="onboarding-stage">
+                      {stage}
+                    </p>
+                  )}
                   <p className="font-body-base text-lg text-on-surface-variant max-w-sm mx-auto">
                     {ONBOARDING_PENDING.buildingBody}
                   </p>

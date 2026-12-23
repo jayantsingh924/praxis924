@@ -74,11 +74,20 @@ def test_act_and_reason_vocabularies_stay_closed():
          Journey Authority ko hi nahi pata ki learner ko next kya karna hai, to phir
          Authority incomplete hai."
 
+    AMENDED TWICE (owner approval of OpenSpec `fix-first-learner-onboarding` D5,
+    2026-12-20): `empty_journey` + `NO_LESSONS_FOR_GOAL`, taking 11 acts to 12 and 13
+    reason codes to 14. A ready learner whose goal has no lesson used to get
+    `start_track`, which sent them to /onboarding, which sent them back: a loop. The new
+    act is the honest answer for that state; `start_track` now means only "onboarding
+    is unfinished".
+
     This counter failing is CORRECT behaviour for any unsanctioned addition. Do not bump
     it to make a build green — an act added without a ruling is the defect it catches.
     """
-    assert len(ja.ACTS) == 11 and len(set(ja.ACTS)) == 11
-    assert len(ja.REASON_CODES) == 13 and len(set(ja.REASON_CODES)) == 13
+    assert len(ja.ACTS) == 12 and len(set(ja.ACTS)) == 12
+    assert len(ja.REASON_CODES) == 14 and len(set(ja.REASON_CODES)) == 14
+    assert ja.EMPTY_JOURNEY in ja.ACTS
+    assert ja.NO_LESSONS_FOR_GOAL in ja.REASON_CODES
     assert set(ja.CERTAINTIES) == {"certain", "competing", "assumed"}
     # The amendment itself, pinned: R9's step exists and sits between reading and quiz.
     assert ja.TAKE_CHECKPOINT in ja.ACTS

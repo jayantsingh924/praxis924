@@ -1,0 +1,152 @@
+# Python canonical skills. Approved by the product owner 2026-12-20.
+# Shared skills taught by Python lessons (REST API, SQL, Testing, …) live in _shared.yaml.
+version: 1
+status: approved
+technology: python
+onboarding_eligible: true      # 118 published lessons
+
+skills:
+  # ---------------------------------------------------------------- language core
+  - slug: python
+    name: Python
+    description: Core Python — syntax, data types, collections, control flow, functions.
+    level: foundation
+    status: active
+    aliases: [python 3, python3, core python, python fundamentals, python programming]
+    prerequisites: []
+    covers:
+      - path: python-basics
+      - path: control-structures-and-functions
+
+  - slug: object-oriented-programming
+    name: Object-Oriented Programming
+    description: Classes, objects, inheritance, polymorphism, composition and dataclasses.
+    level: intermediate
+    status: active
+    aliases: [oop, object oriented programming, classes and objects, oops]
+    prerequisites: [python]
+    covers:
+      - path: object-oriented-programming
+
+  # Separate from the ratified, API-focused `error-handling` (whose prerequisite chain runs
+  # through FastAPI response modeling): a fresher learns Python exceptions long before that.
+  - slug: exception-handling
+    name: Exception Handling
+    description: Raise, catch and design exceptions in Python — try/except/else/finally, chaining, custom exceptions.
+    level: intermediate
+    status: active
+    aliases: [exceptions, try except, error handling in python, custom exceptions]
+    prerequisites: [python]
+    covers:
+      - lesson: error-handling-and-debugging/understanding-exceptions-and-basic-try-except
+      - lesson: error-handling-and-debugging/handling-multiple-exception-types-and-using-else-finally
+      - lesson: error-handling-and-debugging/raising-exceptions-and-exception-chaining
+      - lesson: error-handling-and-debugging/defining-and-using-custom-exception-classes
+      - lesson: error-handling-and-debugging/designing-robust-code-error-handling-best-practices
+
+  - slug: debugging
+    name: Debugging
+    description: Find and fix defects — logging, pdb, systematic debugging techniques.
+    level: intermediate
+    status: active
+    aliases: [pdb, troubleshooting]
+    prerequisites: [python]
+    covers:
+      - lesson: error-handling-and-debugging/debugging-with-print-statements-and-the-logging-module
+      - lesson: error-handling-and-debugging/interactive-debugging-with-pdb
+      - lesson: error-handling-and-debugging/advanced-debugging-techniques-and-tools
+
+  - slug: file-handling
+    name: File Handling
+    description: Read and write text, binary, JSON and CSV files; context managers; pathlib; pickle.
+    level: intermediate
+    status: active
+    aliases: [file i/o, file io, file input output, file handling in python, pathlib]
+    prerequisites: [python]
+    covers:
+      - path: file-input-output-and-persistence
+
+  - slug: package-management
+    name: Package Management
+    description: Modules, packages, project layout, virtual environments and dependency pinning.
+    level: intermediate
+    status: active
+    aliases: [pip, venv, virtualenv, virtual environments, modules and packages, poetry, dependency management]
+    prerequisites: [python]
+    covers:
+      - path: modules-and-packages
+
+  - slug: type-hints
+    name: Type Hints
+    description: Annotate Python code with types and check it statically.
+    level: intermediate
+    status: active
+    aliases: [type annotations, static typing, mypy]
+    prerequisites: [python]
+    covers:
+      - lesson: control-structures-and-functions/function-annotations-and-type-hints-2
+      - lesson: best-practices-and-code-review/static-type-checking-with-mypy
+
+  # ---------------------------------------------------------------- backend (FastAPI track)
+  - slug: fastapi
+    name: FastAPI
+    description: Build production Python web APIs with FastAPI — routing, dependencies, middleware, settings, background work.
+    level: foundation
+    status: active
+    aliases: [fast api]
+    prerequisites: [python, object-oriented-programming, type-hints]
+    covers:
+      - path: getting-started-with-fastapi
+      - path: building-rest-apis-with-fastapi
+      - path: advanced-fastapi-production-patterns
+      - lesson: securing-the-task-api-with-jwt-authentication/protecting-routes-with-getcurrentuser
+      - lesson: securing-the-task-api-with-jwt-authentication/complete-secured-task-api
+      - lesson: testing-the-task-api/the-tested-task-api
+
+  - slug: sqlalchemy
+    name: SQLAlchemy
+    description: Map Python objects to relational tables with an ORM — models, sessions, relationships, repositories.
+    level: intermediate
+    status: active
+    aliases: [orm, sql alchemy, object relational mapping]
+    prerequisites: [python, sql]
+    covers:
+      - path: persistence-with-postgresql-and-sqlalchemy
+      - lesson: relationships-and-ownership/the-ownership-model
+      - lesson: relationships-and-ownership/the-relationship
+      - lesson: relationships-and-ownership/evolving-the-schema
+
+  # ---------------------------------------------------------------- GenAI
+  - slug: llm-fundamentals
+    name: LLM Fundamentals
+    description: How large language models behave, conversation memory, and building a first AI assistant.
+    level: foundation
+    status: active
+    aliases: [llm, llms, large language models, generative ai, genai, chatgpt]
+    prerequisites: [python]
+    covers:
+      - lesson: llm-and-prompt-foundations/how-chatgpt-actually-thinks
+      - lesson: llm-and-prompt-foundations/how-ai-remembers-conversations
+      - lesson: llm-and-prompt-foundations/building-your-first-real-ai-assistant
+
+  - slug: prompt-engineering
+    name: Prompt Engineering
+    description: Control model output with instructions, parameters and examples (few-shot).
+    level: foundation
+    status: active
+    aliases: [prompting, prompt design, few shot prompting, few-shot]
+    prerequisites: [llm-fundamentals]
+    covers:
+      - lesson: llm-and-prompt-foundations/why-prompts-fail
+      - lesson: llm-and-prompt-foundations/taking-control-of-the-model
+      - lesson: llm-and-prompt-foundations/teaching-an-ai-by-example
+
+  - slug: agentic-ai                      # pre-existing node, slug kept
+    name: Agentic AI
+    description: LLM agents that plan, use tools and act toward a goal.
+    level: intermediate
+    status: active
+    aliases: [ai agents, agents, autonomous agents]
+    prerequisites: [llm-fundamentals]
+    covers:
+      - path: agentic-ai

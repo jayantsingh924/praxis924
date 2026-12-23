@@ -29,6 +29,7 @@ class UserBase(BaseModel):
     # is the ONLY state that licenses "you're all set" (R3).
     onboarding_state: Optional[dict] = None
     onboarding_completed: bool = False
+    onboarding_progress: Optional[dict] = None
     # Profile
     phone: Optional[str] = None
     avatar_url: Optional[str] = None
@@ -58,6 +59,14 @@ class UserCreate(BaseModel):
     target_role: str = Field(default="", max_length=100)
     target_companies: str = Field(default="", max_length=512)
 
+class OnboardingProgress(BaseModel):
+    """D9. Every field optional: PATCH merges the keys it is given into what is stored."""
+    welcome_seen: Optional[bool] = None
+    language_confirmed: Optional[bool] = None
+    # 20k mirrors the goal-path JD limit; "" clears the draft.
+    target_text_draft: Optional[str] = Field(default=None, max_length=20000)
+
+
 class UserUpdate(BaseModel):
     # max_lengths mirror the VARCHAR column bounds — without them an oversized
     # value 500s with StringDataRightTruncation instead of a clean 422.
@@ -85,6 +94,7 @@ class UserUpdate(BaseModel):
     onboarding_completed: Optional[bool] = None
     phone: Optional[str] = Field(default=None, max_length=20, pattern=r"^[0-9+\-\s()]{6,20}$")
     preferred_language: Optional[Literal["en", "hi"]] = None
+    onboarding_progress: Optional[OnboardingProgress] = None
 
 class EmailVerifyConfirm(BaseModel):
     token: str

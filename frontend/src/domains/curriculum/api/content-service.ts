@@ -190,8 +190,12 @@ export const contentService = {
     apiClient.get(`/content/lessons/${lessonId}/context`).then((r) => r.data),
   resolveFramework: (fwId: string): Promise<ResolvedFramework> =>
     apiClient.get(`/content/frameworks/${fwId}/resolve`).then((r) => r.data),
-  listTechnologies: (): Promise<Technology[]> =>
-    apiClient.get("/content/technologies").then((r) => r.data),
+  /** `eligibleFor: "onboarding"` keeps only tracks with enough published lessons to offer
+   *  (server rule, `ONBOARDING_MIN_TRACK_LESSONS`; fix-first-learner-onboarding D10). */
+  listTechnologies: (opts?: { eligibleFor?: "onboarding" }): Promise<Technology[]> =>
+    apiClient.get("/content/technologies", {
+      params: opts?.eligibleFor ? { eligible_for: opts.eligibleFor } : undefined,
+    }).then((r) => r.data),
   // listFrameworks (flat tech-wide list, /technologies/{slug}/frameworks) is REMOVED —
   // it skipped the Domain tier; Browse/Search/Resume all read the projection endpoints.
   // Pickers that need "every learning path under a technology" derive it from the

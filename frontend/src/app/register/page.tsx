@@ -10,6 +10,7 @@ import { BrandLogo } from "@/shared/ui/brand-logo"
 import { BetaBanner } from "@/shared/layout/beta-banner"
 import { AuroraBackdrop } from "@/shared/layout/site-chrome"
 import { useGlassSpotlight } from "@/shared/motion/use-glass-spotlight"
+import { CheckInbox } from "@/domains/identity/components/check-inbox"
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -40,6 +41,8 @@ export default function RegisterPage() {
   const [fullName, setFullName] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 9.2: the account exists and the password was right, but the email is not confirmed yet.
+  const [checkInbox, setCheckInbox] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -75,6 +78,12 @@ export default function RegisterPage() {
       // can't sign you in, and if the address is already yours, go log in. Do not
       // reintroduce an "email already taken" message on this screen; the address
       // owner is told by email instead.
+      if (err?.response?.status === 401 && err.response?.data?.error?.code === "EMAIL_UNVERIFIED") {
+        // The sign-in failed only because the email is unconfirmed, which after a fresh
+        // registration is the expected state, not an error (audit F11).
+        setCheckInbox(true)
+        return
+      }
       if (err?.response?.status === 401) {
         errorMsg =
           "We couldn't sign you in. If you already have an account with this email, please log in instead."
@@ -120,6 +129,9 @@ export default function RegisterPage() {
                 </p>
               </div>
 
+              {checkInbox ? (
+                <CheckInbox email={email} onBack={() => { setCheckInbox(false); setPassword("") }} />
+              ) : (
               <form className="p-stack-lg space-y-6" onSubmit={handleSubmit}>
                 {error && (
                   <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-400 text-center">
@@ -189,6 +201,7 @@ export default function RegisterPage() {
                   </p>
                 </div>
               </form>
+              )}
 
               <div className="bg-surface-container-highest/20 px-stack-lg py-4 flex items-center justify-center">
                 <div className="flex items-center gap-2 text-on-surface-variant opacity-60">

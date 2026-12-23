@@ -51,6 +51,12 @@ interface UserProfile {
     collected: string[]
   } | null
   onboarding_completed?: boolean
+  /** D9 (2026-12-20): where the learner is in the onboarding SCREENS. PATCH merges keys. */
+  onboarding_progress?: {
+    welcome_seen?: boolean
+    language_confirmed?: boolean
+    target_text_draft?: string
+  } | null
   // Profile
   phone?: string | null
   avatar_url?: string | null

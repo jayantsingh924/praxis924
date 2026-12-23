@@ -25,6 +25,7 @@ import app.domains.curriculum.models.content  # noqa: F401
 import app.domains.learning.models.skill  # noqa: F401  (exercises.skill_id FK -> skill_nodes)
 import app.domains.learning.models.learner_state  # noqa: F401
 import app.domains.learning.models.progress  # noqa: F401
+import app.domains.learning.models.challenge  # noqa: F401  (the taxonomy seed attributes challenges)
 from app.domains.curriculum.models.content import ContentItem, Domain, Exercise, Framework, LessonSection, Technology
 from app.scripts.import_content_pool import PoolFormatError, import_content_pool
 from app.domains.curriculum.services.content_serialization import parse_options
@@ -59,6 +60,29 @@ def main(pool_dir: str) -> int:
             print(f"MALFORMED POOL: {exc}")
             return 1
         print(f"imported {len(scopes)} scopes: {['/'.join(s) for s in scopes]}")
+
+        # 1b. the skills the pool carries (fix-first-learner-onboarding 2.3): every tag must be
+        #     defined by its technology's skills.json, and the graph must be a DAG.
+        from app.domains.curriculum.services.pool_skills import validate_pool as validate_skills
+        problems.extend(f"[skills] {p}" for p in validate_skills(pool_dir))
+
+        # 1c. skill coverage (fix-first-learner-onboarding 3.1). Run the approved taxonomy seed
+        #     first, exactly as a deploy does after importing the pool: its `covers:` tag whole
+        #     paths, and the pool's own tags cover the rest. The pool was imported as drafts, so
+        #     every pool lesson counts: each one will be published from here.
+        from app.scripts.seed_skill_taxonomy import seed as seed_taxonomy_tags
+        from app.domains.learning.services.skill_coverage import report as coverage_report
+        seeded = seed_taxonomy_tags(db)
+        problems.extend(f"[taxonomy] {w}" for w in seeded.warnings)
+        cov = coverage_report(db, published_only=False)
+        problems.extend(
+            f"[coverage] untagged lesson {r['technology']}/{r['path']}/{r['slug']} — tag it to a skill "
+            f"(taxonomy covers: or the lesson's \"skills\" in lessons.json)" for r in cov.untagged)
+        problems.extend(
+            f"[coverage] active skill '{r['slug']}' ({r['file']}) has no lesson here — tag one, or mark it "
+            f"status: planned" for r in cov.uncovered)
+        for tech, s in sorted(cov.per_technology.items()):
+            print(f"coverage {tech}: skills={s['skills']} tagged={s['tagged']} untagged={s['untagged']}")
 
         # 2. CCSS round-trip: fresh DB must be fully in_sync with the pool it came from
         s = sync_status(db, pool_dir=pool_dir)
@@ -97,7 +121,7 @@ def main(pool_dir: str) -> int:
         for fw in db.query(Framework).filter(Framework.deleted_at.is_(None)).all():
             items = db.query(ContentItem).filter(
                 ContentItem.framework_id == fw.id, ContentItem.deleted_at.is_(None)
-            ).order_by(ContentItem.order_index).all()
+            ).order_by(ContentItem.order_index, ContentItem.slug).all()
             if not items:
                 continue
             n_paths += 1
@@ -144,8 +168,14 @@ def main(pool_dir: str) -> int:
         print(f"audited: {n_paths} paths, {n_lessons} lessons, {n_ex} exercises")
         if problems:
             print(f"\nCONTENT GATE FAILED — {len(problems)} finding(s):")
-            for p in problems[:50]:
+            # Counts per kind first, so a long list (e.g. a whole untagged pool) still reads
+            # at a glance; then the findings themselves, capped.
+            kinds = Counter(p.split("]", 1)[0] + "]" for p in problems)
+            print("  by kind:", ", ".join(f"{k} {n}" for k, n in kinds.most_common()))
+            for p in problems[:200]:
                 print("  ❌", p)
+            if len(problems) > 200:
+                print(f"  … and {len(problems) - 200} more")
             return 1
         print("CONTENT GATE PASSED — 0 findings")
         return 0

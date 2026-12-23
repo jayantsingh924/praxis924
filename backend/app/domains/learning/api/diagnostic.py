@@ -53,28 +53,49 @@ def _item_out(exercise: Exercise) -> dict:
     }
 
 
+# fix-first-learner-onboarding D11. `complete` alone could not tell "Praxis checked what it
+# could" from "Praxis had nothing to ask": the audit (F4) found a learner with ZERO assessable
+# items shown "All set". The status says which one it is; `complete` is kept for old clients
+# and is true only for a real finish.
+IN_PROGRESS = "in_progress"
+COMPLETE = "complete"
+NOTHING_TO_ASSESS = "nothing_to_assess"
+
+
 def _plan(db: Session, user: User) -> dict:
-    """Which of the goal's required skills still need assessing, and the next item to ask."""
+    """Which of the goal's required skills still need assessing, and the next item to ask.
+
+    `assessed_count` counts EVERY required skill the Assertion Policy can speak about. It used
+    to count only the listed skills, and an assessed skill leaves the list (its gap stops being
+    `needs_assessment`), so the count was always 0 and could not support a real "complete".
+    """
     goal = get_engine().path_planner.active_for_user(db, user.id)
     if goal is None:
-        return {"has_goal": False, "skills": [], "next_item": None, "complete": True}
+        return {"has_goal": False, "skills": [], "next_item": None,
+                "status": NOTHING_TO_ASSESS, "complete": False}
 
     now = _now()
     path = get_engine().path_planner.build_path(db, goal=goal, now=now)
     skills = []
     next_item = None
+    assessed_count = 0
     for gap in path["gaps"]:
-        if gap["status"] != "needs_assessment":
-            continue
         # `gap["skill_id"]` is serialised as a string for the wire; the repositories query a
         # UUID column, and a str silently matches nothing (SQLite raises outright).
         skill_id = UUID(str(gap["skill_id"]))
-        picked = dx.select_items(db, user_id=user.id, skill_id=skill_id, now=now)
         state = dx.assessment_state(db, user_id=user.id, skill_id=skill_id, now=now)
+        if state["assessed"]:
+            assessed_count += 1
+            continue
+        # Only skills with NO evidence are offered. A skill whose old evidence has decayed back
+        # to UNKNOWN is `needs_validation` and is re-checked by practice, not by this panel.
+        if gap["status"] != "needs_assessment":
+            continue
+        picked = dx.select_items(db, user_id=user.id, skill_id=skill_id, now=now)
         skills.append({
             "skill_id": str(skill_id),
             "skill_name": gap["skill_name"],
-            "assessed": state["assessed"],
+            "assessed": False,
             "items_available": len(picked["items"]),
             # "no_items" is not a failure — it is the honest answer that Praxis cannot ask
             # about this skill yet, and the same content-supply signal the demand queue shows.
@@ -83,15 +104,23 @@ def _plan(db: Session, user: User) -> dict:
         if next_item is None and picked["items"]:
             next_item = _item_out(picked["items"][0])
 
-    assessed = [s for s in skills if s["assessed"]]
+    if next_item is not None:
+        status = IN_PROGRESS
+    elif assessed_count > 0:
+        status = COMPLETE
+    else:
+        status = NOTHING_TO_ASSESS
     return {
         "has_goal": True,
         "goal_title": path["title"],
         "skills": skills,
         "next_item": next_item,
-        "complete": next_item is None,
-        "assessed_count": len(assessed),
-        "remaining_count": sum(1 for s in skills if not s["assessed"] and s["items_available"]),
+        "status": status,
+        "complete": status == COMPLETE,
+        "assessed_count": assessed_count,
+        "remaining_count": sum(1 for s in skills if s["items_available"]),
+        # Skills Praxis cannot check yet, named so the panel can say so instead of "All set".
+        "unassessable": [s["skill_name"] for s in skills if not s["items_available"]],
     }
 
 

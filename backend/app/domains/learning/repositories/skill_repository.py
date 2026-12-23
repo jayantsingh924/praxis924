@@ -76,6 +76,36 @@ class SkillRepository:
             description=description, order_index=order_index, source=source,
         )
 
+    def apply_taxonomy_skill(
+        self, db: Session, *, slug: str, name: str, description: Optional[str],
+        order_index: int, aliases: list, status: str, level: Optional[str], ratified: bool,
+    ) -> tuple[SkillNode, str]:
+        """Create or update a canonical skill from the approved taxonomy. Returns (node, action)
+        where action is "created", "updated" or "unchanged". Does not commit; the caller does.
+
+        The taxonomy is authoritative for the nodes it lists, so name and description are
+        brought in line. A RATIFIED node (ADR 0022) is the exception: its name is an
+        evidence-identity contract, so it is never rewritten here (only metadata is)."""
+        node = self.get_canonical_by_slug(db, slug)
+        if node is None:
+            node = SkillNode(
+                framework_id=None, slug=slug, name=name, description=description,
+                order_index=order_index, source="admin", aliases=list(aliases),
+                status=status, level=level,
+            )
+            db.add(node)
+            db.flush()
+            return node, "created"
+        wanted = {"aliases": list(aliases), "status": status, "level": level, "order_index": order_index}
+        if not ratified:
+            wanted.update(name=name, description=description, source="admin")
+        changed = False
+        for attr, value in wanted.items():
+            if getattr(node, attr) != value:
+                setattr(node, attr, value)
+                changed = True
+        return node, ("updated" if changed else "unchanged")
+
     def list_for_framework(self, db: Session, framework_id: UUID) -> List[SkillNode]:
         return (
             db.query(SkillNode)

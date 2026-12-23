@@ -31,7 +31,7 @@ def _published(db, framework_slug):
                .filter(ContentItem.framework_id == fw.id,
                        ContentItem.status == ContentStatus.published,
                        ContentItem.deleted_at.is_(None))
-               .order_by(ContentItem.order_index).all())
+               .order_by(ContentItem.order_index, ContentItem.slug).all())
     return fw, lessons
 
 

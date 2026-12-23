@@ -7,7 +7,10 @@
       "level": "basic",
       "objective": "Create variables, tell the four basic types apart, and convert between them with int(), float() and str().",
       "exclusions": [],
-      "order_index": 0
+      "order_index": 0,
+      "skills": [
+        "python"
+      ]
     },
     {
       "slug": "lists-and-loops",
@@ -16,7 +19,10 @@
       "level": "basic",
       "objective": "Build a list, read items by index, and loop over it with for to compute a total.",
       "exclusions": [],
-      "order_index": 1
+      "order_index": 1,
+      "skills": [
+        "python"
+      ]
     }
   ]
 }

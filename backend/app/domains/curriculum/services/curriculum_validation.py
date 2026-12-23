@@ -207,7 +207,7 @@ def load_path(db, framework_id):
     lessons, exercises_by_lesson = [], []
     items = (db.query(ContentItem)
              .filter(ContentItem.framework_id == framework_id)
-             .order_by(ContentItem.order_index).all())
+             .order_by(ContentItem.order_index, ContentItem.slug).all())
     for ci in items:
         label = f"L{ci.order_index + 1}"
         lessons.append((label, "\n\n".join(s.content or "" for s in ci.sections)))

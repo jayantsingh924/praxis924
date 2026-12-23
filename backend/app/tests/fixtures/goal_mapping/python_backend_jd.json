@@ -1,0 +1,77 @@
+{
+  "_note": "Recorded LLM extraction of the 2026-12-20 audit JD (learner walk-jd-f0a5f1, mapped 0/9 at the time). Mapping fields stripped: the test maps them against the current taxonomy. fix-first-learner-onboarding 3.4.",
+  "kind": "jd",
+  "text": "Junior Python Backend Developer. We are hiring a fresher/junior backend engineer.\nRequirements: strong Python fundamentals (data types, functions, OOP, exceptions), REST API development with FastAPI or Flask,\nSQL and relational databases (PostgreSQL), Git, writing unit tests with pytest, basic Docker. Nice to have: async programming, Redis, data structures and algorithms for coding interviews.",
+  "requirements": [
+    {
+      "label": "Async Programming",
+      "priority": "medium",
+      "source_terms": [
+        "async programming"
+      ]
+    },
+    {
+      "label": "Data Structures and Algorithms",
+      "priority": "medium",
+      "source_terms": [
+        "data structures and algorithms",
+        "coding interviews"
+      ]
+    },
+    {
+      "label": "Docker",
+      "priority": "medium",
+      "source_terms": [
+        "basic Docker"
+      ]
+    },
+    {
+      "label": "Git",
+      "priority": "high",
+      "source_terms": [
+        "Git"
+      ]
+    },
+    {
+      "label": "PostgreSQL",
+      "priority": "high",
+      "source_terms": [
+        "postgresql"
+      ]
+    },
+    {
+      "label": "Python",
+      "priority": "high",
+      "source_terms": [
+        "strong Python fundamentals",
+        "data types",
+        "functions",
+        "OOP"
+      ]
+    },
+    {
+      "label": "Redis",
+      "priority": "medium",
+      "source_terms": [
+        "Redis"
+      ]
+    },
+    {
+      "label": "REST API Development",
+      "priority": "high",
+      "source_terms": [
+        "REST API development",
+        "FastAPI",
+        "Flask"
+      ]
+    },
+    {
+      "label": "Unit Testing",
+      "priority": "high",
+      "source_terms": [
+        "writing unit tests",
+        "pytest"
+      ]
+    }
+  ]
+}

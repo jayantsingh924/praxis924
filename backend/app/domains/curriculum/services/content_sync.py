@@ -88,9 +88,13 @@ def _pool_hashes(pool_dir: str, tech: str, dom: str) -> dict:
     lessons = _load(base, "lessons.json")
     sections = _load(base, "sections.json")
     exercises = _load(base, "exercises.json")
+    from app.domains.curriculum.services.content_order import pool_ranks
+
     out = {}
     for path_slug, lst in lessons.items():
-        for lj in lst:
+        # Hash the order the importer STORES (ties broken), not the raw pool value.
+        for lj, rank in zip(lst, pool_ranks(lst)):
+            lj = {**lj, "order_index": rank}
             ls = lj["slug"]
             if sv >= 2:
                 secs = sections.get(path_slug, {}).get(ls, [])
@@ -116,10 +120,17 @@ def _db_hashes(db, tech: str, dom: str) -> dict:
     for fw in db.query(Framework).filter(
         Framework.domain_id == d.id, Framework.deleted_at.is_(None)
     ).all():
-        for l in db.query(ContentItem).filter(
+        from app.domains.curriculum.services.content_order import pool_ranks
+
+        # Same order the export writes, normalised with the same tie rule as the pool side,
+        # so a legacy tie in the DB and the pool it was pushed to hash identically.
+        lessons = db.query(ContentItem).filter(
             ContentItem.framework_id == fw.id, ContentItem.deleted_at.is_(None)
-        ).all():
+        ).order_by(ContentItem.order_index, ContentItem.slug).all()
+        ranks = pool_ranks([{"order_index": l.order_index} for l in lessons])
+        for l, rank in zip(lessons, ranks):
             ld, secs, exs = serialize_db_lesson(db, l)
+            ld = {**ld, "order_index": rank}
             out[(fw.slug, l.slug)] = canonical_lesson_hash(ld, secs, exs)
     return out
 
@@ -364,7 +375,7 @@ def _merge_into_pool(db, tech: str, dom: str, keys: set, pool_dir: str) -> list:
             known_paths.add(path_slug)
         merged = [x for x in lessons.get(path_slug, []) if x["slug"] != lesson_slug]
         merged.append(ld)
-        lessons[path_slug] = sorted(merged, key=lambda x: x.get("order_index", 0))
+        lessons[path_slug] = sorted(merged, key=lambda x: (x.get("order_index") or 0, x.get("slug") or ""))  # same order as _db_hashes (D6)
         sections.setdefault(path_slug, {})[lesson_slug] = secs
         exercises.setdefault(path_slug, {})[lesson_slug] = exs
 
@@ -383,8 +394,17 @@ def _merge_into_pool(db, tech: str, dom: str, keys: set, pool_dir: str) -> list:
     out = {"manifest.json": manifest, "learning-paths.json": paths_doc, "lessons.json": lessons,
            "sections.json": sections, "exercises.json": exercises}
     for name, data in out.items():
-        with open(os.path.join(base, name), "w", encoding="utf-8") as fh:
+        with open(os.path.join(base, name), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(data, fh, indent=2, ensure_ascii=False)
+    # fix-first-learner-onboarding 2.1: a pushed lesson's tags must resolve on a fresh instance.
+    used = {slug for path_slug, lesson_slug in keys
+            for ld in lessons.get(path_slug, []) if ld["slug"] == lesson_slug
+            for slug in ld.get("skills") or []}
+    used |= {e["skill"] for path_slug, lesson_slug in keys
+             for e in exercises.get(path_slug, {}).get(lesson_slug, []) if e.get("skill")}
+    if used:
+        from app.domains.curriculum.services.pool_skills import write_skills_file
+        write_skills_file(db, os.path.join(pool_dir, tech), used)
     return list(out.keys())
 
 

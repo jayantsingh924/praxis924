@@ -1,0 +1,100 @@
+# First-learner walkthrough, dev stack, 2026-12-23
+# docker exec praxis924_backend_app python -m app.scripts.first_learner_walkthrough
+
+First-learner walkthrough against http://127.0.0.1:8000/api/v1 (SMTP on)
+
+== platform: coverage, SMTP gate, onboarding tracks
+  [PASS] no untagged published lesson in an onboarding track  (0)
+  [PASS] no active skill without a published lesson  (0)
+  [PASS] production without SMTP_HOST refuses to start
+  [PASS] the flag set to false only warns
+SMTP_HOST is not set in production (REQUIRE_SMTP_IN_PRODUCTION=false): verification and password-reset mail will not be sent.
+  [PASS] every offered track has at least 5 published lessons, with its count  ({'javascript': 30, 'dotnet': 6, 'python': 118})
+         browsable but not offered in onboarding: ['aws']
+
+== auth: register, duplicate, verify from any browser state
+  [PASS] a new account is created (201)  (201)
+  [PASS] a duplicate email gets the byte-identical response
+  [PASS] no second user was created
+  [PASS] the new account starts unverified
+  [PASS] a link opened while signed in as another account is refused  (409)
+  [PASS] nothing was verified by that attempt
+  [PASS] a signed-out learner verifies straight from the link  (200)
+  [PASS] the email is verified in the database
+  [PASS] resend answers the same for a known and an unknown address
+  [SKIP] unverified login gets EMAIL_UNVERIFIED  (REQUIRE_VERIFIED_EMAIL_FOR_LOGIN is off here; covered by test_auth_verify_public.py)
+
+== skipped onboarding: no goal yet
+  [PASS] a learner with no goal is sent to onboarding  (start_track)
+  [PASS] the learner is not ready  (not_started)
+
+== Python fresher: Skill Enhancement -> Python
+  [PASS] picking a track is a plain profile write (no roadmap generation)  (0.02s)
+  [PASS] all facts given but no goal yet is not ready  (awaiting_roadmap)
+  [PASS] finishing creates the goal and its path  (200)
+  [PASS] a technology finish takes at most 5 s  (0.10s)
+  [PASS] the learner is ready after finishing  (ready)
+  [PASS] the path has at least 5 lesson actions  (118)
+  [PASS] the first lesson comes from Python Foundation material  (Python Basics (Foundation))
+  [PASS] goal path, resume, learner state and roadmap name the same first lesson  ({'goal path': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01', 'resume': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01', 'learner state': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01', 'roadmap week 1': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01'})
+  [PASS] every roadmap task links a published lesson  (118 tasks, 0 unlinked, 0 unpublished)
+  [PASS] a ready learner is not sent to onboarding  (read_lesson)
+  [PASS] the path is identical when computed twice  (118 actions)
+  [PASS] diagnostic status is truthful  (status=in_progress complete=False)
+
+== JavaScript: Skill Enhancement -> JavaScript
+  [PASS] finishing is quick  (200, 0.06s)
+  [PASS] the learner is ready  (ready)
+  [PASS] the path has at least 5 lesson actions  (30)
+  [PASS] the first lesson is a JavaScript lesson  (javascript: JavaScript Basics)
+  [PASS] goal path, resume, learner state and roadmap name the same first lesson  ({'goal path': '77746afd-6894-477d-89b7-85d888b74c3e', 'resume': '77746afd-6894-477d-89b7-85d888b74c3e', 'learner state': '77746afd-6894-477d-89b7-85d888b74c3e', 'roadmap week 1': '77746afd-6894-477d-89b7-85d888b74c3e'})
+  [PASS] every roadmap task links a published lesson  (30 tasks, 0 unlinked, 0 unpublished)
+  [PASS] a ready learner is not sent to onboarding  (read_lesson)
+
+== JD Interview Prep: the audit's job description
+  [PASS] a pasted 600-character JD survives leaving the page  (600 chars)
+  [PASS] finishing creates the goal and its path  (200)
+  [PASS] a JD finish takes at most 15 s  (0.18s)
+  [PASS] the goal has a readable role title  (Junior Python Backend Developer)
+  [PASS] at least 7 of 13 requirements map to skills  (13 mapped; not on Praxis: [])
+  [PASS] the path has at least 5 lesson actions  (68)
+  [PASS] the learner is ready  (ready)
+  [PASS] goal path, resume, learner state and roadmap name the same first lesson  ({'goal path': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01', 'resume': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01', 'learner state': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01', 'roadmap week 1': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01'})
+  [PASS] every roadmap task links a published lesson  (68 tasks, 0 unlinked, 0 unpublished)
+  [PASS] a ready learner is not sent to onboarding  (read_lesson)
+  [PASS] diagnostic status is truthful  (status=in_progress complete=False)
+  [PASS] submitting the same JD again returns the same goal
+  [PASS] exactly one active goal  (1)
+
+== certification: an exam syllabus
+  [PASS] finishing takes at most 15 s  (200, 0.08s)
+  [PASS] at least 8 of 11 requirements map to skills  (11 mapped; not on Praxis: [])
+  [PASS] the path has at least 5 lesson actions  (74)
+  [PASS] the learner is ready  (ready)
+  [PASS] goal path, resume, learner state and roadmap name the same first lesson  ({'goal path': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01', 'resume': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01', 'learner state': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01', 'roadmap week 1': '42b2ca55-1bcd-4023-a160-ad61f0ef7a01'})
+  [PASS] every roadmap task links a published lesson  (74 tasks, 0 unlinked, 0 unpublished)
+  [PASS] a ready learner is not sent to onboarding  (read_lesson)
+
+== abandon and resume: facts given, JD not submitted
+  [PASS] the welcome and the language step are remembered server-side  ({'welcome_seen': True, 'target_text_draft': 'Junior Python Backend Developer. We are hiring a fresher/junior backend engineer.\nRequirements: strong Python fundamentals (data types, functions, OOP, exceptions), REST API development with FastAPI or Flask,\nSQL and relational databases (PostgreSQL), Git, writing unit tests with pytest, basic Docker. Nice to have: async programming, Redis, data structures and algorithms for coding interviews.', 'language_confirmed': True})
+  [PASS] no profile fact is asked again  ([])
+  [PASS] the learner is not ready before the JD  (awaiting_roadmap)
+  [PASS] the JD draft is restored on the target step
+         which step opens (target text) is decided by onboarding-steps.ts; see e2e/onboarding-steps.spec.ts
+
+== double submit: Done pressed twice
+  [PASS] both requests succeed  ([200, 200])
+  [PASS] exactly one active goal afterwards  (1)
+  [PASS] a later retry keeps one goal
+
+== off-catalog JD: honest empty journey
+  [PASS] finishing still succeeds  (200, 0.07s)
+  [PASS] requirements Praxis cannot teach are listed as not on Praxis yet  (['CICS', 'COBOL', 'Endevor', 'IBM z/OS', 'IMS', 'PL/I', 'REXX', 'VSAM'])
+  [PASS] an empty path still completes onboarding  (ready)
+  [PASS] a ready learner with no lessons is not sent to onboarding  (empty_journey)
+  [PASS] the act is empty_journey  (empty_journey)
+  [PASS] diagnostic status is truthful  (status=nothing_to_assess complete=False)
+
+Deleted 11 learner(s) created by this run.
+
+68 passed, 0 failed, 1 skipped

@@ -1,0 +1,38 @@
+# .NET canonical skills. Approved by the product owner 2026-12-20.
+# Its REST/validation lessons attach to the SHARED rest-api / data-validation nodes, so
+# mastery earned in FastAPI transfers here and vice versa.
+version: 1
+status: approved
+technology: dotnet
+onboarding_eligible: true      # 6 published lessons — at the edge of the default threshold (5); design Q2
+
+skills:
+  - slug: net                              # pre-existing node, slug kept
+    name: .NET
+    description: The .NET platform and C#.
+    level: foundation
+    status: active
+    aliases: [dotnet, c#, csharp, .net core, .net 8]
+    prerequisites: []
+    covers:
+      - path: getting-started-with-aspnet-core-web-api
+
+  - slug: aspnet-core
+    name: ASP.NET Core
+    description: Build web APIs with ASP.NET Core — controllers, routing, action results, model binding.
+    level: foundation
+    status: active
+    aliases: [asp.net, asp.net core, asp.net web api, aspnet]
+    prerequisites: [net]
+    covers:
+      - path: getting-started-with-aspnet-core-web-api
+
+  # ---------------------------------------------------------------- planned (no lessons yet)
+  - slug: entity-framework
+    name: Entity Framework
+    description: .NET ORM — EF Core models, queries and migrations.
+    level: intermediate
+    status: planned
+    aliases: [ef core, entity framework core]
+    prerequisites: [net, sql]
+    covers: []

@@ -1,8 +1,8 @@
 import uuid
 import enum
 from datetime import datetime, timezone
-from sqlalchemy import Column, String, Boolean, DateTime, ARRAY, Enum, Integer, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import JSON, Column, String, Boolean, DateTime, ARRAY, Enum, Integer, func
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from app.core.database import Base
 
 class ExperienceLevel(str, enum.Enum):
@@ -34,6 +34,12 @@ class User(Base):
     goal = Column(String(40), nullable=True)                # interview_prep | skill_enhancement | job_switch | certification
     learning_track = Column(String(100), nullable=True)     # primary technology slug chosen at onboarding
     focus_areas = Column(String(512), default="")           # comma-separated focus topics
+    # fix-first-learner-onboarding D9 (approved 2026-12-20): where the learner is in the
+    # onboarding SCREENS, which the four facts cannot say: {welcome_seen, language_confirmed,
+    # target_text_draft}. Without it a refresh restarted onboarding and lost a pasted JD.
+    # The draft is learner content: in the GDPR export, cleared by the GDPR delete and by
+    # onboarding reset, and never sent to an LLM (the JD is sent only on finish).
+    onboarding_progress = Column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
     # DEPRECATED 2026-08-02 (onboarding contract R5): never asked, silently defaulted to
     # 4 for every learner, and drove a visible roadmap target date nobody chose. Onboarding
     # no longer writes it. The column stays because it has live rows — removing the

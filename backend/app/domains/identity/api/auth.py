@@ -12,7 +12,8 @@ from app.core.security import (
     create_email_verify_token,
 )
 from app.core.security import token_is_revoked
-from app.core.exceptions import AuthenticationError, ValidationError, RateLimitedError
+from app.api.deps import get_optional_user
+from app.core.exceptions import AppException, AuthenticationError, EmailUnverifiedError, ValidationError, RateLimitedError
 from app.core.utils import client_ip
 from app.domains.identity.services import login_guard
 from app.domains.identity.repositories.user_repository import user_repository
@@ -118,9 +119,7 @@ def login_user(login_in: LoginRequest, request: Request, db: Session = Depends(g
         # Not a failed-credential event, so it is not counted — the password was
         # right, and metering it would let someone lock a real user out by
         # repeatedly hitting a known-unverified address.
-        raise AuthenticationError(
-            "Please verify your email address before signing in. Check your inbox for the link."
-        )
+        raise EmailUnverifiedError()
 
     # Credentials were good: retire this account's failure streak so a user who
     # eventually remembers their password isn't still serving a cool-off.
@@ -163,6 +162,83 @@ def login_user(login_in: LoginRequest, request: Request, db: Session = Depends(g
         "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         "session_id": str(session.id),
     }
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str
+
+
+class ResendVerificationRequest(BaseModel):
+    email: str
+
+
+_VERIFY_INVALID = "Verification link is invalid or has expired."
+# Same reply whether or not the address exists or is already verified: anything else is an
+# account-enumeration oracle (the rule /register and /forgot-password already follow).
+_RESEND_ACK = "If that address has an account waiting for verification, we've sent a new link."
+
+
+def _throttle_verify(request: Request) -> None:
+    ip = client_ip(request)
+    if login_guard.is_verify_throttled(ip):
+        raise RateLimitedError(
+            "Too many attempts from this network. Please try again later.",
+            retry_after=login_guard.register_retry_after_seconds(),
+        )
+    login_guard.record_verify_attempt(ip)
+
+
+@router.post("/verify-email")
+def verify_email_public(payload: VerifyEmailRequest, request: Request, db: Session = Depends(get_db),
+                        session_user=Depends(get_optional_user)):
+    """Confirm an email from the mailed link WITHOUT a session (D12, audit F10).
+
+    The signed token is the proof: type `email_verify`, unexpired, and bound to both the
+    account (`sub`) and the address it was sent to (`email`), so a link stops working once
+    the address changes. Requiring a sign-in first made the link useless exactly when it
+    matters, for a learner who cannot sign in until they verify.
+
+    Opened while signed in as SOMEONE ELSE, the link is refused (409 `VERIFY_OTHER_ACCOUNT`)
+    and nothing changes: the learner is told to sign out first, rather than verifying an
+    account that is not the one on screen.
+    """
+    _throttle_verify(request)
+    try:
+        data = jwt.decode(payload.token, settings.SECRET_KEY, algorithms=["HS256"])
+    except JWTError:
+        raise ValidationError(_VERIFY_INVALID)
+    if data.get("type") != "email_verify" or not data.get("sub") or not data.get("email"):
+        raise ValidationError(_VERIFY_INVALID)
+    try:
+        user_id = uuid.UUID(str(data["sub"]))
+    except ValueError:
+        raise ValidationError(_VERIFY_INVALID)
+    user = user_repository.get(db, user_id)
+    if user is None or not user.is_active or user.email != data["email"]:
+        raise ValidationError(_VERIFY_INVALID)
+    if session_user is not None and session_user.id != user.id:
+        raise AppException(
+            "VERIFY_OTHER_ACCOUNT",
+            "This link is for another account. Sign out, then open the link again.",
+            status_code=409,
+        )
+    if not user.email_verified:
+        user.email_verified = True
+        db.add(user)
+        db.commit()
+    return {"message": "Email verified.", "email_verified": True, "user_id": str(user.id)}
+
+
+@router.post("/verify-email/resend")
+def resend_verification_public(payload: ResendVerificationRequest, request: Request,
+                               db: Session = Depends(get_db)):
+    """Send a new verification link to a learner who cannot sign in yet (D12, audit F11).
+    Always the same reply; the mail goes out only to an existing, unverified, active account."""
+    _throttle_verify(request)
+    user = user_repository.get_by_email(db, payload.email.strip())
+    if user is not None and user.is_active and not user.email_verified:
+        _send_quietly(send_verification_email, user.email, create_email_verify_token(user.id, user.email))
+    return {"message": _RESEND_ACK}
 
 
 @router.post("/forgot-password")

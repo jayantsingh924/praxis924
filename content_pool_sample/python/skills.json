@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "skills": [
+    {
+      "slug": "python",
+      "name": "Python",
+      "description": "Core Python — syntax, data types, collections, control flow, functions.",
+      "aliases": [
+        "python 3",
+        "python3",
+        "core python",
+        "python fundamentals",
+        "python programming"
+      ],
+      "status": "active",
+      "level": "foundation",
+      "order_index": 44
+    }
+  ],
+  "edges": []
+}

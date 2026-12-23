@@ -70,6 +70,16 @@ error. It therefore needs a name and a shape, or every consumer will invent its 
 | `context_complete` | every required fact recorded |
 | `ready` | `context_complete` **and** a roadmap exists |
 
+> **Amended 2026-12-23 (fix-first-learner-onboarding, D5, D9).** With
+> `JOURNEY_GOAL_AUTHORITY` on, `ready` means *the facts are complete and an active goal
+> exists*, because the goal's path is the journey. The path may be empty; that learner
+> gets the honest empty journey, not onboarding again. A saved roadmap still counts only
+> for a learner who never had a goal (accounts from before goals). Onboarding never
+> builds that roadmap: a track picked during onboarding does not make anyone `ready`.
+> The derived name of `context_complete` is `awaiting_roadmap`. Screens already passed
+> (Lucy's welcome, the language choice) and the pasted JD/syllabus draft are kept in
+> `users.onboarding_progress`, so a returning learner lands on the first unfinished step.
+
 **Derived, never stored** — the same rule the Completion State Machine settled on, and for
 the same reason: a stored step number drifts from the facts the moment a learner edits a
 field from the profile (R4). Nothing about "which screen were they on" is durable; the

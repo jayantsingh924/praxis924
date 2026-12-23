@@ -29,7 +29,8 @@ XP_PER_CORRECT = 25
 XP_PER_LEVEL = 300
 LEVEL_TITLES = ["Newcomer", "Explorer", "Learner", "Practitioner", "Builder", "Achiever", "Expert", "Master"]
 
-RESUME_REASONS = ("continue_lesson", "next_in_path", "next_path", "review_due", "track_start", "all_caught_up")
+RESUME_REASONS = ("continue_lesson", "next_in_path", "next_path", "review_due", "track_start", "all_caught_up",
+                  "empty_journey")
 
 
 # ---- ancestry: THE resolver (shared vocabulary with the Learner Projection) ----
@@ -60,7 +61,7 @@ def _published(db, fw_id):
             .filter(ContentItem.framework_id == fw_id,
                     ContentItem.status == ContentStatus.published,
                     ContentItem.deleted_at.is_(None))
-            .order_by(ContentItem.order_index).all())
+            .order_by(ContentItem.order_index, ContentItem.slug).all())
 
 
 def _completed_ids(db, user_id) -> set:
@@ -161,7 +162,7 @@ def _latest_activity_lesson(db, user_id, lesson_ids: set | None = None):
 def _paths_in_leaf(db, leaf_id):
     return (db.query(Framework)
             .filter(Framework.domain_id == leaf_id, Framework.deleted_at.is_(None))
-            .order_by(Framework.order_index).all())
+            .order_by(Framework.order_index, Framework.slug).all())
 
 
 
@@ -171,7 +172,55 @@ def _pct(done: int, total: int) -> int:
 
 # ---- the state components (each a pure function) ----
 
-def resume(db: Session, user_id) -> dict:
+def _goal_lesson_order(db: Session, user_id, journey: dict | None = None) -> list | None:
+    """The lessons of the learner's goal path, in the goal engine's order.
+
+    fix-first-learner-onboarding D4 (approved 2026-12-20): with an active goal, the goal
+    path is the one authority on where the learner goes next. Before this, Resume walked
+    the technology track: a JD learner (no track) was told to "start a track" and sent
+    back to onboarding, and a Python fresher was pointed at whichever domain won an
+    order tie (FastAPI) while the goal path started at Python basics.
+
+    Returns None when the goal does not apply (flag off, or no active goal): the caller
+    keeps the track walk. An empty list means "there is a goal and it has no lesson yet".
+    """
+    from app.core.config import settings
+    from app.domains.learning.services import current_journey as _cj
+
+    if not settings.JOURNEY_GOAL_AUTHORITY:
+        return None
+    if journey is None:
+        user = db.query(_User).filter(_User.id == user_id).first()
+        if user is None:
+            return None
+        journey = _cj.resolve(db, user)
+    if journey.get("kind") != _cj.KIND_GOAL:
+        return None
+    out = []
+    for lid in journey.get("lesson_ids") or []:
+        try:
+            out.append(UUID(str(lid)))
+        except (ValueError, TypeError):
+            continue
+    return out
+
+
+def _first_pending_goal_lesson(db: Session, goal_lessons: list, completed: set) -> ContentItem | None:
+    """The first goal-path lesson the learner has not completed, still live and published."""
+    for lid in goal_lessons:
+        if lid in completed:
+            continue
+        lesson = db.query(ContentItem).filter(
+            ContentItem.id == lid,
+            ContentItem.status == ContentStatus.published,
+            ContentItem.deleted_at.is_(None),
+        ).first()
+        if lesson is not None:
+            return lesson
+    return None
+
+
+def resume(db: Session, user_id, journey: dict | None = None) -> dict:
     """The CANONICAL Resume object (frozen shape, ADR 0021) plus the Journey Authority's
     GLOBAL act (contract 2026-08-02, D7).
 
@@ -187,8 +236,12 @@ def resume(db: Session, user_id) -> dict:
     # 2.0.2: the track's lesson set is computed ONCE here and threaded through every
     # activity/review read below — a second computation is how two inputs drift.
     track = db.query(_User.learning_track).filter(_User.id == user_id).scalar()
-    lesson_ids = _track_lesson_ids(db, track)
-    out = _resume_core(db, user_id, track, lesson_ids)
+    # D4: with an active goal, the goal path's lessons are the scope (not the track), and
+    # the goal path's order replaces the track walk. Activity outside the goal path stays
+    # recorded; it just cannot decide the next step (same rule as `off_journey` in state()).
+    goal_lessons = _goal_lesson_order(db, user_id, journey)
+    lesson_ids = set(goal_lessons) if goal_lessons is not None else _track_lesson_ids(db, track)
+    out = _resume_core(db, user_id, track, lesson_ids, goal_lessons)
     out["next_action"] = _global_action(db, user_id, out, lesson_ids)
 
     # Keep the object internally consistent. `_resume_core` can leave `current_lesson`
@@ -315,13 +368,20 @@ def _global_action(db: Session, user_id, resume_obj: dict, lesson_ids: set | Non
         review_q = review_q.filter(ReviewSchedule.lesson_id.in_(lesson_ids))
     review_due = review_q.first() is not None
 
-    a = ja.for_journey(resume_obj, state, review_due)
+    # D5: `start_track` (→ /onboarding) is only for a learner whose onboarding is unfinished.
+    # Resolved here, so the Authority stays pure.
+    from app.domains.learning.services import onboarding_state
+    user = db.query(_User).filter(_User.id == user_id).first()
+    onboarding_ready = (user is not None
+                        and onboarding_state.derive(db, user)["state"] == onboarding_state.READY)
+
+    a = ja.for_journey(resume_obj, state, review_due, onboarding_ready)
     return {"act": a.act, "lesson_id": a.lesson_id,
             "reason_code": a.reason_code, "certainty": a.certainty}
 
 
 def _resume_core(db: Session, user_id, track: str | None = None,
-                 lesson_ids: set | None = None) -> dict:
+                 lesson_ids: set | None = None, goal_lessons: list | None = None) -> dict:
     """The lesson-granularity resolution. Split out so `resume()` has ONE
     place to attach the act — this function has six early returns, and decorating each
     of them is how one of them eventually gets missed.
@@ -370,6 +430,19 @@ def _resume_core(db: Session, user_id, track: str | None = None,
         # This branch is unreachable once the learner has opened anything in their
         # current track, so it can never override real in-track evidence with a stated
         # preference. Cross-track history no longer reaches this decision at all.
+        if goal_lessons is not None:
+            # D4/D5: a goal learner starts at the goal path's first pending lesson. A goal
+            # with no lesson at all is an honest empty journey, never "start a track".
+            if not goal_lessons:
+                out["resume_reason"] = "empty_journey"
+                return out
+            first = _first_pending_goal_lesson(db, goal_lessons, completed)
+            if first is not None:
+                out["current_lesson"] = ancestry(db, first)
+                return out
+            # Every goal lesson is complete without in-scope activity (rare): fall through
+            # to the review queue / caught-up handling below.
+            return _goal_tail(db, user_id, out, lesson_ids)
         first = _first_published_in_technology(db, track) if track else None
         if first is not None:
             out["current_lesson"] = ancestry(db, first)
@@ -382,6 +455,15 @@ def _resume_core(db: Session, user_id, track: str | None = None,
         out["current_lesson"] = ancestry(db, last)
         out["resume_reason"] = "continue_lesson"
         return out
+    if goal_lessons is not None:
+        # D4: after a completed lesson, the goal path (not the track's sibling walk) says
+        # what comes next.
+        nxt = _first_pending_goal_lesson(db, goal_lessons, completed)
+        if nxt is not None:
+            out["current_lesson"] = ancestry(db, nxt)
+            out["resume_reason"] = "next_in_path"
+            return out
+        return _goal_tail(db, user_id, out, lesson_ids)
     siblings = _published(db, last.framework_id)
     nxt = next((s for s in siblings if s.id not in completed), None)
     if nxt is not None:
@@ -416,6 +498,23 @@ def _resume_core(db: Session, user_id, track: str | None = None,
     return out
 
 
+def _goal_tail(db: Session, user_id, out: dict, lesson_ids: set | None) -> dict:
+    """Goal path finished: a due review in scope, else caught up."""
+    due_q = db.query(ReviewSchedule).filter(ReviewSchedule.user_id == user_id,
+                                            ReviewSchedule.next_review_date <= date.today())
+    if lesson_ids is not None:
+        due_q = due_q.filter(ReviewSchedule.lesson_id.in_(lesson_ids))
+    due = due_q.first()
+    if due:
+        rl = db.query(ContentItem).filter(ContentItem.id == due.lesson_id).first()
+        if rl:
+            out["current_lesson"] = ancestry(db, rl)
+            out["resume_reason"] = "review_due"
+            return out
+    out["resume_reason"] = "all_caught_up"
+    return out
+
+
 def _first_published_in_technology(db, tech_slug) -> ContentItem | None:
     """The first published lesson under a technology in canonical order (top domains by
     order_index → paths → lessons, recursing into sub-domains).
@@ -436,12 +535,12 @@ def _first_published_in_technology(db, tech_slug) -> ContentItem | None:
 
     def walk(domain_id):
         for p in (db.query(Framework).filter(Framework.domain_id == domain_id,
-                  Framework.deleted_at.is_(None)).order_by(Framework.order_index).all()):
+                  Framework.deleted_at.is_(None)).order_by(Framework.order_index, Framework.slug).all()):
             ls = _published(db, p.id)
             if ls:
                 return ls[0]
         for child in (db.query(Domain).filter(Domain.parent_domain_id == domain_id,
-                      Domain.deleted_at.is_(None)).order_by(Domain.order_index).all()):
+                      Domain.deleted_at.is_(None)).order_by(Domain.order_index, Domain.slug).all()):
             found = walk(child.id)
             if found:
                 return found
@@ -449,7 +548,7 @@ def _first_published_in_technology(db, tech_slug) -> ContentItem | None:
 
     for top in (db.query(Domain).filter(Domain.technology_id == tech.id,
                 Domain.parent_domain_id.is_(None), Domain.deleted_at.is_(None))
-                .order_by(Domain.order_index).all()):
+                .order_by(Domain.order_index, Domain.slug).all()):
         found = walk(top.id)
         if found:
             return found
@@ -614,7 +713,7 @@ def journey_paths(db: Session, user_id, tech_slug: str | None) -> list:
             .join(Domain, Framework.domain_id == Domain.id)
             .filter(Domain.technology_id == tech.id,
                     Framework.deleted_at.is_(None))
-            .order_by(Domain.order_index, Framework.order_index).all())
+            .order_by(Domain.order_index, Domain.slug, Framework.order_index, Framework.slug).all())
     out = []
     for fw, _dom in rows:
         ls = _published(db, fw.id)
@@ -647,8 +746,10 @@ def state(db: Session, user) -> dict:
     """GET /learner/state — the one composite. Everything above, computed once, coherently."""
     from app.domains.learning.services import current_journey as _cj
 
-    r = resume(db, user.id)
+    # Resolved once and shared: resume() reads the goal path from the same journey object,
+    # so the next step and the journey on screen cannot come from two computations.
     _journey = _cj.resolve(db, user)
+    r = resume(db, user.id, journey=_journey)
     # The dashboard's Continue may not point outside the current journey: a learner who
     # switched from a FastAPI goal to an AI-Engineer goal must not be walked back to
     # "Creating Resources (POST)" wearing the new goal's badge. Progress is untouched — this

@@ -35,11 +35,15 @@ export function BetaBanner() {
       aria-live="polite"
       className="shrink-0 w-full border-b border-[#3a4a40]/15 bg-[#151d19]/90 text-on-surface-variant"
     >
-      <div className="px-gutter py-2.5 flex flex-wrap items-start sm:items-center gap-x-4 gap-y-2 justify-between max-w-container-max mx-auto w-full">
+      <div className="px-gutter py-2 sm:py-2.5 flex items-center gap-x-4 justify-between max-w-container-max mx-auto w-full">
+        {/* One line on a phone: the full sentence took five lines at 320px and pushed the
+            learner's next step under the bottom nav (first-learner walkthrough, 10.3). */}
         <p className="text-xs sm:text-sm leading-relaxed min-w-0 flex-1">
-          <span className="font-semibold text-on-surface">Praxis is in Beta.</span>{" "}
-          We&apos;re improving the experience every week based on learner feedback. Thanks for
-          helping us shape the future of AI-guided learning.
+          <span className="font-semibold text-on-surface">Praxis is in Beta.</span>
+          <span className="hidden sm:inline">{" "}
+            We&apos;re improving the experience every week based on learner feedback. Thanks for
+            helping us shape the future of AI-guided learning.
+          </span>
         </p>
         <button
           type="button"
