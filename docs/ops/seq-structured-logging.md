@@ -44,7 +44,7 @@ Every record gets `RequestId`; once authenticated it also gets `UserId` (bound i
   event type ("how many times did this fire today"), which is the main reason to run Seq instead of
   grepping stdout.
 
-**Deliberately not logged:** the query string (the messaging WebSocket authenticates via `?token=`),
+**Deliberately not logged:** the query string (email links carry `?token=`),
 `/health` + `/health/ready` (compose probes them every 15s ≈ 5.7k events/day of noise), and any
 `extra=` field whose *name* looks like a credential (`api_key`, `password`, `token`, …) — those are
 replaced with `***redacted***`.

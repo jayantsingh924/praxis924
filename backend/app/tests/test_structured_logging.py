@@ -321,7 +321,7 @@ def test_access_log_carries_the_request_id():
 
 
 def test_query_string_is_never_logged(caplog):
-    """The messaging WebSocket authenticates via ?token= — logging the query
+    """Email links carry ?token= — logging the query
     string would persist credentials for the whole retention window."""
     with caplog.at_level(logging.INFO, logger="Praxis924.access"):
         TestClient(app).get("/api/v1/nope?token=super-secret-value")

@@ -378,8 +378,10 @@ A non-mutual-follow start/add is rejected the same way.
 
 ### WebSocket `/api/v1/messaging/ws`
 
-The platform's only two-way channel. Auth is `?token=<JWT>` on connect — an invalid token closes
-with `1008` (policy violation) rather than accepting the socket. Frames are small JSON objects.
+The platform's only two-way channel. Auth is the JWT offered as a subprotocol on
+connect (`Sec-WebSocket-Protocol: praxis924.v1, bearer.<JWT>`; the server selects `praxis924.v1`),
+never in the URL, because servers log URLs. An invalid token closes with `1008` (policy violation)
+rather than accepting the socket. Frames are small JSON objects.
 
 - **Inbound** (client → server): `join` / `leave` (a room is a conversation id), `typing`
   (`{ state: "start" | "stop" }`), `message`, `read`, `ping` (app-level heartbeat; server replies
