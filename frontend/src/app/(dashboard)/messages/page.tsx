@@ -136,7 +136,13 @@ export default function MessagesPage() {
     // 4rem and only the header is subtracted. dvh, never vh: on iOS Safari vh
     // is the toolbars-retracted height, which would push the composer under the
     // toolbar (md: starts at 768px = iPad portrait, a real touch device).
-    <div className={`${active ? "h-[calc(100dvh-3.5rem)]" : "h-[calc(100dvh-8rem)]"} md:h-[calc(100dvh-3.5rem)] -m-4 md:-m-6`}>
+    // The RIGHT margin cannot be md:-m-6: <main> sets its right padding inline to
+    // max(1rem, var(--lucy-lane)), which beats md:p-6, so -1.5rem overshot by 8px and
+    // the page scrolled sideways on desktop. Cancel exactly what <main> applied.
+    <div
+      className={`${active ? "h-[calc(100dvh-3.5rem)]" : "h-[calc(100dvh-8rem)]"} md:h-[calc(100dvh-3.5rem)] -m-4 md:-m-6`}
+      style={{ marginRight: "calc(-1 * max(1rem, var(--lucy-lane, 0px)))" }}
+    >
       <div className="h-full flex bg-[#0f1714] overflow-hidden">
         {/* ── Left pane: conversation list + Chats|People ───────────────────── */}
         <div className={`${active ? "hidden md:flex" : "flex"} w-full md:w-80 lg:w-96 shrink-0 flex-col border-r border-[#3a4a40]/20 min-h-0`}>

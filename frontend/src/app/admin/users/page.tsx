@@ -102,12 +102,21 @@ export default function AdminUsersPage() {
     }
   }
 
-  const toggleRole = (u: ManagedUser) =>
+  // One stray click must never hand out or take away access, so both ask first — like Delete.
+  // Re-activating someone removes nothing and stays one click.
+  const toggleRole = (u: ManagedUser) => {
+    const who = `${u.full_name} (${u.email})`
+    if (!confirm(u.role === "admin"
+      ? `Remove admin access from ${who}? They will become a learner.`
+      : `Make ${who} an admin? They will be able to manage all content and users.`)) return
     mutate(u.id, () =>
       adminUsersService.update(u.id, { role: u.role === "admin" ? "user" : "admin" })
     )
-  const toggleActive = (u: ManagedUser) =>
+  }
+  const toggleActive = (u: ManagedUser) => {
+    if (u.is_active && !confirm(`Deactivate ${u.full_name} (${u.email})? They will not be able to sign in until you activate them again.`)) return
     mutate(u.id, () => adminUsersService.update(u.id, { is_active: !u.is_active }))
+  }
   const removeUser = (u: ManagedUser) => {
     if (!confirm(`Delete ${u.full_name} (${u.email})? This cannot be undone.`)) return
     mutate(u.id, () => adminUsersService.remove(u.id))

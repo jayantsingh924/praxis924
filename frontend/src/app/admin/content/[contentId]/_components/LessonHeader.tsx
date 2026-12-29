@@ -139,8 +139,11 @@ export function LessonHeader({
       ? `/learn/lessons/${lesson.id}`
       : null
 
+  // Sticky from md up only. On a phone the title, badges and actions wrap to most of the screen
+  // height, so a sticky header left almost no room and permanently covered whatever scrolled
+  // under it (the research "set up sources" link could not be clicked at all).
   return (
-    <div className="sticky top-14 z-30 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-[#0f1714]/85 backdrop-blur-xl border-b border-[#3a4a40]/15">
+    <div className="relative md:sticky md:top-14 z-30 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-[#0f1714]/85 backdrop-blur-xl border-b border-[#3a4a40]/15">
       <Link
         href={`/admin/frameworks/${lesson.framework_id}`}
         className="inline-flex items-center gap-1 text-sm text-on-surface-variant hover:text-on-surface"

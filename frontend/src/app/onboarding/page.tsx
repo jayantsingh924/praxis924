@@ -216,7 +216,7 @@ export default function OnboardingPage() {
     (step === 4 && !!commitment) ||
     // Step 5: a JD/syllabus is required to compute a role or certification journey; a
     // technology journey has everything it needs already.
-    (step === 5 && (!NEEDS_TARGET_TEXT.has(goal) || targetText.trim().length >= 40))
+    (step === 5 && (!NEEDS_TARGET_TEXT.has(goal) || targetText.trim().length >= DRAFT_MIN))
 
   /**
    * RESUME, not restart (owner ruling Q3). The server says which facts are missing; this
@@ -380,6 +380,14 @@ export default function OnboardingPage() {
     // empty screen the learner has to click past.
     if (step === 4 && !NEEDS_TARGET_TEXT.has(goal)) return finish()
     return step < lastStep ? setStep(step + 1) : finish()
+  }
+  // Nobody should be stuck here for want of a document. The same technology journey the
+  // first question offers, reached without going back to find it; experience and time are kept.
+  const switchToTechnology = async () => {
+    if (await persist({ goal: "skill_enhancement" })) {
+      setGoal("skill_enhancement")
+      setStep(2)
+    }
   }
   const prev = () => {
     if (!(step > 1)) return
@@ -592,6 +600,8 @@ export default function OnboardingPage() {
                         </p>
                       </div>
                       <textarea
+                        aria-label={goal === "certification" ? "Exam objectives or syllabus" : "Job description"}
+                        aria-describedby="target-text-help"
                         value={targetText}
                         onChange={(e) => setTargetText(e.target.value)}
                         onBlur={() => { void saveDraft(targetText) }}
@@ -602,11 +612,19 @@ export default function OnboardingPage() {
                           : "Paste the full job description…"}
                         className="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary resize-y"
                       />
-                      <p className="text-xs text-on-surface-variant">
-                        {targetText.trim().length < 40
-                          ? "Paste at least a few lines so Praxis can read the requirements."
+                      <p id="target-text-help" className="text-xs text-on-surface-variant">
+                        {targetText.trim().length < DRAFT_MIN
+                          ? `Paste at least ${DRAFT_MIN} characters so Praxis can read the requirements (${targetText.trim().length} so far).`
                           : `${targetText.trim().length} characters`}
                       </p>
+                      <div className="text-sm text-on-surface-variant">
+                        {goal === "certification" ? "No syllabus yet?" : "No job description yet?"}{" "}
+                        <button type="button" onClick={() => { void switchToTechnology() }} disabled={loading || saving}
+                          className="font-semibold text-primary hover:underline disabled:opacity-50">
+                          Choose a technology to learn instead
+                        </button>
+                        <span className="block text-xs mt-1">You can add one later from My Goal.</span>
+                      </div>
                       {journeyError && <p className="text-sm text-amber-300">{journeyError}</p>}
                     </div>
                   )}

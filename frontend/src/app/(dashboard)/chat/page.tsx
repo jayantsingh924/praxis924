@@ -513,7 +513,13 @@ function ChatPageContent() {
     // (mobileImmersive), so it gets the desktop budget on mobile too. dvh, not
     // vh: vh is the toolbars-retracted height on iOS Safari, which buries the
     // composer under the toolbar.
-    <div className={`flex ${activeId ? "h-[calc(100dvh-3.5rem)]" : "h-[calc(100dvh-8rem)]"} md:h-[calc(100dvh-3.5rem)] -mx-4 -my-4 md:-mx-6 md:-my-6 bg-[#0f1714] overflow-hidden`}>
+    // Right margin cancels exactly what <main> applied: its right padding is set inline to
+    // max(1rem, var(--lucy-lane)), which beats md:p-6, so md:-mx-6 overshot by 8px and the
+    // page scrolled sideways on desktop (same fix as /messages).
+    <div
+      className={`flex ${activeId ? "h-[calc(100dvh-3.5rem)]" : "h-[calc(100dvh-8rem)]"} md:h-[calc(100dvh-3.5rem)] -mx-4 -my-4 md:-mx-6 md:-my-6 bg-[#0f1714] overflow-hidden`}
+      style={{ marginRight: "calc(-1 * max(1rem, var(--lucy-lane, 0px)))" }}
+    >
       {/* Sessions sidebar (desktop) */}
       <section className="hidden md:flex w-72 border-r border-[#3a4a40]/10 flex-col bg-[#0a100d] shrink-0">
         {renderSessionList(false)}

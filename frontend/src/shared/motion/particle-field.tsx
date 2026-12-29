@@ -21,10 +21,12 @@ import { useMemo } from "react"
  * that triggers vestibular discomfort.
  */
 
-/** Deterministic pseudo-random in [0,1) from two integers. */
+/** Deterministic pseudo-random in [0,1] from two integers. Rounded because Math.sin is not
+ * bit-identical across JS engines: Node and Chrome differ in the 11th digit, so the
+ * server and client would otherwise render slightly different style values. */
 function hash(i: number, salt: number): number {
   const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453
-  return x - Math.floor(x)
+  return Math.round((x - Math.floor(x)) * 1e4) / 1e4
 }
 
 export function ParticleField({ count = 26 }: { count?: number } = {}) {
