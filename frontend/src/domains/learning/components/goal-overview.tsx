@@ -326,12 +326,13 @@ function SkillGroup({ title, gaps, statusOf }: {
 
 export function PlanList({ items, skipped }: { items: GoalPathItem[]; skipped: GoalPathItem[] }) {
   if (items.length === 0 && skipped.length === 0) return null
+  const lessonCount = items.filter((i) => i.lesson_id).length
   return (
     <section className={`${card} p-5 sm:p-6 space-y-3`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-bold text-on-surface">Your plan</h2>
-        {items.length > 0 && (
-          <span className="text-xs text-on-surface-variant">{items.length} lesson{items.length === 1 ? "" : "s"}</span>
+        {lessonCount > 0 && (
+          <span className="text-xs text-on-surface-variant">{lessonCount} lesson{lessonCount === 1 ? "" : "s"}</span>
         )}
       </div>
       {skipped.length > 0 && (
@@ -360,26 +361,34 @@ export function PlanList({ items, skipped }: { items: GoalPathItem[]; skipped: G
 }
 
 function PlanRow({ item, index }: { item: GoalPathItem; index?: number }) {
+  const validate = item.action === "validate"
+  const done = item.status === "completed"
+  const title = validate ? `Practice ${item.skill_name ?? "this skill"}` : item.lesson_title || item.title
+  const href = item.lesson_id ? `/learn/lessons/${item.lesson_id}`
+    : validate && item.practice_lesson_id ? `/practice/${item.practice_lesson_id}` : null
   const body = (
     <div className="flex items-center gap-3 px-3.5 py-3">
       <span className="w-6 h-6 rounded-full bg-surface-container-high text-[11px] font-semibold text-on-surface-variant flex items-center justify-center shrink-0">
-        {index != null ? index + 1 : <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />}
+        {index != null && !done ? index + 1 : <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />}
       </span>
       <div className="flex-1 min-w-0">
-        <div className="text-sm text-on-surface font-medium truncate">{item.lesson_title || item.title}</div>
-        {item.skill_name && !sameText(item.skill_name, item.lesson_title || item.title) && (
+        <div className="text-sm text-on-surface font-medium truncate">{title}{done && <span className="sr-only"> (done)</span>}</div>
+        {validate && (
+          <div className="text-[11px] text-on-surface-variant mt-0.5">Good start. A few more right answers and you can skip these lessons.</div>
+        )}
+        {!validate && item.skill_name && !sameText(item.skill_name, item.lesson_title || item.title) && (
           <div className="text-[11px] text-on-surface-variant mt-0.5">{item.skill_name}</div>
         )}
       </div>
       {item.week_number ? <span className="text-[11px] text-on-surface-variant shrink-0">Week {item.week_number}</span> : null}
-      {item.lesson_id && <ArrowRight className="w-4 h-4 text-on-surface-variant/60 shrink-0" />}
+      {href && <ArrowRight className="w-4 h-4 text-on-surface-variant/60 shrink-0" />}
     </div>
   )
-  // Only a real lesson is clickable; linking anything else somewhere plausible would mislead.
+  // Only a real lesson or quiz is clickable; linking anything else somewhere plausible would mislead.
   return (
     <li>
-      {item.lesson_id ? (
-        <Link href={`/learn/lessons/${item.lesson_id}`} className="block bg-surface/40 hover:bg-surface-container transition-colors">{body}</Link>
+      {href ? (
+        <Link href={href} className="block bg-surface/40 hover:bg-surface-container transition-colors">{body}</Link>
       ) : (
         <div className="bg-surface/40">{body}</div>
       )}
@@ -402,7 +411,7 @@ export function NotOnPraxis({ requirements, defaultOpen = false }: {
   const soft = requirements.filter((r) => SOFT_SKILL.test(r.label))
   const technical = requirements.filter((r) => !SOFT_SKILL.test(r.label))
   return (
-    <details open={defaultOpen} className={`${card} group`}>
+    <details open={defaultOpen} className={`${card} group`} data-testid="not-on-praxis">
       <summary className="cursor-pointer select-none list-none flex items-center justify-between gap-3 px-5 sm:px-6 py-4">
         <span>
           <span className="block text-sm font-semibold text-on-surface">

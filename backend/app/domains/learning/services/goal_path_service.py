@@ -375,6 +375,11 @@ class GoalPathService:
                 "certainty": round(view.certainty, 3),
                 "attempts": view.attempts,
                 "reason": reason,
+                # Additive: EVERY published lesson tagged to this skill, including ones the path
+                # lists under an earlier skill (one lesson = one path action, below). Without
+                # it, a requirement whose lessons are all shared had no trace in the journey,
+                # and the dashboard counted 5 requirements where /goal showed 6.
+                "lesson_ids": [str(lesson.id) for lesson in lessons],
             })
 
             if status == "already_strong":
@@ -390,17 +395,23 @@ class GoalPathService:
                 continue
 
             if status == "needs_validation":
-                path.append(self._item(
+                # The validate step comes FIRST, and the skill's lessons stay after it. A thin
+                # signal must never silently remove a skill's content: one easy question right
+                # used to drop every Python lesson from a fresher's plan. Only
+                # `already_strong` removes lessons.
+                validate = self._item(
                     action="validate",
                     title=f"Validate {skill_name}",
                     skill_id=skill_id,
                     skill_slug=skill_slug,
                     skill_name=skill_name,
-                    reason=f"{skill_name} has some evidence; validate before adding more lessons.",
-                ))
-                continue
+                    reason=f"{skill_name} has some evidence; validate it to skip its lessons.",
+                )
+                practice_id = self._practice_lesson_id(db, goal.user_id, skill_id, lessons)
+                validate["practice_lesson_id"] = str(practice_id) if practice_id else None
+                path.append(validate)
 
-            if not lessons:
+            if not lessons and status != "needs_validation":
                 content_gaps += 1
                 gap_skill_ids.append(skill_id)
                 gap_items.append(self._item(
@@ -431,11 +442,14 @@ class GoalPathService:
                         f"{skill_name} has not been assessed yet — this is the default plan "
                         f"until Praxis has evidence."
                         if status == "needs_assessment"
+                        else f"{skill_name} is not confirmed yet — validate it to skip this lesson."
+                        if status == "needs_validation"
                         else f"{skill_name} is a current gap for this goal."
                     ),
                 ))
 
         path.extend(gap_items)
+        self._mark_completed(db, goal.user_id, path)
 
         # SUPPLY/DEMAND BRIDGE. A required skill Praxis cannot teach is recorded once per
         # (learner, goal, skill) so the admin content roadmap is driven by measured learner
@@ -480,6 +494,47 @@ class GoalPathService:
         }
 
     @staticmethod
+    def _practice_lesson_id(db: Session, user_id: UUID, skill_id: UUID, lessons: list) -> UUID | None:
+        """The lesson whose quiz can confirm this skill: the first one, in path order, with a
+        question on the skill the learner has not answered yet; else the first with any."""
+        if not lessons:
+            return None
+        from app.domains.curriculum.models.content import Exercise
+        from app.domains.learning.models.progress import ExerciseAttempt
+
+        rows = db.query(Exercise.id, Exercise.lesson_id).filter(
+            Exercise.skill_id == skill_id,
+            Exercise.lesson_id.in_([lesson.id for lesson in lessons]),
+        ).all()
+        if not rows:
+            return None
+        answered = {r[0] for r in db.query(ExerciseAttempt.exercise_id).filter(
+            ExerciseAttempt.user_id == user_id,
+            ExerciseAttempt.exercise_id.in_([r[0] for r in rows]),
+        ).all()}
+        with_any = {lesson_id for _, lesson_id in rows}
+        with_open = {lesson_id for ex_id, lesson_id in rows if ex_id not in answered}
+        wanted = with_open or with_any
+        return next(lesson.id for lesson in lessons if lesson.id in wanted)
+
+    @staticmethod
+    def _mark_completed(db: Session, user_id: UUID, path: list[dict]) -> None:
+        """Finished lessons stay on the path, marked done — with or without a target date."""
+        from app.domains.learning.models.progress import LessonProgress
+
+        lesson_ids = [UUID(item["lesson_id"]) for item in path if item.get("lesson_id")]
+        if not lesson_ids:
+            return
+        done = {str(row.lesson_id) for row in db.query(LessonProgress.lesson_id).filter(
+            LessonProgress.user_id == user_id,
+            LessonProgress.lesson_id.in_(lesson_ids),
+            LessonProgress.completed.is_(True),
+        ).all()}
+        for item in path:
+            if item.get("lesson_id") in done:
+                item["status"] = "completed"
+
+    @staticmethod
     def _schedule(db: Session, goal: GoalTarget, path: list[dict], skipped: list[dict], now: datetime) -> dict | None:
         if not goal.target_date:
             return None
@@ -488,22 +543,6 @@ class GoalPathService:
         # A lesson-sized action is budgeted at roughly one hour; cap the plan at the
         # established five-lessons-per-week curriculum limit.
         weekly_capacity = {"2_3_hrs": 2, "4_6_hrs": 4, "7_10_hrs": 5, "10_plus_hrs": 5}.get(commitment, 4)
-        from app.domains.learning.models.progress import LessonProgress
-
-        lesson_ids = [item["lesson_id"] for item in path if item.get("lesson_id")]
-        completed_ids = set()
-        if lesson_ids:
-            completed_ids = {
-                str(row.lesson_id)
-                for row in db.query(LessonProgress.lesson_id).filter(
-                    LessonProgress.user_id == goal.user_id,
-                    LessonProgress.lesson_id.in_(lesson_ids),
-                    LessonProgress.completed.is_(True),
-                ).all()
-            }
-        for item in path:
-            if item.get("lesson_id") and item["lesson_id"] in completed_ids:
-                item["status"] = "completed"
         scheduled_index = 0
         for item in path:
             if item.get("status") == "completed":

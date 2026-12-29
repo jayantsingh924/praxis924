@@ -380,7 +380,7 @@ export default function GoalPathPage() {
               <DiagnosticPanel onAssessed={refreshQuietly} onPending={setCheckPending} showIdleStatus />
             )}
             {(path.summary.needs_assessment === 0 || checkPending === false) && (
-              <NextStepCard path={path} firstLesson={learnItems.find((i) => i.lesson_id) ?? null} waitingSkills={waitingNames} />
+              <NextStepCard path={path} firstLesson={learnItems.find((i) => i.lesson_id && i.status !== "completed") ?? null} waitingSkills={waitingNames} />
             )}
           </section>
 

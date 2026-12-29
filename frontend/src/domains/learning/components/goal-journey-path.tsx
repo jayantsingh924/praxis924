@@ -41,12 +41,15 @@ export function GoalJourneyPath({ goalPath }: { goalPath: GoalPath }) {
 
   const learnBySkill = new Map<string, typeof path>()
   const contentGapBySkill = new Map<string, (typeof path)[number]>()
+  const practiceBySkill = new Map<string, string>()
   for (const item of path) {
     const slug = item.skill_slug || ""
     if (item.action === "learn") {
       const list = learnBySkill.get(slug) ?? []
       list.push(item)
       learnBySkill.set(slug, list)
+    } else if (item.action === "validate" && item.practice_lesson_id) {
+      practiceBySkill.set(slug, item.practice_lesson_id)
     } else if (item.action === "content_gap") {
       contentGapBySkill.set(slug, item)
     }
@@ -96,33 +99,34 @@ export function GoalJourneyPath({ goalPath }: { goalPath: GoalPath }) {
           )
           if (g.status === "already_strong") {
             return (
-              <Row key={slug} icon={<span className={`${dot} bg-progress-done`}><CheckCircle2 className="w-3 h-3 text-on-progress-done" /></span>}
+              <Row key={slug} slug={slug} icon={<span className={`${dot} bg-progress-done`}><CheckCircle2 className="w-3 h-3 text-on-progress-done" /></span>}
                 name={g.skill_name} tag={optional}
                 status={<StatusText tone="done">Already proven — you can skip it</StatusText>} />
             )
           }
           if (contentGapBySkill.has(slug)) {
             return (
-              <Row key={slug} icon={<span className={`${dot} border border-dashed border-amber-400/60 bg-surface`}><Clock className="w-3 h-3 text-amber-300" /></span>}
+              <Row key={slug} slug={slug} icon={<span className={`${dot} border border-dashed border-amber-400/60 bg-surface`}><Clock className="w-3 h-3 text-amber-300" /></span>}
                 name={g.skill_name} tag={optional} muted
                 status={<StatusText tone="waiting">Lessons coming soon</StatusText>} />
             )
           }
-          if (g.status === "needs_validation") {
-            return (
-              <Row key={slug} icon={<span className={`${dot} bg-amber-500/20 border border-amber-400/50`}><HelpCircle className="w-3 h-3 text-amber-400" /></span>}
-                name={g.skill_name} tag={optional}
-                status={<StatusText>Almost there — a little practice will confirm it</StatusText>} />
-            )
-          }
+          const validating = g.status === "needs_validation"
+          const practiceId = practiceBySkill.get(slug)
           const lessons = learnBySkill.get(slug) ?? []
           return (
-            <Row key={slug} icon={<span className={`${dot} bg-primary/15 border border-primary/50`}>
+            <Row key={slug} slug={slug} icon={validating
+              ? <span className={`${dot} bg-amber-500/20 border border-amber-400/50`}><HelpCircle className="w-3 h-3 text-amber-400" /></span>
+              : <span className={`${dot} bg-primary/15 border border-primary/50`}>
               {lessons.length ? <PlayCircle className="w-3 h-3 text-primary" /> : <CircleDashed className="w-3 h-3 text-primary" />}
             </span>}
               name={g.skill_name} tag={optional}
               status={<StatusText>
-                {lessons.length
+                {validating ? (
+                  <>Almost there — {practiceId
+                    ? <Link href={`/practice/${practiceId}`} className="text-primary hover:underline">a little practice</Link>
+                    : "a little practice"} will confirm it</>
+                ) : lessons.length
                   ? `${lessons.length} lesson${lessons.length === 1 ? "" : "s"} ready`
                   : g.status === "needs_assessment" ? "Not checked yet" : "Coming up"}
               </StatusText>}>
@@ -162,7 +166,8 @@ export function GoalJourneyPath({ goalPath }: { goalPath: GoalPath }) {
   )
 }
 
-function Row({ icon, name, tag, status, muted, children }: {
+function Row({ slug, icon, name, tag, status, muted, children }: {
+  slug: string
   icon: ReactNode
   name: string
   tag?: ReactNode
@@ -171,10 +176,10 @@ function Row({ icon, name, tag, status, muted, children }: {
   children?: ReactNode
 }) {
   return (
-    <div className="relative">
+    <div className="relative" data-testid="goal-skill-row" data-skill-slug={slug}>
       {icon}
       <p className={`font-narrative text-[17px] m-0 ${muted ? "text-on-surface/80" : "text-on-surface"}`}>
-        <span>{name}</span>{tag}
+        <span data-testid="goal-skill-name">{name}</span>{tag}
       </p>
       {status}
       {children}

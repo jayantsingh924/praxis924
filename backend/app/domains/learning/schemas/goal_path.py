@@ -49,6 +49,9 @@ class GoalPathItemOut(BaseModel):
     skill_name: Optional[str] = None
     lesson_id: Optional[UUID] = None
     lesson_title: Optional[str] = None
+    # `validate` only: the lesson whose quiz can confirm the skill. Not `lesson_id`, because a
+    # validation is not a lesson and must not be counted or completed as one.
+    practice_lesson_id: Optional[UUID] = None
     reason: str
     status: str = "pending"
     week_number: Optional[int] = None

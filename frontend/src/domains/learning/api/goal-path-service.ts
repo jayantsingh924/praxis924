@@ -45,6 +45,8 @@ export interface GoalPathItem {
   skill_name: string | null
   lesson_id: string | null
   lesson_title: string | null
+  /** `validate` only: the lesson whose quiz can confirm the skill. */
+  practice_lesson_id?: string | null
   reason: string
   status: string
   week_number?: number | null

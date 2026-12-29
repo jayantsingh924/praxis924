@@ -239,8 +239,11 @@ class MissionComposer:
         act_lesson_id = act.get("lesson_id") or ""
         if journey["kind"] == _cj.KIND_GOAL and not _cj.is_on_journey(journey, act_lesson_id):
             on_path = [str(x) for x in journey["lesson_ids"]]
-            if on_path:
-                act = {"act": "read_lesson", "lesson_id": on_path[0], "reason_code": "goal_next_action"}
+            # Finished lessons stay on the path, so skip them: "next" is the first OPEN one.
+            finished = {str(x) for x in learner_state._completed_ids(db, user.id)}
+            open_lessons = [x for x in on_path if x not in finished]
+            if open_lessons:
+                act = {"act": "read_lesson", "lesson_id": open_lessons[0], "reason_code": "goal_next_action"}
             else:
                 # NO LESSON on the path is not the same as nothing to do. Straight after a
                 # diagnostic, thin evidence puts skills in `needs_validation`, whose action is
@@ -250,6 +253,9 @@ class MissionComposer:
                 # a gate with no exit. The goal path already decided what comes next; this
                 # surfaces that decision instead of inventing a second one.
                 act = self._goal_next_non_lesson_act(db, user, now)
+                if not act and on_path:
+                    # Everything is read but a skill is still weak: revisit from the start.
+                    act = {"act": "read_lesson", "lesson_id": on_path[0], "reason_code": "goal_next_action"}
             act_lesson_id = act.get("lesson_id", "")
         item1_skill_ids: set = set()
         if act.get("act") and act["act"] not in _NO_CONTINUE_ACTS:

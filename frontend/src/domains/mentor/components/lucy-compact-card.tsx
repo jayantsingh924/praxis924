@@ -68,11 +68,16 @@ export function LucyCompactCard({
           <span className="text-on-surface-variant"> — {presence.greeting_seed}</span>
         </p>
         <p className="text-xs text-on-surface-variant truncate">
+          {/* An empty skill plan with a live mission (presence re-pointed to the mission
+              spine, LJX A4) is NOT "0 focus items": the minutes belong to the mission, so
+              counting zero items next to them reads as a contradiction. Say the mission. */}
           {presence.warming_up
             ? LUCY_COMPACT.warmingUp
-            : `${working} ${LUCY_COMPACT.items(presence.today_focus.length, presence.est_minutes)}${
-                moved > 0 ? ` ${LUCY_COMPACT.moved(moved)}` : ""
-              }`}
+            : presence.today_focus.length === 0
+              ? `${working} ${presence.encouragement || LUCY_COMPACT.warmingUp}`
+              : `${working} ${LUCY_COMPACT.items(presence.today_focus.length, presence.est_minutes)}${
+                  moved > 0 ? ` ${LUCY_COMPACT.moved(moved)}` : ""
+                }`}
         </p>
       </div>
       <Link

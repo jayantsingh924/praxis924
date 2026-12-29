@@ -120,6 +120,17 @@ export default function DashboardPage() {
   // Assessment gating. `assessmentPending` is REPORTED by the diagnostic panel, never
   // re-derived here — the dashboard surfaces the next action, it does not diagnose.
   const [assessmentPending, setAssessmentPending] = useState(false)
+  // Below md the Mentor Notes card moves under the primary act (see where it renders).
+  // null until measured, so the card mounts ONCE in its final place — never at the top for
+  // a frame and then again lower down (that remount refetched the notes).
+  const [narrow, setNarrow] = useState<boolean | null>(null)
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)")
+    setNarrow(mq.matches)
+    const onChange = (e: MediaQueryListEvent) => setNarrow(e.matches)
+    mq.addEventListener("change", onChange)
+    return () => mq.removeEventListener("change", onChange)
+  }, [])
   // Reuses the page's existing reload counter, so evidence arriving from the assessment
   // recomputes learner state (and with it Today's Mission) instead of leaving a plan that was
   // built before the learner told us anything.
@@ -280,6 +291,26 @@ export default function DashboardPage() {
     ? { completed: lstate.journey.filter((p) => p.completed).length, total: lstate.journey.length }
     : null
 
+  // 3. Mentor Notes — above the numbers (R1): the mentor speaks before the stats.
+  const mentorNotes = (
+    <LucyMentorHome
+      hasActivity={!!lstate && ((goalProgress?.completed ?? positionProgress?.completed ?? 0) > 0 || lstate.xp.xp > 0 || lstate.streak.days > 0)}
+      /* RULING 1: verified journey facts for the no-skill-evidence case. Every value
+         here is already rendered elsewhere on this screen, so the card can restate but
+         never out-claim it. `goalProgress` wins when present — Mentor Notes must not say
+         "0 of 154" beside a Today's Progress tile that (below) says "2 of 8 requirements". */
+      facts={lstate ? {
+        scopeName: goalProgress ? "requirements" : positionProgress?.scope === "platform" ? null : positionProgress?.name,
+        completed: goalProgress?.completed ?? positionProgress?.completed,
+        total: goalProgress?.total ?? positionProgress?.total,
+        streakDays: lstate.streak.days,
+        currentLessonName: mentorCurrentLesson,
+        xp: lstate.xp.xp,
+        level: lstate.xp.level,
+      } : undefined}
+    />
+  )
+
   return (
     <div className="space-y-8">
       {coreError && <ErrorNotice message={coreError} onRetry={() => setCoreReload((k) => k + 1)} />}
@@ -292,26 +323,11 @@ export default function DashboardPage() {
           by moving up, so Today's Journey below remains the sole primary CTA. */}
       <LucyHost />
 
-      {/* 3. Mentor Notes — above the numbers (R1): the mentor speaks before the stats. */}
+      {/* 3. Mentor Notes (desktop) — above the numbers (R1): the mentor speaks before the stats. */}
       {/* `hasActivity` mirrors the tiles' own active/zero branch below, so the empty
           card can never claim "no evidence" beside tiles that show some (owner ruling
           2026-08-05 — the platform never contradicts its own data on one screen). */}
-      <LucyMentorHome
-        hasActivity={!!lstate && ((goalProgress?.completed ?? positionProgress?.completed ?? 0) > 0 || lstate.xp.xp > 0 || lstate.streak.days > 0)}
-        /* RULING 1: verified journey facts for the no-skill-evidence case. Every value
-           here is already rendered elsewhere on this screen, so the card can restate but
-           never out-claim it. `goalProgress` wins when present — Mentor Notes must not say
-           "0 of 154" beside a Today's Progress tile that (below) says "2 of 8 requirements". */
-        facts={lstate ? {
-          scopeName: goalProgress ? "requirements" : positionProgress?.scope === "platform" ? null : positionProgress?.name,
-          completed: goalProgress?.completed ?? positionProgress?.completed,
-          total: goalProgress?.total ?? positionProgress?.total,
-          streakDays: lstate.streak.days,
-          currentLessonName: mentorCurrentLesson,
-          xp: lstate.xp.xp,
-          level: lstate.xp.level,
-        } : undefined}
-      />
+      {narrow === false && mentorNotes}
 
       {/* 2. Today's Mission — ONE quiet line, never a second card (owner Q1, LJX
           Phase A). The card above and the mission's item 1 are the same act by
@@ -465,6 +481,10 @@ export default function DashboardPage() {
         </section>
       ) : null}
 
+      {/* Mobile: Mentor Notes sit UNDER the primary act. On a 375×667 screen a note above it
+          pushed the one thing to do today below the fold (dashboard-ia-runtime D5). R1 still
+          holds — the notes stay above the stat tiles; desktop keeps the original order. */}
+      {narrow === true && mentorNotes}
 
       {/* 4. Today's Progress. Sprint 2 R2 (owner 2026-08-05): the zero state is ONE
           quiet line, never a strip of three nothing-tiles (the old block was three

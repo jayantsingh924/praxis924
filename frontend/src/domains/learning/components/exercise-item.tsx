@@ -5,6 +5,7 @@
  */
 "use client"
 
+import { OptionText, QuestionText } from "@/shared/ui/markdown/question-text"
 import { useState } from "react"
 import Link from "next/link"
 import { CheckCircle2, XCircle, Eye, PenLine, RotateCcw } from "lucide-react"
@@ -40,8 +41,8 @@ function AnswerFeedback({
           {isCorrect(typed) ? "Correct!" : `Not quite — you answered "${typed.trim()}".`}
         </p>
       )}
-      {ex.answer && <p className="text-emerald-300 mt-1">Answer: {ex.answer}</p>}
-      {ex.solution && <p className="mt-1">💡 {ex.solution}</p>}
+      {ex.answer && <p className="text-emerald-300 mt-1">Answer: <OptionText>{ex.answer}</OptionText></p>}
+      {ex.solution && <QuestionText className="mt-1">{`💡 ${ex.solution}`}</QuestionText>}
     </div>
   )
 }
@@ -331,7 +332,7 @@ export function ExerciseItem({
                   <span>{LUCY_QUIZ.wrongLead}</span>
                 </p>
               )}
-              {ex.solution && <p>{ex.solution}</p>}
+              {ex.solution && <QuestionText>{ex.solution}</QuestionText>}
             </div>
           )}
         </div>
@@ -398,7 +399,7 @@ export function ExerciseItem({
         </span>
         <span className="text-xs text-on-surface-variant">#{index}</span>
       </div>
-      <p className="text-on-surface font-medium">{ex.question}</p>
+      <QuestionText className="text-on-surface font-medium">{ex.question}</QuestionText>
 
       {/* Step 2 — the platform remembering, said plainly. Restored answers get
           their history line + a way back in; a stale record says so honestly
@@ -444,7 +445,7 @@ export function ExerciseItem({
                   className={`group w-full text-left text-sm px-3 py-2.5 rounded-xl border transition-all duration-150 flex items-center gap-3 ${picked ? "cursor-default" : "active:scale-[0.99]"} ${cls}`}
                 >
                   <span className={`shrink-0 w-6 h-6 rounded-md grid place-items-center text-xs font-bold transition-colors ${badge}`}>{letter}</span>
-                  <span className="flex-1 text-on-surface">{o}</span>
+                  <span className="flex-1 min-w-0 text-on-surface"><OptionText>{o}</OptionText></span>
                   {picked && correct && <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />}
                   {picked && chosen && !correct && <XCircle className="w-4 h-4 text-red-300 shrink-0" />}
                 </button>
@@ -544,7 +545,7 @@ export function ExerciseItem({
             )
           }
         >
-          <p className="text-on-surface font-medium">{ex.question}</p>
+          <QuestionText className="text-on-surface font-medium">{ex.question}</QuestionText>
           {!revealed ? (
             <input
               autoFocus

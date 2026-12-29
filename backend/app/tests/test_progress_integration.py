@@ -24,12 +24,22 @@ def _token(client):
     return r.json()["access_token"]
 
 
+def _path_ids(domains):
+    """Learning-path ids from the learner projection's domain tree (nested children included)."""
+    for d in domains:
+        for p in d.get("paths", []):
+            yield p["id"]
+        yield from _path_ids(d.get("children", []))
+
+
 def _first_published_lesson(client, headers):
+    # The flat `/technologies/{slug}/frameworks` list was removed; the learner projection
+    # (`/technologies/{slug}/domains`) is the only technology -> path read now.
     techs = client.get(f"{API}/content/technologies", headers=headers).json()
     for t in techs:
-        fws = client.get(f"{API}/content/technologies/{t['slug']}/frameworks", headers=headers).json()
-        for fw in fws:
-            items = client.get(f"{API}/content/frameworks/{fw['id']}/items", headers=headers).json()
+        tree = client.get(f"{API}/content/technologies/{t['slug']}/domains", headers=headers).json()
+        for path_id in _path_ids(tree.get("domains", [])):
+            items = client.get(f"{API}/content/frameworks/{path_id}/items", headers=headers).json()
             if items:
                 return items[0]["id"]
     return None

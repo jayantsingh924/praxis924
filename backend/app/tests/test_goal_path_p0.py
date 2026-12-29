@@ -16,8 +16,9 @@ development database.
 import uuid
 from datetime import datetime, timezone
 
-from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework, Technology
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Exercise, Framework, Technology
 from app.domains.identity.models.user import ExperienceLevel, User
+from app.domains.learning.models.progress import LessonProgress
 from app.domains.learning.repositories.mastery_repository import mastery_repository
 from app.domains.learning.repositories.skill_repository import skill_repository
 from app.domains.learning.services.goal_path_service import goal_path_service
@@ -180,7 +181,38 @@ def test_adaptation_partial_evidence_asks_for_validation_not_relearning(db_sessi
     result = _path(db_session, user)
 
     assert _statuses(result)[err.slug] == "needs_validation"
-    assert any(i["action"] == "validate" and i["skill_slug"] == err.slug for i in result["path"])
+    items = [i for i in result["path"] if i["skill_slug"] == err.slug]
+    assert items[0]["action"] == "validate", "validating comes first"
+    assert [i for i in items if i["action"] == "learn"], "the lessons must stay on the plan"
+    assert result["summary"]["removed_lessons"] == 0
+
+
+def test_validate_step_points_at_a_quiz_that_can_confirm_the_skill(db_session):
+    """A plan step with nowhere to go is a dead end."""
+    _fw, _api, err = _curriculum(db_session)
+    user = _learner(db_session)
+    _demonstrate(db_session, user, err.id, correct_attempts=1)
+    lesson_id = next(i["lesson_id"] for i in _path(db_session, user)["path"]
+                     if i["skill_slug"] == err.slug and i["action"] == "learn")
+    db_session.add(Exercise(lesson_id=uuid.UUID(lesson_id), exercise_type="mcq", question="q?",
+                            options='["a", "b"]', answer="a", order_index=99, skill_id=err.id))
+    db_session.flush()
+
+    validate = next(i for i in _path(db_session, user)["path"]
+                    if i["action"] == "validate" and i["skill_slug"] == err.slug)
+    assert validate["practice_lesson_id"] == lesson_id
+    assert validate["lesson_id"] is None, "a validation is not a lesson"
+
+
+def test_finished_lessons_are_marked_done_without_a_target_date(db_session):
+    _fw, _api, err = _curriculum(db_session)
+    user = _learner(db_session)
+    first = next(i for i in _path(db_session, user)["path"] if i["action"] == "learn")
+    db_session.add(LessonProgress(user_id=user.id, lesson_id=uuid.UUID(first["lesson_id"]), completed=True))
+    db_session.flush()
+
+    after = next(i for i in _path(db_session, user)["path"] if i["lesson_id"] == first["lesson_id"])
+    assert after["status"] == "completed"
 
 
 # --- creation flow: review before commit -----------------------------------

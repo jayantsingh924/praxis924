@@ -25,6 +25,7 @@
  */
 "use client"
 
+import { OptionText, QuestionText } from "@/shared/ui/markdown/question-text"
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 
@@ -163,9 +164,9 @@ export function FinishLayer({
               question → the answer → WHY (prominent) → what they picked (quiet,
               last). Leading with "you got it wrong" would make the beat about
               the mistake instead of the idea. */}
-          <p className="text-on-surface-variant text-sm">{current.ex.question}</p>
+          <QuestionText className="text-on-surface-variant text-sm">{current.ex.question}</QuestionText>
 
-          <p className="text-on-surface font-semibold">{current.ex.answer}</p>
+          <p className="text-on-surface font-semibold"><OptionText>{current.ex.answer ?? ""}</OptionText></p>
 
           {current.ex.solution && (
             <div className="text-[15px] leading-relaxed text-on-surface">

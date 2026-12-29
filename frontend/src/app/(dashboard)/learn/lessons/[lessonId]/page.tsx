@@ -740,6 +740,10 @@ export default function LessonViewerPage() {
                       <button
                         onClick={() => setOpenCheckpoint(i)}
                         className="ml-auto shrink-0 px-3.5 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-xs hover:bg-primary transition-colors"
+                        // `take_checkpoint` (R9) is the Authority's act once reading is done and
+                        // no checkpoint has been tried: the FIRST trigger is then this page's one
+                        // primary control. Without the marker the page had none at that rung.
+                        {...mark(i === 0 && isPrimary(lessonState?.next_action, "take_checkpoint"), "take_checkpoint")}
                       >
                         {checkResults[checkpointExercises[i].id] !== undefined ||
                         priors[checkpointExercises[i].id]
@@ -777,7 +781,8 @@ export default function LessonViewerPage() {
                 </div>
               </div>
             )}
-            {isAuthed && isPrimary(lessonState?.next_action, "take_quiz") && (
+            {/* Reading is done at both rungs that follow it: the checkpoint (R9) and the quiz. */}
+            {isAuthed && (isPrimary(lessonState?.next_action, "take_quiz") || isPrimary(lessonState?.next_action, "take_checkpoint")) && (
               <p className="flex items-center gap-2 text-sm border-t border-[#3a4a40]/20 pt-4">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                 <span className="text-on-surface font-semibold">{LESSON_FINISH.done}</span>

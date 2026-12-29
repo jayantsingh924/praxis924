@@ -128,6 +128,24 @@ def _from_goal(db: Session, goal: GoalTarget, now: datetime) -> dict:
         if item.get("skill_id"):
             skill_ids.append(item["skill_id"])
 
+    # EVERY required skill is on the journey, exactly once. The path emits each lesson once,
+    # under the first skill that needs it, so a requirement whose lessons are all shared with
+    # an earlier skill had no path item and vanished here — the dashboard said "1/5
+    # requirements" while /goal listed 6. Its entry counts its OWN lessons (shared ones too),
+    # so finishing them completes both requirements, as it truly does.
+    for gap in path.get("gaps", []):
+        slug = gap.get("skill_slug") or gap["skill_id"]
+        if slug in by_skill:
+            continue
+        own = [lid for lid in gap.get("lesson_ids", []) if lid]
+        done = sum(1 for lid in own if _as_uuid(lid) in completed)
+        by_skill[slug] = {
+            "path": slug, "name": gap.get("skill_name") or gap.get("requirement_label") or slug,
+            "done": done, "total": len(own), "completed": bool(own) and done == len(own),
+            "identity": "", "identity_future": "", "action": "learn",
+        }
+        skill_ids.append(gap["skill_id"])
+
     return {
         "kind": KIND_GOAL,
         "goal_id": path["goal_id"],

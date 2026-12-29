@@ -153,7 +153,10 @@ function MentorNotesCard({
         {narration.focusSkillId && (
           <Link
             href={`/practice/topics/${narration.focusSkillId}`}
-            className="px-3.5 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-xs hover:bg-primary transition-colors"
+            // Secondary, not filled: ruling R1 keeps it ABOVE the stat tiles, but the
+            // dashboard's single primary is the Journey Authority's act (IA freeze D4).
+            // A filled button here was a second primary above the fold.
+            className="px-3.5 py-2 rounded-lg border border-primary/40 text-primary font-bold text-xs hover:border-primary hover:underline transition-colors"
           >
             {MENTOR_NOTES_CTA}
           </Link>

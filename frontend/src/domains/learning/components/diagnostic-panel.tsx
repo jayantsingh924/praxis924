@@ -12,6 +12,7 @@
  */
 "use client"
 
+import { OptionText, QuestionText } from "@/shared/ui/markdown/question-text"
 import { useCallback, useEffect, useState } from "react"
 import { CheckCircle2, Loader2, Sparkles, X } from "lucide-react"
 import { diagnosticService, DiagnosticPlan } from "../api/goal-path-service"
@@ -199,7 +200,7 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
         </div>
       )}
 
-      <p className="text-sm text-on-surface whitespace-pre-wrap">{item.question}</p>
+      <QuestionText className="text-sm text-on-surface">{item.question}</QuestionText>
 
       <div className="grid gap-2">
         {item.options.length > 0 ? (
@@ -210,7 +211,7 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
               disabled={busy}
               className="text-left px-3 py-2 rounded-lg border border-[#3a4a40]/30 text-sm text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all disabled:opacity-50"
             >
-              {opt}
+              <OptionText>{opt}</OptionText>
             </button>
           ))
         ) : (
