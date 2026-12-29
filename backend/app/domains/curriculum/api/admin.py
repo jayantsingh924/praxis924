@@ -282,6 +282,45 @@ def admin_create_canonical_skill(
     return {"id": str(node.id), "slug": node.slug, "name": node.name}
 
 
+@router.delete("/skills/{skill_id}", status_code=status.HTTP_204_NO_CONTENT)
+def admin_delete_canonical_skill(
+    skill_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin),
+):
+    """Remove a canonical skill that nothing depends on: the undo of `POST /skills`.
+
+    Deleting a node cascades to learners' mastery rows and demand events, so it is refused
+    (409) whenever that would lose something real: the skill is in the approved taxonomy
+    (the next seed would only recreate it), a live lesson is tagged to it, a live exercise
+    assesses it, or a learner has graded evidence for it.
+    """
+    from app.domains.learning.models.learner_state import LearnerSkillState
+    from app.domains.learning.models.skill import ContentItemSkill, SkillNode
+    from app.domains.curriculum.models.content import Exercise
+    from app.domains.learning.services import skill_taxonomy
+
+    node = db.query(SkillNode).filter(SkillNode.id == skill_id, SkillNode.framework_id.is_(None)).first()
+    if node is None:
+        raise ResourceNotFoundError("Canonical skill not found")
+
+    def refuse(reason: str):
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=f"Cannot delete '{node.name}': {reason}")
+
+    if node.slug in skill_taxonomy.load().skills:
+        refuse("it is defined in the approved skill taxonomy")
+    live = ContentItem.deleted_at.is_(None)
+    if (db.query(ContentItemSkill).join(ContentItem, ContentItem.id == ContentItemSkill.content_item_id)
+            .filter(ContentItemSkill.skill_id == node.id, live).first()):
+        refuse("a lesson is tagged to it")
+    if (db.query(Exercise).join(ContentItem, ContentItem.id == Exercise.lesson_id)
+            .filter(Exercise.skill_id == node.id, live).first()):
+        refuse("an exercise assesses it")
+    if db.query(LearnerSkillState).filter(LearnerSkillState.skill_id == node.id,
+                                          LearnerSkillState.attempts > 0).first():
+        refuse("learners have evidence for it")
+    db.delete(node)
+    db.commit()
+
+
 @router.post("/content/{lesson_id}/skills/{skill_id}", status_code=status.HTTP_201_CREATED)
 def admin_tag_lesson_skill(
     lesson_id: UUID, skill_id: UUID, db: Session = Depends(get_db), _: User = Depends(require_admin),

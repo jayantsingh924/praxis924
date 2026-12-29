@@ -306,6 +306,37 @@ def test_apply_push_selected_merges_only_selection(db_session, tmp_path):
     assert any(a["slug"] == "l6" and a["state"] == "db_ahead" for a in d["artifacts"])   # l6 untouched
 
 
+def test_apply_push_upgrades_a_v1_scope_instead_of_corrupting_it(db_session, tmp_path):
+    """A v1 scope keys sections/exercises flat by lesson slug. Pushing into it used to crash
+    (and would have mixed v1 and v2 keys); it must come out a whole, readable v2 scope."""
+    fw = _seed(db_session)
+    _write_pool(str(tmp_path), db_session, fw, ["l1", "l2"])
+    base = os.path.join(str(tmp_path), TECH, DOM)
+
+    def rewrite(name, fn):
+        path = os.path.join(base, name)
+        data = json.load(open(path, encoding="utf-8"))
+        json.dump(fn(data), open(path, "w", encoding="utf-8"))
+
+    rewrite("manifest.json", lambda m: {**m, "schema_version": 1})
+    rewrite("sections.json", lambda d: d[PATH])     # flatten to v1: lesson slug -> sections
+    rewrite("exercises.json", lambda d: d[PATH])
+    assert content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))["artifacts"] == []
+
+    _add_lesson(db_session, fw, "l5", 5)
+    db_session.commit()
+    res = content_sync.apply_push(db_session, f"{TECH}/{DOM}", [f"{PATH}/l5"], pool_dir=str(tmp_path))
+
+    assert res["ok"] and res["verification"]["verified"]
+    manifest = json.load(open(os.path.join(base, "manifest.json"), encoding="utf-8"))
+    sections = json.load(open(os.path.join(base, "sections.json"), encoding="utf-8"))
+    assert manifest["schema_version"] == 2
+    assert set(sections) == {PATH} and set(sections[PATH]) == {"l1", "l2", "l5"}
+    assert manifest["counts"]["lessons"] == 3
+    # The untouched lessons survived the upgrade unchanged: nothing else diverges.
+    assert content_sync.diff_scope(db_session, TECH, DOM, pool_dir=str(tmp_path))["artifacts"] == []
+
+
 def test_verify_fails_when_apply_cannot_converge(db_session, tmp_path):
     """A pull of a lesson that isn't in the pool can't sync it — Verify must FAIL (ok=False),
     which is what drives the endpoint's 409 (Contract §8: never a bare 200)."""

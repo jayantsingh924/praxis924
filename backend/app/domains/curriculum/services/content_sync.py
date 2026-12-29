@@ -338,6 +338,22 @@ def apply_push(db, scope: str, selected, *, pool_dir: str | None = None) -> dict
             "verification": verification, "ok": verification["verified"]}
 
 
+def _nest_v1_by_path(lessons: dict, sections: dict, exercises: dict) -> tuple[dict, dict]:
+    """v1 keys sections and exercises by lesson slug alone; v2 nests them under the path slug
+    from lessons.json (lesson slugs can repeat across paths). Returns the v2 maps. A v1 key
+    that no lesson in lessons.json uses is unreachable for every reader, so it is not kept."""
+    nested_secs: dict = {}
+    nested_exs: dict = {}
+    for path_slug, lst in lessons.items():
+        for lj in lst:
+            ls = lj["slug"]
+            if ls in sections:
+                nested_secs.setdefault(path_slug, {})[ls] = sections[ls]
+            if ls in exercises:
+                nested_exs.setdefault(path_slug, {})[ls] = exercises[ls]
+    return nested_secs, nested_exs
+
+
 def _merge_into_pool(db, tech: str, dom: str, keys: set, pool_dir: str) -> list:
     """Update ONLY the selected lessons in the scope's pool JSON (v2), from the DB serialization,
     leaving every other lesson untouched. Recomputes counts. Returns the filenames written."""
@@ -353,6 +369,10 @@ def _merge_into_pool(db, tech: str, dom: str, keys: set, pool_dir: str) -> list:
     lessons = load("lessons.json", {})
     sections = load("sections.json", {})
     exercises = load("exercises.json", {})
+    if manifest.get("schema_version", 1) < 2:
+        # This merge writes v2 and stamps the manifest v2, so a v1 scope is upgraded first.
+        # Merging v2 entries into v1's flat maps produced a file no reader could parse.
+        sections, exercises = _nest_v1_by_path(lessons, sections, exercises)
 
     t = db.query(Technology).filter(Technology.slug == tech, Technology.deleted_at.is_(None)).first()
     d = db.query(Domain).filter(

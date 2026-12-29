@@ -10,8 +10,9 @@ fix-first-learner-onboarding, task 1.2):
   3. adds every prerequisite edge (the repository rejects cycles);
   4. tags every lesson the taxonomy says teaches a skill (additive: admin tags are kept);
   5. gives each still-untagged exercise the skill its lesson teaches, but only when the lesson
-     teaches exactly one skill (`skill_taxonomy.assessed_skill`; never a guess, D22).
-     Exercises that already carry a skill are untouched;
+     teaches exactly one skill (`skill_taxonomy.assessed_skill`; never a guess, D22), or when
+     an owner-authored per-exercise split (`EXERCISE_SPLITS`) names one of the skills that
+     lesson teaches. Exercises that already carry a skill are untouched;
   6. re-derives challenge skills (`backfill_challenge_skills`).
 
 Idempotent: a second run reports zero creations. Safe on a partially imported database —
@@ -33,6 +34,27 @@ from app.domains.learning.models.skill import ContentItemSkill, SkillEdge
 from app.domains.learning.repositories.skill_repository import skill_repository
 from app.domains.learning.services import skill_taxonomy
 from app.scripts import seed_react_skills, seed_rest_api_skills
+
+
+def _split_error_handling_logging(question: str) -> str:
+    """Owner-authored split (2026-12-27) for the Advanced FastAPI "Error Handling & Logging"
+    lesson, which teaches both `error-handling` and `fastapi`. Moving from print statements to
+    structured logging is FastAPI application practice; everything else in the lesson (custom
+    exception handlers, a consistent JSON error shape, not leaking internals, what to log on an
+    internal error) is failure semantics. Deterministic, no LLM — the same approach as the
+    ratified seed's `seed_rest_api_skills._split_multi_skill`."""
+    q = (question or "").lower()
+    if "structured logging" in q or "print statement" in q:
+        return "fastapi"
+    return "error-handling"
+
+
+# "<path slug>/<lesson slug>" -> (exercise question -> skill slug), for lessons that teach several
+# skills. Without an entry their untagged exercises stay untagged (D22): attempts on them then
+# write no skill evidence at all, so the learner's practice never moves the skill.
+EXERCISE_SPLITS = {
+    "advanced-fastapi-production-patterns/error-handling-logging": _split_error_handling_logging,
+}
 
 
 @dataclass
@@ -129,11 +151,25 @@ def seed(db: Session, taxonomy: skill_taxonomy.Taxonomy | None = None) -> SeedRe
                 report.lesson_tags_added += 1
     db.commit()
 
+    lesson_keys = {
+        item_id: f"{fw_slug}/{lesson_slug}" for item_id, fw_slug, lesson_slug in
+        db.query(ContentItem.id, Framework.slug, ContentItem.slug)
+        .join(Framework, Framework.id == ContentItem.framework_id)
+        .filter(ContentItem.id.in_(list(resolution.lesson_skills)))
+    } if resolution.lesson_skills else {}
     for item_id, slugs in resolution.lesson_skills.items():
         assessed = skill_taxonomy.assessed_skill(slugs)
         untagged = db.query(Exercise).filter(Exercise.lesson_id == item_id, Exercise.skill_id.is_(None)).all()
         if assessed is None:
-            report.exercises_ambiguous += len(untagged)
+            split = EXERCISE_SPLITS.get(lesson_keys.get(item_id, ""))
+            for ex in untagged:
+                target = split(ex.question) if split else None
+                # A split may only name a skill this lesson actually teaches.
+                if target in slugs and target in nodes:
+                    ex.skill_id = nodes[target].id
+                    report.exercises_tagged += 1
+                else:
+                    report.exercises_ambiguous += 1
             continue
         for ex in untagged:
             ex.skill_id = nodes[assessed].id

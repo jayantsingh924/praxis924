@@ -172,6 +172,52 @@ def test_seed_never_overwrites_an_exercise_skill(db_session, taxonomy):
     assert ex.skill_id == other.id
 
 
+def _error_handling_logging(db):
+    """The real Advanced FastAPI path/lesson slugs, with one exercise of each kind."""
+    tech = db.query(Technology).filter(Technology.slug == "python").first()
+    if tech is None:
+        tech = Technology(name="Python", slug="python")
+        db.add(tech); db.flush()
+    dom = Domain(technology_id=tech.id, name="Web", slug=f"web-{uuid.uuid4().hex[:6]}", kind="specialization")
+    db.add(dom); db.flush()
+    fw = Framework(domain_id=dom.id, name="Advanced FastAPI", slug="advanced-fastapi-production-patterns")
+    db.add(fw); db.flush()
+    item = ContentItem(framework_id=fw.id, title="Error Handling & Logging", slug="error-handling-logging",
+                       order_index=0, status=ContentStatus.published)
+    db.add(item); db.flush()
+    questions = {
+        "handler": "Which decorator is used to create a custom exception handler in FastAPI?",
+        "logging": "Which method should be used to transition from print statements to structured logging?",
+        "server_logs": "What should be included in the server logs when an internal error occurs?",
+        "admin": "What key elements should be included in a consistent JSON error shape?",
+    }
+    exs = {}
+    for key, q in questions.items():
+        ex = Exercise(lesson_id=item.id, exercise_type=ExerciseType.mcq, question=q, answer="a")
+        db.add(ex); exs[key] = ex
+    db.commit()
+    return exs
+
+
+def test_owner_split_tags_a_multi_skill_lesson_and_keeps_admin_tags(db_session, taxonomy):
+    exs = _error_handling_logging(db_session)
+    hand = SkillNode(framework_id=None, name="Hand Tagged", slug=f"hand-{uuid.uuid4().hex[:6]}")
+    db_session.add(hand); db_session.commit()
+    exs["admin"].skill_id = hand.id
+    db_session.commit()
+
+    seed(db_session, taxonomy)
+    node = {s: db_session.query(SkillNode).filter(SkillNode.slug == s, SkillNode.framework_id.is_(None)).one().id
+            for s in ("error-handling", "fastapi")}
+    for ex in exs.values():
+        db_session.refresh(ex)
+    assert exs["handler"].skill_id == node["error-handling"]
+    assert exs["server_logs"].skill_id == node["error-handling"]   # "logs" on an error: failure semantics
+    assert exs["logging"].skill_id == node["fastapi"]
+    assert exs["admin"].skill_id == hand.id                         # never overwritten
+    assert not seed(db_session, taxonomy).changed
+
+
 def test_seed_keeps_a_ratified_name(db_session, taxonomy):
     seed(db_session, taxonomy)
     node = db_session.query(SkillNode).filter(SkillNode.slug == "effect-synchronization").one()

@@ -19,6 +19,7 @@ from app.domains.curriculum.models.content import ContentItem, ContentStatus, Do
 from app.domains.administration.models.content_demand import ContentDemandEvent
 from app.domains.learning.models.learner_state import LearnerSkillState
 from app.domains.learning.models.progress import ExerciseAttempt
+from app.domains.learning.models.skill import SkillNode
 from app.domains.identity.models.user import ExperienceLevel, User, UserRole
 from app.domains.learning.repositories.mastery_repository import mastery_repository
 from app.domains.learning.repositories.skill_repository import skill_repository
@@ -321,6 +322,65 @@ def test_skill_creation_requires_admin(db_session, client):
                       json={"email": user.email, "password": PASSWORD}).json()["access_token"]
     resp = client.post("/api/v1/admin/skills", headers={"Authorization": f"Bearer {tok}"},
                        json={"slug": "x", "name": "X"})
+    assert resp.status_code in (401, 403)
+
+
+# --- undoing a skill: DELETE /admin/skills/{id} -------------------------------
+
+def _scratch_skill(db, client, headers) -> str:
+    slug = f"zz-scratch-{_sfx()}"
+    return client.post("/api/v1/admin/skills", headers=headers,
+                       json={"slug": slug, "name": slug}).json()["id"]
+
+
+def test_an_unused_skill_can_be_deleted(db_session, client):
+    """The e2e suites create throwaway gap skills and remove them afterwards. Their demand
+    rows go with them through the ON DELETE CASCADE foreign key (Postgres; the SQLite test
+    database does not enforce foreign keys, so that half is checked by the e2e cleanup)."""
+    headers = _admin_headers(db_session, client)
+    skill_id = _scratch_skill(db_session, client, headers)
+
+    resp = client.delete(f"/api/v1/admin/skills/{skill_id}", headers=headers)
+
+    assert resp.status_code == 204
+    db_session.expire_all()
+    assert db_session.get(SkillNode, uuid.UUID(skill_id)) is None
+    assert client.delete(f"/api/v1/admin/skills/{skill_id}", headers=headers).status_code == 404
+
+
+def test_a_skill_something_depends_on_is_not_deleted(db_session, client):
+    """Deleting cascades to mastery, so a tagged lesson or learner evidence blocks it."""
+    headers = _admin_headers(db_session, client)
+    tagged_id = _scratch_skill(db_session, client, headers)
+    tagged = db_session.get(SkillNode, uuid.UUID(tagged_id))
+    _publish_lesson_for(db_session, _framework(db_session), tagged, "Tagged Lesson")
+
+    proven_id = _scratch_skill(db_session, client, headers)
+    user = _learner(db_session)
+    db_session.add(LearnerSkillState(user_id=user.id, skill_id=uuid.UUID(proven_id), attempts=3,
+                                     engine_version="t", rule_version="t"))
+    db_session.commit()
+
+    for skill_id in (tagged_id, proven_id):
+        resp = client.delete(f"/api/v1/admin/skills/{skill_id}", headers=headers)
+        assert resp.status_code == 409, resp.text
+        assert db_session.get(SkillNode, uuid.UUID(skill_id)) is not None
+
+
+def test_a_taxonomy_skill_is_not_deleted(db_session, client):
+    from app.domains.learning.services import skill_taxonomy
+    headers = _admin_headers(db_session, client)
+    slug = next(iter(skill_taxonomy.load().skills))
+    node = client.post("/api/v1/admin/skills", headers=headers, json={"slug": slug, "name": slug}).json()
+
+    assert client.delete(f"/api/v1/admin/skills/{node['id']}", headers=headers).status_code == 409
+
+
+def test_skill_deletion_requires_admin(db_session, client):
+    user = _learner(db_session)
+    tok = client.post("/api/v1/auth/token",
+                      json={"email": user.email, "password": PASSWORD}).json()["access_token"]
+    resp = client.delete(f"/api/v1/admin/skills/{uuid.uuid4()}", headers={"Authorization": f"Bearer {tok}"})
     assert resp.status_code in (401, 403)
 
 
