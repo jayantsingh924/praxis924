@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy Praxis924 when main has new, tested code
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/usr/local/bin/praxis924-auto-deploy
+TimeoutStartSec=45min

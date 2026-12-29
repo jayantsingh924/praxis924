@@ -53,6 +53,7 @@ Searchable form of the tree above. **Start at the first column.**
 | **Change or add a prompt** | [architecture/prompts.md](architecture/prompts.md) | [architecture/langfuse.md](architecture/langfuse.md) to compare versions |
 | **See LLM traces, cost, which prompt ran** | [architecture/langfuse.md](architecture/langfuse.md) | The admin dashboard's AI usage panel |
 | **Run the app / a command** | [getting-started/commands.md](getting-started/commands.md) | `make` prints the list |
+| **Set up my work on another computer** | [getting-started/new-machine.md](getting-started/new-machine.md) | [getting-started/commands.md](getting-started/commands.md) |
 | **Run the tests / check before a PR** | [getting-started/testing.md](getting-started/testing.md) | [ops/testing-policy.md](ops/testing-policy.md) — how much, when |
 | **Work on Lucy (the AI Teacher chat)** | [AI system architecture](architecture/ai-system.md) | [ADR 0009](decisions/0009-langgraph-over-a-runnable-never-native-providers.md) — native provider classes are **banned** and CI enforces it |
 | **Work on RAG / embeddings** | [architecture/ai-system.md](architecture/ai-system.md) | [ADR 0001](decisions/0001-postgres-pgvector-for-rag.md) |
@@ -67,6 +68,7 @@ Searchable form of the tree above. **Start at the first column.**
 | **Understand *why* something is the way it is** | [decisions/README.md](decisions/README.md) — the ADR index | ADRs are frozen once accepted; supersede, never edit to reverse |
 | **Know what's left / find a known issue** | [project-plan.md](project-plan.md) | [backlog.md](backlog.md) for per-item detail |
 | **Work on the public site / SEO** | [features/seo-and-marketing-site.md](features/seo-and-marketing-site.md) — **§5 before touching `NEXT_PUBLIC_SITE_URL`** | |
+| **Write a blog post / Instagram slides** | [features/build-journal.md](features/build-journal.md) | |
 | **Work on messaging / notifications** | [features/direct-messaging.md](features/direct-messaging.md) | [system-map.md §3](system-map.md) — three transports, don't confuse them |
 | **Work on the PWA / push** | [features/pwa.md](features/pwa.md) | |
 | **Read the long-form codebase report** | [architecture/codebase-report.md](architecture/codebase-report.md) | |

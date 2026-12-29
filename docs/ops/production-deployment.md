@@ -81,6 +81,10 @@ for `db` + `redis` to be **healthy**; `frontend` waits for `backend` to be
 
 ## Deploy
 
+> ⚠️ **Not usable on the current host (since 2026-12-29).** The live server is ARM and builds its own
+> images; CI builds x86 ones. Until CI builds ARM images, don't run the Deploy workflow. Maintainers:
+> follow `praxis924-core/docs/production-server.md`. The rest of this section describes the CI flow.
+
 Production never builds images. **CI builds them, the Deploy workflow pulls them.**
 
 1. A push to `main` runs CI ([`ci.yml`](../../.github/workflows/ci.yml)). When the backend and
