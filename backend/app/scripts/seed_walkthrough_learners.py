@@ -35,6 +35,23 @@ def _published(db, framework_slug):
     return fw, lessons
 
 
+def _published_for_technology(db, tech_slug):
+    """Every published lesson reachable on a technology's track, whatever path it sits in.
+
+    The caught-up learner must have finished the WHOLE track. Naming two paths here went stale
+    the day the content pool added more JavaScript paths: walk-done then had lessons left and
+    never reached all_caught_up."""
+    return (db.query(ContentItem)
+            .join(Framework, ContentItem.framework_id == Framework.id)
+            .join(Domain, Framework.domain_id == Domain.id)
+            .join(Technology, Domain.technology_id == Technology.id)
+            .filter(Technology.slug == tech_slug,
+                    Framework.deleted_at.is_(None),
+                    ContentItem.status == ContentStatus.published,
+                    ContentItem.deleted_at.is_(None))
+            .all())
+
+
 def _mk_user(db, handle, track, onboarded=True):
     email = f"walk-{handle}@{EMAIL_DOMAIN}"
     u = User(
@@ -71,6 +88,10 @@ def main():
                          .filter(User.role == UserRole.user,
                                  ~User.email.like("walk-%"),
                                  ~User.email.like("%@example.com"),
+                                 # e2e specs register on reserved example.com subdomains
+                                 # (goalwalk.example.com) and on praxis924-e2e.com.
+                                 ~User.email.like("%.example.com"),
+                                 ~User.email.like("%@praxis924-e2e.com"),
                                  ~User.email.like("%@%.test"))
                          .count())
         if real_learners > 25:
@@ -119,7 +140,7 @@ def main():
 
         # 5) CAUGHT-UP learner: track=javascript, completed EVERY published js lesson → all_caught_up.
         u, email = _mk_user(db, "done", track="javascript")
-        for l in [*js_basics, *react_path]:
+        for l in _published_for_technology(db, "javascript"):
             _complete(db, u, l)
         out.append(("caught-up (all_caught_up terminal state)", email))
 
