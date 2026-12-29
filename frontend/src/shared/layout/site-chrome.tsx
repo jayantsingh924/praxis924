@@ -151,11 +151,11 @@ export function SiteHeader({ showScrollProgress = true }: { showScrollProgress?:
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
             aria-label="Back to top"
           >
-            <BrandLogo />
+            <BrandLogo linked={false} />
           </button>
         ) : (
           <Link href="/" className="shrink-0" aria-label="Praxis924 home">
-            <BrandLogo />
+            <BrandLogo linked={false} />
           </Link>
         )}
 

@@ -33,6 +33,8 @@ def _render_html(*, preheader: str, heading: str, paragraphs: list[str], cta_lab
     don't run JS), light background (dark-mode HTML email support is patchy
     across clients, unlike the app's own dark UI)."""
     body_html = "".join(f'<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:{_TEXT};">{p}</p>' for p in paragraphs)
+    # Clients that block remote images show the styled alt "P" on the same mint tile.
+    icon_url = f"{settings.FRONTEND_URL.rstrip('/')}/icon-192.png"
     return f"""\
 <!doctype html>
 <html>
@@ -46,7 +48,7 @@ def _render_html(*, preheader: str, heading: str, paragraphs: list[str], cta_lab
           <td style="padding:28px 32px 20px;border-bottom:1px solid {_BORDER};">
             <table role="presentation" cellpadding="0" cellspacing="0"><tr>
               <td style="width:32px;height:32px;background:{_PRIMARY};border-radius:8px;text-align:center;vertical-align:middle;">
-                <span style="font-size:16px;line-height:32px;color:{_ON_PRIMARY};font-weight:700;">P</span>
+                <img src="{icon_url}" width="32" height="32" alt="P" style="display:block;border:0;border-radius:8px;font-size:16px;line-height:32px;color:{_ON_PRIMARY};font-weight:700;">
               </td>
               <td style="padding-left:10px;font-size:18px;font-weight:700;color:{_TEXT};">
                 Praxis<span style="color:{_PRIMARY};">924</span>

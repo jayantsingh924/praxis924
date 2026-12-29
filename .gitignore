@@ -170,6 +170,7 @@ node_modules/
 out/
 frontend/node_modules/
 frontend/.next/
+frontend/public/monaco/
 frontend/out/
 frontend/.turbo/
 frontend/.vercel/
@@ -225,6 +226,7 @@ backend/data_source/*
 # It is excluded from the MIT license, so it is never committed here. The open-source repo ships
 # content_pool_sample/ instead (set CONTENT_POOL_DIR=./content_pool_sample in .env).
 /praxis924-core/
+/private/
 /content_pool/
 
 # Local database backups and dumps
@@ -260,3 +262,13 @@ praxis924.pem
 screenshots/
 frontend/screenshots/
 test-results/
+
+# Marketing: reels, posts and plans stay local. Only the logo masters, colours and
+# guidelines in marketing/4-logo are committed; generated logo exports are not.
+/marketing/*
+!/marketing/4-logo/
+/marketing/4-logo/*.zip
+/marketing/4-logo/02_PNG_transparent/
+/marketing/4-logo/03_PDF_print/
+/marketing/4-logo/04_Website_icons/
+/marketing/4-logo/05_Social_media/
