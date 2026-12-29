@@ -12,6 +12,7 @@ import LandingPage from "./_components/landing-page"
 import { FAQS } from "./_components/landing-faqs"
 import { SITE_URL, SITE_NAME, SITE_TAGLINE, SITE_DESCRIPTION, CONTACT_EMAIL, absoluteUrl } from "@/shared/lib/site"
 import { BUILDERS } from "@/domains/marketing/lib/team"
+import { BLOG_POSTS, toCard } from "@/domains/marketing/blog"
 
 export const metadata: Metadata = {
   // The root layout's title template appends the brand to child titles; the
@@ -101,7 +102,7 @@ export default function Home() {
         // JSON.stringify of our own static object — no user input reaches this.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <LandingPage />
+      <LandingPage latestPosts={BLOG_POSTS.slice(0, 3).map(toCard)} />
     </>
   )
 }

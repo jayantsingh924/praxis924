@@ -1,3 +1,22 @@
+// Journal posts retired in the 2026-12 rewrite -> the post that covers the topic now.
+// Anything without a successor goes to the index, so shared links never 404.
+const RETIRED_POSTS = {
+  'ai-graded-challenge': '/coding-challenges',
+  practice: '/coding-challenges',
+  'profile-onboarding': '/onboarding',
+  'roadmap-progress': '/goal-to-roadmap',
+  'fill-gaps': '/ai-lesson-generation',
+  'rag-grounding': '/ai-lesson-generation',
+  'ai-syllabus': '/ai-lesson-generation',
+  'arch-ai': '/ai-lesson-generation',
+  admin: '/lesson-drafts',
+  follow: '/direct-messages',
+  'syllabus-browse': '', 'lesson-viewer': '', 'content-pool': '', achievements: '', search: '',
+  notifications: '', activity: '', notes: '', bookmarks: '', 'likes-discussions': '',
+  contributions: '', auth: '', 'arch-stack': '', 'arch-glance': '', 'arch-backend': '',
+  'arch-frontend': '', 'arch-cicd': '', 'arch-aws': '', 'arch-recipe': '', 'arch-claudemd': '',
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -32,6 +51,9 @@ const nextConfig = {
       // redirect; not permanent in case the social hub's URLs evolve).
       { source: '/people', destination: '/messages', permanent: false },
       { source: '/people/:path*', destination: '/messages', permanent: false },
+      ...Object.entries(RETIRED_POSTS).map(([slug, to]) => (
+        { source: `/blog/${slug}`, destination: `/blog${to}`, permanent: true }
+      )),
     ]
   },
 }

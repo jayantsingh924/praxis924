@@ -16,7 +16,8 @@ headings are reading lists that point into the existing folders.
 
 ### 01 · Getting Started
 **[getting-started/](getting-started/README.md)** — orientation · **[Developer Handbook](getting-started/handbook.md)** — clone → first PR ·
-**[Everyday commands](getting-started/commands.md)** — every `make` target
+**[Everyday commands](getting-started/commands.md)** — every `make` target ·
+**[Move to a new machine](getting-started/new-machine.md)** — same code, secrets and data on another computer
 [`README.md`](../README.md) (run it) · [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md) (conventions + contribution guide) ·
 [system-map.md](system-map.md) · [architecture/folder-structure-and-strategy.md](architecture/folder-structure-and-strategy.md)
 
@@ -24,7 +25,8 @@ headings are reading lists that point into the existing folders.
 [product/experience-manifesto.md](product/experience-manifesto.md) — **experience-phase design lens** (read before UX debates) ·
 [product/prd-and-vision.md](product/prd-and-vision.md) · [product/srs.md](product/srs.md) ·
 [product/user-stories.md](product/user-stories.md) · [product/roadmap-and-sprints.md](product/roadmap-and-sprints.md)
-Feature specs: [features/content-pool.md](features/content-pool.md) ·
+Feature specs: [features/build-journal.md](features/build-journal.md) ·
+[features/content-pool.md](features/content-pool.md) ·
 [features/direct-messaging.md](features/direct-messaging.md) · [features/pwa.md](features/pwa.md) ·
 [features/seo-and-marketing-site.md](features/seo-and-marketing-site.md)
 

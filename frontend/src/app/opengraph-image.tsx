@@ -10,6 +10,7 @@
  */
 import { ImageResponse } from "next/og"
 import { SITE_NAME, SITE_TAGLINE } from "@/shared/lib/site"
+import { BRAND_MARK_PATH, BRAND_MARK_VIEWBOX } from "@/shared/ui/brand-mark"
 
 export const alt = `${SITE_NAME} — ${SITE_TAGLINE}`
 export const size = { width: 1200, height: 630 }
@@ -47,12 +48,11 @@ export default async function OpengraphImage() {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: 36,
-              fontWeight: 700,
-              color: "#04261b",
             }}
           >
-            P
+            <svg width={29} height={40} viewBox={BRAND_MARK_VIEWBOX}>
+              <path fill="#04261b" fillRule="evenodd" d={BRAND_MARK_PATH} />
+            </svg>
           </div>
           <div style={{ display: "flex", fontSize: 40, fontWeight: 700, color: TEXT }}>
             Praxis<span style={{ color: PRIMARY }}>924</span>

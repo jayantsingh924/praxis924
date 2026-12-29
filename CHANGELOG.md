@@ -172,6 +172,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what any XSS is after, and its lifetime is exactly how long a theft stays useful.
 
 ### Changed
+- **The build journal is rewritten around current features.** 18 posts replace the 33 from July;
+  links to retired posts redirect. Each post carries an Instagram carousel: 1080×1350 slides drawn
+  at build time, a caption to copy, the phone's share sheet, and a zip on desktop. Posts are now in
+  the sitemap with their own link cards, and articles no longer ship in the landing page's bundle.
+  See `docs/features/build-journal.md`.
 - **BREAKING — `POST /auth/register` no longer returns the created user.** It returns
   `{"message": …}`, identical whether or not the address is already registered; echoing the account
   back is what made the endpoint an enumeration oracle. The only consumer discarded the body already.

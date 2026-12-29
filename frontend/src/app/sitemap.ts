@@ -4,6 +4,7 @@
  */
 import type { MetadataRoute } from "next"
 import { absoluteUrl } from "@/shared/lib/site"
+import { BLOG_POSTS } from "@/domains/marketing/blog"
 
 // Computed per request, never prerendered. This is load-bearing: the API is not
 // reachable from the Docker build network, so a statically prerendered sitemap
@@ -61,6 +62,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1 },
     { url: absoluteUrl("/learn"), lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteUrl("/blog"), lastModified: new Date(BLOG_POSTS[0].date), changeFrequency: "weekly", priority: 0.7 },
+    ...BLOG_POSTS.map((p) => ({
+      url: absoluteUrl(`/blog/${p.slug}`),
+      lastModified: new Date(p.date),
+      changeFrequency: "yearly" as const,
+      priority: 0.6,
+    })),
     { url: absoluteUrl("/contact"), lastModified: now, changeFrequency: "yearly", priority: 0.6 },
     { url: absoluteUrl("/register"), lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: absoluteUrl("/login"), lastModified: now, changeFrequency: "yearly", priority: 0.3 },

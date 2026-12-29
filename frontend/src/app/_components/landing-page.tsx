@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useAuthStore } from "@/shared/session/use-auth-store"
 import { BlogPreview } from "@/domains/marketing/components/blog-preview"
+import type { PostCard } from "@/domains/marketing/blog/types"
 import { FAQS } from "./landing-faqs"
 // Shared with /about and the Organization JSON-LD — see the note in domains/marketing/lib/team.ts.
 import { BUILDERS } from "@/domains/marketing/lib/team"
@@ -141,7 +142,7 @@ function Eyebrow({ children }: { children: ReactNode }) {
 }
 
 // ── Component ────────────────────────────────────────────────────
-export default function LandingPage() {
+export default function LandingPage({ latestPosts }: { latestPosts: PostCard[] }) {
   const [openFaq, setOpenFaq] = useState<number | null>(null)
 
   // Auth-aware in-page CTAs (the hero button and the mobile sticky bar; the
@@ -428,7 +429,7 @@ export default function LandingPage() {
         </section>
 
         {/* ── Build journal preview ───────────────────────────────── */}
-        <BlogPreview />
+        <BlogPreview posts={latestPosts} />
 
         {/* ── Who builds it ─────────────────────────────────────────
             Sits directly after the build journal on purpose: the journal is the
