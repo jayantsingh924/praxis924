@@ -84,8 +84,8 @@ export const messagingService = {
     apiClient.post(`/messaging/conversations/${conversationId}/read`).then(() => undefined),
 }
 
-/** Build the ws:// (or wss://) URL for the live messaging socket, with the JWT as a
- *  query param (browsers can't set custom headers on a WebSocket).
+/** Build the ws:// (or wss://) URL for the live messaging socket, without the
+ *  JWT: servers log URLs, so the token goes in `messagingWsProtocols` instead.
  *
  *  IMPORTANT: the Next.js dev server proxies HTTP `/api/*` to the backend via
  *  `rewrites`, but rewrites do NOT proxy the WebSocket `Upgrade`. So in local dev
@@ -93,8 +93,7 @@ export const messagingService = {
  *  backend on :8000. In production the app is same-origin behind nginx, whose
  *  `/api/v1/messaging/ws` location block DOES proxy the upgrade — so a same-origin
  *  URL is correct there. */
-export function messagingWsUrl(token: string): string {
-  const q = `?token=${encodeURIComponent(token)}`
+export function messagingWsUrl(): string {
   let base = API_BASE_URL
   if (base.startsWith("/")) {
     const proto = typeof window !== "undefined" && window.location.protocol === "https:" ? "wss:" : "ws:"
@@ -111,5 +110,12 @@ export function messagingWsUrl(token: string): string {
   } else {
     base = base.replace(/^http/, "ws") // absolute NEXT_PUBLIC_API_URL: http->ws, https->wss
   }
-  return `${base}/messaging/ws${q}`
+  return `${base}/messaging/ws`
+}
+
+/** Subprotocols for the messaging socket. Browsers can't set custom headers on a
+ *  WebSocket, but this list is sent as `Sec-WebSocket-Protocol`, which is not logged.
+ *  The server accepts `praxis924.v1` and never echoes the token entry back. */
+export function messagingWsProtocols(token: string): string[] {
+  return ["praxis924.v1", `bearer.${token}`]
 }

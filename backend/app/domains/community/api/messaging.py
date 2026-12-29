@@ -140,12 +140,29 @@ def mark_read(
 
 
 # ============================== WebSocket ==============================
-# Live channel: clients connect with ?token=<JWT>, then exchange small JSON
-# frames. Inbound: {type: join|leave|typing|message|read, conversation_id, ...}.
+# Live channel: clients offer two subprotocols on connect — WS_PROTOCOL and
+# "bearer.<JWT>" — then exchange small JSON frames. The token must never go in the
+# URL: uvicorn logs the full WebSocket URL, query string included.
+# Inbound: {type: join|leave|typing|message|read, conversation_id, ...}.
 # Outbound (pushed by the backplane): {type: message|read|typing|presence, ...}.
 
+WS_PROTOCOL = "praxis924.v1"
+_WS_BEARER_PREFIX = "bearer."
+
+
+def _ws_token(websocket: WebSocket) -> str | None:
+    """The JWT offered in Sec-WebSocket-Protocol, or None. Both entries are required:
+    the server echoes WS_PROTOCOL back, so the token never appears in a response."""
+    offered = websocket.scope.get("subprotocols") or []
+    if WS_PROTOCOL not in offered:
+        return None
+    return next(
+        (p[len(_WS_BEARER_PREFIX):] for p in offered if p.startswith(_WS_BEARER_PREFIX)), None,
+    )
+
+
 def _authenticate_ws(token: str) -> tuple[UUID, int] | None:
-    """Verify a JWT passed as a WS query param (browsers can't set WS headers).
+    """Verify the JWT offered on a WebSocket handshake.
     Returns the user id and token version, or None if invalid, inactive, or revoked."""
     db = SessionLocal()
     try:
@@ -222,14 +239,15 @@ def _ws_mark_read(user_id: UUID, conversation_id: str) -> None:
 
 
 @router.websocket("/ws")
-async def messaging_ws(websocket: WebSocket, token: str = Query(...)):
-    authenticated = await run_in_threadpool(_authenticate_ws, token)
+async def messaging_ws(websocket: WebSocket):
+    token = _ws_token(websocket)
+    authenticated = await run_in_threadpool(_authenticate_ws, token) if token else None
     if authenticated is None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
     user_id, token_version = authenticated
     uid = str(user_id)
-    await ws_manager.connect(uid, websocket)
+    await ws_manager.connect(uid, websocket, subprotocol=WS_PROTOCOL)
     joined: set[str] = set()  # conversation rooms this socket is viewing (for cleanup)
     try:
         while True:

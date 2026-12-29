@@ -36,8 +36,8 @@ class ConnectionManager:
         self._task: asyncio.Task | None = None
 
     # --- socket registry ---
-    async def connect(self, user_id: str, websocket) -> None:
-        await websocket.accept()
+    async def connect(self, user_id: str, websocket, subprotocol: str | None = None) -> None:
+        await websocket.accept(subprotocol=subprotocol)
         self._sockets.setdefault(user_id, set()).add(websocket)
 
     def disconnect(self, user_id: str, websocket) -> None:

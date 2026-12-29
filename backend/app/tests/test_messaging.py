@@ -125,5 +125,39 @@ def test_group_create_and_member_gating(client):
 def test_websocket_rejects_invalid_token(client):
     # An invalid token must be refused before any conversation is joined.
     with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect("/api/v1/messaging/ws?token=not-a-valid-jwt") as ws:
+        with client.websocket_connect(
+            "/api/v1/messaging/ws", subprotocols=["praxis924.v1", "bearer.not-a-valid-jwt"],
+        ) as ws:
             ws.receive_text()
+
+
+def test_websocket_token_travels_in_subprotocol_never_url(client, monkeypatch):
+    """uvicorn logs the WebSocket URL, so a token in the query string is a credential in
+    the logs. A valid token must work in the subprotocol and be refused in the URL."""
+    from uuid import UUID
+
+    from app.domains.community.api import messaging
+
+    _, user_id, token = _register(client, "ws1")
+    # The handler opens its own DB session, which is not the test DB.
+    seen = []
+    monkeypatch.setattr(messaging, "_authenticate_ws", lambda t: seen.append(t) or (UUID(user_id), 0))
+    monkeypatch.setattr(messaging, "_ws_token_is_current", lambda *_: True)
+
+    with client.websocket_connect(
+        "/api/v1/messaging/ws", subprotocols=["praxis924.v1", f"bearer.{token}"],
+    ) as ws:
+        assert ws.accepted_subprotocol == "praxis924.v1", "the token must not be echoed back"
+        ws.send_text('{"type": "ping"}')
+        assert ws.receive_json() == {"type": "pong"}
+    assert seen == [token]
+
+    for url, offered in (
+        (f"/api/v1/messaging/ws?token={token}", None),
+        (f"/api/v1/messaging/ws?token={token}", ["praxis924.v1"]),
+        ("/api/v1/messaging/ws", [f"bearer.{token}"]),
+    ):
+        with pytest.raises(WebSocketDisconnect):
+            with client.websocket_connect(url, subprotocols=offered) as ws:
+                ws.receive_text()
+    assert seen == [token], "a refused handshake never reaches authentication"

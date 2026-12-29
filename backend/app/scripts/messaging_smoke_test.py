@@ -71,10 +71,12 @@ async def run(base: str) -> int:
                 "full_name": f"WS Test {tag.upper()}",
             })
             assert r.status_code == 201, f"register {tag}: {r.status_code} {r.text}"
-            uid = r.json()["id"]
             r = await api.post("/auth/token", json={"email": email, "password": "test-password-123"})
             assert r.status_code == 200, f"login {tag}: {r.status_code} {r.text}"
-            users[tag] = {"id": uid, "token": r.json()["access_token"]}
+            token = r.json()["access_token"]
+            # /register deliberately returns no id (it would reveal whether the address exists).
+            r = await api.get("/users/me", headers={"Authorization": f"Bearer {token}"})
+            users[tag] = {"id": r.json()["id"], "token": token}
         ha = {"Authorization": f"Bearer {users['a']['token']}"}
         hb = {"Authorization": f"Bearer {users['b']['token']}"}
         check("register + login two users", True)
@@ -92,8 +94,8 @@ async def run(base: str) -> int:
         cid = r.json()["id"]
 
         # --- live sockets ---
-        async with websockets.connect(f"{ws_base}?token={users['a']['token']}") as wa, \
-                   websockets.connect(f"{ws_base}?token={users['b']['token']}") as wb:
+        async with websockets.connect(ws_base, subprotocols=["praxis924.v1", f"bearer.{users['a']['token']}"]) as wa, \
+                   websockets.connect(ws_base, subprotocols=["praxis924.v1", f"bearer.{users['b']['token']}"]) as wb:
 
             # 1. heartbeat
             await wa.send(json.dumps({"type": "ping"}))

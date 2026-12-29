@@ -137,8 +137,8 @@ class RequestContextMiddleware:
 def _access_properties(scope, method: str, path: str, status_code: int, duration_ms: float) -> dict:
     """Structured fields for one request.
 
-    The query string is deliberately omitted: tokens ride in it (the messaging
-    WebSocket authenticates via ``?token=``), and logs persist for the whole
+    The query string is deliberately omitted: one-time tokens can ride in
+    it (email links use ``?token=``), and logs persist for the whole
     retention window.
     """
     client = scope.get("client")

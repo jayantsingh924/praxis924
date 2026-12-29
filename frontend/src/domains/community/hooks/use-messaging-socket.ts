@@ -2,14 +2,14 @@
  * Praxis924 — React hook wrapping the messaging WebSocket connection.
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  *
- * Connects to the live messaging socket (JWT in the query string), auto-reconnects
+ * Connects to the live messaging socket (JWT in the subprotocol list, never the URL), auto-reconnects
  * with backoff, and dispatches inbound events to `onEvent`. Exposes small helpers
  * to send frames (join/leave a conversation, typing, message, read).
  */
 import { useCallback, useEffect, useMemo, useRef } from "react"
 
 import { useAuthStore } from "@/shared/session/use-auth-store"
-import { messagingWsUrl, type WsEvent } from "../api/messaging-service"
+import { messagingWsProtocols, messagingWsUrl, type WsEvent } from "../api/messaging-service"
 
 export interface MessagingSocket {
   join: (conversationId: string) => void
@@ -47,7 +47,7 @@ export function useMessagingSocket(onEvent: (e: WsEvent) => void): MessagingSock
 
     const connect = () => {
       if (closedRef.current) return
-      const ws = new WebSocket(messagingWsUrl(token))
+      const ws = new WebSocket(messagingWsUrl(), messagingWsProtocols(token))
       wsRef.current = ws
       // Only treat the connection as "healthy" (reset backoff) once it has STAYED
       // open a few seconds — otherwise an accept-then-immediately-close (e.g. the

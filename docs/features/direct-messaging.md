@@ -36,8 +36,9 @@ fan-out write per message.
 
 History, conversation management, and mark-read are plain REST. Live delivery — new message,
 typing, read receipt, presence — rides a WebSocket at **`/api/v1/messaging/ws`**, authenticated
-via `?token=<JWT>` on connect (browsers can't set headers on a WS handshake). An invalid token
-closes with `1008` instead of accepting the socket.
+by the JWT offered as a subprotocol (`praxis924.v1, bearer.<JWT>`). Browsers can't set headers on a
+WS handshake, and a token in the URL would end up in server logs. An invalid token closes
+with `1008` instead of accepting the socket.
 
 This is the platform's **only** two-way channel. Lucy uses AG-UI over SSE and explain-code uses
 plain SSE — three transports, deliberately distinct; see [system-map.md §3](../system-map.md) before adding a fourth.
