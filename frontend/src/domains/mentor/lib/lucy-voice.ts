@@ -520,6 +520,9 @@ export const LESSON_FINISH = {
 export const CHECKPOINT = {
   title: "Quick recall",
   lead: "Try to answer from memory before you look back. This is practice, not your quiz.",
+  label: (index: number, total: number) => `Quick recall · ${index} of ${total}`,
+  close: "Close quick recall",
+  closeAnswered: "Finish quick recall",
 } as const
 
 /* ─────────── The finish moment (Step 2D) ───────────
