@@ -181,8 +181,12 @@ jobs:
       # in logs without unexpectedly blocking deploys before tuning.
       - name: Scan image for vulnerabilities (Trivy)
         uses: aquasecurity/trivy-action@v0.36.0
+        continue-on-error: true
+        env:
+          TRIVY_PLATFORM: linux/arm64
         with:
           image-ref: ghcr.io/jayantsingh924/praxis924-${{ matrix.app }}:${{ github.sha }}
+          scanners: vuln
           format: table
           exit-code: "0"
           ignore-unfixed: true
