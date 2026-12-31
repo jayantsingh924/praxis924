@@ -167,7 +167,7 @@ If a change touches both, push `praxis924-core` first, so the public code never 
 that isn't there yet. The public repo is visible to everyone: keep curriculum, quiz answers, server
 addresses and `.env` values out of it.
 
-A push does not deploy. The live server's address, access and deploy steps are in
+A push to `main` deploys by itself once CI passes. The live server's address, access and deploy steps are in
 `praxis924-core/docs/production-server.md`.
 
 ---

@@ -112,7 +112,7 @@ Curated from project experience and the documentation linked below.
 
 | # | Trap | What happens |
 | --- | --- | --- |
-| 1 | **A deploy ships all of `main`** | Deploy is a manual workflow, but it ships whatever `main` holds at that moment — including other people's merged work you never looked at. A push to `main` also publishes new images to GHCR. |
+| 1 | **A deploy ships all of `main`** | A push to `main` deploys by itself once CI passes, and ships whatever `main` holds — including other people's merged work you never looked at. |
 | 2 | **`docker compose down -v` drops the volume** | Wipes the database. Dev only; never on the server. The prod DB sits on the root volume with no scheduled backups. |
 | 3 | **`create_all` vs Alembic racing for one table** | CD starts the app before migrating, so `create_all` wins and an unconditional `op.create_table` dies with `DuplicateTable` — *after* the new code is live. Guard new-table migrations with a `has_table` check. |
 | 4 | **`default=` is Python-side only** | `create_all` and your migration then build *different* schemas from the same model. Declare `server_default=` too. |

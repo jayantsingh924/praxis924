@@ -1,5 +1,10 @@
 # Checkpoint Overlay — Design Proposal (Step 2C)
 
+> **Replaced 2026-12-30 (owner).** The popup is gone. The same questions now sit in the page at the
+> end of the reading (`components/lesson/lesson-quick-check.tsx`): opening and closing a layer was an
+> extra step for a beginner. Still true from here: skipping is free, Lucy frames but never asks, and the
+> answer writes the same evidence. The rest is history.
+
 **Status:** **APPROVED + BUILT 2026-07-31** — owner ✓ with six rulings (§1a). Awaiting
 the owner's own review before freeze; 2D/2E remain unstarted.
 **Date:** 2026-07-31

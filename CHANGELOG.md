@@ -12,6 +12,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > understand each learner and guide deliberate practice.
 
 ### Added
+- **The Remember page is for revision, not a second summary.** Commands, attributes, names, tips and warnings
+  each have their own look, decided from the text, so it works for every technology. All lesson Summaries are
+  now a short recap of how the ideas connect, and the content gate refuses one with a list, heading or code.
+  The two questions under it are a **Quick recall**: the verdict and the reason show at once, and the answers
+  are kept apart from the quiz (`source = "recall"`): no score, no completion, no mastery. The quiz now asks
+  every question. Reading and quiz are shown as two separate lines of progress.
+- **A lesson is five screens instead of one long page:** Start, Warm-up, Learn, Quiz and Interview
+  (`/learn/lessons/<id>?step=quiz`). Nothing is locked, refresh and Back keep the screen, and "Show the
+  whole lesson on one page" is still there, now as a revision view with links to each section. Learn is a guided
+  walk through Understand, Example and Remember: one part at a time, one Next button, and it carries on at
+  the first unread part. While reading, the chapter list is closed, sharing and likes are out of the way, and
+  the discussion waits folded after the last part. The quick check is in the page at the end of the reading
+  instead of a popup. "Explain code" now sits quietly beside Copy. The quiz moved here from the practice workspace, which keeps
+  the coding challenges; old quiz links redirect. The last screen shows the quiz score from the first try,
+  with the score after revising beside it (`GET /progress/lessons/{id}/result`). The lesson interview
+  itself comes later.
+- **"Explain in simpler words" under each heading of Understand and Example (switched off by default).** The
+  learner reads it right there; Ask Lucy from it and she is told that exact part. One saved answer serves everyone,
+  so most clicks cost nothing. Admins can remove an answer or have it written again. Only `gpt-4o` writes it, the
+  model that passed a review of 30 answers; if it is down there is no answer, never another model's. Turn on with
+  `EXPLAIN_DIFFERENTLY_ENABLED`; production also needs `ALLOW_PAID_PROVIDERS`. Comparisons and extra examples stay
+  closed, because some of theirs were technically wrong: see `docs/plans/explain-differently-plan.md`.
+- **One AI allowance for Lucy chat, Explain code and Explain differently**, 50 a day and 10 a minute. A turn is
+  now reserved before the AI is called, so several messages sent at once can no longer pass the limit together.
+  Explain code used to have no limit; it now has this one, says so when it is reached, and stops while Redis is down.
+- **The mock interview works like a real first round.** It asks only about lessons you have finished,
+  and stays locked until you finish one. It starts with yes/no and multiple choice, then fill in the
+  blanks, answers in your own words with a follow-up, and a coding task. The result shows a score out
+  of 100, a score per round, the lessons to revise and every right answer. Replaces the five typed
+  questions, and the separate three-question interview on learning paths (`POST /interview/turn`).
+- **The skill check shows its work.** It says which question you are on and about how many are left,
+  marks each answer right or wrong with the reason, and has an "I don't know this" button. The goal
+  page then lists every answer, the verdict per skill, and which lessons came off the plan.
+- **Lessons can be found on Google.** Lesson, technology and learning-path pages now have their own
+  title, description and canonical link, and their text is in the page's HTML. Before this they all
+  named the home page as the original and showed crawlers an empty page. Unknown lessons return a
+  real 404. See `docs/features/seo-and-marketing-site.md` §6a.
 - **Lucy is continuously present** (Lucy Everywhere Sprint 4, `add-lucy-presence-s4`).
   The mentor no longer disappears between moments. A **mentor timeline** narrates the
   relationship's visible history — lesson completions, mastery milestones, first-time
@@ -92,6 +129,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tracked as a separate deliverable.
 
 ### Fixed
+- **The Remember page hid part of the lesson in 112 of 163 lessons.** It pulled the text apart to make cards and dropped
+  every line that did not fit: paragraphs, headings, nested points and code. The text is now rendered once, whole, and
+  a card is only a style. Also repaired: two diagrams that could not be drawn and a table cell that was cut off. A new
+  browser test compares every published lesson with its source, letter by letter (principle A5, Content Integrity First).
+- **The ASP.NET Core lessons did not work as written.** Since .NET 8 `dotnet new webapi` makes no controllers, so the
+  learner got a 404; the port was wrong, and the first lesson showed an output its code never returns, which two quiz
+  answers repeated. All six lessons now run as written on .NET 9 and 10. The first Example says what to do, why, and
+  what to see at each step, and new Examples are written that way.
+- **Example pages repeat themselves less.** "Explain in simpler words" appears on at most two parts of a section, and only
+  where there are 50 words or more to explain outside code. Code of up to 20 lines is always in view; longer code can be shown and hidden.
+- **Code in four lessons showed as plain text, or a whole section showed as raw Markdown.** The lesson source
+  had broken code fences: lines that left their indented block, and sections wrapped in one fence. The source is
+  repaired, a wrapped answer from the model is unwrapped, and broken fences now fail lesson validation and the
+  CI content gate.
+- **The logo shows in every email.** It now travels inside the email instead of loading from the site address,
+  which is `localhost` on a developer's machine.
+- **Only production sends real email.** Elsewhere mail is written to the log, even with SMTP settings present.
+  `EMAIL_ENABLED=true` turns on real sending locally; `false` stops it anywhere.
+- **Quiz answers are marked by the server.** It used to save whatever verdict the browser sent. An answer
+  is marked against the version of the question the learner saw.
+- **Skill-check answers no longer complete a lesson,** and a lesson finished from a direct quiz link no
+  longer stays "Not started".
+- **Offline quiz answers replay in the background again;** the service worker was calling an address that
+  does not exist.
+- On phones, the "Ask Lucy" button no longer covers page text. It now sits in the middle of the bottom bar.
+- Skill-check answers no longer give XP, a streak or activity: being asked is not studying (ADR 0032 D3).
+- The dashboard no longer calls met goal requirements "lessons completed".
+- Two dashboard requests building today's plan at the same moment no longer end in a 500.
+- **The skill check now removes lessons the learner already knows.** It asked one question per
+  skill, and one answer could never take a lesson off a plan. It now asks one to three, until the
+  answers settle the skill (ADR 0032 D5).
+- **A proven skill stays proven.** The plan was judged on faded mastery, so a skill proven today was
+  "to learn" again tomorrow. Fading now leads to review only.
+- The dashboard no longer closes the skill check after each answer, and says so when every skill is
+  proven. "We skipped N lessons" counts lessons; it used to count skills.
 - **A first-time learner can register, onboard and start learning without dead ends**
   (`fix-first-learner-onboarding`, the 12 findings of the 2026-12-19 first-learner audit).
   - **Skills.** An approved taxonomy (`app/curriculum_data/skills/*.yaml`, 56 skills,

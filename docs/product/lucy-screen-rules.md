@@ -131,6 +131,9 @@ MessageSquare — the face without the voice is the support-bot avatar the origi
 - **Position stays bottom-right**, inside the existing `--lucy-lane` reservation. The compact
   mock places it top-right; that trades a solved collision set (mobile nav, dock composer) for
   an unsolved one (notification bell, messages badge) and is not taken.
+  **Phones, amended 2026-12-30 (owner):** a phone has no side lane, so the button covered page
+  text. There it sits in a gap in the middle of the bottom bar, with no label. It is still not
+  a menu item.
 - **Expressions are still resolved, never chosen.** The entry point may vary with context only
   by passing a `MentorState` through `expressionFor()`. A surface naming `celebration` or
   `thinking` directly remains a violation (`lucy-presence-map.ts`), and the celebration states

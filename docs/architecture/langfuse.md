@@ -57,6 +57,7 @@ release (`GIT_COMMIT`, or `APP_VERSION` when the commit is unknown).
 | `plan-skill-build`, `generate-curriculum-roadmap`, `plan-curriculum`, `plan-lessons` | admin curriculum endpoints | authoring |
 | `lucy-chat-turn` | Lucy chat, blocking and streaming | **learner** |
 | `explain-code` | "Explain this code" on a lesson | **learner** |
+| `explain-differently` | "Explain in simpler words" on a lesson | **learner** |
 
 The three workflow traces use the generation **run id** as a fixed seed, so the admin dashboard can
 link each generation run straight to its trace. Their output is a summary read back from the DB —

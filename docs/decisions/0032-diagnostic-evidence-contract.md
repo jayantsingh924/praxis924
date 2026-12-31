@@ -73,7 +73,29 @@ A skill with no tagged exercises is **not diagnosable** — it stays `needs_asse
 reported as such. That is honest, and it is also the same content-supply signal the demand
 queue already surfaces.
 
-### D5 — The stopping rule is the Assertion Policy, not a question count
+### D5 — A skill's check ends when its answers settle the plan (amended 2026-12-30)
+
+Two right answers prove a skill and its lessons leave the plan. Two wrong answers, or one
+"I don't know", make it a gap. One of each is decided by a third question. So a skill takes one to
+three questions (`diagnostic_service.questions_left`), and the learner is told that range.
+
+**Why it changed.** The first rule (below) stopped when the skill left `UNKNOWN`. One answer is
+enough for that (certainty 0.29 against a 0.2 floor), but the Goal Engine needs at least two right
+answers to call a skill `already_strong`. So every skill was asked one question and **no check could
+ever remove a lesson**, which is the only reason the check exists.
+
+Three rules came with it:
+
+- **D1 still holds.** A skill stays open for checking only while the check's own answers are its
+  sole evidence. Any practice closes it.
+- **The Goal Engine judges what was shown, without decay.** A new skill's half-life is one day, so
+  a skill proven in the morning was "to learn" again the next day. Fading is a reason to review, and
+  spaced review handles it. It is not a reason to teach the lessons again.
+- **The learner sees the work.** Each answer shows the right answer. `GET /diagnostic/results` lists
+  every answer, the verdict per skill, and the lessons that left or stayed on the plan. It takes its
+  verdict from the goal path, so the two cannot disagree.
+
+*Original rule:*
 
 Stop when the skill leaves `UNKNOWN` — i.e. the existing `classify_state` returns anything
 else — or when the item budget is exhausted. `MIN_ATTEMPTS_ANY = 3` / `MIN_DISTINCT_ANY = 2`
@@ -92,7 +114,6 @@ already demonstrated — which is what makes the second journey shorter than the
 
 - The diagnostic **session** object (ordering, resume, abandonment) — smallest possible version
   comes after this contract is green.
-- Any UI.
 - Readiness scoring, adaptive item selection, difficulty calibration.
 
 ## Consequences

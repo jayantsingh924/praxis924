@@ -288,7 +288,9 @@ challenge, code-run, and code-explanation endpoints **require login**.
 | POST | `/content/items/{content_id}/challenges/{challenge_id}/grade` | Required | Grade a submission for that challenge |
 | GET | `/content/items/{content_id}/challenges/{challenge_id}/attempts` | Required | The learner's past attempts |
 | POST | `/content/run-code` | Required (entitled) | Run Python in the isolated Piston sandbox → stdout/stderr/exit code |
-| POST | `/content/explain-code` | Required | Stream an AI explanation of a code snippet `{ code, language? }` as SSE |
+| POST | `/content/explain-code` | Required | Stream an AI explanation of a code snippet `{ code, language? }` as SSE. Uses one turn of the AI allowance; 503 when Redis is down |
+| POST | `/content/items/{id}/explain` | Required | One lesson block explained another way: `{ block_id, style, language }`. Only `style: simpler` is open; `analogy` and `example` return 503. 200 `ready` with the text, or 202 `pending` while another request is writing it (ask again). A saved answer is free, a new one uses one turn of the AI allowance. 409 `LESSON_CHANGED`, 429 limit, 503 when off, or Redis or the AI is down |
+| DELETE | `/content/items/{id}/explain` | Admin | Forget one saved explanation (same fields, as query parameters) |
 
 There is no separate lesson-tutor endpoint: lesson Q&A goes through Lucy, the AI mentor
 (`/chat/sessions/{id}/message[/stream]` with a `lesson_id` context, plus `/mentor/*`;
@@ -296,11 +298,21 @@ code in `backend/app/domains/mentor/`).
 
 ## Interview (`/interview`, auth required)
 
-Stateless mock interview — the client replays the transcript each turn.
+A mock interview built only from lessons the learner has finished. The rules are in
+`backend/app/domains/learning/services/interview_service.py`.
 
-- `POST /interview/turn` — body `{ subject, level, history: [{role, content}] }`.
-  Returns the next question `{ done: false, qnum, total, message }` or, after the final answer,
-  a scorecard `{ done: true, score, feedback }`.
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/interview/options` | Technologies and paths with at least one finished lesson. Empty means locked |
+| POST | `/interview/sessions` | Start: `{ technology_id, framework_id? }`. `409 INTERVIEW_LOCKED` if nothing there is finished, `503` if the AI could not write questions (nothing saved). Closes an unfinished one |
+| GET | `/interview/sessions` | Finished interviews, plus the one in progress |
+| GET | `/interview/sessions/{id}` | One interview. The answer key is included only after it is completed |
+| POST | `/interview/sessions/{id}/questions/{question_id}/answer` | `{ response }` or `{ skip: true }` for the current question. The last one completes and scores it |
+| POST | `/interview/sessions/{id}/abandon` | End without a score |
+
+Rounds, in order: 2 yes/no and 3 multiple choice (from the lessons' own quiz), 2 fill in the
+blank, 2 explain (plus at most one follow-up), 1 coding task (languages in `CODE_LANGUAGES`).
+The questions, answers and marks are stored as one document in `interview_sessions.history`.
 
 ## Progress (`/progress`, auth required)
 
@@ -313,7 +325,8 @@ Per-learner lesson completion and exercise attempts (powers Dashboard/Progress).
 | GET | `/progress/lessons/{lesson_id}` | `{ lesson_id, completed, challenge_passed }` |
 | POST | `/progress/lessons/{lesson_id}/complete` | Body `{ completed: bool }` |
 | POST | `/progress/lessons/{lesson_id}/challenge-passed` | Flag the coding challenge passed |
-| POST | `/progress/exercises/{exercise_id}/attempt` | Body `{ is_correct, answer?, lesson_id? }` |
+| POST | `/progress/exercises/{exercise_id}/attempt` | Body `{ answer?, option_index?, content_version?, lesson_id? }`. The server marks it. `409 QUESTION_CHANGED` if the version shown was not kept |
+| GET | `/progress/lessons/{lesson_id}/result` | The lesson's quiz score: first try, after revising, new questions |
 | GET | `/progress/review-queue` | Lessons due for spaced-repetition review today/overdue |
 | POST | `/progress/lessons/{lesson_id}/review` | Mark reviewed; body `{ remembered: bool }` (true advances the interval, false resets to day-1) |
 
@@ -421,5 +434,5 @@ Common statuses:
 - Normalized roadmap/task tables (roadmaps are still JSON in `users.roadmap_data`).
 
 > Note: previously-planned **practice session**, **resume analysis**, and standalone
-> **coding-submission** APIs were superseded — interview practice is `/interview/turn`,
+> **coding-submission** APIs were superseded — interview practice is `/interview/sessions`,
 > coding practice is the per-lesson `challenges` endpoints, and analytics is `/progress/*`.

@@ -143,18 +143,24 @@ Scenario: Stream a tutor answer grounded in the lesson
 ---
 
 ## Story 8: Mock Interview
-*   **As a** learner,
-*   **I want to** run a short mock interview,
-*   **So that** I can practice and get a single overall score.
+*   **As a** learner preparing for interviews,
+*   **I want to** be interviewed on the lessons I have finished,
+*   **So that** I find out what to revise before a real interview.
 
-### Acceptance Criteria
+### Acceptance Criteria (Gherkin)
 ```gherkin
-Scenario: Three-question stateless interview
-  Given a learner starts a mock interview for a subject and level
-  When they answer each question (the client replays the transcript each turn)
-  Then the interviewer asks 3 questions, one per turn
-  And after the 3rd answer the system returns a single score (1-100) plus written feedback
-  And no interview records are persisted server-side
+Scenario: Nothing finished yet
+  Given a learner has not finished any lesson
+  When they open the mock interview
+  Then it is locked and says how to unlock it
+
+Scenario: A full interview
+  Given a learner has finished some lessons
+  When they start an interview on a technology or path
+  Then every question is about a lesson they finished
+  And quick questions come first, then blanks, explanations and code
+  And no answer or score is shown until the end
+  And the result shows a score out of 100 and the lessons to revise
 ```
 
 ---

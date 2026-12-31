@@ -44,7 +44,7 @@ OpenSpec changes (all archived under `openspec/changes/archive/`).
   `{ type: "SKIP_WAITING" }` and reloads once the new worker takes control.
 
 ### Offline exercise-attempt queue (`openspec/changes/archive/2026-07-17-add-pwa-offline-write-queue/`)
-- `offline-queue.ts` — an IndexedDB-backed queue. When `POST /exercises/{id}/attempt` fails
+- `offline-queue.ts` — an IndexedDB-backed queue. When `POST /progress/exercises/{id}/attempt` fails
   with no server `response` (a real network failure, not a 4xx/5xx), the attempt is queued
   instead of erroring out.
 - Replay: Background Sync (`sw.js`'s `sync` handler, tag `exercise-attempt-sync`) where
@@ -127,7 +127,7 @@ splash sizes together with their `appleWebApp.startupImage` media queries in `la
    **Service Workers** (status "activated and running").
 4. Offline test: DevTools → **Network** tab → toggle **Offline** → refresh → should show the
    custom offline page, not the browser's default dinosaur/error.
-5. Offline exercise queue: still offline, answer an exercise on `/practice/[lessonId]` → a
+5. Offline exercise queue: still offline, answer an exercise on `/learn/lessons/[lessonId]?step=quiz` → a
    "1 pending sync" pill should appear top-right with no error shown → go back online → the
    pill should disappear once the queued attempt syncs.
 6. Push: set `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` in `.env` (generate with `vapid --gen` or

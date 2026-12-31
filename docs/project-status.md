@@ -205,8 +205,8 @@ Legend: `Done` = implemented; `Partial` = implemented but incomplete or not full
 | Challenge list prompt | `backend/app/services/llm_service.py::generate_challenge_list` | Challenge generation | Active |
 | Full coding challenge prompt | `backend/app/services/llm_service.py::generate_coding_challenge` | Practice challenges | Active |
 | Code grading prompt | `backend/app/services/llm_service.py::grade_code` | Challenge submit | Active, advisory |
-| Mock interview question prompt | `backend/app/services/llm_service.py::interview_question` | Mock interview | Active |
-| Mock interview evaluation prompt | `backend/app/services/llm_service.py::interview_evaluate` | Mock interview | Active |
+| Mock interview questions prompt | `backend/app/integrations/ai/llm_service.py::interview_plan` | Mock interview | Active |
+| Mock interview marking prompt | `backend/app/integrations/ai/llm_service.py::interview_grade` | Mock interview | Active |
 | Roadmap generation prompt | `backend/app/services/llm_service.py::generate_roadmap` | Learner roadmap | Active |
 | Planned lesson review prompt | Proposed `llm_service.review_lesson` | AI Review plan | Approved, not implemented |
 | Planned taxonomy classifier prompt | Proposed `llm_service.classify_technology` | Taxonomy plan | Approved, not implemented |

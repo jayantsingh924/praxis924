@@ -36,7 +36,7 @@ work**, not amendments.
   "simplified" later:** "Answer again" is what keeps a NEW attempt reachable — remove it
   and the state machine's `practiced` rung becomes unreachable on any revisit; and a
   `stale` attempt must never be restored (the question changed under it).
-- **Checkpoint Overlay (2C)** — inline trigger → focus layer over the lesson → answer →
+- **Checkpoint Overlay (2C)** — **replaced by the owner 2026-12-30: the questions are now in the page.** Was: inline trigger → focus layer over the lesson → answer →
   back to the same paragraph. Design + the six owner rulings:
   [`checkpoint-overlay-design.md`](checkpoint-overlay-design.md) §1a. Recording:
   [`../demos/phase-2c-2026-07-31/`](../demos/phase-2c-2026-07-31/).

@@ -28,6 +28,7 @@ with no preview card, and a visitor who wasn't willing to open a mail client had
 | `/` | Server component + client half | Landing page. Metadata + JSON-LD live in `app/page.tsx`; all interactivity in `app/_components/landing-page.tsx`. |
 | `/contact` | Server shell + client form | The contact form. Shell carries metadata + `ContactPage` JSON-LD. |
 | `/privacy`, `/terms`, `/security` | Server components | Legal pages, all using `MarketingShell`. |
+| `/learn`, `/learn/...`, `/learn/lessons/[id]` | Server half + client half | The free lessons. See §6a. |
 | `/robots.txt` | `app/robots.ts` | Crawler directives. Origin-aware — see §5. |
 | `/sitemap.xml` | `app/sitemap.ts` | Static routes + the live lesson catalogue. **Must stay `force-dynamic`** — see §6. |
 | `/opengraph-image` | `app/opengraph-image.tsx` | 1200×630 social card, rendered by `next/og`. No external assets. |
@@ -90,11 +91,11 @@ entire site.**
 
 And `NEXT_PUBLIC_*` is inlined at **build** time. The trap that makes this dangerous:
 
-> **Production does not build on the box.** CD (`deploy.yml`) only does `docker compose pull` from
+> **Production does not build on the box.** The server only downloads the images CI pushed to
 > GHCR. Putting `NEXT_PUBLIC_SITE_URL` in the server's `.env` **does nothing at all** — the bundle
 > was already compiled in CI, hours earlier.
 
-The value that actually matters is the `build-args` on **`ci.yml` → "Build and Push Frontend Image"**,
+The value that actually matters is the `build-args` on **`ci.yml` → "Build image (frontend)"**,
 fed by the repo **variable** `NEXT_PUBLIC_SITE_URL` (Settings → Secrets and variables → Actions →
 Variables). The `docker-compose.yml` → `frontend/Dockerfile` ARG chain only covers **local /
 self-built** images.
@@ -120,6 +121,25 @@ Console, including the pages that were fine).
 Server-to-server calls use `BACKEND_INTERNAL_URL` (default `http://backend:8000`), **not**
 `NEXT_PUBLIC_API_URL` — the latter is the browser's view and is usually the relative `/api/v1`, which
 is meaningless inside the container.
+
+## 6a. Learn pages: the text must be in the HTML
+
+Each learn route is a server `page.tsx` (metadata, structured data, a real 404, first paint) around
+a client file (`learn-home.tsx`, `browse-view.tsx`, `lesson-view.tsx`) that re-reads with the
+learner's token. Rules that keep it working:
+
+- **`robots.txt` disallows `/api/`**, so a crawler that runs our JavaScript still cannot fetch a
+  lesson. Until December 2026 the pages were client-only, and Google saw an empty shell.
+- **A failed refresh must not blank the page**, for the same reason: crawlers always hit it.
+- **No canonical in the root layout.** Pages inherit it, and a canonical of `/` tells Google the page
+  is a copy of the home page. Every indexable page sets its own.
+- **Only a real "not found" answer becomes a 404.** An API outage falls back to the client, because
+  search engines drop pages that return 404.
+- Server reads are anonymous (`curriculum/api/content-server.ts`) and cached for 5 minutes. A
+  paywalled lesson would come back empty, so turning on `SUBSCRIPTION_ENFORCED` also removes lesson
+  text from search.
+
+`e2e/learn-seo.spec.ts` covers these.
 
 ## 7. Analytics
 
@@ -230,7 +250,6 @@ Summary:
 | Search Console + Bing verification tokens | Medium | No |
 | Lawyer review of `/terms` + `/privacy` | Low now, **High before paid plans or a real EU user base** | No |
 | Self-serve account deletion + data export (privacy policy currently documents these as manual) | Low | No |
-| Per-lesson metadata (`generateMetadata` on `/learn/lessons/[id]`) — lessons are in the sitemap but share the generic OG card | Medium | No |
 | Admin UI for contact messages (API exists, no UI) | Low | No |
 
 ## Related

@@ -78,7 +78,7 @@ flowchart TD
 | Transport | Client | Used by | Gotcha |
 | --- | --- | --- | --- |
 | **AG-UI / SSE** | `domains/mentor/api/agui-stream.ts` | Lucy | Errors are *coded*: 429 `lucy_daily_limit_exceeded` before the run, `RUN_ERROR` mid-run. Branch on the code. |
-| **Plain SSE** | `shared/api/stream.ts` | explain-code only | Discards `res.status` — a quota 429 is indistinguishable from a crash. Legacy; migrate when its backend moves. |
+| **Plain SSE** | `shared/api/stream.ts` | explain-code only | Throws `StreamRefused` with the server's message on a 429 or 503. Legacy; migrate when its backend moves. |
 | **WebSocket** | `/api/v1/messaging/ws` | Direct messaging | Prod nginx needs an `Upgrade` block; the Next dev server does **not** proxy the upgrade. [features/direct-messaging.md](features/direct-messaging.md) |
 
 ---
@@ -87,7 +87,7 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  GH["GitHub main"] -->|"CI green: images → GHCR"| CD["Deploy workflow (SSH)<br/>run manually"]
+  GH["GitHub main"] -->|"CI green: ARM images → GHCR"| CD["auto-deploy.sh on the server<br/>checks every 5 minutes"]
   CD --> EC2["Ubuntu EC2 (single box)"]
   EC2 --> NG["host Nginx + Let's Encrypt<br/>📄 ops/nginx/praxis924.conf"]
   NG --> DC["docker compose: db · redis · backend · frontend"]
@@ -105,9 +105,8 @@ Three layers that are easy to conflate — infra (manual AWS console today; `inf
 > [project-plan.md §5.13](project-plan.md). Read [ops/ec2-server-inventory.md](ops/ec2-server-inventory.md)
 > before touching production.
 
-> **Deploy is manual.** A push to `main` runs CI and publishes new images to GHCR, but production
-> only changes when someone runs the Deploy workflow (`workflow_dispatch`). Whatever is on `main` at
-> that moment is what ships — including anything merged since the last deploy.
+> **Deploy is automatic.** A push to `main` runs CI and publishes images to GHCR; the server then
+> downloads and runs them. Everything on `main` ships. Database migrations hold for a person.
 
 Detail: [ops/production-deployment.md](ops/production-deployment.md) ·
 [plans/aws-ec2-deployment-plan.md](plans/aws-ec2-deployment-plan.md) ·

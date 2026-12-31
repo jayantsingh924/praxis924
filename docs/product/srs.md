@@ -55,8 +55,10 @@ startup by priority (**Groq → NVIDIA → Gemini → Hugging Face**); embedding
 *   **F-07-2**: Messages may be sent non-streaming (`/sessions/{id}/message`) or streamed token-by-token over SSE (`/sessions/{id}/message/stream`); the assembled reply is persisted.
 
 ### 2.8 Mock Interview (F-08)
-*   **F-08-1**: `POST /interview/turn` is **stateless** — the client replays the full transcript each call. No interview tables are persisted.
-*   **F-08-2**: The interviewer asks a fixed number of questions (currently **3**). After the final answer, the LLM returns a single overall **score (1–100)** plus written **feedback**.
+*   **F-08-1**: An interview asks only about lessons the learner has finished. With none finished, it cannot start and the page says why.
+*   **F-08-2**: It runs from easy to hard: yes/no and multiple choice, fill in the blank, explain in your own words (with at most one follow-up), then a coding task where the technology has one.
+*   **F-08-3**: Answers and scores stay hidden until the end. The result has a **score (0–100)**, a score per round, the lessons to revise and every right answer.
+*   **F-08-4**: Every answer is saved, so an unfinished interview can be continued. Past results are kept.
 
 ### 2.9 Roadmap (F-09)
 *   **F-09-1**: `GET /roadmap` returns a week-by-week roadmap, generating it on first access.

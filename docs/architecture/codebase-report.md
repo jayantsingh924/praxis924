@@ -269,7 +269,7 @@ Docker Compose:
 | `content.py` | `/content` | Public/learner content browse/search, lesson view, challenges, grading, code run, code explain. |
 | `chat.py` | `/chat` | Lucy sessions, messages, streaming, data export/delete. |
 | `roadmap.py` | `/roadmap` | User roadmap retrieval/generation/task updates. |
-| `interview.py` | `/interview` | Mock interview turns and final evaluation. |
+| `interview.py` | `/interview` | Mock interview: options, sessions, answers, result. |
 | `progress.py` | `/progress` | Summary, lesson completion, exercise attempts, achievements, review queue. |
 | `contributions.py` | `/contributions` | Learner lesson submissions and admin approval/rejection. |
 | `activity.py` | `/activity` | Session heartbeat and end events. |
@@ -406,9 +406,9 @@ Learner routes:
 | `/learn` | Learning library entry. |
 | `/learn/technologies/[techSlug]` | Technology-specific learning paths. |
 | `/learn/frameworks/[fwId]` | Lessons under a framework/path. |
-| `/learn/frameworks/[fwId]/interview` | Framework interview flow. |
+| `/learn/frameworks/[fwId]/interview` | Redirects to `/mock-interview?path=`. |
 | `/learn/lessons/[lessonId]` | Lesson reader with sections, exercises, notes, discussions, tutor. |
-| `/practice/[lessonId]` | Coding challenge practice. |
+| `/practice/[lessonId]` | Coding challenge practice (`?tab=challenge`). Without it, redirects to the lesson's Quiz screen. |
 | `/mock-interview` | Mock technical interview. |
 | `/progress` | Progress and achievements. |
 | `/saved` | Bookmarked lessons. |
@@ -469,7 +469,7 @@ Service modules map frontend workflows to backend endpoints:
 | Service | Purpose |
 | --- | --- |
 | `admin-service.ts` | Admin content, curriculum, generation, data sources, challenges, issue reports, discussion moderation, trash. |
-| `content-service.ts` | Learner browse/search/lesson/challenge/code/interview endpoints. |
+| `content-service.ts` | Learner browse/search/lesson/challenge/code endpoints. |
 | `auth-service.ts` | Auth/profile/avatar/email/password flows. |
 | `chat-service.ts` | Lucy sessions/messages/export/delete. |
 | `progress-service.ts` | Completion, exercise attempts, review queue, achievements. |
@@ -581,7 +581,7 @@ erDiagram
 | Lesson revision | `generation_workflow.py`, `content_generation.py` | Revises one section, one exercise, or all non-empty lesson sections. |
 | Lucy AI Teacher | `lucy_service.py`, `mentor/prompts_langfuse.py` | Role/style-specific chat with grounding, error correction, safety logging, export/delete. |
 | Coding challenges | `llm_service.py`, `challenge_service.py` | Generates challenge list/full challenge and grades code submissions. |
-| Mock interview | `interview.py`, `llm_service.py` | Asks sequential questions and evaluates final transcript. |
+| Mock interview | `interview.py`, `interview_service.py`, `llm_service.py` | Builds questions from finished lessons, marks each answer, scores the result. |
 | Roadmap | `roadmap.py`, `llm_service.py` | Generates goal-aware multi-week roadmap JSON. |
 | Code explain | `content.py`, `llm_service.py` | Explains submitted code. |
 
@@ -766,7 +766,7 @@ Publishing is separate from generation. Admin calls `POST /admin/content/{conten
 | Coding challenges | Completed / experimental | challenge generation, code runner, AI grader | External sandbox and LLM grader dependencies. |
 | Code execution | Completed / external-dependent | Wandbox/Piston | Not local execution. |
 | Lucy AI Teacher | Completed / evolving | chat sessions/messages/stream/export/delete | Has safety and audit logs. |
-| Mock interview | Completed | `/interview/turn` | LLM-dependent. |
+| Mock interview | Completed | `/interview/sessions` | LLM-dependent. |
 | Roadmap | Completed | `/roadmap` | Stored as JSON string on user. |
 | Progress tracking | Completed | summary, completed lessons, attempts | Includes streaks and accuracy. |
 | Spaced repetition | Completed | review queue/review endpoint | Interval index model. |
@@ -807,7 +807,7 @@ Publishing is separate from generation. Admin calls `POST /admin/content/{conten
 | Grade code | Challenge + code | Passed, scores, feedback | AI grader prompt | LLM grading is not deterministic; code runner separately runs code. |
 | Lucy chat | User message, history, role, scope | Tutor response | Lucy prompts/style/grounding/safety | Custom safety is heuristic, not exhaustive. |
 | Error correction | Exercise attempt id | Targeted help | Attempt ownership checked | Only works for owned attempts. |
-| Mock interview | Subject/level/history | Questions and final score | Interview prompts | LLM-dependent quality. |
+| Mock interview | Finished lessons, answers | Questions and marks | Interview prompts | LLM-dependent quality. |
 | Roadmap | User role/experience/goal/focus | JSON weeks/tasks | Roadmap prompt | Stored as JSON string. |
 
 ## 12. API Documentation
@@ -910,7 +910,7 @@ All versioned routes are under `/api/v1`.
 | Progress | `/progress/summary`, `/progress/lessons/completed`, `/progress/lessons/{lesson_id}`, `/progress/lessons/{lesson_id}/complete`, `/progress/lessons/{lesson_id}/challenge-passed`, `/progress/exercises/{exercise_id}/attempt`, `/progress/achievements`, `/progress/review-queue`, `/progress/lessons/{lesson_id}/review` |
 | Chat/Lucy | `/chat/sessions`, `/chat/sessions/{session_id}`, `/chat/sessions/{session_id}/message`, `/chat/sessions/{session_id}/message/stream`, `/chat/me/export`, `/chat/me/data` |
 | Roadmap | `/roadmap`, `/roadmap/generate`, `/roadmap/task/{task_id}` |
-| Interview | `/interview/turn` |
+| Interview | `/interview/options`, `/interview/sessions` |
 | Engagement | `/engagement/lessons/{lesson_id}/notes`, `/engagement/notes`, `/engagement/notes/{note_id}`, `/engagement/lessons/{lesson_id}/state`, `/engagement/lessons/{lesson_id}/like`, `/engagement/lessons/{lesson_id}/bookmark`, `/engagement/lessons/saved`, `/engagement/lessons/{lesson_id}/report-issue`, `/engagement/lessons/{lesson_id}/comments`, `/engagement/comments/{comment_id}/report` |
 | Contributions | `/contributions`, `/contributions/my`, `/contributions/admin`, `/contributions/admin/{id}`, approve/reject endpoints |
 | Social | `/social/search`, `/social/me/counts`, `/social/feed`, `/social/{user_id}`, counts/follow/unfollow/followers/following/progress/achievements |

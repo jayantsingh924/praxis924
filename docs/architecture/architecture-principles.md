@@ -1,11 +1,11 @@
-# Architecture Principles (A1–A4)
+# Architecture Principles (A1–A5)
 
 **Status:** Foundational · owner-declared · **canonical home for these rules**
 **Established:** 2026-08-05 → 2026-08-07, during the Dashboard and WS1 (Lesson Experience) arcs
 **Applies to:** every surface — Dashboard, Lesson, Practice, Lucy, Roadmap, admin, and any
 future client (mobile, notifications, email, widgets)
 
-These four are not style preferences. Each one was ratified after a concrete defect that cost
+These five are not style preferences. Each one was ratified after a concrete defect that cost
 real work, and each is stated so a violation is *checkable*, not a matter of taste.
 
 `docs/DOGFOOD_BACKLOG.md` references them; it is not their home. A working list is where
@@ -88,6 +88,24 @@ vocabulary that made the design coherent quietly stops meaning anything.
 shrink her. A4 made the real question visible — the problem was **density, not scale** — so the
 card lost padding and prose while her semantic role stayed `md`. Without A4 the raw `88` would
 have survived and the Presence Constitution would have eroded one screen at a time.
+
+---
+
+## A5 — Content Integrity First
+
+> **What a lesson says is what the learner sees.** No screen may silently drop, cut short,
+> repeat or reorder lesson content. Styling may change how content looks, never what it says.
+
+**Why it exists.** On 2026-12-30 we found that the Remember page turned its text into cards
+with a line pattern and threw away every line that did not fit. 112 of 163 lessons lost text, and
+43 of them lost code. Nothing failed and nothing looked broken, so nobody could notice.
+
+**How it is enforced in practice.**
+- Lesson text is rendered **once, whole**, by the Markdown renderer. A special look is a style on
+  what was rendered; never pull lesson text apart and rebuild it from the pieces.
+- Folding is allowed only when the page says that something is folded and one press opens it.
+- `frontend/e2e/lesson-content-integrity.spec.ts` compares every published lesson with its
+  source, letter by letter, and is part of `make verify`.
 
 ---
 

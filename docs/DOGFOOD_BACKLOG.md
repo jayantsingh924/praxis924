@@ -151,7 +151,7 @@ Numbering is permanent; items are referenced from commit messages.
 Flagging these is not a refusal — a frozen contract is changed by a new ruling, never quietly
 by a UX task.
 
-## Architecture principles — A1–A4
+## Architecture principles — A1–A5
 
 **Canonical home: [`architecture/architecture-principles.md`](architecture/architecture-principles.md).**
 They are foundational rules, not backlog notes; this file references them and must never
@@ -163,6 +163,7 @@ become their home. In one line each:
 | **A2** | One Fact, One Home — no duplicate facts on screen |
 | **A3** | The canonical learner journey belongs to Journey Authority — no screen invents a step |
 | **A4** | Design tokens express meaning, not appearance — `Lucy md` means a role, not 96px |
+| **A5** | Content Integrity First — what a lesson says is what the learner sees; styling never drops, cuts or repeats it |
 
 **Check A2's table before building any new feature.** Lesson-flow rules R8/R9 live in the same
 document.
