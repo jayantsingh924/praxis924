@@ -41,7 +41,8 @@ ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 # exercise count may vary, so exercises are asserted as ">= a floor".
 EXPECTED_SECTIONS = 4
 MIN_EXERCISES = 3
-GENERATION_TIMEOUT_S = 120
+# A real provider takes 45-170s per lesson (measured 2026-12-30); 120 failed good runs.
+GENERATION_TIMEOUT_S = 360
 
 pytestmark = pytest.mark.integration
 
@@ -84,7 +85,14 @@ def framework(api):
     yield {"tech_id": tech_id, "fw_id": fw.json()["id"], "tag": tag}
     # Teardown: deleting the technology cascades to frameworks/lessons/sections/
     # exercises/runs/citations, so the test leaves no residue.
-    api.delete(f"/admin/technologies/{tech_id}")
+    # The API refuses (422) while a lesson is still generating, e.g. after a failed test.
+    deadline = time.time() + GENERATION_TIMEOUT_S
+    while True:
+        resp = api.delete(f"/admin/technologies/{tech_id}")
+        if resp.status_code != 422 or time.time() > deadline:
+            break
+        time.sleep(3)
+    assert resp.status_code == 204, f"test data was not removed: {resp.text}"
 
 
 def _create_lesson(api, fw_id, title, topic=""):

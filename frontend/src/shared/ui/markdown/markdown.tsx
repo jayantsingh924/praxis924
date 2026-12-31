@@ -7,11 +7,14 @@
 import { useEffect, useRef, useState } from "react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { Check, Copy, Sparkles, ChevronUp, ChevronDown, Info, TriangleAlert, Lightbulb, Zap, Code2 } from "lucide-react"
+import {
+  Check, ChevronDown, ChevronUp, Code2, Copy, Info, Lightbulb, Sparkles, TriangleAlert, Zap,
+} from "lucide-react"
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter"
 import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism"
-import { streamPost } from "@/shared/api/stream"
+import { streamPost, StreamRefused } from "@/shared/api/stream"
 import { LessonVisual } from "./lesson-visuals"
+import { markPointCards, PointCard } from "./point-cards"
 
 /** Recursively flatten a React node tree to its plain text — used only to sniff
  * a blockquote's leading label ("Note:", "Warning:", ...), never for rendering. */
@@ -70,16 +73,18 @@ function MermaidDiagram({ code }: { code: string }) {
 
   if (error) {
     return (
-      <div className="my-4 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-red-400">
-        Couldn't render this diagram.
+      <div data-drawing="failed" className="my-4 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-red-400">
+        Couldn't draw this diagram. Here is what it says:
+        <pre className="mt-2 overflow-x-auto text-on-surface-variant">{code}</pre>
       </div>
     )
   }
   if (!svg) {
-    return <div className="my-4 h-28 rounded-xl border border-[#3a4a40]/30 bg-[#0d1512] animate-pulse" />
+    return <div data-drawing="pending" className="my-4 h-28 rounded-xl border border-[#3a4a40]/30 bg-[#0d1512] animate-pulse" />
   }
   return (
     <div
+      data-drawing="mermaid"
       className="group my-4 flex justify-center overflow-x-auto rounded-xl border border-[#3a4a40]/40 bg-[#0d1512] p-4 [&_svg]:max-w-full"
       dangerouslySetInnerHTML={{ __html: svg }}
     />
@@ -92,15 +97,16 @@ const LANG_ALIASES: Record<string, string> = {
   sh: "bash", shell: "bash", zsh: "bash", yml: "yaml", "": "text", code: "text",
 }
 
-// A short inline example (a one-liner, a 3-4 line snippet) reads fine inline — collapsing
-// it would cost a click to see something that was never intimidating. A big worked
-// example is the thing that reads as a wall of code before the learner has even decided
-// to engage with it. This is the line where a block crosses from "illustration" to
-// "the thing you'd want to size up before diving in".
-const LARGE_CODE_LINE_THRESHOLD = 8
+// Languages whose fence name is not how people write them.
+const LANG_LABELS: Record<string, string> = { csharp: "C#", cs: "C#", cpp: "C++", js: "JavaScript", ts: "TypeScript" }
+
+// Code is the lesson, so short and medium blocks are always in view; about 93% of the blocks in
+// our lessons are 20 lines or fewer. Only a block longer than that, which fills the screen and
+// pushes its own explanation out of sight, starts folded.
+const LARGE_CODE_LINE_THRESHOLD = 20
 
 /** Fenced code block with a language header, copy button, syntax highlighting + line numbers.
- * `explainable` gates the AI "Explain code" footer (needs an authed backend) — off on
+ * `explainable` gates the AI "Explain code" button (needs an authed backend) — off on
  * public pages like the blog, where an anonymous visitor can't call the endpoint.
  *
  * `collapsible` (default false — every EXISTING caller keeps today's always-open
@@ -120,7 +126,7 @@ function CodeBlock({ className, children, explainable = true, collapsible = fals
 
   const raw = (className || "").replace("language-", "").trim().toLowerCase()
   const lang = LANG_ALIASES[raw] ?? (raw || "text")
-  const label = raw && raw !== "code" ? raw : "code"
+  const label = LANG_LABELS[raw] ?? (raw || "code")
   const text = String(children).replace(/\n$/, "")
   const lineCount = text.split("\n").length
   const isLarge = collapsible && lineCount > LARGE_CODE_LINE_THRESHOLD
@@ -147,8 +153,9 @@ function CodeBlock({ className, children, explainable = true, collapsible = fals
       await streamPost("/content/explain-code", { code: text, language: lang }, (token) => {
         setExplanation((prev) => prev + token)
       })
-    } catch {
-      setExplanation("_Unable to explain code — please try again._")
+    } catch (err) {
+      const why = err instanceof StreamRefused && err.userMessage
+      setExplanation(`_${why || "Unable to explain code — please try again."}_`)
     } finally {
       setExplaining(false)
     }
@@ -177,13 +184,31 @@ function CodeBlock({ className, children, explainable = true, collapsible = fals
   return (
     <div className="group my-4 rounded-xl border border-[#3a4a40]/40 bg-[#0d1512] overflow-hidden shadow-[0_8px_30px_-14px_rgba(0,0,0,0.6)] transition-colors hover:border-primary/30">
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 bg-[#131c17] border-b border-[#3a4a40]/30 text-xs">
+      <div data-chrome className="flex flex-wrap items-center justify-between gap-y-1 px-3 py-2 bg-[#131c17] border-b border-[#3a4a40]/30 text-xs">
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-red-500/70 inline-block" />
           <span className="w-2.5 h-2.5 rounded-full bg-yellow-500/70 inline-block" />
           <span className="w-2.5 h-2.5 rounded-full bg-green-500/70 inline-block" />
           <span className="ml-2 font-mono uppercase tracking-wider text-on-surface-variant">{label}</span>
         </div>
+        {/* On a phone, inside a card, the buttons take their own line instead of being cut off. */}
+        <div className="ml-auto flex items-center gap-1.5 whitespace-nowrap">
+        {explainable && (
+          <button
+            onClick={explain}
+            disabled={explaining}
+            title="AI explains this code"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-on-surface-variant hover:text-on-surface hover:bg-[#2a382f] disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
+          >
+            {explaining ? (
+              <><Sparkles className="w-3 h-3 animate-pulse" /> Explaining…</>
+            ) : showExplanation ? (
+              <><ChevronUp className="w-3 h-3" /> Hide explanation</>
+            ) : (
+              <><Sparkles className="w-3 h-3" /> Explain code</>
+            )}
+          </button>
+        )}
         <button
           onClick={copy}
           className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#233029] text-on-surface-variant opacity-70 group-hover:opacity-100 hover:text-on-surface hover:bg-[#2a382f] transition-all active:scale-95"
@@ -194,6 +219,7 @@ function CodeBlock({ className, children, explainable = true, collapsible = fals
             <><Copy className="w-3 h-3" /> Copy</>
           )}
         </button>
+        </div>
       </div>
 
       {/* Code */}
@@ -215,24 +241,13 @@ function CodeBlock({ className, children, explainable = true, collapsible = fals
         {text}
       </SyntaxHighlighter>
 
-      {/* Explain footer */}
-      {explainable && (
-      <div className="flex items-center justify-between px-3 py-2 border-t border-[#3a4a40]/30 bg-[#131c17] text-xs">
+      {isLarge && (
         <button
-          onClick={explain}
-          disabled={explaining}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#3a4a40]/50 text-on-surface-variant hover:text-on-surface hover:border-primary/40 hover:bg-[#1a2820] disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95"
+          onClick={() => setCodeOpen(false)}
+          className="flex min-h-11 w-full items-center justify-center gap-1 border-t border-[#3a4a40]/30 text-xs font-semibold text-on-surface-variant transition-colors hover:text-primary sm:min-h-9"
         >
-          {showExplanation ? (
-            <><ChevronUp className="w-3 h-3" /> Hide explanation</>
-          ) : explaining ? (
-            <><Sparkles className="w-3 h-3 text-primary animate-pulse" /> Explaining…</>
-          ) : (
-            <><Sparkles className="w-3 h-3 text-primary" /> Explain code</>
-          )}
+          <ChevronUp className="h-3.5 w-3.5" /> Hide code
         </button>
-        <span className="text-[10px] uppercase tracking-widest text-on-surface-variant/30">Powered by AI</span>
-      </div>
       )}
 
       {/* Explanation panel */}
@@ -243,6 +258,7 @@ function CodeBlock({ className, children, explainable = true, collapsible = fals
           ) : (
             <div className="text-sm">
               <Markdown>{explanation}</Markdown>
+              {!explaining && <p className="mt-3 text-xs text-on-surface-variant">AI-generated. It may contain mistakes.</p>}
             </div>
           )}
         </div>
@@ -256,8 +272,18 @@ export interface GlossaryEntry {
   definition: string
 }
 
+// `!` because space-y and the elements' own classes would otherwise win.
+const READING = [
+  "text-base sm:text-[17px] leading-[1.8] space-y-5",
+  "[&>p]:!leading-[1.8] [&>p]:!mb-0 [&_li]:!leading-[1.8] [&>ul]:!space-y-2 [&>ol]:!space-y-2",
+  "[&>h1]:!text-2xl [&>h2]:!text-2xl [&>h3]:!text-xl [&>h4]:!text-lg [&>h4]:font-semibold",
+  "[&>h1]:!mb-0 [&>h2]:!mb-0 [&>h3]:!mb-0 [&>:is(h1,h2,h3,h4):not(:first-child)]:!mt-9 [&>:first-child]:!mt-0",
+  "[&>:is(h1,h2,h3,h4)+*]:!mt-3 [&_:is(p,li)>code]:!text-[0.85em]",
+].join(" ")
+
 export function Markdown({
-  children, glossary, glossaryHighlight, explainable = true, collapsibleCode = false,
+  children, glossary, glossaryHighlight, explainable = true, collapsibleCode = false, untrusted = false, reading = false,
+  pointCards = false,
 }: {
   children: string
   /** The lesson's full glossary (term -> definition). */
@@ -275,6 +301,13 @@ export function Markdown({
    * gets replaced mid-render (Lucy chat, live explain-code output), where a block
    * remounting would flip from open to collapsed the instant new content lands. */
   collapsibleCode?: boolean
+  /** Model output shown as lesson text: no links, images or diagrams, and no "Explain code"
+   * inside an explanation. (Raw HTML is never rendered, here or anywhere.) */
+  untrusted?: boolean
+  /** Lesson text: larger, with more air between paragraphs and above headings. */
+  reading?: boolean
+  /** Draw lists of "**Title**: text" points as cards. Changes how they look, never what is shown. */
+  pointCards?: boolean
 }) {
   const glossaryMap =
     glossary && glossary.length > 0
@@ -285,17 +318,22 @@ export function Markdown({
     // Reading scale 18/16/15: section headings 18px, body 16px, captions/callouts 15px.
     // Body copy sits at on-surface/85 — the flat on-surface-variant read as washed-out
     // against long articles; captions keep the variant tone for contrast hierarchy.
-    <div className="text-base leading-[1.75] text-on-surface space-y-4">
+    <div className={`text-on-surface ${reading ? READING : "text-base leading-[1.75] space-y-4"}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={pointCards ? [markPointCards] : undefined}
         components={{
           h1: (p) => <h1 className="text-xl font-bold text-on-surface mt-6 mb-3" {...p} />,
           h2: (p) => <h2 className="text-lg font-bold text-on-surface mt-6 mb-3" {...p} />,
           h3: (p) => <h3 className="text-lg font-bold text-primary mt-4 mb-1.5" {...p} />,
           p: (p) => <p className="text-on-surface/85 leading-[1.75] mb-3 last:mb-0 break-words" {...p} />,
-          ul: (p) => <ul className="list-disc pl-5 space-y-1.5 text-on-surface/85 marker:text-primary/50" {...p} />,
-          ol: (p) => <ol className="list-decimal pl-5 space-y-1.5 text-on-surface/85 marker:text-primary/50 marker:font-semibold" {...p} />,
-          li: (p) => <li className="leading-7 pl-1" {...p} />,
+          ul: ({ node, ...p }) => node?.properties.dataCards ? <ul className="!my-4 space-y-2.5" {...p} /> : <ul className="list-disc pl-5 space-y-1.5 text-on-surface/85 marker:text-primary/50" {...p} />,
+          ol: ({ node, ...p }) => node?.properties.dataCards ? <ol className="!my-4 space-y-2.5" {...p} /> : <ol className="list-decimal pl-5 space-y-1.5 text-on-surface/85 marker:text-primary/50 marker:font-semibold" {...p} />,
+          li: ({ node, ...p }) => {
+            const kind = node?.properties.dataCard
+            if (typeof kind !== "string") return <li className="leading-7 pl-1" {...p} />
+            return <PointCard kind={kind} number={node?.properties.dataNumber as number | undefined}>{p.children}</PointCard>
+          },
           strong: (p) => {
             const key = nodeToText(p.children).trim().toLowerCase()
             const definition = glossaryHighlight?.has(key) ? glossaryMap?.get(key) : null
@@ -314,7 +352,8 @@ export function Markdown({
             }
             return <strong className="text-on-surface font-semibold" {...p} />
           },
-          a: (p) => <a className="text-primary hover:underline" {...p} />,
+          a: (p) => (untrusted ? <span>{p.children}</span> : <a className="text-primary hover:underline" {...p} />),
+          ...(untrusted ? { img: () => null } : {}),
           blockquote: (p) => {
             const kind = detectCalloutKind(p.children)
             if (kind) {
@@ -343,20 +382,28 @@ export function Markdown({
           td: (p) => <td className="border-b border-[#3a4a40]/15 px-3 py-2 text-on-surface-variant" {...p} />,
           // `pre` is unwrapped so block code renders via our CodeBlock (which carries its own <pre>).
           pre: ({ children }) => <>{children}</>,
-          code: ({ className, children, ...rest }) => {
+          code: ({ node, className, children, ...rest }) => {
             const isBlock = (className || "").includes("language-")
             if (isBlock) {
               const lang = (className || "").replace("language-", "").trim().toLowerCase()
-              if (lang === "mermaid") {
+              if (lang === "mermaid" && !untrusted) {
                 return <MermaidDiagram code={String(children).replace(/\n$/, "")} />
               }
               // Lesson visuals (LVS): ```visual:flow / :reveal / :memory / :bars /
               // :compare / :tokens — line-based specs that stay readable as plain
               // text in any renderer that doesn't know them.
-              if (lang.startsWith("visual:")) {
+              if (lang.startsWith("visual:") && !untrusted) {
                 return <LessonVisual kind={lang.slice("visual:".length)} spec={String(children).replace(/\n$/, "")} />
               }
-              return <CodeBlock className={className} explainable={explainable} collapsible={collapsibleCode}>{children}</CodeBlock>
+              return <CodeBlock className={className} explainable={explainable && !untrusted} collapsible={collapsibleCode}>{children}</CodeBlock>
+            }
+            const command = node?.properties.dataCommand
+            if (command) {
+              return (
+                <code className={`rounded border border-[#3a4a40]/60 bg-[#0a1410] font-mono text-[13px] text-primary before:select-none before:text-on-surface-variant before:content-['$_'] ${command === "line" ? "my-1.5 block px-3 py-2" : "px-1.5 py-0.5 [box-decoration-break:clone]"}`}>
+                  {children}
+                </code>
+              )
             }
             return (
               <code className="bg-[#0f1714] px-1.5 py-0.5 rounded text-xs font-mono text-primary break-words" {...rest}>

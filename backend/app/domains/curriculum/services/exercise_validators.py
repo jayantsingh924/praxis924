@@ -240,6 +240,19 @@ def _contains_code(text) -> bool:
     return bool(_CODE_HINT.search(value)) and bool(re.search(r"[(){}:=]", value))
 
 
+# An OPTION that is itself a line of code: a call (`db.save(report)`), a decorator
+# (`@app.get("/")`) or an assignment (`x = 5`), with an optional "A: " label. Anchored at the
+# start so prose that only mentions a call ("The save() call is missing") does not count.
+_CODE_LINE = re.compile(
+    r"^\s*(?:[A-Za-z][:.)]\s+)?(?:@[A-Za-z_][\w.]*|(?:await\s+)?[A-Za-z_][\w.]*(?:\(|\s*=\s*\S))"
+)
+
+
+def _option_is_code(option) -> bool:
+    value = str(option or "")
+    return "`" in value or _contains_code(value) or bool(_CODE_LINE.match(value))
+
+
 # "the following code snippet", "code below", "given code", etc. — the model is
 # ABOUT to reference code it is supposed to show.
 _CODE_REFERENCE_PHRASE = re.compile(
@@ -269,7 +282,7 @@ def references_uncontained_code(item: dict) -> bool:
     if "`" in question or "```" in question or _contains_code(question):
         return False
     options = item.get("options")
-    if isinstance(options, list) and any("`" in str(o) or _contains_code(o) for o in options):
+    if isinstance(options, list) and any(_option_is_code(o) for o in options):
         return False
     return True
 

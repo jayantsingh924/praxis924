@@ -911,3 +911,24 @@ def test_candidates_show_the_lesson_codes_plain_names():
     assert "squares" in hints
     assert "print" not in hints and "range" not in hints
     assert "dictionary" not in hints
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("options", [
+    ["A: report.save()", "B: db.save(report)", "C: persist_report(report)"],   # real rejected item
+    ["x = 5", "x == 5"],
+    ["@DBOS.step()", "@DBOS.workflow()"],
+])
+def test_code_reference_is_satisfied_by_plain_code_options(options):
+    from app.domains.curriculum.services.exercise_validators import references_uncontained_code
+    assert not references_uncontained_code({"question": "Which code snippet is correct?", "options": options})
+
+
+@pytest.mark.parametrize("options", [
+    ["It prints nothing", "It raises an error"],
+    ["The save() call is missing", "The report is empty"],
+])
+def test_code_reference_with_prose_options_is_still_rejected(options):
+    from app.domains.curriculum.services.exercise_validators import references_uncontained_code
+    assert references_uncontained_code({"question": "What is wrong in the following code snippet?", "options": options})

@@ -52,14 +52,18 @@ SECTION_PLAN = [
      "lesson's title promises — not a survey of everything related to it."),
     (SectionType.practical_explanation, "Practical Example",
      "SHOW the concept from Main Explanation in action with ONE small, focused runnable example "
-     "and a walkthrough. Do not introduce a new concept, tool, or syntax feature this lesson "
+     "and a walkthrough. For each step say what to do, why, and what the learner should see "
+     "after it. Any output shown must be exactly what the code above it produces, and every "
+     "command must work on a fresh, current install. End with one or two sentences under the "
+     "heading 'What did you build?' instead of a summary. Do not introduce a new concept, tool, or syntax feature this lesson "
      "hasn't already taught, even briefly — that belongs to whichever lesson owns it."),
     (SectionType.key_principles, "Key Points / Rules / Principles",
      "COMPRESS the lesson into 3-5 short, memorable bullet points — do not reteach or "
      "re-explain what Main Explanation and Practical Example already covered."),
     (SectionType.summary, "Summary",
-     "RECAP in 2-3 sentences what the learner can now do, plus a bridge to what's next. "
-     "Never reteach the concept, re-walk the example, or repeat a list already given above."),
+     "RECAP in 2-4 sentences of plain prose how the lesson's main ideas connect: what leads to what, "
+     "and what problem they solve together. No heading, list or code, and never the Key Points again: "
+     "they are right above it on the learner's page."),
 ]
 
 

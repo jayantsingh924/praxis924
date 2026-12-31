@@ -8,7 +8,7 @@
 #   3. content integrity                     — no duplicate techs/slugs, orphans, D9 violations,
 #                                              duplicate section_type/slot_key (interim inline rules;
 #                                              ADR 0017's validator subsystem will replace this block)
-#   4. course audit                          — 4 sections/lesson, non-empty, exercises present with
+#   4. course audit                          — 4 sections/lesson, non-empty, sound code fences, exercises present with
 #                                              solutions, B6 exercise gates, blueprint engine (where
 #                                              a blueprint is registered), contiguous ordering
 # Exit 0 = clean; exit 1 = findings (printed). Run with a scratch DATABASE_URL (CI uses sqlite).
@@ -26,12 +26,14 @@ import app.domains.learning.models.skill  # noqa: F401  (exercises.skill_id FK -
 import app.domains.learning.models.learner_state  # noqa: F401
 import app.domains.learning.models.progress  # noqa: F401
 import app.domains.learning.models.challenge  # noqa: F401  (the taxonomy seed attributes challenges)
+from app.core.markdown_fences import problems as fence_problems
 from app.domains.curriculum.models.content import ContentItem, Domain, Exercise, Framework, LessonSection, Technology
 from app.scripts.import_content_pool import PoolFormatError, import_content_pool
 from app.domains.curriculum.services.content_serialization import parse_options
 from app.domains.curriculum.services.content_sync import list_pool_scopes, status as sync_status
 from app.domains.curriculum.services.curriculum_validation import BLUEPRINTS, load_path, validate as engine_validate
 from app.domains.curriculum.services.exercise_validators import find_duplicate_questions, validate_exercise_item
+from app.domains.curriculum.services.lesson_validators import summary_problems
 
 SECTION_TYPES = {"main_explanation", "practical_explanation", "key_principles", "summary"}
 
@@ -140,6 +142,10 @@ def main(pool_dir: str) -> int:
                 for sc in secs:
                     if not (sc.content or "").strip():
                         problems.append(f"[empty] {fw.slug}/{i.slug}/{sc.section_type.value}")
+                    problems.extend(f"[fence] {fw.slug}/{i.slug}/{sc.section_type.value}: {note}"
+                                    for note in fence_problems(sc.content))
+                    if sc.section_type.value == "summary":
+                        problems.extend(f"[summary] {fw.slug}/{i.slug}: {note}" for note in summary_problems(sc.content))
                 exs = db.query(Exercise).filter(Exercise.lesson_id == i.id).all()
                 n_ex += len(exs)
                 if not exs:

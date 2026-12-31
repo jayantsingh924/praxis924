@@ -14,6 +14,7 @@ import json
 import re
 from typing import Protocol
 
+from app.core.markdown_fences import problems as fence_problems
 from app.domains.curriculum.services.content_generation import SECTION_PLAN, is_valid_exercise_item
 from app.domains.curriculum.services.exercise_validators import find_duplicate_questions, validate_exercise_item
 
@@ -29,6 +30,21 @@ MAX_LESSON_MINUTES = 40
 # legitimately repeat, so only substantial blocks count.
 _MIN_DUP_PARAGRAPH_CHARS = 80
 _MIN_DUP_SENTENCE_CHARS = 60
+
+# The Summary stands right under the Key Points on the Remember page. Before this rule, most of
+# them printed the same list a second time.
+MAX_SUMMARY_WORDS = 120
+
+
+def summary_problems(content: str) -> list[str]:
+    """Why this Summary is not a short recap in plain sentences. Empty when it is."""
+    text = content or ""
+    notes = [f"has a {what}" for what, pattern in (
+        ("heading", r"^\s*#{1,6}\s"), ("list", r"^\s*(?:[-*+]|\d+[.)])\s"), ("code block", r"^\s*(?:```|~~~)"),
+    ) if re.search(pattern, text, flags=re.MULTILINE)]
+    if (words := len(text.split())) > MAX_SUMMARY_WORDS:
+        notes.append(f"is {words} words long (at most {MAX_SUMMARY_WORDS})")
+    return notes
 
 
 def _finding(validator: str, severity: str, area: str, note: str) -> dict:
@@ -183,7 +199,8 @@ class ExerciseQualityValidator:
 class MarkdownStructureValidator:
     """All four SECTION_PLAN sections must exist with non-empty content (gap),
     and long sections must be scannable — sub-headings, lists, or code fences,
-    per the formatting guide used by `llm_service.generate_section` (warning)."""
+    per the formatting guide used by `llm_service.generate_section` (warning).
+    A broken code fence is an error: the learner sees code as running text."""
 
     name = "markdown_structure"
 
@@ -201,6 +218,9 @@ class MarkdownStructureValidator:
                 ))
 
         for label, content in _sections_of(lesson):
+            findings.extend(
+                _finding(self.name, "error", "structure", f"Section '{label}': {note}.") for note in fence_problems(content)
+            )
             if len(content) < self._WALL_OF_PROSE_CHARS:
                 continue
             has_heading = bool(re.search(r"^#{1,6}\s+\S", content, flags=re.MULTILINE))
@@ -245,6 +265,17 @@ class ReadingTimeValidator:
         return findings
 
 
+class SummaryValidator:
+    """The Summary connects the lesson's ideas; the Key Points above it already list them."""
+
+    name = "summary"
+
+    def __call__(self, lesson) -> list:
+        label = _section_label("summary")
+        return [_finding(self.name, "warning", "duplication", f"Section '{label}' {note}.")
+                for name, content in _sections_of(lesson) if name == label for note in summary_problems(content)]
+
+
 # Appending here is the ONLY change needed to add a new check.
 VALIDATORS: list = [
     DuplicateContentValidator(),
@@ -252,6 +283,7 @@ VALIDATORS: list = [
     ExerciseQualityValidator(),
     MarkdownStructureValidator(),
     ReadingTimeValidator(),
+    SummaryValidator(),
 ]
 
 

@@ -67,6 +67,7 @@ function Frame({
   return (
     <div
       ref={refEl}
+      data-drawing="visual"
       className="my-4 rounded-2xl border border-[#3a4a40]/40 bg-gradient-to-b from-[#131c17] to-[#0d1512] px-3.5 py-3.5 sm:px-5 shadow-[0_10px_36px_-18px_rgba(0,0,0,0.7)]"
     >
       {title && (
@@ -459,7 +460,7 @@ export function LessonVisual({ kind, spec }: { kind: string; spec: string }) {
   const Renderer = RENDERERS[kind]
   if (!Renderer) {
     return (
-      <pre className="my-4 overflow-x-auto rounded-xl border border-[#3a4a40]/40 bg-[#0d1512] p-4 text-sm text-on-surface-variant">
+      <pre data-drawing="visual" className="my-4 overflow-x-auto rounded-xl border border-[#3a4a40]/40 bg-[#0d1512] p-4 text-sm text-on-surface-variant">
         {spec}
       </pre>
     )

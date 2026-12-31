@@ -5,9 +5,11 @@
 # instead of List<TodoItem>. The blueprint pinned TodoItem correctly — this was an
 # implementation detail, not a methodology problem. Using the canonical entity from
 # lesson 1 adds no complexity (a plain C# class, no DB/DTO) and improves conceptual
-# continuity, so the CCO wins over the simplification. Update-only. C# is
-# whitespace-insensitive, so single-line replacements are safe regardless of the
-# markdown code-block indentation.
+# continuity, so the CCO wins over the simplification. Update-only.
+#
+# ALREADY APPLIED, DO NOT RUN AGAIN. C# ignores indentation but Markdown does not: these lines
+# are not indented, so they ended the code blocks inside numbered lists and lesson 1 showed its
+# code as text. Repaired in the content pool on 2026-12-30.
 
 import argparse
 import sys

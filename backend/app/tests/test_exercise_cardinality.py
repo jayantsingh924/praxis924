@@ -244,3 +244,25 @@ def test_rejection_context_is_per_slot_not_shared_across_slots(monkeypatch):
 
     assert seen["mcq.std.00"][1]["forbidden_references"] == ["docs.python"]
     assert seen["mcq.std.01"][1]["forbidden_references"] == ["www.python"]
+
+def test_a_retry_inside_one_slot_is_told_why_the_last_attempt_was_rejected(monkeypatch):
+    """Without this the same slot failed the same way 9 times in a row (2026-12-30)."""
+    seen = []
+    replies = [
+        {"question": "What is wrong in the following code snippet?", "options": ["Nothing", "All of it"],
+         "answer": "Nothing"},
+        {"question": "Which call stores a report?", "options": ["db.save(report)", "db.drop(report)"],
+         "answer": "db.save(report)"},
+    ]
+
+    def fake_step(*args, rejection_context=None, **kwargs):
+        seen.append(rejection_context)
+        return [dict(replies[len(seen) - 1])]
+
+    monkeypatch.setattr(gw, "_gen_exercises_step", fake_step)
+    item = gw._gen_one_valid_slot(
+        _slot("mcq.std.02"), title="T", topic="", source="", lesson_content="body", asked=[],
+    )
+    assert item["question"] == replies[1]["question"]
+    assert seen[0] is None
+    assert seen[1]["defect_categories"][0].startswith("missing_code")

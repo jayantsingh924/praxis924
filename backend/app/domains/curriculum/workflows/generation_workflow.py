@@ -25,7 +25,7 @@ from app.integrations.observability import tracing
 from app.domains.curriculum.services.datasource_service import retrieve_chunks, framework_has_data
 from app.domains.curriculum.services.content_generation import SECTION_PLAN, SCORE_THRESHOLD, MAX_IMPROVE_ROUNDS, MAX_SOURCE_CHARS, LLMUnavailableError, ExerciseCardinalityError, _build_source, is_valid_exercise_item, _parse_exclusions
 from app.domains.curriculum.services.exercise_planner import exercise_planner, CODE_GROUNDED_ANGLES
-from app.domains.curriculum.services.exercise_validators import is_clean_exercise_item, validate_exercise_item, is_anchored_exercise_item, validate_question_anchoring, evidence_anchor_candidates, find_reference_defect, extract_lesson_code_blocks
+from app.domains.curriculum.services.exercise_validators import is_clean_exercise_item, validate_exercise_item, is_anchored_exercise_item, validate_question_anchoring, evidence_anchor_candidates, find_reference_defect, extract_lesson_code_blocks, references_uncontained_code
 from app.domains.curriculum.services.exercise_revisions import get_or_create_revision
 from app.domains.curriculum.services.lesson_revisions import snapshot_lesson, save_draft, lesson_is_published, REASON_REGENERATE, REASON_FILL_GAPS, REASON_REVISE
 from app.domains.curriculum.services.visual_preservation import preserve_visuals, describe_visuals
@@ -497,6 +497,15 @@ def _gen_exercises_step(
     return items
 
 
+def _defect_category(cand: dict, reference_defect: str | None) -> str:
+    """Name what was wrong with a rejected item, in words the next prompt can act on."""
+    if reference_defect:
+        return "ungrounded_reference"
+    if references_uncontained_code(cand):
+        return "missing_code (the question mentions code but shows none; include the full snippet in the question)"
+    return "invalid_or_duplicate"
+
+
 def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, lesson_content: str,
                         asked: list, accepted: list | None = None,
                         pinned_version: str | None = None,
@@ -531,6 +540,12 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
     # for a learner than a mediocre-but-valid question, so the best base-valid candidate is
     # held here and returned if no attempt manages to anchor.
     fallback = None
+    # Reasons from earlier rounds plus this one, so every retry is told what was wrong.
+    # Copied: the caller owns `rejection_context` and merges `rejection_log` itself.
+    feedback = {
+        "defect_categories": list((rejection_context or {}).get("defect_categories") or []),
+        "forbidden_references": list((rejection_context or {}).get("forbidden_references") or []),
+    }
     free_vocab = "%s %s" % (title, topic)
     # Phase A anchoring-relevance fix (2026-08-18): for angles whose evidence is
     # intrinsically the lesson's OWN worked example (predict_output/trace_execution/
@@ -550,7 +565,8 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
             slot["kind"], slot["kind_label"], title, topic, source, 1,
             lesson_content, objective=slot.get("objective", ""), avoid=asked,
             pinned_version=pinned_version, evidence_grounded=evidence_grounded,
-            anchor_hints=hints, rejection_context=rejection_context,
+            anchor_hints=hints,
+            rejection_context=feedback if any(feedback.values()) else None,
             cognitive_angle=cognitive_angle,
         )
         cand = items[0] if items else None
@@ -594,13 +610,19 @@ def _gen_one_valid_slot(slot: dict, *, title: str, topic: str, source: str, less
                                                   lesson_code_evidence=lesson_code_evidence)]
             if reference_defect:
                 notes.append(f"ungrounded reference {reference_defect!r} not in lesson content")
+            if not base_ok:
+                category = _defect_category(cand, reference_defect)
+                if category not in feedback["defect_categories"]:
+                    feedback["defect_categories"].append(category)
+                if reference_defect and reference_defect not in feedback["forbidden_references"]:
+                    feedback["forbidden_references"].append(reference_defect)
             if rejection_log is not None and not base_ok:
                 # Structured, not the raw rejected text — the replacement prompt is meant to
                 # steer the model away from the DEFECT CLASS, not hand it its own rejected
                 # question to lightly reword (2026-08-16, after Round 5 measured the model
                 # reproducing the same hallucinated-reference habit every unguided retry).
                 rejection_log.append({
-                    "defect_category": "ungrounded_reference" if reference_defect else "invalid_or_duplicate",
+                    "defect_category": category,
                     "reference": reference_defect,
                 })
             if not anchored:

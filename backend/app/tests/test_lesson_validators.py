@@ -4,6 +4,9 @@
 import json
 from types import SimpleNamespace
 
+import pytest
+
+from app.core import markdown_fences
 from app.domains.curriculum.models.content import SectionType
 from app.domains.curriculum.services.lesson_validators import MIN_SECTION_WORDS, run_validators
 
@@ -36,11 +39,9 @@ def _clean_lesson():
     """Four distinct, adequately-sized, structured sections + a valid MCQ."""
     sections = []
     for i, stype in enumerate(_SECTION_TYPES):
-        body = (
-            f"### Heading {i}\n"
-            f"{_words(MIN_SECTION_WORDS + 20, f's{i}w')}\n\n"
-            f"- point one for section {i}\n- point two for section {i}\n"
-        )
+        body = _words(MIN_SECTION_WORDS + 20, f"s{i}w")
+        if stype != SectionType.summary:
+            body = f"### Heading {i}\n{body}\n\n- point one for section {i}\n- point two for section {i}\n"
         sections.append(_section(stype, body))
     return SimpleNamespace(sections=sections, exercises=[_mcq()])
 
@@ -99,11 +100,42 @@ def test_wall_of_prose_is_flagged():
     )
 
 
+@pytest.mark.parametrize("text, broken", [
+    ("1. Add:\n\n   ```csharp\n   using A;\n\n   class B {}\n   ```\n\nDone.", False),
+    ("1. Add:\n\n   ```csharp\n   using A;\n\nclass B {}\n   ```\n\nDone.", True),   # left of its list item
+    ("```python\nx = 1", True),
+    ("```markdown\n# Title\n\n```python\nx = 1\n```\n```", True),                     # the whole section wrapped
+    ("````markdown\n```python\nx = 1\n```\n````", False),                              # a sample, fenced properly
+])
+def test_broken_code_fences_are_found(text, broken):
+    assert bool(markdown_fences.problems(text)) is broken
+
+
+def test_only_a_wrapped_section_is_unwrapped():
+    assert markdown_fences.unwrap("```markdown\n# T\n\n```python\nx = 1\n```\n```\n") == "# T\n\n```python\nx = 1\n```"
+    for text in (None, "# T", "```markdown\n# A sample\n```\n\nText\n\n```python\nx = 1\n```"):
+        assert markdown_fences.unwrap(text) == text
+
+
 def test_too_thin_section_is_flagged():
     lesson = _clean_lesson()
-    lesson.sections[3].content = "### Heading\nTiny.\n\n- one\n- two"
+    lesson.sections[3].content = "Tiny."
     findings = run_validators(lesson)
     thin = [f for f in findings if f["validator"] == "reading_time"]
     assert len(thin) == 1
     assert thin[0]["severity"] == "warning"
     assert thin[0]["area"] == "length"
+
+
+@pytest.mark.parametrize("text, broken", [
+    ("Validation comes first, so the route only sees **good data** and `int` values.", False),
+    ("### Summary\nText.", True),
+    ("You learned:\n\n- **Routes**: again", True),
+    ("Steps:\n1. Install it", True),
+    ("Run:\n```bash\npip install x\n```", True),
+    (_words(121, "w"), True),
+])
+def test_a_summary_is_a_short_recap_not_a_second_list(text, broken):
+    lesson = _clean_lesson()
+    lesson.sections[3].content = text
+    assert bool([f for f in run_validators(lesson) if f["validator"] == "summary"]) is broken

@@ -64,8 +64,8 @@ def _grading():
     from app.domains.curriculum.schemas.content import ExerciseOut
     if "correct_option_index" not in ExerciseOut.model_fields:
         return False, "ExerciseOut.correct_option_index missing — localized grading would break"
-    from app.domains.curriculum.services.content_localization import _compute_correct_option_index
-    idx = _compute_correct_option_index(["a", "b", "c"], "b")
+    from app.domains.curriculum.services.content_localization import correct_option_index
+    idx = correct_option_index(["a", "b", "c"], "b")
     if idx != 1:
         return False, f"index computation wrong (got {idx}, expected 1)"
     return True, "correct_option_index present and computing correctly"
