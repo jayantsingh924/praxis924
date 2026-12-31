@@ -81,55 +81,48 @@ for `db` + `redis` to be **healthy**; `frontend` waits for `backend` to be
 
 ## Deploy
 
-> ⚠️ **Not usable on the current host (since 2026-12-29).** The live server is ARM and builds its own
-> images; CI builds x86 ones. Until CI builds ARM images, don't run the Deploy workflow. Maintainers:
-> follow `praxis924-core/docs/production-server.md`. The rest of this section describes the CI flow.
-
-Production never builds images. **CI builds them, the Deploy workflow pulls them.**
+Production never builds images. **CI builds them for ARM, the server downloads them.**
 
 1. A push to `main` runs CI ([`ci.yml`](../../.github/workflows/ci.yml)). When the backend and
-   frontend jobs pass, CI builds both images and pushes them to GHCR as `:latest`
-   (`ghcr.io/jayantsingh924/praxis924-backend`, `…-frontend`). The frontend's `NEXT_PUBLIC_*`
-   values are baked in here, from repository variables — not from the server's `.env`.
-2. A maintainer runs **Deploy** ([`deploy.yml`](../../.github/workflows/deploy.yml)) by hand
-   (`workflow_dispatch`, `main` only, `production` environment). Nothing deploys on push or merge.
-3. Deploy SSHes to the host and, in order:
-   1. backs up the database (`scripts/db-backup.sh`, best-effort);
-   2. resets the checkout to `origin/main` — never hand-edit tracked files on the server;
-   3. pulls the private curriculum (`praxis924-core`, fast-forward only; deploy fails if it isn't cloned);
-   4. checks the data volumes are the expected ones (`scripts/check_volume_identity.sh`);
-   5. logs in to GHCR and runs `docker compose pull` with
-      `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml` — the prod override swaps `build:`
-      for the GHCR images and sends logs to CloudWatch;
-   6. recreates the containers (`docker compose up -d --remove-orphans`) and prunes old images;
-   7. waits for backend `/health`, runs the migration preflight
-      (`python -m app.scripts.preflight_migration_check`), then `alembic upgrade head`;
-   8. waits for the frontend, then warns if `robots.txt` says `Disallow: /` (an image built without
-      `NEXT_PUBLIC_SITE_URL`) and checks host nginx still has the messaging WebSocket block.
+   frontend jobs pass, the two **Build image** jobs run on an ARM runner and push to GHCR
+   (`ghcr.io/jayantsingh924/praxis924-backend`, `…-frontend`), tagged with the full commit SHA and
+   `latest`. The frontend's `NEXT_PUBLIC_*` values are baked in here, from repository variables, not
+   from the server's `.env`.
+2. Every 5 minutes the server runs [`scripts/auto-deploy.sh`](../../scripts/auto-deploy.sh) from a
+   systemd timer ([`scripts/systemd/`](../../scripts/systemd/)). When `main` has moved and all four CI
+   jobs passed, it:
+   1. downloads the images tagged with that exact commit (if that fails, it retries on the next run);
+   2. backs up the database (`scripts/db-backup.sh`) and stops if the backup fails;
+   3. resets this checkout and `praxis924-core` to `origin/main`; never hand-edit tracked files on the server;
+   4. recreates the backend and frontend containers and checks their health and commit;
+   5. puts the previous images and code back if the new version is unhealthy.
 
-> ⚠️ **Wait for CI to finish before you deploy.** The host's code is reset to the newest `main`, but
-> the images are whatever `:latest` CI last pushed. Deploying while CI is still running ships the
-> new code with the previous images.
+It stops and waits for a person (`HOLD` in `--status`) when CI fails, when a change touches
+`backend/migrations`, or when files were edited on the server. It never changes Nginx or publishes
+curriculum. Changes outside `backend`, `frontend`, `docker-compose.yml` and the private engine restart nothing.
 
-> ⚠️ **Deploy ships everything on `main`**, including work merged since the last deploy.
+> ⚠️ **A push to `main` goes live by itself**, along with everything else merged since the last deploy.
+
+**If the images are private**, the server needs one `docker login ghcr.io` with a token that has only
+`read:packages`, as the user that runs the timer.
 
 **Check after a deploy** (on the host):
 
 ```bash
-sudo COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml docker compose ps   # all (healthy)
+docker compose ps                      # all (healthy)
 curl -fsS localhost:8000/health        # git_commit should be the commit you meant to ship
 curl -fsS localhost:8000/health/ready
 ```
 
-**First-time setup of a new host** (one-off, before the first Deploy): clone this repo and
+**First-time setup of a new host** (one-off, before the first deploy): clone this repo and
 `praxis924-core`, create `.env` from `.env.example` (`SECRET_KEY`, DB credentials, provider keys,
 `ENV=production`), and install the host nginx config from
-[ops/nginx/praxis924.conf](nginx/praxis924.conf). Details:
+[ops/nginx/praxis924.conf](nginx/praxis924.conf). Then install the deploy script and its timer. Details:
 [plans/aws-ec2-deployment-plan.md](../plans/aws-ec2-deployment-plan.md).
 
 Schema changes: new *tables* auto-create on startup; *altering* existing tables uses Alembic
-([ADR 0002](../decisions/0002-hybrid-schema-migrations.md)). The deploy runs `alembic upgrade head`
-for you.
+([ADR 0002](../decisions/0002-hybrid-schema-migrations.md)). The automatic
+deploy holds on these, so a person runs `alembic upgrade head` (below).
 
 ## Deploying a migration that touches learner data
 
@@ -148,11 +141,13 @@ FROM exercise_attempts;
 
 **Deploy**
 
-Run the **Deploy** workflow (see [Deploy](#deploy)) once CI has pushed the image that carries the
-new revision — it runs `alembic upgrade head` itself. Then confirm on the host:
+Wait until CI has pushed the images that carry the new revision, then follow the by-hand steps in the
+maintainers' server runbook. The database part, on the host:
 
 ```bash
-sudo COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml docker compose exec backend alembic current
+docker compose exec -T backend python -m app.scripts.preflight_migration_check
+docker compose exec -T backend alembic upgrade head
+docker compose exec -T backend alembic current
 ```
 
 **Verify the constraint actually changed** — `alembic current` only proves the

@@ -3,7 +3,7 @@
 # AI code review on every pull request targeting main, via OpenCodeReview
 # (github.com/alibaba/open-code-review). Posts inline comments + a sticky
 # summary on the PR. Runs ONLY on pull_request events — it never triggers
-# ci.yml/deploy.yml (those are push-to-main gated), so it cannot redeploy prod.
+# the image jobs in ci.yml (those are push-to-main gated), so it cannot redeploy prod.
 #
 # Requires repo secret: OPENAI_API_KEY (Settings → Secrets and variables → Actions).
 #

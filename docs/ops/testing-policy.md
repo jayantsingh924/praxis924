@@ -16,17 +16,16 @@ step 5 is a hard stop:
    you are hitting Docker and not a stray native dev server on the same port.)
 4. Fix everything found locally.
 5. **Owner's local approval.** Only then push to `main`.
-6. Wait for CI, then a maintainer manually dispatches **Deploy** (`.github/workflows/deploy.yml`).
+6. Wait for CI; the server then deploys by itself (`scripts/auto-deploy.sh`).
 7. Verify the production deployment (bundle/endpoint probe — a green deploy is not proof).
 
 > **"Production is for final confirmation, not the first review."**
 
 Approval is **per change**; an earlier approval never carries to the next one. This
 REVERSED an earlier same-day "deploy first, review on the server" instruction — this
-section is the current rule. Note that a push to `main` does **not** deploy by itself —
-Deploy is `workflow_dispatch` only — but every push to `main` runs CI and publishes new
-images to GHCR, and the next dispatched deploy ships whatever `main` holds, docs-only
-commits included. Treat a push to `main` as production-bound.
+section is the current rule. Note that a push to `main` **deploys by
+itself** once CI passes, and ships whatever `main` holds. Only changes with a database migration
+wait for a person. Treat every push to `main` as a production release.
 
 ### Shared checkouts are banned for production-bound work (owner, 2026-08-06)
 

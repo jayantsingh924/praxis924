@@ -15,5 +15,7 @@ until docker exec "$NAME" pg_isready -h 127.0.0.1 -U postgres -d drift >/dev/nul
 git fetch -q origin main 2>/dev/null || echo "(could not fetch origin/main, comparing with the local copy)"
 
 cd backend
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5433/drift \
+# 127.0.0.1, not localhost: the port is published on IPv4 only, and on Windows a "localhost"
+# connection tries IPv6 first and can hang for minutes.
+DATABASE_URL=postgresql+psycopg://postgres:postgres@127.0.0.1:5433/drift \
   uv run bash ../scripts/check_migration_drift.sh origin/main

@@ -251,6 +251,7 @@ override.tf.json
 # SQLite database files
 backend/test.db
 backend/test-gw*.db
+backend/test-gw*.db-journal
 backend/ci_gate.db
 .verify-logs/
 
@@ -272,3 +273,5 @@ test-results/
 /marketing/4-logo/03_PDF_print/
 /marketing/4-logo/04_Website_icons/
 /marketing/4-logo/05_Social_media/
+frontend/test-results-a/
+frontend/test-results-b/

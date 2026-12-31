@@ -2,6 +2,10 @@
 
 This document describes the architecture, debugging process, and resolution for the memory exhaustion issues experienced during production builds on the Praxis924 AWS EC2 instance.
 
+> **History.** The idea still holds, but since 2026-12-29 CI builds ARM images and the server pulls them
+> with `scripts/auto-deploy.sh`; `deploy.yml` is gone. Current flow:
+> [production-deployment.md](production-deployment.md#deploy).
+
 ---
 
 ## 1. Context & Problem Definition

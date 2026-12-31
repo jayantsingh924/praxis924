@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
-# Praxis924 — pull-based deploy for a server that builds its own images.
+# Praxis924 — pull-based deploy: CI builds the images, this server downloads and runs them.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 #
 # Run every few minutes by praxis924-deploy.timer (scripts/systemd/). When origin/main moves:
-#   wait for CI to pass -> back up the database -> build -> switch -> check -> roll back if unhealthy.
+#   wait for CI to pass -> download the images -> back up the database -> switch -> check -> roll back if unhealthy.
 #
 # It stops and waits for a person when the change contains a database migration, because
 # rolling back images does not roll back a schema. Nginx and curriculum are never touched.
 #
 #   auto-deploy.sh            deploy if there is something new
-#   auto-deploy.sh --force    rebuild and restart the newest commit, even if already deployed
+#   auto-deploy.sh --force    download and restart the newest commit, even if already deployed
 #   auto-deploy.sh --mark-deployed   record the current checkout as live, after a deploy by hand
 #   auto-deploy.sh --status   show what is deployed and the last result
 #
+# Private images need `docker login ghcr.io` once, as the user that runs this script.
 # Install a COPY outside the checkout: this script moves the checkout while it runs.
 set -uo pipefail
 
@@ -20,13 +21,13 @@ APP_DIR=${APP_DIR:-/opt/praxis924}
 CORE_DIR=${CORE_DIR:-$APP_DIR/praxis924-core}
 STATE_DIR=${STATE_DIR:-$HOME/.praxis924-deploy}
 GITHUB_REPO=${GITHUB_REPO:-jayantsingh924/praxis924}
-SITE_URL=${SITE_URL:-https://praxis924.com}
+IMAGE_PREFIX=${IMAGE_PREFIX:-ghcr.io/jayantsingh924/praxis924}
 HEALTH_TRIES=${HEALTH_TRIES:-40}
 HEALTH_WAIT=${HEALTH_WAIT:-3}
 MIN_FREE_KB=${MIN_FREE_KB:-4000000}
 MAX_ATTEMPTS=2
-# Image publishing is not required: this server does not use those images.
-REQUIRED_CHECKS=("Backend (lint & tests)" "Frontend (lint & build)")
+# Job names in .github/workflows/ci.yml. The image jobs publish what this script downloads.
+REQUIRED_CHECKS=("Backend (lint & tests)" "Frontend (lint & build)" "Build image (backend)" "Build image (frontend)")
 
 mkdir -p "$STATE_DIR"
 say() { echo "$*"; }
@@ -84,14 +85,14 @@ if [ "$NEW" != "$OLD" ]; then
   done
 fi
 
-if ! git diff --quiet "$OLD" "$NEW" -- backend/alembic; then
+if ! git diff --quiet "$OLD" "$NEW" -- backend/migrations; then
   result "HOLD: ${NEW:0:7} changes the database schema; deploy it by hand"; exit 0
 fi
 git diff --quiet "$OLD" "$NEW" -- docs/ops/nginx || say "NOTE: the nginx config changed; apply it by hand"
 git -C "$CORE_DIR" diff --quiet "$OLD_CORE" "$NEW_CORE" -- content || say "NOTE: curriculum changed; pull and publish it from the admin page"
 
-BUILD=$FORCE; RESTART=$FORCE
-git diff --quiet "$OLD" "$NEW" -- backend frontend docker-compose.yml || { BUILD=1; RESTART=1; }
+IMAGES=$FORCE; RESTART=$FORCE
+git diff --quiet "$OLD" "$NEW" -- backend frontend docker-compose.yml || { IMAGES=1; RESTART=1; }
 git -C "$CORE_DIR" diff --quiet "$OLD_CORE" "$NEW_CORE" -- engine || RESTART=1
 
 checkout() { git reset --quiet --hard "$1" && git -C "$CORE_DIR" reset --quiet --hard "$2"; }
@@ -121,21 +122,28 @@ fi
 
 [ "$(df --output=avail -k "$APP_DIR" | tail -1)" -ge "$MIN_FREE_KB" ] || fail "not enough free disk space"
 say "deploying ${NEW:0:7} (was ${OLD:0:7})"
+
+# Before anything changes, so a registry problem costs nothing and is simply tried again.
+if [ "$IMAGES" = 1 ]; then
+  for app in backend frontend; do
+    image="$IMAGE_PREFIX-$app:$NEW"
+    docker pull -q "$image" < /dev/null && docker tag "$image" "praxis924-$app:next" \
+      || { result "WAITING: could not download $image, will retry (private image? run docker login ghcr.io)"; exit 0; }
+    docker rmi "$image" > /dev/null   # drops the extra name only; :next keeps the image
+  done
+fi
+
 bash scripts/db-backup.sh < /dev/null || fail "database backup failed, nothing was changed"
 checkout "$NEW" "$NEW_CORE" || { checkout "$OLD" "$OLD_CORE"; fail "could not update the checkout"; }
 
-if [ "$BUILD" = 1 ]; then
-  { nice docker build -q -t praxis924-backend:next --build-arg GIT_COMMIT="$(git rev-parse --short "$NEW")" backend \
-    && nice docker build -q -t praxis924-frontend:next --build-arg NEXT_PUBLIC_API_URL=/api/v1 \
-         --build-arg NEXT_PUBLIC_SITE_URL="$SITE_URL" frontend; } < /dev/null \
-    || { checkout "$OLD" "$OLD_CORE"; fail "build failed, the site was not touched"; }
+if [ "$IMAGES" = 1 ]; then
   for app in backend frontend; do
     docker tag "praxis924-$app:latest" "praxis924-$app:previous" && docker tag "praxis924-$app:next" "praxis924-$app:latest" \
       || { docker tag praxis924-backend:previous praxis924-backend:latest; checkout "$OLD" "$OLD_CORE"; fail "could not tag images"; }
   done
 fi
 
-EXPECT=""; [ "$BUILD" = 1 ] && EXPECT=$NEW
+EXPECT=""; [ "$IMAGES" = 1 ] && EXPECT=$NEW
 if start && healthy "$EXPECT"; then
   echo "$KEY" > "$STATE_DIR/deployed"; rm -f "$STATE_DIR/failed"
   docker image prune -f > /dev/null; docker builder prune -f --keep-storage 4GB > /dev/null 2>&1
@@ -144,7 +152,7 @@ fi
 
 say "the new version is not healthy; rolling back to ${OLD:0:7}"
 docker compose logs --tail=40 backend < /dev/null
-if [ "$BUILD" = 1 ]; then
+if [ "$IMAGES" = 1 ]; then
   for app in backend frontend; do docker tag "praxis924-$app:previous" "praxis924-$app:latest"; done
 fi
 checkout "$OLD" "$OLD_CORE"

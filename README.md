@@ -83,7 +83,7 @@ the app and CI run without it.
 - **Practice** — a dedicated full-screen workspace per lesson: the checkpoint quiz plus the coding
   challenge, kept out of the reading view on purpose.
 - **Coding challenge** — per-lesson challenge graded live by AI (correctness, complexity, style).
-- **Mock interview** — progressive Q&A scoped to a framework, with a `/100` scorecard.
+- **Mock interview** — quick questions, fill in the blanks, explanations and code, only from lessons you finished, with a `/100` result.
 - **Lucy** — the AI mentor chat, streamed over **AG-UI** (with the production engine, a LangGraph agent with read-only tools);
   opened from a lesson she is grounded in it, and citations are backend-derived, never
   model-invented.
@@ -378,7 +378,7 @@ See [docs/features/content-pool.md](docs/features/content-pool.md).
 
 What each check covers and how to read a failure: [docs/getting-started/testing.md](docs/getting-started/testing.md).
 - **CI** (`ci.yml`) — backend pytest + migration-drift check; frontend lint + build (with
-  `NEXT_PUBLIC_SITE_URL` validation); pushes images to GHCR.
+  `NEXT_PUBLIC_SITE_URL` validation); builds ARM images and pushes them to GHCR.
 
 See [docs/ops/testing-policy.md](docs/ops/testing-policy.md) for how much to verify at each stage.
 
@@ -389,9 +389,9 @@ See [docs/ops/testing-policy.md](docs/ops/testing-policy.md) for how much to ver
 - **Production** = a Docker Compose stack behind a TLS reverse proxy. Operators configure their
   own host, domain, cloud resources, and credentials; the repository does not publish live
   deployment identifiers.
-- **CD** (`.github/workflows/deploy.yml`) is manual-only: a maintainer dispatches it on `main`
-  after reviewing CI. It deploys over SSH and checks service health. Store `DEPLOY_*` as protected
-  production-environment secrets; contributor merges do not deploy automatically.
+- **CD** ([`scripts/auto-deploy.sh`](scripts/auto-deploy.sh)) runs on the server from a timer. When
+  `main` has passed CI it downloads that commit's images, backs up the database, restarts the app,
+  and rolls back if the new version is unhealthy. Changes with a database migration wait for a person.
 - Migrations run with a **pre-flight stamp check** that aborts before running against an unstamped
   production database.
 
