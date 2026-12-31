@@ -151,7 +151,7 @@ AUTHORING_METHODS: tuple[str, ...] = (
     "revise_exercise", "translate_section", "translate_exercise", "extract_lesson_metadata",
     "generate_exercises", "generate_glossary", "review_lesson", "review_exercises",
     "classify_technology", "restructure_syllabus", "arrange_lessons", "generate_challenge_list",
-    "generate_coding_challenge", "grade_code", "interview_question", "interview_evaluate",
+    "generate_coding_challenge", "grade_code", "interview_plan", "interview_grade",
     "generate_roadmap",
 )
 

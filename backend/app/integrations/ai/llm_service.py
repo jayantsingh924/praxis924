@@ -12,6 +12,7 @@ import json
 import re
 import redis
 from app.core.config import settings
+from app.core.markdown_fences import unwrap
 from app.integrations.observability import tracing
 from app.domains.curriculum.models.content import DOMAIN_KINDS, DifficultyLevel, LearningPathType, LearningLevel
 from app.domains.curriculum.services.curriculum_validators import validate_plan
@@ -40,6 +41,12 @@ _NON_RETRYABLE_STATUS = {400, 401, 402, 403, 404}
 # generation (model + tokens = automatic cost). A ContextVar, not an attribute:
 # the singleton serves concurrent requests on many threads.
 _last_usage: ContextVar = ContextVar("praxis924_llm_last_usage", default=None)
+_last_model: ContextVar = ContextVar("praxis924_llm_last_model", default=None)
+
+
+def last_model() -> str | None:
+    """The model behind this thread's last successful `_chat` call, after any failover."""
+    return _last_model.get()
 
 
 def _usage_details(usage) -> dict:
@@ -324,7 +331,8 @@ class LLMService:
                 time.sleep(wait)
         return None
 
-    def _query_openai(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048):
+    def _query_openai(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048,
+                      model: str | None = None):
         """Call OpenAI (chat completions). Retries transient failures with backoff.
         Returns the assistant text, or None.
 
@@ -340,7 +348,7 @@ class LLMService:
             "Content-Type": "application/json",
         }
         payload = {
-            "model": self.openai_model,
+            "model": model or self.openai_model,
             "messages": messages,
             "temperature": temperature,
             "max_tokens": max_tokens,
@@ -615,7 +623,8 @@ class LLMService:
             return None
 
     def _chat(self, messages: list, *, temperature: float = 0.7, max_tokens: int = 2048, use_cache: bool = True,
-              feature: str = "chat", prompt_version: str | None = None):
+              feature: str = "chat", prompt_version: str | None = None,
+              only_openai_model: str | None = None):
         """Route a chat completion to the active provider, then fail over down the
         priority chain (Groq -> NVIDIA -> Gemini -> HF) when it produces nothing —
         e.g. a quota-exhausted primary no longer takes the whole platform down.
@@ -631,6 +640,10 @@ class LLMService:
         and a cached empty/invalid item would defeat the per-slot retry. The cache is
         right for section (re)generation; wrong for exercises.
 
+        `only_openai_model` answers with exactly that OpenAI model or not at all: no
+        failover and no cache. For text that was reviewed on one model, where another
+        model's answer is worse than none. A blocked paid provider stays blocked.
+
         Tracing: each provider ATTEMPT is its own Langfuse generation named after
         `feature` (stable, so evaluators/dashboards can target it), with the model,
         tokens and a WARNING level when it produced nothing — the failover chain is
@@ -639,6 +652,9 @@ class LLMService:
             "openai": self.openai_model, "openrouter": self.or_model, "groq": self.groq_model,
             "nvidia": self.nvidia_model, "gemini": self.gemini_model, "hf": self.hf_model,
         }
+        if only_openai_model:
+            models["openai"] = only_openai_model
+            use_cache = False
         start = time.monotonic()
         model_parameters = {"temperature": temperature, "max_tokens": max_tokens}
         trace_meta, prompt_link = _prompt_trace(messages, feature)
@@ -684,6 +700,8 @@ class LLMService:
                 return cached
 
         full_chain = [self.provider] + [p for p in ("openai", "openrouter", "groq", "nvidia", "gemini", "hf") if p != self.provider]
+        if only_openai_model:
+            full_chain = ["openai"]
         # Blast-radius guard: never fail over TO a paid provider when it is blocked.
         if not self._paid_ok:
             full_chain = [p for p in full_chain if p not in self._PAID_PROVIDERS]
@@ -701,7 +719,8 @@ class LLMService:
             )
             _last_usage.set(None)
             try:
-                result = queries[name](messages, temperature=temperature, max_tokens=max_tokens)
+                pinned = {"model": only_openai_model} if only_openai_model else {}
+                result = queries[name](messages, temperature=temperature, max_tokens=max_tokens, **pinned)
             except BaseException as exc:
                 gen.end(level="ERROR", status_message=f"{type(exc).__name__}: {exc}")
                 raise
@@ -710,6 +729,7 @@ class LLMService:
                     logger.warning("LLM failover: %s answered after %s produced nothing.", name, self.provider)
                 if cache_key is not None:
                     self._set_cached(cache_key, result)
+                _last_model.set(models.get(name) or self.model_name)
                 _obs(name, "success", result, False)
                 gen.end(output=result, usage_details=_last_usage.get())
                 return result
@@ -1033,7 +1053,7 @@ class LLMService:
                           level: str = "basic", previously_written: str = "", exclusions=None,
                           pinned_version: str | None = None, evidence_grounded: bool = False,
                           existing_visuals: list | None = None):
-        return self._authoring().generate_section(section_label=section_label, instructions=instructions, title=title, topic=topic, source=source, level=level, previously_written=previously_written, exclusions=exclusions, pinned_version=pinned_version, evidence_grounded=evidence_grounded, existing_visuals=existing_visuals)
+        return unwrap(self._authoring().generate_section(section_label=section_label, instructions=instructions, title=title, topic=topic, source=source, level=level, previously_written=previously_written, exclusions=exclusions, pinned_version=pinned_version, evidence_grounded=evidence_grounded, existing_visuals=existing_visuals))
 
 
     def score_section(self, *, section_label: str, content: str, title: str = "", level: str = "basic") -> int:
@@ -1045,13 +1065,13 @@ class LLMService:
                          pinned_version: str | None = None,
                          evidence_grounded: bool = False, previously_written: str = "",
                          existing_visuals: list | None = None) -> str:
-        return self._authoring().improve_section(section_label=section_label, content=content, source=source, score=score, title=title, level=level, exclusions=exclusions, pinned_version=pinned_version, evidence_grounded=evidence_grounded, previously_written=previously_written, existing_visuals=existing_visuals)
+        return unwrap(self._authoring().improve_section(section_label=section_label, content=content, source=source, score=score, title=title, level=level, exclusions=exclusions, pinned_version=pinned_version, evidence_grounded=evidence_grounded, previously_written=previously_written, existing_visuals=existing_visuals))
 
 
     def revise_section(self, *, section_label: str, content: str, instruction: str,
                        title: str, topic: str, source: str,
                        existing_visuals: list | None = None) -> str | None:
-        return self._authoring().revise_section(section_label=section_label, content=content, instruction=instruction, title=title, topic=topic, source=source, existing_visuals=existing_visuals)
+        return unwrap(self._authoring().revise_section(section_label=section_label, content=content, instruction=instruction, title=title, topic=topic, source=source, existing_visuals=existing_visuals))
 
 
     def revise_exercise(self, *, kind: str, kind_label: str, question: str,
@@ -1636,12 +1656,15 @@ class LLMService:
         return self._authoring().grade_code(challenge=challenge, code=code)
 
 
-    def interview_question(self, *, subject: str, level: str, history: list, qnum: int, total: int) -> str:
-        return self._authoring().interview_question(subject=subject, level=level, history=history, qnum=qnum, total=total)
+    def interview_plan(self, *, subject: str, level: str, language: str, lessons: list[dict], avoid: list[str]) -> dict | None:
+        """Interview questions written from `lessons` ({title, content}), or None if the AI is
+        unavailable. interview_service checks every question before a learner sees it."""
+        return self._authoring().interview_plan(subject=subject, level=level, language=language, lessons=lessons, avoid=avoid)
 
 
-    def interview_evaluate(self, *, subject: str, level: str, history: list) -> dict:
-        return self._authoring().interview_evaluate(subject=subject, level=level, history=history)
+    def interview_grade(self, *, kind: str, level: str, question: str, key_points: list[str], answer: str, note: str = "") -> dict | None:
+        """Mark one written answer or code: {score 0-100, feedback, follow_up}, or None if it could not be marked."""
+        return self._authoring().interview_grade(kind=kind, level=level, question=question, key_points=key_points, answer=answer, note=note)
 
 
     def generate_roadmap(

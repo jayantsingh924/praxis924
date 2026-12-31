@@ -53,6 +53,8 @@ class BasicAuthoring:
                           existing_visuals: list | None = None):
         """Returns section Markdown; a placeholder in dev mode; None if the provider call fails."""
         if not self.available:
+            if section_label.strip().lower() == "summary":  # plain sentences only, as the content gate asks
+                return f"This lesson covers **{title}**. Configure HF_TOKEN for AI-authored content."
             return (
                 f"## {section_label}\n\n_{instructions}_\n\n"
                 f"This section covers **{title}**{f' — {topic}' if topic else ''}, based on the source below. "
@@ -532,38 +534,41 @@ class BasicAuthoring:
                 scores = clamped
         return {"passed": bool(obj.get("passed")), "scores": scores, "feedback": str(obj["feedback"])}
 
-    def interview_question(self, *, subject: str, level: str, history: list, qnum: int, total: int) -> str:
-        """Return the next interview question as a string."""
+    def interview_plan(self, *, subject: str, level: str, language: str, lessons: list[dict], avoid: list[str]) -> dict | None:
+        """Interview questions written from the lessons, as the model returned them, or None."""
         if not self.available:
-            return f"(Question {qnum}/{total}) Explain a core concept of {subject} at a {level} level."
-        spec = P.INTERVIEW_QUESTION
-        system = spec.render_system(subject=subject, level=level, qnum=qnum, total=total)
-        messages = [{"role": "system", "content": system}]
-        for m in history:
-            role = "user" if m.get("role") == "user" else "assistant"
-            messages.append({"role": role, "content": m["content"]})
-        messages.append({"role": "user", "content": T.INTERVIEW_NEXT_TURN if history else spec.render_user()})
-        return self._chat(messages, temperature=spec.temperature) or (
-            f"(Question {qnum}/{total}) Tell me more about {subject}."
+            return None
+        spec = P.INTERVIEW_PLAN
+        user = spec.render_user(
+            subject=subject, level=level,
+            lessons="\n\n".join(f"### Lesson {n}: {l['title']}\n{l['content']}" for n, l in enumerate(lessons, 1)),
+            coding=T.INTERVIEW_CODING_TASK.format(language=language) if language else T.INTERVIEW_NO_CODING,
+            avoid="\n".join(f"- {q}" for q in avoid) or "(none)",
         )
+        # Never cached: the same lessons must give different questions next time.
+        reply = self._run_llm(spec.system_prompt, user, temperature=spec.temperature, max_tokens=spec.max_tokens,
+                              use_cache=False)
+        return self._safe_json_dict(reply) or None
 
-    def interview_evaluate(self, *, subject: str, level: str, history: list) -> dict:
-        """Return {"score": int 0-100, "feedback": str} for a finished interview."""
-        transcript = "\n".join(
-            T.INTERVIEW_TRANSCRIPT_LINE.format(
-                speaker="Candidate" if m.get("role") == "user" else "Interviewer", content=m["content"])
-            for m in history
-        )
+    def interview_grade(self, *, kind: str, level: str, question: str, key_points: list[str], answer: str,
+                        note: str = "") -> dict | None:
+        """{"score": 0-100, "feedback": str, "follow_up": str} for one answer, or None if it could not be marked."""
         if not self.available:
-            return {"score": 0, "feedback": "AI evaluation unavailable — configure an LLM provider."}
-        parsed = self._safe_json_list(self._ask(P.INTERVIEW_EVALUATE, system={"level": level, "subject": subject},
-                                                transcript=transcript))
-        obj = parsed[0] if parsed and isinstance(parsed[0], dict) else {}
+            return None
+        spec = P.INTERVIEW_GRADE
+        user = spec.render_user(
+            kind={"coding": "code", "fill_blank": "fill in the blank"}.get(kind, "explanation"), level=level, question=question,
+            key_points="\n".join(f"- {p}" for p in key_points), answer=fence_untrusted(answer), note=note or "(none)",
+        )
+        # Never cached: a reply that could not be read must not come back on the next try.
+        obj = self._safe_json_dict(self._run_llm(spec.system_prompt, user, temperature=spec.temperature,
+                                                 max_tokens=spec.max_tokens, use_cache=False))
         try:
-            score = max(0, min(100, int(obj.get("score", 0))))
-        except (TypeError, ValueError):
-            score = 0
-        return {"score": score, "feedback": str(obj.get("feedback") or "No feedback produced.")}
+            score = max(0, min(100, int(obj["score"])))
+        except (KeyError, TypeError, ValueError):
+            return None
+        return {"score": score, "feedback": str(obj.get("feedback") or "").strip(),
+                "follow_up": str(obj.get("follow_up") or "").strip()}
 
     def generate_roadmap(
         self,
