@@ -105,7 +105,7 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
     if (!finishedNow) return null
     const p = plan.progress
     return (
-      <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4 space-y-1.5" data-testid="diagnostic-complete">
+      <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4 space-y-1.5 animate-rise" data-testid="diagnostic-complete">
         <p className="text-sm font-bold text-on-surface inline-flex items-center gap-1.5">
           <CheckCircle2 className="w-4 h-4 text-emerald-300" /> Skill check done
         </p>
@@ -180,7 +180,10 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
   const settled = result?.skill_result
   const finished = plan.status !== "in_progress"
   return (
-    <div className="rounded-xl border border-sky-500/25 bg-[#18221d] p-4 sm:p-5 space-y-4" data-testid="diagnostic-question">
+    <div
+      className="rounded-xl border border-sky-500/25 bg-[#18221d] p-4 sm:p-5 flex flex-col gap-4 min-h-[30rem] sm:min-h-[28rem] animate-rise"
+      data-testid="diagnostic-question"
+    >
       <div className="space-y-2">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -202,7 +205,7 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
         {progress && (
           <>
             <div className="h-1.5 rounded-full bg-surface-container-highest overflow-hidden" aria-hidden>
-              <div className="h-full rounded-full bg-sky-400 transition-[width]"
+              <div className="h-full rounded-full bg-sky-400 transition-[width] duration-500 ease-out"
                 style={{ width: `${(100 * progress.answered) / Math.max(1, progress.answered + progress.left_max)}%` }} />
             </div>
             <p className="text-xs text-on-surface-variant" data-testid="diagnostic-progress">
@@ -216,66 +219,78 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
 
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
 
-      <div>
-        <QuestionText className="text-sm text-on-surface">{item.question}</QuestionText>
+      <div key={item.exercise_id} className="space-y-4 animate-fade">
+        <div>
+          <QuestionText className="text-sm text-on-surface">{item.question}</QuestionText>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2">
+          {item.options.map((opt) => {
+            const right = result && sameAnswer(opt, result.correct_answer)
+            const wrong = result && !result.is_correct && opt === answered?.choice
+            return (
+              <button
+                key={opt}
+                onClick={() => answer(opt)}
+                disabled={busy || !!result}
+                className={`flex items-center gap-3 text-left px-3 py-2.5 rounded-lg border text-sm text-on-surface transition-colors duration-200 ${
+                  right ? "border-emerald-400/50 bg-emerald-400/10"
+                    : wrong ? "border-red-400/50 bg-red-400/10"
+                      : result ? "border-[#3a4a40]/30 opacity-60"
+                        : "border-[#3a4a40]/30 hover:border-primary/40 hover:bg-[#1d2a23] disabled:opacity-50"
+                }`}
+              >
+                <span className="min-w-0 flex-1"><OptionText>{opt}</OptionText></span>
+                {right && <CheckCircle2 aria-label="Right answer" className="w-4 h-4 shrink-0 text-emerald-300" />}
+                {wrong && <XCircle aria-label="Your answer" className="w-4 h-4 shrink-0 text-red-300" />}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2">
-        {item.options.map((opt) => {
-          const right = result && sameAnswer(opt, result.correct_answer)
-          const wrong = result && !result.is_correct && opt === answered?.choice
-          return (
-            <button
-              key={opt}
-              onClick={() => answer(opt)}
-              disabled={busy || !!result}
-              className={`flex items-center gap-3 text-left px-3 py-2.5 rounded-lg border text-sm text-on-surface transition-all ${
-                right ? "border-emerald-400/50 bg-emerald-400/10"
-                  : wrong ? "border-red-400/50 bg-red-400/10"
-                    : result ? "border-[#3a4a40]/30 opacity-60"
-                      : "border-[#3a4a40]/30 hover:border-primary/40 hover:bg-[#1d2a23] disabled:opacity-50"
-              }`}
-            >
-              <span className="min-w-0 flex-1"><OptionText>{opt}</OptionText></span>
-              {right && <CheckCircle2 aria-label="Right answer" className="w-4 h-4 shrink-0 text-emerald-300" />}
-              {wrong && <XCircle aria-label="Your answer" className="w-4 h-4 shrink-0 text-red-300" />}
-            </button>
-          )
-        })}
-        {!result && (
-          <button
-            onClick={() => answer(null)}
-            disabled={busy}
-            className="justify-self-start inline-flex items-center gap-2 min-h-11 px-3 rounded-lg text-sm font-semibold text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
-          >
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />} I don&apos;t know this
-          </button>
-        )}
-      </div>
-
-      {result && (
-        <div role="status" data-testid="diagnostic-feedback" className="rounded-lg border border-[#3a4a40]/30 bg-[#0f1714] p-3 space-y-2">
-          <p className={`text-sm font-bold ${result.is_correct ? "text-emerald-300" : "text-on-surface"}`}>
-            {result.is_correct ? "Right." : answered?.choice === null ? "No problem. The right answer is marked above." : "Not quite. The right answer is marked above."}
-          </p>
-          {result.solution && <QuestionText className="text-sm text-on-surface-variant">{result.solution}</QuestionText>}
-          {settled && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 border-t border-[#3a4a40]/30">
-              <SkillVerdict result={settled} />
-              <p className="text-sm text-on-surface">{settled.skill_name}: {planEffect(settled)}</p>
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+          result ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
+      >
+        <div className="overflow-hidden">
+          {result && (
+            <div role="status" data-testid="diagnostic-feedback" className="rounded-lg border border-[#3a4a40]/30 bg-[#0f1714] p-3 space-y-2 animate-fade">
+              <p className={`text-sm font-bold ${result.is_correct ? "text-emerald-300" : "text-on-surface"}`}>
+                {result.is_correct ? "Right." : answered?.choice === null ? "No problem. The right answer is marked above." : "Not quite. The right answer is marked above."}
+              </p>
+              {result.solution && <QuestionText className="text-sm text-on-surface-variant">{result.solution}</QuestionText>}
+              {settled && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 border-t border-[#3a4a40]/30">
+                  <SkillVerdict result={settled} />
+                  <p className="text-sm text-on-surface">{settled.skill_name}: {planEffect(settled)}</p>
+                </div>
+              )}
             </div>
           )}
         </div>
-      )}
-      {result && (
-        <button
-          onClick={next}
-          autoFocus
-          className="min-h-11 px-4 inline-flex items-center gap-2 rounded-lg bg-sky-500/25 text-sky-50 text-sm font-bold hover:bg-sky-500/35 transition-colors"
-        >
-          {finished ? "See the summary" : "Next question"} <ArrowRight className="w-4 h-4" />
-        </button>
-      )}
+      </div>
+
+      <div className="mt-auto min-h-[2.75rem] flex items-center">
+        {!result ? (
+          <button
+            onClick={() => answer(null)}
+            disabled={busy}
+            className="inline-flex items-center gap-2 min-h-11 px-3 rounded-lg text-sm font-semibold text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
+          >
+            {busy && <Loader2 className="w-4 h-4 animate-spin" />} I don&apos;t know this
+          </button>
+        ) : (
+          <button
+            onClick={next}
+            autoFocus
+            className="min-h-11 px-4 inline-flex items-center gap-2 rounded-lg bg-sky-500/25 text-sky-50 text-sm font-bold hover:bg-sky-500/35 transition-colors animate-fade"
+          >
+            {finished ? "See the summary" : "Next question"} <ArrowRight className="w-4 h-4" />
+          </button>
+        )}
+      </div>
     </div>
   )
 }
