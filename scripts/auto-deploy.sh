@@ -19,6 +19,7 @@ set -uo pipefail
 
 APP_DIR=${APP_DIR:-/opt/praxis924}
 CORE_DIR=${CORE_DIR:-$APP_DIR/praxis924-core}
+ENV_FILE=${ENV_FILE:-$APP_DIR/.env}
 STATE_DIR=${STATE_DIR:-$HOME/.praxis924-deploy}
 GITHUB_REPO=${GITHUB_REPO:-jayantsingh924/praxis924}
 IMAGE_PREFIX=${IMAGE_PREFIX:-ghcr.io/jayantsingh924/praxis924}
@@ -31,7 +32,93 @@ REQUIRED_CHECKS=("Backend (lint & tests)" "Frontend (lint & build)" "Build image
 
 mkdir -p "$STATE_DIR"
 say() { echo "$*"; }
-result() { say "$*"; echo "$(date -Is) $*" > "$STATE_DIR/last-result"; }
+
+# Send a plain-text alert email using the app's existing .env SMTP + ADMIN_EMAIL settings.
+# Deduplicated via $STATE_DIR/last-alert so a persistent HOLD/FAILED does not spam every tick.
+send_alert() {
+  local msg="$1"
+  local last_alert_file="$STATE_DIR/last-alert"
+  local last_alert=""
+  [ -f "$last_alert_file" ] && last_alert=$(cat "$last_alert_file" 2>/dev/null || true)
+  if [ "$msg" = "$last_alert" ]; then
+    return 0
+  fi
+  if ! command -v python3 >/dev/null 2>&1; then
+    say "alert skipped: python3 not found"
+    return 0
+  fi
+  if python3 - "$ENV_FILE" "$msg" <<'PY'
+import os
+import smtplib
+import socket
+import sys
+from email.message import EmailMessage
+
+env_path, alert_msg = sys.argv[1], sys.argv[2]
+cfg = {}
+if os.path.isfile(env_path):
+    with open(env_path, encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("export "):
+                line = line[7:].strip()
+            if "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            val = val.strip()
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                val = val[1:-1]
+            cfg[key.strip()] = val
+
+def get(name, default=""):
+    return (os.environ.get(name) or cfg.get(name) or default).strip()
+
+to_email = get("ALERT_EMAIL") or get("ADMIN_EMAIL")
+smtp_host = get("SMTP_HOST")
+if not to_email or not smtp_host:
+    print("alert skipped: ADMIN_EMAIL/ALERT_EMAIL or SMTP_HOST not configured")
+    sys.exit(2)
+
+smtp_port = int(get("SMTP_PORT", "587"))
+smtp_user = get("SMTP_USER")
+smtp_password = get("SMTP_PASSWORD")
+smtp_from = get("SMTP_FROM_EMAIL") or smtp_user or "no-reply@praxis924.local"
+smtp_use_tls = get("SMTP_USE_TLS", "true").lower() in ("1", "true", "yes", "on")
+
+status = alert_msg.split(":", 1)[0].strip()
+host = socket.gethostname()
+mail = EmailMessage()
+mail["Subject"] = f"[Praxis924 Deploy] {status} on {host}"
+mail["From"] = smtp_from
+mail["To"] = to_email
+mail.set_content(f"Host: {host}\n\n{alert_msg}\n")
+
+with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
+    if smtp_use_tls:
+        server.starttls()
+    if smtp_user:
+        server.login(smtp_user, smtp_password)
+    server.send_message(mail)
+PY
+  then
+    printf '%s' "$msg" > "$last_alert_file"
+  else
+    rc=$?
+    [ "$rc" -ne 2 ] && say "alert email failed (exit $rc)"
+  fi
+}
+
+result() {
+  local msg="$*"
+  say "$msg"
+  echo "$(date -Is) $msg" > "$STATE_DIR/last-result"
+  case "$msg" in
+    HOLD:*|FAILED:*) send_alert "$msg" ;;
+    OK:*) rm -f "$STATE_DIR/last-alert" ;;
+  esac
+}
 
 if [ "${1:-}" = "--status" ]; then
   echo "deployed: $(cat "$STATE_DIR/deployed" 2>/dev/null || echo unknown)"

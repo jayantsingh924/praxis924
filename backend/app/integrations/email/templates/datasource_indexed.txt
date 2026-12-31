@@ -1,0 +1,3 @@
+"$name" finished indexing — $chunk_count chunks embedded and ready for grounding.
+
+$link

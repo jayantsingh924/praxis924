@@ -1,0 +1,9 @@
+$greeting
+
+Someone just tried to create a Praxis924 account using this email address, but you already have one.
+
+If that was you, you can simply sign in. If you've forgotten your password, you can reset it here:
+
+$link
+
+If it wasn't you, no action is needed — no account was created and nothing about your account has changed.

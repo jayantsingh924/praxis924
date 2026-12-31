@@ -1,0 +1,5 @@
+Hi $first_name,
+
+$follower_name just started following you on Praxis924.
+
+$link

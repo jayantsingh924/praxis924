@@ -1,0 +1,5 @@
+Generation failed for "$lesson_title".
+
+Error: $snippet
+
+$link

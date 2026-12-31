@@ -1,0 +1,7 @@
+$reporter_name reported a comment by $comment_author_name on "$lesson_title".
+
+Reason: $reason
+
+Comment: “$snippet”
+
+$link

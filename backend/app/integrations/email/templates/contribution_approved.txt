@@ -1,0 +1,5 @@
+Hi $first_name,
+
+Great news — your lesson submission "$title" was approved and is being turned into a lesson.$feedback_txt
+
+$link

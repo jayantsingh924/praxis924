@@ -1,0 +1,8 @@
+Hi $first_name,
+
+Thanks for reaching out to Praxis924 — your message landed and a real person will read it. We usually reply within a couple of days.
+
+In the meantime, the curriculum is free and open to browse:
+$link
+
+If you didn't contact us, someone entered your address by mistake — you can ignore this.

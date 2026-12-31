@@ -1,0 +1,7 @@
+Hi $first_name,
+
+We've missed you at Praxis924! There's new lessons, exercises, and features waiting for you to pick up right where you left off.
+
+$link
+
+Jump back in whenever you're ready.

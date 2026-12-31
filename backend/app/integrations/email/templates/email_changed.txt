@@ -1,0 +1,7 @@
+The email address on your Praxis924 account was just changed to $new_email.
+
+If you made this change, no action is needed.
+
+If you did NOT make this change, someone may have access to your account. Contact us right away so we can restore it:
+
+$link

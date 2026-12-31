@@ -1,0 +1,5 @@
+Hi $first_name,
+
+You just unlocked "$label" — $description.
+
+$link

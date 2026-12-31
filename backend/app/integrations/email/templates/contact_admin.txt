@@ -1,0 +1,8 @@
+$name <$email> ($origin) sent a message via the contact form.
+
+Topic: $topic
+
+Message:
+$message
+
+Reply to: $email

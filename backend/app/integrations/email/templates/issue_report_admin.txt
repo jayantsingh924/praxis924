@@ -1,0 +1,5 @@
+$reporter_name reported an issue on "$lesson_title".
+
+Reason: $reason$note_txt
+
+$link

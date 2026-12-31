@@ -1,0 +1,5 @@
+Hi $first_name,
+
+Your lesson submission "$title" wasn't accepted this time.$feedback_txt
+
+$link

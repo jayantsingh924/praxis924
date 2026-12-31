@@ -1,0 +1,5 @@
+Confirm your email address to finish securing your Praxis924 account.
+
+$link
+
+This link expires in 24 hours. If you didn't request this, ignore this email.

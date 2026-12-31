@@ -1,0 +1,5 @@
+Hi $first_name,
+
+Congratulations — you completed every lesson in "$framework_name" ($technology_name)!
+
+$link
