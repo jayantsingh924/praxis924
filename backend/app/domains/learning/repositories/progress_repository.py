@@ -123,11 +123,12 @@ class ProgressRepository:
 
     def record_attempt(self, db: Session, *, user_id: UUID, exercise_id: UUID,
                        lesson_id: Optional[UUID], is_correct: bool, answer: Optional[str],
-                       source: str = "practice") -> ExerciseAttempt:
+                       source: str = "practice", revision_id: Optional[UUID] = None) -> ExerciseAttempt:
         """`source` marks WHICH KIND of event this is (ADR 0032): "practice" (the learner
-        studied, then answered) or "diagnostic" (Praxis asked to find out what they already
-        know). Both flow through the same mastery single writer — the marker keeps the two
-        distinguishable without a second stream. Default preserves every existing caller."""
+        studied, then answered), "diagnostic" (Praxis asked to find out what they already
+        know) or "recall" (the quick recall under the reading). The first two flow through the
+        same mastery single writer — the marker keeps them distinguishable without a second
+        stream; a recall is not evidence and moves no mastery. Default preserves every existing caller."""
         # Snapshot what the learner actually answered against (Stage 3). Resolved
         # from the exercise's live content, creating the revision if this is the
         # first attempt against it — which is how the exercises that predate
@@ -136,9 +137,9 @@ class ProgressRepository:
         # Best-effort on purpose: a failure here must not cost the learner their
         # answer. An attempt with a NULL revision degrades to "question no longer
         # available"; a 500 loses the submission outright.
-        revision_id = None
+        # `revision_id` is given only when the learner saw an older version of the question.
         try:
-            revision_id = current_revision_id(db, exercise_id)
+            revision_id = revision_id or current_revision_id(db, exercise_id)
         except Exception:  # noqa: BLE001 - the attempt matters more than the snapshot
             logger.exception("Could not resolve a revision for exercise %s", exercise_id)
             db.rollback()
@@ -178,14 +179,15 @@ class ProgressRepository:
         evidence. An untagged exercise (skill_id NULL) updates no state (D22 / INV-F)."""
         from app.domains.curriculum.models.content import Exercise
         from app.domains.learning.repositories.mastery_repository import mastery_repository
-        if att.exercise_id is None:
+        if att.exercise_id is None or att.source == "recall":
             return
         skill_id = db.query(Exercise.skill_id).filter(Exercise.id == att.exercise_id).scalar()
         if skill_id is None:
             return
         prior = (
             db.query(func.count(ExerciseAttempt.id))
-            .filter(ExerciseAttempt.user_id == att.user_id, ExerciseAttempt.exercise_id == att.exercise_id)
+            .filter(ExerciseAttempt.user_id == att.user_id, ExerciseAttempt.exercise_id == att.exercise_id,
+                    ExerciseAttempt.evidence())
             .scalar() or 0
         )
         mastery_repository.apply_attempt_evidence(
@@ -211,7 +213,7 @@ class ProgressRepository:
                 func.count(ExerciseAttempt.id),
                 func.count(ExerciseAttempt.id).filter(ExerciseAttempt.is_correct.is_(True)),
             )
-            .filter(ExerciseAttempt.user_id == user_id)
+            .filter(ExerciseAttempt.user_id == user_id, ExerciseAttempt.quizzed())
             .one()
         )
         total_attempts = total_attempts or 0
@@ -230,7 +232,8 @@ class ProgressRepository:
         )
         attempt_days = (
             db.query(func.date(ExerciseAttempt.created_at))
-            .filter(ExerciseAttempt.user_id == user_id, ExerciseAttempt.created_at.isnot(None))
+            .filter(ExerciseAttempt.user_id == user_id, ExerciseAttempt.studied(),
+                    ExerciseAttempt.created_at.isnot(None))
             .distinct()
             .all()
         )
@@ -285,7 +288,8 @@ class ProgressRepository:
         )
         attempt_days = (
             db.query(ExerciseAttempt.user_id, func.date(ExerciseAttempt.created_at))
-            .filter(ExerciseAttempt.user_id.in_(user_ids), ExerciseAttempt.created_at.isnot(None))
+            .filter(ExerciseAttempt.user_id.in_(user_ids), ExerciseAttempt.studied(),
+                    ExerciseAttempt.created_at.isnot(None))
             .distinct()
             .all()
         )
@@ -386,7 +390,7 @@ class ProgressRepository:
             )
             attempts = (
                 db.query(ExerciseAttempt.user_id)
-                .filter(func.date(ExerciseAttempt.created_at) == day)
+                .filter(func.date(ExerciseAttempt.created_at) == day, ExerciseAttempt.studied())
                 .distinct()
             )
             return {uid for (uid,) in completions.all()} | {uid for (uid,) in attempts.all()}

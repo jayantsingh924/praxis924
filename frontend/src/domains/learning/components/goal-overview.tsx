@@ -26,6 +26,7 @@ import {
   RefreshCw, Target, Pencil, Sparkles, CircleDashed, GraduationCap, ShieldCheck, Hourglass,
 } from "lucide-react"
 import type { GoalPath, GoalPathItem, GoalSkillGap, GoalRequirement } from "../api/goal-path-service"
+import { lessonStepHref } from "../lib/lesson-steps"
 
 const card = "rounded-2xl border border-outline-variant/25 bg-surface-container-low"
 
@@ -325,8 +326,9 @@ function SkillGroup({ title, gaps, statusOf }: {
 /* ------------------------------------------------------------------------- the plan */
 
 export function PlanList({ items, skipped }: { items: GoalPathItem[]; skipped: GoalPathItem[] }) {
-  if (items.length === 0 && skipped.length === 0) return null
+  if (items.length === 0 && !skipped.some((i) => i.removed_lessons?.length)) return null
   const lessonCount = items.filter((i) => i.lesson_id).length
+  const removed = skipped.flatMap((i) => i.removed_lessons ?? [])
   return (
     <section className={`${card} p-5 sm:p-6 space-y-3`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -335,10 +337,10 @@ export function PlanList({ items, skipped }: { items: GoalPathItem[]; skipped: G
           <span className="text-xs text-on-surface-variant">{lessonCount} lesson{lessonCount === 1 ? "" : "s"}</span>
         )}
       </div>
-      {skipped.length > 0 && (
+      {removed.length > 0 && (
         <p className="text-sm text-emerald-300 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
-          We skipped {skipped.length} lesson{skipped.length === 1 ? "" : "s"} you already know.
+          We skipped {removed.length} lesson{removed.length === 1 ? "" : "s"} you already know.
         </p>
       )}
       {items.length > 0 && (
@@ -346,13 +348,17 @@ export function PlanList({ items, skipped }: { items: GoalPathItem[]; skipped: G
           {items.map((i, idx) => <PlanRow key={i.id} item={i} index={idx} />)}
         </ol>
       )}
-      {skipped.length > 0 && (
+      {removed.length > 0 && (
         <details className="group">
           <summary className="cursor-pointer select-none list-none inline-flex items-center gap-1 text-xs text-on-surface-variant hover:text-on-surface">
             <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" /> Show skipped lessons
           </summary>
           <ul className="mt-2 divide-y divide-outline-variant/15 rounded-xl border border-outline-variant/15 overflow-hidden opacity-80">
-            {skipped.map((i) => <PlanRow key={i.id} item={i} />)}
+            {removed.map((l) => (
+              <li key={l.id}>
+                <Link href={`/learn/lessons/${l.id}`} className="block px-3.5 py-3 text-sm text-on-surface bg-surface/40 hover:bg-surface-container transition-colors">{l.title}</Link>
+              </li>
+            ))}
           </ul>
         </details>
       )}
@@ -365,7 +371,7 @@ function PlanRow({ item, index }: { item: GoalPathItem; index?: number }) {
   const done = item.status === "completed"
   const title = validate ? `Practice ${item.skill_name ?? "this skill"}` : item.lesson_title || item.title
   const href = item.lesson_id ? `/learn/lessons/${item.lesson_id}`
-    : validate && item.practice_lesson_id ? `/practice/${item.practice_lesson_id}` : null
+    : validate && item.practice_lesson_id ? lessonStepHref(item.practice_lesson_id, "quiz") : null
   const body = (
     <div className="flex items-center gap-3 px-3.5 py-3">
       <span className="w-6 h-6 rounded-full bg-surface-container-high text-[11px] font-semibold text-on-surface-variant flex items-center justify-center shrink-0">

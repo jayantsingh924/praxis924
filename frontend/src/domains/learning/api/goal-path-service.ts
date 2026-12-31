@@ -47,6 +47,8 @@ export interface GoalPathItem {
   lesson_title: string | null
   /** `validate` only: the lesson whose quiz can confirm the skill. */
   practice_lesson_id?: string | null
+  /** `skip` only: the lessons this proven skill took off the plan. */
+  removed_lessons?: { id: string; title: string }[]
   reason: string
   status: string
   week_number?: number | null
@@ -182,11 +184,50 @@ export interface DiagnosticPlan {
   complete: boolean
   assessed_count?: number
   remaining_count?: number
+  /** Where the next question sits: "question 2 of up to 3" on this skill. */
+  current?: { skill_name: string; question_number: number; questions_max: number } | null
+  /** The check as a whole. The number left is a range: answers decide when a skill is done. */
+  progress?: {
+    skills_done: number; skills_total: number
+    answered: number; correct: number
+    left_min: number; left_max: number
+  }
   /** Required skills Praxis has no questions for yet, by name. */
   unassessable?: string[]
 }
 
 export type DiagnosticStatus = "in_progress" | "complete" | "nothing_to_assess"
+
+/** One checked skill: the answers, and what they did to the plan. */
+export interface SkillCheckResult {
+  skill_id: string
+  skill_name: string
+  /** The goal path's own status, same vocabulary as `GoalSkillGap.status`. */
+  status: string
+  settled: boolean
+  practised_since: boolean
+  correct: number
+  asked: number
+  removed_lessons: { id: string; title: string }[]
+  kept_lessons: { id: string; title: string }[]
+  questions: { question: string; your_answer: string | null; correct_answer: string | null; is_correct: boolean }[]
+}
+
+export interface SkillCheckResults {
+  skills: SkillCheckResult[]
+  answered: number
+  correct: number
+  removed_lessons: number
+}
+
+export interface DiagnosticAnswer {
+  is_correct: boolean
+  correct_answer: string | null
+  solution: string | null
+  /** Set once this answer settled the skill. */
+  skill_result: SkillCheckResult | null
+  plan: DiagnosticPlan
+}
 
 export const diagnosticService = {
   /** Recomputed server-side on every call — there is no stored session to resume. */
@@ -194,9 +235,14 @@ export const diagnosticService = {
     const { data } = await apiClient.get<DiagnosticPlan>("/diagnostic/plan")
     return data
   },
-  /** Graded server-side; returns the refreshed plan so the caller never re-derives progress. */
-  async answer(exerciseId: string, answer: string): Promise<{ is_correct: boolean; plan: DiagnosticPlan }> {
-    const { data } = await apiClient.post("/diagnostic/answer", { exercise_id: exerciseId, answer })
+  async results(): Promise<SkillCheckResults> {
+    const { data } = await apiClient.get<SkillCheckResults>("/diagnostic/results")
+    return data
+  },
+  /** Graded server-side; returns the refreshed plan so the caller never re-derives progress.
+   *  `null` = "I don't know". */
+  async answer(exerciseId: string, answer: string | null): Promise<DiagnosticAnswer> {
+    const { data } = await apiClient.post<DiagnosticAnswer>("/diagnostic/answer", { exercise_id: exerciseId, answer })
     return data
   },
 }

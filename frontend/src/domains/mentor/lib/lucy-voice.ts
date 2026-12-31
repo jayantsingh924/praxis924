@@ -203,8 +203,6 @@ export const LUCY_QUIZ = {
 export const MENTOR_LOOP = {
   /** Intro label — the lesson opens as a mission, not a document. */
   missionTag: "today's mission",
-  /** Checkpoint lead — a real retrieval question (B7), mid-lesson, evidence-recording. */
-  checkpointLead: "Quick check.",
   /** Post-reading reflection, derived ONLY from what actually happened this session. */
   reflection: (taken: number, solid: number): string =>
     solid === taken
@@ -496,7 +494,7 @@ export function narrateMentorNotes(
 export const MENTOR_NOTES_CTA = "Practice it now"
 
 /** The explicit finish-reading act (state machine D4). The learner says it; Lucy
- * only explains why she asks — reading is never tracked (C5), only told. */
+ * only explains why she asks. Time on the page is saved, but never read as "has read it" (C5). */
 /* The declaration, and what it is NOT (owner, 2026-08-07).
  *
  * The mechanism was always right — `finishReading` records an ACT and nothing else, and the
@@ -509,24 +507,19 @@ export const MENTOR_NOTES_CTA = "Practice it now"
  * outright what completes the lesson, so the button cannot be mistaken for the end. */
 export const LESSON_FINISH = {
   cta: "I've Finished Reading",
-  note: "You tell me when the read-through is done — I never track it.",
+  note: "You tell me when you've read it. I never guess that from your scrolling or your time here.",
   /** Stated plainly, because the whole confusion was an unstated handoff. */
   handoff: "Next: check your understanding — the quiz is what completes this lesson.",
   done: "Reading complete",
-  next: "Ready for your checkpoint?",
+  next: "Ready for the quiz?",
 } as const
 
-/** The Checkpoint Overlay (Step 2C). Lucy is the MENTOR here, never the examiner
- * (owner ruling): she frames the moment and hands over; the system owns the
- * question. Skipping is a real, unpunished choice — "Keep reading" is offered as
- * plainly as answering, and it costs the learner nothing. */
+/** The Quick recall at the end of the reading. Lucy is the MENTOR here, never the examiner
+ * (owner ruling): she frames the moment; the system owns the question. Skipping is a real,
+ * unpunished choice, and the way to the quiz is always beside it. */
 export const CHECKPOINT = {
-  lead: "Let's check this before we move on.",
-  label: (n: number, total: number) => `Quick Check · ${n} of ${total}`,
-  /** The inline trigger in the reading flow — never a sticky reminder. */
-  trigger: "Take the quick check",
-  close: "Keep reading",
-  closeAnswered: "Back to the lesson",
+  title: "Quick recall",
+  lead: "Try to answer from memory before you look back. This is practice, not your quiz.",
 } as const
 
 /* ─────────── The finish moment (Step 2D) ───────────
@@ -571,6 +564,8 @@ export const FINISH = {
   ctaPractice: (skill: string) => `Practice ${skill}`,
   ctaNextLesson: "Continue",
   ctaLesson: "Back to the lesson",
+  /** The quiz ends here; the act itself is offered on the result screen. */
+  ctaResult: "See your result",
 } as const
 
 function seededIndex(seed: string, n: number): number {
@@ -630,10 +625,10 @@ export const RESUME = {
 export const JOURNEY_ACTS: Record<JourneyAct, { kicker: string; cta: string }> = {
   read_lesson: { kicker: "Up next", cta: "Start the lesson" },
   finish_reading: { kicker: "Where you left off", cta: "Let's continue" },
-  take_checkpoint: { kicker: "Quick check before the quiz", cta: "Take the check" },
+  take_checkpoint: { kicker: "Quick recall before the quiz", cta: "Try the quick recall" },
   // The line that could not be said before: Resume's finest word was "continue_lesson",
   // so a learner who had finished reading was told to continue reading.
-  take_quiz: { kicker: "Your checkpoint is waiting", cta: "Take the Quick Check" },
+  take_quiz: { kicker: "Your checkpoint is waiting", cta: "Take the quiz" },
   review_answers: { kicker: "Worth another look", cta: "Review your answers" },
   continue_practice: { kicker: "Prove it in code", cta: "Practice this" },
   next_lesson: { kicker: "Up next in your path", cta: "Next lesson" },

@@ -27,7 +27,7 @@
 "use client"
 
 import Link from "next/link"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   BookOpen,
@@ -134,13 +134,17 @@ export default function DashboardPage() {
   // Reuses the page's existing reload counter, so evidence arriving from the assessment
   // recomputes learner state (and with it Today's Mission) instead of leaving a plan that was
   // built before the learner told us anything.
-  const loadCore = useCallback(() => setCoreReload((n) => n + 1), [])
+  // Quietly: the skeletons would unmount the skill check after every answer, closing it and
+  // losing the result it had just shown.
+  const quietReload = useRef(false)
+  const loadCore = useCallback(() => { quietReload.current = true; setCoreReload((n) => n + 1) }, [])
 
   useEffect(() => {
     if (!userId) return
     let cancelled = false
     ;(async () => {
-      setCoreLoading(true)
+      if (!quietReload.current) setCoreLoading(true)
+      quietReload.current = false
       setCoreError(null)
       try {
         const learnerState = await learnerService.getState()
@@ -300,7 +304,8 @@ export default function DashboardPage() {
          never out-claim it. `goalProgress` wins when present — Mentor Notes must not say
          "0 of 154" beside a Today's Progress tile that (below) says "2 of 8 requirements". */
       facts={lstate ? {
-        scopeName: goalProgress ? "requirements" : positionProgress?.scope === "platform" ? null : positionProgress?.name,
+        counts: goalProgress ? "requirements" : "lessons",
+        scopeName: positionProgress?.scope === "platform" ? null : positionProgress?.name,
         completed: goalProgress?.completed ?? positionProgress?.completed,
         total: goalProgress?.total ?? positionProgress?.total,
         streakDays: lstate.streak.days,
@@ -478,6 +483,16 @@ export default function DashboardPage() {
               </div>
             </>
           )}
+        </section>
+      ) : goalFirst && !assessmentPending && mission?.items.length === 0 && goalProgress && goalProgress.completed === goalProgress.total ? (
+        // EVERYTHING PROVEN. No lesson is left to offer, and saying nothing at all read as broken.
+        <section className="rounded-xl border border-primary/30 bg-primary/5 p-4 animate-rise" data-testid="todays-journey">
+          <h3 className="font-bold text-on-surface text-title-md">You&apos;ve shown every skill Praxis can check for this goal</h3>
+          <p className="mt-1 text-sm text-on-surface-variant">No lessons are left on your plan.</p>
+          <Link href="/goal" {...mark(true)}
+            className="mt-3 inline-flex px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors">
+            See your goal
+          </Link>
         </section>
       ) : null}
 

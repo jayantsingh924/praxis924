@@ -15,6 +15,7 @@ import uuid
 from datetime import datetime
 from uuid import UUID
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.domains.learning.models.skill import SkillNode, SkillEdge
@@ -49,11 +50,9 @@ class PlannerService:
     def get_or_build_plan(self, db: Session, user_id: UUID, now: datetime) -> LearnerDailyPlan:
         """Lazily build (once) and cache the plan for today's UTC day; stable within the day."""
         today = now.date()
-        existing = (
-            db.query(LearnerDailyPlan)
-            .filter(LearnerDailyPlan.user_id == user_id, LearnerDailyPlan.plan_date == today)
-            .first()
-        )
+        cached = db.query(LearnerDailyPlan).filter(
+            LearnerDailyPlan.user_id == user_id, LearnerDailyPlan.plan_date == today)
+        existing = cached.first()
         if existing is not None:
             return existing   # INV-36: no churn within the day
 
@@ -63,7 +62,16 @@ class PlannerService:
             est_minutes=sum(i["est_minutes"] for i in items),
             engine_version=ms.ENGINE_VERSION, rule_version=RULE_VERSION,
         )
-        db.add(plan)
+        # The dashboard asks for the plan from several requests at once. Whoever writes second
+        # takes the plan that is already there instead of failing on the one-per-day constraint.
+        try:
+            with db.begin_nested():
+                db.add(plan)
+        except IntegrityError:
+            existing = cached.first()
+            if existing is None:
+                raise
+            return existing
         db.commit()
         db.refresh(plan)
 

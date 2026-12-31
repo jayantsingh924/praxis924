@@ -17,6 +17,7 @@ import type { PriorAttempt } from "../api/progress-service"
 import { timeAgo } from "@/shared/ui/chat-avatar"
 import { enqueueAttempt } from "../api/offline-queue"
 import { Modal } from "@/shared/ui/modal"
+import { extractError } from "@/shared/api/errors"
 
 const EX_LABELS: Record<string, string> = {
   mcq: "Multiple Choice",
@@ -67,10 +68,10 @@ export function ExerciseItem({
   onRecorded,
   variant = "inline",
   prior = null,
-  teachingSuppressed = false,
   askLucyReturn,
   stagger = true,
   layout = "stacked",
+  recall = false,
 }: {
   ex: Exercise
   index: number
@@ -111,15 +112,6 @@ export function ExerciseItem({
    */
   prior?: PriorAttempt | null
   /**
-   * Hide this card's explanation while ANOTHER surface is teaching the same
-   * question (today: the finish moment's review walk, which sits over the quiz
-   * list). Product principle — **one moment, one teacher, one explanation**:
-   * the same teaching arriving from two places at once reads as two voices,
-   * the way the dashboard's competing CTAs did. The card keeps its answer state;
-   * only the teaching is withheld, and it returns the moment the layer closes.
-   */
-  teachingSuppressed?: boolean
-  /**
    * D22 — the rise animation is staggered by `index` so a LIST of cards cascades
    * in. A stepper shows one card at a time, where that same delay reads as the
    * question being slow to arrive (question 8 would wait 420ms). Presentation
@@ -131,10 +123,13 @@ export function ExerciseItem({
    *             This is the frozen 2C layout; it must render exactly as it always has.
    * "split"   — the practice stepper. Question + options hold a stable left column and the
    *             explanation lands in a reserved right panel, so answering never pushes the
-   *             card (and the Next control) down the screen. Below `lg` the panel becomes a
-   *             pinned bottom sheet, with a matching spacer so it covers nothing.
+   *             card (and the Next control) down the screen. On a phone the panel is a pinned
+   *             bottom sheet, with a matching spacer so it covers nothing.
    */
   layout?: "stacked" | "split"
+  /** The quick recall under a lesson: the answer is not part of the quiz, and the verdict and
+   *  its explanation appear at once, right or wrong. */
+  recall?: boolean
 }) {
   const restorable = prior && !prior.stale && prior.answer !== null
   const [picked, setPicked] = useState<string | null>(
@@ -155,6 +150,7 @@ export function ExerciseItem({
   // Set once the attempt is recorded and wrong — powers the "Ask Lucy about
   // this" entry point (error-correction grounding is per-message, keyed off
   // this specific attempt id).
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [wrongAttemptId, setWrongAttemptId] = useState<string | null>(
     restorable && !prior!.is_correct ? prior!.attempt_id : null,
   )
@@ -203,6 +199,10 @@ export function ExerciseItem({
     restorable ? prior!.is_correct : null,
   )
 
+  // Fixed at mount: the host re-reads `prior` after every answer, and dropping this line then
+  // would move the options under the learner's finger.
+  const [openedStale] = useState(!!prior?.stale)
+
   /** Clear the answer so the learner can attempt it again for real. Unlimited by ruling
    *  (owner, 2026-08-08): the backend already records repeat attempts, and each retry stays
    *  an ordinary new attempt in the existing evidence stream — no cap, no special-casing. */
@@ -215,6 +215,7 @@ export function ExerciseItem({
     setWrongAttemptId(null)
     setRestoredOutcome(null)
     setAttemptOutcome(null)
+    setSaveError(null)
   }
 
   const isTyped = ex.exercise_type === "fill_blank" || ex.exercise_type === "calculation"
@@ -231,9 +232,8 @@ export function ExerciseItem({
     // a leniency: an MCQ's options are AUTHORED to be distinct, so any two that fall
     // within 1% of each other are distinct on purpose. With the answer `5.0`, the options
     // `5` and `5.00` both parsed to 5 and were marked correct alongside it — three green
-    // ticks on one question. Worse, the picked option's verdict is what gets recorded
-    // (the server stores the client's `is_correct` verbatim), so picking `5` for
-    // `float(5)` was written into the learner's evidence as a correct answer.
+    // ticks on one question. The server marks by the same rule (answer_marking.py), so a
+    // change here needs the same change there or the screen will contradict the score.
     //
     // The lessons where this fires are precisely the ones about int vs float, where
     // `5 != 5.0` IS the question. Leniency there teaches the opposite of the lesson.
@@ -258,12 +258,15 @@ export function ExerciseItem({
   }
 
   // Record the first definitive answer for this exercise (MCQ pick / fill-blank check).
-  const recordOnce = (correct: boolean, answer: string) => {
+  const recordOnce = (correct: boolean, answer: string, optionIndex: number | null = null) => {
     if (recorded) return
     setRecorded(true)
     setAttemptOutcome(correct) // provisional; the server's verdict replaces it below
     onAnswered?.(ex.id, correct)
-    progressService.recordAttempt(ex.id, correct, lessonId, answer)
+    const submission = {
+      exerciseId: ex.id, lessonId, answer, optionIndex, contentVersion: ex.content_version ?? null, recall,
+    }
+    progressService.recordAttempt(submission)
       .then(({ attemptId, isCorrect: recordedCorrect }) => {
         setAttemptOutcome(recordedCorrect)
         if (!recordedCorrect) setWrongAttemptId(attemptId)
@@ -273,11 +276,9 @@ export function ExerciseItem({
       .catch((err) => {
         // No `response` means the request never reached the server (offline) —
         // queue it for replay instead of silently dropping the attempt. A real
-        // server error (4xx/5xx) is left as-is; the answer was still recorded
-        // on screen, only the server-side persistence failed.
-        if (!err?.response) {
-          enqueueAttempt({ exerciseId: ex.id, lessonId, isCorrect: correct, answer }).catch(() => {})
-        }
+        // server error has to be said: this answer is on screen but not in the score.
+        if (!err?.response) enqueueAttempt(submission).catch(() => {})
+        else setSaveError(extractError(err, "Your answer couldn't be saved. Please reload and try again."))
       })
   }
 
@@ -294,18 +295,18 @@ export function ExerciseItem({
 
   const feedbackNode = (
     <>
+      {saveError && <p role="alert" className="text-sm text-amber-300">{saveError}</p>}
       {/* The verdict, stated once. In "split" this is the panel's lead — a correct answer gets
           feedback too, not just a wrong one, so the panel is never empty after answering. */}
-      {split && picked && ex.exercise_type === "mcq" && (
+      {(split || recall) && picked && ex.exercise_type === "mcq" && (
         <p className={`flex items-center gap-1.5 text-sm font-bold ${mcqOutcome ? "text-emerald-300" : "text-red-300"}`}>
           {mcqOutcome ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <XCircle className="w-4 h-4 shrink-0" />}
           {mcqOutcome ? "Correct!" : "Not quite."}
         </p>
       )}
 
-      {/* MCQ explanation (the correct option is already highlighted in the options list).
-          Suppressed while another surface teaches this same question — see `teachingSuppressed`. */}
-      {!teachingSuppressed && picked && ex.exercise_type === "mcq" && (ex.solution || ex.answer) && (
+      {/* MCQ explanation (the correct option is already highlighted in the options list). */}
+      {picked && ex.exercise_type === "mcq" && (ex.solution || ex.answer) && (
         <div>
           {!revealed ? (
             <button
@@ -316,7 +317,7 @@ export function ExerciseItem({
             </button>
           ) : (
             <div className="text-sm text-on-surface-variant space-y-1.5">
-              {split && (
+              {(split || recall) && (
                 <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/60">
                   Why this is right
                 </p>
@@ -367,6 +368,7 @@ export function ExerciseItem({
    *  desktop panel's placeholder — the column itself is always rendered, so its width never
    *  changes and the left column never reflows. */
   const hasFeedback = Boolean(
+    saveError ||
     (picked && ex.exercise_type === "mcq") ||
     (recorded && attemptOutcome === false) ||
     wrongAttemptId,
@@ -404,7 +406,9 @@ export function ExerciseItem({
       {/* Step 2 — the platform remembering, said plainly. Restored answers get
           their history line + a way back in; a stale record says so honestly
           rather than pretending the old answer still applies. */}
-      {restorable && recorded && (
+      {/* Only for an answer from an EARLIER visit. The host re-reads `prior` after each new
+          answer, so testing `recorded` here pushed the options down as soon as it was saved. */}
+      {restorable && restoredOutcome !== null && (
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-on-surface-variant/70">
           <span>
             {LUCY_QUIZ.priorAnswer(prior!.is_correct, timeAgo(prior!.created_at))}
@@ -419,7 +423,7 @@ export function ExerciseItem({
           </button>
         </p>
       )}
-      {prior && prior.stale && (
+      {openedStale && (
         <p className="mt-2 text-[11px] text-on-surface-variant/60">{LUCY_QUIZ.priorStale}</p>
       )}
 
@@ -440,8 +444,10 @@ export function ExerciseItem({
             return (
               <li key={idx}>
                 <button
-                  onClick={() => { if (!picked) { setPicked(o); setPickedIndex(origIndex); recordOnce(correct, o); if (!correct) setRevealed(true) } }}
-                  disabled={!!picked}
+                  onClick={() => { if (!picked) { setPicked(o); setPickedIndex(origIndex); recordOnce(correct, o, origIndex); if (!correct || recall) setRevealed(true) } }}
+                  // A disabled button drops the keyboard back to the top of the page.
+                  disabled={!!picked && !recall}
+                  aria-disabled={!!picked}
                   className={`group w-full text-left text-sm px-3 py-2.5 rounded-xl border transition-all duration-150 flex items-center gap-3 ${picked ? "cursor-default" : "active:scale-[0.99]"} ${cls}`}
                 >
                   <span className={`shrink-0 w-6 h-6 rounded-md grid place-items-center text-xs font-bold transition-colors ${badge}`}>{letter}</span>
@@ -488,7 +494,7 @@ export function ExerciseItem({
               <Eye className="w-3.5 h-3.5" /> Show {ex.exercise_type === "calculation" ? "solution" : "answer"}
             </button>
           ) : (
-            !teachingSuppressed && <AnswerFeedback ex={ex} typed={typed} isCorrect={isCorrect} />
+            <AnswerFeedback ex={ex} typed={typed} isCorrect={isCorrect} />
           )}
         </div>
       )}
@@ -564,7 +570,7 @@ export function ExerciseItem({
       )}
 
       {/* STACKED keeps the original in-flow placement, unchanged. */}
-      {!split && <div className="mt-3 space-y-3">{feedbackNode}</div>}
+      {!split && <div role={recall ? "status" : undefined} className="mt-3 space-y-3">{feedbackNode}</div>}
 
       </div>{/* /left column */}
 
@@ -577,7 +583,8 @@ export function ExerciseItem({
       )}
       </div>{/* /grid */}
 
-      {/* SPLIT · below lg — a pinned bottom sheet (the mockup's mobile behaviour), plus a
+      {/* SPLIT · below lg the panel follows the options. On a phone it is a sheet pinned above
+          the app's bottom navigation (4rem), plus a
           spacer of the same order of height INSIDE the card so the sheet covers neither the
           rest of the card nor the stepper's Previous/Next row beneath it. The sheet is
           deliberately NOT a <Modal>: it must not trap focus or lock scrolling — the learner
@@ -586,11 +593,10 @@ export function ExerciseItem({
         <>
           {/* Matches the sheet's max height exactly — a shorter spacer would let a tall
               explanation cover the stepper's Previous/Next row. */}
-          <div aria-hidden className="lg:hidden h-[45vh]" />
+          <div aria-hidden className="md:hidden h-[45vh]" />
           <div
             data-feedback-panel
-            className="lg:hidden fixed inset-x-0 z-40 border-t border-[#3a4a40]/40 bg-[#18221d] shadow-[0_-8px_24px_rgba(0,0,0,0.45)] max-h-[45vh] overflow-y-auto px-4 py-3"
-            style={{ bottom: "var(--lucy-lane-bottom, 0px)" }}
+            className="lg:hidden border-t border-[#3a4a40]/40 md:mt-4 md:pt-3 max-md:fixed max-md:inset-x-0 max-md:z-40 max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-md:bg-[#18221d] max-md:shadow-[0_-8px_24px_rgba(0,0,0,0.45)] max-md:max-h-[45vh] max-md:overflow-y-auto max-md:px-4 max-md:py-3"
           >
             {feedbackPanel}
           </div>

@@ -40,6 +40,11 @@ class GoalSkillGapOut(BaseModel):
     reason: str
 
 
+class GoalLessonRef(BaseModel):
+    id: UUID
+    title: str
+
+
 class GoalPathItemOut(BaseModel):
     id: str
     action: str
@@ -52,6 +57,8 @@ class GoalPathItemOut(BaseModel):
     # `validate` only: the lesson whose quiz can confirm the skill. Not `lesson_id`, because a
     # validation is not a lesson and must not be counted or completed as one.
     practice_lesson_id: Optional[UUID] = None
+    # `skip` only: the lessons this proven skill took off the plan.
+    removed_lessons: list[GoalLessonRef] = Field(default_factory=list)
     reason: str
     status: str = "pending"
     week_number: Optional[int] = None

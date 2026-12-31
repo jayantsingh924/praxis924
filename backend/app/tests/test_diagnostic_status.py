@@ -75,10 +75,12 @@ def test_assessed_skill_leaves_the_list_but_is_counted(db_session, client):
     goal_path_service.create_from_jd(db_session, user_id=user.id, jd_text=JD, title="BE")
     h = _headers(client, user)
     first = _plan(client, h)["next_item"]
-    r = client.post("/api/v1/diagnostic/answer", headers=h,
-                    json={"exercise_id": first["exercise_id"], "answer": "right"}).json()
-    assert r["skill"]["assessed"] is True, "premise: the policy speaks after this answer"
-    plan = r["plan"]
+    plan = _plan(client, h)
+    for _ in range(dx.SETTLING_ANSWERS):
+        r = client.post("/api/v1/diagnostic/answer", headers=h,
+                        json={"exercise_id": plan["next_item"]["exercise_id"], "answer": "right"}).json()
+        plan = r["plan"]
+    assert r["skill"]["assessed"] is True, "premise: these answers settle the skill"
     assert first["skill_id"] not in {s["skill_id"] for s in plan["skills"]}
     assert plan["assessed_count"] == 1
     assert plan["status"] == "in_progress"

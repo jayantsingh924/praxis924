@@ -47,7 +47,7 @@ def _require_lesson(db: Session, lesson_id: UUID) -> None:
         ContentItem.id == lesson_id, ContentItem.deleted_at.is_(None)
     ).first():
         raise ResourceNotFoundError("Lesson not found")
-from app.domains.learning.schemas.progress import LessonProgressOut, CompleteRequest, AttemptRequest, ProgressSummaryOut, ReviewItemOut, ReviewRequest, ReviewResultOut, LessonStateOut, LessonAttemptsOut, ExerciseAttemptOut, NextActionOut
+from app.domains.learning.schemas.progress import LessonProgressOut, CompleteRequest, AttemptRequest, ProgressSummaryOut, ReviewItemOut, ReviewRequest, ReviewResultOut, LessonStateOut, LessonAttemptsOut, ExerciseAttemptOut, LessonResultOut, NextActionOut
 
 router = APIRouter()
 
@@ -141,25 +141,42 @@ def lesson_attempts(
 
     rows = (
         db.query(ExerciseAttempt)
-        .filter(ExerciseAttempt.user_id == user.id, ExerciseAttempt.exercise_id.in_(exercise_ids))
+        .filter(ExerciseAttempt.user_id == user.id, ExerciseAttempt.exercise_id.in_(exercise_ids),
+                ExerciseAttempt.studied())   # a skill-check answer is not a quiz answer
         .order_by(ExerciseAttempt.created_at.asc())
         .all()
     )
-    latest: dict = {}
-    counts: dict = {}
-    for a in rows:
-        latest[a.exercise_id] = a          # ascending → last write wins
-        counts[a.exercise_id] = counts.get(a.exercise_id, 0) + 1
 
-    out = []
-    for eid, a in latest.items():
-        # No snapshot (pre-Stage-3 attempt) or a newer revision ⇒ stale.
-        stale = a.exercise_revision_id is None or a.exercise_revision_id != current_revision_id(db, eid)
-        out.append(ExerciseAttemptOut(
-            exercise_id=eid, attempt_id=a.id, is_correct=a.is_correct, answer=a.answer,
-            created_at=a.created_at, attempts=counts[eid], stale=stale,
-        ))
-    return LessonAttemptsOut(lesson_id=lesson_id, attempts=out)
+    def latest_of(attempts: list) -> list:
+        latest: dict = {}
+        counts: dict = {}
+        for a in attempts:
+            latest[a.exercise_id] = a          # ascending → last write wins
+            counts[a.exercise_id] = counts.get(a.exercise_id, 0) + 1
+        out = []
+        for eid, a in latest.items():
+            # No snapshot (pre-Stage-3 attempt) or a newer revision ⇒ stale.
+            stale = a.exercise_revision_id is None or a.exercise_revision_id != current_revision_id(db, eid)
+            out.append(ExerciseAttemptOut(
+                exercise_id=eid, attempt_id=a.id, is_correct=a.is_correct, answer=a.answer,
+                created_at=a.created_at, attempts=counts[eid], stale=stale,
+            ))
+        return out
+
+    return LessonAttemptsOut(
+        lesson_id=lesson_id,
+        attempts=latest_of([a for a in rows if a.source != "recall"]),
+        recall=latest_of([a for a in rows if a.source == "recall"]),
+    )
+
+
+@router.get("/lessons/{lesson_id}/result", response_model=LessonResultOut)
+def lesson_result(lesson_id: UUID, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The learner's score for this lesson. Reports only; what to do next is on `/state`."""
+    from app.domains.learning.services import lesson_result_service
+
+    _require_lesson(db, lesson_id)
+    return LessonResultOut(lesson_id=lesson_id, quiz=lesson_result_service.quiz_result(db, user.id, lesson_id))
 
 
 @router.get("/frameworks/{framework_id}/lesson-states", response_model=list[LessonStateOut])
@@ -279,21 +296,28 @@ def record_attempt(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    from app.domains.learning.services import achievement_service
+    from app.domains.learning.services import achievement_service, answer_marking
 
-    if not db.query(Exercise.id).filter(Exercise.id == exercise_id).first():
+    exercise = db.query(Exercise).filter(Exercise.id == exercise_id).first()
+    if exercise is None:
         raise ResourceNotFoundError("Exercise not found")
     if payload.lesson_id:
         _require_lesson(db, payload.lesson_id)
+    shown = answer_marking.question_as_shown(db, exercise, payload.content_version)
     attempt = progress_repository.record_attempt(
-        db, user_id=user.id, exercise_id=exercise_id,
-        lesson_id=payload.lesson_id, is_correct=payload.is_correct, answer=payload.answer,
+        db, user_id=user.id, exercise_id=exercise_id, lesson_id=payload.lesson_id,
+        is_correct=answer_marking.is_correct(shown, payload.answer, payload.option_index), answer=payload.answer,
+        revision_id=None if shown is exercise else shown.id,
+        source="recall" if payload.recall else "practice",
     )
     # State machine D7 bridge: an attempt may have just earned the quiz gate —
     # materialize legacy `completed` for the aggregate pipeline (summary, resume,
     # achievements), server-side. The frontend no longer writes completion.
     if payload.lesson_id:
         from app.domains.curriculum.services import lesson_state_service
+        # Answering is opening. A direct quiz link whose open call was lost used to leave a
+        # fully answered lesson `unread`.
+        lesson_state_service.record_open(db, user.id, payload.lesson_id)
         lesson_state_service.sync_legacy_completed(db, user.id, payload.lesson_id)
     achievement_service.sync_achievements_and_notify(db, user.id)
     # attempt_id: lets the frontend offer "Ask Lucy about this" pre-scoped to

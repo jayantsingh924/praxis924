@@ -30,6 +30,8 @@ export interface JourneyFactsInput {
   scopeName?: string | null
   completed?: number | null
   total?: number | null
+  /** What `completed` counts. A requirement can be met without finishing any lesson. */
+  counts?: "lessons" | "requirements"
   streakDays?: number | null
   /** The lesson the learner is continuing with — a name, never a judgement about it. */
   currentLessonName?: string | null
@@ -50,7 +52,9 @@ export function journeyFacts(input: JourneyFactsInput): string[] {
   const total = input.total ?? 0
   const streak = input.streakDays ?? 0
 
-  if (completed > 0) {
+  if (completed > 0 && input.counts === "requirements") {
+    lines.push(`${completed} of ${total} goal requirements met.`)
+  } else if (completed > 0) {
     lines.push(`${completed} ${completed === 1 ? "lesson" : "lessons"} completed${input.scopeName ? ` in ${input.scopeName}` : ""}.`)
   }
   // "N lessons remaining" is DELIBERATELY not here, even though the owner's sketch had it:

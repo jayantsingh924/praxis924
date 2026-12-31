@@ -18,14 +18,16 @@ The rules it enforces (all from the ADR, all load-bearing):
 * **No fabricated learning** (D3): no lesson completion, no time-spent, no streak or XP. The
   learner did not study; they were asked.
 * **Selection reuses the content graph** (D4): existing skill-tagged exercises only.
-* **The stopping rule is the Assertion Policy, not a question count** (D5).
+* **A skill's check ends when its answers settle the plan** (D5, amended 2026-12-30): see
+  `settled`. One right answer used to end it, and one answer can never take a lesson off a plan.
 """
 import logging
+from dataclasses import dataclass
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise
+from app.domains.curriculum.models.content import ContentItem, ContentStatus, Exercise, ExerciseRevision
 from app.domains.learning.models.progress import ExerciseAttempt
 from app.domains.learning.repositories.mastery_repository import mastery_repository
 from app.domains.learning.services import assertion_service as asrt
@@ -33,22 +35,75 @@ from app.domains.learning.services import assertion_service as asrt
 logger = logging.getLogger("Praxis924.Diagnostic")
 
 SOURCE = "diagnostic"
-# A budget, not a target: diagnosis stops the moment the Assertion Policy can speak (D5).
-# Sized to the policy's own thresholds (MIN_ATTEMPTS_ANY=3, MIN_DISTINCT_ANY=2) plus headroom
-# for wrong answers, so a learner is never asked more than a handful per skill.
-MAX_ITEMS_PER_SKILL = 5
+# Most questions one skill can take. Two agreeing answers settle it; a split needs a third.
+MAX_ITEMS_PER_SKILL = 3
+SETTLING_ANSWERS = 2
 
 # Why a skill cannot be diagnosed. Returned instead of an empty list so a caller can tell
 # "already known" from "we have nothing to ask" — they need opposite handling.
 ALREADY_EVIDENCED = "already_evidenced"
+ALREADY_CHECKED = "already_checked"
 NO_ITEMS = "no_items"
 
 
+@dataclass(frozen=True)
+class CheckAnswer:
+    """One answer the learner gave in the skill check. `answer is None` = "I don't know"."""
+    correct: bool
+    answer: str | None
+    exercise: Exercise
+    # The question as it read when it was answered; regeneration may have changed it since.
+    asked: ExerciseRevision | Exercise
+
+
+def check_answers(db: Session, user_id: UUID, skill_ids: list[UUID]) -> dict[UUID, list[CheckAnswer]]:
+    """The learner's skill-check answers per skill, oldest first. Read from the attempt stream,
+    so the check still has no session to store or lose."""
+    out: dict[UUID, list[CheckAnswer]] = {sid: [] for sid in skill_ids}
+    if not skill_ids:
+        return out
+    rows = (
+        db.query(ExerciseAttempt, Exercise, ExerciseRevision)
+        .join(Exercise, Exercise.id == ExerciseAttempt.exercise_id)
+        .outerjoin(ExerciseRevision, ExerciseRevision.id == ExerciseAttempt.exercise_revision_id)
+        .filter(ExerciseAttempt.user_id == user_id, ExerciseAttempt.source == SOURCE,
+                Exercise.skill_id.in_(skill_ids))
+        .order_by(ExerciseAttempt.created_at, ExerciseAttempt.id)
+        .all()
+    )
+    for att, exercise, revision in rows:
+        out[exercise.skill_id].append(CheckAnswer(
+            bool(att.is_correct), (att.answer or "").strip() or None, exercise, revision or exercise))
+    return out
+
+
+def questions_left(answers: list[CheckAnswer]) -> tuple[int, int]:
+    """(fewest, most) further questions before this skill is settled; (0, 0) = settled.
+
+    Settled = the answers decide what the plan does with the skill: two right in a row prove it
+    (`_gap_status` then takes its lessons off), two wrong make it a gap, a split is decided by a
+    third question, and "I don't know" is an answer in itself."""
+    right = sum(1 for a in answers if a.correct)
+    wrong = len(answers) - right
+    if any(a.answer is None for a in answers) or len(answers) >= MAX_ITEMS_PER_SKILL \
+            or max(right, wrong) >= SETTLING_ANSWERS:
+        return 0, 0
+    return SETTLING_ANSWERS - max(right, wrong), MAX_ITEMS_PER_SKILL - len(answers)
+
+
+def settled(answers: list[CheckAnswer]) -> bool:
+    return questions_left(answers) == (0, 0)
+
+
 def is_diagnosable(db: Session, user_id: UUID, skill_id: UUID, now) -> tuple[bool, str | None]:
-    """D1: only skills the Assertion Policy calls UNKNOWN."""
+    """D1: only skills whose sole evidence, if any, is this unfinished check. Practice evidence
+    (more attempts than the check recorded) closes it, so a check never touches earned mastery."""
     view = mastery_repository.get_state_view(db, user_id, skill_id, now)
-    if view.exists and view.attempts > 0 and view.state != asrt.UNKNOWN:
+    answers = check_answers(db, user_id, [skill_id])[skill_id]
+    if view.attempts > len(answers) and view.state != asrt.UNKNOWN:
         return False, ALREADY_EVIDENCED
+    if settled(answers):
+        return False, ALREADY_CHECKED
     return True, None
 
 
@@ -110,15 +165,14 @@ def record_answer(db: Session, *, user_id: UUID, exercise: Exercise, is_correct:
 
 
 def assessment_state(db: Session, *, user_id: UUID, skill_id: UUID, now) -> dict:
-    """D5: the stopping rule IS the Assertion Policy. `assessed` becomes true when the skill
-    leaves UNKNOWN — the same threshold the rest of Mentor OS uses to decide it may speak.
-    Inventing a second definition of "enough evidence" here is how two of them start to
-    disagree."""
+    """Where one skill stands. `assessed` = nothing more to ask: the check settled it, or it
+    already has practice evidence the Assertion Policy can speak about."""
     view = mastery_repository.get_state_view(db, user_id, skill_id, now)
+    answers = check_answers(db, user_id, [skill_id])[skill_id]
     return {
         "skill_id": str(skill_id),
         "state": view.state,
-        "assessed": view.state != asrt.UNKNOWN,
+        "assessed": settled(answers) or (view.attempts > len(answers) and view.state != asrt.UNKNOWN),
         "attempts": view.attempts,
         "distinct_items": view.distinct_items,
         "certainty": round(view.certainty, 3),

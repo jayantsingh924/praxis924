@@ -25,6 +25,7 @@ from app.core.exceptions import ResourceNotFoundError, ValidationError
 from app.domains.curriculum.models.content import Exercise
 from app.domains.identity.models.user import User
 from app.domains.learning.services import diagnostic_service as dx
+from app.domains.learning.services.goal_path_service import goal_path_service
 from app.engine import get_engine
 
 router = APIRouter()
@@ -63,11 +64,11 @@ NOTHING_TO_ASSESS = "nothing_to_assess"
 
 
 def _plan(db: Session, user: User) -> dict:
-    """Which of the goal's required skills still need assessing, and the next item to ask.
+    """Which of the goal's required skills still need checking, the next item to ask, and how
+    far along the learner is.
 
-    `assessed_count` counts EVERY required skill the Assertion Policy can speak about. It used
-    to count only the listed skills, and an assessed skill leaves the list (its gap stops being
-    `needs_assessment`), so the count was always 0 and could not support a real "complete".
+    `assessed_count` counts every required skill that needs no question (checked here, or known
+    from practice). `progress` counts only the check itself, so the panel can say "skill 2 of 5".
     """
     goal = get_engine().path_planner.active_for_user(db, user.id)
     if goal is None:
@@ -76,22 +77,25 @@ def _plan(db: Session, user: User) -> dict:
 
     now = _now()
     path = get_engine().path_planner.build_path(db, goal=goal, now=now)
+    # `gap["skill_id"]` is serialised as a string for the wire; the repositories query a UUID
+    # column, and a str silently matches nothing (SQLite raises outright).
+    answers = dx.check_answers(db, user.id, [UUID(str(g["skill_id"])) for g in path["gaps"]])
     skills = []
-    next_item = None
-    assessed_count = 0
+    next_item = current = None
+    assessed_count = checked = left_min = left_max = 0
     for gap in path["gaps"]:
-        # `gap["skill_id"]` is serialised as a string for the wire; the repositories query a
-        # UUID column, and a str silently matches nothing (SQLite raises outright).
         skill_id = UUID(str(gap["skill_id"]))
-        state = dx.assessment_state(db, user_id=user.id, skill_id=skill_id, now=now)
-        if state["assessed"]:
+        given = answers[skill_id]
+        # Practice evidence closes the check for a skill, even an old one that has faded: that
+        # is `needs_validation`, re-checked by practice and not by this panel.
+        practised = gap["attempts"] > len(given)
+        picked = {"items": [], "reason": None}
+        if not practised and not dx.settled(given):
+            picked = dx.select_items(db, user_id=user.id, skill_id=skill_id, now=now)
+        if practised or given and not picked["items"]:
             assessed_count += 1
+            checked += bool(given)
             continue
-        # Only skills with NO evidence are offered. A skill whose old evidence has decayed back
-        # to UNKNOWN is `needs_validation` and is re-checked by practice, not by this panel.
-        if gap["status"] != "needs_assessment":
-            continue
-        picked = dx.select_items(db, user_id=user.id, skill_id=skill_id, now=now)
         skills.append({
             "skill_id": str(skill_id),
             "skill_name": gap["skill_name"],
@@ -101,8 +105,16 @@ def _plan(db: Session, user: User) -> dict:
             # about this skill yet, and the same content-supply signal the demand queue shows.
             "reason": picked["reason"],
         })
-        if next_item is None and picked["items"]:
+        if not picked["items"]:
+            continue
+        low, high = dx.questions_left(given)
+        high = min(high, len(picked["items"]))
+        left_min += min(low, high)
+        left_max += high
+        if next_item is None:
             next_item = _item_out(picked["items"][0])
+            current = {"skill_name": gap["skill_name"], "question_number": len(given) + 1,
+                       "questions_max": len(given) + high}
 
     if next_item is not None:
         status = IN_PROGRESS
@@ -110,15 +122,23 @@ def _plan(db: Session, user: User) -> dict:
         status = COMPLETE
     else:
         status = NOTHING_TO_ASSESS
+    remaining = sum(1 for s in skills if s["items_available"])
+    every_answer = [a for given in answers.values() for a in given]
     return {
         "has_goal": True,
         "goal_title": path["title"],
         "skills": skills,
         "next_item": next_item,
+        "current": current,
+        "progress": {
+            "skills_done": checked, "skills_total": checked + remaining,
+            "answered": len(every_answer), "correct": sum(1 for a in every_answer if a.correct),
+            "left_min": left_min, "left_max": left_max,
+        },
         "status": status,
         "complete": status == COMPLETE,
         "assessed_count": assessed_count,
-        "remaining_count": sum(1 for s in skills if s["items_available"]),
+        "remaining_count": remaining,
         # Skills Praxis cannot check yet, named so the panel can say so instead of "All set".
         "unassessable": [s["skill_name"] for s in skills if not s["items_available"]],
     }
@@ -130,11 +150,74 @@ def get_diagnostic_plan(db: Session = Depends(get_db), user: User = Depends(get_
     return _plan(db, user)
 
 
+@router.get("/results")
+def get_diagnostic_results(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """What the skill check found and what it did to the plan, per skill.
+
+    The verdict is the goal path's own current status, so this page can never disagree with the
+    plan. Correct answers are included: the learner has already answered these questions, and an
+    answered question is never asked again.
+    """
+    return _results(db, user)
+
+
+def _results(db: Session, user: User) -> dict:
+    goal = get_engine().path_planner.active_for_user(db, user.id)
+    if goal is None:
+        return {"skills": [], "answered": 0, "correct": 0, "removed_lessons": 0}
+    path = get_engine().path_planner.build_path(db, goal=goal, now=_now())
+    answers = dx.check_answers(db, user.id, [UUID(str(g["skill_id"])) for g in path["gaps"]])
+    removed = {i["skill_id"]: i["removed_lessons"] for i in path["skipped"]}
+    kept: dict[str, list[dict]] = {}
+    for item in path["path"]:
+        if item["action"] == "learn":
+            kept.setdefault(item["skill_id"], []).append(
+                {"id": item["lesson_id"], "title": item["lesson_title"]})
+    skills = []
+    for gap in path["gaps"]:
+        given = answers[UUID(str(gap["skill_id"]))]
+        if not given:
+            continue
+        skills.append({
+            "skill_id": gap["skill_id"],
+            "skill_name": gap["skill_name"],
+            "status": gap["status"],
+            # The check may still be running: "almost there" would then be premature.
+            "settled": dx.is_diagnosable(db, user.id, UUID(str(gap["skill_id"])), _now())[0] is False,
+            # Practice since the check can change the verdict; say so instead of implying the
+            # answers below explain it alone.
+            "practised_since": gap["attempts"] > len(given),
+            "correct": sum(1 for a in given if a.correct),
+            "asked": len(given),
+            "removed_lessons": removed.get(gap["skill_id"], []),
+            "kept_lessons": kept.get(gap["skill_id"], []),
+            "questions": [_answer_out(a) for a in given],
+        })
+    return {
+        "skills": skills,
+        "answered": sum(s["asked"] for s in skills),
+        "correct": sum(s["correct"] for s in skills),
+        "removed_lessons": sum(len(s["removed_lessons"]) for s in skills),
+    }
+
+
+def _answer_out(given: dx.CheckAnswer) -> dict:
+    return {
+        "question": given.asked.question,
+        "your_answer": given.answer,
+        "correct_answer": given.asked.answer,
+        "is_correct": given.correct,
+    }
+
+
 @router.post("/answer")
 def submit_diagnostic_answer(
     payload: dict, db: Session = Depends(get_db), user: User = Depends(get_current_user),
 ):
     """Answer ONE diagnostic item. Graded server-side; recorded as diagnostic evidence.
+
+    An empty `answer` means "I don't know". It counts as not knowing the skill, which is what
+    the learner said, and ends that skill's questions.
 
     Refuses an item whose skill is no longer diagnosable (ADR 0032 D1) rather than recording
     it quietly — that guard is what keeps a diagnostic answer from ever touching evidence the
@@ -158,10 +241,26 @@ def submit_diagnostic_answer(
     if not ok:
         raise ValidationError(f"This skill is not being assessed ({reason})")
 
-    given = payload.get("answer")
+    answered = dx.check_answers(db, user.id, [exercise.skill_id])[exercise.skill_id]
+    if any(a.exercise.id == exercise.id for a in answered):
+        # A double click must not count one question twice.
+        raise ValidationError("This question is already answered")
+
+    given = str(payload.get("answer") or "").strip() or None
     correct_answer = (exercise.answer or "").strip()
-    is_correct = bool(correct_answer) and str(given or "").strip().lower() == correct_answer.lower()
+    is_correct = bool(correct_answer and given) and given.lower() == correct_answer.lower()
 
     state = dx.record_answer(
         db, user_id=user.id, exercise=exercise, is_correct=is_correct, answer=given, now=now)
-    return {"is_correct": is_correct, "skill": state, "plan": _plan(db, user)}
+    # Today's recommendations were built before this answer; the next read rebuilds them.
+    goal_path_service._invalidate_daily_plan(db, user.id)
+    skill_id = str(exercise.skill_id)
+    return {
+        "is_correct": is_correct, "skill": state, "plan": _plan(db, user),
+        # This skill's row of `/results`, once it needs no more questions: the verdict and what
+        # it did to the plan, told at the moment it happens.
+        "skill_result": next(
+            (s for s in _results(db, user)["skills"] if s["skill_id"] == skill_id and s["settled"]), None),
+        # Safe to show now: an answered question is never asked again.
+        "correct_answer": exercise.answer, "solution": exercise.solution,
+    }

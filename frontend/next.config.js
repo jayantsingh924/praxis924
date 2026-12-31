@@ -50,6 +50,14 @@ const nextConfig = {
       // People was folded into Messaging — keep old links working (temporary
       // redirect; not permanent in case the social hub's URLs evolve).
       { source: '/people', destination: '/messages', permanent: false },
+      // The quiz moved from the practice workspace to the lesson's Quiz screen. Links to the
+      // workspace's own tabs carry ?challenge= or ?tab= and stay there.
+      {
+        source: '/practice/:lessonId([0-9a-fA-F-]{36})',
+        missing: [{ type: 'query', key: 'challenge' }, { type: 'query', key: 'tab' }],
+        destination: '/learn/lessons/:lessonId?step=quiz',
+        permanent: false,
+      },
       { source: '/people/:path*', destination: '/messages', permanent: false },
       ...Object.entries(RETIRED_POSTS).map(([slug, to]) => (
         { source: `/blog/${slug}`, destination: `/blog${to}`, permanent: true }

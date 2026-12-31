@@ -1,24 +1,19 @@
 /*
  * Praxis924 — IndexedDB-backed queue for exercise-attempt submissions made
- * while offline. Attempts are safe to replay unchanged later because the
- * client already computed `isCorrect` before the request was sent — the
- * server call is just persistence + achievement re-sync, not live grading.
+ * while offline. The server marks each one on replay, against the version of
+ * the question the learner was shown.
  * Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
  */
 import { useAuthStore } from "@/shared/session/use-auth-store"
-import { progressService } from "./progress-service"
+import { progressService, type AnswerSubmission } from "./progress-service"
 
 const DB_NAME = "praxis924-offline"
 const DB_VERSION = 1
 export const STORE_NAME = "exercise-attempts"
 export const SYNC_TAG = "exercise-attempt-sync"
 
-export interface QueuedAttempt {
+export interface QueuedAttempt extends AnswerSubmission {
   id: string
-  exerciseId: string
-  lessonId: string | null
-  isCorrect: boolean
-  answer: string | null
   /** Access token snapshotted at enqueue time, for the Background Sync replay
    * path (the service worker has no access to localStorage/the auth store).
    * If it's stale by replay time, the foreground flush — which goes through
@@ -44,12 +39,7 @@ function dispatchQueueChanged() {
   window.dispatchEvent(new CustomEvent("offline-queue-changed"))
 }
 
-export async function enqueueAttempt(payload: {
-  exerciseId: string
-  lessonId: string | null
-  isCorrect: boolean
-  answer: string | null
-}): Promise<void> {
+export async function enqueueAttempt(payload: AnswerSubmission): Promise<void> {
   const db = await openDb()
   const entry: QueuedAttempt = {
     id: `${payload.exerciseId}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -112,11 +102,13 @@ export async function flushQueuedAttempts(): Promise<void> {
   const pending = await listQueuedAttempts()
   for (const attempt of pending) {
     try {
-      await progressService.recordAttempt(attempt.exerciseId, attempt.isCorrect, attempt.lessonId ?? undefined, attempt.answer ?? undefined)
+      await progressService.recordAttempt(attempt)
       await removeQueuedAttempt(attempt.id)
-    } catch {
-      // Still offline or a real server error — leave it queued and try again
-      // on the next flush trigger.
+    } catch (err) {
+      // 409: the question was replaced and this answer can never be marked.
+      if ((err as { response?: { status?: number } })?.response?.status === 409) await removeQueuedAttempt(attempt.id)
+      // Otherwise still offline or a real server error — leave it queued and try
+      // again on the next flush trigger.
     }
   }
 }

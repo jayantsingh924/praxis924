@@ -653,7 +653,7 @@ def xp(db: Session, user_id) -> dict:
     from app.domains.learning.models.progress import ExerciseAttempt
     lessons = len(_completed_ids(db, user_id))
     correct = (db.query(func.count(ExerciseAttempt.id))
-               .filter(ExerciseAttempt.user_id == user_id,
+               .filter(ExerciseAttempt.user_id == user_id, ExerciseAttempt.quizzed(),
                        ExerciseAttempt.is_correct.is_(True)).scalar() or 0)
     points = lessons * XP_PER_LESSON + correct * XP_PER_CORRECT
     level = points // XP_PER_LEVEL + 1

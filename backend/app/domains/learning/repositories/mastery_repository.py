@@ -223,7 +223,7 @@ class MasteryRepository:
         rows = (
             db.query(ExerciseAttempt.is_correct, ExerciseAttempt.created_at, ExerciseAttempt.exercise_id)
             .join(Exercise, Exercise.id == ExerciseAttempt.exercise_id)
-            .filter(ExerciseAttempt.user_id == user_id, Exercise.skill_id == skill_id)
+            .filter(ExerciseAttempt.user_id == user_id, Exercise.skill_id == skill_id, ExerciseAttempt.evidence())
             .order_by(ExerciseAttempt.created_at.asc())
             .all()
         )

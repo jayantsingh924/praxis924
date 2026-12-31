@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import {
   Target,
@@ -30,7 +30,7 @@ import { MessageToaster } from "@/domains/community/components/message-toaster"
 import { MessagesNavBadge, useUnreadCount } from "@/domains/community/components/messages-nav-badge"
 import { ProfileSidePanel } from "@/domains/community/components/profile-side-panel"
 import { ChatDock } from "@/domains/community/components/chat-dock"
-import { LucyLauncher } from "@/domains/mentor/components/lucy-launcher"
+import { LucyLauncher, useLucyLauncherVisible } from "@/domains/mentor/components/lucy-launcher"
 import { PaywallModal } from "@/domains/administration/components/paywall-modal"
 import { TrialBadge } from "@/domains/administration/components/trial-badge"
 import { BetaBanner } from "@/shared/layout/beta-banner"
@@ -45,7 +45,8 @@ const HEARTBEAT_INTERVAL_MS = 30_000
 // Lucy has NO nav entry (owner ruling 2026-07-30): she is the interface, not a
 // feature — a menu item named "Lucy" filed her between Search and Messages as if
 // she were a screen. Chat stays reachable through her own presence: the floating
-// launcher on learning surfaces and the host's "Ask Lucy" link on the dashboard.
+// launcher on learning surfaces and the host's "Ask Lucy" link on the dashboard. On phones
+// that launcher sits in a gap in the middle of the bottom bar, unlabelled.
 // "My Goal" is named for how a learner thinks ("what am I working toward?"), not for the
 // engine behind it. It sits ABOVE Your Journey deliberately: the journey answers "where am
 // I in this track", the goal answers "where am I going and what is still missing" — and the
@@ -114,6 +115,7 @@ export default function DashboardLayout({
   const focusMode = useUIStore((state) => state.focusMode)
   const mobileImmersive = useUIStore((state) => state.mobileImmersive)
   const unreadCount = useUnreadCount()
+  const lucyInBar = useLucyLauncherVisible()
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const accountMenuRef = useRef<HTMLDivElement>(null)
 
@@ -275,12 +277,13 @@ export default function DashboardLayout({
           bottom of a chat competes with the composer and eats mis-taps. */}
       {!mobileImmersive && (
         <nav className="md:hidden fixed bottom-0 left-0 right-0 h-[calc(4rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] bg-[#18221d]/80 backdrop-blur-xl border-t border-[#3a4a40]/10 flex items-center justify-around px-2 z-50">
-          {MOBILE_NAV_ITEMS.map((item) => {
+          {MOBILE_NAV_ITEMS.map((item, i) => {
             const isActive = pathname === item.href
             const Icon = item.icon
             return (
+              <Fragment key={item.href}>
+              {lucyInBar && i === MOBILE_NAV_ITEMS.length / 2 && <span aria-hidden className="w-14 shrink-0" />}
               <Link
-                key={item.href}
                 href={item.href}
                 className={`flex flex-col items-center gap-0.5 min-w-0 flex-1 ${
                   isActive ? "text-[#10e0a0]" : "text-on-surface-variant"
@@ -298,6 +301,7 @@ export default function DashboardLayout({
                   {item.label}
                 </span>
               </Link>
+              </Fragment>
             )
           })}
         </nav>

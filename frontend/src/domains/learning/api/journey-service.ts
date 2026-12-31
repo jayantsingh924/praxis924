@@ -15,6 +15,8 @@
  * would be the seventh, and it would be the one nobody notices for six months.
  */
 
+import { challengesHref, lessonStepHref } from "../lib/lesson-steps"
+
 /** Closed vocabulary (contract D3). Mirrors backend `journey_authority.ACTS` verbatim. */
 export type JourneyAct =
   | "read_lesson"
@@ -141,7 +143,7 @@ export const DASHBOARD_CARD: Record<JourneyAct, DashboardCard> = {
  * Dashboard IA contract D4 — every JourneyAct has exactly one canonical primary control.
  *
  * `href` is the deterministic destination (no random library explore):
- *   lesson → /learn/lessons/{id} · practice → /practice/{id}
+ *   lesson → /learn/lessons/{id} · quiz → its Quiz screen · practice → its coding challenges
  *   onboarding → /onboarding · roadmap → /roadmap · goal → /goal
  * Only `start_track` may go to /onboarding: onboarding is the place to finish onboarding,
  * never a fallback for "nothing to offer" (that loop is F1 of the 2026-12-20 audit).
@@ -150,7 +152,7 @@ export const DASHBOARD_CARD: Record<JourneyAct, DashboardCard> = {
  * already prefers them over `all_caught_up`, so the caught-up card only fires when
  * nothing is due.
  */
-export type DashboardPrimaryHref = "lesson" | "practice" | "onboarding" | "roadmap" | "goal"
+export type DashboardPrimaryHref = "lesson" | "quiz" | "practice" | "onboarding" | "roadmap" | "goal"
 
 export type DashboardPrimary = {
   card: DashboardCard
@@ -163,8 +165,8 @@ export const DASHBOARD_PRIMARY: Record<JourneyAct, DashboardPrimary> = {
   finish_reading: { card: "continue", primary: true, href: "lesson" },
   // The checkpoint lives on the lesson page, between reading and the quiz (R9).
   take_checkpoint: { card: "continue", primary: true, href: "lesson" },
-  take_quiz: { card: "continue", primary: true, href: "practice" },
-  review_answers: { card: "continue", primary: true, href: "practice" },
+  take_quiz: { card: "continue", primary: true, href: "quiz" },
+  review_answers: { card: "continue", primary: true, href: "quiz" },
   continue_practice: { card: "continue", primary: true, href: "practice" },
   next_lesson: { card: "continue", primary: true, href: "lesson" },
   next_path: { card: "continue", primary: true, href: "lesson" },
@@ -183,8 +185,10 @@ export function dashboardPrimaryHref(act: JourneyAct, lessonId: string | null | 
       return "/journey"
     case "goal":
       return "/goal"
+    case "quiz":
+      return lessonId ? lessonStepHref(lessonId, "quiz") : "/journey"
     case "practice":
-      return lessonId ? `/practice/${lessonId}` : "/journey"
+      return lessonId ? challengesHref(lessonId) : "/journey"
     case "lesson":
       return lessonId ? `/learn/lessons/${lessonId}` : "/journey"
   }

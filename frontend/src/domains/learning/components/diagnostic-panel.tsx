@@ -12,12 +12,14 @@
  */
 "use client"
 
+import Link from "next/link"
 import { OptionText, QuestionText } from "@/shared/ui/markdown/question-text"
 import { useCallback, useEffect, useState } from "react"
-import { CheckCircle2, Loader2, Sparkles, X } from "lucide-react"
-import { diagnosticService, DiagnosticPlan } from "../api/goal-path-service"
+import { ArrowRight, CheckCircle2, Loader2, Sparkles, X, XCircle } from "lucide-react"
+import { diagnosticService, DiagnosticAnswer, DiagnosticItem, DiagnosticPlan } from "../api/goal-path-service"
 import { extractError } from "@/shared/api/errors"
 import { mark } from "../api/journey-service"
+import { planEffect, SkillVerdict } from "./skill-check-results"
 
 export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false }: {
   onAssessed: () => void
@@ -37,9 +39,16 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [lastResult, setLastResult] = useState<{
-    correct: boolean; skillName: string; state: string; assessed: boolean
+  // The question just answered, kept on screen with its result until the learner moves on.
+  // Swapping straight to the next question hid whether the answer was right.
+  const [answered, setAnswered] = useState<{
+    item: DiagnosticItem
+    current: DiagnosticPlan["current"]
+    choice: string | null
+    result: DiagnosticAnswer
   } | null>(null)
+  // The check was finished HERE, so its summary is news; a returning learner needs no card.
+  const [finishedNow, setFinishedNow] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -53,23 +62,19 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
-    if (loaded) onPending?.(plan?.status === "in_progress")
-  }, [loaded, plan, onPending])
+    // The last answer's result still belongs to the check: the host's own next step waits for it.
+    if (loaded) onPending?.(plan?.status === "in_progress" || answered !== null)
+  }, [loaded, plan, answered, onPending])
 
-  const answer = async (choice: string) => {
-    if (!plan?.next_item) return
+  const answer = async (choice: string | null) => {
+    if (!plan?.next_item || busy) return
     setBusy(true)
     setError(null)
     try {
-      const asked = plan.skills.find((sk) => sk.skill_id === plan.next_item?.skill_id)
-      const res = await diagnosticService.answer(plan.next_item.exercise_id, choice)
-      setLastResult({
-        correct: res.is_correct,
-        skillName: asked?.skill_name || "this skill",
-        state: (res as any).skill?.state || "",
-        assessed: Boolean((res as any).skill?.assessed),
-      })
-      setPlan(res.plan)
+      const item = plan.next_item
+      const result = await diagnosticService.answer(item.exercise_id, choice)
+      setAnswered({ item, current: plan.current, choice, result })
+      setPlan(result.plan)
       // The path changes as evidence arrives — the caller owns re-reading it.
       onAssessed()
     } catch (err) {
@@ -77,6 +82,11 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
     } finally {
       setBusy(false)
     }
+  }
+
+  const next = () => {
+    setAnswered(null)
+    if (plan?.status !== "in_progress") setFinishedNow(true)
   }
 
   if (!plan?.has_goal) return null
@@ -90,22 +100,27 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
 
   // D11: switch on the server's status. "All set" is said ONLY for a real finish; an empty
   // check (nothing Praxis could ask) used to read as done too (audit F4).
-  if (plan.status === "complete") {
+  if (plan.status === "complete" && !answered) {
     // Celebrate only the finish the learner just made here; a returning learner needs no card.
-    if (!lastResult) return null
+    if (!finishedNow) return null
+    const p = plan.progress
     return (
       <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-4 space-y-1.5" data-testid="diagnostic-complete">
         <p className="text-sm font-bold text-on-surface inline-flex items-center gap-1.5">
-          <CheckCircle2 className="w-4 h-4 text-emerald-300" /> All set
+          <CheckCircle2 className="w-4 h-4 text-emerald-300" /> Skill check done
         </p>
         <p className="text-[12px] text-on-surface-variant">
-          Praxis checked {plan.assessed_count === 1 ? "1 skill" : `${plan.assessed_count ?? 0} skills`} and updated your plan.
+          {p && `You got ${p.correct} of ${p.answered} right across ${p.skills_done === 1 ? "1 skill" : `${p.skills_done} skills`}. `}
+          Your plan is updated.
         </p>
         {uncheckedNote}
+        <Link href="/goal#skill-check" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
+          See your answers and what changed <ArrowRight className="w-4 h-4" />
+        </Link>
       </div>
     )
   }
-  if (plan.status === "nothing_to_assess" || !plan.next_item) {
+  if (!answered && (plan.status === "nothing_to_assess" || !plan.next_item)) {
     if (!showIdleStatus || unassessable.length === 0) return null
     return (
       <div className="rounded-xl border border-[#3a4a40]/30 bg-[#18221d] p-4 space-y-1" data-testid="diagnostic-nothing-to-assess">
@@ -115,7 +130,7 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
     )
   }
 
-  const item = plan.next_item
+  const progress = plan.progress
   const remaining = plan.remaining_count ?? 0
   // Name them where practical: "2 skills" tells a learner nothing about what is coming.
   const pendingNames = plan.skills
@@ -137,7 +152,8 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
             {pendingNames.length
               ? `A few questions on ${pendingNames.join(", ")}${remaining > pendingNames.length ? " and more" : ""}.`
               : `A few questions on ${remaining === 1 ? "1 skill" : `${remaining} skills`} in your goal.`}{" "}
-            It&apos;s not a test — anything you already know drops off your plan.
+            Lessons for anything you already know come off your plan.
+            {progress && ` ${questionRange(progress.left_min, progress.left_max)}${progress.answered ? " left" : ""}.`}
           </p>
         </div>
         {/* D4 (dashboard-ia-runtime.spec.ts): "exactly one primary CTA" is measured by
@@ -152,89 +168,124 @@ export function DiagnosticPanel({ onAssessed, onPending, showIdleStatus = false 
           className="h-10 px-4 rounded-lg bg-sky-500/25 text-sky-50 text-sm font-bold hover:bg-sky-500/35 transition-colors shrink-0"
           {...mark(true)}
         >
-          Start check
+          {progress?.answered ? "Continue check" : "Start check"}
         </button>
       </div>
     )
   }
 
+  const item = answered?.item ?? plan.next_item!
+  const current = answered ? answered.current : plan.current
+  const result = answered?.result
+  const settled = result?.skill_result
+  const finished = plan.status !== "in_progress"
   return (
-    <div className="rounded-xl border border-sky-500/25 bg-[#18221d] p-4 space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-bold text-on-surface">What do you already know?</h2>
-          <p className="text-[11px] text-on-surface-variant mt-0.5">
-            {/* Said plainly, because a learner who thinks this is a test will guess. */}
-            Not a test — this is Praxis working out where to start. Skip anything you have not seen.
-          </p>
+    <div className="rounded-xl border border-sky-500/25 bg-[#18221d] p-4 sm:p-5 space-y-4" data-testid="diagnostic-question">
+      <div className="space-y-2">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-on-surface">{current?.skill_name ?? "Skill check"}</h2>
+            {current && (
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                Question {current.question_number} of up to {current.questions_max} on this skill
+              </p>
+            )}
+          </div>
+          <button
+            onClick={() => { setOpen(false); next() }}
+            className="text-on-surface-variant hover:text-on-surface transition-colors shrink-0"
+            aria-label="Close. Your answers are saved."
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-        <button
-          onClick={() => setOpen(false)}
-          className="text-on-surface-variant hover:text-on-surface transition-colors shrink-0"
-          aria-label="Close"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      {error && <p className="text-sm text-red-400">{error}</p>}
-
-      {/* WHAT CHANGED, and WHY. A status that moves without an explanation reads as the
-          product deciding things about the learner behind their back. */}
-      {lastResult && (
-        <div className={`rounded-lg border p-2.5 ${
-          lastResult.correct
-            ? "border-emerald-500/25 bg-emerald-500/[0.06]"
-            : "border-[#3a4a40]/30 bg-[#0f1714]"
-        }`}>
-          <p className="text-[12px] text-on-surface">
-            {lastResult.correct
-              ? `Nice — that counts toward ${lastResult.skillName}.`
-              : `Noted — ${lastResult.skillName} stays on your plan.`}
-          </p>
-          {lastResult.assessed && (
-            <p className="text-[11px] text-on-surface-variant mt-1">
-              {lastResult.skillName} is checked — your plan has been updated.
+        {progress && (
+          <>
+            <div className="h-1.5 rounded-full bg-surface-container-highest overflow-hidden" aria-hidden>
+              <div className="h-full rounded-full bg-sky-400 transition-[width]"
+                style={{ width: `${(100 * progress.answered) / Math.max(1, progress.answered + progress.left_max)}%` }} />
+            </div>
+            <p className="text-xs text-on-surface-variant" data-testid="diagnostic-progress">
+              {progress.skills_done} of {progress.skills_total} skill{progress.skills_total === 1 ? "" : "s"} checked
+              {" · "}{progress.correct} of {progress.answered} right
+              {" · "}{finished ? "No questions left" : `${questionRange(progress.left_min, progress.left_max)} left`}
             </p>
-          )}
-        </div>
-      )}
-
-      <QuestionText className="text-sm text-on-surface">{item.question}</QuestionText>
-
-      <div className="grid gap-2">
-        {item.options.length > 0 ? (
-          item.options.map((opt) => (
-            <button
-              key={opt}
-              onClick={() => answer(opt)}
-              disabled={busy}
-              className="text-left px-3 py-2 rounded-lg border border-[#3a4a40]/30 text-sm text-on-surface hover:border-primary/40 hover:bg-[#1d2a23] transition-all disabled:opacity-50"
-            >
-              <OptionText>{opt}</OptionText>
-            </button>
-          ))
-        ) : (
-          <p className="text-[12px] text-on-surface-variant">
-            This question has no options recorded — skipping it.
-          </p>
+          </>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 pt-1">
-        {busy && <Loader2 className="w-4 h-4 animate-spin text-primary" />}
-        <span className="text-[11px] text-on-surface-variant">
-          {plan.assessed_count ? (
-            <span className="text-emerald-300 inline-flex items-center gap-1">
-              <CheckCircle2 className="w-3 h-3" /> {plan.assessed_count} assessed
-            </span>
-          ) : null}
-          {plan.assessed_count && remaining ? " · " : ""}
-          {remaining ? `${remaining} still to go` : null}
-        </span>
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+
+      <div>
+        <QuestionText className="text-sm text-on-surface">{item.question}</QuestionText>
       </div>
+
+      <div className="grid grid-cols-1 gap-2">
+        {item.options.map((opt) => {
+          const right = result && sameAnswer(opt, result.correct_answer)
+          const wrong = result && !result.is_correct && opt === answered?.choice
+          return (
+            <button
+              key={opt}
+              onClick={() => answer(opt)}
+              disabled={busy || !!result}
+              className={`flex items-center gap-3 text-left px-3 py-2.5 rounded-lg border text-sm text-on-surface transition-all ${
+                right ? "border-emerald-400/50 bg-emerald-400/10"
+                  : wrong ? "border-red-400/50 bg-red-400/10"
+                    : result ? "border-[#3a4a40]/30 opacity-60"
+                      : "border-[#3a4a40]/30 hover:border-primary/40 hover:bg-[#1d2a23] disabled:opacity-50"
+              }`}
+            >
+              <span className="min-w-0 flex-1"><OptionText>{opt}</OptionText></span>
+              {right && <CheckCircle2 aria-label="Right answer" className="w-4 h-4 shrink-0 text-emerald-300" />}
+              {wrong && <XCircle aria-label="Your answer" className="w-4 h-4 shrink-0 text-red-300" />}
+            </button>
+          )
+        })}
+        {!result && (
+          <button
+            onClick={() => answer(null)}
+            disabled={busy}
+            className="justify-self-start inline-flex items-center gap-2 min-h-11 px-3 rounded-lg text-sm font-semibold text-on-surface-variant hover:text-on-surface transition-colors disabled:opacity-50"
+          >
+            {busy && <Loader2 className="w-4 h-4 animate-spin" />} I don&apos;t know this
+          </button>
+        )}
+      </div>
+
+      {result && (
+        <div role="status" data-testid="diagnostic-feedback" className="rounded-lg border border-[#3a4a40]/30 bg-[#0f1714] p-3 space-y-2">
+          <p className={`text-sm font-bold ${result.is_correct ? "text-emerald-300" : "text-on-surface"}`}>
+            {result.is_correct ? "Right." : answered?.choice === null ? "No problem. The right answer is marked above." : "Not quite. The right answer is marked above."}
+          </p>
+          {result.solution && <QuestionText className="text-sm text-on-surface-variant">{result.solution}</QuestionText>}
+          {settled && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 border-t border-[#3a4a40]/30">
+              <SkillVerdict result={settled} />
+              <p className="text-sm text-on-surface">{settled.skill_name}: {planEffect(settled)}</p>
+            </div>
+          )}
+        </div>
+      )}
+      {result && (
+        <button
+          onClick={next}
+          autoFocus
+          className="min-h-11 px-4 inline-flex items-center gap-2 rounded-lg bg-sky-500/25 text-sky-50 text-sm font-bold hover:bg-sky-500/35 transition-colors"
+        >
+          {finished ? "See the summary" : "Next question"} <ArrowRight className="w-4 h-4" />
+        </button>
+      )}
     </div>
   )
+}
+
+const sameAnswer = (a: string, b: string | null) => a.trim().toLowerCase() === (b ?? "").trim().toLowerCase()
+
+/** "4 to 6 questions": how many are left depends on the answers. */
+function questionRange(min: number, max: number): string {
+  if (min === max) return `${max} question${max === 1 ? "" : "s"}`
+  return `${min} to ${max} questions`
 }
 
 /** "A", "A and B", "A, B and 2 more" — a short list a learner can read in one go. */

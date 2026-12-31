@@ -19,6 +19,7 @@ import { GuestWall } from "@/domains/identity/components/guest-wall"
 import { extractError } from "@/shared/api/errors"
 import { goalPathService, GoalPath, GoalAnalysis } from "@/domains/learning/api/goal-path-service"
 import { DiagnosticPanel } from "@/domains/learning/components/diagnostic-panel"
+import { SkillCheckResults } from "@/domains/learning/components/skill-check-results"
 import {
   GoalHeader, NextStepCard, RoleSkills, PlanList, NotOnPraxis,
 } from "@/domains/learning/components/goal-overview"
@@ -374,16 +375,15 @@ export default function GoalPathPage() {
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant">Your next step</h2>
             {/* The skill check renders itself when it has something to ask; otherwise the
                 next-step card does. Never both: one page, one primary action. */}
-            {/* Stays mounted once it has reported, so the "All set" it shows after the last
-                answer is not unmounted by the path refresh that answer triggers. */}
-            {(path.summary.needs_assessment > 0 || checkPending !== null) && (
-              <DiagnosticPanel onAssessed={refreshQuietly} onPending={setCheckPending} showIdleStatus />
-            )}
-            {(path.summary.needs_assessment === 0 || checkPending === false) && (
+            {/* Always mounted: only the check knows whether it has a question left. A skill with
+                one answer has left `needs_assessment` but still has questions to ask. */}
+            <DiagnosticPanel onAssessed={refreshQuietly} onPending={setCheckPending} showIdleStatus />
+            {checkPending === false && (
               <NextStepCard path={path} firstLesson={learnItems.find((i) => i.lesson_id && i.status !== "completed") ?? null} waitingSkills={waitingNames} />
             )}
           </section>
 
+          <SkillCheckResults refreshKey={path} />
           <RoleSkills path={path} waitingIds={waitingIds} />
           <PlanList items={learnItems} skipped={path.skipped} />
           <NotOnPraxis requirements={path.unmapped_requirements} />

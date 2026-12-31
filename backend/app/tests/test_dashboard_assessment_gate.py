@@ -124,7 +124,8 @@ def test_assessing_everything_opens_the_gate_and_yields_a_mission(db_session):
     goal_path_service.create_from_jd(db_session, user_id=user.id, jd_text=JD, title="BE")
 
     _assess(db_session, user, w["http-api-design"])
-    _assess(db_session, user, w["error-handling"])
+    # One gap: with both proven there is truly nothing to do (the test below).
+    _assess(db_session, user, w["error-handling"], correct=False)
 
     assert _pending(db_session, user) == 0
     path = goal_path_service.build_path(
@@ -132,6 +133,19 @@ def test_assessing_everything_opens_the_gate_and_yields_a_mission(db_session):
     assert path["summary"]["needs_assessment"] == 0
     mission = mission_composer.compose(db_session, user, NOW)
     assert mission.warming_up is False and mission.items, "the mission must appear once evidence exists"
+
+
+def test_proving_everything_leaves_no_lesson_to_recommend(db_session):
+    """The composer must not invent work; the dashboard then says every skill is shown."""
+    w = _world(db_session)
+    user = _learner(db_session)
+    goal = goal_path_service.create_from_jd(db_session, user_id=user.id, jd_text=JD, title="BE")
+    for skill in w.values():
+        _assess(db_session, user, skill)
+
+    path = goal_path_service.build_path(db_session, goal=goal, now=NOW)
+    assert path["summary"]["already_strong"] == 2 and path["path"] == []
+    assert mission_composer.compose(db_session, user, NOW).items == []
 
 
 def test_dashboard_reuses_the_one_diagnostic_component(db_session):

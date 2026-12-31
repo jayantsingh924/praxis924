@@ -48,16 +48,19 @@ export function lucyReturn(
   sessionLessonId: string | null | undefined,
   /** Index of the in-lesson checkpoint the learner was answering, if any. */
   checkpoint?: number | null,
+  /** The lesson block the learner was asking about, if any. */
+  block?: string | null,
 ): LucyReturn | null {
   if (origin === "practice" && originLessonId) {
-    return { href: `/practice/${originLessonId}`, label: "Return to practice" }
+    return { href: `/learn/lessons/${originLessonId}?step=quiz`, label: "Return to the quiz" }
   }
   if (origin === "lesson" && originLessonId) {
+    if (block) return { href: `/learn/lessons/${originLessonId}?step=learn&block=${block}`, label: "Back to where you were" }
     // Back to the exact checkpoint they were answering, not the top of the article.
     // Asking Lucy mid-question and being returned to paragraph one means finding your
     // place again — which is the disconnection D10 exists to remove (found in real
     // use, 2026-08-07).
-    const at = typeof checkpoint === "number" && checkpoint >= 0 ? `?checkpoint=${checkpoint}` : ""
+    const at = typeof checkpoint === "number" && checkpoint >= 0 ? `?step=learn&checkpoint=${checkpoint}` : ""
     return {
       href: `/learn/lessons/${originLessonId}${at}`,
       label: at ? "Back to the question" : "Return to lesson",

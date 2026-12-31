@@ -79,6 +79,7 @@ class ExerciseAttempt(Base):
     # Both feed the same single writer and the same learner model — the marker exists so the
     # two remain distinguishable in the stream, because "I never studied this" and "I studied
     # this and got it wrong" are different facts about a learner.
+    # "recall" = the quick recall at the end of the reading: formative, see `evidence`.
     # Defaults to practice, so every pre-existing row keeps exactly its current meaning.
     source = Column(String(16), nullable=False, default="practice", server_default="practice")
     # Mentor OS Phase 1 (ADR 0019 §9): instrumentation for the memorize-vs-understood
@@ -87,6 +88,23 @@ class ExerciseAttempt(Base):
     hint_count = Column(Integer, nullable=True)
     duration_ms = Column(Integer, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), server_default=func.now(), index=True)
+
+    @classmethod
+    def studied(cls):
+        """Attempts that count as study. A skill-check answer is evidence of what someone
+        already knew, so it earns no XP, streak or activity (ADR 0032, D3)."""
+        return cls.source != "diagnostic"
+
+    @classmethod
+    def evidence(cls):
+        """Attempts that say what the learner knows. A quick recall answer does not: it is given
+        with the lesson still on the page, and the same question comes again in the quiz."""
+        return cls.source != "recall"
+
+    @classmethod
+    def quizzed(cls):
+        """Attempts that belong to the lesson's quiz: its score, its answers, its completion."""
+        return cls.source.notin_(("diagnostic", "recall"))
 
 
 class ReviewSchedule(Base):

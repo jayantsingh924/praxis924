@@ -22,9 +22,30 @@ class CompleteRequest(BaseModel):
 
 
 class AttemptRequest(BaseModel):
-    is_correct: bool
+    """One quiz answer. The server marks it: an `is_correct` from an older client is ignored."""
     answer: Optional[str] = None
+    # Position in the question's stored options, which survives translation; the text does not.
+    option_index: Optional[int] = None
+    content_version: Optional[str] = None
     lesson_id: Optional[UUID] = None
+    # Answered in the lesson's quick recall, not in its quiz.
+    recall: bool = False
+
+
+class QuizResultOut(BaseModel):
+    """See lesson_result_service. `score` is null until every question has a first answer."""
+    status: str
+    total: int
+    answered: int
+    first_correct: int
+    latest_correct: int
+    score: Optional[int] = None
+    new_questions: int = 0
+
+
+class LessonResultOut(BaseModel):
+    lesson_id: UUID
+    quiz: QuizResultOut
 
 
 class ProgressSummaryOut(BaseModel):
@@ -75,6 +96,8 @@ class ExerciseAttemptOut(BaseModel):
 class LessonAttemptsOut(BaseModel):
     lesson_id: UUID
     attempts: list[ExerciseAttemptOut]
+    # The same, for the quick recall. Kept apart so an answer there never shows up in the quiz.
+    recall: list[ExerciseAttemptOut] = []
 
 
 class NextActionOut(BaseModel):

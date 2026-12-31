@@ -25,6 +25,7 @@ from app.domains.identity.models.user import User
 from app.domains.learning.models.skill import ContentItemSkill, SkillEdge, SkillNode
 from app.domains.learning.repositories.mastery_repository import mastery_repository
 from app.domains.learning.services import assertion_service as asrt
+from app.domains.learning.services import mastery_service as ms
 
 logger = logging.getLogger("Praxis924.Goal")
 
@@ -344,7 +345,6 @@ class GoalPathService:
         path: list[dict] = []
         skipped: list[dict] = []
         content_gaps = 0
-        removed_lessons = 0
 
         req_by_skill = {r.mapped_skill_id: r for r in mapped}
         # ONE lesson = ONE path action. A lesson tagged to two required skills (common — a CRUD
@@ -383,7 +383,6 @@ class GoalPathService:
             })
 
             if status == "already_strong":
-                removed_lessons += len(lessons)
                 skipped.append(self._item(
                     action="skip",
                     title=f"Skip {skill_name}",
@@ -451,6 +450,18 @@ class GoalPathService:
         path.extend(gap_items)
         self._mark_completed(db, goal.user_id, path)
 
+        # WHAT CAME OFF THE PLAN, by lesson: a proven skill's lessons, minus those another skill
+        # still needs and those the learner already finished. Each lesson is named once.
+        proven = {UUID(i["skill_id"]): i for i in skipped}
+        removed: set[UUID] = emitted_lessons | self._finished_lessons(
+            db, goal.user_id, [lesson.id for sid in proven for lesson in lessons_by_skill.get(sid, [])])
+        removed_lessons = 0
+        for sid, item in proven.items():
+            gone = [lesson for lesson in lessons_by_skill.get(sid, []) if lesson.id not in removed]
+            removed.update(lesson.id for lesson in gone)
+            removed_lessons += len(gone)
+            item["removed_lessons"] = [{"id": str(lesson.id), "title": lesson.title} for lesson in gone]
+
         # SUPPLY/DEMAND BRIDGE. A required skill Praxis cannot teach is recorded once per
         # (learner, goal, skill) so the admin content roadmap is driven by measured learner
         # need instead of a guess. Best-effort and idempotent — this runs inside a read, and
@@ -510,7 +521,7 @@ class GoalPathService:
             return None
         answered = {r[0] for r in db.query(ExerciseAttempt.exercise_id).filter(
             ExerciseAttempt.user_id == user_id,
-            ExerciseAttempt.exercise_id.in_([r[0] for r in rows]),
+            ExerciseAttempt.exercise_id.in_([r[0] for r in rows]), ExerciseAttempt.evidence(),
         ).all()}
         with_any = {lesson_id for _, lesson_id in rows}
         with_open = {lesson_id for ex_id, lesson_id in rows if ex_id not in answered}
@@ -518,18 +529,21 @@ class GoalPathService:
         return next(lesson.id for lesson in lessons if lesson.id in wanted)
 
     @staticmethod
-    def _mark_completed(db: Session, user_id: UUID, path: list[dict]) -> None:
-        """Finished lessons stay on the path, marked done — with or without a target date."""
+    def _finished_lessons(db: Session, user_id: UUID, lesson_ids: list[UUID]) -> set[UUID]:
         from app.domains.learning.models.progress import LessonProgress
 
-        lesson_ids = [UUID(item["lesson_id"]) for item in path if item.get("lesson_id")]
         if not lesson_ids:
-            return
-        done = {str(row.lesson_id) for row in db.query(LessonProgress.lesson_id).filter(
+            return set()
+        return {row.lesson_id for row in db.query(LessonProgress.lesson_id).filter(
             LessonProgress.user_id == user_id,
             LessonProgress.lesson_id.in_(lesson_ids),
             LessonProgress.completed.is_(True),
         ).all()}
+
+    def _mark_completed(self, db: Session, user_id: UUID, path: list[dict]) -> None:
+        """Finished lessons stay on the path, marked done — with or without a target date."""
+        done = {str(x) for x in self._finished_lessons(
+            db, user_id, [UUID(item["lesson_id"]) for item in path if item.get("lesson_id")])}
         for item in path:
             if item.get("lesson_id") in done:
                 item["status"] = "completed"
@@ -778,13 +792,21 @@ class GoalPathService:
         # NEVER_ATTEMPTED, same test diagnosis_service uses — one definition of "no evidence".
         if not view.exists or view.attempts == 0:
             return "needs_assessment", "No evidence yet — Praxis has not assessed this skill."
-        if view.effective_mastery >= 0.72 and view.certainty >= 0.35:
+        # Judged on what the learner SHOWED, without the forgetting curve. A new skill's half-life
+        # is one day, so with decay a skill proven in the morning was back on the plan as
+        # "to learn" the next day. Fading is a reason to review, which spaced review owns; it is
+        # not a reason to teach the lessons again.
+        shown_certainty = ms.certainty(view.attempts, 1.0, None)
+        if view.p_known >= 0.72 and shown_certainty >= 0.35:
             return "already_strong", "Evidence is strong enough to skip default lessons."
+        shown_state = asrt.classify_state(
+            effective_mastery=view.p_known, first_try_rate=view.first_try_rate,
+            attempts=view.attempts, certainty=shown_certainty)
         # WEAK is the shipped Assertion Policy class (attempts exist and the evidence is poor),
         # not a threshold re-invented here. Anything else with evidence is worth validating
         # before expanding the path — including thin evidence the policy still calls UNKNOWN,
         # because one attempt is a signal to confirm, not a reason to re-teach.
-        if view.state == asrt.WEAK:
+        if shown_state == asrt.WEAK:
             return "needs_learning", "Evidence exists and is weak; prioritize learning."
         return "needs_validation", "Some evidence exists; validate before expanding the path."
 

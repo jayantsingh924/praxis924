@@ -109,7 +109,7 @@ def _study_days(db: Session, user_id: UUID, since: datetime, now: Optional[datet
 
     for (created_at,) in (
         db.query(ExerciseAttempt.created_at)
-        .filter(ExerciseAttempt.user_id == user_id)
+        .filter(ExerciseAttempt.user_id == user_id, ExerciseAttempt.studied())
         .all()
     ):
         _mark(created_at)

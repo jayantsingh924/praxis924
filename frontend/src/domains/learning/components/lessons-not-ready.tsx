@@ -4,7 +4,8 @@
  *
  * Shown when a goal exists but none of its skills has a published lesson, so the learner can
  * do nothing on the page yet. It names what is being prepared, says plainly that there is
- * nothing to study or redo until then, and offers the two things that ARE useful meanwhile.
+ * nothing to study or redo until then, and offers what IS useful meanwhile. Not a
+ * mock interview: that only asks about finished lessons, so here it would be locked.
  * Used by the dashboard and the journey so the two never describe the same state differently.
  *
  * AMBER, not green (owner, 2026-12-09): the learner is BLOCKED here — green read as "all good,
@@ -12,7 +13,7 @@
  * for real failures (a 500, a lost answer).
  */
 import Link from "next/link"
-import { Hourglass, MessageSquareText, Mic } from "lucide-react"
+import { Hourglass, MessageSquareText } from "lucide-react"
 
 /** ".NET, AWS Bedrock Fundamentals, Agentic AI and 1 more" */
 export function skillList(skills: string[], max = 3): string {
@@ -62,12 +63,6 @@ export function LessonsNotReady({ skills, journeyPrimary = false, showGoalLink =
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-container text-on-primary-container font-bold text-sm hover:bg-primary transition-colors"
         >
           <MessageSquareText className="w-4 h-4" /> Ask Lucy about this role
-        </Link>
-        <Link
-          href="/mock-interview"
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-[#3a4a40]/40 text-sm font-semibold text-on-surface hover:border-primary/40 hover:text-primary transition-colors"
-        >
-          <Mic className="w-4 h-4" /> Practise a mock interview
         </Link>
         {showGoalLink && (
           <Link

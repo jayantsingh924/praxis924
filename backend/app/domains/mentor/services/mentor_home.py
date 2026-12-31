@@ -65,7 +65,7 @@ def _week_attempt_rows(db: Session, user_id: UUID, now: datetime):
         db.query(Exercise.skill_id, ExerciseAttempt.is_correct, ExerciseAttempt.created_at)
         .select_from(ExerciseAttempt)
         .outerjoin(Exercise, Exercise.id == ExerciseAttempt.exercise_id)
-        .filter(ExerciseAttempt.user_id == user_id, ExerciseAttempt.created_at >= start)
+        .filter(ExerciseAttempt.user_id == user_id, ExerciseAttempt.created_at >= start, ExerciseAttempt.evidence())
         .all()
     )
     ch_rows = (

@@ -26,6 +26,7 @@ import { ArrowRight, CheckCircle2, Clock, HelpCircle, PlayCircle, CircleDashed }
 import { GoalPath } from "../api/goal-path-service"
 import { LessonsNotReady } from "./lessons-not-ready"
 import { NotOnPraxis } from "./goal-overview"
+import { lessonStepHref } from "../lib/lesson-steps"
 
 const GOAL_TYPE_LABEL: Record<string, string> = {
   interview_prep: "Preparing for interviews",
@@ -124,7 +125,7 @@ export function GoalJourneyPath({ goalPath }: { goalPath: GoalPath }) {
               status={<StatusText>
                 {validating ? (
                   <>Almost there — {practiceId
-                    ? <Link href={`/practice/${practiceId}`} className="text-primary hover:underline">a little practice</Link>
+                    ? <Link href={lessonStepHref(practiceId, "quiz")} className="text-primary hover:underline">a little practice</Link>
                     : "a little practice"} will confirm it</>
                 ) : lessons.length
                   ? `${lessons.length} lesson${lessons.length === 1 ? "" : "s"} ready`
@@ -160,7 +161,7 @@ export function GoalJourneyPath({ goalPath }: { goalPath: GoalPath }) {
 
       <p className="text-[12px] text-on-surface-variant/50">
         Your journey updates by itself as you learn and as new lessons are published.
-        {skipped.length > 0 && ` We skipped ${skipped.length} lesson${skipped.length === 1 ? "" : "s"} you already know.`}
+        {summary.removed_lessons > 0 && ` We skipped ${summary.removed_lessons} lesson${summary.removed_lessons === 1 ? "" : "s"} you already know.`}
       </p>
     </div>
   )

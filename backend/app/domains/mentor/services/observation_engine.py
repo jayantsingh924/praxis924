@@ -126,7 +126,7 @@ def _evidence_for_skill(db: Session, user_id: UUID, skill_id: UUID) -> List[str]
         str(row[0]) for row in (
             db.query(ExerciseAttempt.id)
             .join(Exercise, Exercise.id == ExerciseAttempt.exercise_id)
-            .filter(ExerciseAttempt.user_id == user_id, Exercise.skill_id == skill_id)
+            .filter(ExerciseAttempt.user_id == user_id, Exercise.skill_id == skill_id, ExerciseAttempt.evidence())
             .order_by(ExerciseAttempt.created_at.desc())
             .limit(_EVIDENCE_CAP)
             .all()

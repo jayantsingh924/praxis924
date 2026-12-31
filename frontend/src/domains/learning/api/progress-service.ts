@@ -127,6 +127,30 @@ export interface LearningCalendar {
   days: CalendarDay[]    // days with nothing recorded are ABSENT
 }
 
+/** An answer as the learner gave it. The server marks it. */
+export interface AnswerSubmission {
+  exerciseId: string
+  lessonId: string | null
+  answer: string | null
+  /** Position in the question's stored options, so a translated option is still marked right. */
+  optionIndex?: number | null
+  /** The `content_version` the question was shown with. */
+  contentVersion?: string | null
+  /** Answered in the quick recall, which is no part of the quiz. */
+  recall?: boolean
+}
+
+/** A lesson's score. `score` is null until every question has a first answer. */
+export interface QuizResult {
+  status: "no_quiz" | "not_started" | "in_progress" | "complete" | "not_recorded"
+  total: number
+  answered: number
+  first_correct: number
+  latest_correct: number
+  score: number | null
+  new_questions: number
+}
+
 export const progressService = {
   summary: (): Promise<ProgressSummary> =>
     apiClient.get("/progress/summary").then((r) => r.data),
@@ -138,11 +162,13 @@ export const progressService = {
     apiClient.post(`/progress/lessons/${lessonId}/complete`, { completed }).then((r) => r.data),
   markChallengePassed: (lessonId: string): Promise<LessonProgress> =>
     apiClient.post(`/progress/lessons/${lessonId}/challenge-passed`).then((r) => r.data),
-  recordAttempt: (exerciseId: string, isCorrect: boolean, lessonId?: string, answer?: string): Promise<{ attemptId: string; isCorrect: boolean }> =>
-    apiClient.post(`/progress/exercises/${exerciseId}/attempt`, {
-      is_correct: isCorrect,
-      answer: answer ?? null,
-      lesson_id: lessonId ?? null,
+  recordAttempt: (a: AnswerSubmission): Promise<{ attemptId: string; isCorrect: boolean }> =>
+    apiClient.post(`/progress/exercises/${a.exerciseId}/attempt`, {
+      answer: a.answer,
+      option_index: a.optionIndex ?? null,
+      content_version: a.contentVersion ?? null,
+      lesson_id: a.lessonId,
+      recall: a.recall ?? false,
     }).then((r) => ({ attemptId: r.data.attempt_id as string, isCorrect: r.data.is_correct as boolean })),
   getReviewQueue: (): Promise<ReviewItem[]> =>
     apiClient.get("/progress/review-queue").then((r) => r.data),
@@ -169,8 +195,11 @@ export const progressService = {
     apiClient.get(`/progress/frameworks/${frameworkId}/lesson-states`).then((r) => r.data),
   /** Step 2 — the learner's own latest attempt per exercise in a lesson, so a
    * revisited quiz shows what they answered instead of a blank slate. */
-  lessonAttempts: (lessonId: string): Promise<{ lesson_id: string; attempts: PriorAttempt[] }> =>
+  lessonAttempts: (lessonId: string): Promise<{ lesson_id: string; attempts: PriorAttempt[]; recall: PriorAttempt[] }> =>
     apiClient.get(`/progress/lessons/${lessonId}/attempts`).then((r) => r.data),
+  /** The lesson's score: first try, and after revising. */
+  lessonResult: (lessonId: string): Promise<QuizResult> =>
+    apiClient.get(`/progress/lessons/${lessonId}/result`).then((r) => r.data.quiz),
   /** Phase D: one month of rhythm facts (● completed · ▲ review due · ★ milestone). */
   calendar: (month?: string): Promise<LearningCalendar> =>
     apiClient.get("/progress/calendar", { params: month ? { month } : {} }).then((r) => r.data),

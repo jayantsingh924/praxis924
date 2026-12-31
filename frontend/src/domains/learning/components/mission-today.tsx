@@ -127,7 +127,7 @@ export function MissionToday() {
 
   const go = (item: MissionItem) => {
     if (item.kind === "recommendation" && item.challenge_id && item.challenge_lesson_id) {
-      router.push(`/practice/${item.challenge_lesson_id}`)
+      router.push(`/practice/${item.challenge_lesson_id}?challenge=${item.challenge_id}`)
     } else if (item.lesson_id) {
       router.push(`/learn/lessons/${item.lesson_id}`)
     }
