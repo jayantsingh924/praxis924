@@ -5,6 +5,7 @@
 import type { MetadataRoute } from "next"
 import { absoluteUrl } from "@/shared/lib/site"
 import { BLOG_POSTS } from "@/domains/marketing/blog"
+import { readContent } from "@/domains/curriculum/api/content-server"
 
 // Computed per request, never prerendered. This is load-bearing: the API is not
 // reachable from the Docker build network, so a statically prerendered sitemap
@@ -17,31 +18,17 @@ export const dynamic = "force-dynamic"
 // applies — lessons are published at unpredictable times.
 export const revalidate = 3600
 
-// Server-to-server base URL. NEXT_PUBLIC_API_URL is the *browser's* view of the
-// API and is often "/api/v1" (relative, resolved by the nginx/Next rewrite) —
-// useless from inside the container, where there's no origin to resolve against.
-const INTERNAL_API = `${(process.env.BACKEND_INTERNAL_URL || "http://backend:8000").replace(/\/+$/, "")}/api/v1`
-
 type Technology = { id: string; slug: string }
 type DomainPathSummary = { id: string; slug: string }
 type DomainNode = { slug: string; children: DomainNode[]; paths: DomainPathSummary[] }
 type DomainTree = { domains: DomainNode[] }
 type Lesson = { id: string; updated_at?: string | null }
 
-/** Fetch JSON, or null on any failure. The sitemap must degrade to its static
- *  routes rather than 500: a sitemap that errors is worse than a partial one —
- *  Search Console drops the whole file, including the pages that were fine. */
+/** JSON or null. The sitemap must degrade to its static routes rather than 500: a sitemap
+ *  that errors is worse than a partial one — Search Console drops the whole file, including
+ *  the pages that were fine. */
 async function fetchJson<T>(path: string): Promise<T | null> {
-  try {
-    const res = await fetch(`${INTERNAL_API}${path}`, {
-      next: { revalidate },
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!res.ok) return null
-    return (await res.json()) as T
-  } catch {
-    return null
-  }
+  return (await readContent<T>(path, revalidate)).data
 }
 
 /** Walk a published-pruned domain tree (already server-projected) collecting each learning
@@ -56,12 +43,12 @@ function collectPaths(nodes: DomainNode[], prefix: string[]): { domainPath: stri
   })
 }
 
+// `lastModified` appears only where a real date exists. Stamping every page "now" teaches
+// crawlers to ignore the field, including on lessons, where it is true.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date()
-
   const staticRoutes: MetadataRoute.Sitemap = [
-    { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1 },
-    { url: absoluteUrl("/learn"), lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: absoluteUrl("/"), changeFrequency: "weekly", priority: 1 },
+    { url: absoluteUrl("/learn"), changeFrequency: "daily", priority: 0.9 },
     { url: absoluteUrl("/blog"), lastModified: new Date(BLOG_POSTS[0].date), changeFrequency: "weekly", priority: 0.7 },
     ...BLOG_POSTS.map((p) => ({
       url: absoluteUrl(`/blog/${p.slug}`),
@@ -69,20 +56,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "yearly" as const,
       priority: 0.6,
     })),
-    { url: absoluteUrl("/contact"), lastModified: now, changeFrequency: "yearly", priority: 0.6 },
-    { url: absoluteUrl("/register"), lastModified: now, changeFrequency: "monthly", priority: 0.5 },
-    { url: absoluteUrl("/login"), lastModified: now, changeFrequency: "yearly", priority: 0.3 },
-    { url: absoluteUrl("/privacy"), lastModified: now, changeFrequency: "yearly", priority: 0.3 },
-    { url: absoluteUrl("/terms"), lastModified: now, changeFrequency: "yearly", priority: 0.3 },
-    { url: absoluteUrl("/security"), lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    { url: absoluteUrl("/about"), changeFrequency: "monthly", priority: 0.6 },
+    { url: absoluteUrl("/contact"), changeFrequency: "yearly", priority: 0.6 },
+    { url: absoluteUrl("/register"), changeFrequency: "monthly", priority: 0.5 },
+    { url: absoluteUrl("/login"), changeFrequency: "yearly", priority: 0.3 },
+    { url: absoluteUrl("/privacy"), changeFrequency: "yearly", priority: 0.3 },
+    { url: absoluteUrl("/terms"), changeFrequency: "yearly", priority: 0.3 },
+    { url: absoluteUrl("/security"), changeFrequency: "yearly", priority: 0.3 },
   ]
 
-  const technologies = await fetchJson<Technology[]>("/content/technologies")
+  const technologies = await fetchJson<Technology[]>("/technologies")
   if (!technologies?.length) return staticRoutes
 
   const techRoutes: MetadataRoute.Sitemap = technologies.map((t) => ({
     url: absoluteUrl(`/learn/${t.slug}`),
-    lastModified: now,
     changeFrequency: "weekly",
     priority: 0.8,
   }))
@@ -92,7 +79,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // lessons are already excluded. The catalogue is small (tens of rows) and this only runs once
   // an hour, so the request count is a non-issue — but it is why every leg is failure-tolerant.
   const treeByTech = await Promise.all(
-    technologies.map((t) => fetchJson<DomainTree>(`/content/technologies/${t.slug}/domains`)),
+    technologies.map((t) => fetchJson<DomainTree>(`/technologies/${t.slug}/domains`)),
   )
   const pathsByTech = technologies.map((t, i) => ({
     tech: t,
@@ -102,7 +89,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const frameworkRoutes: MetadataRoute.Sitemap = pathsByTech.flatMap(({ tech, paths }) =>
     paths.map((p) => ({
       url: absoluteUrl(`/learn/${tech.slug}/${p.domainPath}/${p.pathSlug}`),
-      lastModified: now,
       changeFrequency: "weekly" as const,
       priority: 0.7,
     })),
@@ -110,11 +96,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const allPaths = pathsByTech.flatMap(({ paths }) => paths)
   const lessonGroups = await Promise.all(
-    allPaths.map((p) => fetchJson<Lesson[]>(`/content/frameworks/${p.pathId}/items`)),
+    allPaths.map((p) => fetchJson<Lesson[]>(`/frameworks/${p.pathId}/items`)),
   )
   const lessonRoutes: MetadataRoute.Sitemap = lessonGroups.flatMap((g) => g ?? []).map((l) => ({
     url: absoluteUrl(`/learn/lessons/${l.id}`),
-    lastModified: l.updated_at ? new Date(l.updated_at) : now,
+    lastModified: l.updated_at ? new Date(l.updated_at) : undefined,
     changeFrequency: "monthly",
     priority: 0.6,
   }))

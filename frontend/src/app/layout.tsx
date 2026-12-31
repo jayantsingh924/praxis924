@@ -36,9 +36,8 @@ export const metadata: Metadata = {
     "system design practice",
     "software engineering skills",
   ],
-  alternates: {
-    canonical: "/",
-  },
+  // No canonical here: every page without its own would inherit it, and a canonical of "/"
+  // tells Google that page is a copy of the home page.
   openGraph: {
     type: "website",
     siteName: SITE_NAME,

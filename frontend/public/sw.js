@@ -57,19 +57,22 @@ async function replayQueuedAttempts() {
 
   for (const attempt of attempts) {
     try {
-      const res = await fetch(`/api/v1/exercises/${attempt.exerciseId}/attempt`, {
+      const res = await fetch(`/api/v1/progress/exercises/${attempt.exerciseId}/attempt`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...(attempt.token ? { Authorization: `Bearer ${attempt.token}` } : {}),
         },
         body: JSON.stringify({
-          is_correct: attempt.isCorrect,
           answer: attempt.answer ?? null,
+          option_index: attempt.optionIndex ?? null,
+          content_version: attempt.contentVersion ?? null,
           lesson_id: attempt.lessonId ?? null,
+          recall: attempt.recall ?? false,
         }),
       })
-      if (res.ok) {
+      // 409: the question was replaced, so this answer can never be marked. Drop it.
+      if (res.ok || res.status === 409) {
         const tx = db.transaction(OFFLINE_STORE_NAME, "readwrite")
         tx.objectStore(OFFLINE_STORE_NAME).delete(attempt.id)
       }

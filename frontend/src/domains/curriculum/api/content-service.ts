@@ -101,11 +101,6 @@ export interface LearnerLesson extends ContentSummary {
   translation_stale?: boolean | null
 }
 
-export interface TutorMessage {
-  role: "user" | "assistant"
-  content: string
-}
-
 export interface ChallengeExample {
   input: string
   output: string
@@ -167,15 +162,6 @@ export interface GradeResult {
   solved?: boolean
 }
 
-export interface InterviewTurn {
-  done: boolean
-  qnum: number
-  total: number
-  message?: string | null
-  score?: number | null
-  feedback?: string | null
-}
-
 export const contentService = {
   search: (q: string): Promise<SearchResult[]> =>
     apiClient.get("/content/search", { params: { q } }).then((r) => r.data),
@@ -230,6 +216,4 @@ export const contentService = {
     apiClient.get(`/content/items/${lessonId}/challenges/${challengeId}/attempts`).then((r) => r.data),
   runCode: (code: string, stdin = ""): Promise<RunResult> =>
     apiClient.post(`/content/run-code`, { code, stdin }).then((r) => r.data),
-  interviewTurn: (subject: string, level: string, history: TutorMessage[]): Promise<InterviewTurn> =>
-    apiClient.post(`/interview/turn`, { subject, level, history }).then((r) => r.data),
 }

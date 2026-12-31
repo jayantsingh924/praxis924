@@ -42,9 +42,11 @@ When your goal needs an unknown skill, the plan says it needs a check. The diagn
 
 ## How it works
 
-You get short questions on the skills your goal needs. They come from exercises already in the lessons, up to five per skill.
+You get short questions on the skills your goal needs. They come from exercises already in the lessons, one to three per skill.
 
-It doesn't aim for a fixed number. "Ask ten questions" is a number, not a reason to stop. The check ends for a skill when the answers are enough to move it out of unknown, using the same rule as the rest of the app.
+It doesn't aim for a fixed number. "Ask ten questions" is a number, not a reason to stop. The check ends for a skill when its answers settle what the plan should do. Two right answers show you know it, so its lessons come off your plan. Two wrong answers, or one "I don't know", keep them on. If you get one right and one wrong, a third question decides.
+
+After each question you see the right answer. At the end you see every answer, and which lessons came off your plan because of it.
 
 ## Three rules we hold to
 

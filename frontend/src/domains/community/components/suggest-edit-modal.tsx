@@ -17,14 +17,15 @@ const REASONS: { value: IssueReportReason; label: string }[] = [
 ]
 
 export function SuggestEditModal({
-  lessonId, sectionId, onClose,
+  lessonId, sectionId, initialNote = "", onClose,
 }: {
   lessonId: string
   sectionId?: string
+  initialNote?: string
   onClose: () => void
 }) {
   const [reason, setReason] = useState<IssueReportReason>("incorrect")
-  const [note, setNote] = useState("")
+  const [note, setNote] = useState(initialNote)
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(false)
 

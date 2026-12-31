@@ -324,6 +324,9 @@ export interface LessonSection {
   score?: number | null
   rounds: number
   order_index: number
+  /** Learner payload only: the headings that can be explained another way. `end_line` is the
+   *  block's last line in `content`, counted from 1. */
+  explain_blocks?: { id: string; end_line: number }[]
 }
 
 // ---------------- Learner-language translation workflow (Phase 3) ----------------
@@ -386,6 +389,8 @@ export interface Exercise {
    *  `options` is displayed in a different language than `answer`. Falls back to
    *  text comparison when null (no options, or a malformed admin-authored row). */
   correct_option_index?: number | null
+  /** Which version of the question this is; goes back with the answer. */
+  content_version?: string | null
 }
 
 export type CitationMethod = "vector" | "keyword" | "fallback"
