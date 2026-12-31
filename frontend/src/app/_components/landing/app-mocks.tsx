@@ -327,9 +327,9 @@ export function InterviewMock() {
           <span className="text-[10px] text-on-surface-variant/45 pb-1">/ 100</span>
         </div>
         {[
-          { k: "Correctness", v: 86 },
-          { k: "Complexity analysis", v: 64 },
-          { k: "Communication", v: 81 },
+          { k: "Quick questions", v: 86 },
+          { k: "Explain", v: 64 },
+          { k: "Coding", v: 81 },
         ].map((r) => (
           <div key={r.k} className="flex flex-col gap-1">
             <div className="flex justify-between text-[9px]">
@@ -340,7 +340,7 @@ export function InterviewMock() {
           </div>
         ))}
         <p className="mt-auto text-[9px] text-on-surface-variant/70 leading-snug border-l-2 border-secondary/40 pl-2">
-          You reached the optimal solution but narrated it after coding. Say the trade-off first.
+          Your code is right. You said what an index does, but not when it slows writes down.
         </p>
       </div>
     </Frame>
