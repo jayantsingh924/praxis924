@@ -6,6 +6,8 @@ import logging
 import smtplib
 from email.message import EmailMessage
 from email.utils import formataddr
+from pathlib import Path
+
 from app.core.config import settings
 
 logger = logging.getLogger("Praxis924.Email")
@@ -20,6 +22,11 @@ def _e(value) -> str:
     are not affected and keep the raw values."""
     return html.escape(str(value or ""))
 
+# Sent inside each email, so it shows even when the app's own address isn't public (localhost).
+# Same picture as frontend/public/icon-192.png: replace both when the brand mark changes.
+_LOGO = (Path(__file__).parent / "logo.png").read_bytes()
+_LOGO_CID = "praxis924-logo"
+
 _PRIMARY = "#10e0a0"
 _ON_PRIMARY = "#04261b"
 _TEXT = "#1a1a1a"
@@ -33,8 +40,7 @@ def _render_html(*, preheader: str, heading: str, paragraphs: list[str], cta_lab
     don't run JS), light background (dark-mode HTML email support is patchy
     across clients, unlike the app's own dark UI)."""
     body_html = "".join(f'<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:{_TEXT};">{p}</p>' for p in paragraphs)
-    # Clients that block remote images show the styled alt "P" on the same mint tile.
-    icon_url = f"{settings.FRONTEND_URL.rstrip('/')}/icon-192.png"
+    # Clients that block images show the styled alt "P" on the same mint tile.
     return f"""\
 <!doctype html>
 <html>
@@ -48,7 +54,7 @@ def _render_html(*, preheader: str, heading: str, paragraphs: list[str], cta_lab
           <td style="padding:28px 32px 20px;border-bottom:1px solid {_BORDER};">
             <table role="presentation" cellpadding="0" cellspacing="0"><tr>
               <td style="width:32px;height:32px;background:{_PRIMARY};border-radius:8px;text-align:center;vertical-align:middle;">
-                <img src="{icon_url}" width="32" height="32" alt="P" style="display:block;border:0;border-radius:8px;font-size:16px;line-height:32px;color:{_ON_PRIMARY};font-weight:700;">
+                <img src="cid:{_LOGO_CID}" width="32" height="32" alt="P" style="display:block;border:0;border-radius:8px;font-size:16px;line-height:32px;color:{_ON_PRIMARY};font-weight:700;">
               </td>
               <td style="padding-left:10px;font-size:18px;font-weight:700;color:{_TEXT};">
                 Praxis<span style="color:{_PRIMARY};">924</span>
@@ -85,11 +91,11 @@ def _render_html(*, preheader: str, heading: str, paragraphs: list[str], cta_lab
 def send_email(to: str, subject: str, text_body: str, html_body: str | None = None,
                *, from_name: str | None = None, reply_to: str | None = None) -> None:
     """Send an email — HTML with a plaintext fallback when `html_body` is given,
-    plaintext-only otherwise. Without SMTP_HOST configured, this is a dev
-    fallback: the message is logged instead of sent (same pattern as the LLM
-    providers degrading to placeholder content when no key is set)."""
-    if not settings.SMTP_HOST:
-        logger.info("SMTP not configured — dev fallback, logging email instead of sending.\nTo: %s\nSubject: %s\n%s", to, subject, text_body)
+    plaintext-only otherwise. With email off (EMAIL_ENABLED, by default
+    everywhere but production) or no SMTP_HOST, the message is logged instead of sent
+    (same pattern as the LLM providers degrading to placeholder content when no key is set)."""
+    if not settings.can_send_email:
+        logger.info("Email is off (EMAIL_ENABLED / SMTP_HOST) — logging it instead of sending.\nTo: %s\nSubject: %s\n%s", to, subject, text_body)
         return
 
     msg = EmailMessage()
@@ -105,6 +111,11 @@ def send_email(to: str, subject: str, text_body: str, html_body: str | None = No
     msg.set_content(text_body)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
+        if f"cid:{_LOGO_CID}" in html_body:
+            msg.get_payload()[-1].add_related(
+                _LOGO, maintype="image", subtype="png", cid=f"<{_LOGO_CID}>",
+                filename="praxis924.png", disposition="inline",
+            )
 
     with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
         if settings.SMTP_USE_TLS:

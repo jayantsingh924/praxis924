@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import json
-from typing import Any, List, Optional
+from typing import Any, List, Literal, Optional
 from datetime import datetime
 from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
@@ -521,6 +521,13 @@ class ContentOut(ContentSummaryOut):
 
 
 # ----------------------------- Sections -------------------------------
+class ExplainBlockOut(BaseModel):
+    """One heading of a section with the text under it, which a learner can ask to have
+    explained another way. `end_line` is its last line in the section's content, from 1."""
+    id: str
+    end_line: int
+
+
 class LessonSectionOut(BaseModel):
     id: UUID
     section_type: SectionType
@@ -528,6 +535,8 @@ class LessonSectionOut(BaseModel):
     score: Optional[int] = None
     rounds: int
     order_index: int
+    # Filled only in the learner's lesson payload (content_localization).
+    explain_blocks: List[ExplainBlockOut] = []
 
     class Config:
         from_attributes = True
@@ -644,6 +653,9 @@ class ExerciseOut(BaseModel):
     # can't be matched into `options` (e.g. no options, or a malformed
     # admin-authored row) — callers fall back to text comparison in that case.
     correct_option_index: Optional[int] = None
+    # Which version of the question this is. Sent back with the answer, so it is marked
+    # against what the learner saw even if the question is edited meanwhile.
+    content_version: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -874,25 +886,26 @@ class ExplainCodeRequest(BaseModel):
     language: str = "text"
 
 
-# ---------------------------- Mock interview --------------------------
-class InterviewTurnMessage(BaseModel):
-    role: str  # "user" (candidate) | "assistant" (interviewer)
-    content: str
+# --------------------------- Explain differently ----------------------
+ExplainStyle = Literal["simpler", "analogy", "example"]
 
 
-class InterviewTurnRequest(BaseModel):
-    subject: str = Field(..., min_length=1)
-    level: str = "basic"  # basic | intermediate | advanced
-    history: List[InterviewTurnMessage] = []
+class ExplainRequest(BaseModel):
+    """Which block, never its text: the server reads that itself, so this cannot be used to
+    make the model write something else."""
+    block_id: str = Field(..., pattern=r"^[0-9a-f]{20}$")
+    style: ExplainStyle
+    language: Literal["en", "hi"] = "en"
 
 
-class InterviewTurnResponse(BaseModel):
-    done: bool
-    qnum: int
-    total: int
-    message: Optional[str] = None   # next interviewer question (when not done)
-    score: Optional[int] = None     # final score 0-100 (when done)
-    feedback: Optional[str] = None  # final report (when done)
+class ExplanationOut(BaseModel):
+    """`pending`: the answer is being written for someone else; ask again shortly."""
+    status: Literal["ready", "pending"]
+    text: Optional[str] = None
+    # Admins only: where the answer came from.
+    model: Optional[str] = None
+    prompt_version: Optional[str] = None
+    created_at: Optional[datetime] = None
 
 
 # --------------------------- Generation runs --------------------------

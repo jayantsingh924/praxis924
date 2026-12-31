@@ -196,6 +196,7 @@ services:
       - DISABLE_LLM=${DISABLE_LLM:-false}
       - LUCY_PER_MINUTE_LIMIT=${LUCY_PER_MINUTE_LIMIT:-10}
       - LUCY_DAILY_TURN_LIMIT=${LUCY_DAILY_TURN_LIMIT:-50}
+      - EXPLAIN_DIFFERENTLY_ENABLED=${EXPLAIN_DIFFERENTLY_ENABLED:-false}
       - LUCY_HISTORY_TOKEN_BUDGET=${LUCY_HISTORY_TOKEN_BUDGET:-1500}
       - LUCY_MAX_LLM_CALLS_PER_TURN=${LUCY_MAX_LLM_CALLS_PER_TURN:-4}
       - OBS_MIN_EVIDENCE=${OBS_MIN_EVIDENCE:-5}
@@ -237,6 +238,8 @@ services:
       # Optional: auto-seed curriculum from a mounted content-pool dir on startup
       - SEED_POOL_DIR=${SEED_POOL_DIR:-}
       # Email (profile: email verification). Unset SMTP_HOST = dev fallback (logged, not sent).
+      # Blank EMAIL_ENABLED = real mail only when ENV=production.
+      - EMAIL_ENABLED=${EMAIL_ENABLED:-}
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-587}
       - SMTP_USER=${SMTP_USER:-}

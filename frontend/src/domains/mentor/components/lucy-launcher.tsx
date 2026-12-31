@@ -15,9 +15,10 @@
  *
  * NOT to be confused with domains/community/components/chat-dock.tsx, which is the DIRECT MESSAGING dock.
  *
- * Offsets: the layout renders a `fixed bottom-0 h-16` mobile nav on `md:hidden`, so a
- * bottom-6 anchor would sit on top of it. `bottom-24` clears it on phones; desktop has no
- * bar and uses `md:bottom-10`.
+ * Position: on desktop she stands in the reserved right-hand lane. A phone has no spare lane,
+ * so there she sits IN the bottom bar, in a gap the layout leaves for her. Floating above the
+ * bar covered whatever text had scrolled under her (owner, 2026-12-30). She is still not a
+ * menu item: no label, and the layout's nav list does not name her.
  */
 "use client"
 
@@ -35,10 +36,34 @@ import { shouldGreet, markGreeted, type GreetingToken } from "../lib/lucy-greeti
 /** Owner ruling: the bubble is a moment. It clears itself rather than becoming furniture. */
 const GREETING_MS = 6000
 
-export function LucyLauncher() {
-  const router = useRouter()
+/** Shared with the dashboard layout, which leaves the gap in the phone bar only while she is there. */
+export function useLucyLauncherVisible(): boolean {
   const pathname = usePathname()
   const dockConversation = useChatDockStore((s) => s.activeConversation)
+
+  // Never float this over another chat's composer — its bottom-right corner is
+  // exactly where every send button lives. That's Lucy's own page, /messages
+  // (the inline thread), and any page where <ChatDock/> has a conversation open.
+  // The dock case was a live bug: both elements independently parked at
+  // `bottom-24 right-*` (each correctly clearing the mobile nav) at the same
+  // z-50, and this button renders later — so it won the hit-test and sat on top
+  // of the dock's send button and its minimized pill's close button, meaning
+  // "Send" on a DM navigated to Lucy instead. Lucy stays one tap away in the
+  // bottom nav / sidebar.
+  if (pathname?.startsWith("/chat") || pathname === "/messages") return false
+  if (dockConversation) return false
+  // §3.1 — never two Lucys on one screen. Suppressed on surfaces she HOSTS: she is already
+  // the largest thing above the fold there, and a second corner Lucy reads as one broken
+  // element rather than two. §5 kept this deliberately: "the same component on every page"
+  // means one component, not one that is visible everywhere.
+  if (pathname === "/dashboard" || pathname?.startsWith("/dashboard/")) return false
+  return true
+}
+
+export function LucyLauncher() {
+  const router = useRouter()
+  const visible = useLucyLauncherVisible()
+  const mobileImmersive = useUIStore((s) => s.mobileImmersive)
   // While a lesson is open, launching Lucy carries that lesson as her grounding
   // scope (/chat?lesson_id=…) — the same wiring as the lesson viewer's "Ask
   // Lucy" button, so the floating entry point stops opening a generic chat and
@@ -78,59 +103,23 @@ export function LucyLauncher() {
     return () => clearTimeout(t)
   }, [userId, seed, maxLines, token])
 
-  // Never float this over another chat's composer — its bottom-right corner is
-  // exactly where every send button lives. That's Lucy's own page, /messages
-  // (the inline thread), and any page where <ChatDock/> has a conversation open.
-  // The dock case was a live bug: both elements independently parked at
-  // `bottom-24 right-*` (each correctly clearing the mobile nav) at the same
-  // z-50, and this button renders later — so it won the hit-test and sat on top
-  // of the dock's send button and its minimized pill's close button, meaning
-  // "Send" on a DM navigated to Lucy instead. Lucy stays one tap away in the
-  // bottom nav / sidebar.
-  if (pathname?.startsWith("/chat") || pathname === "/messages") return null
-  if (dockConversation) return null
-  // §3.1 — never two Lucys on one screen. Suppressed on surfaces she HOSTS: she is already
-  // the largest thing above the fold there, and a second corner Lucy reads as one broken
-  // element rather than two. §5 kept this deliberately: "the same component on every page"
-  // means one component, not one that is visible everywhere.
-  if (pathname === "/dashboard" || pathname?.startsWith("/dashboard/")) return null
+  if (!visible) return null
 
   return (
     // The wrapper owns the position so the bubble is a SIBLING of the button, not a child:
     // a <button> containing a status paragraph absorbs that text into its accessible name,
     // which would make the control announce itself as today's plan.
     <div
-      // The TRUE corner, since 2026-08-02. The lane used to be added to both offsets because
-      // it was reserved for the corner BODY and this button stood beside it — which is why it
-      // sat 112px in from the right with a second Lucy filling the gap. With the body retired
-      // the lane reserves THIS element, so it occupies the lane rather than clearing it;
-      // adding the offset again would push it into empty space.
+      // Desktop: 24px from the right edge and 32px from the bottom (owner, 2026-08-02: at 16px
+      // she read as stuck to the edge). A classic scrollbar sits outside this box, so the gap to
+      // the window edge is ~15px larger in Windows Chrome than in a headless capture.
       //
-      // The extra 0.5rem over the mobile nav's clearance is a safe margin, not a nudge: at
-      // 56px the button sat close enough to the bar that the two read as one stacked control
-      // (owner, 2026-08-02).
-      // 24px, not 16 (owner, 2026-08-02: "corner me chipki hui"). 16px is the low end of a
-      // FAB's conventional margin and it read as stuck to the edge rather than placed — a
-      // regression from removing the corner body, which had been holding this button 112px
-      // in from the right. The bottom drops 48 → 32 on desktop in the same move: a 16/48
-      // margin is a 3× asymmetry, and the eye reads unequal margins as an accident.
-      //
-      // NOTE for anyone re-measuring: a classic scrollbar (Windows Chrome) sits OUTSIDE the
-      // containing block a fixed element resolves against, so the gap to the window edge is
-      // ~15px larger there than in a headless capture. These numbers are the content-edge
-      // gap, which is the one that stays constant.
-      style={{
-        right: "1.5rem",
-        bottom: "calc(6.5rem + env(safe-area-inset-bottom))",
-      }}
-      // Clear Lucy's reserved lane. The second behavioural walk found this button and
-      // Lucy's body stacked in the same corner on every learning surface — two Lucy
-      // affordances occupying one spot, which reads as one broken element rather than
-      // two. The lane collapses to 0px where Lucy is absent, so utility surfaces keep
-      // the original placement.
-      // Mobile keeps 6.5rem: that clearance is FUNCTIONAL, not aesthetic — it clears the
-      // `fixed bottom-0 h-16` nav. Only desktop, which has no bar, is tuned for balance.
-      className="fixed md:!bottom-8 z-50 flex flex-col items-end gap-2 pointer-events-none"
+      // Phone: centred in the 4rem bar (48px disc, 8px either side). Full width with
+      // `items-center`, because `left-1/2` would cap the greeting at half the screen. When the
+      // bar is hidden (mobileImmersive) she goes with it.
+      className={`fixed inset-x-0 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] items-center gap-4 md:left-auto md:right-6 md:bottom-8 md:items-end md:gap-2 z-50 ${
+        mobileImmersive ? "hidden md:flex" : "flex"
+      } flex-col pointer-events-none`}
     >
       {greeting && (
         <div
@@ -153,7 +142,7 @@ export function LucyLauncher() {
           //
           // Only the launcher button below keeps pointer events: it is the one thing here
           // a learner can actually mean to press.
-          className="pointer-events-none max-w-[min(17rem,calc(100vw-2.5rem))] rounded-2xl rounded-br-md border border-primary/25 bg-[#18221d] px-3.5 py-2.5 text-sm text-on-surface shadow-lg"
+          className="pointer-events-none max-w-[min(17rem,calc(100vw-2.5rem))] rounded-2xl md:rounded-br-md border border-primary/25 bg-[#18221d] px-3.5 py-2.5 text-sm text-on-surface shadow-lg"
         >
           {/* The clamp lives on an INNER element, and that element must NOT be given a
               `display` of its own — two traps here, both found by probing computed style

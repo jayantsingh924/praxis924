@@ -31,6 +31,7 @@ def send_db(monkeypatch, tmp_path):
     monkeypatch.setattr(sender, "SessionLocal", factory)
     monkeypatch.setattr(sender.settings, "UPLOAD_DIR", str(tmp_path), raising=False)
     monkeypatch.setattr(sender.settings, "SMTP_HOST", "smtp.example.com", raising=False)
+    monkeypatch.setattr(sender.settings, "EMAIL_ENABLED", True, raising=False)
     session = factory()
     try:
         yield session
@@ -383,6 +384,7 @@ def test_send_email_sets_the_headers_it_is_given(monkeypatch):
         def send_message(self, msg): sent["msg"] = msg
 
     monkeypatch.setattr(es.settings, "SMTP_HOST", "smtp.test", raising=False)
+    monkeypatch.setattr(es.settings, "EMAIL_ENABLED", True, raising=False)
     monkeypatch.setattr(es.settings, "SMTP_USER", "", raising=False)
     monkeypatch.setattr(es.smtplib, "SMTP", _FakeSMTP)
 

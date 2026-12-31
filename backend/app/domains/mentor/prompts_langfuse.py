@@ -16,6 +16,7 @@ from app.domains.mentor.prompts import (
 SPECS: dict[str, PromptSpec] = build_specs(MENTOR_PROMPT_FALLBACK)
 
 CONVERSATION_SUMMARIZER = SPECS["app/conversation_summarizer"]
+EXPLAIN_DIFFERENTLY = SPECS["app/explain_differently"]
 
 
 def build_grounding_instruction(context: str) -> str:

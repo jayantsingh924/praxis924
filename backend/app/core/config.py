@@ -1,5 +1,5 @@
 from typing import List
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The insecure dev default — rejected when ENV=production.
@@ -130,11 +130,13 @@ class Settings(BaseSettings):
     DBOS_CONDUCTOR_KEY: str = ""        # optional: connect to the DBOS Conductor dashboard
     GENERATION_CONCURRENCY: int = 1     # lessons generated in parallel (1 = respect LLM rate limits)
 
-    # Lucy per-learner daily turn limit. Counted in Redis and FAIL-OPEN: if Redis
-    # is down the turn is allowed, because the counter is a cache, not a system of
-    # record — a Redis blip must not take Lucy down to enforce a soft quota.
-    # 0 disables the limit entirely.
+    # AI turns per learner per day: Lucy chat, Explain code and Explain differently together.
+    # Counted in Redis. When Redis is down, Lucy chat goes on (a Redis blip must not take her
+    # down to enforce a soft quota) and the two explain features stop. 0 disables the limit.
     LUCY_DAILY_TURN_LIMIT: int = 50
+    # "Explain in simpler words" under each lesson heading. It is written only by gpt-4o, so it
+    # needs OPENAI_API_KEY, and ALLOW_PAID_PROVIDERS=true in production.
+    EXPLAIN_DIFFERENTLY_ENABLED: bool = False
 
     # Observation Engine thresholds (ADR 0024, OQ-1: experiment-layer — tune freely
     # against real learner data; active values are stamped into each observation's
@@ -308,6 +310,9 @@ class Settings(BaseSettings):
     ADMIN_PASSWORD: str = ""
     ADMIN_FULL_NAME: str = "Platform Admin"
 
+    # Send real email? Blank = only in production, so a local copy of the SMTP settings
+    # never mails anyone. Set true to test real sending locally, false to stop it anywhere.
+    EMAIL_ENABLED: bool | None = None
     # Outbound email (verification links). Without SMTP_HOST set, emails are
     # not sent — the link is logged instead (same dev-fallback pattern as the
     # LLM providers above).
@@ -391,6 +396,18 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.ENV.lower() in {"production", "prod"}
+
+    @field_validator("EMAIL_ENABLED", mode="before")
+    @classmethod
+    def _blank_email_enabled(cls, value):
+        """docker-compose passes an unset variable as an empty string."""
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def can_send_email(self) -> bool:
+        """True when mail is really delivered; otherwise `send_email` only logs it."""
+        allowed = self.is_production if self.EMAIL_ENABLED is None else self.EMAIL_ENABLED
+        return allowed and bool(self.SMTP_HOST.strip())
 
     @property
     def payments_spike_enabled(self) -> bool:

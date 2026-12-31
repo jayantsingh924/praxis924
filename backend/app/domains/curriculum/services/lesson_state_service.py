@@ -43,7 +43,7 @@ LADDER = [UNREAD, READING, QUIZ_DONE, REVIEWED, PRACTICED, MASTERED]
 
 # Which exercise types the quiz gate counts — MUST match the frontend's GRADEABLE
 # set (practice workspace) or the two would disagree about quiz_done.
-_GRADEABLE_TYPES = (ExerciseType.mcq, ExerciseType.fill_blank)
+GRADEABLE_TYPES = (ExerciseType.mcq, ExerciseType.fill_blank)
 
 # ---- CHECKPOINT MEMBERSHIP — this service is the AUTHORITY (owner, 2026-08-07) -----
 # The in-lesson checkpoint ("Quick Check") used to be derived in the frontend, in TWO
@@ -86,7 +86,7 @@ class LessonState:
     facts: Dict[str, object] = field(default_factory=dict)
 
 
-def _attempts_per_exercise(
+def attempts_per_exercise(
     db: Session, user_id: UUID, exercise_ids: List[UUID]
 ) -> tuple:
     """(latest, first) attempt per exercise for this learner. `latest` answers
@@ -94,7 +94,11 @@ def _attempts_per_exercise(
     earned — the anchor must be the moment all exercises had been attempted once,
     not the newest attempt, or post-review reinforcement would move its own goal.
     Attempts are read via exercise_id (nullable, ADR 0010 — orphans don't match a
-    current exercise and are ignored here; they still exist as history)."""
+    current exercise and are ignored here; they still exist as history).
+
+    Skill-check answers are left out: they say what someone already knew, so they must
+    not finish a lesson that was never studied (ADR 0032, D3). So are quick recall answers:
+    recalling a point right after reading it must not finish the quiz."""
     if not exercise_ids:
         return {}, {}
     rows = (
@@ -102,6 +106,7 @@ def _attempts_per_exercise(
         .filter(
             ExerciseAttempt.user_id == user_id,
             ExerciseAttempt.exercise_id.in_(exercise_ids),
+            ExerciseAttempt.quizzed(),
         )
         .order_by(ExerciseAttempt.created_at.asc())
         .all()
@@ -126,11 +131,11 @@ def derive(db: Session, user_id: UUID, lesson_id: UUID, now: Optional[datetime] 
 
     gradeable: List[Exercise] = (
         db.query(Exercise)
-        .filter(Exercise.lesson_id == lesson_id, Exercise.exercise_type.in_(_GRADEABLE_TYPES))
+        .filter(Exercise.lesson_id == lesson_id, Exercise.exercise_type.in_(GRADEABLE_TYPES))
         .all()
     )
     gradeable_ids = [e.id for e in gradeable]
-    latest, first = _attempts_per_exercise(db, user_id, gradeable_ids)
+    latest, first = attempts_per_exercise(db, user_id, gradeable_ids)
 
     # ---- fact: checkpoint (R9) ----------------------------------------------
     # Deliberately generic in NAME and SHAPE: "checkpoint", not "quick_check", and a
@@ -141,7 +146,11 @@ def derive(db: Session, user_id: UUID, lesson_id: UUID, now: Optional[datetime] 
     # ATTEMPTED, never PASSED (R9): a wrong answer must not block. The checkpoint is
     # reflection; the quiz is the evidence gate.
     checkpoint_ids = checkpoint_exercise_ids(gradeable)
-    checkpoint_attempted = all(eid in latest for eid in checkpoint_ids) if checkpoint_ids else True
+    # A recall answer counts here and nowhere in the quiz; a quiz answer counts in both.
+    recalled = {eid for (eid,) in db.query(ExerciseAttempt.exercise_id).filter(
+        ExerciseAttempt.user_id == user_id, ExerciseAttempt.exercise_id.in_(checkpoint_ids),
+        ExerciseAttempt.source == "recall")} if checkpoint_ids else set()
+    checkpoint_attempted = all(eid in latest or eid in recalled for eid in checkpoint_ids)
 
     # ---- fact: reading -------------------------------------------------------
     # Row exists = the learner opened the lesson (an act).

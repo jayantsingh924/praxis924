@@ -2,19 +2,20 @@
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
 
 import json
-from typing import Optional
+from typing import Annotated, Optional
 from uuid import UUID
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
-from app.core.exceptions import ResourceNotFoundError
+from app.core.exceptions import AppException, ResourceNotFoundError, ServiceUnavailableError
 from app.api.deps import (
-    get_current_user, get_optional_user, require_entitlement, require_entitlement_optional,
+    get_current_user, get_optional_user, require_admin, require_entitlement, require_entitlement_optional,
 )
-from app.domains.identity.models.user import User
+from app.domains.identity.models.user import User, UserRole
 from app.domains.curriculum.models.content import ContentStatus
 from app.domains.curriculum.repositories.content_repository import content_repository
 from app.domains.learning.repositories.challenge_repository import challenge_repository
@@ -25,7 +26,9 @@ from app.domains.curriculum.services.datasource_service import search_lessons as
 from app.domains.learning.services import challenge_service
 from app.domains.curriculum.services import content_localization
 from app.domains.learning.services.code_runner import code_runner
-from app.domains.curriculum.schemas.content import TechnologyOut, FrameworkOut, ContentSummaryOut, ContentLearnerOut, ChallengeOut, ChallengeSummaryOut, ChallengeGradeRequest, ChallengeAttemptOut, GradeResponse, RunCodeRequest, RunCodeResponse, ExplainCodeRequest
+from app.domains.curriculum.schemas.content import TechnologyOut, FrameworkOut, ContentSummaryOut, ContentLearnerOut, ChallengeOut, ChallengeSummaryOut, ChallengeGradeRequest, ChallengeAttemptOut, GradeResponse, RunCodeRequest, RunCodeResponse, ExplainCodeRequest, ExplainRequest, ExplanationOut
+from app.domains.mentor.api.limits import reserve_turn
+from app.domains.mentor.services import explanation_service
 
 router = APIRouter()
 
@@ -78,7 +81,6 @@ def list_technologies(
     rule lives here, server-side, so no client re-derives it.
     """
     from sqlalchemy import func as _f
-    from app.core.config import settings
     from app.domains.curriculum.models.content import ContentItem, ContentStatus, Domain, Framework
 
     techs = content_repository.list_technologies(db, active_only=True, with_published_content=True)
@@ -306,6 +308,7 @@ def explain_code(
     """Stream a concise AI explanation for any code snippet (language-aware)."""
     lang_label = payload.language if payload.language and payload.language not in ("text", "code") else "code"
     messages = CODE_EXPLAINER.messages(language=lang_label, code=payload.code)
+    hold = reserve_turn(user.id, fail_open=False)
     # The snippet is the learner's own text: a LEARNER trace, redacted by default.
     trace = tracing.start_trace(
         "explain-code", content=tracing.LEARNER, input=payload.code,
@@ -321,5 +324,70 @@ def explain_code(
                 yield chunk
         finally:
             trace.end(output="".join(parts))
+            if parts:
+                hold.commit()
+            else:
+                hold.release()
 
     return StreamingResponse(_sse(explanation()), media_type="text/event-stream")
+
+
+# ── Explain differently (docs/plans/explain-differently-plan.md) ──────────────
+
+def _lesson_and_block(db: Session, content_id: UUID, payload: ExplainRequest):
+    """The block, looked up in the text of the learner's language and then in English,
+    which is what a lesson without a translation shows."""
+    item = _published_item(db, content_id)
+    for language in dict.fromkeys((payload.language, "en")):
+        lesson = content_localization.localize_learner_content(db, item, language)
+        found = explanation_service.find_block(lesson, payload.block_id)
+        if found:
+            return lesson, *found
+    raise AppException(
+        "LESSON_CHANGED", "This lesson was updated. Refresh the page to continue.", status_code=409)
+
+
+@router.post("/items/{content_id}/explain", response_model=ExplanationOut, response_model_exclude_none=True)
+def explain_differently(
+    content_id: UUID,
+    payload: ExplainRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_entitlement),
+):
+    """One lesson block explained another way. A saved answer is free; a new one uses one
+    turn of the learner's AI allowance."""
+    if not settings.EXPLAIN_DIFFERENTLY_ENABLED:
+        raise ServiceUnavailableError("Explaining a part again is switched off right now.")
+    lesson, section, block = _lesson_and_block(db, content_id, payload)
+    user_id, is_admin = user.id, user.role == UserRole.admin
+    db.close()   # the model may take minutes; do not hold a connection for it
+    try:
+        with tracing.trace(
+            "explain-differently", content=tracing.LEARNER, user_id=user_id,
+            metadata={"style": payload.style, "language": payload.language, "block_id": block.id},
+        ):
+            answer = explanation_service.explain(
+                lesson_id=content_id, title=lesson.title, section_text=section.content, block=block,
+                style=payload.style, language=payload.language,
+                reserve=lambda: reserve_turn(user_id, fail_open=False),
+            )
+    except explanation_service.ExplanationUnavailable:
+        raise ServiceUnavailableError("Couldn't explain this right now. Please try again in a moment.")
+    if answer == explanation_service.PENDING:
+        response.status_code = 202
+        return ExplanationOut(status="pending")
+    return ExplanationOut(status="ready", **(answer if is_admin else {"text": answer["text"]}))
+
+
+@router.delete("/items/{content_id}/explain", status_code=204)
+def remove_explanation(
+    content_id: UUID,
+    payload: Annotated[ExplainRequest, Query()],
+    _: User = Depends(require_admin),
+):
+    """Forget one saved answer. The next learner who asks gets a new one."""
+    try:
+        explanation_service.remove(content_id, payload.block_id, payload.style, payload.language)
+    except explanation_service.ExplanationUnavailable:
+        raise ServiceUnavailableError("The saved answer could not be removed. Please try again.")

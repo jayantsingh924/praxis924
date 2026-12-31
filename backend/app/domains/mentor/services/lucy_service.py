@@ -199,6 +199,23 @@ def build_curriculum_references(db: Session, session, override: dict = None) -> 
     return refs
 
 
+def _explained_block_context(db: Session, lesson, ref) -> str | None:
+    """The learner came from under one block of the lesson: that block goes first. Without
+    this Lucy sees only the lesson's first characters, which rarely reach its example."""
+    if not ref or lesson.status != ContentStatus.published:
+        return None
+    from app.domains.curriculum.services import content_localization
+    from app.domains.mentor.services import explanation_service
+    for language in dict.fromkeys((ref.language, "en")):
+        localized = content_localization.localize_learner_content(db, lesson, language)
+        text = explanation_service.chat_context(
+            localized, block_id=ref.block_id, style=ref.style, language=ref.language,
+            max_chars=_LUCY_MAX_CONTEXT_CHARS)
+        if text:
+            return text
+    return None
+
+
 def build_grounding_context(db: Session, session, override: dict = None) -> tuple:
     """Resolve the session's (or an explicit override's) curriculum scope into
     (context_text, grounding_source_label) — most specific wins: lesson > framework
@@ -213,7 +230,8 @@ def build_grounding_context(db: Session, session, override: dict = None) -> tupl
     if lesson_id:
         lesson = db.query(ContentItem).filter(ContentItem.id == lesson_id).first()
         if lesson:
-            text = "\n\n".join(s.content for s in lesson.sections if s.content)
+            text = _explained_block_context(db, lesson, scope.get("explain")) \
+                or "\n\n".join(s.content for s in lesson.sections if s.content)
             label = f"lesson:{lesson.title}"
     elif framework_id:
         framework = db.query(Framework).filter(Framework.id == framework_id).first()

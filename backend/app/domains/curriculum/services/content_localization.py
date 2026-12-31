@@ -17,8 +17,11 @@ from typing import Optional
 from uuid import UUID
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.domains.curriculum.models.content import LessonSectionTranslation, ExerciseTranslation
-from app.domains.curriculum.schemas.content import ContentLearnerOut
+from app.domains.curriculum.schemas.content import ContentLearnerOut, ExplainBlockOut
+from app.domains.curriculum.services import explain_blocks
+from app.domains.curriculum.services.exercise_content_hash import content_hash
 
 SUPPORTED_LANGUAGES = ("en", "hi")
 
@@ -33,18 +36,19 @@ def resolve_language(requested: Optional[str], user_preferred: Optional[str]) ->
     return "en"
 
 
-def _compute_correct_option_index(options: Optional[list], answer: Optional[str]) -> Optional[int]:
+def correct_option_index(options: Optional[list], answer: Optional[str]) -> Optional[int]:
     """Match `answer` into the CANONICAL (English) `options` by position,
     before any translation overlay touches the option text. See
     ExerciseOut.correct_option_index for why this exists — MCQ grading must
     survive `options` being displayed in a different language than `answer`."""
     if not options or not answer:
         return None
-    target = answer.strip().lower()
-    for idx, opt in enumerate(options):
-        if (opt or "").strip().lower() == target:
-            return idx
-    return None
+    target = answer.strip()
+    texts = [(opt or "").strip() for opt in options]
+    if target in texts:   # exact first: `list` and `List` can both be options
+        return texts.index(target)
+    lowered = [t.lower() for t in texts]
+    return lowered.index(target.lower()) if target.lower() in lowered else None
 
 
 def localize_learner_content(db: Session, item, language: str) -> ContentLearnerOut:
@@ -56,12 +60,25 @@ def localize_learner_content(db: Session, item, language: str) -> ContentLearner
     # Computed from the CANONICAL (English, pre-overlay) options/answer, for
     # EVERY language — this is a grading-correctness fix, not a Hindi-only
     # feature, so English callers get the same stable index too.
+    versions = {e.id: content_hash(e) for e in item.exercises}
     for exercise in out.exercises:
-        exercise.correct_option_index = _compute_correct_option_index(exercise.options, exercise.answer)
+        exercise.correct_option_index = correct_option_index(exercise.options, exercise.answer)
+        exercise.content_version = versions.get(exercise.id)
 
-    if language == "en":
-        return out
+    if language != "en":
+        _overlay(db, item, out, language)
 
+    # Last, because the blocks belong to the text the learner is shown.
+    if settings.EXPLAIN_DIFFERENTLY_ENABLED:
+        for section in out.sections:
+            section.explain_blocks = [
+                ExplainBlockOut(id=b.id, end_line=b.end_line) for b in explain_blocks.blocks_of(section)
+            ]
+    return out
+
+
+def _overlay(db: Session, item, out: ContentLearnerOut, language: str) -> None:
+    """Swap in the published `language` text, in place."""
     section_ids = [s.id for s in out.sections]
     exercise_ids = [e.id for e in out.exercises]
 
@@ -125,5 +142,3 @@ def localize_learner_content(db: Session, item, language: str) -> ContentLearner
     # and "translation is current" are different states and the UI should be
     # able to tell them apart (e.g. a "not translated" vs "may be outdated" notice).
     out.translation_stale = any_stale if any_overlay_applied else None
-
-    return out

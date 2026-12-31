@@ -20,7 +20,7 @@ from app.api.deps import get_current_user, require_entitlement
 from app.domains.identity.models.user import User
 from app.domains.mentor.schemas.chat import ChatSessionCreate, ChatSessionOut, ChatMessageCreate, ChatMessageOut
 from app.domains.mentor.repositories.chat_repository import chat_repository
-from app.domains.mentor.services import lucy_usage
+from app.domains.mentor.api.limits import reserve_turn
 from app.engine import get_engine
 from app.integrations.observability import tracing
 
@@ -51,31 +51,6 @@ def _get_owned_session_or_404(db: Session, session_id: UUID, current_user: User)
     return session
 
 
-def _enforce_daily_limit(current_user: User) -> None:
-    """Refuse a turn the learner has no quota for — BEFORE any LLM call, so a
-    refusal costs nothing. Two limits, distinct codes so the client can message each:
-    a per-minute BURST cap (held Ctrl+Enter) and the daily cap. Both fail-open:
-    any counter unavailability resolves to "allowed"."""
-    if lucy_usage.is_rate_limited(current_user.id):
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail={
-                "code": lucy_usage.RATE_ERROR_CODE,
-                "message": "You're sending messages too quickly. Please wait a moment and try again.",
-                "limit": lucy_usage.per_minute_limit(),
-            },
-        )
-    if lucy_usage.is_exhausted(current_user.id):
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail={
-                "code": lucy_usage.LIMIT_ERROR_CODE,
-                "message": "You've reached your daily Lucy limit. It resets tomorrow.",
-                "limit": lucy_usage.limit_for(),
-            },
-        )
-
-
 def _grounding_override(message_in: ChatMessageCreate) -> dict | None:
     if not (message_in.technology_id or message_in.framework_id or message_in.lesson_id):
         return None
@@ -83,6 +58,7 @@ def _grounding_override(message_in: ChatMessageCreate) -> dict | None:
         "technology_id": message_in.technology_id,
         "framework_id": message_in.framework_id,
         "lesson_id": message_in.lesson_id,
+        "explain": message_in.explain,
     }
 
 
@@ -141,7 +117,7 @@ def send_chat_message(
 ):
     """Sends a new prompt and returns the AI's contextual response."""
     session = _get_owned_session_or_404(db, session_id, current_user)
-    _enforce_daily_limit(current_user)
+    hold = reserve_turn(current_user.id, fail_open=True)
     try:
         with tracing.trace(
             TURN_TRACE, content=tracing.LEARNER, input=message_in.content,
@@ -155,8 +131,9 @@ def send_chat_message(
             turn.update(output=getattr(reply, "content", None))
     except Exception:
         # A failed turn must not burn quota — count only a turn that produced a reply.
+        hold.release()
         raise HTTPException(status_code=503, detail="The AI service is unavailable right now. Please try again.")
-    lucy_usage.record_turn(current_user.id)
+    hold.commit()
     return reply
 
 
@@ -179,7 +156,7 @@ def stream_chat_message(
     session = _get_owned_session_or_404(db, session_id, current_user)
     # Enforced BEFORE build_stream_messages, which commits the user turn — a
     # refused turn must leave no trace in the transcript.
-    _enforce_daily_limit(current_user)
+    hold = reserve_turn(current_user.id, fail_open=True)
     # Started here, not inside gen(): history summarisation and style choice can
     # call the LLM while the prompt is built, and they belong to this turn. The
     # handle is re-activated around each streamed step (see tracing.py header).
@@ -198,16 +175,10 @@ def stream_chat_message(
             )
     except BaseException as exc:
         turn.end(level="ERROR", status_message=f"{type(exc).__name__}: {exc}")
+        hold.release()
         raise
 
     run_id, message_id = str(uuid4()), str(uuid4())
-    # Read the id BEFORE streaming: persist_stream_reply calls db.rollback(),
-    # which expires every ORM instance in this session — including current_user.
-    # Touching current_user.id afterwards would trigger a lazy reload inside the
-    # finally block. persist_stream_reply already documents this exact trap for
-    # `session`; the usage counter has to respect it too.
-    user_id = current_user.id
-
     def gen():
         # Persist in finally: a client disconnect (GeneratorExit) or an LLM error
         # mid-stream must not lose the partial AI turn — the user message is
@@ -250,11 +221,12 @@ def stream_chat_message(
                 style_used=style, grounding_source=grounding_label, exercise_attempt_id=resolved_attempt_id,
                 references=references,
             )
-            # Counted here, not at request entry: the user turn is committed and a
-            # reply (possibly partial) is persisted by this point, so the learner
-            # got something for their quota. Never raises. Uses the id captured
-            # before the stream — current_user is expired by now (see above).
-            lucy_usage.record_turn(user_id)
+            # Counted when the learner got something, even a partial reply; a provider that
+            # produced nothing costs them nothing.
+            if acc:
+                hold.commit()
+            else:
+                hold.release()
 
     return StreamingResponse(gen(), media_type="text/event-stream")
 

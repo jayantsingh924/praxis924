@@ -16,6 +16,7 @@ const FEATURE_LABELS: Record<string, string> = {
   "revise-lesson": "Lesson revision",
   "lucy-chat-turn": "Lucy chat",
   "explain-code": "Explain code",
+  "explain-differently": "Explain differently",
   "plan-curriculum": "Curriculum planner",
   "plan-lessons": "Lesson planner",
   "plan-skill-build": "Skill build planner",

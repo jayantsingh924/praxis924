@@ -1,5 +1,8 @@
-# Prod-only overrides, merged on top of docker-compose.yml by CD
-# (COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml — see .github/workflows/deploy.yml).
+# NOT USED by the current server: scripts/auto-deploy.sh runs plain docker-compose.yml, and the log
+# settings below point at the retired eu-north-1 setup. Kept as the starting point for CloudWatch logs.
+#
+# Prod-only overrides, merged on top of docker-compose.yml with
+# COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml.
 # NEVER applied locally, which is why the `awslogs` logging driver below lives here and not in
 # the shared docker-compose.yml: it requires AWS reachability + IAM permissions no local dev
 # environment has, and `docker compose up` would fail to start any container using it without

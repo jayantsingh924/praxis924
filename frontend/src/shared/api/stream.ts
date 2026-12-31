@@ -5,6 +5,12 @@
 import { useAuthStore } from "@/shared/session/use-auth-store"
 import { API_BASE_URL } from "./api-client"
 
+export class StreamRefused extends Error {
+  constructor(public status: number, public userMessage?: string) {
+    super(`stream failed: ${status}`)
+  }
+}
+
 /** POST a JSON body and invoke onToken for each streamed text chunk. Resolves on [DONE].
  *  Pass an AbortSignal to cancel the stream (e.g. from a useEffect cleanup) —
  *  without it the fetch keeps downloading and onToken keeps firing after unmount. */
@@ -24,7 +30,11 @@ export async function streamPost(
     body: JSON.stringify(body),
     signal,
   })
-  if (!res.ok || !res.body) throw new Error(`stream failed: ${res.status}`)
+  if (!res.ok || !res.body) {
+    // A refusal (429 limit, 503) is plain JSON with a message meant for the learner.
+    const body = await res.json().catch(() => null)
+    throw new StreamRefused(res.status, body?.detail?.message ?? body?.error?.message)
+  }
 
   const reader = res.body.getReader()
   const decoder = new TextDecoder()

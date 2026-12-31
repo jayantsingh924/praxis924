@@ -89,7 +89,6 @@ def test_stream_emits_a_typed_agui_lifecycle(client, db_session, monkeypatch):
     h = _register(client, "agui1@x.com")
     sid = client.post("/api/v1/chat/sessions", json={"role": "Python Developer"}, headers=h).json()["id"]
     monkeypatch.setattr(lucy_service, "stream_reply_tokens", lambda m, t=None: iter(["Hel", "lo"]))
-    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
 
     resp = client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
     assert resp.status_code == 200
@@ -106,7 +105,6 @@ def test_reply_text_arrives_as_typed_content_deltas(client, db_session, monkeypa
     h = _register(client, "agui2@x.com")
     sid = client.post("/api/v1/chat/sessions", json={"role": "Python Developer"}, headers=h).json()["id"]
     monkeypatch.setattr(lucy_service, "stream_reply_tokens", lambda m, t=None: iter(["Hel", "lo ", "there"]))
-    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
 
     resp = client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
     deltas = [e for e in _events(resp.text) if e["type"] == "TEXT_MESSAGE_CONTENT"]
@@ -119,7 +117,6 @@ def test_legacy_token_shape_is_gone(client, db_session, monkeypatch):
     h = _register(client, "agui3@x.com")
     sid = client.post("/api/v1/chat/sessions", json={"role": "Python Developer"}, headers=h).json()["id"]
     monkeypatch.setattr(lucy_service, "stream_reply_tokens", lambda m, t=None: iter(["x"]))
-    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
 
     resp = client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
     assert "[DONE]" not in resp.text          # sentinel retired
@@ -132,7 +129,6 @@ def test_style_metadata_still_reaches_the_client(client, db_session, monkeypatch
     h = _register(client, "agui4@x.com")
     sid = client.post("/api/v1/chat/sessions", json={"role": "Python Developer"}, headers=h).json()["id"]
     monkeypatch.setattr(lucy_service, "stream_reply_tokens", lambda m, t=None: iter(["x"]))
-    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
 
     resp = client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
     meta = [e for e in _events(resp.text) if e["type"] == "CUSTOM" and e["name"] == "lucy_meta"]
@@ -149,7 +145,6 @@ def test_mid_stream_provider_failure_becomes_a_typed_error_event(client, db_sess
         raise RuntimeError("provider died")
 
     monkeypatch.setattr(lucy_service, "stream_reply_tokens", _boom)
-    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
 
     resp = client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
     errs = [e for e in _events(resp.text) if e["type"] == "RUN_ERROR"]
@@ -169,7 +164,6 @@ def test_partial_reply_still_persists_when_the_stream_breaks(client, db_session,
         raise RuntimeError("provider died")
 
     monkeypatch.setattr(lucy_service, "stream_reply_tokens", _boom)
-    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
     client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
 
     # Query the DB directly rather than via the API, as test_chat.py does:
@@ -197,7 +191,6 @@ def test_lesson_scoped_turn_emits_a_navigable_reference(client, db_session, monk
         json={"role": "Python Developer", "lesson_id": lesson_id}, headers=h,
     ).json()["id"]
     monkeypatch.setattr(lucy_service, "stream_reply_tokens", lambda m, t=None: iter(["x"]))
-    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
 
     resp = client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
     refs = [e for e in _events(resp.text) if e["type"] == "CUSTOM" and e["name"] == "curriculum_references"]
@@ -222,7 +215,6 @@ def test_references_are_persisted_so_they_survive_the_session_reload(client, db_
         json={"role": "Python Developer", "lesson_id": lesson_id}, headers=h,
     ).json()["id"]
     monkeypatch.setattr(lucy_service, "stream_reply_tokens", lambda m, t=None: iter(["x"]))
-    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
     client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
 
     from app.domains.mentor.models.chat import ChatMessage
@@ -240,7 +232,6 @@ def test_ungrounded_reply_persists_null_references_not_empty_list(client, db_ses
     h = _register(client, "agui14@x.com")
     sid = client.post("/api/v1/chat/sessions", json={"role": "Python Developer"}, headers=h).json()["id"]
     monkeypatch.setattr(lucy_service, "stream_reply_tokens", lambda m, t=None: iter(["x"]))
-    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
     client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
 
     from app.domains.mentor.models.chat import ChatMessage
@@ -256,7 +247,6 @@ def test_ungrounded_turn_emits_no_references(client, db_session, monkeypatch):
     h = _register(client, "agui8@x.com")
     sid = client.post("/api/v1/chat/sessions", json={"role": "Python Developer"}, headers=h).json()["id"]
     monkeypatch.setattr(lucy_service, "stream_reply_tokens", lambda m, t=None: iter(["x"]))
-    monkeypatch.setattr(lucy_usage, "record_turn", lambda _u: None)
 
     resp = client.post(f"/api/v1/chat/sessions/{sid}/message/stream", json={"content": "hi"}, headers=h)
     refs = [e for e in _events(resp.text) if e["type"] == "CUSTOM" and e["name"] == "curriculum_references"]

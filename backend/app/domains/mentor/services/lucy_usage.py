@@ -1,17 +1,27 @@
-# Praxis924 — Lucy per-learner daily usage limits.
+# Praxis924 — the one per-learner AI allowance: Lucy chat, Explain code and Explain differently.
 # Copyright (c) 2026 Jayant Singh <jayantsingh924@gmail.com>. Licensed under the MIT License; see LICENSE.
-#
-# Counts Lucy turns per learner per UTC day in Redis and refuses further turns
-# past the configured limit — BEFORE any LLM call, so a refusal costs nothing.
-#
-# FAIL-OPEN by design (specs/lucy-usage-limits): the counter is a cache, not a
-# system of record. If Redis is unreachable the turn is allowed. Failing closed
-# would turn a Redis blip into a total Lucy outage in order to enforce a soft
-# quota — strictly worse than briefly over-serving.
+"""A place in the allowance is RESERVED before the model is called, then committed when the
+learner got an answer or released when they did not. Checking first and counting later let
+several requests sent together all pass the same check.
+
+    hold = lucy_usage.reserve(user_id, fail_open=...)   # raises LimitReached: no LLM call made
+    ... call the model ...
+    hold.commit()   or   hold.release()
+
+A reservation left behind by a crash expires on its own (HOLD_SECONDS), so it never eats
+into the learner's day.
+
+REDIS DOWN: the counter is a cache, not a system of record. Lucy chat passes fail_open=True,
+because a Redis blip must not take the mentor down to enforce a soft quota
+(specs/lucy-usage-limits). The two explain features pass fail_open=False: nothing depends on
+them, so they stop rather than spend without a limit.
+"""
 
 import logging
+import time
 from datetime import datetime, timezone
-from uuid import UUID
+from typing import Optional
+from uuid import UUID, uuid4
 
 import redis
 
@@ -19,115 +29,149 @@ from app.core.config import settings
 
 logger = logging.getLogger("Praxis924.LucyUsage")
 
-_KEY_PREFIX = "lucy:usage:"
-# Machine-readable code carried to the client so a quota refusal is
-# distinguishable from a provider failure or a crash (today stream.ts collapses
-# every failure into "Sorry — I couldn't respond right now").
+# Machine-readable codes carried to the client, so a refusal is distinguishable from a
+# provider failure or a crash, and "slow down" from "you're out of turns for today".
 LIMIT_ERROR_CODE = "lucy_daily_limit_exceeded"
-# Distinct from the daily code: a per-minute burst refusal ("slow down") is a different
-# thing from "you're out of turns for today", and the client should message it differently.
 RATE_ERROR_CODE = "lucy_rate_limited"
 
+HOLD_SECONDS = 600
+_RECONNECT_SECONDS = 5
+
 _client = None
-_client_ready = False
+_retry_at = 0.0
 
 
-def _redis():
-    """Lazily connect. A failed connection is remembered as None (fail-open) but
-    retried on the next process start, mirroring llm_service's posture."""
-    global _client, _client_ready
-    if _client_ready:
+class LimitReached(Exception):
+    """The learner is out of turns for today, or sending too fast."""
+
+    def __init__(self, code: str, limit: int):
+        super().__init__(code)
+        self.code = code
+        self.limit = limit
+
+
+class UsageUnavailable(Exception):
+    """Redis cannot be reached, and the caller asked not to go on without it."""
+
+
+def redis_client():
+    """The shared connection, or None. A failed connection is tried again after a few
+    seconds, so starting before Redis does not switch the limits off until a restart."""
+    global _client, _retry_at
+    if _client is not None:
         return _client
-    _client_ready = True
+    if time.monotonic() < _retry_at:
+        return None
     try:
-        _client = redis.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
-        _client.ping()
+        client = redis.from_url(settings.REDIS_URL, socket_connect_timeout=2, socket_timeout=2)
+        client.ping()
+        _client = client
     except Exception as exc:
-        logger.warning("Redis unavailable (%s) — Lucy daily limits disabled (fail-open).", exc)
-        _client = None
+        logger.warning("Redis unavailable (%s) — AI allowance cannot be counted.", exc)
+        _retry_at = time.monotonic() + _RECONNECT_SECONDS
     return _client
 
 
-def _key(user_id: UUID) -> str:
-    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    return f"{_KEY_PREFIX}{user_id}:{day}"
+def _day_key(user_id: UUID, day: str) -> str:
+    return f"lucy:usage:{user_id}:{day}"
+
+
+def _holds_key(user_id: UUID) -> str:
+    return f"lucy:holds:{user_id}"
+
+
+def _today() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+# KEYS: minute counter, day counter, reservations (a sorted set scored by expiry time).
+# ARGV: minute limit, day limit, token, now, expiry.
+# The minute counter also counts refused attempts, as a rate limiter should.
+_RESERVE = """
+local per_minute, per_day = tonumber(ARGV[1]), tonumber(ARGV[2])
+if per_minute > 0 then
+  local n = redis.call('INCR', KEYS[1])
+  redis.call('EXPIRE', KEYS[1], 120)
+  if n > per_minute then return 'rate' end
+end
+redis.call('ZREMRANGEBYSCORE', KEYS[3], '-inf', ARGV[4])
+if per_day > 0 then
+  local used = tonumber(redis.call('GET', KEYS[2]) or '0') + redis.call('ZCARD', KEYS[3])
+  if used >= per_day then return 'day' end
+end
+redis.call('ZADD', KEYS[3], ARGV[5], ARGV[3])
+redis.call('EXPIRE', KEYS[3], 1200)
+return 'ok'
+"""
+
+# The day's counter lives 48h: a UTC day plus slack, so counters clean themselves up.
+_COMMIT = """
+redis.call('ZREM', KEYS[2], ARGV[1])
+redis.call('INCR', KEYS[1])
+redis.call('EXPIRE', KEYS[1], 172800)
+return 1
+"""
+
+
+class Reservation:
+    """One place in a learner's allowance. Settled once; later calls do nothing. Settling
+    never raises: a counter write must not fail an answer that is already there."""
+
+    def __init__(self, user_id: UUID, day: str, token: Optional[str]):
+        self._user_id, self._day = user_id, day
+        self._token = token   # None: Redis was down and the turn was let through uncounted
+
+    def _settle(self, run) -> None:
+        token, self._token = self._token, None
+        client = redis_client() if token else None
+        if client is None:
+            return
+        try:
+            run(client, token)
+        except Exception:
+            logger.warning("AI allowance could not be settled — it will expire on its own.")
+
+    def commit(self) -> None:
+        """The learner got an answer: count it, on the day it was asked."""
+        self._settle(lambda client, token: client.eval(
+            _COMMIT, 2, _day_key(self._user_id, self._day), _holds_key(self._user_id), token))
+
+    def release(self) -> None:
+        """The learner got nothing: give the place back."""
+        self._settle(lambda client, token: client.zrem(_holds_key(self._user_id), token))
+
+
+def reserve(user_id: UUID, *, fail_open: bool) -> Reservation:
+    """Take one place in the allowance, checking the day and the minute in one atomic step."""
+    now, day = time.time(), _today()
+    per_minute, per_day = settings.LUCY_PER_MINUTE_LIMIT, settings.LUCY_DAILY_TURN_LIMIT
+    token = uuid4().hex
+    client = redis_client()
+    verdict = None
+    if client is not None:
+        try:
+            verdict = client.eval(
+                _RESERVE, 3,
+                f"lucy:rpm:{user_id}:{int(now // 60)}", _day_key(user_id, day), _holds_key(user_id),
+                per_minute, per_day, token, now, now + HOLD_SECONDS,
+            )
+        except Exception:
+            logger.warning("AI allowance could not be read.", exc_info=True)
+    if verdict is None:
+        if fail_open:
+            return Reservation(user_id, day, None)
+        raise UsageUnavailable()
+    if verdict in (b"rate", "rate"):
+        raise LimitReached(RATE_ERROR_CODE, per_minute)
+    if verdict in (b"day", "day"):
+        raise LimitReached(LIMIT_ERROR_CODE, per_day)
+    return Reservation(user_id, day, token)
 
 
 def usage_today(user_id: UUID) -> int:
     """Turns this learner has used today. 0 when the counter is unavailable."""
-    client = _redis()
-    if client is None:
+    client = redis_client()
+    try:
+        return int(client.get(_day_key(user_id, _today())) or 0) if client else 0
+    except Exception:
         return 0
-    try:
-        return int(client.get(_key(user_id)) or 0)
-    except Exception:  # pragma: no cover - fail-open
-        return 0
-
-
-def limit_for() -> int:
-    return settings.LUCY_DAILY_TURN_LIMIT
-
-
-def is_exhausted(user_id: UUID) -> bool:
-    """True only when we are CERTAIN the learner is over their limit. Any doubt
-    (limit disabled, Redis down, read error) resolves to False — see fail-open."""
-    limit = limit_for()
-    if limit <= 0:
-        return False
-    client = _redis()
-    if client is None:
-        return False
-    try:
-        return int(client.get(_key(user_id)) or 0) >= limit
-    except Exception:  # pragma: no cover - fail-open
-        logger.warning("Lucy usage read failed — allowing the turn (fail-open).")
-        return False
-
-
-def _minute_key(user_id: UUID) -> str:
-    minute = datetime.now(timezone.utc).strftime("%Y-%m-%d-%H-%M")
-    return f"lucy:rpm:{user_id}:{minute}"
-
-
-def per_minute_limit() -> int:
-    return settings.LUCY_PER_MINUTE_LIMIT
-
-
-def is_rate_limited(user_id: UUID) -> bool:
-    """True when this learner has exceeded the per-minute BURST cap — the guard the
-    daily limit can't provide (a held Ctrl+Enter fires many turns inside one minute
-    without touching the daily quota). Counts this attempt (a rate limiter counts even
-    refused attempts). FAIL-OPEN: any doubt (limit disabled, Redis down) -> not limited."""
-    limit = per_minute_limit()
-    if limit <= 0:
-        return False
-    client = _redis()
-    if client is None:
-        return False
-    try:
-        key = _minute_key(user_id)
-        pipe = client.pipeline()
-        pipe.incr(key)
-        pipe.expire(key, 120)  # the minute lives in the key; 2-min TTL is self-cleaning slack
-        count, _ = pipe.execute()
-        return int(count) > limit
-    except Exception:  # pragma: no cover - fail-open
-        logger.warning("Lucy rate-limit check failed — allowing the turn (fail-open).")
-        return False
-
-
-def record_turn(user_id: UUID) -> None:
-    """Count one turn. Never raises: a counter write must not fail a turn that
-    has otherwise succeeded. The key expires after 48h so counters self-clean
-    without a sweeper (a UTC day plus slack for clock skew)."""
-    client = _redis()
-    if client is None:
-        return
-    try:
-        key = _key(user_id)
-        pipe = client.pipeline()
-        pipe.incr(key)
-        pipe.expire(key, 48 * 3600)
-        pipe.execute()
-    except Exception:  # pragma: no cover - fail-open
-        logger.warning("Lucy usage increment failed — turn still served.")

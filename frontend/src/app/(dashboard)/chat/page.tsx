@@ -23,6 +23,7 @@ import { expressionFor } from "@/domains/mentor/lib/lucy-presence-map"
 import { LUCY_CHAT, prettyTrack, chatOpener } from "@/domains/mentor/lib/lucy-voice"
 import { lucyReturn, parseOrigin, type LucyOrigin } from "@/domains/mentor/lib/lucy-return"
 import { useMentorPresence } from "@/domains/mentor/hooks/use-mentor-presence"
+import { parseExplainTarget, type ExplainTarget } from "@/domains/learning/api/explain-service"
 import { mentorService } from "@/domains/mentor/api/mentor-service"
 
 interface ChatMessage {
@@ -118,6 +119,9 @@ function ChatPageContent() {
   // the query is gone a tick later. Lost on refresh by design; lucyReturn() then falls
   // back to the session's own lesson and labels it honestly.
   const [origin, setOrigin] = useState<{ origin: LucyOrigin; lessonId: string; checkpoint: number | null } | null>(null)
+  // The lesson block the learner opened Lucy from. Sent with every message of that session, so
+  // a follow-up is about the same block; gone on refresh, like the origin above.
+  const [explainRef, setExplainRef] = useState<{ sessionId: string; lessonId: string; ref: ExplainTarget } | null>(null)
   // D11: the title of the lesson THIS session is grounded in. Deliberately not
   // `presence.today_focus[0].lesson_title` — a learner can open Lucy from a lesson that is
   // not today's focus, and naming the wrong lesson is worse than naming none. Fetched from
@@ -191,13 +195,19 @@ function ChatPageContent() {
       const originParam = parseOrigin(searchParams.get("from"))
       const cpRaw = searchParams.get("checkpoint")
       const cp = cpRaw !== null && /^\d+$/.test(cpRaw) ? Number(cpRaw) : null
+      const blockParam = parseExplainTarget(searchParams)
       if (originParam && lessonIdParam) {
         setOrigin({ origin: originParam, lessonId: lessonIdParam, checkpoint: cp })
       }
       if (lessonIdParam) {
         const existing = data.find((s) => s.lesson_id === lessonIdParam)
-        if (existing) await loadSession(existing.id)
-        else await startSession(undefined, { lesson_id: lessonIdParam })
+        const opened = existing && await loadSession(existing.id)
+          ? existing.id
+          : await startSession(undefined, { lesson_id: lessonIdParam })
+        if (opened && blockParam) {
+          setExplainRef({ sessionId: opened, lessonId: lessonIdParam, ref: blockParam })
+          setInput("I still don't get this part. Can you help?")
+        }
         if (exerciseAttemptIdParam) {
           // Pre-populate the next message with this attempt's id (per design —
           // error-correction grounding is a per-message field, not a session-level
@@ -337,7 +347,11 @@ function ChatPageContent() {
     try {
       await streamAgui(
         `/chat/sessions/${sid}/message/stream`,
-        { content: text, ...(exerciseAttemptId ? { exercise_attempt_id: exerciseAttemptId } : {}) },
+        {
+          content: text,
+          ...(exerciseAttemptId ? { exercise_attempt_id: exerciseAttemptId } : {}),
+          ...(explainRef?.sessionId === sid ? { lesson_id: explainRef.lessonId, explain: explainRef.ref } : {}),
+        },
         {
           onDelta: appendToAi,
           // Backend-derived, never model-authored — safe to render as links.
@@ -602,6 +616,7 @@ function ChatPageContent() {
                 origin?.lessonId,
                 sessions.find((s) => s.id === activeId)?.lesson_id,
                 origin?.checkpoint,
+                explainRef?.ref.block_id,
               )
               if (!back && !sessions.find((s) => s.id === activeId)?.lesson_id) return null
               return (

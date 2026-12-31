@@ -140,13 +140,13 @@ def run(*, execute: bool) -> int:
         print(f"  already sent: {len(already)}  |  pending: {len(pending)}")
         print("=" * 72)
 
-        if execute and not settings.SMTP_HOST:
+        if execute and not settings.can_send_email:
             # send_email() degrades to logging when SMTP is unconfigured, and
             # returns successfully. Without this guard the script would record 22
             # "successes", send nothing, and then be idempotently blocked from
             # ever retrying — the worst possible outcome.
             print(
-                "\nREFUSING TO SEND: SMTP_HOST is not configured.\n"
+                "\nREFUSING TO SEND: SMTP_HOST is not configured, or email is off (EMAIL_ENABLED).\n"
                 "  send_email() falls back to logging when SMTP is unset and returns success,\n"
                 "  so this run would mark every recipient as sent without delivering anything —\n"
                 "  and idempotency would then prevent a retry.",
@@ -230,8 +230,8 @@ def send_test(address: str, *, variant: str) -> int:
     not touch the ledger, so the recipient still receives the real notice later
     if they are on the list.
     """
-    if not settings.SMTP_HOST:
-        print("REFUSING: SMTP_HOST is not configured — nothing would actually be sent.",
+    if not settings.can_send_email:
+        print("REFUSING: SMTP_HOST is not configured, or email is off (EMAIL_ENABLED) — nothing would actually be sent.",
               file=sys.stderr)
         return 2
 
