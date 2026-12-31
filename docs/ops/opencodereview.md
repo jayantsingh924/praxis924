@@ -17,7 +17,7 @@ alarms than one-shot AI review, at ~1/9 the tokens of a general-purpose agent.
 | GitHub PR | `.github/workflows/pr-review.yml` | Automatically on every PR targeting `main`; posts inline comments + a sticky summary on the PR |
 
 The PR workflow is **review-only, no deploy**: it triggers on `pull_request`, while
-`ci.yml`/`deploy.yml` are push-to-main gated, so it can never redeploy production.
+the image jobs in `ci.yml` are push-to-main gated, so it can never redeploy production.
 
 ## Setup (one-time)
 
