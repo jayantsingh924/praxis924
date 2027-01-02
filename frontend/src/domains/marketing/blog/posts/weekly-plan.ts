@@ -25,15 +25,15 @@ export const weeklyPlan: BlogPost = {
         { title: "Reviews that are due", note: "before you forget them" },
         { title: "The lesson you are in", note: "finish what you started" },
         { title: "Its checkpoint", note: "see if it stuck" },
-        { title: "The next lessons", note: "at most 3 items a day" },
+        { title: "The next lessons", note: "never more than 3 a day" },
       ],
     },
     {
       kind: "statement", label: "Your real pace", title: "It learns your rhythm, but not in two days",
-      body: "It needs 3 active weeks and 6 finished lessons. Until then it uses the pace you told us.",
+      body: "It needs 3 active weeks and 6 finished lessons. Until then it keeps it simple: about one thing a day, reviews first.",
     },
   ],
-  caption: "Most study plans are made for a perfect week. Then you miss Tuesday and everything turns red.\n\nOurs has no \"overdue\". It looks at how you have really been studying and rebuilds the next seven days each time you open it.\n\nShare this with someone who feels behind.",
+  caption: "Most study plans are made for a perfect week. Then you miss Tuesday and everything turns red.\n\nOurs has no \"overdue\". It rebuilds the next seven days each time you open it, starting from today. Once it knows your rhythm, it follows that.\n\nShare this with someone who feels behind.",
   tags: ["studyplan", "learntocode", "productivity", "studytips", "consistency"],
   tryIt: { href: "/journey", label: "Open your journey" },
   article: `
@@ -63,11 +63,11 @@ A saved plan needs repairs whenever something changes. If you finish five lesson
 
 People are bad at guessing how much they will study, so Praxis looks at what you do. It uses the last 30 days and gives the most recent week more weight. One holiday shouldn't erase your pattern.
 
-It also waits before drawing conclusions. It needs at least three active weeks and six completed lessons. Before that, it uses the weekly time you chose when you signed up.
+It also waits before drawing conclusions. It needs at least three active weeks and six completed lessons. Before that, it keeps things simple: about one thing a day, with due reviews first.
 
 ## What gets scheduled
 
-The order is always the same: reviews that are due, then your current lesson, then its checkpoint, then new lessons. A day never has more than three items.
+The order is always the same: reviews that are due, then your current lesson, then its checkpoint, then new lessons. A day never has more than three lessons or checkpoints. Due reviews take their place first, so a day with reviews has fewer new lessons.
 
 Every item is a real lesson or review you can open.
 `,
