@@ -226,6 +226,9 @@ backend/data_source/*
 # It is excluded from the MIT license, so it is never committed here. The open-source repo ships
 # content_pool_sample/ instead (set CONTENT_POOL_DIR=./content_pool_sample in .env).
 /praxis924-core/
+
+# Private growth agent, its own repository, cloned into ./praxis-growth-agent.
+/praxis-growth-agent/
 /private/
 /content_pool/
 
